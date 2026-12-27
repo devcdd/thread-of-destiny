@@ -334,7 +334,7 @@ func (a *Service) HandleCreateBucket(w http.ResponseWriter, r *http.Request) err
 	return httpx.WriteJSON(w, http.StatusCreated, bucketSaved{item, foodAdded})
 }
 
-// PUT /api/bucket/{id} — 제목과 카테고리, 메모를 고친다. 누가 넣었든 두 사람 모두 고칠 수 있다.
+// PUT /api/bucket/{id} — 제목과 카테고리, 메모를 고친다. 누가 넣었든 두 사람 모두 고칠 수 있고, 바뀐 것이 있으면 상대에게 알린다.
 // 이룬 것이면 doneOn으로 이룬 날도 고친다. 체크한 사람은 그대로 둔다.
 // place를 보내면 위치를 붙이거나 바꾸고, null이면 뗀다. 떼거나 바꿔도 먼저 꽂은 깃발은 지도에 남는다.
 // foodName으로 음식을 새로 이을 때는 이 버킷리스트의 갈 곳을 음식의 먹으러 갈 곳으로도 넣는다. 이미 장소가 있는 음식은 그대로 둔다.
@@ -356,9 +356,10 @@ func (a *Service) HandleUpdateBucket(w http.ResponseWriter, r *http.Request) err
 		lat, lng               *float64
 		updatedAt              time.Time
 		doneAt                 *time.Time
+		fields                 string
 	)
-	err = tx.QueryRow(ctx, `select b.food_id::text, g.id::text, g.lat, g.lng, b.updated_at, b.done_at from bucket_items b left join map_flags g on g.id = b.flag_id
-		where b.id::text = $1 and b.couple_id = $2 for update of b`, r.PathValue("id"), u.CoupleID).Scan(&linkedFood, &linkedFlag, &lat, &lng, &updatedAt, &doneAt)
+	err = tx.QueryRow(ctx, `select b.food_id::text, g.id::text, g.lat, g.lng, b.updated_at, b.done_at, `+bucketFields+` from bucket_items b left join map_flags g on g.id = b.flag_id
+		where b.id::text = $1 and b.couple_id = $2 for update of b`, r.PathValue("id"), u.CoupleID).Scan(&linkedFood, &linkedFlag, &lat, &lng, &updatedAt, &doneAt, &fields)
 	if err != nil {
 		return httpx.NotFound(err, bucketNotFound)
 	}
@@ -408,6 +409,7 @@ func (a *Service) HandleUpdateBucket(w http.ResponseWriter, r *http.Request) err
 	if err != nil {
 		return httpx.NotFound(err, bucketNotFound)
 	}
+	a.queuePush(ctx, u, core.ItemPush{ID: item.ID, EditedFrom: fields})
 	return httpx.WriteJSON(w, http.StatusOK, bucketSaved{item, foodAdded})
 }
 
@@ -438,8 +440,8 @@ func (a *Service) HandleDoneBucket(w http.ResponseWriter, r *http.Request) error
 	u := core.CurrentUser(r)
 	ctx := r.Context()
 	var (
-		item    bucketItem
-		changed bool
+		item             bucketItem
+		changed, wasDone bool
 	)
 	switch {
 	case body.Done && body.DoneAt != nil:
@@ -451,6 +453,9 @@ func (a *Service) HandleDoneBucket(w http.ResponseWriter, r *http.Request) error
 		}
 		item, changed, err = a.markBucketDone(ctx, r.PathValue("id"), u, doneAt, memo)
 	default:
+		if err := a.DB.QueryRow(ctx, `select done_at is not null from bucket_items where id::text = $1 and couple_id = $2`, r.PathValue("id"), u.CoupleID).Scan(&wasDone); err != nil {
+			return httpx.NotFound(err, bucketNotFound)
+		}
 		item, err = scanBucket(a.DB.QueryRow(ctx, bucketWritten(`update bucket_items set done_at = null, done_by = null, memo = coalesce($4, memo), updated_at = now()
 			where id::text = $1 and couple_id = $2 and ($3::timestamptz is null or done_at is null or done_at = $3) returning *`), r.PathValue("id"), u.CoupleID, body.DoneAt, memo))
 		if errors.Is(err, pgx.ErrNoRows) {
@@ -462,6 +467,9 @@ func (a *Service) HandleDoneBucket(w http.ResponseWriter, r *http.Request) error
 	}
 	if changed {
 		a.queuePush(ctx, u, core.ItemPush{ID: item.ID, IsDone: true})
+	}
+	if wasDone {
+		a.queuePush(ctx, u, core.ItemPush{ID: item.ID, IsUndone: true, DaysBefore: 1})
 	}
 	return httpx.WriteJSON(w, http.StatusOK, item)
 }
@@ -512,15 +520,20 @@ func (a *Service) restoreBucketDone(ctx context.Context, id string, u core.User,
 	return item, err
 }
 
-// DELETE /api/bucket/{id} — 이은 먹도감 음식과 깃발은 지우지 않고 남긴다.
+// DELETE /api/bucket/{id} — 이은 먹도감 음식과 깃발은 지우지 않고 남기고, 상대에게 알린다.
 func (a *Service) HandleDeleteBucket(w http.ResponseWriter, r *http.Request) error {
-	var photoID *string
-	err := a.DB.QueryRow(r.Context(), `delete from bucket_items where id::text = $1 and couple_id = $2 returning photo_id::text`, r.PathValue("id"), core.CurrentUser(r).CoupleID).Scan(&photoID)
+	var (
+		photoID *string
+		removed core.PushedItem
+	)
+	u := core.CurrentUser(r)
+	err := a.DB.QueryRow(r.Context(), `delete from bucket_items where id::text = $1 and couple_id = $2 returning photo_id::text, id::text, title`, r.PathValue("id"), u.CoupleID).Scan(&photoID, &removed.ID, &removed.Name)
 	if err != nil {
 		return httpx.NotFound(err, bucketNotFound)
 	}
 	if photoID != nil {
 		a.Media.RemovePhotoFiles(*photoID)
 	}
+	a.queuePush(r.Context(), u, core.ItemPush{ID: removed.ID, Removed: &removed})
 	return httpx.NoContent(w)
 }

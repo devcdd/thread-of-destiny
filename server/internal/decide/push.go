@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"log"
+	"slices"
 	"strings"
 	"time"
 
@@ -30,6 +31,49 @@ type addedOption struct {
 	from       core.User
 	questionID string
 	label      string
+}
+
+// questionEdit은 만든 사람이 상대가 답하기 전에 질문을 한 번 고친 것이다. 먼저 간 새 질문 알림과 내용이 달라져서 알린다.
+type questionEdit struct {
+	from   core.User
+	before questionDetail
+}
+
+func (a *Service) queueQuestionEdit(ctx context.Context, u core.User, before questionDetail) {
+	if !before.PartnerAnswered && !a.IsQuiet(ctx, u) {
+		a.questionEdits.Add(before.ID, questionEdit{from: u, before: before}, a.Now(), a.sendQuestionEdit)
+	}
+}
+
+// sendQuestionEdit은 처음 고치기 전과 지금을 견줘 알린다. 그사이 지웠거나 되돌렸거나 상대가 답했으면 알리지 않는다.
+func (a *Service) sendQuestionEdit(edits []questionEdit) {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	from, before := edits[0].from, edits[0].before
+	d, err := loadQuestion(ctx, a.DB, before.ID, from)
+	if err != nil {
+		if !errors.Is(err, errQuestionNotFound) {
+			log.Printf("question push: %v", err)
+		}
+		return
+	}
+	if d.PartnerAnswered {
+		return
+	}
+	var changed []string
+	if d.Title != before.Title {
+		changed = append(changed, "질문")
+	}
+	if d.form() != before.form() {
+		changed = append(changed, "종류")
+	}
+	if !slices.EqualFunc(d.Options, before.Options, func(x, y questionOption) bool { return x.Label == y.Label }) {
+		changed = append(changed, "선택지")
+	}
+	if len(changed) == 0 {
+		return
+	}
+	a.NotifyPartner(from, core.PushNote{Kind: core.PushQuestion, Title: from.Nickname + "님이 질문을 수정했어요", Body: core.Clip(d.Title) + " (" + strings.Join(changed, ", ") + ")", Path: questionPath(d.ID), Thread: "decide"})
 }
 
 // batchKey는 한 사람이 한 질문에서 잇달아 한 일을 묶는 key다.

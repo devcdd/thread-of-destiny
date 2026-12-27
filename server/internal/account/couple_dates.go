@@ -12,7 +12,7 @@ import (
 	"thread-of-destiny/server/internal/core"
 )
 
-// dateEdit은 사귄 날이나 생일을 한 번 바꾼 것이다. 바꾼 사람마다 모았다가 조용해지면 처음과 지금을 견줘 상대의 받은 소식에 한 줄만 남긴다.
+// dateEdit은 사귄 날이나 생일을 한 번 바꾼 것이다. 바꾼 사람마다 모았다가 조용해지면 처음과 지금을 견줘 상대에게 한 번만 알린다.
 // 날짜를 잘못 골라 바로 다시 고르거나 지웠다가 되돌려도 상대에게는 바뀐 결과만 보인다.
 type dateEdit struct {
 	from core.User
@@ -58,7 +58,7 @@ func (a *Service) sendDateEdits(edits []dateEdit) {
 	}
 	// 그새 상대가 다시 바꿨으면 상대는 이미 보고 바꾼 것이다.
 	if isSameDay(now, edit.after) {
-		a.LeaveInboxNote(ctx, edit.from, edit.note(owner))
+		a.NotifyPartner(edit.from, edit.note(owner))
 	}
 }
 

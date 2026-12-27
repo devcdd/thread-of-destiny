@@ -11,4 +11,6 @@ type Service struct {
 	edits core.Batcher[answerEdit]
 	// 상대가 답한 질문에 더한 선택지도 같은 까닭으로 모아 둔다.
 	added core.Batcher[addedOption]
+	// 상대가 답하기 전에 잇달아 고친 질문도 질문마다 모아 둔다.
+	questionEdits core.Batcher[questionEdit]
 }

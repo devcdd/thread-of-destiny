@@ -46,11 +46,6 @@ func (a *App) recordInbox(ctx context.Context, from User, note PushNote) {
 	a.Changes.Bump(*from.CoupleID, "", a.Now(), AreaInbox)
 }
 
-// LeaveInboxNote는 푸시 없이 상대의 종 목록에만 남긴다. 앱을 열었을 때 알면 되는 일에 쓴다. 살금살금 모드면 남기지 않는다.
-func (a *App) LeaveInboxNote(ctx context.Context, from User, note PushNote) {
-	a.recordInbox(ctx, from, note)
-}
-
 // LeaveForPartner는 푸시 없이 상대의 종 목록에만 남긴다. 푸시로 부르기에는 가벼운 소식에 쓴다. 살금살금 모드면 남기지 않는다.
 func (a *App) LeaveForPartner(from User, note PushNote) {
 	if from.CoupleID == nil {

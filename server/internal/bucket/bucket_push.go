@@ -7,13 +7,37 @@ import (
 	"thread-of-destiny/server/internal/core"
 )
 
-// queuePush는 담았거나 이뤘다고 체크한 것을 모았다가 상대에게 알린다.
+// bucketFields는 고쳤을 때 상대에게 알릴 항목들이다. 깃발 이름은 지도에서 고치는 것이라 이은 깃발만 본다.
+const bucketFields = `json_build_array(json_build_array('제목', b.title), json_build_array('카테고리', b.categories), json_build_array('위치', b.flag_id),
+	json_build_array('먹도감 음식', b.food_id), json_build_array('이룬 날', (b.done_at at time zone 'Asia/Seoul')::date), json_build_array('메모', b.memo), json_build_array('사진', b.photo_id))::text`
+
+// queuePush는 담았거나 이뤘다고 체크했거나 고친 것을 모았다가 상대에게 알린다.
 func (a *Service) queuePush(ctx context.Context, u core.User, push core.ItemPush) {
 	a.QueueItemPush(ctx, &a.pushes, u, push, a.sendPush)
 }
 
 func (a *Service) sendPush(pushes []core.ItemPush) {
-	a.SendItemPush(pushes, `select id::text, title, '', (done_at is not null)::int from bucket_items where id::text = any($1) and couple_id = $2`, bucketPushNote)
+	a.SendItemPush(pushes, `select b.id::text, b.title, '', (b.done_at is not null)::int, false, `+bucketFields+` from bucket_items b where b.id::text = any($1) and b.couple_id = $2`, core.ItemNotes{Added: bucketPushNote, Edited: bucketEditNote, Undone: bucketUndoneNote, Removed: bucketRemovedNote})
+}
+
+func bucketUndoneNote(from core.User, items []core.PushedItem) core.PushNote {
+	title := "님이 이룬 버킷리스트의 체크를 풀었어요"
+	if len(items) > 1 {
+		title = fmt.Sprintf("님이 이룬 버킷리스트 %d개의 체크를 풀었어요", len(items))
+	}
+	return core.PushNote{Kind: core.PushBucket, Title: from.Nickname + title, Body: core.ItemNames(items), Path: bucketPath(items[len(items)-1].ID), Thread: "bucket"}
+}
+
+func bucketRemovedNote(from core.User, items []core.PushedItem) core.PushNote {
+	return core.PushNote{Kind: core.PushBucket, Title: fmt.Sprintf("%s님이 버킷리스트에서 %d개를 지웠어요", from.Nickname, len(items)), Body: core.ItemNames(items), Path: "/gifts/bucket", Thread: "bucket"}
+}
+
+func bucketEditNote(from core.User, items []core.PushedItem) core.PushNote {
+	title := "님이 버킷리스트를 수정했어요"
+	if len(items) > 1 {
+		title = fmt.Sprintf("님이 버킷리스트 %d개를 수정했어요", len(items))
+	}
+	return core.PushNote{Kind: core.PushBucket, Title: from.Nickname + title, Body: core.EditedItemNames(items), Path: bucketPath(items[len(items)-1].ID), Thread: "bucket"}
 }
 
 // bucketPushNote는 누르면 마지막에 담거나 이룬 것으로 간다.

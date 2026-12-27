@@ -36,7 +36,7 @@ func TestSendFlagPushSkipsPulledFlags(t *testing.T) {
 	planted := state.Flags[1].ID
 	flagRequest(t, a, me, http.MethodDelete, pulled, "")
 
-	a.sendFlagPush([]flagPush{{me, pulled}, {me, planted}})
+	a.sendFlagPush([]flagPush{{from: me, id: pulled}, {from: me, id: planted}})
 	a.Notifying.Wait()
 	var body, path string
 	if err := a.DB.QueryRow(context.Background(), `select body, path from inbox_items where user_id = $1`, partner.ID).Scan(&body, &path); err != nil {

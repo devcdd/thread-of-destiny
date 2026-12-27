@@ -1,3 +1,4 @@
+import { useMe } from "@/features/account/queries";
 import { useState } from "react";
 import { type IQuestion } from "@/features/questions/api";
 import { useUpdateQuestionMutation } from "@/features/questions/mutations";
@@ -32,6 +33,7 @@ export const QuestionEditor = ({ question, partnerName, onClose }: { question: I
   const [options, setOptions] = useState(initial.options);
   const updateMutation = useUpdateQuestionMutation();
   const toast = useToast();
+  const isQuiet = useMe().data?.quietMode ?? false;
   // 답을 가리는 종류로 바꾸면 나눈 대화를 볼 수 없게 되어서 서버도 막는다.
   const canChangeType = question.messageCount === 0;
   const { kind, mode } = QUESTION_TYPES[type];
@@ -132,7 +134,7 @@ export const QuestionEditor = ({ question, partnerName, onClose }: { question: I
         ) : (
           <p className="text-[0.85rem] break-keep text-muted">
             {dropsMyAnswer ? (kind === question.kind ? "내가 고른 선택지를 빼면 내 답도 지워져요. " : "종류를 바꾸면 내가 한 답은 지워져요. ") : ""}
-            수정해도 {partnerName}에게 다시 알리지 않아요.
+            {isQuiet ? "살금살금 모드라 알림은 가지 않아요." : `수정하면 ${partnerName}에게 알림이 가요.`}
           </p>
         )}
         {updateMutation.error && <p className="text-[0.85rem] text-thread">{updateMutation.error.message}</p>}

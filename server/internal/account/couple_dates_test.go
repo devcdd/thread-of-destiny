@@ -18,6 +18,7 @@ func flushDateEdits(a *Service, users ...core.User) {
 			}
 		}
 	}
+	a.Notifying.Wait()
 }
 
 // dateNotesOf는 u의 받은 소식을 온 순서대로 돌려준다.

@@ -258,7 +258,7 @@ func (a *Service) HandleCreatePlay(w http.ResponseWriter, r *http.Request) error
 	return httpx.WriteJSON(w, http.StatusCreated, item)
 }
 
-// PUT /api/plays/{id} — 누가 남겼든 두 사람 모두 고칠 수 있다. 안 본 것에 본 날을 처음 적을 때만 상대에게 알린다. 창을 연 뒤에 누가 고쳤거나 체크나 포스터를 바꿨으면 덮어쓰지 않고 409로 답한다.
+// PUT /api/plays/{id} — 누가 남겼든 두 사람 모두 고칠 수 있다. 안 본 것에 본 날을 처음 적었거나 바뀐 것이 있으면 상대에게 알린다. 창을 연 뒤에 누가 고쳤거나 체크나 포스터를 바꿨으면 덮어쓰지 않고 409로 답한다.
 func (a *Service) HandleUpdatePlay(w http.ResponseWriter, r *http.Request) error {
 	in, err := a.readPlayInput(r)
 	if err != nil {
@@ -270,16 +270,19 @@ func (a *Service) HandleUpdatePlay(w http.ResponseWriter, r *http.Request) error
 		return err
 	}
 	defer tx.Rollback(r.Context())
-	var newlySeen, dayChanged bool
+	var (
+		newlySeen, dayChanged bool
+		fields                string
+	)
 	item, err := scanPlay(tx.QueryRow(r.Context(), `update play_items p set title = $3, category = $4, memo = $5, seen_on = $6, `+seenMark("$6::date", "$8::uuid", "now()")+`, updated_at = now(),
 			seen_time = case when $6::date is null then null when $14 then $15::time else p.seen_time end,
 			place_label = case when $9 then $10 else p.place_label end, place_address = case when $9 then $11 else p.place_address end,
 			place_lat = case when $9 then $12 else p.place_lat end, place_lng = case when $9 then $13 else p.place_lng end,
 			map_hidden = p.map_hidden and (not $9 or (p.place_label is not distinct from $10 and p.place_lat is not distinct from $12 and p.place_lng is not distinct from $13))
-		from (select id, seen_on, updated_at from play_items where id::text = $1 and couple_id = $2 for update) old
+		from (select p.id, p.seen_on, p.updated_at, `+playFields+` as fields from play_items p where p.id::text = $1 and p.couple_id = $2 for update) old
 		where p.id = old.id and ($7::timestamptz is null or old.updated_at = $7)
-		returning `+playCols+`, old.seen_on is null and p.seen_on is not null, old.seen_on is distinct from p.seen_on`,
-		append([]any{r.PathValue("id"), u.CoupleID, in.title, in.category, in.memo, in.seenOn, in.baseUpdatedAt, u.ID, in.placeSent}, append(in.place.Args(), in.timeSent, in.seenTime)...)...), &newlySeen, &dayChanged)
+		returning `+playCols+`, old.seen_on is null and p.seen_on is not null, old.seen_on is distinct from p.seen_on, old.fields`,
+		append([]any{r.PathValue("id"), u.CoupleID, in.title, in.category, in.memo, in.seenOn, in.baseUpdatedAt, u.ID, in.placeSent}, append(in.place.Args(), in.timeSent, in.seenTime)...)...), &newlySeen, &dayChanged, &fields)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return core.MissingOrChanged(r.Context(), a.DB, "play_items", r.PathValue("id"), u, playNotFound, "그 사이 이 기록이 수정됐어요. 바뀐 내용을 보고 다시 수정해 주세요")
 	}
@@ -292,9 +295,7 @@ func (a *Service) HandleUpdatePlay(w http.ResponseWriter, r *http.Request) error
 	if err := tx.Commit(r.Context()); err != nil {
 		return err
 	}
-	if newlySeen {
-		a.queuePush(r.Context(), u, core.ItemPush{ID: item.ID, IsDone: true})
-	}
+	a.queuePush(r.Context(), u, core.ItemPush{ID: item.ID, IsDone: newlySeen, EditedFrom: fields})
 	return httpx.WriteJSON(w, http.StatusOK, item)
 }
 
@@ -365,10 +366,13 @@ func (a *Service) HandleSetPlaySeen(w http.ResponseWriter, r *http.Request) erro
 	if newlySeen && body.Restore == nil {
 		a.queuePush(r.Context(), u, core.ItemPush{ID: item.ID, IsDone: true})
 	}
+	if dayChanged && item.SeenOn == nil {
+		a.queuePush(r.Context(), u, core.ItemPush{ID: item.ID, IsUndone: true, DaysBefore: 1})
+	}
 	return httpx.WriteJSON(w, http.StatusOK, item)
 }
 
-// DELETE /api/plays/{id} — 본 날에 저절로 만든 일정은 같이 지우고, 사람이 이은 일정은 남긴다.
+// DELETE /api/plays/{id} — 본 날에 저절로 만든 일정은 같이 지우고, 사람이 이은 일정은 남긴다. 작품을 지운 것만 상대에게 알린다.
 func (a *Service) HandleDeletePlay(w http.ResponseWriter, r *http.Request) error {
 	tx, err := a.DB.Begin(r.Context())
 	if err != nil {
@@ -379,9 +383,13 @@ func (a *Service) HandleDeletePlay(w http.ResponseWriter, r *http.Request) error
 		r.PathValue("id"), core.CurrentUser(r).CoupleID); err != nil {
 		return err
 	}
-	var photoID *string
-	err = tx.QueryRow(r.Context(), `delete from play_items where id::text = $1 and couple_id = $2 returning photo_id::text`,
-		r.PathValue("id"), core.CurrentUser(r).CoupleID).Scan(&photoID)
+	var (
+		photoID *string
+		removed core.PushedItem
+	)
+	u := core.CurrentUser(r)
+	err = tx.QueryRow(r.Context(), `delete from play_items where id::text = $1 and couple_id = $2 returning photo_id::text, id::text, title, category`,
+		r.PathValue("id"), u.CoupleID).Scan(&photoID, &removed.ID, &removed.Name, &removed.Category)
 	if err != nil {
 		return httpx.NotFound(err, playNotFound)
 	}
@@ -391,21 +399,22 @@ func (a *Service) HandleDeletePlay(w http.ResponseWriter, r *http.Request) error
 	if photoID != nil {
 		a.Media.RemovePhotoFiles(*photoID)
 	}
+	a.queuePush(r.Context(), u, core.ItemPush{ID: removed.ID, Removed: &removed})
 	return httpx.NoContent(w)
 }
 
 // POST /api/plays/{id}/poster — 본문은 포스터 원본 바이트 그대로다. 포스터는 한 장이라 이미 있으면 바꾼다.
 func (a *Service) HandlePutPlayPoster(w http.ResponseWriter, r *http.Request) error {
-	id, coupleID := r.PathValue("id"), core.CurrentUser(r).CoupleID
+	id, u := r.PathValue("id"), core.CurrentUser(r)
 	// 20MB를 다 받고 변환까지 한 뒤에 막으면 아까워서, 있는지 먼저 본다.
-	if err := a.playExists(r, id, coupleID); err != nil {
+	if err := a.playExists(r, id, u.CoupleID); err != nil {
 		return err
 	}
 	processed, err := a.Media.ReceivePhoto(w, r, imaging.GradePoster)
 	if err != nil {
 		return err
 	}
-	return a.savePoster(w, r, id, coupleID, processed)
+	return a.savePoster(w, r, id, u, processed)
 }
 
 func (a *Service) playExists(r *http.Request, id string, coupleID *string) error {
@@ -415,18 +424,21 @@ func (a *Service) playExists(r *http.Request, id string, coupleID *string) error
 }
 
 // savePoster는 줄인 포스터를 파일로 쓰고 행에 잇는다. 원래 포스터 파일은 커밋한 뒤에 지운다.
-func (a *Service) savePoster(w http.ResponseWriter, r *http.Request, id string, coupleID *string, processed imaging.Photo) error {
+func (a *Service) savePoster(w http.ResponseWriter, r *http.Request, id string, u core.User, processed imaging.Photo) error {
 	ctx := r.Context()
 	tx, err := a.DB.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback(ctx)
-	var oldPhotoID *string
+	var (
+		oldPhotoID *string
+		fields     string
+	)
 	item, err := scanPlay(tx.QueryRow(ctx, `update play_items p set photo_id = gen_random_uuid(), photo_width = $3, photo_height = $4, photo_bytes = $5, updated_at = now()
-		from (select id, photo_id from play_items where id::text = $1 and couple_id = $2 for update) old
-		where p.id = old.id returning `+playCols+`, old.photo_id::text`,
-		id, coupleID, processed.Width, processed.Height, processed.Size()), &oldPhotoID)
+		from (select p.id, p.photo_id, `+playFields+` as fields from play_items p where p.id::text = $1 and p.couple_id = $2 for update) old
+		where p.id = old.id returning `+playCols+`, old.photo_id::text, old.fields`,
+		id, u.CoupleID, processed.Width, processed.Height, processed.Size()), &oldPhotoID, &fields)
 	if err != nil {
 		return httpx.NotFound(err, playNotFound)
 	}
@@ -440,20 +452,26 @@ func (a *Service) savePoster(w http.ResponseWriter, r *http.Request, id string, 
 	if oldPhotoID != nil {
 		a.Media.RemovePhotoFiles(*oldPhotoID)
 	}
+	a.queuePush(r.Context(), u, core.ItemPush{ID: item.ID, EditedFrom: fields})
 	return httpx.WriteJSON(w, http.StatusOK, item)
 }
 
 // DELETE /api/plays/{id}/poster
 func (a *Service) HandleDeletePlayPoster(w http.ResponseWriter, r *http.Request) error {
-	var oldPhotoID *string
+	u := core.CurrentUser(r)
+	var (
+		oldPhotoID *string
+		fields     string
+	)
 	item, err := scanPlay(a.DB.QueryRow(r.Context(), `update play_items p set photo_id = null, photo_width = null, photo_height = null, photo_bytes = null, updated_at = now()
-		from (select id, photo_id from play_items where id::text = $1 and couple_id = $2 for update) old
-		where p.id = old.id returning `+playCols+`, old.photo_id::text`, r.PathValue("id"), core.CurrentUser(r).CoupleID), &oldPhotoID)
+		from (select p.id, p.photo_id, `+playFields+` as fields from play_items p where p.id::text = $1 and p.couple_id = $2 for update) old
+		where p.id = old.id returning `+playCols+`, old.photo_id::text, old.fields`, r.PathValue("id"), u.CoupleID), &oldPhotoID, &fields)
 	if err != nil {
 		return httpx.NotFound(err, playNotFound)
 	}
 	if oldPhotoID != nil {
 		a.Media.RemovePhotoFiles(*oldPhotoID)
 	}
+	a.queuePush(r.Context(), u, core.ItemPush{ID: item.ID, EditedFrom: fields})
 	return httpx.WriteJSON(w, http.StatusOK, item)
 }

@@ -54,6 +54,15 @@ func TestScheduleEditNote(t *testing.T) {
 			wantTitle: "연두님이 일정 장소를 바꿨어요", wantBody: "12월 24일 오후 7:00 저녁, 장소 을지면옥", wantOn: "2026-12-24"},
 		{name: "장소를 뺌", before: dinner, after: dinner, beforePlace: "남산",
 			wantTitle: "연두님이 일정 장소를 바꿨어요", wantBody: "12월 24일 오후 7:00 저녁, 장소 없음", wantOn: "2026-12-24"},
+		{name: "메모만 바꿈", before: dinner, after: with(dinner, func(in *scheduleInput) { in.Memo, in.RemindMinutes = "예약 번호 12", new(30) }),
+			wantTitle: "연두님이 일정 메모를 바꿨어요", wantBody: "12월 24일 오후 7:00 저녁, 메모 예약 번호 12", wantOn: "2026-12-24"},
+		{name: "메모를 지움", before: with(dinner, func(in *scheduleInput) { in.Memo = "예약 번호 12" }), after: dinner,
+			wantTitle: "연두님이 일정 메모를 바꿨어요", wantBody: "12월 24일 오후 7:00 저녁, 메모 없음", wantOn: "2026-12-24"},
+		{name: "함께하는 일정의 알림만 바꿈", before: with(dinner, func(in *scheduleInput) { in.Together = true }), after: with(dinner, func(in *scheduleInput) { in.Together, in.RemindMinutes = true, new(30) }),
+			wantTitle: "연두님이 일정 알림을 바꿨어요", wantBody: "12월 24일 오후 7:00 저녁, 알림 30분 전", wantOn: "2026-12-24"},
+		{name: "함께하는 종일 일정의 알림만 바꿈", before: scheduleInput{Title: "여행", StartsOn: "2026-12-24", Together: true},
+			after:     scheduleInput{Title: "여행", StartsOn: "2026-12-24", Together: true, RemindMinutes: new(-9 * 60)},
+			wantTitle: "연두님이 일정 알림을 바꿨어요", wantBody: "12월 24일 여행, 알림 그날 오전 9:00", wantOn: "2026-12-24"},
 		{name: "함께하는 일정으로 바꿈", before: dinner, after: with(dinner, func(in *scheduleInput) { in.Together = true }),
 			wantTitle: "연두님이 함께하는 일정으로 바꿨어요", wantBody: "12월 24일 오후 7:00 저녁", wantOn: "2026-12-24"},
 		{name: "여러 가지를 바꿈", before: dinner, after: with(dinner, func(in *scheduleInput) { in.Title, in.StartsOn = "송년회", "2026-12-30" }), afterPlace: "을지로",
@@ -73,9 +82,9 @@ func TestScheduleEditNote(t *testing.T) {
 
 	past := with(dinner, func(in *scheduleInput) { in.StartsOn = "2026-12-20" })
 	for name, pair := range map[string][2]scheduleInput{
-		"그대로":          {dinner, dinner},
-		"메모와 알림만 바꿈":   {dinner, with(dinner, func(in *scheduleInput) { in.Memo, in.RemindMinutes = "예약 번호 12", new(30) })},
-		"이미 끝난 일정을 고침": {past, with(past, func(in *scheduleInput) { in.Title = "지난 저녁" })},
+		"그대로":           {dinner, dinner},
+		"혼자 일정의 알림만 바꿈": {dinner, with(dinner, func(in *scheduleInput) { in.RemindMinutes = new(30) })},
+		"이미 끝난 일정을 고침":  {past, with(past, func(in *scheduleInput) { in.Title = "지난 저녁" })},
 	} {
 		if note, ok := scheduleEditNote(from, "도윤", storedSchedule(t, pair[0], ""), storedSchedule(t, pair[1], ""), today); ok {
 			t.Errorf("%s: 알리지 않아야 한다: %+v", name, note)

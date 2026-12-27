@@ -267,7 +267,7 @@ func (a *Service) HandleCreateFood(w http.ResponseWriter, r *http.Request) error
 	return httpx.WriteJSON(w, http.StatusCreated, item)
 }
 
-// PUT /api/foods/{id} — 누가 담았든 두 사람 모두 고칠 수 있다. 먹은 날이 늘었을 때만 상대에게 알린다.
+// PUT /api/foods/{id} — 누가 담았든 두 사람 모두 고칠 수 있다. 먹은 날이 늘었거나 바뀐 것이 있으면 상대에게 알린다.
 // 창을 연 뒤에 누가 고쳤거나 체크나 사진을 바꿨으면 덮어쓰지 않고 409로 답한다.
 func (a *Service) HandleUpdateFood(w http.ResponseWriter, r *http.Request) error {
 	in, err := a.readFoodInput(r)
@@ -280,7 +280,7 @@ func (a *Service) HandleUpdateFood(w http.ResponseWriter, r *http.Request) error
 		return err
 	}
 	defer tx.Rollback(ctx)
-	updatedAt, before, err := lockFood(ctx, tx, id, u)
+	updatedAt, fields, before, err := lockFood(ctx, tx, id, u)
 	if err != nil {
 		return err
 	}
@@ -314,6 +314,7 @@ func (a *Service) HandleUpdateFood(w http.ResponseWriter, r *http.Request) error
 	if err := tx.Commit(ctx); err != nil {
 		return err
 	}
+	a.queuePush(ctx, u, core.ItemPush{ID: item.ID, EditedFrom: fields})
 	a.notifyEaten(ctx, u, item, len(before))
 	return httpx.WriteJSON(w, http.StatusOK, item)
 }
@@ -326,27 +327,32 @@ func foodError(err error) error {
 	return httpx.NotFound(err, foodNotFound)
 }
 
-// DELETE /api/foods/{id}
+// DELETE /api/foods/{id} — 지우고 상대에게 알린다.
 func (a *Service) HandleDeleteFood(w http.ResponseWriter, r *http.Request) error {
-	var photoID *string
-	err := a.DB.QueryRow(r.Context(), `delete from food_items where id::text = $1 and couple_id = $2 returning photo_id::text`,
-		r.PathValue("id"), core.CurrentUser(r).CoupleID).Scan(&photoID)
+	var (
+		photoID *string
+		removed core.PushedItem
+	)
+	u := core.CurrentUser(r)
+	err := a.DB.QueryRow(r.Context(), `delete from food_items where id::text = $1 and couple_id = $2 returning photo_id::text, id::text, name`,
+		r.PathValue("id"), u.CoupleID).Scan(&photoID, &removed.ID, &removed.Name)
 	if err != nil {
 		return foodError(err)
 	}
 	if photoID != nil {
 		a.Media.RemovePhotoFiles(*photoID)
 	}
+	a.queuePush(r.Context(), u, core.ItemPush{ID: removed.ID, Removed: &removed})
 	return httpx.NoContent(w)
 }
 
 // POST /api/foods/{id}/photo — 본문은 사진 원본 바이트 그대로다. 사진은 한 장이라 이미 있으면 바꾼다.
 func (a *Service) HandlePutFoodPhoto(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
-	id, coupleID := r.PathValue("id"), core.CurrentUser(r).CoupleID
+	id, u := r.PathValue("id"), core.CurrentUser(r)
 	// 20MB를 다 받고 변환까지 한 뒤에 막으면 아까워서, 음식이 있는지와 먹었는지 먼저 본다.
 	var eaten bool
-	err := a.DB.QueryRow(ctx, `select eaten_on is not null from food_items where id::text = $1 and couple_id = $2`, id, coupleID).Scan(&eaten)
+	err := a.DB.QueryRow(ctx, `select eaten_on is not null from food_items where id::text = $1 and couple_id = $2`, id, u.CoupleID).Scan(&eaten)
 	if err != nil {
 		return httpx.NotFound(err, foodNotFound)
 	}
@@ -364,11 +370,14 @@ func (a *Service) HandlePutFoodPhoto(w http.ResponseWriter, r *http.Request) err
 		return err
 	}
 	defer tx.Rollback(ctx)
-	var oldPhotoID *string
+	var (
+		oldPhotoID *string
+		fields     string
+	)
 	item, err := scanFood(tx.QueryRow(ctx, `update food_items f set photo_id = gen_random_uuid(), photo_width = $3, photo_height = $4, photo_bytes = $5, updated_at = now()
-		from (select id, photo_id from food_items where id::text = $1 and couple_id = $2 for update) old
-		where f.id = old.id returning `+foodCols+`, old.photo_id::text`,
-		id, coupleID, processed.Width, processed.Height, processed.Size()), &oldPhotoID)
+		from (select f.id, f.photo_id, `+foodFields+` as fields from food_items f where f.id::text = $1 and f.couple_id = $2 for update) old
+		where f.id = old.id returning `+foodCols+`, old.photo_id::text, old.fields`,
+		id, u.CoupleID, processed.Width, processed.Height, processed.Size()), &oldPhotoID, &fields)
 	if err != nil {
 		return foodError(err)
 	}
@@ -382,20 +391,26 @@ func (a *Service) HandlePutFoodPhoto(w http.ResponseWriter, r *http.Request) err
 	if oldPhotoID != nil {
 		a.Media.RemovePhotoFiles(*oldPhotoID)
 	}
+	a.queuePush(r.Context(), u, core.ItemPush{ID: item.ID, EditedFrom: fields})
 	return httpx.WriteJSON(w, http.StatusOK, item)
 }
 
 // DELETE /api/foods/{id}/photo
 func (a *Service) HandleDeleteFoodPhoto(w http.ResponseWriter, r *http.Request) error {
-	var oldPhotoID *string
+	var (
+		oldPhotoID *string
+		fields     string
+	)
+	u := core.CurrentUser(r)
 	item, err := scanFood(a.DB.QueryRow(r.Context(), `update food_items f set photo_id = null, photo_width = null, photo_height = null, photo_bytes = null, updated_at = now()
-		from (select id, photo_id from food_items where id::text = $1 and couple_id = $2 for update) old
-		where f.id = old.id returning `+foodCols+`, old.photo_id::text`, r.PathValue("id"), core.CurrentUser(r).CoupleID), &oldPhotoID)
+		from (select f.id, f.photo_id, `+foodFields+` as fields from food_items f where f.id::text = $1 and f.couple_id = $2 for update) old
+		where f.id = old.id returning `+foodCols+`, old.photo_id::text, old.fields`, r.PathValue("id"), u.CoupleID), &oldPhotoID, &fields)
 	if err != nil {
 		return foodError(err)
 	}
 	if oldPhotoID != nil {
 		a.Media.RemovePhotoFiles(*oldPhotoID)
 	}
+	a.queuePush(r.Context(), u, core.ItemPush{ID: item.ID, EditedFrom: fields})
 	return httpx.WriteJSON(w, http.StatusOK, item)
 }

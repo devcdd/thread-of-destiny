@@ -76,18 +76,18 @@ func daysNotIn(days, other []core.Day) []core.Day {
 	return slices.DeleteFunc(slices.Clone(days), func(d core.Day) bool { return slices.ContainsFunc(other, d.Equal) })
 }
 
-// lockFood는 음식을 고치는 동안 다른 요청이 끼어들지 못하게 잡고, 마지막으로 고친 때와 먹은 날을 최근 것부터 준다.
-func lockFood(ctx context.Context, tx pgx.Tx, id string, u core.User) (updatedAt time.Time, days []core.Day, err error) {
-	err = tx.QueryRow(ctx, `select updated_at from food_items where id::text = $1 and couple_id = $2 for update`, id, u.CoupleID).Scan(&updatedAt)
+// lockFood는 음식을 고치는 동안 다른 요청이 끼어들지 못하게 잡고, 마지막으로 고친 때와 foodFields, 먹은 날을 최근 것부터 준다.
+func lockFood(ctx context.Context, tx pgx.Tx, id string, u core.User) (updatedAt time.Time, fields string, days []core.Day, err error) {
+	err = tx.QueryRow(ctx, `select f.updated_at, `+foodFields+` from food_items f where f.id::text = $1 and f.couple_id = $2 for update`, id, u.CoupleID).Scan(&updatedAt, &fields)
 	if err != nil {
-		return updatedAt, nil, httpx.NotFound(err, foodNotFound)
+		return updatedAt, fields, nil, httpx.NotFound(err, foodNotFound)
 	}
 	rows, err := tx.Query(ctx, `select day from food_eaten_days where food_id::text = $1 order by day desc`, id)
 	if err != nil {
-		return updatedAt, nil, err
+		return updatedAt, fields, nil, err
 	}
 	days, err = pgx.CollectRows(rows, pgx.RowTo[core.Day])
-	return updatedAt, days, err
+	return updatedAt, fields, days, err
 }
 
 // writeEatenDays는 먹은 날을 before에서 after로 바꾼다. 날짜만 고친 것은 처음 체크한 사람과 때를 그대로 둔다.
@@ -127,7 +127,7 @@ func touchFood(ctx context.Context, tx pgx.Tx, id string) (FoodItem, error) {
 		where f.id::text = $1 returning `+foodCols, id))
 }
 
-// notifyEaten은 먹은 날이 늘었을 때만 상대에게 알린다. 날짜를 고치거나 뺀 것은 알리지 않는다.
+// notifyEaten은 먹은 날이 늘었을 때만 상대에게 알린다.
 func (a *Service) notifyEaten(ctx context.Context, u core.User, item FoodItem, before int) {
 	if len(item.EatenDays) > before {
 		a.queuePush(ctx, u, core.ItemPush{ID: item.ID, IsDone: true, DaysBefore: before})
@@ -142,7 +142,7 @@ func (a *Service) changeEatenDays(w http.ResponseWriter, r *http.Request, isQuie
 		return err
 	}
 	defer tx.Rollback(ctx)
-	_, before, err := lockFood(ctx, tx, id, u)
+	_, _, before, err := lockFood(ctx, tx, id, u)
 	if err != nil {
 		return err
 	}
@@ -158,6 +158,9 @@ func (a *Service) changeEatenDays(w http.ResponseWriter, r *http.Request, isQuie
 	}
 	if !isQuiet {
 		a.notifyEaten(ctx, u, item, len(before))
+	}
+	if len(item.EatenDays) < len(before) {
+		a.queuePush(ctx, u, core.ItemPush{ID: item.ID, IsUndone: true, DaysBefore: len(before)})
 	}
 	return httpx.WriteJSON(w, http.StatusOK, item)
 }

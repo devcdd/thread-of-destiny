@@ -199,8 +199,8 @@ func (a *Service) HandlePutPlayTMDBPoster(w http.ResponseWriter, r *http.Request
 		return httpx.Error(http.StatusBadRequest, "포스터 주소가 올바르지 않아요")
 	}
 	ctx := r.Context()
-	id, coupleID := r.PathValue("id"), core.CurrentUser(r).CoupleID
-	if err := a.playExists(r, id, coupleID); err != nil {
+	id, u := r.PathValue("id"), core.CurrentUser(r)
+	if err := a.playExists(r, id, u.CoupleID); err != nil {
 		return err
 	}
 	data, err := a.fetchTMDBPoster(ctx, body.PosterPath)
@@ -220,5 +220,5 @@ func (a *Service) HandlePutPlayTMDBPoster(w http.ResponseWriter, r *http.Request
 		log.Printf("play poster %s: %v", body.PosterPath, err)
 		return httpx.Error(http.StatusBadGateway, "TMDB 포스터를 읽지 못했어요")
 	}
-	return a.savePoster(w, r, id, coupleID, processed)
+	return a.savePoster(w, r, id, u, processed)
 }

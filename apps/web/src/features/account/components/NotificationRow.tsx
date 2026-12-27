@@ -30,7 +30,7 @@ const GROUPS: { label: string; kinds: { kind: TPushKind; label: string }[] }[] =
     label: "지도",
     kinds: [
       { kind: "map", label: "찾아가기 출발, 만남, 도착" },
-      { kind: "flag", label: "깃발을 꽂았을 때" },
+      { kind: "flag", label: "꽂거나 수정하거나 뽑은 깃발" },
     ],
   },
   {
@@ -44,18 +44,18 @@ const GROUPS: { label: string; kinds: { kind: TPushKind; label: string }[] }[] =
   {
     label: "정하자, 밸런스게임",
     kinds: [
-      { kind: "question", label: "새 질문" },
+      { kind: "question", label: "새 질문과 수정한 질문" },
       { kind: "answer", label: "상대의 답" },
       { kind: "chat", label: "대화" },
     ],
   },
-  { label: "버킷리스트", kinds: [{ kind: "bucket", label: "새로 담은 버킷리스트와 이룬 것" }] },
-  { label: "먹도감", kinds: [{ kind: "food", label: "새로 추가한 음식과 먹은 음식" }] },
-  { label: "놀도감", kinds: [{ kind: "play", label: "새로 추가한 영화, 시리즈, 공연, 전시회와 본 것" }] },
+  { label: "버킷리스트", kinds: [{ kind: "bucket", label: "새로 담거나 이룬 것, 수정하거나 지운 것" }] },
+  { label: "먹도감", kinds: [{ kind: "food", label: "새로 추가하거나 먹은 음식, 수정하거나 지운 음식" }] },
+  { label: "놀도감", kinds: [{ kind: "play", label: "새로 추가하거나 본 영화, 시리즈, 공연, 전시회, 수정하거나 지운 것" }] },
   {
     label: "캘린더",
     kinds: [
-      { kind: "schedule", label: "상대가 등록하거나 바꾼 일정" },
+      { kind: "schedule", label: "상대가 등록하거나 수정하거나 지운 일정" },
       { kind: "reminder", label: "일정 알림" },
       { kind: "anniversary", label: "기념일 알림" },
     ],

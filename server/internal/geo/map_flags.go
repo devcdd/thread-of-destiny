@@ -101,10 +101,20 @@ func (a *Service) writeMapState(w http.ResponseWriter, r *http.Request) error {
 const flagGone = "이미 뽑은 깃발이에요"
 
 // updateFlag는 지도에 꽂힌 깃발 한 줄을 set대로 고치고 바뀐 지도를 돌려준다. set의 $3이 value다. 상대가 꽂은 것도 고칠 수 있다.
+// 이름이나 메모가 바뀌었으면 상대에게 알린다.
 func (a *Service) updateFlag(w http.ResponseWriter, r *http.Request, set string, value any) error {
-	tag, err := a.DB.Exec(r.Context(), `update map_flags set `+set+` where id::text = $1 and couple_id = $2 and not hidden`, r.PathValue("id"), core.CurrentUser(r).CoupleID, value)
-	if err := httpx.Affected(tag, err, flagGone); err != nil {
-		return err
+	var (
+		id          string
+		before, now flagText
+	)
+	u := core.CurrentUser(r)
+	err := a.DB.QueryRow(r.Context(), `with old as (select id, name, memo from map_flags where id::text = $1 and couple_id = $2 and not hidden for update)
+		update map_flags g set `+set+` from old where g.id = old.id returning g.id::text, old.name, old.memo, g.name, g.memo`, r.PathValue("id"), u.CoupleID, value).Scan(&id, &before.name, &before.memo, &now.name, &now.memo)
+	if err != nil {
+		return httpx.NotFound(err, flagGone)
+	}
+	if now != before {
+		a.queueFlagChange(r.Context(), u, id, before)
 	}
 	return a.writeMapState(w, r)
 }
@@ -292,22 +302,28 @@ func (a *Service) HandleColorFlag(w http.ResponseWriter, r *http.Request) error 
 	return a.updateFlag(w, r, `color = nullif($3, '')`, color)
 }
 
-// DELETE /api/map/flags/{id} — 깃발을 뽑는다. 상대가 꽂은 것도 뽑을 수 있다.
+// DELETE /api/map/flags/{id} — 깃발을 뽑고 상대에게 알린다. 상대가 꽂은 것도 뽑을 수 있다.
 func (a *Service) HandleRemoveFlag(w http.ResponseWriter, r *http.Request) error {
-	found, err := pullFlag(r.Context(), a.DB, *core.CurrentUser(r).CoupleID, r.PathValue("id"))
+	u, id := core.CurrentUser(r), r.PathValue("id")
+	pulled, err := pullFlag(r.Context(), a.DB, *u.CoupleID, id)
 	if err != nil {
 		return err
 	}
-	if !found {
+	if pulled == nil {
 		return httpx.Error(http.StatusNotFound, flagGone)
 	}
+	a.queueFlagChange(r.Context(), u, id, *pulled)
 	return a.writeMapState(w, r)
 }
 
-// pullFlag는 깃발을 지도에서 뺀다. 다시 꽂으면 이름과 메모까지 돌아오게 지우지 않고 숨긴다. 이미 뽑았으면 found가 false다.
-func pullFlag(ctx context.Context, q core.Execer, coupleID, id string) (found bool, err error) {
-	tag, err := q.Exec(ctx, `update map_flags set hidden = true where id::text = $1 and couple_id = $2 and not hidden`, id, coupleID)
-	return tag.RowsAffected() > 0, err
+// pullFlag는 깃발을 지도에서 뺀다. 다시 꽂으면 이름과 메모까지 돌아오게 지우지 않고 숨긴다. 뽑은 깃발을 돌려주고, 이미 뽑았으면 nil이다.
+func pullFlag(ctx context.Context, q core.Queryer, coupleID, id string) (*flagText, error) {
+	var pulled flagText
+	err := q.QueryRow(ctx, `update map_flags set hidden = true where id::text = $1 and couple_id = $2 and not hidden returning name, memo`, id, coupleID).Scan(&pulled.name, &pulled.memo)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil, nil
+	}
+	return &pulled, err
 }
 
 // DELETE /api/map/flags/{id}/pulled — 뽑아 둔 깃발을 이름과 메모까지 지운다. 상대가 꽂은 것도 지울 수 있다.
@@ -333,7 +349,7 @@ func (a *Service) HandleDeletePulledFlag(w http.ResponseWriter, r *http.Request)
 	return a.writeMapState(w, r)
 }
 
-// POST /api/map/pull — 지도의 한 자리를 뽑는다. 깃발과 그 자리의 먹도감 음식, 놀도감 작품, 일정 장소를 지우지 않고 지도에서만 뺀다.
+// POST /api/map/pull — 지도의 한 자리를 뽑는다. 깃발과 그 자리의 먹도감 음식, 놀도감 작품, 일정 장소를 지우지 않고 지도에서만 뺀다. 깃발을 뽑은 것만 상대에게 알린다.
 // 일정은 장소가 여럿일 수 있어서 일정이 아니라 그 자리의 일정 장소(schedulePlaceIds)를 받는다.
 func (a *Service) HandlePullPlace(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
@@ -346,14 +362,16 @@ func (a *Service) HandlePullPlace(w http.ResponseWriter, r *http.Request) error 
 		return err
 	}
 	ctx := r.Context()
-	coupleID := *core.CurrentUser(r).CoupleID
+	u := core.CurrentUser(r)
+	coupleID := *u.CoupleID
 	tx, err := a.DB.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback(ctx)
+	var pulled *flagText
 	if body.FlagID != "" {
-		if _, err := pullFlag(ctx, tx, coupleID, body.FlagID); err != nil {
+		if pulled, err = pullFlag(ctx, tx, coupleID, body.FlagID); err != nil {
 			return err
 		}
 	}
@@ -369,6 +387,9 @@ func (a *Service) HandlePullPlace(w http.ResponseWriter, r *http.Request) error 
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return err
+	}
+	if pulled != nil {
+		a.queueFlagChange(ctx, u, body.FlagID, *pulled)
 	}
 	return a.writeMapState(w, r)
 }

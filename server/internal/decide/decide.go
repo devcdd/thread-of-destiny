@@ -464,7 +464,7 @@ func checkEditable(d questionDetail, u core.User, locked error) error {
 	return nil
 }
 
-// PUT /api/questions/{id} — 만든 사람이 상대가 답하기 전까지 질문과 선택지, 종류를 고친다. 상대에게 다시 알리지 않는다.
+// PUT /api/questions/{id} — 만든 사람이 상대가 답하기 전까지 질문과 선택지, 종류를 고치고 상대에게 알린다.
 // title만 보내면 질문 글만 고친다. 이것은 상대가 답한 뒤에도 되고, 그때는 고친 때를 남겨 상대도 바뀐 것을 알게 한다.
 // options는 고르기 질문에만 쓴다. 있던 선택지는 id를 같이 보내야 목록의 자리와 그 선택지를 고른 내 답이 남는다.
 // kind와 mode를 비우면 종류를 그대로 둔다. 고르기와 직접 쓰기 사이를 바꾸면 내가 먼저 한 답은 지워진다.
@@ -520,8 +520,9 @@ func (a *Service) HandleUpdateQuestion(w http.ResponseWriter, r *http.Request) e
 			d.ID, title, form.Kind, form.Mode, form.AuthorAnswers, d.PartnerAnswered); err != nil {
 			return nil, err
 		}
+		tell := func() { a.queueQuestionEdit(ctx, u, d) }
 		if isTitleOnly {
-			return nil, nil
+			return tell, nil
 		}
 		if err := replaceOptions(ctx, tx, d, u, options); err != nil {
 			return nil, err
@@ -532,9 +533,12 @@ func (a *Service) HandleUpdateQuestion(w http.ResponseWriter, r *http.Request) e
 		}
 		isFixed, err := fixAnswerNotes(ctx, tx, u, d, after)
 		if err != nil || !isFixed {
-			return nil, err
+			return tell, err
 		}
-		return func() { a.Changes.Bump(*u.CoupleID, "", a.Now(), core.AreaInbox) }, nil
+		return func() {
+			a.Changes.Bump(*u.CoupleID, "", a.Now(), core.AreaInbox)
+			tell()
+		}, nil
 	})
 }
 

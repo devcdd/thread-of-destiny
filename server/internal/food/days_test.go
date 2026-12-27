@@ -167,11 +167,11 @@ func TestFoodUpdateDays(t *testing.T) {
 	}
 
 	_, moved := update(`"eatenDays":["2026-05-07","2026-02-03"]`)
-	if daysOf(moved) != "2026-05-07 2026-02-03" || *moved.EatenDays[0].By != me.ID || notes() != 0 {
-		t.Fatalf("날짜만 고치면 체크한 사람을 그대로 두고 알리지 않아야 합니다: %+v", moved.EatenDays)
+	if daysOf(moved) != "2026-05-07 2026-02-03" || *moved.EatenDays[0].By != me.ID || notes() != 1 {
+		t.Fatalf("날짜만 고쳐도 체크한 사람을 그대로 두고 상대에게 알려야 합니다: %+v", moved.EatenDays)
 	}
 	_, more := update(`"eatenDays":["2026-06-01","2026-05-07","2026-02-03","2026-06-01"]`)
-	if daysOf(more) != "2026-06-01 2026-05-07 2026-02-03" || *more.EatenDays[0].By != partner.ID || *more.EatenDays[1].By != me.ID || notes() != 1 {
+	if daysOf(more) != "2026-06-01 2026-05-07 2026-02-03" || *more.EatenDays[0].By != partner.ID || *more.EatenDays[1].By != me.ID || notes() != 2 {
 		t.Fatalf("더한 날은 고친 사람이 적은 것으로 남기고 알려야 합니다: %+v", more.EatenDays)
 	}
 

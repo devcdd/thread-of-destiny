@@ -345,7 +345,7 @@ func (a *Service) HandleGetSchedule(w http.ResponseWriter, r *http.Request) erro
 	return httpx.WriteJSON(w, http.StatusOK, one[0])
 }
 
-// PUT /api/schedules/{id} — 둘 중 누구나 고친다. 날짜나 이름, 장소처럼 상대가 알아야 할 것이 바뀌면 알린다.
+// PUT /api/schedules/{id} — 둘 중 누구나 고친다. 날짜나 이름, 장소, 메모처럼 상대가 알아야 할 것이 바뀌면 알린다.
 func (a *Service) HandleUpdateSchedule(w http.ResponseWriter, r *http.Request) error {
 	in, f, err := readScheduleInput(r)
 	if err != nil {

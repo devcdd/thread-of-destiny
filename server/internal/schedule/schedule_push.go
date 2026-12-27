@@ -54,7 +54,8 @@ func (a *Service) sendScheduleEdit(edits []scheduleEdit) {
 	}
 }
 
-// scheduleEditNote는 상대가 알아야 할 것이 바뀌었을 때만 알림을 만든다. 메모와 알림 시각만 바꿨거나 고쳤다가 되돌렸거나 이미 끝난 일정이면 false다.
+// scheduleEditNote는 상대가 알아야 할 것이 바뀌었을 때만 알림을 만든다. 고쳤다가 되돌렸거나 이미 끝난 일정이면 false다.
+// 일정 알림은 함께하는 일정일 때만 상대에게도 울려서, 혼자 일정의 알림만 바꾼 것도 false다.
 func scheduleEditNote(from core.User, partnerName string, before, after Schedule, today core.Day) (core.PushNote, bool) {
 	old, now := before.fields(), after.fields()
 	if old.endsBefore(today) && now.endsBefore(today) {
@@ -63,6 +64,7 @@ func scheduleEditNote(from core.User, partnerName string, before, after Schedule
 	oldWhen, nowWhen, isWhenChanged := whenChange(old, now)
 	isRenamed := old.Title != now.Title
 	isPlaceChanged := old.Location != now.Location
+	isMemoChanged := old.Memo != now.Memo
 	isTogetherChanged := old.Together != now.Together
 	// 함께하는 일정은 주인을 보지 않아서, 주인만 바뀐 것은 바뀐 것으로 치지 않는다.
 	isOwnerChanged := !now.Together && (isTogetherChanged || before.AuthorID != after.AuthorID)
@@ -94,6 +96,14 @@ func scheduleEditNote(from core.User, partnerName string, before, after Schedule
 	} else if isOwnerChanged {
 		did = append(did, "자기 일정으로 바꿨어요")
 	}
+	if isMemoChanged {
+		did = append(did, "일정 메모를 바꿨어요")
+	}
+	// 종일 여부를 바꾸면 화면이 알림도 같이 바꿔서, 다른 것이 바뀌었으면 알림은 따로 말하지 않는다.
+	isRemindChanged := len(did) == 0 && now.Together && old.remindLabel() != now.remindLabel()
+	if isRemindChanged {
+		did = append(did, "일정 알림을 바꿨어요")
+	}
 	if len(did) == 0 {
 		return core.PushNote{}, false
 	}
@@ -117,6 +127,14 @@ func scheduleEditNote(from core.User, partnerName string, before, after Schedule
 		body += ", 장소 없음"
 	} else if isPlaceChanged {
 		body += ", 장소 " + now.Location
+	}
+	if isMemoChanged && now.Memo == "" {
+		body += ", 메모 없음"
+	} else if isMemoChanged {
+		body += ", 메모 " + now.Memo
+	}
+	if isRemindChanged {
+		body += ", 알림 " + now.remindLabel()
 	}
 	return core.PushNote{
 		Kind:   core.PushSchedule,
@@ -189,6 +207,30 @@ func (f scheduleFields) daysLabel() string {
 		return dayLabel(f.StartsOn)
 	}
 	return dayLabel(f.StartsOn) + "~" + dayLabel(f.EndsOn)
+}
+
+// remindLabel은 "1시간 전"처럼 언제 알리는지 쓴다. 종일 일정은 "그날 오전 9:00"처럼 알릴 시각을 쓴다.
+func (f scheduleFields) remindLabel() string {
+	if f.RemindMinutes == nil {
+		return "없음"
+	}
+	minutes := *f.RemindMinutes
+	if f.StartTime == nil {
+		day := "그날"
+		if minutes > 0 {
+			day = "하루 전"
+		}
+		return day + " " + clockLabel(f.remindAtOn(f.StartsOn).Format(timeLayout))
+	}
+	switch minutes {
+	case 0:
+		return "정각"
+	case 60:
+		return "1시간 전"
+	case 24 * 60:
+		return "하루 전"
+	}
+	return fmt.Sprintf("%d분 전", minutes)
 }
 
 // whenLabel은 "12월 24일 오후 7:00", "매주 월, 수요일 오후 7:00"처럼 언제인지 짧게 쓴다.
