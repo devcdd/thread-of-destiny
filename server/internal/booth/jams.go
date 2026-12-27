@@ -225,8 +225,13 @@ func (a *Service) HandlePutJamSlot(w http.ResponseWriter, r *http.Request) error
 	}
 	defer tx.Rollback(ctx)
 	// 두 기기에서 같은 칸을 동시에 채워도 하나만 남게 같이 찍기를 잠근다.
-	if _, err := tx.Exec(ctx, `update booth_jams set updated_at = now() where id::text = $1 and couple_id = $2`, jam.ID, u.CoupleID); err != nil {
+	tag, err := tx.Exec(ctx, `update booth_jams set updated_at = now() where id::text = $1 and couple_id = $2`, jam.ID, u.CoupleID)
+	if err != nil {
 		return err
+	}
+	// 사진을 받는 사이 상대가 완성하거나 그만뒀으면 칸을 넣을 곳이 없다.
+	if tag.RowsAffected() == 0 {
+		return httpx.Error(http.StatusNotFound, jamNotFound)
 	}
 	var old *string
 	if err := tx.QueryRow(ctx, `delete from booth_photos where jam_id::text = $1 and slot = $2 returning id::text`, jam.ID, slot).Scan(&old); err != nil && !errors.Is(err, pgx.ErrNoRows) {
