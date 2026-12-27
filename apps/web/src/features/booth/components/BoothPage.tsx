@@ -10,7 +10,7 @@ import { createSheetKeeper } from "@/features/booth/keeper";
 import { countOf, fillCells, firstLayoutOf, MAX_PICKS, otherLayoutsOf, type ILayoutChoice, type TCutCount } from "@/features/booth/layouts";
 import { DEFAULT_FILTER, gradeOf, type IFilterChoice } from "@/features/booth/looks";
 import { useKeepBoothSheetMutation, usePostBoothToDiaryMutation, useSaveBoothImageMutation } from "@/features/booth/mutations";
-import { photoToneOf, readLocalPhoto, useGradedPhotos, type IBoothPhoto } from "@/features/booth/photos";
+import { photoToneOf, readLocalPhoto, releaseBoothImages, useGradedPhotos, type IBoothPhoto } from "@/features/booth/photos";
 import { DEFAULT_PLACEMENT, panBy, zoomTo, type IPlacement } from "@/features/booth/placement";
 import { renderSheet, type ISheet } from "@/features/booth/render";
 import type { IMe } from "@/shared/api/types";
@@ -100,7 +100,10 @@ export const BoothPage = ({ me }: { me: IMe }) => {
   const localUrlsRef = useRef(new Set<string>());
   useEffect(() => {
     const urls = localUrlsRef.current;
-    return () => urls.forEach(url => URL.revokeObjectURL(url));
+    return () => {
+      urls.forEach(url => URL.revokeObjectURL(url));
+      releaseBoothImages();
+    };
   }, []);
 
   const [resultUrl, setResultUrl] = useState<string>();

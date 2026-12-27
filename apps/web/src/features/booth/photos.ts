@@ -124,6 +124,14 @@ export const previewOf = (photo: IBoothPhoto, grade: IGrade, side: number): Prom
   return made;
 };
 
+/** 네컷 화면을 떠날 때 부른다. 읽어 둔 사진과 보정 미리보기를 놓아줘서 다음에 열 때까지 메모리에 남지 않게 한다 */
+export const releaseBoothImages = () => {
+  images.clear();
+  previews.clear();
+  madeUrls.forEach(url => URL.revokeObjectURL(url));
+  madeUrls.clear();
+};
+
 /** 사진마다 보정본 주소. 새 보정본이 나올 때까지는 앞서 보이던 것을 그대로 둬서 깜빡이지 않는다 */
 export const useGradedPhotos = (photos: IBoothPhoto[], grade: IGrade, side: number) => {
   const [urls, setUrls] = useState<Record<string, string>>({});
