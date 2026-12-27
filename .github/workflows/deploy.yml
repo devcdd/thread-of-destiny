@@ -11,7 +11,8 @@ on:
 permissions: {}
 
 jobs:
-  test:
+  # 서버와 웹 검사는 서로 기다릴 일이 없어서 따로 동시에 돈다.
+  test-server:
     runs-on: ubuntu-latest
     permissions:
       contents: read
@@ -39,6 +40,13 @@ jobs:
         working-directory: server
         env:
           TEST_DATABASE_URL: postgres://postgres:test@localhost:5432/postgres?sslmode=disable
+
+  test-web:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
       # 버전은 package.json의 packageManager에서 읽는다. 웹 Dockerfile의 corepack도 같은 값을 쓴다.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
@@ -50,7 +58,7 @@ jobs:
       - run: pnpm --filter web build
 
   build-push:
-    needs: test
+    needs: [test-server, test-web]
     # 서버가 t4g(arm64)라 arm 러너에서 그대로 빌드한다.
     runs-on: ubuntu-24.04-arm
     permissions:
