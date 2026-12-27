@@ -14,6 +14,7 @@ import (
 
 	"thread-of-destiny/server/internal/core"
 	"thread-of-destiny/server/internal/httpx"
+	"thread-of-destiny/server/internal/media"
 )
 
 const (
@@ -62,7 +63,7 @@ type MapFlag struct {
 }
 
 func MapFlagsOf(ctx context.Context, q core.RowsQueryer, u core.User) ([]MapFlag, error) {
-	rows, err := q.Query(ctx, `select g.id::text, g.name, g.address, g.lat, g.lng, g.user_id = $2, g.created_at, coalesce(g.color, ''), g.memo, g.marks, g.hidden, b.id::text, b.title, b.done_at is not null
+	rows, err := q.Query(ctx, `select g.id::text, g.name, g.address, g.lat, g.lng, g.user_id = $2, g.created_at, coalesce(g.color, ''), g.memo, g.marks, g.hidden, b.id::text, b.title, b.done_at is not null, b.photo_id::text
 		from map_flags g left join bucket_items b on b.flag_id = g.id where g.couple_id = $1 order by g.created_at, g.id, b.created_at, b.id`, *u.CoupleID, u.ID)
 	if err != nil {
 		return nil, err
@@ -71,11 +72,11 @@ func MapFlagsOf(ctx context.Context, q core.RowsQueryer, u core.User) ([]MapFlag
 	flags := []MapFlag{}
 	for rows.Next() {
 		var (
-			f               = MapFlag{Buckets: []core.LinkedBucket{}}
-			bucketID, title *string
-			done            bool
+			f                        = MapFlag{Buckets: []core.LinkedBucket{}}
+			bucketID, title, photoID *string
+			done                     bool
 		)
-		if err := rows.Scan(&f.ID, &f.Name, &f.Address, &f.Lat, &f.Lng, &f.Mine, &f.CreatedAt, &f.Color, &f.Memo, &f.Marks, &f.Hidden, &bucketID, &title, &done); err != nil {
+		if err := rows.Scan(&f.ID, &f.Name, &f.Address, &f.Lat, &f.Lng, &f.Mine, &f.CreatedAt, &f.Color, &f.Memo, &f.Marks, &f.Hidden, &bucketID, &title, &done, &photoID); err != nil {
 			return nil, err
 		}
 		// 버킷리스트를 여럿 이은 깃발은 버킷리스트마다 한 줄씩 와서 앞줄의 깃발에 모은다.
@@ -84,7 +85,7 @@ func MapFlagsOf(ctx context.Context, q core.RowsQueryer, u core.User) ([]MapFlag
 		}
 		if bucketID != nil && title != nil {
 			flag := &flags[len(flags)-1]
-			flag.Buckets = append(flag.Buckets, core.LinkedBucket{ID: *bucketID, Title: *title, Done: done})
+			flag.Buckets = append(flag.Buckets, core.LinkedBucket{ID: *bucketID, Title: *title, Done: done, ThumbURL: media.ThumbURLOf(photoID)})
 		}
 	}
 	return flags, rows.Err()

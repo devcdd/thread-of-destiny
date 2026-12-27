@@ -34,7 +34,8 @@ export const useDeleteBucketMutation = () => {
 /** 고친 것을 다시 받기를 기다리지 않고 목록에 바로 넣는다 */
 const putBucket = (client: QueryClient, updated: IBucketItem) => {
   client.setQueryData<{ items: IBucketItem[] }>(queryKeys.bucket, old => old && { items: old.items.map(each => (each.id === updated.id ? updated : each)) });
-  void client.invalidateQueries({ queryKey: queryKeys.bucket });
+  // 지도와 먹도감이 이은 버킷리스트의 체크와 사진을 같이 보여 준다.
+  refreshBucket(client);
 };
 
 export const useUploadBucketPhotoMutation = () => {
@@ -54,11 +55,6 @@ export const useSetBucketDoneMutation = () => {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ id, done, ...options }: { id: string; done: boolean } & Parameters<typeof setBucketDone>[2]) => setBucketDone(id, done, options),
-    onSuccess: updated => {
-      putBucket(client, updated);
-      // 지도가 체크한 버킷리스트와 이은 깃발과 음식의 자리를 갔던 곳으로 그린다.
-      void client.invalidateQueries({ queryKey: queryKeys.foods });
-      void client.invalidateQueries({ queryKey: queryKeys.map });
-    },
+    onSuccess: updated => putBucket(client, updated),
   });
 };

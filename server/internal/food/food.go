@@ -58,7 +58,7 @@ const foodCols = `f.id::text, f.author_id::text, f.no, f.name, f.memo, f.created
 	(select coalesce(json_agg(json_build_object('day', d.day::text, 'time', to_char(d.eaten_time, 'HH24:MI'), 'by', d.checked_by::text, 'at', d.checked_at) order by d.day desc), '[]') from food_eaten_days d where d.food_id = f.id),
 	f.photo_id::text, f.photo_width, f.photo_height, f.categories || f.custom_categories::text[], f.place_label, f.place_address, f.place_lat, f.place_lng, f.map_hidden,
 	(select b.id::text from bucket_items b where b.food_id = f.id), (select b.title from bucket_items b where b.food_id = f.id),
-	coalesce((select b.done_at is not null from bucket_items b where b.food_id = f.id), false)`
+	coalesce((select b.done_at is not null from bucket_items b where b.food_id = f.id), false), (select b.photo_id::text from bucket_items b where b.food_id = f.id)`
 
 type foodScanned struct {
 	photoID             *string
@@ -67,10 +67,11 @@ type foodScanned struct {
 	lat, lng            *float64
 	bucketID, bucket    *string
 	bucketDone          bool
+	bucketPhotoID       *string
 }
 
 func foodDest(f *FoodItem, x *foodScanned) []any {
-	return []any{&f.ID, &f.AuthorID, &f.No, &f.Name, &f.Memo, &f.CreatedAt, &f.UpdatedAt, &f.EatenOn, &f.EatenDays, &x.photoID, &x.width, &x.height, &f.Categories, &x.placeLabel, &x.address, &x.lat, &x.lng, &f.MapHidden, &x.bucketID, &x.bucket, &x.bucketDone}
+	return []any{&f.ID, &f.AuthorID, &f.No, &f.Name, &f.Memo, &f.CreatedAt, &f.UpdatedAt, &f.EatenOn, &f.EatenDays, &x.photoID, &x.width, &x.height, &f.Categories, &x.placeLabel, &x.address, &x.lat, &x.lng, &f.MapHidden, &x.bucketID, &x.bucket, &x.bucketDone, &x.bucketPhotoID}
 }
 
 // scanFood는 foodCols 뒤에 더 고른 열이 있으면 extra에 받는다.
@@ -84,7 +85,7 @@ func scanFood(row pgx.Row, extra ...any) (FoodItem, error) {
 	}
 	f.Place = core.PickedPlaceOf(x.placeLabel, x.address, x.lat, x.lng)
 	if x.bucketID != nil && x.bucket != nil {
-		f.Bucket = &core.LinkedBucket{ID: *x.bucketID, Title: *x.bucket, Done: x.bucketDone}
+		f.Bucket = &core.LinkedBucket{ID: *x.bucketID, Title: *x.bucket, Done: x.bucketDone, ThumbURL: media.ThumbURLOf(x.bucketPhotoID)}
 	}
 	if x.photoID != nil && x.width != nil && x.height != nil {
 		p := media.Photo{ID: *x.photoID, Width: *x.width, Height: *x.height}

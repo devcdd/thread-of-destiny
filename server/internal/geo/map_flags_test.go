@@ -261,6 +261,16 @@ func TestDeletePulledFlag(t *testing.T) {
 	if code := pullRequest(t, a, me, "", id, "", a.HandleDeletePulledFlag); code != http.StatusConflict || len(flagsOf(t, a, me)) != 1 {
 		t.Fatalf("버킷리스트의 갈 곳인 깃발은 지우지 못해야 한다: %d", code)
 	}
+	if got := flagsOf(t, a, me)[0].Buckets; len(got) != 1 || got[0].ThumbURL != "" {
+		t.Fatalf("사진이 없는 버킷리스트는 썸네일 없이 와야 한다: %+v", got)
+	}
+	var photoID string
+	if err := a.DB.QueryRow(ctx, `update bucket_items set photo_id = gen_random_uuid() where flag_id = $1 returning photo_id::text`, id).Scan(&photoID); err != nil {
+		t.Fatal(err)
+	}
+	if got := flagsOf(t, a, me)[0].Buckets[0].ThumbURL; got != "/api/photos/"+photoID+"_thumb.jpg" {
+		t.Fatalf("깃발에 이은 버킷리스트의 사진이 와야 한다: %q", got)
+	}
 	if _, err := a.DB.Exec(ctx, `delete from bucket_items where couple_id = $1`, me.CoupleID); err != nil {
 		t.Fatal(err)
 	}

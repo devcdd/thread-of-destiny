@@ -15,6 +15,8 @@ type LinkedBucket struct {
 	Title string `json:"title"`
 	// 다 했다고 체크했는지. 지도 화면이 체크한 버킷리스트와 이은 자리를 갔던 곳으로 그린다.
 	Done bool `json:"done"`
+	// 이룬 사진의 썸네일. 지도 팝업이 보여 준다. 사진이 없으면 빼고 보낸다.
+	ThumbURL string `json:"thumbUrl,omitempty"`
 }
 
 // 장소 검색(/api/location/search)에서 고른 곳이다.

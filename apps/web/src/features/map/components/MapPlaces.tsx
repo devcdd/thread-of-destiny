@@ -214,6 +214,8 @@ interface ILinkedItem {
   key: string;
   title: string;
   detail: string;
+  /** 음식 사진이나 포스터, 버킷리스트를 이룬 사진. 없으면 종류 그림을 대신 그린다 */
+  thumbUrl?: string;
   /** 지난 일정처럼 흐리게 둘 것 */
   isDim?: boolean;
   onOpen: () => void;
@@ -231,18 +233,6 @@ const linkedGroupsOf = (place: IMapPlace, today: string, onOpenFood: (food: TPla
   const schedules = [...new Map(place.schedules.map(schedule => [schedule.id, schedule])).values()];
   const groups: ILinkedGroup[] = [
     {
-      kind: "schedule",
-      label: "일정",
-      Icon: ScheduleDoodleIcon,
-      items: schedules.map(schedule => ({
-        key: schedule.id,
-        title: schedule.title,
-        detail: [formatDayLabel(schedule.startsOn), schedule.startTime && formatClock(schedule.startTime), schedule.repeat && "반복"].filter(Boolean).join(" · "),
-        isDim: isScheduleOver(schedule, today),
-        onOpen: () => navigate(`/calendar?day=${schedule.startsOn}&schedule=${schedule.id}`),
-      })),
-    },
-    {
       kind: "food",
       label: "먹도감",
       Icon: FoodBookIcon,
@@ -250,6 +240,7 @@ const linkedGroupsOf = (place: IMapPlace, today: string, onOpenFood: (food: TPla
         key: food.id,
         title: food.name,
         detail: food.eatenOn ? `${formatEatenDay(food.eatenOn, today)}에 같이 먹음` : "아직 못 먹음",
+        thumbUrl: food.photo?.thumbUrl,
         onOpen: () => onOpenFood(food),
       })),
     },
@@ -261,6 +252,7 @@ const linkedGroupsOf = (place: IMapPlace, today: string, onOpenFood: (food: TPla
         key: play.id,
         title: play.title,
         detail: play.seenOn ? `${formatEatenDay(play.seenOn, today)}에 같이 봄` : "아직 못 봄",
+        thumbUrl: play.poster?.thumbUrl,
         onOpen: () => onOpenPlay(play),
       })),
     },
@@ -268,56 +260,90 @@ const linkedGroupsOf = (place: IMapPlace, today: string, onOpenFood: (food: TPla
       kind: "bucket",
       label: "버킷리스트",
       Icon: BucketIcon,
-      items: place.buckets.map(bucket => ({ key: bucket.id, title: bucket.title, detail: bucket.done ? "이룸" : "", onOpen: () => navigate(`/gifts/bucket?item=${bucket.id}`) })),
+      items: place.buckets.map(bucket => ({ key: bucket.id, title: bucket.title, detail: bucket.done ? "이룸" : "", thumbUrl: bucket.thumbUrl, onOpen: () => navigate(`/gifts/bucket?item=${bucket.id}`) })),
+    },
+    {
+      kind: "schedule",
+      label: "일정",
+      Icon: ScheduleDoodleIcon,
+      items: schedules.map(schedule => ({
+        key: schedule.id,
+        title: schedule.title,
+        detail: [formatDayLabel(schedule.startsOn), schedule.startTime && formatClock(schedule.startTime), schedule.repeat && "반복"].filter(Boolean).join(" · "),
+        isDim: isScheduleOver(schedule, today),
+        onOpen: () => navigate(`/calendar?day=${schedule.startsOn}&schedule=${schedule.id}`),
+      })),
     },
   ];
   return groups.filter(group => group.items.length > 0);
 };
 
-/** 보기 창과 고치기 팝업에서 붙은 것을 종류마다 한 줄로 접어 둔다. 줄에는 아이콘과 개수, 이름 미리보기를 두고 누르면 그 종류만 편다. 펴면 이름이 아래에 다 나와서 미리보기 대신 종류를 쓴다. startsOpen이면 모두 펴고 시작한다 */
+/** 사진을 옆으로 넘겨 보는 줄. 놀도감은 포스터 비율로, 나머지는 정사각형으로 자른다 */
+const LinkedPhotos = ({ kind, Icon, items }: ILinkedGroup) => (
+  // 넘길 것이 더 있는 게 보이게 팝업 안쪽 여백(p-5)까지 넓혀 끝에서 잘린다.
+  <ul className="-mx-5 flex snap-x scroll-pl-5 items-start gap-2.5 overflow-x-auto overscroll-x-contain px-5 pb-1.5">
+    {items.map(item => (
+      <li key={item.key} className={cx("shrink-0 snap-start", kind === "play" ? "w-[6.1rem]" : "w-[7.3rem]")}>
+        <button type="button" onClick={item.onOpen} className="block w-full text-left active:opacity-60">
+          <span className={cx("flex items-center justify-center overflow-hidden rounded-xl", kind === "play" ? "aspect-[2/3]" : "aspect-square", item.thumbUrl ? "bg-line" : "bg-[#fff6ec]")}>
+            {item.thumbUrl ? <img src={item.thumbUrl} alt="" loading="lazy" draggable={false} className="size-full object-cover" /> : <Icon className="size-10 opacity-75" />}
+          </span>
+          <span className="mt-1.5 line-clamp-2 text-[0.9rem] leading-tight font-bold break-keep">{item.title}</span>
+          {item.detail && <span className="mt-0.5 block text-[0.75rem] leading-tight text-muted">{item.detail}</span>}
+        </button>
+      </li>
+    ))}
+  </ul>
+);
+
+const LinkedRows = ({ items }: { items: ILinkedItem[] }) => (
+  <ul className="flex flex-col gap-1.5">
+    {items.map(item => (
+      <li key={item.key}>
+        <button
+          type="button"
+          onClick={item.onOpen}
+          className={cx("flex min-h-11 w-full items-center gap-2 rounded-xl border border-line py-1.5 pr-2 pl-3 text-left active:bg-paper", item.isDim && "opacity-55")}
+        >
+          <span className="min-w-0 flex-1 truncate text-[0.9rem] font-bold">{item.title}</span>
+          {item.detail && <span className="shrink-0 text-[0.75rem] text-muted">{item.detail}</span>}
+          <span className="shrink-0 text-muted">
+            <ChevronIcon direction="right" />
+          </span>
+        </button>
+      </li>
+    ))}
+  </ul>
+);
+
+/** 보기 창과 고치기 팝업에서 붙은 것을 종류마다 접고 편다. 펴면 사진이 하나라도 있는 종류는 사진 줄로, 없는 종류는 글자 목록으로 보여 준다. 접은 줄에는 이름 미리보기를 둔다. startsOpen이면 모두 펴고 시작한다 */
 const LinkedGroups = ({ groups, startsOpen = false }: { groups: ILinkedGroup[]; startsOpen?: boolean }) => {
   const [openKinds, setOpenKinds] = useState<ILinkedGroup["kind"][]>(() => (startsOpen ? groups.map(({ kind }) => kind) : []));
   return (
-    <div className="mt-2.5 overflow-hidden rounded-xl border border-line">
-      {groups.map(({ kind, label, Icon, items }) => {
+    <div className="mt-2.5 flex flex-col gap-1">
+      {groups.map(group => {
+        const { kind, label, Icon, items } = group;
         const isOpen = openKinds.includes(kind);
         return (
-          <div key={kind} className="border-t border-line first:border-t-0">
+          <div key={kind} className={cx(isOpen && "pb-2")}>
             <button
               type="button"
               aria-expanded={isOpen}
               aria-label={`${label} ${items.length}개`}
               onClick={() => setOpenKinds(kinds => (isOpen ? kinds.filter(each => each !== kind) : [...kinds, kind]))}
-              className="flex min-h-11 w-full items-center gap-2 px-2.5 text-left active:bg-paper"
+              className="flex min-h-11 w-full items-center gap-2 text-left active:opacity-60"
             >
               <LinkIcon>
                 <Icon className="size-5" />
               </LinkIcon>
+              <span className="shrink-0 font-bold">{label}</span>
               <span className="shrink-0 rounded-full bg-paper px-1.5 text-[0.75rem] leading-5 font-bold tabular-nums">{items.length}</span>
-              <span className="min-w-0 flex-1 truncate text-[0.85rem] text-muted">{isOpen ? label : items.map(item => item.title).join(", ")}</span>
+              <span className="min-w-0 flex-1 truncate text-right text-[0.85rem] text-muted">{!isOpen && items.map(item => item.title).join(", ")}</span>
               <span className={cx("shrink-0 text-muted transition-transform", isOpen && "rotate-90")}>
                 <ChevronIcon direction="right" />
               </span>
             </button>
-            {isOpen && (
-              <ul className="flex flex-col pr-1.5 pb-1.5 pl-10">
-                {items.map(item => (
-                  <li key={item.key}>
-                    <button
-                      type="button"
-                      onClick={item.onOpen}
-                      className={cx("flex min-h-11 w-full items-center gap-2 rounded-lg px-1.5 text-left active:bg-paper", item.isDim && "opacity-55")}
-                    >
-                      <span className="min-w-0 flex-1 truncate text-[0.85rem] font-bold">{item.title}</span>
-                      {item.detail && <span className="shrink-0 text-[0.75rem] text-muted">{item.detail}</span>}
-                      <span className="shrink-0 text-muted">
-                        <ChevronIcon direction="right" />
-                      </span>
-                    </button>
-                  </li>
-                ))}
-              </ul>
-            )}
+            {isOpen && (items.some(item => item.thumbUrl) ? <LinkedPhotos {...group} /> : <LinkedRows items={items} />)}
           </div>
         );
       })}

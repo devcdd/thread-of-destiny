@@ -89,6 +89,14 @@ func TestBucketLinksFood(t *testing.T) {
 		t.Fatalf("먹도감에 있던 음식은 새로 담지 않고 이어야 한다: %d %+v", code, ramen)
 	}
 
+	var photoID string
+	if err := a.DB.QueryRow(ctx, `update bucket_items set photo_id = gen_random_uuid() where id::text = $1 returning photo_id::text`, sushi.ID).Scan(&photoID); err != nil {
+		t.Fatal(err)
+	}
+	if got := listedFoods(t, a, me)[0].Bucket.ThumbURL; foods[0].Bucket.ThumbURL != "" || got != "/api/photos/"+photoID+"_thumb.jpg" {
+		t.Fatalf("이은 버킷리스트에 사진이 있을 때만 썸네일이 와야 한다: %q", got)
+	}
+
 	if foods[0].Bucket.Done {
 		t.Fatalf("체크하기 전에는 이은 버킷리스트가 안 한 것으로 보여야 한다: %+v", foods[0].Bucket)
 	}

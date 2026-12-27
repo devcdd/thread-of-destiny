@@ -31,6 +31,15 @@ func PhotoURLs(id string) (full, thumb string) {
 	return "/api/photos/" + id + ".jpg", "/api/photos/" + id + "_thumb.jpg"
 }
 
+// ThumbURLOf는 썸네일만 필요한 곳에 줄 주소다. 사진이 없으면 빈 문자열이다.
+func ThumbURLOf(id *string) string {
+	if id == nil {
+		return ""
+	}
+	_, thumb := PhotoURLs(*id)
+	return thumb
+}
+
 // ReceivePhoto는 본문으로 온 사진 원본을 받아 grade에 맞춘 본 사진과 썸네일 두 크기로 줄인다.
 func (a *Service) ReceivePhoto(w http.ResponseWriter, r *http.Request, grade imaging.Grade) (imaging.Photo, error) {
 	ctx := r.Context()
