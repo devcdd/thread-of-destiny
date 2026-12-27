@@ -7,7 +7,7 @@ import { cx } from "@/shared/ui/ui";
 /** 이만큼 넘게 움직여야 끌기로 보고, 그보다 적으면 누른 것으로 본다(화면 px) */
 const DRAG_START = 6;
 
-const GRAY_MATRIX = ".36 .58 .12 0 .02 .36 .58 .12 0 .02 .36 .58 .12 0 .02 0 0 0 1 0";
+export const GRAY_MATRIX = ".36 .58 .12 0 .02 .36 .58 .12 0 .02 .36 .58 .12 0 .02 0 0 0 1 0";
 
 /** 상자 안에 비율을 지켜 가장 크게 들어가는 크기. 상자를 재기 전에는 0이다 */
 const useFitSize = (aspect: number, max?: { w: number; h: number }) => {

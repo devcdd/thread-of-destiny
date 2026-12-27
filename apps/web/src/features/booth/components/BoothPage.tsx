@@ -277,7 +277,7 @@ const BoothEditor = ({ me, start, seed, jam }: { me: IMe; start?: IBoothStart; s
   const slots = useMemo(
     () => {
       const drawn = drawFrame(frame, layout, { tone: safeTone, text, uid: "u" });
-      return { list: drawn.slots, exportScale: EXPORT_LONG_SIDE / Math.max(drawn.w, drawn.h) };
+      return { list: drawn.slots, exportScale: EXPORT_LONG_SIDE / Math.max(drawn.w, drawn.h), isGray: drawn.photo === "gray" };
     },
     // text는 매번 새 객체라 내용으로 만든 열쇠만 본다.
     [frame, layout, safeTone, textKey],
@@ -450,8 +450,14 @@ const BoothEditor = ({ me, start, seed, jam }: { me: IMe; start?: IBoothStart; s
       )}
       {step === "filter" && filled[0] && (
         <FilterStep
-          sheet={mainSheet(false)}
-          sample={filled[Math.min(selected, filled.length - 1)] ?? filled[0]}
+          pages={cells.flatMap((photo, index) => {
+            const slot = slots.list[index];
+            return photo && slot ? [{ index, photo, slot, place: places[index] ?? DEFAULT_PLACEMENT }] : [];
+          })}
+          selected={selected}
+          isGray={slots.isGray}
+          srcOf={srcOf}
+          onSelect={setSelected}
           filter={filter}
           isAvailable={canFilter}
           onChange={setFilter}
