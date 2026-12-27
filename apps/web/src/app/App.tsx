@@ -33,6 +33,7 @@ import { GiftBoxPage } from "@/features/gifts/components/GiftBoxPage";
 import { GiftShopPage } from "@/features/gifts/components/GiftShopPage";
 import { GiftsPage } from "@/features/gifts/components/GiftsPage";
 import { BoothArchivePage } from "@/features/booth/components/BoothArchivePage";
+import { BoothJamPage } from "@/features/booth/components/BoothJamPage";
 import { AttendanceWatcher } from "@/features/gifts/components/AttendanceWatcher";
 import { GiftWatcher } from "@/features/gifts/components/GiftWatcher";
 import { PetPage } from "@/features/pet/components/PetPage";
@@ -216,7 +217,7 @@ const AppBody = () => {
     setJoinError(undefined);
     await resetAll();
     // 다시 로그인했을 때 설정 화면에서 시작하지 않게 끄적끄적으로 돌려 둔다. 먼저 옮기면 로그아웃이 끝날 때까지 로그인된 끄적끄적이 보인다.
-    if (["settings", "stats", "stats-entries", "stats-answers", "stats-photos", "stats-voices", "map", "gifts", "gift-box", "gift-shop", "pet", "booth", "booth-new"].includes(route.name)) navigate("/", { replace: true });
+    if (["settings", "stats", "stats-entries", "stats-answers", "stats-photos", "stats-voices", "map", "gifts", "gift-box", "gift-shop", "pet", "booth", "booth-new", "booth-jam"].includes(route.name)) navigate("/", { replace: true });
   };
 
   const handleDeleteAccount = async () => {
@@ -517,9 +518,11 @@ const AppBody = () => {
       case "booth-new":
         return (
           <Suspense fallback={null}>
-            <BoothPage key={route.edit ?? "new"} me={current} editId={route.edit} />
+            <BoothPage key={route.edit ?? route.jam ?? "new"} me={current} editId={route.edit} jamId={route.jam} />
           </Suspense>
         );
+      case "booth-jam":
+        return <BoothJamPage key={route.id} me={current} colors={colors} jamId={route.id} />;
       case "pet":
         return <PetPage key={route.mine ? "mine" : "partner"} me={current} startMine={route.mine} />;
       case "patch-notes":

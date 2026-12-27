@@ -331,6 +331,9 @@ describe("parseRoute", () => {
     expect(parseRoute(`/gifts/booth?sheet=${sheet}`)).toEqual({ name: "booth", sheet });
     expect(parseRoute("/gifts/booth?sheet=nope")).toEqual({ name: "booth" });
     expect(parseRoute(`/gifts/booth/new?edit=${sheet}`)).toEqual({ name: "booth-new", edit: sheet });
+    expect(parseRoute(`/gifts/booth/new?jam=${sheet}`)).toEqual({ name: "booth-new", jam: sheet });
+    expect(parseRoute(`/gifts/booth/jam/${sheet}`)).toEqual({ name: "booth-jam", id: sheet });
+    expect(parseRoute("/gifts/booth/jam/nope")).not.toEqual(expect.objectContaining({ name: "booth-jam" }));
   });
 
   it("대화는 쿼리스트링의 메시지 id를 받는다", () => {

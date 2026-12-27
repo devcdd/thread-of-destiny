@@ -1056,3 +1056,28 @@ create table if not exists booth_sheets (
 create index if not exists booth_sheets_couple on booth_sheets (couple_id, created_at desc);
 -- 다시 꾸미기에 쓰는 만든 방법(배열, 사진, 자리, 필터, 프레임, 멘트). 기기에서 가져온 사진이 들어간 네컷은 서버에 사진이 없어서 비어 있다.
 alter table booth_sheets add column if not exists recipe jsonb;
+
+-- 같이 찍기. 한 사람이 배열을 정해 청하면 두 사람이 칸을 번갈아 나눠 채우고(짝수 번째 칸이 청한 사람), 다 차면 누구든 꾸며서 보관함에 넣는다.
+create table if not exists booth_jams (
+    id uuid primary key default gen_random_uuid(),
+    couple_id uuid not null references couples(id) on delete cascade,
+    author_id uuid not null references users(id) on delete cascade,
+    layout text not null,
+    created_at timestamptz not null default now(),
+    updated_at timestamptz not null default now()
+);
+create index if not exists booth_jams_couple on booth_jams (couple_id, created_at desc);
+
+-- 같이 찍기 칸에 넣은 사진. id가 사진 파일 이름이다. 다 꾸며 보관함에 넣으면 jam_id가 비고, 네컷의 만든 방법이 가리키는 동안은 다시 꾸미기에 쓰려고 남긴다.
+create table if not exists booth_photos (
+    id uuid primary key default gen_random_uuid(),
+    couple_id uuid not null references couples(id) on delete cascade,
+    author_id uuid not null references users(id) on delete cascade,
+    jam_id uuid references booth_jams(id) on delete set null,
+    slot int,
+    width int not null,
+    height int not null,
+    bytes int not null,
+    created_at timestamptz not null default now()
+);
+create unique index if not exists booth_photos_slot on booth_photos (jam_id, slot) where jam_id is not null;

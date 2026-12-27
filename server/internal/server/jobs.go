@@ -61,6 +61,7 @@ func (a *Service) jobs() []job {
 		{"prune active days", accountPurgeTick, a.PruneActiveDays},
 		{"prune refresh tokens", accountPurgeTick, a.Account.PruneRefreshTokens},
 		{"draft photo expire", mediaSweepTick, a.Diary.ExpireDraftPhotos},
+		{"booth jam expire", mediaSweepTick, a.Booth.ExpireJams},
 		{"photo sweep", mediaSweepTick, a.Media.SweepPhotos},
 		{"voice sweep", mediaSweepTick, a.Media.SweepVoices},
 	}

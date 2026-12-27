@@ -330,7 +330,8 @@ func (a *Service) DeleteCoupleRecords(ctx context.Context, tx pgx.Tx, coupleID *
 	foodRows, err := tx.Query(ctx, `select photo_id::text from food_items where couple_id = $1 and photo_id is not null
 		union all select photo_id::text from play_items where couple_id = $1 and photo_id is not null
 		union all select photo_id::text from bucket_items where couple_id = $1 and photo_id is not null
-		union all select id::text from booth_sheets where couple_id = $1`, coupleID)
+		union all select id::text from booth_sheets where couple_id = $1
+		union all select id::text from booth_photos where couple_id = $1`, coupleID)
 	if err != nil {
 		return files, err
 	}

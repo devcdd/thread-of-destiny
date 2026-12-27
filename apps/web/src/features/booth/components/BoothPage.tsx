@@ -8,10 +8,11 @@ import { drawFrame, FRAMES, type IFrame, type IFrameSlot, type IFrameTone, type 
 import { filterEngine } from "@/features/booth/glFilter";
 import { createSheetKeeper } from "@/features/booth/keeper";
 import { clearBoothDraft, loadBoothDraft, saveBoothDraft } from "@/features/booth/draft";
+import { jamStartOf } from "@/features/booth/jam";
 import { countOf, fillCells, firstLayoutOf, MAX_PICKS, otherLayoutsOf, type ILayoutChoice, type TCutCount } from "@/features/booth/layouts";
 import { DEFAULT_FILTER, gradeOf, type IFilterChoice } from "@/features/booth/looks";
 import { useKeepBoothSheetMutation, usePostBoothToDiaryMutation, useSaveBoothImageMutation } from "@/features/booth/mutations";
-import { useBoothSheets } from "@/features/booth/queries";
+import { useBoothJams, useBoothSheets } from "@/features/booth/queries";
 import { loadImage, photoToneOf, readLocalPhoto, releaseBoothImages, useGradedPhotos, type IBoothPhoto } from "@/features/booth/photos";
 import { DEFAULT_PLACEMENT, panBy, upscaleOf, zoomTo, type IPlacement } from "@/features/booth/placement";
 import { editStartOf, recipeOf, withoutMissing, type IBoothRecipe, type IBoothStart, type TBoothStep } from "@/features/booth/recipe";
@@ -72,9 +73,9 @@ const swapAt = <T,>(list: T[], a: number, b: number) => list.map((each, i) => (i
 /**
  * 인생네컷처럼 사진을 골라 프레임에 넣어 한 장으로 만드는 화면. 사진 담기, 배열, 자리 맞추기, 필터, 프레임, 완성 순서로 간다.
  * 머리의 뒤로 가기는 앞 단계로 돌아가고, 첫 단계에서 담은 사진이 있으면 버릴지 묻고 나간다. 완성한 네컷은 바로 보관함에 넣는다.
- * start를 주면 그 상태에서 시작하고, seed를 주면 첫 완성이 보관함의 그 네컷을 바꾼다
+ * start를 주면 그 상태에서 시작하고, seed를 주면 첫 완성이 보관함의 그 네컷을 바꾼다. jam을 주면 보관함에 넣을 때 그 같이 찍기를 닫는다
  */
-const BoothEditor = ({ me, start, seed }: { me: IMe; start?: IBoothStart; seed?: string }) => {
+const BoothEditor = ({ me, start, seed, jam }: { me: IMe; start?: IBoothStart; seed?: string; jam?: string }) => {
   const toast = useToast();
   const [step, setStep] = useState<TStep>(start?.step ?? "gather");
   const [picks, setPicks] = useState<IBoothPhoto[]>(start?.picks ?? []);
@@ -102,7 +103,7 @@ const BoothEditor = ({ me, start, seed }: { me: IMe; start?: IBoothStart; seed?:
   // 사진 담기로 돌아가거나 같은 사진으로 하나 더 만들면 startOver로 새 네컷이 되고, 앞 단계에서 고쳐 다시 완성한 것은 보관함의 그 네컷을 바꾼다.
   // 인화한 저장본마다 만든 방법. 보관함에 넣을 때 같이 보낸다.
   const recipesRef = useRef(new WeakMap<Blob, IBoothRecipe | undefined>());
-  const [keeper] = useState(() => createSheetKeeper((blob, replaces) => keep.mutateAsync({ blob, replaces, recipe: recipesRef.current.get(blob) }), seed));
+  const [keeper] = useState(() => createSheetKeeper((blob, replaces) => keep.mutateAsync({ blob, replaces, recipe: recipesRef.current.get(blob), jam }), seed));
   const [askLeave, leaveDialog] = useLeaveConfirm(picks.length > 0 && !isKept, undefined, { ...LEAVE_TEXT, onDiscard: () => void clearBoothDraft(me.user.id) });
 
   useEffect(loadPreviewFonts, []);
@@ -182,7 +183,7 @@ const BoothEditor = ({ me, start, seed }: { me: IMe; start?: IBoothStart; seed?:
   const saveDraft = async () => {
     const seedNow = await keeper.target();
     // 바꿀 네컷을 기다리는 사이 보관함에 넣었으면 남기지 않는다.
-    if (draftRef.current.hasDraft) await saveBoothDraft(me.user.id, { ...draftRef.current.state, seed: seedNow });
+    if (draftRef.current.hasDraft) await saveBoothDraft(me.user.id, { ...draftRef.current.state, seed: seedNow, jam });
   };
   useEffect(() => {
     if (!hasDraft) return;
@@ -516,22 +517,27 @@ const photoExists = (photo: IBoothPhoto) => loadImage(photo.src).then(
   () => false,
 );
 
+type TDraftFound = NonNullable<Awaited<ReturnType<typeof loadBoothDraft>>>;
+
 /**
  * 네컷 만들기. editId를 주면 보관함의 그 네컷을 만든 방법으로 다시 꾸민다. 그사이 지운 사진은 칸을 비워 두고 연다.
- * 내가 만든 네컷은 고친 것으로 바꾸고, 상대가 만든 네컷은 그대로 두고 새로 넣는다
+ * 내가 만든 네컷은 고친 것으로 바꾸고, 상대가 만든 네컷은 그대로 두고 새로 넣는다. jamId를 주면 다 찬 같이 찍기를 칸 순서대로 꾸민다.
+ * 둘 다 없으면 기기에 남긴 만들던 것이 있는지 보고 이어 만들지 묻는다
  */
-export const BoothPage = ({ me, editId }: { me: IMe; editId?: string }) => {
+export const BoothPage = ({ me, editId, jamId }: { me: IMe; editId?: string; jamId?: string }) => {
   usePinnedScreen();
   const toast = useToast();
   const sheetsQuery = useBoothSheets();
+  const jamsQuery = useBoothJams(Boolean(jamId));
+  const [jam, setJam] = useState<string>();
   const sheet = editId ? sheetsQuery.data?.find(each => each.id === editId) : undefined;
   // undefined면 아직 정하는 중이고 null이면 처음부터 만든다.
   const [start, setStart] = useState<IBoothStart | null | undefined>(undefined);
   const [seed, setSeed] = useState<string>();
-  const [draft, setDraft] = useState<{ start: IBoothStart; seed?: string }>();
+  const [draft, setDraft] = useState<TDraftFound>();
   const isLoaded = Boolean(sheetsQuery.data);
   useEffect(() => {
-    if (editId) return;
+    if (editId || jamId) return;
     let isCurrent = true;
     void loadBoothDraft(me.user.id).then(found => {
       if (!isCurrent) return;
@@ -544,8 +550,9 @@ export const BoothPage = ({ me, editId }: { me: IMe; editId?: string }) => {
   }, []);
   // 확인 창은 이어 만들기를 누른 뒤에도 onClose를 불러서, 무엇을 골랐는지 들고 있다가 닫힐 때 정한다.
   const isResumingRef = useRef(false);
-  const resumeDraft = (found: { start: IBoothStart; seed?: string }) => {
+  const resumeDraft = (found: TDraftFound) => {
     setSeed(found.seed);
+    setJam(found.jam);
     setStart(found.start);
     setDraft(undefined);
   };
@@ -576,13 +583,28 @@ export const BoothPage = ({ me, editId }: { me: IMe; editId?: string }) => {
     };
   }, [start, isLoaded]);
 
+  const jams = jamsQuery.data;
+  useEffect(() => {
+    if (!jamId || start !== undefined || !jams) return;
+    const found = jams.find(each => each.id === jamId);
+    const planned = found && jamStartOf(found);
+    if (found && !planned) {
+      navigate(`/gifts/booth/jam/${jamId}`, { replace: true });
+      return;
+    }
+    if (!planned) toast("이미 완성했거나 그만둔 같이 찍기라 새로 만들어요", "warning");
+    setJam(planned ? jamId : undefined);
+    setStart(planned ?? null);
+  }, [start, jams]);
+
   if (start === undefined) {
+    const waiting = editId ? sheetsQuery : jamId ? jamsQuery : undefined;
     return (
       <main className="fixed inset-x-0 top-0 flex h-dvh flex-col bg-paper pt-[max(0.75rem,env(safe-area-inset-top))]">
         <PageHeader>
-          <BackTitle title={editId ? "다시 꾸미기" : "네컷 만들기"} onBack={goBack} />
+          <BackTitle title={editId ? "다시 꾸미기" : jamId ? "같이 찍기" : "네컷 만들기"} onBack={goBack} />
         </PageHeader>
-        {!editId ? null : isLoaded ? <p className="py-16 text-center text-muted">사진을 불러오는 중이에요</p> : <LoadState query={sheetsQuery} />}
+        {!waiting ? null : waiting.data ? <p className="py-16 text-center text-muted">사진을 불러오는 중이에요</p> : <LoadState query={waiting} />}
         {draft && (
           <ConfirmDialog
             title="만들던 네컷이 있어요"
@@ -600,5 +622,5 @@ export const BoothPage = ({ me, editId }: { me: IMe; editId?: string }) => {
       </main>
     );
   }
-  return <BoothEditor me={me} start={start ?? undefined} seed={seed} />;
+  return <BoothEditor me={me} start={start ?? undefined} seed={seed} jam={jam} />;
 };

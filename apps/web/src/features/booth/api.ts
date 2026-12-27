@@ -1,5 +1,6 @@
-import type { IPhoto } from "@/features/diary/api";
+import type { TLayoutId } from "@/features/booth/frames";
 import { encodeRecipe, type IBoothRecipe } from "@/features/booth/recipe";
+import type { IPhoto } from "@/features/diary/api";
 import { request } from "@/shared/api/client";
 
 /** 보관함에 넣은 네컷 한 장. 두 사람이 같이 본다 */
@@ -19,12 +20,43 @@ export interface IBoothSheet {
 
 export const listBoothSheets = () => request<IBoothSheet[]>("/api/booth/sheets");
 
-/** replaces를 주면 내가 앞서 넣은 그 네컷을 새것으로 바꾼다. 본문이 사진이라 만든 방법은 헤더로 보낸다 */
-export const createBoothSheet = (file: Blob, replaces?: string, recipe?: IBoothRecipe) =>
+/**
+ * replaces를 주면 내가 앞서 넣은 그 네컷을 새것으로 바꾼다. jam을 주면 그 같이 찍기를 닫는다.
+ * 본문이 사진이라 만든 방법과 같이 찍기는 헤더로 보낸다
+ */
+export const createBoothSheet = (file: Blob, { replaces, recipe, jam }: { replaces?: string; recipe?: IBoothRecipe; jam?: string } = {}) =>
   request<IBoothSheet>(`/api/booth/sheets${replaces ? `?replaces=${encodeURIComponent(replaces)}` : ""}`, {
     method: "POST",
     body: file,
-    headers: { "Content-Type": file.type || "image/jpeg", ...(recipe ? { "X-Booth-Recipe": encodeRecipe(recipe) } : {}) },
+    headers: { "Content-Type": file.type || "image/jpeg", ...(recipe ? { "X-Booth-Recipe": encodeRecipe(recipe) } : {}), ...(jam ? { "X-Booth-Jam": jam } : {}) },
   });
 
 export const deleteBoothSheet = (id: string) => request<void>(`/api/booth/sheets/${id}`, { method: "DELETE" });
+
+/** 같이 찍기의 칸 하나. 짝수 번째 칸은 청한 사람이, 홀수 번째 칸은 상대가 채운다 */
+export interface IBoothJamSlot {
+  slot: number;
+  ownerId: string;
+  photo: IPhoto | null;
+}
+
+/** 두 사람이 칸을 나눠 채우는 네컷 한 장 */
+export interface IBoothJam {
+  id: string;
+  authorId: string;
+  layout: TLayoutId;
+  slots: IBoothJamSlot[];
+  createdAt: string;
+}
+
+export const listBoothJams = () => request<IBoothJam[]>("/api/booth/jams");
+
+export const createBoothJam = (layout: TLayoutId) => request<IBoothJam>("/api/booth/jams", { method: "POST", body: JSON.stringify({ layout }) });
+
+export const deleteBoothJam = (id: string) => request<void>(`/api/booth/jams/${id}`, { method: "DELETE" });
+
+/** 내 칸에 사진을 넣는다. 있던 사진은 바꾼다 */
+export const putBoothJamSlot = (id: string, slot: number, file: Blob) =>
+  request<IBoothJam>(`/api/booth/jams/${id}/slots/${slot}`, { method: "PUT", body: file, headers: { "Content-Type": file.type || "image/jpeg" } });
+
+export const deleteBoothJamSlot = (id: string, slot: number) => request<IBoothJam>(`/api/booth/jams/${id}/slots/${slot}`, { method: "DELETE" });

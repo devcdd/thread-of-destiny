@@ -25,6 +25,8 @@ export interface IBoothDraftState {
   caption: ICaption;
   /** 다시 꾸미던 것이면 바꿀 보관함의 네컷 */
   seed?: string;
+  /** 같이 찍기를 꾸미던 것이면 그 같이 찍기 */
+  jam?: string;
 }
 
 interface IStoredPhoto {
@@ -52,6 +54,7 @@ export interface IStoredDraft {
   tone: number;
   caption: ICaption;
   seed?: string;
+  jam?: string;
 }
 
 export const toStoredDraft = (state: IBoothDraftState, now: number): IStoredDraft => {
@@ -76,11 +79,12 @@ export const toStoredDraft = (state: IBoothDraftState, now: number): IStoredDraf
     tone: state.tone,
     caption: state.caption,
     seed: state.seed,
+    jam: state.jam,
   };
 };
 
 /** 남긴 것을 시작 상태로 되돌린다. 가져온 사진은 makeUrl로 다시 주소를 만든다. 오래됐거나 담은 사진이 없으면 undefined다 */
-export const fromStoredDraft = (stored: IStoredDraft | undefined, now: number, makeUrl: (blob: Blob) => string): { start: IBoothStart; seed?: string } | undefined => {
+export const fromStoredDraft = (stored: IStoredDraft | undefined, now: number, makeUrl: (blob: Blob) => string): { start: IBoothStart; seed?: string; jam?: string } | undefined => {
   if (stored?.v !== 1 || now - stored.savedAt > KEEP_MS || stored.picks.length === 0) return undefined;
   const photos = new Map<string, IBoothPhoto>();
   for (const each of stored.photos) {
@@ -92,6 +96,7 @@ export const fromStoredDraft = (stored: IStoredDraft | undefined, now: number, m
   const pick = (keys: string[]) => keys.flatMap(key => photos.get(key) ?? []);
   return {
     seed: stored.seed,
+    jam: stored.jam,
     start: {
       step: stored.step,
       picks: pick(stored.picks),

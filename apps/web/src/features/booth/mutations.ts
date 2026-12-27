@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { createBoothSheet, deleteBoothSheet, type IBoothSheet } from "./api";
+import { createBoothJam, createBoothSheet, deleteBoothJam, deleteBoothJamSlot, deleteBoothSheet, putBoothJamSlot, type IBoothJam, type IBoothSheet } from "./api";
+import type { TLayoutId } from "./frames";
 import type { IBoothRecipe } from "./recipe";
 import { uploadDraftPhoto } from "@/features/diary/api";
 import { queryKeys } from "@/shared/api/queryClient";
@@ -59,14 +60,58 @@ const useRefreshSheets = () => {
   return () => client.invalidateQueries({ queryKey: queryKeys.boothSheets });
 };
 
-/** 완성한 네컷을 보관함에 넣는다. 보관함을 열었을 때 다시 받기를 기다리지 않게 목록 맨 앞에 바로 넣고, 바꾼 것은 뺀다 */
+/** 완성한 네컷을 보관함에 넣는다. 보관함을 열었을 때 다시 받기를 기다리지 않게 목록 맨 앞에 바로 넣고, 바꾼 것은 뺀다. 같이 찍기로 꾸민 것이면 그 같이 찍기도 목록에서 뺀다 */
 export const useKeepBoothSheetMutation = () => {
   const client = useQueryClient();
   const refresh = useRefreshSheets();
   return useMutation({
-    mutationFn: ({ blob, replaces, recipe }: { blob: Blob; replaces?: string; recipe?: IBoothRecipe }) => createBoothSheet(blob, replaces, recipe),
-    onSuccess: (sheet, { replaces }) =>
-      client.setQueryData<IBoothSheet[]>(queryKeys.boothSheets, sheets => sheets && [sheet, ...sheets.filter(each => each.id !== replaces)]),
+    mutationFn: ({ blob, ...options }: { blob: Blob; replaces?: string; recipe?: IBoothRecipe; jam?: string }) => createBoothSheet(blob, options),
+    onSuccess: (sheet, { replaces, jam }) => {
+      client.setQueryData<IBoothSheet[]>(queryKeys.boothSheets, sheets => sheets && [sheet, ...sheets.filter(each => each.id !== replaces)]);
+      if (jam) client.setQueryData<IBoothJam[]>(queryKeys.boothJams, jams => jams?.filter(each => each.id !== jam));
+    },
+    onSettled: (_, __, { jam }) => {
+      void refresh();
+      if (jam) void client.invalidateQueries({ queryKey: queryKeys.boothJams });
+    },
+  });
+};
+
+const usePutJam = () => {
+  const client = useQueryClient();
+  return (jam: IBoothJam) => client.setQueryData<IBoothJam[]>(queryKeys.boothJams, jams => jams && (jams.some(each => each.id === jam.id) ? jams.map(each => (each.id === jam.id ? jam : each)) : [jam, ...jams]));
+};
+
+const useRefreshJams = () => {
+  const client = useQueryClient();
+  return () => client.invalidateQueries({ queryKey: queryKeys.boothJams });
+};
+
+export const useCreateBoothJamMutation = () => {
+  const put = usePutJam();
+  const refresh = useRefreshJams();
+  return useMutation({ mutationFn: (layout: TLayoutId) => createBoothJam(layout), onSuccess: put, onSettled: refresh });
+};
+
+/** 같이 찍기의 내 칸에 사진을 넣는다. 서버가 저장본 칸보다 크게 받아 그대로 두니 기기에서 이미 줄인 사진을 준다 */
+export const useFillJamSlotMutation = () => {
+  const put = usePutJam();
+  const refresh = useRefreshJams();
+  return useMutation({ mutationFn: ({ jam, slot, blob }: { jam: string; slot: number; blob: Blob }) => putBoothJamSlot(jam, slot, blob), onSuccess: put, onSettled: refresh });
+};
+
+export const useClearJamSlotMutation = () => {
+  const put = usePutJam();
+  const refresh = useRefreshJams();
+  return useMutation({ mutationFn: ({ jam, slot }: { jam: string; slot: number }) => deleteBoothJamSlot(jam, slot), onSuccess: put, onSettled: refresh });
+};
+
+export const useDeleteBoothJamMutation = () => {
+  const client = useQueryClient();
+  const refresh = useRefreshJams();
+  return useMutation({
+    mutationFn: deleteBoothJam,
+    onSuccess: (_, id) => client.setQueryData<IBoothJam[]>(queryKeys.boothJams, jams => jams?.filter(each => each.id !== id)),
     onSettled: refresh,
   });
 };

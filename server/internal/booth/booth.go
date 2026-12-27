@@ -95,6 +95,9 @@ func (a *Service) HandleCreateSheet(w http.ResponseWriter, r *http.Request) erro
 			return err
 		}
 	}
+	if err := closeJam(ctx, tx, u, r.Header.Get(jamHeaderName)); err != nil {
+		return err
+	}
 	if err := a.Media.WritePhotoFiles(sheet.ID, processed); err != nil {
 		return err
 	}

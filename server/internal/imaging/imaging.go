@@ -33,7 +33,9 @@ const (
 	// 놀도감 포스터도 카드와 편집 창에서만 보여서 먹도감 사진과 같게 둔다.
 	PosterSide = 800
 	// 네컷 저장본의 긴 변. 웹이 이 크기로 만들어 올려서 다시 줄이지 않는다.
-	BoothSide      = 2400
+	BoothSide = 2400
+	// 같이 찍기 칸에 넣는 사진의 긴 변. 저장본 칸보다 크게 둬서 자리 맞추기에서 키워도 덜 흐리다. 웹이 이 크기로 줄여 올린다.
+	BoothPhotoSide = 2048
 	photoThumbSide = 480
 	photoQuality   = 82
 	superQuality   = 90
@@ -53,7 +55,8 @@ var (
 	GradeFood   = Grade{Side: FoodSide, Quality: photoQuality}
 	GradePoster = Grade{Side: PosterSide, Quality: photoQuality}
 	// 네컷은 보관함에 남기고 사진 보관함에도 저장하는 원본이라 화질을 높게 둔다. 웹이 긴 변 BoothSide JPEG로 만들어 올린다.
-	GradeBooth = Grade{Side: BoothSide, Quality: superQuality, KeepJPEG: true}
+	GradeBooth      = Grade{Side: BoothSide, Quality: superQuality, KeepJPEG: true}
+	GradeBoothPhoto = Grade{Side: BoothPhotoSide, Quality: superQuality, KeepJPEG: true}
 )
 
 // Photo는 저장할 본 사진과 썸네일의 JPEG 바이트, 그리고 본 사진의 크기다.
