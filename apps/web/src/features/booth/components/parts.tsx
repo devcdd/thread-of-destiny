@@ -2,9 +2,14 @@ import { useLayoutEffect, useRef, type ButtonHTMLAttributes, type ReactNode } fr
 import { haptic } from "@/shared/lib/haptics";
 import { ChevronIcon, cx, INK_BUTTON_OFF } from "@/shared/ui/ui";
 
-/** 화면 아래에 붙는 조작판. 위쪽만 둥글고 홈 막대 자리를 비운다 */
+/** 화면 아래에 붙는 조작판. 위쪽만 둥글고 홈 막대 자리를 비운다. 키보드가 올라오면 홈 막대가 가려져서 그 자리는 비우지 않는다 */
 export const BottomPanel = ({ children, className }: { children: ReactNode; className?: string }) => (
-  <div className={cx("shrink-0 rounded-t-[1.6rem] bg-card px-5 pt-3.5 pb-[max(1.25rem,env(safe-area-inset-bottom))] shadow-[0_-1px_0_var(--color-line),0_-10px_26px_rgba(45,43,40,0.09)]", className)}>
+  <div
+    className={cx(
+      "shrink-0 rounded-t-[1.6rem] bg-card px-5 pt-3.5 pb-[max(1.25rem,calc(env(safe-area-inset-bottom)-var(--kb,0px)))] shadow-[0_-1px_0_var(--color-line),0_-10px_26px_rgba(45,43,40,0.09)]",
+      className,
+    )}
+  >
     <div className="mx-auto w-full max-w-md">{children}</div>
   </div>
 );

@@ -271,7 +271,7 @@ export const BoothPage = ({ me }: { me: IMe }) => {
   };
 
   return (
-    <main className="fixed inset-x-0 top-0 flex h-dvh flex-col bg-paper pt-[max(0.75rem,env(safe-area-inset-top))]">
+    <main className="fixed inset-x-0 top-0 flex h-[calc(100dvh-var(--kb,0px))] flex-col bg-paper pt-[max(0.75rem,env(safe-area-inset-top))]">
       <PageHeader
         end={
           step === "place" ? (
