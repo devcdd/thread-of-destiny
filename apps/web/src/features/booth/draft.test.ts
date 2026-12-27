@@ -21,6 +21,7 @@ const state: IBoothDraftState = {
   caption: DEFAULT_CAPTION,
   seed: "sheet",
   jam: "jam",
+  day: "2026-11-30",
 };
 
 describe("booth draft", () => {
@@ -31,6 +32,7 @@ describe("booth draft", () => {
     const restored = fromStoredDraft(stored, 2000, () => "blob:new")!;
     expect(restored.seed).toBe("sheet");
     expect(restored.jam).toBe("jam");
+    expect(restored.start.day).toBe("2026-11-30");
     expect(restored.start.picks.map(each => each.src)).toEqual([server.src, "blob:new"]);
     expect(restored.start.cells.map(each => each?.key ?? null)).toEqual([local.key, "a", null, null]);
     expect(restored.start.localPhotos?.[0]?.blob).toBe(blob);

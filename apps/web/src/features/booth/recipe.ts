@@ -5,6 +5,7 @@ import { DEFAULT_FILTER, LOOKS, type IFilterChoice } from "@/features/booth/look
 import { fromServerPhoto, type IBoothPhoto } from "@/features/booth/photos";
 import { DEFAULT_PLACEMENT, type IPlacement } from "@/features/booth/placement";
 import { fontChoiceOf } from "@/features/booth/typefaces";
+import { koreanDayOf } from "@/shared/lib/dates";
 
 /**
  * 다시 꾸미기에 쓰는 만든 방법. 서버는 cells의 photoId와 크기만 읽고 나머지는 그대로 돌려준다.
@@ -18,10 +19,12 @@ export interface IBoothRecipe {
   frameId: string;
   tone: number;
   caption: ICaption;
+  /** 네컷에 적은 날(YYYY-MM-DD). 다시 꾸며도 이 날의 날짜와 함께한 날 수를 쓴다. 예전에 만든 네컷에는 없다 */
+  day?: string;
 }
 
 /** 사진 없이 꾸민 값만 든 세팅. 저장해 두고 새 네컷에 다시 쓴다 */
-export type IBoothStyle = Omit<IBoothRecipe, "cells">;
+export type IBoothStyle = Omit<IBoothRecipe, "cells" | "day">;
 
 export type TBoothStep = "gather" | "layout" | "place" | "filter" | "frame" | "done";
 
@@ -38,6 +41,8 @@ export interface IBoothStart {
   frameId: string;
   tone: number;
   caption: ICaption;
+  /** 네컷에 적을 날. 다시 꾸미기만 주고, 없으면 오늘이다 */
+  day?: string;
 }
 
 /** 기기에서 가져오거나 찍은 사진은 서버에 없어서, 그런 사진이 든 네컷은 다시 꾸밀 수 없다 */
@@ -54,6 +59,7 @@ export const recipeOf = (sheet: Omit<IBoothRecipe, "v" | "cells"> & { cells: IBo
     frameId: sheet.frameId,
     tone: sheet.tone,
     caption: sheet.caption,
+    day: sheet.day,
   };
 };
 
@@ -97,7 +103,9 @@ export const styleOf = (raw: unknown): IBoothStyle | undefined => {
 /** 칸마다 든 사진이 서버에 있어서 다시 꾸밀 수 있는 네컷인지 */
 export const canEditAgain = (sheet: IBoothSheet) => (sheet.recipe?.cells.length ?? 0) > 0;
 
-/** 보관함의 네컷을 다시 꾸밀 때의 시작 상태. 만든 방법이 없거나 읽을 수 없으면 undefined다. 자리 맞추기부터 연다 */
+const DAY_PATTERN = /^\d{4}-\d{2}-\d{2}$/;
+
+/** 보관함의 네컷을 다시 꾸밀 때의 시작 상태. 만든 방법이 없거나 읽을 수 없으면 undefined다. 자리 맞추기부터 열고, 날을 적지 않은 예전 네컷은 넣은 날로 본다 */
 export const editStartOf = (sheet: IBoothSheet): IBoothStart | undefined => {
   const recipe = sheet.recipe;
   const style = styleOf(recipe);
@@ -105,6 +113,7 @@ export const editStartOf = (sheet: IBoothSheet): IBoothStart | undefined => {
   const photos = sheet.recipePhotos.map(fromServerPhoto);
   return {
     ...style,
+    day: typeof recipe.day === "string" && DAY_PATTERN.test(recipe.day) ? recipe.day : koreanDayOf(sheet.createdAt),
     step: "place",
     picks: [...new Map(photos.map(photo => [photo.key, photo])).values()],
     cells: photos,

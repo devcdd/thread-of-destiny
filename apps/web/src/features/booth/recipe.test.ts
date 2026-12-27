@@ -23,7 +23,8 @@ const sheet: IBoothSheet = {
   thumbUrl: "",
   width: 2400,
   height: 1800,
-  createdAt: "",
+  // 한국 시간으로 12월 1일 낮이다.
+  createdAt: "2026-12-01T03:00:00Z",
   recipe,
   recipePhotos: recipe.cells.map(cell => ({ id: cell.photoId, url: `/api/photos/${cell.photoId}.jpg`, thumbUrl: `/api/photos/${cell.photoId}_thumb.jpg`, width: cell.w, height: cell.h })),
 };
@@ -37,6 +38,10 @@ describe("recipeOf", () => {
     ]);
   });
 
+  it("네컷에 적은 날을 같이 남긴다", () => {
+    expect(recipeOf({ ...base, cells: [photo("a")], places: [], day: "2026-11-30" })?.day).toBe("2026-11-30");
+  });
+
   it("기기에서 가져온 사진이 들어가면 칸을 비우고 꾸민 값만 남긴다", () => {
     const made = recipeOf({ ...base, cells: [photo("a"), photo("local:1")], places: [] });
     expect(made).toEqual({ v: 1, ...base, cells: [] });
@@ -47,7 +52,7 @@ describe("recipeOf", () => {
 
 describe("styleOf", () => {
   it("사진을 빼고 꾸민 값만 고르고, 배열을 읽을 수 없으면 버린다", () => {
-    expect(styleOf(recipe)).toEqual({ v: 1, ...base });
+    expect(styleOf({ ...recipe, day: "2026-11-30" })).toEqual({ v: 1, ...base });
     expect(styleOf({ ...base, frameId: "gone", tone: -3 })).toMatchObject({ frameId: "solid", tone: 0 });
     expect(styleOf({ ...base, layout: "x" })).toBeUndefined();
     expect(styleOf("text")).toBeUndefined();
@@ -66,6 +71,12 @@ describe("editStartOf", () => {
     expect(start.cells.map(each => each?.key)).toEqual(["a", "b", "a", "c"]);
     expect(start.places[0]).toEqual({ zoom: 1.4, x: 0.2, y: -0.1, flip: true });
     expect(start.caption.custom).toBe("우리 둘");
+  });
+
+  it("다시 꾸며도 네컷에 적은 날을 쓰고, 날을 남기지 않은 예전 네컷은 넣은 날로 본다", () => {
+    expect(editStartOf({ ...sheet, recipe: { ...recipe, day: "2026-11-30" } })!.day).toBe("2026-11-30");
+    expect(editStartOf(sheet)!.day).toBe("2026-12-01");
+    expect(editStartOf({ ...sheet, recipe: { ...recipe, day: "어제" } })!.day).toBe("2026-12-01");
   });
 
   it("앱이 바뀌어 없어진 값은 기본값으로 돌리고, 읽을 수 없으면 열지 않는다", () => {

@@ -27,6 +27,8 @@ export interface IBoothDraftState {
   seed?: string;
   /** 같이 찍기를 꾸미던 것이면 그 같이 찍기 */
   jam?: string;
+  /** 다시 꾸미던 네컷에 적힌 날 */
+  day?: string;
 }
 
 interface IStoredPhoto {
@@ -55,6 +57,7 @@ export interface IStoredDraft {
   caption: ICaption;
   seed?: string;
   jam?: string;
+  day?: string;
 }
 
 export const toStoredDraft = (state: IBoothDraftState, now: number): IStoredDraft => {
@@ -80,6 +83,7 @@ export const toStoredDraft = (state: IBoothDraftState, now: number): IStoredDraf
     caption: state.caption,
     seed: state.seed,
     jam: state.jam,
+    day: state.day,
   };
 };
 
@@ -109,6 +113,7 @@ export const fromStoredDraft = (stored: IStoredDraft | undefined, now: number, m
       tone: stored.tone,
       // 글꼴을 고르기 전에 남긴 것도 이어 만들 수 있게 빠진 값은 기본값으로 채운다.
       caption: { ...DEFAULT_CAPTION, ...stored.caption },
+      day: stored.day,
     },
   };
 };

@@ -132,8 +132,10 @@ const BoothEditor = ({ me, start, seed, jam, isPreset = false }: { me: IMe; star
     return () => URL.revokeObjectURL(url);
   }, [print.data]);
 
-  const daysText = daysCaptionOf(me.couple?.startedOn, me.today);
-  const text = frameTextOf({ mine: me.user.nickname, partner: me.partner?.nickname ?? "" }, me.today, caption, daysText);
+  // 다시 꾸미는 네컷은 처음 만든 날의 날짜와 함께한 날 수를 그대로 쓴다.
+  const day = start?.day ?? me.today;
+  const daysText = daysCaptionOf(me.couple?.startedOn, day);
+  const text = frameTextOf({ mine: me.user.nickname, partner: me.partner?.nickname ?? "" }, day, caption, daysText);
   const frameOf = (base: IFrame): IFrame => (base.id === SOLID.id && photoTones.length > 0 ? { ...base, tones: [...base.tones, ...photoTones] } : base);
   const frame = frameOf(FRAMES.find(each => each.id === frameId) ?? SOLID);
   const safeTone = tone < frame.tones.length ? tone : 0;
@@ -171,7 +173,7 @@ const BoothEditor = ({ me, start, seed, jam, isPreset = false }: { me: IMe; star
   const keepSheet = (blob: Blob) => keeper.keep(blob, () => setIsKept(true));
   const printSheet = (sheet: ISheet) => {
     setIsKept(false);
-    const recipe = recipeOf({ layout: sheet.layout, cells: sheet.cells, places: sheet.places, filter, frameId, tone: sheet.tone, caption });
+    const recipe = recipeOf({ layout: sheet.layout, cells: sheet.cells, places: sheet.places, filter, frameId, tone: sheet.tone, caption, day });
     print.mutate(sheet, {
       onSuccess: blob => {
         recipesRef.current.set(blob, recipe);
@@ -186,7 +188,7 @@ const BoothEditor = ({ me, start, seed, jam, isPreset = false }: { me: IMe; star
 
   // 만들던 것을 기기에 남겨서 앱이 꺼져도 이어 만든다. 보관함에 넣으면 버릴 것이 없어서 지운다.
   const hasDraft = picks.length > 0 && !isKept;
-  const draftRef = useLatestRef({ hasDraft, state: { step, picks, localPhotos, layout, cells, places, filter, frameId, tone, caption } });
+  const draftRef = useLatestRef({ hasDraft, state: { step, picks, localPhotos, layout, cells, places, filter, frameId, tone, caption, day: start?.day } });
   const saveDraft = async () => {
     const seedNow = await keeper.target();
     // 바꿀 네컷을 기다리는 사이 보관함에 넣었으면 남기지 않는다.
