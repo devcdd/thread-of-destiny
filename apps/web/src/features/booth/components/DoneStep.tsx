@@ -1,16 +1,18 @@
 import type { ReactNode } from "react";
 import type { ILayoutChoice } from "@/features/booth/layouts";
+import { YarnCount } from "@/features/pet/components/shop/YarnCount";
 import { Button } from "@/shared/ui/ui";
 import { BottomPanel, ICONS, NextButton } from "./parts";
 
 /**
  * 6단계. 저장본을 그대로 보여 주고, 같은 사진으로 다른 배열을 하나 더 만들거나 끄적끄적에 올리고 저장한다.
- * 미리보기 대신 저장본을 보여 줘서 보이는 그대로 저장된다
+ * 미리보기 대신 저장본을 보여 줘서 보이는 그대로 저장된다. 하나 더 만드는 것은 새 네컷이라 price만큼 실타래가 든다
  */
 export const DoneStep = ({
   imageUrl,
   error,
   others,
+  price,
   thumbOf,
   isPosting,
   isSaving,
@@ -22,6 +24,7 @@ export const DoneStep = ({
   imageUrl?: string;
   error?: string;
   others: ILayoutChoice[];
+  price: number;
   thumbOf: (choice: ILayoutChoice) => ReactNode;
   isPosting: boolean;
   isSaving: boolean;
@@ -48,7 +51,10 @@ export const DoneStep = ({
     <BottomPanel>
       {others.length > 0 && (
         <>
-          <h2 className="mb-2 text-[1rem] font-bold">같은 사진으로 하나 더</h2>
+          <h2 className="mb-2 flex items-center gap-2 text-[1rem] font-bold">
+            같은 사진으로 하나 더
+            <YarnCount value={price} className="text-[0.85rem] font-normal text-muted" />
+          </h2>
           <div className="flex items-end gap-4 pb-3">
             {others.map(choice => (
               <button key={choice.id} type="button" aria-label={`${choice.count}컷 ${choice.name}로 하나 더 만들기`} onClick={() => onAgain(choice)} className="min-w-11">

@@ -1,6 +1,6 @@
 import { useRef, useState } from "react";
 import { navigate } from "@/app/router";
-import type { IBoothJam, IBoothJamSlot } from "@/features/booth/api";
+import { BOOTH_SHEET_PRICE, type IBoothJam, type IBoothJamSlot } from "@/features/booth/api";
 import { cellAspectOf } from "@/features/booth/camera";
 import { LAYOUTS } from "@/features/booth/frames";
 import { jamProgressOf } from "@/features/booth/jam";
@@ -104,7 +104,7 @@ export const BoothJamPage = ({ me, colors, jamId }: { me: IMe; colors: { mine: s
   };
 
   const status = progress.isFull
-    ? "칸이 다 찼어요. 누구든 꾸며서 완성하면 보관함에 들어가요"
+    ? `칸이 다 찼어요. 누구든 꾸며서 완성하면 보관함에 들어가요. 완성하는 사람이 실타래 ${BOOTH_SHEET_PRICE.toLocaleString("ko-KR")}개를 써요`
     : progress.myEmptySlots.length > 0
       ? `내 칸 ${progress.mine.total - progress.mine.filled}개를 채워 주세요`
       : `${partnerName}님이 남은 칸을 채우면 알려 드려요`;

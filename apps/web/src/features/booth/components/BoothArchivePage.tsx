@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { navigate } from "@/app/router";
-import type { IBoothJam, IBoothPreset, IBoothSheet } from "@/features/booth/api";
+import { BOOTH_SHEET_PRICE, type IBoothJam, type IBoothPreset, type IBoothSheet } from "@/features/booth/api";
 import { daysCaptionOf, frameTextOf } from "@/features/booth/caption";
 import { loadPreviewFonts, loadTypefaces } from "@/features/booth/fonts";
 import { FRAMES } from "@/features/booth/frames";
@@ -136,7 +136,9 @@ const JamStarter = ({ partnerName, onClose }: { partnerName: string; onClose: ()
   const create = useCreateBoothJamMutation();
   return (
     <Modal label="같이 찍기" title="같이 찍기" onClose={onClose}>
-      <p className="mb-4 text-[0.95rem] leading-relaxed text-muted">칸을 번갈아 나눠서 각자 자기 칸을 찍어요. 다 차면 누구든 꾸며서 완성해요. {partnerName}님에게 알림이 가요.</p>
+      <p className="mb-4 text-[0.95rem] leading-relaxed text-muted">
+        칸을 번갈아 나눠서 각자 자기 칸을 찍어요. 다 차면 누구든 꾸며서 완성하고, 완성하는 사람이 실타래 {BOOTH_SHEET_PRICE.toLocaleString("ko-KR")}개를 써요. {partnerName}님에게 알림이 가요.
+      </p>
       <div className="grid grid-cols-2 gap-2">
         {LAYOUT_CHOICES.map(choice => (
           <button
@@ -230,6 +232,8 @@ export const BoothArchivePage = ({ me, colors, focusSheetId }: { me: IMe; colors
             아직 만든 네컷이 없어요
             <br />
             완성한 네컷은 여기에 모여요
+            <br />
+            <span className="text-[0.9rem]">한 장에 실타래 {BOOTH_SHEET_PRICE.toLocaleString("ko-KR")}개가 들어요</span>
           </p>
           <div className="flex gap-2">
             <Button size="lg" onClick={() => setIsStartingJam(true)}>

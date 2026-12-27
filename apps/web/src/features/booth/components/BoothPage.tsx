@@ -1,6 +1,7 @@
 import { useMutation } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { navigate, setLeaveGuard } from "@/app/router";
+import { BOOTH_SHEET_PRICE } from "@/features/booth/api";
 import { daysCaptionOf, DEFAULT_CAPTION, frameTextOf, type ICaption } from "@/features/booth/caption";
 import { moveItem } from "@/features/booth/clothesline";
 import { loadPreviewFonts, loadTypefaces } from "@/features/booth/fonts";
@@ -18,6 +19,7 @@ import { DEFAULT_PLACEMENT, panBy, upscaleOf, zoomTo, type IPlacement } from "@/
 import { editStartOf, presetStartOf, recipeOf, withoutMissing, type IBoothRecipe, type IBoothStart, type TBoothStep } from "@/features/booth/recipe";
 import { EXPORT_LONG_SIDE, renderSheet, type ISheet } from "@/features/booth/render";
 import type { ISheetZoom } from "@/features/booth/sheetZoom";
+import { useGifts } from "@/features/gifts/queries";
 import type { IMe } from "@/shared/api/types";
 import { useLatestRef } from "@/shared/hooks/useLatestRef";
 import { useLeaveConfirm } from "@/shared/hooks/useLeaveConfirm";
@@ -29,6 +31,7 @@ import { useToast } from "@/shared/ui/Toast";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { LoadState } from "@/shared/ui/LoadState";
 import { Button, usePinnedScreen } from "@/shared/ui/ui";
+import { BoothPriceModal } from "./BoothPriceModal";
 import { DoneStep } from "./DoneStep";
 import { FilterStep } from "./FilterStep";
 import { FrameStep } from "./FrameStep";
@@ -74,6 +77,7 @@ const swapAt = <T,>(list: T[], a: number, b: number) => list.map((each, i) => (i
 /**
  * 인생네컷처럼 사진을 골라 프레임에 넣어 한 장으로 만드는 화면. 사진 담기, 배열, 자리 맞추기, 필터, 프레임, 완성 순서로 간다.
  * 머리의 뒤로 가기는 앞 단계로 돌아가고, 첫 단계에서 담은 사진이 있으면 버릴지 묻고 나간다. 완성한 네컷은 바로 보관함에 넣는다.
+ * 보관함에 새 네컷이 생기는 완성은 실타래가 들어서, 모자라면 완성하지 않고 알린다. 저장하기와 끄적끄적에 올리기도 보관함에 넣은 뒤에 한다.
  * start를 주면 그 상태에서 시작하고, seed를 주면 첫 완성이 보관함의 그 네컷을 바꾼다. jam을 주면 보관함에 넣을 때 그 같이 찍기를 닫는다.
  * isPreset이면 start는 저장한 세팅이라, 배열을 직접 바꾸기 전까지 사진을 더 담아도 세팅의 배열을 지킨다
  */
@@ -103,6 +107,8 @@ const BoothEditor = ({ me, start, seed, jam, isPreset = false }: { me: IMe; star
   const post = usePostBoothToDiaryMutation();
   const keep = useKeepBoothSheetMutation();
   const [isFinishing, setIsFinishing] = useState(false);
+  const points = useGifts().data?.points;
+  const [isShort, setIsShort] = useState(false);
   // 사진 담기로 돌아가거나 같은 사진으로 하나 더 만들면 startOver로 새 네컷이 되고, 앞 단계에서 고쳐 다시 완성한 것은 보관함의 그 네컷을 바꾼다.
   // 인화한 저장본마다 만든 방법. 보관함에 넣을 때 같이 보낸다.
   const recipesRef = useRef(new WeakMap<Blob, IBoothRecipe | undefined>());
@@ -185,6 +191,9 @@ const BoothEditor = ({ me, start, seed, jam, isPreset = false }: { me: IMe; star
     keeper.startOver();
     setIsKept(false);
   };
+  // 실타래 수를 아직 못 받았으면 막지 않고 서버가 가리게 둔다.
+  const canAfford = () => points === undefined || points >= BOOTH_SHEET_PRICE;
+  const finishPrice = keeper.makesNew() ? BOOTH_SHEET_PRICE : 0;
 
   // 만들던 것을 기기에 남겨서 앱이 꺼져도 이어 만든다. 보관함에 넣으면 버릴 것이 없어서 지운다.
   const hasDraft = picks.length > 0 && !isKept;
@@ -329,6 +338,7 @@ const BoothEditor = ({ me, start, seed, jam, isPreset = false }: { me: IMe; star
   );
 
   const again = (choice: ILayoutChoice) => {
+    if (!canAfford()) return setIsShort(true);
     const nextCells = fillCells(choice.id, ordered);
     const nextPlaces = placesFor(nextCells);
     setLayout(choice.id);
@@ -352,9 +362,10 @@ const BoothEditor = ({ me, start, seed, jam, isPreset = false }: { me: IMe; star
   };
 
   const postResult = () => {
-    if (!print.data) return;
+    const blob = print.data;
+    if (!blob) return;
     post.mutate(
-      { blob: print.data, day: me.today, isSuper: hasPremiumLevel(me.user, "super") },
+      { blob, day: me.today, isSuper: hasPremiumLevel(me.user, "super"), keep: () => keepSheet(blob) },
       {
         onSuccess: () => {
           setIsKept(true);
@@ -504,7 +515,9 @@ const BoothEditor = ({ me, start, seed, jam, isPreset = false }: { me: IMe; star
           }}
           onTone={setTone}
           onCaption={setCaption}
+          price={finishPrice}
           onNext={() => {
+            if (finishPrice > 0 && !canAfford()) return setIsShort(true);
             setStep("done");
             printSheet(sheetOf());
           }}
@@ -515,6 +528,7 @@ const BoothEditor = ({ me, start, seed, jam, isPreset = false }: { me: IMe; star
           imageUrl={print.isPending ? undefined : resultUrl}
           error={print.isError ? errorText(print.error) : undefined}
           others={otherLayoutsOf(layout, ordered.length)}
+          price={BOOTH_SHEET_PRICE}
           thumbOf={choice => (
             <Sheet
               frame={frame}
@@ -534,6 +548,7 @@ const BoothEditor = ({ me, start, seed, jam, isPreset = false }: { me: IMe; star
           onSave={saveResult}
         />
       )}
+      {isShort && points !== undefined && <BoothPriceModal price={BOOTH_SHEET_PRICE} points={points} onClose={() => setIsShort(false)} />}
       {leaveDialog}
     </main>
   );

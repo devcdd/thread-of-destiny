@@ -6,6 +6,7 @@ import { FRAMES, GROUPS, type IFrame, type IFrameText, type IFrameTone, type TLa
 import type { IBoothPhoto } from "@/features/booth/photos";
 import type { IPlacement } from "@/features/booth/placement";
 import { EN_TYPEFACES, KO_TYPEFACES, type IFontChoice } from "@/features/booth/typefaces";
+import { YarnCount } from "@/features/pet/components/shop/YarnCount";
 import { useKeyboardOpen } from "@/shared/lib/keyboard";
 import { Toggle } from "@/shared/ui/Toggle";
 import { cx, TAP_AREA_Y } from "@/shared/ui/ui";
@@ -84,7 +85,8 @@ const TAB_NAMES: Record<TTab, string> = { frame: "프레임", tone: "색", capti
  * 5단계. 완성본을 크게 보여 주고, 아래 작은 시트에서 프레임, 색, 멘트, 글꼴을 차례로 고른다. 탭을 눌러 아무 단계로나 건너뛰고 언제든 완성한다.
  * 미리보기는 두 손가락이나 두 번 눌러 키운다. 단색 프레임은 사진에서 뽑은 색이 색 목록 뒤에 붙고, 색이 하나뿐인 프레임은 색 단계를 건너뛴다.
  * 멘트는 프레임 기본 글, 함께한 날, 준비한 말, 직접 쓴 말 가운데 고르거나 뺄 수 있고 날짜 줄은 따로 켜고 끈다.
- * 직접 쓰는 동안 키보드가 올라오면 멘트 칸만 남겨서 위의 네컷에 쓰는 글이 바로 보이게 한다
+ * 직접 쓰는 동안 키보드가 올라오면 멘트 칸만 남겨서 위의 네컷에 쓰는 글이 바로 보이게 한다.
+ * price가 있으면 완성할 때 실타래가 들어서 완성하기 버튼에 값을 붙인다
  */
 export const FrameStep = ({
   sheet,
@@ -101,6 +103,7 @@ export const FrameStep = ({
   onFrame,
   onTone,
   onCaption,
+  price,
   onNext,
 }: {
   sheet: (zoom: ISheetZoom) => ReactNode;
@@ -118,6 +121,8 @@ export const FrameStep = ({
   onFrame: (id: string) => void;
   onTone: (tone: number) => void;
   onCaption: (caption: ICaption) => void;
+  /** 이번 완성에 드는 실타래. 앞서 넣은 내 네컷을 바꾸는 완성이면 0이다 */
+  price: number;
   onNext: () => void;
 }) => {
   const [group, setGroup] = useState(frame.group);
@@ -141,6 +146,12 @@ export const FrameStep = ({
     { id: "none", name: "빼기" },
   ];
   const hasUserText = text.line !== "" || text.sub !== "";
+  const finishLabel = (
+    <>
+      완성하기
+      {price > 0 && <YarnCount value={price} className="text-[0.9rem] font-semibold opacity-80" />}
+    </>
+  );
   const pickCaption = (next: Partial<ICaption>) => onCaption({ ...caption, ...next });
   const pickCaptionId = (id: string) => {
     if (id.startsWith(PHRASE_PREFIX)) pickCaption({ kind: "phrase", phrase: CAPTION_PHRASES[Number(id.slice(PHRASE_PREFIX.length))] ?? caption.phrase });
@@ -257,16 +268,16 @@ export const FrameStep = ({
           <div className="mt-1 flex gap-2">
             {nextTab ? (
               <>
-                <NextButton isLine className="flex-1" onClick={onNext}>
-                  완성하기
+                <NextButton isLine className="flex-1 gap-1.5 px-3" onClick={onNext}>
+                  {finishLabel}
                 </NextButton>
                 <NextButton className="flex-1" onClick={() => setPicked(nextTab)}>
                   {TAB_NAMES[nextTab]} 고르기
                 </NextButton>
               </>
             ) : (
-              <NextButton className="w-full" onClick={onNext}>
-                완성하기
+              <NextButton className="w-full gap-1.5" onClick={onNext}>
+                {finishLabel}
               </NextButton>
             )}
           </div>

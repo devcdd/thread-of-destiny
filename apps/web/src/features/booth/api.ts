@@ -18,10 +18,13 @@ export interface IBoothSheet {
   recipePhotos?: IPhoto[];
 }
 
+/** 네컷 한 장을 보관함에 새로 넣는 값(실타래). 서버의 booth.SheetPrice와 맞춘다. 앞서 넣은 내 네컷을 고쳐 바꾸는 것은 들지 않는다 */
+export const BOOTH_SHEET_PRICE = 1000;
+
 export const listBoothSheets = () => request<IBoothSheet[]>("/api/booth/sheets");
 
 /**
- * replaces를 주면 내가 앞서 넣은 그 네컷을 새것으로 바꾼다. jam을 주면 그 같이 찍기를 닫는다.
+ * replaces를 주면 내가 앞서 넣은 그 네컷을 새것으로 바꾼다. jam을 주면 그 같이 찍기를 닫는다. 새로 넣으면 실타래를 BOOTH_SHEET_PRICE만큼 쓰고, 모자라면 409다.
  * 본문이 사진이라 만든 방법과 같이 찍기는 헤더로 보낸다
  */
 export const createBoothSheet = (file: Blob, { replaces, recipe, jam }: { replaces?: string; recipe?: IBoothRecipe; jam?: string } = {}) =>

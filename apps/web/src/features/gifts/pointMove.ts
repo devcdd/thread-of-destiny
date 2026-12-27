@@ -18,6 +18,7 @@ const LABELS: Record<string, (move: TLabelSource) => string> = {
   "gender-swap": () => "성별 교환권",
   rename: () => "이름 변경권",
   "super-poke-reset": () => "슈퍼 찌르기 초기화권",
+  booth: () => "네컷 만들기",
 };
 
 /** 실타래가 늘거나 준 까닭 한 줄. 서버가 새로 보내기 시작한 reason이면 받았는지 썼는지만 쓴다 */

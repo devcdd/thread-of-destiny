@@ -98,4 +98,34 @@ describe("createSheetKeeper", () => {
     keeper.startOver();
     expect(await keeper.target()).toBeUndefined();
   });
+
+  it("makesNew는 다음 완성이 보관함에 새 네컷을 만드는지 알려 준다", async () => {
+    const { upload, calls } = fakeUpload();
+    const keeper = createSheetKeeper(upload);
+    expect(keeper.makesNew()).toBe(true);
+    const failed = keeper.keep(new Blob(["a"]));
+    expect(keeper.makesNew()).toBe(false);
+    await flush();
+    calls[0]!.done.reject(new Error("모자람"));
+    await expect(failed).rejects.toThrow("모자람");
+    expect(keeper.makesNew()).toBe(true);
+    void keeper.keep(new Blob(["b"]));
+    await flush();
+    calls[1]!.done.resolve({ id: "B" });
+    await flush();
+    expect(keeper.makesNew()).toBe(false);
+    keeper.startOver();
+    expect(keeper.makesNew()).toBe(true);
+  });
+
+  it("seed가 있으면 첫 완성은 그 네컷을 바꿔서 새로 만들지 않는다", async () => {
+    const { upload, calls } = fakeUpload();
+    const keeper = createSheetKeeper(upload, "OLD");
+    expect(keeper.makesNew()).toBe(false);
+    const failed = keeper.keep(new Blob(["a"]));
+    await flush();
+    calls[0]!.done.reject(new Error("끊김"));
+    await expect(failed).rejects.toThrow("끊김");
+    expect(keeper.makesNew()).toBe(false);
+  });
 });

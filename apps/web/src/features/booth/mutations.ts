@@ -26,12 +26,13 @@ const isTouchDevice = () => window.matchMedia("(pointer: coarse)").matches;
 
 /**
  * 앱이면 사진 보관함에, 휴대폰 브라우저면 공유 창에서 사진으로 저장하게, PC면 파일로 내려받는다.
- * 앱은 주소로 내려받아야 저장해서 보관함에 넣은 네컷의 주소를 받아 온다. 돌려준 문구를 토스트로 띄우고, 공유 창을 닫으면 undefined다
+ * 실타래를 내고 보관함에 넣은 네컷만 저장하게 먼저 keep을 기다린다. 앱은 주소로 내려받아야 저장해서 그 네컷의 주소를 쓴다.
+ * 돌려준 문구를 토스트로 띄우고, 공유 창을 닫으면 undefined다
  */
 const saveBoothImage = async ({ blob, keep }: { blob: Blob; keep: () => Promise<IBoothSheet> }) => {
+  const sheet = await keep();
   if (HAS_NATIVE_BRIDGE && (await supports("saveImage"))) {
-    const { url } = await keep();
-    await nativeApp.saveImage(url);
+    await nativeApp.saveImage(sheet.url);
     return IS_ANDROID_SHELL ? "갤러리에 저장했어요" : "사진 보관함에 저장했어요";
   }
   const file = new File([blob], FILE_NAME, { type: "image/jpeg" });
@@ -54,11 +55,15 @@ const saveBoothImage = async ({ blob, keep }: { blob: Blob; keep: () => Promise<
 
 export const useSaveBoothImageMutation = () => useMutation({ mutationFn: saveBoothImage });
 
-/** 오늘 끄적끄적에 쓰던 글의 사진으로 올린다. 서버가 끄적끄적 사진 크기로 다시 줄이니 여기서 먼저 맞춰 두 번 깎이지 않게 한다 */
+/**
+ * 오늘 끄적끄적에 쓰던 글의 사진으로 올린다. 저장하기처럼 보관함에 넣은 네컷만 올리게 먼저 keep을 기다린다.
+ * 서버가 끄적끄적 사진 크기로 다시 줄이니 여기서 먼저 맞춰 두 번 깎이지 않게 한다
+ */
 export const usePostBoothToDiaryMutation = () => {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: async ({ blob, day, isSuper }: { blob: Blob; day: string; isSuper: boolean }) => {
+    mutationFn: async ({ blob, day, isSuper, keep }: { blob: Blob; day: string; isSuper: boolean; keep: () => Promise<IBoothSheet> }) => {
+      await keep();
       const file = new File([blob], FILE_NAME, { type: "image/jpeg" });
       const ready = isSuper ? await shrinkPhoto(file, SUPER_PHOTO.side, SUPER_PHOTO.quality) : await shrinkPhoto(file, PHOTO_SIDE);
       return uploadDraftPhoto(day, ready);
@@ -72,7 +77,10 @@ const useRefreshSheets = () => {
   return () => client.invalidateQueries({ queryKey: queryKeys.boothSheets });
 };
 
-/** 완성한 네컷을 보관함에 넣는다. 보관함을 열었을 때 다시 받기를 기다리지 않게 목록 맨 앞에 바로 넣고, 바꾼 것은 뺀다. 같이 찍기로 꾸민 것이면 그 같이 찍기도 목록에서 뺀다 */
+/**
+ * 완성한 네컷을 보관함에 넣는다. 보관함을 열었을 때 다시 받기를 기다리지 않게 목록 맨 앞에 바로 넣고, 바꾼 것은 뺀다. 같이 찍기로 꾸민 것이면 그 같이 찍기도 목록에서 뺀다.
+ * 새로 넣었으면 실타래가 줄어서 실타래 수와 내역을 다시 받는다
+ */
 export const useKeepBoothSheetMutation = () => {
   const client = useQueryClient();
   const refresh = useRefreshSheets();
@@ -84,6 +92,8 @@ export const useKeepBoothSheetMutation = () => {
     },
     onSettled: (_, __, { jam }) => {
       void refresh();
+      // 앞부분이 같은 실타래 내역도 같이 다시 받는다.
+      void client.invalidateQueries({ queryKey: queryKeys.gifts });
       if (jam) void client.invalidateQueries({ queryKey: queryKeys.boothJams });
     },
   });

@@ -36,6 +36,7 @@ func TestPointHistoryListsEveryMove(t *testing.T) {
 		`insert into point_grants (user_id, amount, reason, note, created_at) values
 			($1, 100, 'level', '애정 레벨 2 보상', now() - interval '6 hours'), ($1, 150, 'level', '애정 레벨 3 보상', now() - interval '6 hours')`,
 		`insert into super_poke_resets (user_id, day, price, created_at) values ($1, '2026-12-20', 0, now() - interval '5 hours'), ($1, '2026-12-20', 300, now() - interval '4 hours')`,
+		`insert into booth_purchases (user_id, price, created_at) values ($1, 1000, now() - interval '30 minutes')`,
 	} {
 		if _, err := a.DB.Exec(ctx, sql, me.ID); err != nil {
 			t.Fatal(err)
@@ -59,6 +60,7 @@ func TestPointHistoryListsEveryMove(t *testing.T) {
 		sum += m.Amount
 	}
 	want := []string{
+		`-1000 booth "" 1`,
 		`-100 rename "콩이" 1`,
 		`-1000 gender-swap "" 1`,
 		`-350 item "hat:cap" 2`,

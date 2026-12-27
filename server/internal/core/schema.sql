@@ -1091,3 +1091,12 @@ create table if not exists booth_presets (
     created_at timestamptz not null default now()
 );
 create index if not exists booth_presets_couple on booth_presets (couple_id, created_at desc);
+
+-- 네컷을 보관함에 새로 넣으며 쓴 실타래. 네컷은 두 사람 누구나 지우고 연결을 끊으면 같이 지워져서, 지워도 돌려주지 않게 쓴 사람에게만 붙여 따로 둔다.
+create table if not exists booth_purchases (
+    id uuid primary key default gen_random_uuid(),
+    user_id uuid not null references users(id) on delete cascade,
+    price int not null check (price > 0),
+    created_at timestamptz not null default now()
+);
+create index if not exists booth_purchases_user on booth_purchases (user_id);

@@ -20,7 +20,7 @@ const PointsPerEntry = 100
 const PointsPerFeverEntry = 200
 
 // PointsExpr는 userID(자리 번호나 열 이름)가 지금 쓸 수 있는 실타래를 세는 SQL 식이다.
-// 쌓이거나 빠진 실타래에서 보낸 선물 값, 연인 키우기 옷값, 성별 교환권과 이름 바꾸기 값, 슈퍼 찌르기 초기화권 값을 뺀다.
+// 쌓이거나 빠진 실타래에서 보낸 선물 값, 연인 키우기 옷값, 성별 교환권과 이름 바꾸기 값, 슈퍼 찌르기 초기화권 값, 네컷 값을 뺀다.
 // 상대와 얽힌 줄은 커플이 풀릴 때 지워져서, account의 resetPets가 그 값을 unlink 줄로 옮겨 둔다. 그런 줄을 여기에 더하면 거기에도 더하고, 최근 내역을 보여 주는 gifts의 HandlePointHistory에도 더한다.
 func PointsExpr(userID string) string {
 	return strings.ReplaceAll(`(coalesce((select sum(amount) from point_grants where user_id = @), 0)::int
@@ -28,7 +28,8 @@ func PointsExpr(userID string) string {
 		- coalesce((select sum(price) from character_items where bought_by = @), 0)::int
 		- coalesce((select sum(price) from pet_gender_swaps where bought_by = @), 0)::int
 		- coalesce((select sum(price) from pet_renames where renamed_by = @), 0)::int
-		- coalesce((select sum(price) from super_poke_resets where user_id = @), 0)::int)`, "@", userID)
+		- coalesce((select sum(price) from super_poke_resets where user_id = @), 0)::int
+		- coalesce((select sum(price) from booth_purchases where user_id = @), 0)::int)`, "@", userID)
 }
 
 // GroupDigits는 12000을 12,000으로 쓴다. 화면의 toLocaleString("ko-KR")과 같은 꼴이다.

@@ -18,6 +18,7 @@ describe("pointMoveLabel", () => {
     expect(pointMoveLabel(move("pass", -1000, "이용권 2장"))).toBe("지난 날짜 쓰기 이용권 2장");
     expect(pointMoveLabel(move("item", -500, "hat:cap"))).toBe("야구 모자");
     expect(pointMoveLabel(move("item", -1500, "hat:cap", 3))).toBe("야구 모자 외 2개");
+    expect(pointMoveLabel(move("booth", -1000))).toBe("네컷 만들기");
   });
 
   it("거둔 실타래는 운영자가 거뒀다고만 쓴다", () => {

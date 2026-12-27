@@ -1,5 +1,6 @@
 import { type ReactNode } from "react";
 import { navigate } from "@/app/router";
+import { BOOTH_SHEET_PRICE } from "@/features/booth/api";
 import { type IGifts } from "@/features/gifts/api";
 import { cheapestGiftPrice } from "@/features/gifts/giftGroups";
 import { claimableRewardOf } from "@/features/gifts/levelReward";
@@ -69,6 +70,7 @@ export const WalletDialog = ({
         />
         <PlaceRow title="이용권" caption="지난 날짜에 쓰거나 슈퍼 찌르기를 더 해요" onClick={goTo("/gifts/shop?view=pass")} />
         <PlaceRow title="연인 키우기 상점" caption="캐릭터의 옷과 방 물건을 사거나 선물해요" onClick={goTo("/gifts/pet?tab=shop")} />
+        <PlaceRow title="네컷" caption={`한 장에 ${formatNumber(BOOTH_SHEET_PRICE)}개로 둘만의 네컷을 만들어요`} onClick={goTo("/gifts/booth")} />
       </Group>
       <PointHistory />
     </Modal>

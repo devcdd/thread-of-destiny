@@ -17,7 +17,7 @@ type pointMove struct {
 	At time.Time `json:"at"`
 	// 받았으면 양수, 썼으면 음수
 	Amount int `json:"amount"`
-	// point_grants.reason이거나, 값을 따로 적는 표에서 왔으면 gift, item, gender-swap, rename, super-poke-reset이다.
+	// point_grants.reason이거나, 값을 따로 적는 표에서 왔으면 gift, item, gender-swap, rename, super-poke-reset, booth다.
 	Reason string `json:"reason"`
 	// gift는 선물 이름, item은 상품 id, rename은 지은 이름, 그 밖에는 point_grants.note다.
 	Detail string `json:"detail"`
@@ -35,6 +35,7 @@ func (a *Service) HandlePointHistory(w http.ResponseWriter, r *http.Request) err
 			union all select created_at, -price, 'gender-swap', '' from pet_gender_swaps where bought_by = $1
 			union all select created_at, -price, 'rename', name from pet_renames where renamed_by = $1 and price > 0
 			union all select created_at, -price, 'super-poke-reset', '' from super_poke_resets where user_id = $1 and price > 0
+			union all select created_at, -price, 'booth', '' from booth_purchases where user_id = $1
 		) moves group by created_at, reason order by created_at desc, reason limit $2`, core.CurrentUser(r).ID, pointHistoryMax)
 	if err != nil {
 		return err
