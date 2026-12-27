@@ -1,12 +1,24 @@
 import { request } from "@/shared/api/client";
 
-/**
- * 앱이 사진 보관함에 저장하려면 주소로 내려받아야 해서, 만든 네컷을 잠깐 올려 두고 그 주소를 받는다.
- * 서버는 기록을 남기지 않고 파일만 두며, 사진 정리 작업이 한 시간 지난 것을 지운다
- */
-export const uploadBoothImage = (file: Blob) =>
-  request<{ url: string }>("/api/booth/photos", {
+/** 보관함에 넣은 네컷 한 장. 두 사람이 같이 본다 */
+export interface IBoothSheet {
+  id: string;
+  authorId: string;
+  url: string;
+  thumbUrl: string;
+  width: number;
+  height: number;
+  createdAt: string;
+}
+
+export const listBoothSheets = () => request<IBoothSheet[]>("/api/booth/sheets");
+
+/** replaces를 주면 내가 앞서 넣은 그 네컷을 새것으로 바꾼다 */
+export const createBoothSheet = (file: Blob, replaces?: string) =>
+  request<IBoothSheet>(`/api/booth/sheets${replaces ? `?replaces=${encodeURIComponent(replaces)}` : ""}`, {
     method: "POST",
     body: file,
     headers: { "Content-Type": file.type || "image/jpeg" },
   });
+
+export const deleteBoothSheet = (id: string) => request<void>(`/api/booth/sheets/${id}`, { method: "DELETE" });

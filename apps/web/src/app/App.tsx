@@ -32,6 +32,7 @@ import { PolicyPage } from "@/features/account/components/PolicyPage";
 import { GiftBoxPage } from "@/features/gifts/components/GiftBoxPage";
 import { GiftShopPage } from "@/features/gifts/components/GiftShopPage";
 import { GiftsPage } from "@/features/gifts/components/GiftsPage";
+import { BoothArchivePage } from "@/features/booth/components/BoothArchivePage";
 import { AttendanceWatcher } from "@/features/gifts/components/AttendanceWatcher";
 import { GiftWatcher } from "@/features/gifts/components/GiftWatcher";
 import { PetPage } from "@/features/pet/components/PetPage";
@@ -215,7 +216,7 @@ const AppBody = () => {
     setJoinError(undefined);
     await resetAll();
     // 다시 로그인했을 때 설정 화면에서 시작하지 않게 끄적끄적으로 돌려 둔다. 먼저 옮기면 로그아웃이 끝날 때까지 로그인된 끄적끄적이 보인다.
-    if (["settings", "stats", "stats-entries", "stats-answers", "stats-photos", "stats-voices", "map", "gifts", "gift-box", "gift-shop", "pet", "booth"].includes(route.name)) navigate("/", { replace: true });
+    if (["settings", "stats", "stats-entries", "stats-answers", "stats-photos", "stats-voices", "map", "gifts", "gift-box", "gift-shop", "pet", "booth", "booth-new"].includes(route.name)) navigate("/", { replace: true });
   };
 
   const handleDeleteAccount = async () => {
@@ -299,8 +300,8 @@ const AppBody = () => {
 
   // 연인 키우기와 지도 화면은 화면 전체를 쓰려고 하단 탭을 숨긴다.
   const isFullScreen = isFullScreenRoute(route);
-  // 네컷은 아래 조작판이 탭 자리까지 써서 탭만 숨긴다. 뒤로 밀기와 상태 표시줄 덮개는 다른 화면처럼 둔다.
-  const hidesTabBar = isOnboarding || isFullScreen || route.name === "booth";
+  // 네컷 만들기는 아래 조작판이 탭 자리까지 써서 탭만 숨긴다. 뒤로 밀기와 상태 표시줄 덮개는 다른 화면처럼 둔다.
+  const hidesTabBar = isOnboarding || isFullScreen || route.name === "booth-new";
 
   const isOverlayOpen = useIsOverlayOpen();
   const hasLeaveGuard = useHasLeaveGuard();
@@ -512,6 +513,8 @@ const AppBody = () => {
       case "plays":
         return <PlayDex me={current} colors={colors} focusItemId={route.item} />;
       case "booth":
+        return <BoothArchivePage me={current} colors={colors} />;
+      case "booth-new":
         return (
           <Suspense fallback={null}>
             <BoothPage me={current} />

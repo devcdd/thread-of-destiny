@@ -8,6 +8,7 @@ describe("appTabPathOf", () => {
   it("탭 주소 밑에 있는 화면은 주소를 그대로 보낸다", () => {
     expect(pathOf("/gifts/pet")).toBe("/gifts/pet");
     expect(pathOf("/gifts/foods")).toBe("/gifts/foods");
+    expect(pathOf("/gifts/booth/new")).toBe("/gifts/booth/new");
     expect(pathOf("/calendar")).toBe("/calendar");
     expect(pathOf("/decide/balance")).toBe("/decide/balance");
     expect(pathOf("/calendar/new?day=2026-12-24")).toBe("/calendar/new?day=2026-12-24");

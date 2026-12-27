@@ -50,6 +50,7 @@ export type TRoute =
   | { name: "foods"; item?: string }
   | { name: "plays"; item?: string }
   | { name: "booth" }
+  | { name: "booth-new" }
   | { name: "pet"; mine: boolean; tab?: TPetTab; items?: string[] };
 
 const ID_PATTERN = /^[0-9a-f-]{36}$/;
@@ -139,6 +140,7 @@ export const parseRoute = (url: string): TRoute => {
   if (path === "/gifts/foods") return { name: "foods", ...validItem };
   if (path === "/gifts/plays") return { name: "plays", ...validItem };
   if (path === "/gifts/booth") return { name: "booth" };
+  if (path === "/gifts/booth/new") return { name: "booth-new" };
   if (path === "/gifts/pet") {
     const tab = params.get("tab");
     const items = (params.get("item") ?? "").split(",").filter(id => PET_ITEM_PATTERN.test(id));

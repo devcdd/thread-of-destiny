@@ -56,6 +56,7 @@ export const queryKeys = {
   foods: ["foods"] as const,
   plays: ["plays"] as const,
   balance: ["balance"] as const,
+  boothSheets: ["booth-sheets"] as const,
   /** 놀도감이 바뀔 때 함께 다시 받지 않게 plays와 나눠 둔다 */
   movies: ["movies"] as const,
 };

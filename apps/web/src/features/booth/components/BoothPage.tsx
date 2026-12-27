@@ -8,7 +8,8 @@ import { FRAMES, type IFrame, type IFrameSlot, type IFrameTone, type TLayoutId }
 import { filterEngine } from "@/features/booth/glFilter";
 import { countOf, fillCells, firstLayoutOf, MAX_PICKS, otherLayoutsOf, type ILayoutChoice, type TCutCount } from "@/features/booth/layouts";
 import { DEFAULT_FILTER, gradeOf, type IFilterChoice } from "@/features/booth/looks";
-import { usePostBoothToDiaryMutation, useSaveBoothImageMutation } from "@/features/booth/mutations";
+import type { IBoothSheet } from "@/features/booth/api";
+import { useKeepBoothSheetMutation, usePostBoothToDiaryMutation, useSaveBoothImageMutation } from "@/features/booth/mutations";
 import { photoToneOf, readLocalPhoto, useGradedPhotos, type IBoothPhoto } from "@/features/booth/photos";
 import { DEFAULT_PLACEMENT, panBy, zoomTo, type IPlacement } from "@/features/booth/placement";
 import { renderSheet, type ISheet } from "@/features/booth/render";
@@ -39,7 +40,7 @@ const STEPS: { id: TStep; title: string }[] = [
   { id: "done", title: "완성" },
 ];
 
-const goBack = goBackOr("/gifts");
+const goBack = goBackOr("/gifts/booth");
 
 const SOLID = FRAMES.find(frame => frame.id === "solid") ?? FRAMES[0]!;
 
@@ -64,7 +65,7 @@ const swapAt = <T,>(list: T[], a: number, b: number) => list.map((each, i) => (i
 
 /**
  * 인생네컷처럼 사진을 골라 프레임에 넣어 한 장으로 만드는 화면. 사진 담기, 배열, 자리 맞추기, 필터, 프레임, 완성 순서로 간다.
- * 머리의 뒤로 가기는 앞 단계로 돌아가고, 첫 단계에서 담은 사진이 있으면 버릴지 묻고 나간다
+ * 머리의 뒤로 가기는 앞 단계로 돌아가고, 첫 단계에서 담은 사진이 있으면 버릴지 묻고 나간다. 완성한 네컷은 바로 보관함에 넣는다
  */
 export const BoothPage = ({ me }: { me: IMe }) => {
   usePinnedScreen();
@@ -88,6 +89,12 @@ export const BoothPage = ({ me }: { me: IMe }) => {
   const print = useMutation({ mutationFn: renderSheet });
   const save = useSaveBoothImageMutation();
   const post = usePostBoothToDiaryMutation();
+  const keep = useKeepBoothSheetMutation();
+  const [isFinishing, setIsFinishing] = useState(false);
+  // 지금 보이는 네컷을 보관함에 넣는 중이거나 넣은 것. 실패하면 비워서 완료나 저장을 누를 때 다시 넣는다.
+  const keptRef = useRef<{ blob: Blob; promise: Promise<IBoothSheet> } | undefined>(undefined);
+  // 다시 완성하면 바꿀 보관함의 네컷. 완성한 뒤 앞 단계로 돌아가 고친 것은 같은 네컷으로 보고, 사진 담기로 돌아가거나 같은 사진으로 하나 더 만들면 새로 넣는다.
+  const replaceRef = useRef<string | undefined>(undefined);
   const [askLeave, leaveDialog] = useLeaveConfirm(picks.length > 0 && !isKept, undefined, LEAVE_TEXT);
 
   useEffect(loadPreviewFonts, []);
@@ -142,16 +149,40 @@ export const BoothPage = ({ me }: { me: IMe }) => {
     grade: gradeOf(filter),
     ...next,
   });
+  const keepSheet = (blob: Blob) => {
+    if (keptRef.current?.blob === blob) return keptRef.current.promise;
+    const promise = keep.mutateAsync({ blob, replaces: replaceRef.current });
+    const entry = { blob, promise };
+    keptRef.current = entry;
+    promise.then(
+      sheet => {
+        if (keptRef.current !== entry) return;
+        replaceRef.current = sheet.id;
+        setIsKept(true);
+      },
+      () => {
+        if (keptRef.current === entry) keptRef.current = undefined;
+      },
+    );
+    return promise;
+  };
   const printSheet = (sheet: ISheet) => {
     setIsKept(false);
-    print.mutate(sheet);
+    print.mutate(sheet, { onSuccess: blob => keepSheet(blob).catch(reason => toast(errorText(reason), "error")) });
+  };
+  const startOver = () => {
+    replaceRef.current = undefined;
+    setIsKept(false);
   };
 
   const stepIndex = STEPS.findIndex(each => each.id === step);
   const handleBack = () => {
     setIsSwapping(false);
-    if (stepIndex > 0) setStep(STEPS[stepIndex - 1]!.id);
-    else askLeave(goBack);
+    if (stepIndex > 1) setStep(STEPS[stepIndex - 1]!.id);
+    else if (stepIndex === 1) {
+      startOver();
+      setStep("gather");
+    } else askLeave(goBack);
   };
 
   const toggle = (photo: IBoothPhoto) => {
@@ -192,6 +223,7 @@ export const BoothPage = ({ me }: { me: IMe }) => {
   };
 
   const gatherMore = () => {
+    startOver();
     setPicks(ordered.length ? ordered : picks);
     setIsSwapping(false);
     setStep("gather");
@@ -239,12 +271,14 @@ export const BoothPage = ({ me }: { me: IMe }) => {
     setCount(choice.count);
     setCells(nextCells);
     setPlaces(nextPlaces);
+    replaceRef.current = undefined;
     printSheet(sheetOf({ layout: choice.id, cells: nextCells.filter((cell): cell is IBoothPhoto => cell !== null), places: nextPlaces }));
   };
 
   const saveResult = () => {
-    if (!print.data) return;
-    save.mutate(print.data, {
+    const blob = print.data;
+    if (!blob) return;
+    save.mutate({ blob, keep: () => keepSheet(blob) }, {
       onSuccess: message => {
         setIsKept(true);
         if (message) toast(message);
@@ -270,6 +304,22 @@ export const BoothPage = ({ me }: { me: IMe }) => {
     );
   };
 
+  const finish = () => {
+    if (!print.data) return;
+    setIsFinishing(true);
+    keepSheet(print.data).then(
+      () => {
+        // 보관함에 넣어서 버릴 것이 없으니, 나가기 전에 묻지 않게 먼저 푼다.
+        setLeaveGuard(undefined);
+        goBack();
+      },
+      reason => {
+        setIsFinishing(false);
+        toast(errorText(reason), "error");
+      },
+    );
+  };
+
   return (
     <main className="fixed inset-x-0 top-0 flex h-[calc(100dvh-var(--kb,0px))] flex-col bg-paper pt-[max(0.75rem,env(safe-area-inset-top))]">
       <PageHeader
@@ -277,6 +327,10 @@ export const BoothPage = ({ me }: { me: IMe }) => {
           step === "place" ? (
             <Button variant="ghost" size="sm" onClick={() => setStep("layout")}>
               배열 바꾸기
+            </Button>
+          ) : step === "done" ? (
+            <Button variant="primary" disabled={!print.data || print.isPending || isFinishing} onClick={finish}>
+              {isFinishing ? "넣는 중" : "완료"}
             </Button>
           ) : undefined
         }

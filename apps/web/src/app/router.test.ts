@@ -324,6 +324,11 @@ describe("parseRoute", () => {
     expect(parseRoute(`/gifts/shop?item=${id}`)).toEqual({ name: "gift-shop" });
   });
 
+  it("네컷은 보관함이 먼저 열리고 만들기는 그 아래 주소다", () => {
+    expect(parseRoute("/gifts/booth")).toEqual({ name: "booth" });
+    expect(parseRoute("/gifts/booth/new")).toEqual({ name: "booth-new" });
+  });
+
   it("대화는 쿼리스트링의 메시지 id를 받는다", () => {
     const id = "24450450-378a-47c6-b306-acc8e5479e03";
     const message = "0b9c7e2a-4f1d-4c3a-9e8b-1a2b3c4d5e6f";
