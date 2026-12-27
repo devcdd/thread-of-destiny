@@ -273,6 +273,8 @@ func TestUnlinkWithLeaving(t *testing.T) {
 
 	seoyeon, doyoon := newUnlinkCouple(t, a)
 	wantStatus(t, "연결 끊기 신청", call(a.HandleRequestUnlink, seoyeon, http.MethodPost, ""), http.StatusNoContent)
+	// 받은 소식은 요청이 끝난 뒤 따로 남겨서, 기다리지 않으면 다음 요청의 소식이 먼저 남을 수 있다.
+	a.Notifying.Wait()
 	mustExec(t, a, `update couples set unlink_requested_at = $2 where id = $1`, *seoyeon.CoupleID, now.AddDate(0, 0, -25))
 	wantStatus(t, "이어서 탈퇴 신청", call(a.HandleDeleteMe, seoyeon, http.MethodDelete, ""), http.StatusNoContent)
 	wantInbox(t, a, doyoon.ID, "서연님이 연결 끊기를 신청했어요", "서연님이 탈퇴를 신청했어요")
