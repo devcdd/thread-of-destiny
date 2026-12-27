@@ -330,6 +330,7 @@ describe("parseRoute", () => {
     const sheet = "0b9c7e2a-4f1d-4c3a-9e8b-1a2b3c4d5e6f";
     expect(parseRoute(`/gifts/booth?sheet=${sheet}`)).toEqual({ name: "booth", sheet });
     expect(parseRoute("/gifts/booth?sheet=nope")).toEqual({ name: "booth" });
+    expect(parseRoute(`/gifts/booth/new?edit=${sheet}`)).toEqual({ name: "booth-new", edit: sheet });
   });
 
   it("대화는 쿼리스트링의 메시지 id를 받는다", () => {

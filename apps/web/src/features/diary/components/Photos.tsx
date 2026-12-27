@@ -281,13 +281,15 @@ export const PhotoPicker = ({
         <ImageViewer
           images={items.map(({ key, photo, tile }) => ({ id: key, url: tile?.fullUrl ?? photo?.url ?? "", fileName: `운명의실-${key}.jpg` }))}
           index={viewingIndex}
-          action={{
-            label: "빼기",
-            onClick: index => {
-              removeItem(items[index]!);
-              setViewingKey((items[index + 1] ?? items[index - 1])?.key);
+          actions={[
+            {
+              label: "빼기",
+              onClick: index => {
+                removeItem(items[index]!);
+                setViewingKey((items[index + 1] ?? items[index - 1])?.key);
+              },
             },
-          }}
+          ]}
           onIndexChange={index => setViewingKey(items[index]!.key)}
           onClose={() => setViewingKey(undefined)}
         />

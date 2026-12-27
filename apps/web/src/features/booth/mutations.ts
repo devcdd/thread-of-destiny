@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { createBoothSheet, deleteBoothSheet, type IBoothSheet } from "./api";
+import type { IBoothRecipe } from "./recipe";
 import { uploadDraftPhoto } from "@/features/diary/api";
 import { queryKeys } from "@/shared/api/queryClient";
 import { nativeApp, supports } from "@/shared/lib/nativeApp";
@@ -63,7 +64,7 @@ export const useKeepBoothSheetMutation = () => {
   const client = useQueryClient();
   const refresh = useRefreshSheets();
   return useMutation({
-    mutationFn: ({ blob, replaces }: { blob: Blob; replaces?: string }) => createBoothSheet(blob, replaces),
+    mutationFn: ({ blob, replaces, recipe }: { blob: Blob; replaces?: string; recipe?: IBoothRecipe }) => createBoothSheet(blob, replaces, recipe),
     onSuccess: (sheet, { replaces }) =>
       client.setQueryData<IBoothSheet[]>(queryKeys.boothSheets, sheets => sheets && [sheet, ...sheets.filter(each => each.id !== replaces)]),
     onSettled: refresh,

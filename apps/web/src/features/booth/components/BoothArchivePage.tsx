@@ -18,7 +18,10 @@ const goBack = goBackOr("/gifts");
 
 const make = () => navigate("/gifts/booth/new");
 
-/** 두 사람이 완성한 네컷을 최근 것부터 모아 보는 보관함. 눌러 크게 보고, 거기서 저장하거나 지운다. focusSheetId를 주면 그 네컷을 바로 연다 */
+/**
+ * 두 사람이 완성한 네컷을 최근 것부터 모아 보는 보관함. 눌러 크게 보고, 거기서 저장하거나 지우거나 다시 꾸민다. focusSheetId를 주면 그 네컷을 바로 연다.
+ * 다시 꾸미기는 앱에 있는 사진으로만 만든 네컷에서 보인다
+ */
 export const BoothArchivePage = ({ me, colors, focusSheetId }: { me: IMe; colors: { mine: string; partner: string }; focusSheetId?: string }) => {
   const toast = useToast();
   const sheetsQuery = useBoothSheets();
@@ -93,14 +96,21 @@ export const BoothArchivePage = ({ me, colors, focusSheetId }: { me: IMe; colors
           images={sheets.map(sheet => ({ id: sheet.id, url: sheet.url, fileName: `운명의실-네컷-${koreanDayOf(sheet.createdAt)}.jpg` }))}
           index={openedIndex}
           title={`${whoOf(sheets[openedIndex]!)} · ${dayOf(sheets[openedIndex]!)}`}
-          action={{
-            label: "지우기",
-            // 크게 보기가 확인 창보다 위에 떠서 닫고 묻는다.
-            onClick: index => {
-              setRemoving(sheets[index]);
-              setOpenedId(undefined);
+          actions={[
+            {
+              label: "다시 꾸미기",
+              shows: index => Boolean(sheets[index]?.recipe),
+              onClick: index => navigate(`/gifts/booth/new?edit=${sheets[index]!.id}`),
             },
-          }}
+            {
+              label: "지우기",
+              // 크게 보기가 확인 창보다 위에 떠서 닫고 묻는다.
+              onClick: index => {
+                setRemoving(sheets[index]);
+                setOpenedId(undefined);
+              },
+            },
+          ]}
           onIndexChange={index => setOpenedId(sheets[index]!.id)}
           onClose={() => setOpenedId(undefined)}
         />

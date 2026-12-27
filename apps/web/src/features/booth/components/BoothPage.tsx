@@ -10,8 +10,10 @@ import { createSheetKeeper } from "@/features/booth/keeper";
 import { countOf, fillCells, firstLayoutOf, MAX_PICKS, otherLayoutsOf, type ILayoutChoice, type TCutCount } from "@/features/booth/layouts";
 import { DEFAULT_FILTER, gradeOf, type IFilterChoice } from "@/features/booth/looks";
 import { useKeepBoothSheetMutation, usePostBoothToDiaryMutation, useSaveBoothImageMutation } from "@/features/booth/mutations";
-import { photoToneOf, readLocalPhoto, releaseBoothImages, useGradedPhotos, type IBoothPhoto } from "@/features/booth/photos";
+import { useBoothSheets } from "@/features/booth/queries";
+import { loadImage, photoToneOf, readLocalPhoto, releaseBoothImages, useGradedPhotos, type IBoothPhoto } from "@/features/booth/photos";
 import { DEFAULT_PLACEMENT, panBy, upscaleOf, zoomTo, type IPlacement } from "@/features/booth/placement";
+import { editStartOf, recipeOf, withoutMissing, type IBoothRecipe, type IBoothStart } from "@/features/booth/recipe";
 import { EXPORT_LONG_SIDE, renderSheet, type ISheet } from "@/features/booth/render";
 import type { IMe } from "@/shared/api/types";
 import { useLatestRef } from "@/shared/hooks/useLatestRef";
@@ -21,6 +23,7 @@ import { haptic } from "@/shared/lib/haptics";
 import { hasPremiumLevel } from "@/shared/lib/premium";
 import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
+import { LoadState } from "@/shared/ui/LoadState";
 import { Button, usePinnedScreen } from "@/shared/ui/ui";
 import { DoneStep } from "./DoneStep";
 import { FilterStep } from "./FilterStep";
@@ -66,27 +69,27 @@ const swapAt = <T,>(list: T[], a: number, b: number) => list.map((each, i) => (i
 
 /**
  * 인생네컷처럼 사진을 골라 프레임에 넣어 한 장으로 만드는 화면. 사진 담기, 배열, 자리 맞추기, 필터, 프레임, 완성 순서로 간다.
- * 머리의 뒤로 가기는 앞 단계로 돌아가고, 첫 단계에서 담은 사진이 있으면 버릴지 묻고 나간다. 완성한 네컷은 바로 보관함에 넣는다
+ * 머리의 뒤로 가기는 앞 단계로 돌아가고, 첫 단계에서 담은 사진이 있으면 버릴지 묻고 나간다. 완성한 네컷은 바로 보관함에 넣는다.
+ * start를 주면 그 상태에서 시작하고, seed를 주면 첫 완성이 보관함의 그 네컷을 바꾼다
  */
-export const BoothPage = ({ me }: { me: IMe }) => {
-  usePinnedScreen();
+const BoothEditor = ({ me, start, seed }: { me: IMe; start?: IBoothStart; seed?: string }) => {
   const toast = useToast();
-  const [step, setStep] = useState<TStep>("gather");
-  const [picks, setPicks] = useState<IBoothPhoto[]>([]);
+  const [step, setStep] = useState<TStep>(start?.step ?? "gather");
+  const [picks, setPicks] = useState<IBoothPhoto[]>(start?.picks ?? []);
   // 사진을 읽는 동안 담은 사진이 바뀔 수 있어서, 다 읽은 뒤 남은 자리를 셀 때 최신 값을 본다.
   const picksRef = useLatestRef(picks);
   const [localPhotos, setLocalPhotos] = useState<IBoothPhoto[]>([]);
   const [isReading, setIsReading] = useState(false);
-  const [count, setCount] = useState<TCutCount>(4);
-  const [layout, setLayout] = useState<TLayoutId>("s4");
-  const [cells, setCells] = useState<(IBoothPhoto | null)[]>([]);
-  const [places, setPlaces] = useState<IPlacement[]>([]);
+  const [count, setCount] = useState<TCutCount>(start ? countOf(start.layout) : 4);
+  const [layout, setLayout] = useState<TLayoutId>(start?.layout ?? "s4");
+  const [cells, setCells] = useState<(IBoothPhoto | null)[]>(start?.cells ?? []);
+  const [places, setPlaces] = useState<IPlacement[]>(start?.places ?? []);
   const [selected, setSelected] = useState(0);
   const [isSwapping, setIsSwapping] = useState(false);
-  const [filter, setFilter] = useState<IFilterChoice>(DEFAULT_FILTER);
-  const [frameId, setFrameId] = useState(SOLID.id);
-  const [tone, setTone] = useState(0);
-  const [caption, setCaption] = useState<ICaption>(DEFAULT_CAPTION);
+  const [filter, setFilter] = useState<IFilterChoice>(start?.filter ?? DEFAULT_FILTER);
+  const [frameId, setFrameId] = useState(start?.frameId ?? SOLID.id);
+  const [tone, setTone] = useState(start?.tone ?? 0);
+  const [caption, setCaption] = useState<ICaption>(start?.caption ?? DEFAULT_CAPTION);
   const [photoTones, setPhotoTones] = useState<IFrameTone[]>([]);
   const [isKept, setIsKept] = useState(false);
   const print = useMutation({ mutationFn: renderSheet });
@@ -95,7 +98,9 @@ export const BoothPage = ({ me }: { me: IMe }) => {
   const keep = useKeepBoothSheetMutation();
   const [isFinishing, setIsFinishing] = useState(false);
   // 사진 담기로 돌아가거나 같은 사진으로 하나 더 만들면 startOver로 새 네컷이 되고, 앞 단계에서 고쳐 다시 완성한 것은 보관함의 그 네컷을 바꾼다.
-  const [keeper] = useState(() => createSheetKeeper((blob, replaces) => keep.mutateAsync({ blob, replaces })));
+  // 인화한 저장본마다 만든 방법. 보관함에 넣을 때 같이 보낸다.
+  const recipesRef = useRef(new WeakMap<Blob, IBoothRecipe | undefined>());
+  const [keeper] = useState(() => createSheetKeeper((blob, replaces) => keep.mutateAsync({ blob, replaces, recipe: recipesRef.current.get(blob) }), seed));
   const [askLeave, leaveDialog] = useLeaveConfirm(picks.length > 0 && !isKept, undefined, LEAVE_TEXT);
 
   useEffect(loadPreviewFonts, []);
@@ -156,7 +161,13 @@ export const BoothPage = ({ me }: { me: IMe }) => {
   const keepSheet = (blob: Blob) => keeper.keep(blob, () => setIsKept(true));
   const printSheet = (sheet: ISheet) => {
     setIsKept(false);
-    print.mutate(sheet, { onSuccess: blob => keepSheet(blob).catch(reason => toast(errorText(reason), "error")) });
+    const recipe = recipeOf({ layout: sheet.layout, cells: sheet.cells, places: sheet.places, filter, frameId, tone: sheet.tone, caption });
+    print.mutate(sheet, {
+      onSuccess: blob => {
+        recipesRef.current.set(blob, recipe);
+        keepSheet(blob).catch(reason => toast(errorText(reason), "error"));
+      },
+    });
   };
   const startOver = () => {
     keeper.startOver();
@@ -474,4 +485,54 @@ export const BoothPage = ({ me }: { me: IMe }) => {
       {leaveDialog}
     </main>
   );
+};
+
+const photoExists = (photo: IBoothPhoto) => loadImage(photo.src).then(
+  () => true,
+  () => false,
+);
+
+/**
+ * 네컷 만들기. editId를 주면 보관함의 그 네컷을 만든 방법으로 다시 꾸민다. 그사이 지운 사진은 칸을 비워 두고 연다.
+ * 내가 만든 네컷은 고친 것으로 바꾸고, 상대가 만든 네컷은 그대로 두고 새로 넣는다
+ */
+export const BoothPage = ({ me, editId }: { me: IMe; editId?: string }) => {
+  usePinnedScreen();
+  const toast = useToast();
+  const sheetsQuery = useBoothSheets();
+  const sheet = editId ? sheetsQuery.data?.find(each => each.id === editId) : undefined;
+  // undefined면 아직 정하는 중이고 null이면 처음부터 만든다.
+  const [start, setStart] = useState<IBoothStart | null | undefined>(editId ? undefined : null);
+  const isLoaded = Boolean(sheetsQuery.data);
+  useEffect(() => {
+    if (start !== undefined || !isLoaded) return;
+    const planned = sheet && editStartOf(sheet);
+    if (!planned) {
+      toast("다시 꾸밀 수 없는 네컷이라 새로 만들어요", "warning");
+      setStart(null);
+      return;
+    }
+    let isCurrent = true;
+    void withoutMissing(planned, photoExists).then(({ start: ready, missing }) => {
+      if (!isCurrent) return;
+      if (missing > 0) toast(`지워진 사진 ${missing}장은 빼고 열었어요`, "warning");
+      else if (sheet.authorId !== me.user.id) toast("상대가 만든 네컷은 그대로 두고 새로 넣어요");
+      setStart(ready);
+    });
+    return () => {
+      isCurrent = false;
+    };
+  }, [start, isLoaded]);
+
+  if (start === undefined) {
+    return (
+      <main className="fixed inset-x-0 top-0 flex h-dvh flex-col bg-paper pt-[max(0.75rem,env(safe-area-inset-top))]">
+        <PageHeader>
+          <BackTitle title="다시 꾸미기" onBack={goBack} />
+        </PageHeader>
+        {isLoaded ? <p className="py-16 text-center text-muted">사진을 불러오는 중이에요</p> : <LoadState query={sheetsQuery} />}
+      </main>
+    );
+  }
+  return <BoothEditor me={me} start={start ?? undefined} seed={sheet && sheet.authorId === me.user.id ? sheet.id : undefined} />;
 };

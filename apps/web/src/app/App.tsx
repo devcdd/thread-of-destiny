@@ -517,7 +517,7 @@ const AppBody = () => {
       case "booth-new":
         return (
           <Suspense fallback={null}>
-            <BoothPage me={current} />
+            <BoothPage key={route.edit ?? "new"} me={current} editId={route.edit} />
           </Suspense>
         );
       case "pet":

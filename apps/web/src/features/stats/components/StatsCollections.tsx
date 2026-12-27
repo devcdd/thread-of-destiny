@@ -298,13 +298,15 @@ export const StatsPhotosPage = ({ me, colors, who }: { me: IMe; colors: IColors;
           index={openedIndex}
           total={query.hasNextPage ? total : undefined}
           title={photos[openedIndex] && formatDayLabel(photos[openedIndex].day, me.today)}
-          action={{
-            label: "글 보기",
-            onClick: index => {
-              const photo = photos[index];
-              if (photo) openEntry(me.user.id, { day: photo.day, entryAuthorId: photo.authorId });
+          actions={[
+            {
+              label: "글 보기",
+              onClick: index => {
+                const photo = photos[index];
+                if (photo) openEntry(me.user.id, { day: photo.day, entryAuthorId: photo.authorId });
+              },
             },
-          }}
+          ]}
           onIndexChange={view}
           onClose={() => setOpenedIndex(undefined)}
         />

@@ -1,6 +1,7 @@
 package booth
 
 import (
+	"encoding/json"
 	"errors"
 	"net/http"
 	"time"
@@ -22,17 +23,29 @@ type Sheet struct {
 	Width     int       `json:"width"`
 	Height    int       `json:"height"`
 	CreatedAt time.Time `json:"createdAt"`
+	// 다시 꾸미기에 쓰는 만든 방법. 웹이 정한 모양 그대로 돌려주고, 서버는 칸마다 든 사진만 읽는다.
+	Recipe json.RawMessage `json:"recipe,omitempty"`
+	// Recipe의 칸 순서대로 든 사진의 주소. 그사이 지운 사진도 들어 있어서 웹이 읽어 보고 뺀다.
+	RecipePhotos []media.Photo `json:"recipePhotos,omitempty"`
 }
 
-const sheetCols = `id::text, author_id::text, width, height, created_at`
+const sheetCols = `id::text, author_id::text, width, height, created_at, recipe`
 
 const sheetNotFound = "이미 지운 네컷이에요"
 
 func scanSheet(row pgx.Row) (Sheet, error) {
 	var s Sheet
-	err := row.Scan(&s.ID, &s.AuthorID, &s.Width, &s.Height, &s.CreatedAt)
+	var recipe []byte
+	if err := row.Scan(&s.ID, &s.AuthorID, &s.Width, &s.Height, &s.CreatedAt, &recipe); err != nil {
+		return s, err
+	}
 	s.URL, s.ThumbURL = media.PhotoURLs(s.ID)
-	return s, err
+	if recipe != nil {
+		if r, err := readRecipe(recipe); err == nil {
+			s.Recipe, s.RecipePhotos = recipe, r.photos()
+		}
+	}
+	return s, nil
 }
 
 // GET /api/booth/sheets — 두 사람이 만든 네컷을 최근 것부터 준다.
@@ -48,12 +61,16 @@ func (a *Service) HandleListSheets(w http.ResponseWriter, r *http.Request) error
 	return httpx.WriteJSON(w, http.StatusOK, sheets)
 }
 
-// POST /api/booth/sheets?replaces= — 완성한 네컷을 보관함에 넣는다. 본문은 사진 바이트 그대로다.
+// POST /api/booth/sheets?replaces= — 완성한 네컷을 보관함에 넣는다. 본문은 사진 바이트 그대로고, 만든 방법은 X-Booth-Recipe 헤더로 받는다.
 // 완성한 뒤 앞 단계로 돌아가 고쳐서 다시 완성하면 화면이 앞서 넣은 id를 replaces로 넘겨서, 같은 사람이 넣은 그 네컷을 새것으로 바꾼다.
 func (a *Service) HandleCreateSheet(w http.ResponseWriter, r *http.Request) error {
 	u := core.CurrentUser(r)
 	if wait, ok := a.UploadLimiter.Allow(u.ID, time.Now()); !ok {
 		return httpx.TooManyRequests(wait, "네컷을 너무 자주 만들었어요. 잠시 뒤에 다시 만들어 주세요")
+	}
+	recipe, err := recipeHeader(r.Header.Get(recipeHeaderName))
+	if err != nil {
+		return err
 	}
 	processed, err := a.Media.ReceivePhoto(w, r, imaging.GradeBooth)
 	if err != nil {
@@ -65,8 +82,8 @@ func (a *Service) HandleCreateSheet(w http.ResponseWriter, r *http.Request) erro
 		return err
 	}
 	defer tx.Rollback(ctx)
-	sheet, err := scanSheet(tx.QueryRow(ctx, `insert into booth_sheets (couple_id, author_id, width, height, bytes) values ($1, $2, $3, $4, $5) returning `+sheetCols,
-		u.CoupleID, u.ID, processed.Width, processed.Height, processed.Size()))
+	sheet, err := scanSheet(tx.QueryRow(ctx, `insert into booth_sheets (couple_id, author_id, width, height, bytes, recipe) values ($1, $2, $3, $4, $5, $6) returning `+sheetCols,
+		u.CoupleID, u.ID, processed.Width, processed.Height, processed.Size(), recipe))
 	if err != nil {
 		return err
 	}

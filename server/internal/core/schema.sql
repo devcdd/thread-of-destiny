@@ -1054,3 +1054,5 @@ create table if not exists booth_sheets (
     created_at timestamptz not null default now()
 );
 create index if not exists booth_sheets_couple on booth_sheets (couple_id, created_at desc);
+-- 다시 꾸미기에 쓰는 만든 방법(배열, 사진, 자리, 필터, 프레임, 멘트). 기기에서 가져온 사진이 들어간 네컷은 서버에 사진이 없어서 비어 있다.
+alter table booth_sheets add column if not exists recipe jsonb;

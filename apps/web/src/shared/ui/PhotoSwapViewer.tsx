@@ -58,12 +58,14 @@ export const PhotoSwapViewer = ({
         images={[image]}
         index={0}
         title={title}
-        action={{
-          label: isBusy ? "바꾸는 중" : "바꾸기",
-          onClick: () => {
-            if (!isBusy) fileRef.current?.click();
+        actions={[
+          {
+            label: isBusy ? "바꾸는 중" : "바꾸기",
+            onClick: () => {
+              if (!isBusy) fileRef.current?.click();
+            },
           },
-        }}
+        ]}
         onClose={onClose}
       />
       <input

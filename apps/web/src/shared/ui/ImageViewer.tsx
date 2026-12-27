@@ -86,7 +86,7 @@ export const ImageViewer = ({
   index,
   total = images.length,
   title,
-  action,
+  actions = [],
   onIndexChange,
   onClose,
 }: {
@@ -96,8 +96,8 @@ export const ImageViewer = ({
   total?: number;
   /** 머리줄 왼쪽에 보일 이름 */
   title?: string;
-  /** 머리줄 저장 버튼 앞에 두는 글자 버튼. 지금 보는 사진의 순서를 받는다 */
-  action?: { label: string; onClick: (index: number) => void };
+  /** 머리줄 저장 버튼 앞에 두는 글자 버튼들. 지금 보는 사진의 순서를 받고, shows가 false를 주는 사진에서는 숨긴다 */
+  actions?: { label: string; onClick: (index: number) => void; shows?: (index: number) => boolean }[];
   onIndexChange?: (index: number) => void;
   onClose: () => void;
 }) => {
@@ -255,11 +255,13 @@ export const ImageViewer = ({
             설정 열기
           </button>
         )}
-        {action && (
-          <button type="button" onClick={() => action.onClick(index)} className="h-10 shrink-0 rounded-full px-3 text-[14px] hover:bg-white/15 active:opacity-60">
-            {action.label}
-          </button>
-        )}
+        {actions
+          .filter(action => action.shows?.(index) ?? true)
+          .map(action => (
+            <button key={action.label} type="button" onClick={() => action.onClick(index)} className="h-10 shrink-0 rounded-full px-3 text-[14px] hover:bg-white/15 active:opacity-60">
+              {action.label}
+            </button>
+          ))}
         {canSave && (
           <button type="button" aria-label="사진 저장" disabled={isSaving} onClick={save} className={HEADER_BUTTON}>
             <SaveIcon />
