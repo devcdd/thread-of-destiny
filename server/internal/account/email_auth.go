@@ -38,17 +38,19 @@ func ValidEmail(email string) bool {
 }
 
 // HashPassword는 "pbkdf2-sha256$반복 수$소금$해시" 꼴로 저장할 값을 만든다. 반복 수를 함께 둬서 나중에 올려도 예전 해시를 읽는다.
-func HashPassword(password string) (string, error) {
+func HashPassword(password string) (string, error) { return hashPassword(password, passwordIterations) }
+
+func hashPassword(password string, iterations int) (string, error) {
 	salt := make([]byte, 16)
 	if _, err := rand.Read(salt); err != nil {
 		return "", err
 	}
-	key, err := pbkdf2.Key(sha256.New, password, salt, passwordIterations, 32)
+	key, err := pbkdf2.Key(sha256.New, password, salt, iterations, 32)
 	if err != nil {
 		return "", err
 	}
 	enc := base64.RawStdEncoding
-	return fmt.Sprintf("pbkdf2-sha256$%d$%s$%s", passwordIterations, enc.EncodeToString(salt), enc.EncodeToString(key)), nil
+	return fmt.Sprintf("pbkdf2-sha256$%d$%s$%s", iterations, enc.EncodeToString(salt), enc.EncodeToString(key)), nil
 }
 
 func verifyPassword(password, stored string) bool {

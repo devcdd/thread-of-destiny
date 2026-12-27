@@ -21,7 +21,7 @@ import (
 func slotJPEG(t *testing.T) []byte {
 	t.Helper()
 	var buf bytes.Buffer
-	if err := jpeg.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 1200, 900)), nil); err != nil {
+	if err := jpeg.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 120, 90)), nil); err != nil {
 		t.Fatal(err)
 	}
 	return buf.Bytes()
@@ -88,7 +88,7 @@ func TestJamSplitsSlotsAndClosesIntoSheet(t *testing.T) {
 		if i > 0 {
 			cells += ","
 		}
-		cells += `{"photoId":"` + s.Photo.ID + `","w":1200,"h":900}`
+		cells += `{"photoId":"` + s.Photo.ID + `","w":120,"h":90}`
 	}
 	cells += `]}`
 	req := httptest.NewRequest(http.MethodPost, "/api/booth/sheets", bytes.NewReader(sheetJPEG(t)))

@@ -95,21 +95,20 @@ func TestOrientRotatesPixels(t *testing.T) {
 	}
 }
 
-// 큰 원본은 FullSide보다 조금만 크게 만든다. 4000x3000이면 -race에서 한 테스트에 10초 넘게 걸린다.
+// 사진 크기를 다루는 테스트는 긴 변만 등급을 넘는 길쭉한 그림을 쓴다. -race에서는 화소 수만큼 느려서 2000x1500 하나에도 몇 초씩 걸린다.
 func TestProcessPhoto(t *testing.T) {
 	t.Parallel()
-	big := image.NewRGBA(image.Rect(0, 0, 2000, 1500))
-	jpg := encode(t, big, func(b *bytes.Buffer, m image.Image) error { return jpeg.Encode(b, m, nil) })
+	jpg := encode(t, image.NewRGBA(image.Rect(0, 0, 2000, 100)), func(b *bytes.Buffer, m image.Image) error { return jpeg.Encode(b, m, nil) })
 	got, err := ProcessPhoto(withOrientation(t, jpg, 6, binary.BigEndian), GradeFull)
 	if err != nil {
 		t.Fatal(err)
 	}
 	// 시계 방향으로 세웠으니 세로 사진이 된다.
-	if got.Width != 1200 || got.Height != 1600 {
+	if got.Width != 80 || got.Height != 1600 {
 		t.Fatalf("크기 %dx%d", got.Width, got.Height)
 	}
 	thumb, _, err := image.DecodeConfig(bytes.NewReader(got.Thumb))
-	if err != nil || thumb.Width != 360 || thumb.Height != 480 {
+	if err != nil || thumb.Width != 24 || thumb.Height != 480 {
 		t.Fatalf("썸네일 %v %v", thumb, err)
 	}
 
@@ -129,12 +128,12 @@ func TestProcessPhoto(t *testing.T) {
 
 func TestBoothKeepsUploadedJPEG(t *testing.T) {
 	t.Parallel()
-	jpg := encode(t, image.NewRGBA(image.Rect(0, 0, 1600, 2400)), func(b *bytes.Buffer, m image.Image) error { return jpeg.Encode(b, m, &jpeg.Options{Quality: 92}) })
+	jpg := encode(t, image.NewRGBA(image.Rect(0, 0, 160, 2400)), func(b *bytes.Buffer, m image.Image) error { return jpeg.Encode(b, m, &jpeg.Options{Quality: 92}) })
 	got, err := ProcessPhoto(jpg, GradeBooth)
 	if err != nil {
 		t.Fatal(err)
 	}
-	if !bytes.Equal(got.Full, jpg) || got.Width != 1600 || got.Height != 2400 {
+	if !bytes.Equal(got.Full, jpg) || got.Width != 160 || got.Height != 2400 {
 		t.Fatalf("줄여 올린 JPEG는 그대로 써야 한다: %dx%d 같음=%v", got.Width, got.Height, bytes.Equal(got.Full, jpg))
 	}
 	if thumb, _, err := image.DecodeConfig(bytes.NewReader(got.Thumb)); err != nil || thumb.Height != 480 {
@@ -143,7 +142,7 @@ func TestBoothKeepsUploadedJPEG(t *testing.T) {
 
 	for name, data := range map[string][]byte{
 		"회전값이 있는 JPEG": withOrientation(t, jpg, 6, binary.BigEndian),
-		"긴 변이 넘는 JPEG": encode(t, image.NewRGBA(image.Rect(0, 0, 1600, 2600)), func(b *bytes.Buffer, m image.Image) error { return jpeg.Encode(b, m, nil) }),
+		"긴 변이 넘는 JPEG": encode(t, image.NewRGBA(image.Rect(0, 0, 160, 2600)), func(b *bytes.Buffer, m image.Image) error { return jpeg.Encode(b, m, nil) }),
 		"PNG":          encode(t, image.NewRGBA(image.Rect(0, 0, 160, 240)), func(b *bytes.Buffer, m image.Image) error { return png.Encode(b, m) }),
 	} {
 		got, err := ProcessPhoto(data, GradeBooth)
@@ -202,57 +201,57 @@ func TestCheckDecodeSize(t *testing.T) {
 	}
 }
 
-// 큰 원본을 두 단계로 줄여도 가장자리까지 칠해져야 한다. Transform이 마지막 줄을 빠뜨리면 검게 남는다.
+// 한 번에 줄이든 결과의 두 배까지 먼저 줄이고 마무리하든 가장자리까지 칠해져야 한다. Transform이 마지막 줄을 빠뜨리면 검게 남는다.
 func TestScaleIntoFillsEdges(t *testing.T) {
-	t.Parallel()
-	src := image.NewRGBA(image.Rect(0, 0, 2000, 1500))
-	red := color.RGBA{R: 255, A: 255}
-	for i := 0; i < len(src.Pix); i += 4 {
-		copy(src.Pix[i:], []byte{red.R, red.G, red.B, red.A})
-	}
-	dst := resizeToFit(src, FullSide)
-	b := dst.Bounds()
-	for _, p := range []image.Point{{0, 0}, {b.Max.X - 1, 0}, {0, b.Max.Y - 1}, {b.Max.X - 1, b.Max.Y - 1}, {800, 600}} {
-		if got := dst.RGBAAt(p.X, p.Y); got.R < 250 || got.G > 5 || got.A != 255 {
-			t.Fatalf("%v: %v", p, got)
+	for _, w := range []int{120, 400} {
+		src := image.NewRGBA(image.Rect(0, 0, w, w*3/4))
+		for i := 0; i < len(src.Pix); i += 4 {
+			copy(src.Pix[i:], []byte{255, 0, 0, 255})
+		}
+		dst := resizeToFit(src, 100)
+		b := dst.Bounds()
+		for _, p := range []image.Point{{0, 0}, {b.Max.X - 1, 0}, {0, b.Max.Y - 1}, {b.Max.X - 1, b.Max.Y - 1}, {b.Max.X / 2, b.Max.Y / 2}} {
+			if got := dst.RGBAAt(p.X, p.Y); got.R < 250 || got.G > 5 || got.A != 255 {
+				t.Fatalf("%d폭 원본 %v: %v", w, p, got)
+			}
 		}
 	}
 }
 
 func TestSuperPhotoIsLargerAndLessCompressed(t *testing.T) {
 	t.Parallel()
-	// 긴 변만 SuperFullSide를 넘기면 돼서 화소가 적은 길쭉한 그림을 쓴다. 품질 차이가 파일 크기로 드러나게 단색으로 두지 않는다.
-	src := image.NewRGBA(image.Rect(0, 0, 2600, 130))
+	// 품질 차이가 파일 크기로 드러나게 단색으로 두지 않는다.
+	src := image.NewRGBA(image.Rect(0, 0, 2600, 65))
 	for i := range src.Pix {
 		src.Pix[i] = uint8(i * 31 % 251)
 	}
 	jpg := encode(t, src, func(b *bytes.Buffer, m image.Image) error { return jpeg.Encode(b, m, &jpeg.Options{Quality: 95}) })
 	super, err := ProcessPhoto(jpg, GradeSuper)
-	if err != nil || super.Width != 2560 || super.Height != 128 {
+	if err != nil || super.Width != 2560 || super.Height != 64 {
 		t.Fatalf("슈퍼 프리미엄 사진 크기 %dx%d, %v", super.Width, super.Height, err)
 	}
 	full, err := ProcessPhoto(jpg, GradeFull)
-	if err != nil || full.Width != 1600 || full.Height != 80 {
+	if err != nil || full.Width != 1600 || full.Height != 40 {
 		t.Fatalf("보통 사진 크기 %dx%d, %v", full.Width, full.Height, err)
 	}
 	if len(super.Full) <= len(full.Full) {
 		t.Fatalf("슈퍼 프리미엄 사진이 더 커야 한다: %d <= %d", len(super.Full), len(full.Full))
 	}
 	thumb, _, err := image.DecodeConfig(bytes.NewReader(super.Thumb))
-	if err != nil || thumb.Width != 480 || thumb.Height != 24 {
+	if err != nil || thumb.Width != 480 || thumb.Height != 12 {
 		t.Fatalf("썸네일은 등급과 상관없이 같아야 한다: %v %v", thumb, err)
 	}
 }
 
 func TestFoodPhotoIsHalfSize(t *testing.T) {
 	t.Parallel()
-	jpg := encode(t, image.NewRGBA(image.Rect(0, 0, 1000, 750)), func(b *bytes.Buffer, m image.Image) error { return jpeg.Encode(b, m, nil) })
+	jpg := encode(t, image.NewRGBA(image.Rect(0, 0, 1000, 50)), func(b *bytes.Buffer, m image.Image) error { return jpeg.Encode(b, m, nil) })
 	got, err := ProcessPhoto(jpg, GradeFood)
-	if err != nil || got.Width != 800 || got.Height != 600 {
+	if err != nil || got.Width != 800 || got.Height != 40 {
 		t.Fatalf("먹도감 사진 크기 %dx%d, %v", got.Width, got.Height, err)
 	}
 	thumb, _, err := image.DecodeConfig(bytes.NewReader(got.Thumb))
-	if err != nil || thumb.Width != 480 || thumb.Height != 360 {
+	if err != nil || thumb.Width != 480 || thumb.Height != 24 {
 		t.Fatalf("썸네일 %v %v", thumb, err)
 	}
 }

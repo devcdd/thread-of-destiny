@@ -13,13 +13,18 @@ func TestHashPassword(t *testing.T) {
 	if strings.Contains(hash, "#thread-test") || !strings.HasPrefix(hash, "pbkdf2-sha256$600000$") {
 		t.Fatalf("원문 없이 알고리즘과 반복 수를 앞에 둬야 한다: %s", hash)
 	}
+	// 60만 번은 -race에서 한 번에 1초가 넘어서, 맞추고 거절하는 것은 반복 수를 줄인 해시로 본다. 검사는 해시에 적힌 반복 수를 따른다.
+	hash, err = hashPassword("#thread-test", 1000)
+	if err != nil {
+		t.Fatal(err)
+	}
 	if !verifyPassword("#thread-test", hash) {
 		t.Fatal("맞는 비밀번호를 받아들여야 한다")
 	}
 	if verifyPassword("#thread-tesT", hash) {
 		t.Fatal("다른 비밀번호는 거절해야 한다")
 	}
-	other, _ := HashPassword("#thread-test")
+	other, _ := hashPassword("#thread-test", 1000)
 	if other == hash {
 		t.Fatal("같은 비밀번호도 소금이 달라 해시가 달라야 한다")
 	}

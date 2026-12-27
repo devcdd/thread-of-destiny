@@ -35,7 +35,7 @@ var tinyWebP = []byte{
 func TestProcessAvatar(t *testing.T) {
 	t.Parallel()
 	// 가로로 긴 원본은 가운데 정사각형을 잘라 한 변 AvatarSide인 JPEG가 된다.
-	out, contentType, err := ProcessAvatar(encodeTestImage(t, 1600, 1100, jpegEnc))
+	out, contentType, err := ProcessAvatar(encodeTestImage(t, 1100, AvatarSide+1, jpegEnc))
 	if err != nil {
 		t.Fatal(err)
 	}
@@ -52,10 +52,11 @@ func TestProcessAvatar(t *testing.T) {
 		t.Errorf("작은 원본: %dx%d", cfg.Width, cfg.Height)
 	}
 	// 가운데만 빨갛게 칠한 원본을 자르면 결과 전체가 빨개야 한다. 왼쪽 위부터 자르면 검은 부분이 섞인다.
-	src := image.NewRGBA(image.Rect(0, 0, 3300, 1100))
-	for y := range 1100 {
-		for x := 1100; x < 2200; x++ {
-			src.Set(x, y, color.RGBA{R: 255, A: 255})
+	const third = 110
+	src := image.NewRGBA(image.Rect(0, 0, third*3, third))
+	for y := range third {
+		for x := third; x < third*2; x++ {
+			src.SetRGBA(x, y, color.RGBA{R: 255, A: 255})
 		}
 	}
 	var buf bytes.Buffer
@@ -70,7 +71,7 @@ func TestProcessAvatar(t *testing.T) {
 	if err != nil {
 		t.Fatal(err)
 	}
-	for _, p := range []image.Point{{5, 5}, {AvatarSide / 2, AvatarSide / 2}, {AvatarSide - 6, AvatarSide - 6}} {
+	for _, p := range []image.Point{{5, 5}, {third / 2, third / 2}, {third - 6, third - 6}} {
 		if r, g, _, _ := cropped.At(p.X, p.Y).RGBA(); r>>8 < 200 || g>>8 > 60 {
 			t.Errorf("%v는 가운데의 빨간 부분이어야 한다: r=%d g=%d", p, r>>8, g>>8)
 		}

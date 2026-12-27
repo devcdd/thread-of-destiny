@@ -40,10 +40,11 @@ func decode[T any](t *testing.T, rec *httptest.ResponseRecorder) T {
 	return v
 }
 
+// 긴 변만 저장본 크기로 둔 길쭉한 그림이다. 1600x2400을 쓰면 -race에서 올릴 때마다 1초 넘게 걸린다.
 func sheetJPEG(t *testing.T) []byte {
 	t.Helper()
 	var buf bytes.Buffer
-	if err := jpeg.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 1600, 2400)), nil); err != nil {
+	if err := jpeg.Encode(&buf, image.NewRGBA(image.Rect(0, 0, 100, imaging.GradeBooth.Side)), nil); err != nil {
 		t.Fatal(err)
 	}
 	return buf.Bytes()

@@ -102,11 +102,14 @@ func (a *Service) seedMedia(ctx context.Context, tx pgx.Tx, ids map[string]strin
 	return nil
 }
 
+// 더미 사진의 가로세로. 테스트는 사진 크기를 보지 않아서 줄여 쓴다.
+var seedPhotoSize = image.Pt(1200, 900)
+
 // seedPhotoJPEG는 두 색을 잇는 그러데이션 사진을 만든다. 가로와 세로 사진이 섞이게 tall로 고른다.
 func seedPhotoJPEG(from, to color.RGBA, tall bool) ([]byte, error) {
-	w, h := 1200, 900
+	w, h := seedPhotoSize.X, seedPhotoSize.Y
 	if tall {
-		w, h = 900, 1200
+		w, h = h, w
 	}
 	img := image.NewRGBA(image.Rect(0, 0, w, h))
 	mix := func(a, b uint8, t float64) uint8 { return uint8(float64(a) + (float64(b)-float64(a))*t) }

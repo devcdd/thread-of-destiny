@@ -97,17 +97,15 @@ func TestLoadConfigWarnsShortSecret(t *testing.T) {
 
 func TestRunServesUntilCanceled(t *testing.T) {
 	a := newDBApp(t)
-	var schema string
-	if err := a.DB.QueryRow(context.Background(), `select current_schema()`).Scan(&schema); err != nil {
+	var database string
+	if err := a.DB.QueryRow(context.Background(), `select current_database()`).Scan(&database); err != nil {
 		t.Fatal(err)
 	}
 	dsn, err := url.Parse(os.Getenv("TEST_DATABASE_URL"))
 	if err != nil {
 		t.Fatal(err)
 	}
-	q := dsn.Query()
-	q.Set("search_path", schema)
-	dsn.RawQuery = q.Encode()
+	dsn.Path = "/" + database
 	listener, err := net.Listen("tcp", "127.0.0.1:0")
 	if err != nil {
 		t.Fatal(err)

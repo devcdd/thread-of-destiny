@@ -2,6 +2,7 @@ package seed
 
 import (
 	"context"
+	"image"
 	"os"
 	"path/filepath"
 	"testing"
@@ -18,6 +19,7 @@ func TestSeedStartsMaleAsSuperPremium(t *testing.T) {
 		t.Fatal(err)
 	}
 	a := &Service{App: c, Media: &media.Service{App: c}}
+	seedPhotoSize = image.Pt(120, 90)
 	ctx := context.Background()
 	if err := a.Seed(ctx, false); err != nil {
 		t.Fatal(err)
