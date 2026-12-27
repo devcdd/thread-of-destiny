@@ -14,6 +14,7 @@ import { photoToneOf, readLocalPhoto, releaseBoothImages, useGradedPhotos, type 
 import { DEFAULT_PLACEMENT, panBy, zoomTo, type IPlacement } from "@/features/booth/placement";
 import { renderSheet, type ISheet } from "@/features/booth/render";
 import type { IMe } from "@/shared/api/types";
+import { useLatestRef } from "@/shared/hooks/useLatestRef";
 import { useLeaveConfirm } from "@/shared/hooks/useLeaveConfirm";
 import { errorText } from "@/shared/lib/errorText";
 import { haptic } from "@/shared/lib/haptics";
@@ -72,6 +73,8 @@ export const BoothPage = ({ me }: { me: IMe }) => {
   const toast = useToast();
   const [step, setStep] = useState<TStep>("gather");
   const [picks, setPicks] = useState<IBoothPhoto[]>([]);
+  // 사진을 읽는 동안 담은 사진이 바뀔 수 있어서, 다 읽은 뒤 남은 자리를 셀 때 최신 값을 본다.
+  const picksRef = useLatestRef(picks);
   const [localPhotos, setLocalPhotos] = useState<IBoothPhoto[]>([]);
   const [isReading, setIsReading] = useState(false);
   const [count, setCount] = useState<TCutCount>(4);
@@ -196,7 +199,9 @@ export const BoothPage = ({ me }: { me: IMe }) => {
     if (read.length === 0) return;
     read.forEach(photo => localUrlsRef.current.add(photo.src));
     setLocalPhotos(old => [...read, ...old]);
+    const room = MAX_PICKS - picksRef.current.length;
     setPicks(old => [...old, ...read].slice(0, MAX_PICKS));
+    if (!failure && read.length > room) toast(room > 0 ? `${MAX_PICKS}장까지라 ${room}장만 담았어요. 나머지는 가져온 사진에 있어요` : `${MAX_PICKS}장을 다 담아서 가져온 사진에만 넣었어요`, "warning");
   };
 
   const startPlacing = (nextLayout: TLayoutId) => {
@@ -332,6 +337,7 @@ export const BoothPage = ({ me }: { me: IMe }) => {
           isReading={isReading}
           onToggle={toggle}
           onReorder={(from, to) => setPicks(old => moveItem(old, from, to))}
+          onRemove={index => setPicks(old => old.filter((_, i) => i !== index))}
           onFiles={files => void readFiles(files)}
           onNext={reach => {
             setCount(reach);

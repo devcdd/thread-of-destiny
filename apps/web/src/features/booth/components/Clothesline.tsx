@@ -7,7 +7,7 @@ import { cx } from "@/shared/ui/ui";
 
 const PEG_TILT = [-3, 2, -1, 3, -2, 2, -3, 1, 3];
 const STOPS: Record<number, TCutCount> = { 3: 4, 5: 6, 8: 9 };
-// 이만큼 움직여야 끌기로 본다. 그보다 적게 움직이고 떼면 아무 일도 없다.
+// 이만큼 움직여야 끌기로 본다. 그보다 적게 움직이고 떼면 누른 것으로 보고 사진을 뺀다.
 const DRAG_START = 6;
 // 끄는 사진이 줄에서 너무 멀어지면 어느 집게로 가는지 안 보여서 위아래로는 조금만 따라간다.
 const DRAG_LIFT = 24;
@@ -31,9 +31,10 @@ interface IDrag {
 
 /**
  * 담은 순서대로 사진을 거는 빨랫줄. 4, 6, 9번째 집게 아래에 그 컷 수를 적어 얼마나 더 담아야 하는지 보인다.
- * 걸린 사진을 끌어 다른 집게에 놓거나, 초점을 둔 채 좌우 화살표를 눌러 순서를 바꾼다. 이 순서가 네컷 칸 순서다
+ * 걸린 사진을 끌어 다른 집게에 놓거나, 초점을 둔 채 좌우 화살표를 눌러 순서를 바꾼다. 이 순서가 네컷 칸 순서다.
+ * 끌지 않고 누르거나 초점을 둔 채 Delete를 누르면 그 사진을 뺀다. 담은 사진을 위 격자에서 다시 찾지 않아도 된다
  */
-export const Clothesline = ({ picks, onReorder }: { picks: IBoothPhoto[]; onReorder: (from: number, to: number) => void }) => {
+export const Clothesline = ({ picks, onReorder, onRemove }: { picks: IBoothPhoto[]; onReorder: (from: number, to: number) => void; onRemove: (index: number) => void }) => {
   const lineRef = useRef<HTMLDivElement>(null);
   const [drag, setDrag] = useState<IDrag>();
   const shown = drag?.isMoving ? moveItem(picks, drag.from, drag.to) : picks;
@@ -70,10 +71,19 @@ export const Clothesline = ({ picks, onReorder }: { picks: IBoothPhoto[]; onReor
   const end = (event: PointerEvent<HTMLButtonElement>) => {
     if (!drag || event.pointerId !== drag.pointerId) return;
     if (drag.isMoving && drag.to !== drag.from) onReorder(drag.from, drag.to);
+    if (!drag.isMoving) {
+      haptic("selection");
+      onRemove(drag.from);
+    }
     setDrag(undefined);
   };
 
   const step = (event: KeyboardEvent<HTMLButtonElement>, index: number) => {
+    if (event.key === "Delete" || event.key === "Backspace") {
+      event.preventDefault();
+      onRemove(index);
+      return;
+    }
     const to = event.key === "ArrowLeft" ? index - 1 : event.key === "ArrowRight" ? index + 1 : index;
     if (to === index || to < 0 || to >= picks.length) return;
     event.preventDefault();
@@ -111,7 +121,7 @@ export const Clothesline = ({ picks, onReorder }: { picks: IBoothPhoto[]; onReor
           <button
             key={photo.key}
             type="button"
-            aria-label={`${i + 1}번째 사진. 끌거나 좌우 화살표로 순서를 바꿔요`}
+            aria-label={`${i + 1}번째 사진. 누르면 빼고, 끌거나 좌우 화살표로 순서를 바꿔요`}
             onPointerDown={event => start(event, i)}
             onPointerMove={move}
             onPointerUp={end}

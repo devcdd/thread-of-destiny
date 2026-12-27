@@ -43,6 +43,7 @@ export const GatherStep = ({
   isReading,
   onToggle,
   onReorder,
+  onRemove,
   onFiles,
   onNext,
 }: {
@@ -51,6 +52,7 @@ export const GatherStep = ({
   isReading: boolean;
   onToggle: (photo: IBoothPhoto) => void;
   onReorder: (from: number, to: number) => void;
+  onRemove: (index: number) => void;
   onFiles: (files: File[]) => void;
   onNext: (count: TCutCount) => void;
 }) => {
@@ -126,8 +128,8 @@ export const GatherStep = ({
         <input ref={cameraRef} type="file" accept="image/*" capture="user" hidden onChange={event => pickFiles(event.target)} />
       </div>
       <BottomPanel>
-        <p className={cx("-mt-1 mb-0.5 text-right text-[0.8rem] text-muted", count < 2 && "invisible")}>사진을 끌어 순서를 바꿔요</p>
-        <Clothesline picks={picks} onReorder={onReorder} />
+        <p className={cx("-mt-1 mb-0.5 text-right text-[0.8rem] text-muted", count < 1 && "invisible")}>{count < 2 ? "누르면 빼요" : "끌어서 순서를 바꾸고, 누르면 빼요"}</p>
+        <Clothesline picks={picks} onReorder={onReorder} onRemove={onRemove} />
         <div className="flex items-center gap-3 pt-2">
           <div className="min-w-0 flex-1">
             <strong className="block text-[1.15rem] leading-snug">{count ? `${count}장 담았어요` : "사진을 담아 주세요"}</strong>
