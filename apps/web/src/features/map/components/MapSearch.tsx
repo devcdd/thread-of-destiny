@@ -59,7 +59,11 @@ const DoodlePill = () => {
   useLayoutEffect(() => {
     const svg = ref.current;
     if (!svg) return;
-    const measure = () => setWidth(svg.getBoundingClientRect().width);
+    // 칸 높이는 글꼴과 글자 크기 설정을 따라 바뀐다. 폭을 BAR_HEIGHT 기준으로 바꿔 둬야 테두리가 칸보다 좁아지거나 낮아지지 않는다.
+    const measure = () => {
+      const box = svg.getBoundingClientRect();
+      if (box.height > 0) setWidth((box.width / box.height) * BAR_HEIGHT);
+    };
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(svg);
@@ -158,7 +162,7 @@ export const MapSearch = ({ isOpen, onOpen, onClose, query, onQueryChange, input
             {isOpen ? <BackIcon /> : <DoorIcon className="size-7" />}
           </DoodleButton>
           {/* 바탕이 늘 흰색이라 어두운 테마에서도 글씨는 어둡게 쓴다. */}
-          <div className="relative flex h-10 min-w-0 flex-1 items-center pr-1.5 pl-4 text-[#2d2b28] drop-shadow-sm">
+          <div className="relative flex h-10 min-w-0 flex-1 items-center gap-1 pr-2 pl-5 text-[#2d2b28] drop-shadow-sm">
             <DoodlePill />
             <input
               ref={inputRef}
