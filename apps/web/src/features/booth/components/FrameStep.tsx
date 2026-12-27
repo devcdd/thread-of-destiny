@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { ISheetZoom } from "@/features/booth/sheetZoom";
 import { CAPTION_PHRASES, CUSTOM_CAPTION_MAX, type ICaption } from "@/features/booth/caption";
 import { loadTypefaces } from "@/features/booth/fonts";
@@ -123,6 +123,8 @@ export const FrameStep = ({
   const [group, setGroup] = useState(frame.group);
   const [picked, setPicked] = useState<TTab>("frame");
   const [isWriting, setIsWriting] = useState(false);
+  // 직접 쓰기를 골랐을 때만 입력칸에 바로 커서를 둔다. 탭을 오가며 입력칸이 다시 생길 때마다 키보드가 올라오면 안 된다.
+  const focusesInputRef = useRef(false);
   useEffect(loadTypefaces, []);
   const isKeyboardOpen = useKeyboardOpen();
   const isTyping = isWriting && isKeyboardOpen;
@@ -142,17 +144,24 @@ export const FrameStep = ({
   const pickCaption = (next: Partial<ICaption>) => onCaption({ ...caption, ...next });
   const pickCaptionId = (id: string) => {
     if (id.startsWith(PHRASE_PREFIX)) pickCaption({ kind: "phrase", phrase: CAPTION_PHRASES[Number(id.slice(PHRASE_PREFIX.length))] ?? caption.phrase });
-    else pickCaption({ kind: id as ICaption["kind"] });
+    else {
+      focusesInputRef.current = id === "custom";
+      pickCaption({ kind: id as ICaption["kind"] });
+    }
   };
 
   const customInput = caption.kind === "custom" && (
     <input
+      ref={element => {
+        if (!element || !focusesInputRef.current) return;
+        focusesInputRef.current = false;
+        element.focus();
+      }}
       value={caption.custom}
       maxLength={CUSTOM_CAPTION_MAX}
       placeholder="프레임에 넣을 말"
       enterKeyHint="done"
       aria-label="하단 멘트 직접 쓰기"
-      autoFocus
       onFocus={() => setIsWriting(true)}
       onBlur={() => setIsWriting(false)}
       onChange={event => pickCaption({ custom: event.target.value })}
@@ -161,105 +170,106 @@ export const FrameStep = ({
     />
   );
 
+  // 쓰는 동안에는 입력칸 말고 다 숨긴다. 입력칸은 늘 같은 자리에 둬야 새로 그려지지 않아서, 숨기는 것만 조건으로 뺀다.
   return (
     <>
       <ZoomStage hasText={hasUserText && !isTyping} resetKey={`${frame.id}:${tone}:${layout}`}>
         {sheet}
       </ZoomStage>
       <BottomPanel className="pt-3">
-        {isTyping ? (
-          customInput
-        ) : (
-          <>
-            <div role="tablist" aria-label="꾸미는 단계" className="flex gap-1 rounded-full bg-paper p-1">
-              {tabs.map((each, i) => (
-                <button
-                  key={each}
-                  type="button"
-                  role="tab"
-                  aria-selected={each === tab}
-                  onClick={() => setPicked(each)}
-                  className={cx(
-                    "flex h-9 flex-1 items-center justify-center gap-1 rounded-full text-[0.88rem] transition-colors",
-                    each === tab ? "bg-card font-bold shadow-[0_1px_3px_rgba(45,43,40,0.14)]" : "text-ink/70",
-                  )}
-                >
-                  <span className={cx("text-[0.72rem] tabular-nums", each === tab ? "text-thread" : "text-muted")}>{i + 1}</span>
-                  {TAB_NAMES[each]}
+        {!isTyping && (
+          <div role="tablist" aria-label="꾸미는 단계" className="flex gap-1 rounded-full bg-paper p-1">
+            {tabs.map((each, i) => (
+              <button
+                key={each}
+                type="button"
+                role="tab"
+                aria-selected={each === tab}
+                onClick={() => setPicked(each)}
+                className={cx(
+                  "flex h-9 flex-1 items-center justify-center gap-1 rounded-full text-[0.88rem] transition-colors",
+                  each === tab ? "bg-card font-bold shadow-[0_1px_3px_rgba(45,43,40,0.14)]" : "text-ink/70",
+                )}
+              >
+                <span className={cx("text-[0.72rem] tabular-nums", each === tab ? "text-thread" : "text-muted")}>{i + 1}</span>
+                {TAB_NAMES[each]}
+              </button>
+            ))}
+          </div>
+        )}
+        {/* 단계마다 높이를 같게 둬서 탭을 바꿔도 위의 미리보기 크기가 흔들리지 않는다. */}
+        <div role="tabpanel" aria-label={TAB_NAMES[tab]} className={cx("flex flex-col justify-center", !isTyping && "h-[10.25rem]")}>
+          {tab === "frame" && (
+            <>
+              <ScrollRow label="프레임 묶음" className="gap-1.5 py-1.5">
+                {groups.map(each => (
+                  <Chip key={each.id} isOn={each.id === group} onPick={() => setGroup(each.id)}>
+                    {each.name}
+                  </Chip>
+                ))}
+              </ScrollRow>
+              <ScrollRow key={group} label="프레임" className="items-end gap-3 pt-2 pb-1">
+                {FRAMES.filter(item => item.group === group).map(item => {
+                  const isOn = item.id === frame.id;
+                  return (
+                    <button key={item.id} type="button" aria-pressed={isOn} onClick={() => onFrame(item.id)} className="flex shrink-0 flex-col items-center gap-1">
+                      <span className={cx("block rounded-[3px] outline-offset-[3px]", isOn ? "outline-[2.5px] outline-ink outline-solid" : "outline-0")}>
+                        <Sheet frame={frameOf(item)} layout={layout} tone={isOn ? tone : 0} text={text} cells={cells} places={places} srcOf={srcOf} max={thumb} />
+                      </span>
+                      <span className={cx("text-[0.78rem] whitespace-nowrap", isOn ? "font-bold" : "text-muted")}>{item.name}</span>
+                    </button>
+                  );
+                })}
+              </ScrollRow>
+            </>
+          )}
+          {tab === "tone" && (
+            <ScrollRow label="색" className="gap-3 py-2">
+              {frame.tones.map((each, i) => (
+                <button key={`${i}-${each.name}`} type="button" aria-pressed={i === tone} onClick={() => onTone(i)} className="flex w-16 shrink-0 flex-col items-center gap-1.5">
+                  <span
+                    className={cx("block size-11 rounded-full border border-ink/15 outline-offset-[3px]", i === tone ? "outline-[2.5px] outline-ink outline-solid" : "outline-0")}
+                    style={{ background: swatchOf(each) }}
+                  />
+                  <span className={cx("w-full truncate text-center text-[0.78rem]", i === tone ? "font-bold" : "text-muted")}>{each.name}</span>
                 </button>
               ))}
-            </div>
-            {/* 단계마다 높이를 같게 둬서 탭을 바꿔도 위의 미리보기 크기가 흔들리지 않는다. */}
-            <div role="tabpanel" aria-label={TAB_NAMES[tab]} className="flex h-[10.25rem] flex-col justify-center">
-              {tab === "frame" && (
-                <>
-                  <ScrollRow label="프레임 묶음" className="gap-1.5 py-1.5">
-                    {groups.map(each => (
-                      <Chip key={each.id} isOn={each.id === group} onPick={() => setGroup(each.id)}>
-                        {each.name}
-                      </Chip>
-                    ))}
-                  </ScrollRow>
-                  <ScrollRow key={group} label="프레임" className="items-end gap-3 pt-2 pb-1">
-                    {FRAMES.filter(item => item.group === group).map(item => {
-                      const isOn = item.id === frame.id;
-                      return (
-                        <button key={item.id} type="button" aria-pressed={isOn} onClick={() => onFrame(item.id)} className="flex shrink-0 flex-col items-center gap-1">
-                          <span className={cx("block rounded-[3px] outline-offset-[3px]", isOn ? "outline-[2.5px] outline-ink outline-solid" : "outline-0")}>
-                            <Sheet frame={frameOf(item)} layout={layout} tone={isOn ? tone : 0} text={text} cells={cells} places={places} srcOf={srcOf} max={thumb} />
-                          </span>
-                          <span className={cx("text-[0.78rem] whitespace-nowrap", isOn ? "font-bold" : "text-muted")}>{item.name}</span>
-                        </button>
-                      );
-                    })}
-                  </ScrollRow>
-                </>
-              )}
-              {tab === "tone" && (
-                <ScrollRow label="색" className="gap-3 py-2">
-                  {frame.tones.map((each, i) => (
-                    <button key={`${i}-${each.name}`} type="button" aria-pressed={i === tone} onClick={() => onTone(i)} className="flex w-16 shrink-0 flex-col items-center gap-1.5">
-                      <span
-                        className={cx("block size-11 rounded-full border border-ink/15 outline-offset-[3px]", i === tone ? "outline-[2.5px] outline-ink outline-solid" : "outline-0")}
-                        style={{ background: swatchOf(each) }}
-                      />
-                      <span className={cx("w-full truncate text-center text-[0.78rem]", i === tone ? "font-bold" : "text-muted")}>{each.name}</span>
-                    </button>
+            </ScrollRow>
+          )}
+          {tab === "caption" && (
+            <div className="flex flex-col gap-2">
+              {!isTyping && (
+                <ScrollRow label="하단 멘트" className="gap-1.5 py-1.5">
+                  {captions.map(each => (
+                    <Chip key={each.id} isOn={each.id === captionIdOf(caption)} onPick={() => pickCaptionId(each.id)}>
+                      {each.name}
+                    </Chip>
                   ))}
                 </ScrollRow>
               )}
-              {tab === "caption" && (
-                <div className="flex flex-col gap-2">
-                  <ScrollRow label="하단 멘트" className="gap-1.5 py-1.5">
-                    {captions.map(each => (
-                      <Chip key={each.id} isOn={each.id === captionIdOf(caption)} onPick={() => pickCaptionId(each.id)}>
-                        {each.name}
-                      </Chip>
-                    ))}
-                  </ScrollRow>
-                  {customInput}
-                  <Toggle label="날짜" hint={caption.date ? text.date : "넣지 않음"} checked={caption.date} onChange={() => pickCaption({ date: !caption.date })} />
-                </div>
-              )}
-              {tab === "font" && <TypefacePicker font={caption.font} onChange={font => pickCaption({ font })} />}
+              {customInput}
+              {!isTyping && <Toggle label="날짜" hint={caption.date ? text.date : "넣지 않음"} checked={caption.date} onChange={() => pickCaption({ date: !caption.date })} />}
             </div>
-            <div className="mt-1 flex gap-2">
-              {nextTab ? (
-                <>
-                  <NextButton isLine className="flex-1" onClick={onNext}>
-                    완성하기
-                  </NextButton>
-                  <NextButton className="flex-1" onClick={() => setPicked(nextTab)}>
-                    {TAB_NAMES[nextTab]} 고르기
-                  </NextButton>
-                </>
-              ) : (
-                <NextButton className="w-full" onClick={onNext}>
+          )}
+          {tab === "font" && <TypefacePicker font={caption.font} onChange={font => pickCaption({ font })} />}
+        </div>
+        {!isTyping && (
+          <div className="mt-1 flex gap-2">
+            {nextTab ? (
+              <>
+                <NextButton isLine className="flex-1" onClick={onNext}>
                   완성하기
                 </NextButton>
-              )}
-            </div>
-          </>
+                <NextButton className="flex-1" onClick={() => setPicked(nextTab)}>
+                  {TAB_NAMES[nextTab]} 고르기
+                </NextButton>
+              </>
+            ) : (
+              <NextButton className="w-full" onClick={onNext}>
+                완성하기
+              </NextButton>
+            )}
+          </div>
         )}
       </BottomPanel>
     </>
