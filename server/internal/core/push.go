@@ -164,6 +164,8 @@ const (
 	PushPlay = "play"
 	// 상대가 지도에 깃발을 꽂거나, 이름이나 메모를 고치거나, 뽑았을 때
 	PushFlag = "flag"
+	// 상대가 네컷을 보관함에 넣었을 때와 같이 찍기를 청하거나 칸을 채웠을 때
+	PushBooth = "booth"
 )
 
 // 운영자가 실타래나 이용권을 줬을 때. 드물게 오는 알림이라 설정에서 끄는 종류(pushKinds)에는 넣지 않는다.
@@ -175,7 +177,7 @@ const PushCouple = "couple"
 // 선물을 받은 사람이 "고마워요"를 눌렀을 때. 푸시 없이 종 목록에만 남겨서 설정에서 끄는 종류에는 넣지 않는다. 토스트는 웹이 gift를 껐는지로 가린다.
 const PushThanks = "thanks"
 
-var PushKinds = []string{PushPoke, PushQuestion, PushDiary, PushComment, PushSchedule, PushChat, PushReminder, PushAnniversary, PushAnswer, PushLike, PushGift, PushPet, PushMap, PushFlag, PushBucket, PushFood, PushPlay}
+var PushKinds = []string{PushPoke, PushQuestion, PushDiary, PushComment, PushSchedule, PushChat, PushReminder, PushAnniversary, PushAnswer, PushLike, PushGift, PushPet, PushMap, PushFlag, PushBucket, PushFood, PushPlay, PushBooth}
 
 type PushNote struct {
 	Kind  string

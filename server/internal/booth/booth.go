@@ -88,6 +88,7 @@ func (a *Service) HandleCreateSheet(w http.ResponseWriter, r *http.Request) erro
 	if replaced != nil {
 		a.Media.RemovePhotoFiles(*replaced)
 	}
+	a.queueSheetPush(ctx, u, sheet.ID)
 	return httpx.WriteJSON(w, http.StatusCreated, sheet)
 }
 

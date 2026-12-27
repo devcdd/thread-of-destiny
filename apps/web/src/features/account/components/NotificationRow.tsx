@@ -52,6 +52,7 @@ const GROUPS: { label: string; kinds: { kind: TPushKind; label: string }[] }[] =
   { label: "버킷리스트", kinds: [{ kind: "bucket", label: "새로 담거나 이룬 것, 수정하거나 지운 것" }] },
   { label: "먹도감", kinds: [{ kind: "food", label: "새로 추가하거나 먹은 음식, 수정하거나 지운 음식" }] },
   { label: "놀도감", kinds: [{ kind: "play", label: "새로 추가하거나 본 영화, 시리즈, 공연, 전시회, 수정하거나 지운 것" }] },
+  { label: "네컷", kinds: [{ kind: "booth", label: "상대가 만든 네컷과 같이 찍기 소식" }] },
   {
     label: "캘린더",
     kinds: [

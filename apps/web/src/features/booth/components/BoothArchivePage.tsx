@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { navigate } from "@/app/router";
 import type { IBoothSheet } from "@/features/booth/api";
 import { useDeleteBoothSheetMutation } from "@/features/booth/mutations";
@@ -18,12 +18,16 @@ const goBack = goBackOr("/gifts");
 
 const make = () => navigate("/gifts/booth/new");
 
-/** 두 사람이 완성한 네컷을 최근 것부터 모아 보는 보관함. 눌러 크게 보고, 거기서 저장하거나 지운다 */
-export const BoothArchivePage = ({ me, colors }: { me: IMe; colors: { mine: string; partner: string } }) => {
+/** 두 사람이 완성한 네컷을 최근 것부터 모아 보는 보관함. 눌러 크게 보고, 거기서 저장하거나 지운다. focusSheetId를 주면 그 네컷을 바로 연다 */
+export const BoothArchivePage = ({ me, colors, focusSheetId }: { me: IMe; colors: { mine: string; partner: string }; focusSheetId?: string }) => {
   const toast = useToast();
   const sheetsQuery = useBoothSheets();
   const remove = useDeleteBoothSheetMutation();
-  const [openedId, setOpenedId] = useState<string>();
+  // 알림으로 들어오면 그 네컷을 바로 크게 연다. 목록을 받기 전이면 받은 뒤에 연다.
+  const [openedId, setOpenedId] = useState<string | undefined>(focusSheetId);
+  useEffect(() => {
+    if (focusSheetId) setOpenedId(focusSheetId);
+  }, [focusSheetId]);
   const [removing, setRemoving] = useState<IBoothSheet>();
   const sheets = sheetsQuery.data;
   const openedIndex = sheets?.findIndex(sheet => sheet.id === openedId) ?? -1;

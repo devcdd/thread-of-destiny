@@ -513,7 +513,7 @@ const AppBody = () => {
       case "plays":
         return <PlayDex me={current} colors={colors} focusItemId={route.item} />;
       case "booth":
-        return <BoothArchivePage me={current} colors={colors} />;
+        return <BoothArchivePage me={current} colors={colors} focusSheetId={route.sheet} />;
       case "booth-new":
         return (
           <Suspense fallback={null}>

@@ -82,7 +82,7 @@ export interface IPlace {
 }
 
 /** grant(운영자 지급)와 couple(탈퇴 신청처럼 둘의 연결이 바뀌는 소식)은 드물고 꼭 알아야 해서, thanks는 푸시 없이 받은 소식에만 남아서 설정에서 끄는 목록에 없다 */
-export type TPushKind = "poke" | "question" | "answer" | "diary" | "comment" | "like" | "schedule" | "chat" | "reminder" | "anniversary" | "gift" | "thanks" | "pet" | "map" | "flag" | "grant" | "couple" | "bucket" | "food" | "play";
+export type TPushKind = "poke" | "question" | "answer" | "diary" | "comment" | "like" | "schedule" | "chat" | "reminder" | "anniversary" | "gift" | "thanks" | "pet" | "map" | "flag" | "grant" | "couple" | "bucket" | "food" | "play" | "booth";
 
 export interface ILatLng {
   lat: number;

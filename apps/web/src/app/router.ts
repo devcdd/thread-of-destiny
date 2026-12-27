@@ -49,7 +49,7 @@ export type TRoute =
   | { name: "gift-shop"; pass?: true }
   | { name: "foods"; item?: string }
   | { name: "plays"; item?: string }
-  | { name: "booth" }
+  | { name: "booth"; sheet?: string }
   | { name: "booth-new" }
   | { name: "pet"; mine: boolean; tab?: TPetTab; items?: string[] };
 
@@ -139,7 +139,8 @@ export const parseRoute = (url: string): TRoute => {
   if (path === "/gifts/shop") return { name: "gift-shop", ...(params.get("view") === "pass" ? { pass: true as const } : {}) };
   if (path === "/gifts/foods") return { name: "foods", ...validItem };
   if (path === "/gifts/plays") return { name: "plays", ...validItem };
-  if (path === "/gifts/booth") return { name: "booth" };
+  const sheet = idOf("sheet");
+  if (path === "/gifts/booth") return { name: "booth", ...(sheet ? { sheet } : {}) };
   if (path === "/gifts/booth/new") return { name: "booth-new" };
   if (path === "/gifts/pet") {
     const tab = params.get("tab");
