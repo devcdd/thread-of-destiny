@@ -2,6 +2,7 @@ import { useMutation } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState } from "react";
 import { navigate, setLeaveGuard } from "@/app/router";
 import { daysCaptionOf, DEFAULT_CAPTION, frameTextOf, type ICaption } from "@/features/booth/caption";
+import { moveItem } from "@/features/booth/clothesline";
 import { loadPreviewFonts } from "@/features/booth/fonts";
 import { FRAMES, type IFrame, type IFrameSlot, type IFrameTone, type TLayoutId } from "@/features/booth/frames";
 import { filterEngine } from "@/features/booth/glFilter";
@@ -291,6 +292,7 @@ export const BoothPage = ({ me }: { me: IMe }) => {
           localPhotos={localPhotos}
           isReading={isReading}
           onToggle={toggle}
+          onReorder={(from, to) => setPicks(old => moveItem(old, from, to))}
           onFiles={files => void readFiles(files)}
           onNext={reach => {
             setCount(reach);

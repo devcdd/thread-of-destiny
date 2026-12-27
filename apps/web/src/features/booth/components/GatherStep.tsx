@@ -8,6 +8,7 @@ import { useStatsPhotos } from "@/features/stats/queries";
 import { HEIC_ACCEPT } from "@/shared/lib/heic";
 import { LoadMore } from "@/shared/ui/LoadMore";
 import { cx } from "@/shared/ui/ui";
+import { Clothesline } from "./Clothesline";
 import { BottomPanel, Chip, ICONS, NextButton, ScrollRow } from "./parts";
 
 type TSource = "all" | "diary" | "food" | "bucket" | "mine";
@@ -19,36 +20,6 @@ const SOURCES: { id: TSource; name: string }[] = [
   { id: "bucket", name: "버킷리스트" },
   { id: "mine", name: "가져온 사진" },
 ];
-
-// 빨랫줄에 거는 집게 9개. 4, 6, 9번째 뒤를 조금 띄워 컷 수 묶음이 보이게 한다.
-const PEGS = [0, 10.6, 21.2, 31.8, 45.2, 55.8, 69.2, 79.8, 90.4];
-const PEG_TILT = [-3, 2, -1, 3, -2, 2, -3, 1, 3];
-const STOPS: Record<number, TCutCount> = { 3: 4, 5: 6, 8: 9 };
-
-const Clothesline = ({ picks }: { picks: IBoothPhoto[] }) => (
-  <div className="relative h-[5.4rem]">
-    <svg viewBox="0 0 350 24" preserveAspectRatio="none" className="absolute inset-x-0 top-0 h-6 w-full" fill="none" aria-hidden>
-      <path d="M-20 4 Q175 34 370 4" stroke="var(--color-thread)" strokeWidth={2} strokeLinecap="round" vectorEffect="non-scaling-stroke" />
-    </svg>
-    {PEGS.map((left, i) => {
-      const photo = picks[i];
-      const t = (left + 5) / 100;
-      const stop = STOPS[i];
-      return (
-        <div key={i} className="absolute flex w-[9.7%] flex-col items-center" style={{ left: `${left}%`, top: `${1 + 60 * t * (1 - t)}px` }}>
-          <span className={cx("relative z-10 h-[11px] w-[5px] rounded-[2px]", photo ? "bg-[#b98757]" : "bg-line")} />
-          <div
-            className={cx("-mt-[5px] aspect-[34/38] w-full overflow-hidden rounded-[3px]", photo ? "border-2 border-white shadow-[0_1px_4px_rgba(45,43,40,0.28)]" : "border-[1.5px] border-dashed border-ink/25")}
-            style={photo ? { transform: `rotate(${PEG_TILT[i]}deg)` } : undefined}
-          >
-            {photo && <img src={photo.thumb} alt="" draggable={false} className="size-full object-cover" />}
-          </div>
-          <span className={cx("mt-0.5 h-5 text-[0.85rem] leading-5 whitespace-nowrap", stop && picks.length >= stop ? "font-bold text-thread-strong" : "text-muted")}>{stop ? `${stop}컷` : ""}</span>
-        </div>
-      );
-    })}
-  </div>
-);
 
 const Tile = ({ photo, order, onClick }: { photo: IBoothPhoto; order: number; onClick: () => void }) => (
   <button
@@ -71,6 +42,7 @@ export const GatherStep = ({
   localPhotos,
   isReading,
   onToggle,
+  onReorder,
   onFiles,
   onNext,
 }: {
@@ -78,6 +50,7 @@ export const GatherStep = ({
   localPhotos: IBoothPhoto[];
   isReading: boolean;
   onToggle: (photo: IBoothPhoto) => void;
+  onReorder: (from: number, to: number) => void;
   onFiles: (files: File[]) => void;
   onNext: (count: TCutCount) => void;
 }) => {
@@ -159,7 +132,8 @@ export const GatherStep = ({
         <input ref={cameraRef} type="file" accept="image/*" capture="user" hidden onChange={event => pickFiles(event.target)} />
       </div>
       <BottomPanel>
-        <Clothesline picks={picks} />
+        <p className={cx("-mt-1 mb-0.5 text-right text-[0.8rem] text-muted", count < 2 && "invisible")}>사진을 끌어 순서를 바꿔요</p>
+        <Clothesline picks={picks} onReorder={onReorder} />
         <div className="flex items-center gap-3 pt-2">
           <div className="min-w-0 flex-1">
             <strong className="block text-[1.15rem] leading-snug">{count ? `${count}장 담았어요` : "사진을 담아 주세요"}</strong>
