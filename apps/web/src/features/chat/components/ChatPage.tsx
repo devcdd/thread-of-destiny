@@ -7,7 +7,7 @@ import { useBalanceGames } from "@/features/balance/queries";
 import { CHAT_MAX_LENGTH, type IChatMessage } from "@/features/chat/api";
 import { newMessageId, readSeqOf, unseenEffectOf, type IOutgoing } from "@/features/chat/chatState";
 import { autoEffectOf, chatEffectOf, type TChatEffect } from "@/features/chat/effects/chatEffects";
-import { EffectStage } from "@/features/chat/effects/EffectStage";
+import { EffectStage, type IPlaying } from "@/features/chat/effects/EffectStage";
 import { useDeleteChatMutation, useDropOutgoing, useLoadOlderMutation, useReadChatMutation, useSendChatMutation, useUpdateChatMutation } from "@/features/chat/mutations";
 import { useChat, useOutbox } from "@/features/chat/queries";
 import { hasMessageMenu } from "@/features/chat/messageMenu";
@@ -61,12 +61,6 @@ const usePageVisible = () => useSyncExternalStore(subscribeVisibility, () => doc
 /** 채팅 위에 열려 있는 것. 한 번에 하나만 연다 */
 type TOpened = { name: "sheet" } | { name: "notice" } | { name: "search" } | { name: "photo"; photoId: string } | { name: "menu" | "edit" | "delete"; id: string };
 
-interface IPlaying {
-  effect: TChatEffect;
-  /** 같은 효과를 다시 봐도 처음부터 뜨게 한다 */
-  key: number;
-}
-
 /** 소곤소곤 탭의 첫 화면. 둘이 이야기하고, 정하자와 밸런스게임과 효과는 + 시트에서 꺼낸다 */
 export const ChatPage = ({ me, partner, colors, focusMessageId }: { me: IMe; partner: IUser; colors: { mine: string; partner: string }; focusMessageId?: string }) => {
   usePinnedScreen();
@@ -105,7 +99,7 @@ export const ChatPage = ({ me, partner, colors, focusMessageId }: { me: IMe; par
   const scrollTopRef = useRef(0);
 
   const effect = picked ?? (isAutoOff ? undefined : autoEffectOf(text));
-  const play = useCallback((next: TChatEffect) => setPlaying({ effect: next, key: performance.now() }), []);
+  const play = useCallback((next: TChatEffect) => setPlaying({ effect: next }), []);
   const stopPlaying = useCallback(() => setPlaying(undefined), []);
 
   const scrollToEnd = (behavior: ScrollBehavior) => {
@@ -514,7 +508,7 @@ export const ChatPage = ({ me, partner, colors, focusMessageId }: { me: IMe; par
         }}
       />
 
-      {playing && isActive && <EffectStage key={playing.key} effect={playing.effect} onDone={stopPlaying} />}
+      {isActive && <EffectStage playing={playing} upcoming={effect} onDone={stopPlaying} />}
       {opened?.name === "sheet" && (
         <ChatSheet
           waiting={me.waitingQuestions}

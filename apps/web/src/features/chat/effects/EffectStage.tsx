@@ -1,52 +1,55 @@
 import { useEffect, useRef } from "react";
+import { createPortal } from "react-dom";
+import { useEscapeKey } from "@/shared/hooks/useEscapeKey";
 import { useLatestRef } from "@/shared/hooks/useLatestRef";
 import type { TChatEffect } from "./chatEffects";
-import { sceneOf } from "./scenes";
+import { discardPrepared, loadScenes, playEffect, prepareEffect, type IPlayback } from "./player";
 
-// 배율이 3인 휴대폰에서 다 그리면 픽셀이 두 배로 늘지만 흐린 빛이라 차이가 보이지 않는다.
-const MAX_RATIO = 2;
-const STILL_MS = 1800;
+// 채팅을 여는 동안, 글자를 치는 동안 멈칫하지 않게 조금 있다가 받고 준비한다.
+const LOAD_DELAY_MS = 1500;
+const PREPARE_DELAY_MS = 400;
 
-/** 채팅 위에 효과를 한 번 그리고 끝나면 onDone을 부른다. 누르는 것을 막지 않아서 뜨는 동안에도 이어서 쓴다 */
-export const EffectStage = ({ effect, onDone }: { effect: TChatEffect; onDone: () => void }) => {
-  const canvasRef = useRef<HTMLCanvasElement>(null);
+export interface IPlaying {
+  effect: TChatEffect;
+}
+
+/**
+ * 채팅을 덮고 효과를 한 번 띄운 뒤 onDone을 부른다. 같은 효과라도 playing이 새 객체면 처음부터 다시 띄운다.
+ * upcoming은 보내면 뜰 효과다. 미리 준비해 둬서 보내자마자 뜬다
+ */
+export const EffectStage = ({ playing, upcoming, onDone }: { playing: IPlaying | undefined; upcoming: TChatEffect | undefined; onDone: () => void }) => {
+  const hostRef = useRef<HTMLDivElement>(null);
+  const playbackRef = useRef<IPlayback>(undefined);
   const onDoneRef = useLatestRef(onDone);
+  useEscapeKey(() => playbackRef.current?.leave(), Boolean(playing));
+
   useEffect(() => {
-    const canvas = canvasRef.current;
-    const ctx = canvas?.getContext("2d");
-    if (!canvas || !ctx) {
-      onDoneRef.current();
+    const timer = setTimeout(() => void loadScenes().catch(() => undefined), LOAD_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, []);
+
+  useEffect(() => {
+    const host = hostRef.current;
+    if (!playing || !host) return;
+    const playback = playEffect(host, playing.effect, () => onDoneRef.current());
+    playbackRef.current = playback;
+    return () => {
+      playbackRef.current = undefined;
+      playback.stop();
+    };
+  }, [playing]);
+
+  // 보내면 playing이 생기면서 upcoming이 빈다. 위 이펙트가 준비해 둔 것을 먼저 가져가고 남은 것만 버리게, 이 순서와 버리는 자리를 지킨다.
+  useEffect(() => {
+    if (!upcoming) {
+      discardPrepared();
       return;
     }
-    const ratio = Math.min(window.devicePixelRatio || 1, MAX_RATIO);
-    const { clientWidth: width, clientHeight: height } = canvas;
-    canvas.width = Math.round(width * ratio);
-    canvas.height = Math.round(height * ratio);
-    const scene = sceneOf(effect, width, height, ratio);
-    const paint = (time: number) => {
-      ctx.setTransform(ratio, 0, 0, ratio, 0, 0);
-      ctx.globalAlpha = 1;
-      ctx.globalCompositeOperation = "source-over";
-      ctx.clearRect(0, 0, width, height);
-      scene.draw(ctx, time);
-    };
-    if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
-      paint(scene.stillAt);
-      const timer = setTimeout(() => onDoneRef.current(), STILL_MS);
-      return () => clearTimeout(timer);
-    }
-    let startedAt: number | undefined;
-    let frame = requestAnimationFrame(function tick(now) {
-      startedAt ??= now;
-      const time = (now - startedAt) / 1000;
-      if (time >= scene.duration) {
-        onDoneRef.current();
-        return;
-      }
-      paint(time);
-      frame = requestAnimationFrame(tick);
-    });
-    return () => cancelAnimationFrame(frame);
-  }, [effect]);
-  return <canvas ref={canvasRef} aria-hidden className="pointer-events-none fixed inset-0 z-40 size-full" />;
+    const timer = setTimeout(() => prepareEffect(upcoming), PREPARE_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [upcoming]);
+  useEffect(() => discardPrepared, []);
+
+  // 눌러서 효과를 걷어도 이어서 쓰던 키보드는 내려가지 않게 한다.
+  return createPortal(<div ref={hostRef} aria-hidden data-keeps-keyboard onMouseDown={event => event.preventDefault()} className="pointer-events-none fixed inset-0 z-40" />, document.body);
 };
