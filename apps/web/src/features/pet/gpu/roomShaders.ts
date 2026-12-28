@@ -67,7 +67,7 @@ vec2 patternAt(vec2 p) {
     vec2 d = vec2(mod(x + 24.0, 48.0) - 24.0, p.y - first.y - row * gap);
     return u_pattern == 1 ? vec2(length(d) - 5.0, 0.72) : vec2(heartAt(vec2(d.x, 7.0 - d.y) / 14.9) * 14.9, 0.78);
   }
-  if (u_pattern == 2) return vec2(abs(mod(p.x, 40.0) - 8.0) - 8.0, 0.5);
+  if (u_pattern == 2) return vec2(abs(mod(p.x + 12.0, 40.0) - 20.0) - 8.0, 0.5);
   return vec2(1e3, 0.0);
 }
 
@@ -82,7 +82,9 @@ vec3 wallAt(vec2 p) {
     vec2 mark = patternAt(p);
     color = mix(color, vec3(1.0), inside(mark.x) * mark.y);
     // 무늬가 벽지에서 도톰하게 올라온 것처럼 왼쪽 위 가장자리에는 빛이, 오른쪽 아래에는 그늘이 맺힌다.
-    vec2 lean = vec2(dFdx(mark.x) / dFdx(p.x), dFdy(mark.x) / dFdy(p.y));
+    // dFdx는 바닥과 맞닿은 화소에서 값이 정해지지 않아 NaN이 나온다. 반 화소 옆의 거리를 직접 재서 기울기를 구한다.
+    vec2 e = vec2(0.5 / u_ratio, 0.0);
+    vec2 lean = vec2(patternAt(p + e.xy).x - patternAt(p - e.xy).x, patternAt(p + e.yx).x - patternAt(p - e.yx).x) * u_ratio;
     light -= dot(lean, vec2(0.6, 0.8)) * smoothstep(1.7, 0.0, abs(mark.x + 0.3)) * 0.05;
   }
   // 방 가운데가 가장 밝고 천장과 모서리로 갈수록 가라앉는다.
