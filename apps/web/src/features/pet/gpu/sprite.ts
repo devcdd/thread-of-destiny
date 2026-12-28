@@ -1,0 +1,157 @@
+import type { IBox, IPoint, TWarp } from "@/features/pet/ink";
+import type { ISheet } from "./bake";
+import type { Gpu, IOwnMesh, IProgram, ITarget, ITexture, TBlend, TUniforms } from "./gl";
+
+/** 구운 그림 한 장. 격자 메시의 꼭짓점을 옮겨 그림째로 휘어 그린다 */
+export interface ISprite {
+  box: IBox;
+  paint: ITexture;
+  relief: ITexture;
+  soft: ITexture;
+  mesh: IOwnMesh;
+  columns: number;
+  rows: number;
+  /** 꼭짓점마다 그림 좌표 x, y */
+  rest: Float32Array;
+  /** 꼭짓점마다 화면 좌표 x, y와 그림이 돌고 늘어난 정도(야코비안) */
+  live: Float32Array;
+}
+
+/** 휘는 그림의 격자 간격. 관절에서 크게 꺾이는 팔다리만 더 촘촘하게 넘긴다 */
+const GRID = 12;
+
+export const createSprite = (gpu: Gpu, { box, paint, relief, soft }: ISheet, step = GRID): ISprite => {
+  const width = box.right - box.left;
+  const height = box.bottom - box.top;
+  const nx = Math.max(1, Math.round(width / step));
+  const ny = Math.max(1, Math.round(height / step));
+  const rest = new Float32Array((nx + 1) * (ny + 1) * 2);
+  for (let y = 0, i = 0; y <= ny; y++)
+    for (let x = 0; x <= nx; x++) {
+      rest[i++] = box.left + (width * x) / nx;
+      rest[i++] = box.top + (height * y) / ny;
+    }
+  const indices = new Uint16Array(nx * ny * 6);
+  for (let y = 0, i = 0; y < ny; y++)
+    for (let x = 0; x < nx; x++) {
+      const a = y * (nx + 1) + x;
+      const b = a + nx + 1;
+      indices.set([a, a + 1, b, b, a + 1, b + 1], i);
+      i += 6;
+    }
+  const live = new Float32Array((rest.length / 2) * 6);
+  const picture = gpu.picture(paint);
+  // 사파리는 다 쓴 canvas의 메모리를 한참 뒤에야 거둬서, 여러 벌을 구우면 한도를 넘는다.
+  paint.width = paint.height = 0;
+  return {
+    box,
+    paint: picture,
+    relief: gpu.values(relief),
+    soft: gpu.values(soft),
+    mesh: gpu.mesh([{ data: rest, sizes: [2] }, { data: live, sizes: [2, 4], isDynamic: true }], indices),
+    columns: nx,
+    rows: ny,
+    rest,
+    live,
+  };
+};
+
+export const dropSprite = (gpu: Gpu, { paint, relief, soft, mesh }: ISprite) => {
+  for (const texture of [paint, relief, soft]) gpu.dropTexture(texture);
+  mesh.drop();
+};
+
+/** 한 프레임에 굽는 시간(ms). 다 쓰면 남은 그림은 다음 프레임에 굽는다 */
+const BAKE_MS = 6;
+
+/** 한꺼번에 굽느라 화면이 멈추지 않게 프레임마다 굽는 시간을 나눈다 */
+export const createKiln = () => {
+  let spent = 0;
+  let isShort = false;
+  return {
+    /** 이번 프레임에 시간이 남았을 때만 굽는다 */
+    bake<T>(make: () => T): T | undefined {
+      if (spent >= BAKE_MS) {
+        isShort = true;
+        return undefined;
+      }
+      const from = performance.now();
+      const made = make();
+      spent += performance.now() - from;
+      return made;
+    },
+    /** 이번 프레임에 미룬 그림이 있는지 */
+    get isShort() {
+      return isShort;
+    },
+    /** 프레임을 시작할 때 부른다 */
+    refill() {
+      spent = 0;
+      isShort = false;
+    },
+  };
+};
+export type TKiln = ReturnType<typeof createKiln>;
+
+/**
+ * 구운 그림을 이름으로 찾아 쓰고, 오래 안 쓴 것부터 지운다. 이번 프레임에 쓴 것은 지우지 않는다.
+ * 옷이나 가구를 이것저것 바꿔 보는 동안에는 앞의 것이 남아 있어서 되돌리면 바로 그려진다
+ */
+export const createSpriteCache = (gpu: Gpu, kiln: TKiln, limit: number) => {
+  const kept = new Map<string, { sprite: ISprite; usedAt: number }>();
+  let now = 0;
+  return {
+    /** 없으면 굽는다. 이번 프레임에 구울 시간이 없으면 비운다 */
+    get(key: string, make: () => ISprite): ISprite | undefined {
+      const cached = kept.get(key);
+      if (cached) {
+        cached.usedAt = now;
+        return cached.sprite;
+      }
+      const sprite = kiln.bake(make);
+      if (sprite) kept.set(key, { sprite, usedAt: now });
+      return sprite;
+    },
+    /** 한 프레임을 다 그린 뒤에 부른다 */
+    sweep() {
+      if (kept.size > limit)
+        for (const [key, { sprite, usedAt }] of [...kept].sort(([, a], [, b]) => a.usedAt - b.usedAt)) {
+          if (kept.size <= limit || usedAt === now) break;
+          dropSprite(gpu, sprite);
+          kept.delete(key);
+        }
+      now += 1;
+    },
+  };
+};
+
+const at: IPoint = { x: 0, y: 0 };
+
+/** 꼭짓점을 warp대로 옮긴다. 이웃한 꼭짓점 사이의 차이로 그 자리가 얼마나 돌고 늘어났는지도 잰다 */
+export const bendSprite = ({ columns, rows, rest, live, mesh }: ISprite, warp: TWarp) => {
+  const across = columns + 1;
+  for (let i = 0; i < rest.length / 2; i++) {
+    warp(rest[i * 2]!, rest[i * 2 + 1]!, at);
+    live[i * 6] = at.x;
+    live[i * 6 + 1] = at.y;
+  }
+  for (let y = 0, i = 0; y <= rows; y++)
+    for (let x = 0; x <= columns; x++, i++) {
+      const left = x > 0 ? i - 1 : i;
+      const right = x < columns ? i + 1 : i;
+      const up = y > 0 ? i - across : i;
+      const down = y < rows ? i + across : i;
+      const dx = rest[right * 2]! - rest[left * 2]!;
+      const dy = rest[down * 2 + 1]! - rest[up * 2 + 1]!;
+      live[i * 6 + 2] = (live[right * 6]! - live[left * 6]!) / dx;
+      live[i * 6 + 3] = (live[right * 6 + 1]! - live[left * 6 + 1]!) / dx;
+      live[i * 6 + 4] = (live[down * 6]! - live[up * 6]!) / dy;
+      live[i * 6 + 5] = (live[down * 6 + 1]! - live[up * 6 + 1]!) / dy;
+    }
+  mesh.update(1, live);
+};
+
+export const rectOf = ({ left, top, right, bottom }: IBox) => [left, top, right - left, bottom - top] as const;
+
+export const drawSprite = (gpu: Gpu, program: IProgram, target: ITarget | undefined, sprite: ISprite, uniforms: TUniforms, blend: TBlend = "over") =>
+  gpu.draw(program, target, { u_paint: sprite.paint, u_relief: sprite.relief, u_soft: sprite.soft, u_box: rectOf(sprite.box), u_reliefBox: rectOf(sprite.box), u_shift: [0, 0], ...uniforms }, { blend, mesh: sprite.mesh });

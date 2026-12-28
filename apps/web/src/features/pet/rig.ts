@@ -178,8 +178,8 @@ const splitEyes = (inks: IInk[]) => {
   });
 };
 
-const buildFigure = (spec: ICharacterSpec): IFigure => {
-  const inks = inkOfSvg(character(spec));
+const buildFigure = (spec: ICharacterSpec, wobble: number | undefined): IFigure => {
+  const inks = inkOfSvg(character(spec), { wobble });
   const lids = splitEyes(inks);
   const groups: IFigure["groups"] = [];
   for (const ink of inks) {
@@ -213,16 +213,16 @@ const buildFigure = (spec: ICharacterSpec): IFigure => {
 const figures = new Map<string, IFigure>();
 const FIGURE_LIMIT = 40;
 
-/** 같은 차림은 다시 읽지 않는다. 돌보기마다 얼굴과 손이 바뀌어서 최근 것만 남긴다 */
-export const figureOf = (spec: ICharacterSpec): IFigure => {
-  const key = JSON.stringify(spec);
+/** 같은 차림은 다시 읽지 않는다. 돌보기마다 얼굴과 손이 바뀌어서 최근 것만 남긴다. wobble은 선을 흔드는 폭이고 비우면 손그림처럼 흔든다 */
+export const figureOf = (spec: ICharacterSpec, wobble?: number): IFigure => {
+  const key = `${wobble}${JSON.stringify(spec)}`;
   const cached = figures.get(key);
   if (cached) {
     figures.delete(key);
     figures.set(key, cached);
     return cached;
   }
-  const figure = buildFigure(spec);
+  const figure = buildFigure(spec, wobble);
   figures.set(key, figure);
   if (figures.size > FIGURE_LIMIT) figures.delete(figures.keys().next().value!);
   return figure;
@@ -238,13 +238,13 @@ const SHOULDER: IPoint = { x: 78, y: 135 };
 // 소매가 몸통에 붙는 위쪽 끝. 여기서 겨드랑이까지 이은 선에 가까운 점은 팔을 들어도 거의 움직이지 않아서 어깨가 끊기지 않는다.
 const SLEEVE_TOP: IPoint = { x: 82, y: 128 };
 /** 팔을 이보다 높이 들면 손이 볼에 가려서 얼굴 앞에 그린다 */
-const ARM_FRONT = 1.15;
+export const ARM_FRONT = 1.15;
 /** 팔을 이보다 들면 얼굴을 가로지르고 소매가 뒤집힌다 */
 const ARM_LIMIT = 2;
 /** 팔을 들 때 손에 든 물건이 따라 기우는 비율. 팔과 똑같이 돌리면 물건이 누워서 얼굴을 덮는다 */
 const ITEM_FOLLOW = 0.15;
 /** 눈을 이보다 감으면 눈동자를 지우고 감은 선을 긋는다 */
-const LID_AT = 0.35;
+export const LID_AT = 0.35;
 const HANDS: Record<TArm, IPoint> = {
   down: { x: 57.5, y: 163.5 },
   hold: { x: HOLD_HAND[0], y: HOLD_HAND[1] },
@@ -497,7 +497,7 @@ const strokeHairWithoutSeam = (ctx: CanvasRenderingContext2D, figure: IFigure, i
 };
 
 /** 베어 문 자리. 한 입마다 음식 위쪽부터 동그랗게 비운다 */
-const BITES: readonly (readonly [number, number, number])[] = [
+export const BITES: readonly (readonly [number, number, number])[] = [
   [92, 122, 7],
   [105, 122, 7.5],
   [98, 130, 7.5],

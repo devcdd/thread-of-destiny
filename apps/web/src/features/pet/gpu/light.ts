@@ -1,0 +1,109 @@
+import type { IWeather } from "@/features/map/api";
+import type { IStageFrame } from "@/features/pet/painter";
+import { LIGHTS, TWINKLING } from "@/features/pet/stageRoom";
+import type { TUniforms } from "./gl";
+import { LAMP_LIMIT } from "./shaders";
+import { linearOf, type TRgb } from "./tint";
+
+/** 날씨와 시각, 켜 둔 조명에 따라 장면을 비추는 빛 */
+
+export interface ILamp {
+  x: number;
+  y: number;
+  r: number;
+  color: TRgb;
+  strength: number;
+}
+
+const mix = (a: TRgb, b: TRgb, k: number): TRgb => [a[0] + (b[0] - a[0]) * k, a[1] + (b[1] - a[1]) * k, a[2] + (b[2] - a[2]) * k];
+const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
+
+type TKind = IWeather["kind"];
+
+/** 낮에 방을 채우는 빛의 색과 창으로 드는 햇살의 세기 */
+const DAYS: Record<TKind, { sun: TRgb; beam: number }> = {
+  clear: { sun: [1, 0.985, 0.955], beam: 1 },
+  partly: { sun: [0.985, 0.985, 0.98], beam: 0.62 },
+  cloudy: { sun: [0.915, 0.935, 0.98], beam: 0.06 },
+  rain: { sun: [0.82, 0.86, 0.94], beam: 0 },
+  snow: { sun: [0.93, 0.955, 1.02], beam: 0.1 },
+};
+const NIGHT: TRgb = [0.49, 0.48, 0.71];
+const DEEP_NIGHT: TRgb = [0.27, 0.28, 0.5];
+const SUNBEAM: TRgb = [1, 0.88, 0.62];
+const MOONBEAM: TRgb = [0.5, 0.62, 1];
+/** petStage가 밤에 맞추는 어둠. 재우면 1까지 간다 */
+const NIGHT_DARKNESS = 0.34;
+
+/** 창밖 하늘. weather는 해나 달이 보이는 정도, 구름 양, 비, 눈이다 */
+const SKIES: Record<"day" | "night", Record<TKind, { top: string; low: string; cloud: string; weather: readonly number[] }>> = {
+  day: {
+    clear: { top: "#6fb7f2", low: "#dcf1ff", cloud: "#ffffff", weather: [1, 0.3, 0, 0] },
+    partly: { top: "#7dbcf0", low: "#e2f2fd", cloud: "#ffffff", weather: [0.9, 0.56, 0, 0] },
+    cloudy: { top: "#a9b7c9", low: "#dde4ec", cloud: "#eff3f8", weather: [0, 1, 0, 0] },
+    rain: { top: "#75849a", low: "#afbccb", cloud: "#a5b1c2", weather: [0, 1, 1, 0] },
+    snow: { top: "#aebccd", low: "#e6edf5", cloud: "#dce4ee", weather: [0, 1, 0, 1] },
+  },
+  night: {
+    clear: { top: "#16204a", low: "#4f5f9c", cloud: "#7f8abd", weather: [1, 0, 0, 0] },
+    partly: { top: "#19244e", low: "#525f97", cloud: "#8791bd", weather: [0.9, 0.56, 0, 0] },
+    cloudy: { top: "#232b44", low: "#48516f", cloud: "#69739a", weather: [0, 1, 0, 0] },
+    rain: { top: "#1e2536", low: "#414a62", cloud: "#59637f", weather: [0, 1, 0.8, 0] },
+    snow: { top: "#2a3350", low: "#5c6789", cloud: "#77819f", weather: [0, 1, 0, 1] },
+  },
+};
+
+export const skyUniforms = (kind: TKind, isNight: boolean): TUniforms => {
+  const { top, low, cloud, weather } = SKIES[isNight ? "night" : "day"][kind];
+  return { u_top: linearOf(top), u_low: linearOf(low), u_cloud: linearOf(cloud), u_weather: weather, u_night: isNight ? 1 : 0 };
+};
+
+const WARM: TRgb = [1, 0.7, 0.34];
+const TINTS: Record<string, TRgb> = { "255, 140, 178": [1, 0.3, 0.5], "140, 190, 255": [0.35, 0.58, 1] };
+
+/** 켜 둔 조명. 어두울수록 세게 빛난다 */
+export const lampsIn = ({ room, time, darkness }: IStageFrame): ILamp[] =>
+  room.state.items.flatMap(item =>
+    room.isLit(item)
+      ? LIGHTS[item.name]!.map(({ x, y, r, tint }, i) => ({
+          x,
+          y: y - item.drop.p,
+          r,
+          color: tint ? (TINTS[tint] ?? WARM) : WARM,
+          strength: (0.3 + darkness * 0.62) * (TWINKLING.has(item.name) ? 0.72 + Math.sin(time * 3 + i * 1.9) * 0.28 : 0.95 + Math.sin(time * 1.7) * 0.05),
+        }))
+      : [],
+  );
+
+/** 셰이더가 한 번에 셀 수 있는 만큼만 큰 조명부터 넘긴다 */
+export const lampUniforms = (lamps: ILamp[]): TUniforms => {
+  const lampAt = new Float32Array(LAMP_LIMIT * 4);
+  const lampColors = new Float32Array(LAMP_LIMIT * 3);
+  const lit = lamps.length > LAMP_LIMIT ? [...lamps].sort((a, b) => b.r * b.strength - a.r * a.strength).slice(0, LAMP_LIMIT) : lamps;
+  for (const [i, { x, y, r, color, strength }] of lit.entries()) {
+    lampAt.set([x, y, r, strength], i * 4);
+    lampColors.set(color, i * 3);
+  }
+  return { u_lamps: lampAt, u_lampColors: lampColors, u_lampCount: lit.length };
+};
+
+const FROM_WINDOW = [-0.46, -0.62, 0.635] as const;
+
+export const roomLight = ({ room, darkness }: IStageFrame) => {
+  const { sun, beam } = DAYS[room.state.kind];
+  const night = clamp01(darkness / NIGHT_DARKNESS);
+  const deep = clamp01((darkness - NIGHT_DARKNESS) / (1 - NIGHT_DARKNESS));
+  const sunColor = mix(sun, NIGHT, night);
+  const moon = room.isNight && (room.state.kind === "clear" || room.state.kind === "partly") ? 0.3 : 0;
+  return {
+    /** 창으로 드는 빛의 세기와 색. 해가 지면 달빛으로 바뀐다 */
+    beam: room.isNight ? moon * night : beam * (1 - night),
+    beamColor: room.isNight ? MOONBEAM : SUNBEAM,
+    /** 재울 때도 얼굴은 보이게 캐릭터는 방보다 덜 어둡게 비춘다 */
+    figure: { u_sunColor: mix(sunColor, DEEP_NIGHT, deep * 0.35) } satisfies TUniforms,
+    uniforms: { u_sunColor: mix(sunColor, DEEP_NIGHT, deep), u_shade: mix([0.62, 0.54, 0.74], [0.5, 0.46, 0.74], night), u_sunFrom: FROM_WINDOW } satisfies TUniforms,
+  };
+};
+
+export const PARK_LIGHT = { u_sunColor: [1.04, 1.01, 0.95], u_shade: [0.6, 0.62, 0.8], u_sunFrom: [0.46, -0.62, 0.635] } satisfies TUniforms;
+export const HALL_LIGHT = { u_sunColor: [0.78, 0.7, 0.84], u_shade: [0.44, 0.36, 0.62], u_sunFrom: [-0.2, -0.78, 0.593] } satisfies TUniforms;

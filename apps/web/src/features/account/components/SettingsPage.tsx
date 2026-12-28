@@ -22,6 +22,8 @@ import { useAppInfo } from "@/shared/hooks/useAppInfo";
 import { useFocusItem } from "@/shared/hooks/useFocusItem";
 import { useLeaveConfirm } from "@/shared/hooks/useLeaveConfirm";
 import { versionLabel } from "@/features/account/versionLabel";
+import { canUseGpu, setGpuMode, useGpuMode } from "@/shared/lib/gpuMode";
+import { Toggle } from "@/shared/ui/Toggle";
 import { Avatar, Button, ChevronIcon, cx, DateInput, Segmented, TAP_AREA_Y } from "@/shared/ui/ui";
 import { errorText } from "@/shared/lib/errorText";
 import { formatDayLabel } from "@/shared/lib/dates";
@@ -504,6 +506,7 @@ export const SettingsPage = ({
           </div>
           <p className="mt-2 text-[0.8rem] text-muted">이 기기의 모든 화면에서 글자와 버튼이 같이 커지거나 작아져요.</p>
         </Row>
+        <GpuModeRow />
       </Section>
       <Section title="계정">
         <button
@@ -607,6 +610,26 @@ export const SettingsPage = ({
       </nav>
       <VersionLine />
     </main>
+  );
+};
+
+/** 테스트 중인 기능이라 처음에는 꺼져 있다 */
+const GpuModeRow = () => {
+  const isOn = useGpuMode();
+  const [isSupported] = useState(canUseGpu);
+  return (
+    <Row>
+      <Toggle
+        label="GPU 모드"
+        hint={isSupported ? "연인 키우기를 더 입체감 있게 그려요. 아직 테스트 중이고, 배터리를 더 쓸 수 있어요." : "이 기기에서는 GPU 모드를 쓸 수 없어요."}
+        checked={isOn && isSupported}
+        disabled={!isSupported}
+        onChange={() => {
+          haptic("selection");
+          setGpuMode(!isOn);
+        }}
+      />
+    </Row>
   );
 };
 

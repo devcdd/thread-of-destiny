@@ -21,6 +21,9 @@ const FLOOR_SEAT = -9;
 /** 기다리면서 한 번에 앉아 있는 시간(초). 다 앉으면 일어나 두리번거리다 다시 앉는다 */
 const WAIT_SECONDS = 14;
 
+/** 그리는 쪽을 바꿨을 때 새 canvas가 앞의 canvas를 다 덮을 때까지 기다리는 시간 */
+const COVER_MS = 400;
+
 /** 화면이 가만히 있을 때는 배터리를 아끼려고 초당 30번만 그린다 */
 const IDLE_FRAME_MS = 31;
 const FACES: Record<TFace, Partial<ICharacterSpec>> = {
@@ -100,6 +103,10 @@ const holdingOf = ({ left, right, both }: ICharacterSpec): THolding => (both ? "
 export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, isStill: boolean) => {
   const canvasPainter = createCanvasPainter(canvas);
   let painter: IPainter = canvasPainter;
+  /** 뒤에서 그림을 준비하는 다음 painter. 다 되면 갈아 끼우고 onReady를 부른다 */
+  let coming: { painter: IPainter; onReady: () => void } | undefined;
+  /** 빠뜨린 그림이 있어서 바로 다음 프레임에 이어서 준비해야 한다 */
+  let isUnfinished = false;
   const room = createRoom();
   const marks = createMarks();
   const actor = createActor({ x: CENTER_X, ground: HOME_GROUND });
@@ -197,7 +204,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
       },
     };
     if (!isSameCanvas) {
-      painter.resize(Math.round(width * ratio), Math.round(height * ratio));
+      for (const each of [painter, coming?.painter]) each?.resize(Math.round(width * ratio), Math.round(height * ratio));
       iris = undefined;
     }
     const seen = width / target.zoom / 2;
@@ -311,11 +318,20 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     return shown;
   };
 
+  const takeOver = ({ painter: next, onReady }: NonNullable<typeof coming>) => {
+    coming = undefined;
+    painter = next;
+    room.setBaked(false);
+    // 안 쓰는 canvas가 화면 크기만 한 메모리를 쥐고 있지 않게 줄인다. 새 그림이 서서히 덮는 동안은 앞의 그림을 남겨 둔다.
+    setTimeout(() => painter === next && canvasPainter.resize(1, 1), COVER_MS);
+    onReady();
+  };
+
   const draw = () => {
     if (!input || view.width === 0) return;
     const spec = input.spec && { ...dressed(input.spec), name: "" };
     if (spec?.nibble && IN_BOWL.has(spec.nibble)) actor.pose.bites = 0;
-    painter.draw({
+    const next: IStageFrame = {
       view,
       scene,
       home: input.home,
@@ -333,7 +349,10 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
       isGliding: !!glide,
       isStill,
       iris,
-    });
+    };
+    isUnfinished = !painter.draw(next);
+    // 앞 장면을 걷어 내는 중에 바꾸면 걷던 것이 툭 끊긴다.
+    if (coming && !iris && coming.painter.draw(next)) takeOver(coming);
     if (spec) crown = Math.min(BARE_CROWN, painter.figureOf(spec).crown);
     // 이름표는 몸에서 가장 높은 곳 위에 둔다. 거꾸로 들려도 발에 가리지 않는다.
     const edges = [
@@ -415,7 +434,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
   };
 
   const isQuick = () =>
-    actor.mode !== "free" || (!!actor.act && !isSittingToWait()) || actor.isWalking || actor.isLively || marks.isBusy || room.isBusy || !!iris || !!glide || Math.abs(pan.v) > 0.5 || scene !== "room" || bed.p > 0.01 || Math.abs(darkness.p - darknessGoal()) > 0.01;
+    !!coming || isUnfinished || actor.mode !== "free" || (!!actor.act && !isSittingToWait()) || actor.isWalking || actor.isLively || marks.isBusy || room.isBusy || !!iris || !!glide || Math.abs(pan.v) > 0.5 || scene !== "room" || bed.p > 0.01 || Math.abs(darkness.p - darknessGoal()) > 0.01;
 
   const tick = (now: number) => {
     if (!isRunning) return;
@@ -459,15 +478,20 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     set,
     resize,
     setPaused,
-    /** 그리는 쪽을 바꾼다. 비우면 canvas 2D로 그린다. 하던 동작은 그대로 이어진다 */
-    setPainter(next: IPainter | undefined) {
-      if (painter === (next ?? canvasPainter)) return;
-      painter = next ?? canvasPainter;
+    /** 그리는 쪽을 바꾼다. 지금 그림을 계속 그리면서 새로 쓸 그림이 다 준비되면 갈아 끼우고 onReady를 부른다. 하던 동작은 그대로 이어진다 */
+    replacePainter(next: IPainter, onReady: () => void) {
+      coming = { painter: next, onReady };
+      if (css.width > 0) next.resize(Math.round(css.width * css.ratio), Math.round(css.height * css.ratio));
+      wake();
+    },
+    /** 바로 canvas 2D로 되돌린다 */
+    restorePainter() {
+      coming = undefined;
+      if (painter === canvasPainter) return;
+      painter = canvasPainter;
       iris = undefined;
-      room.setBaked(!next);
-      // 안 쓰는 canvas가 화면 크기만 한 메모리를 쥐고 있지 않게 줄여 둔다.
-      if (next) canvasPainter.resize(1, 1);
-      if (css.width > 0) painter.resize(Math.round(css.width * css.ratio), Math.round(css.height * css.ratio));
+      room.setBaked(true);
+      painter.resize(Math.round(css.width * css.ratio), Math.round(css.height * css.ratio));
       draw();
       wake();
     },

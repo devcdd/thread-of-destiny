@@ -1,9 +1,11 @@
 import { useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { useIsScreenActive } from "@/app/screenStack";
+import { useGpuMode } from "@/shared/lib/gpuMode";
 import { haptic } from "@/shared/lib/haptics";
 import { cx } from "@/shared/ui/ui";
 import { createPetStage, type IStageAnchor, type IStageInput, type TPetStage } from "@/features/pet/petStage";
 import { ART_HEIGHT, fullShot, restShot } from "@/features/pet/stageView";
+import { useGpuPainter } from "@/features/pet/useGpuPainter";
 import { CharacterPlaceholder } from "./Character";
 
 const PLAY_LINE_MS = 1700;
@@ -57,6 +59,7 @@ export const PetStage = ({
   const [playLine, setPlayLine] = useState<{ text: string }>();
   const [zoom, setZoom] = useState(1);
   const isActive = useIsScreenActive();
+  const gpuHostRef = useGpuPainter(stageRef, useGpuMode());
 
   useLayoutEffect(() => {
     handlers.current = { onTap, onRub, isFull };
@@ -164,6 +167,7 @@ export const PetStage = ({
         onPointerUp={event => stageRef.current?.pointerUp(event.pointerId, performance.now())}
         onPointerCancel={event => stageRef.current?.pointerUp(event.pointerId, performance.now(), true)}
       />
+      <div ref={gpuHostRef} aria-hidden className="pointer-events-none absolute inset-0" />
       <div ref={restRef} className="pointer-events-none invisible absolute top-0 left-0 h-(--room)" aria-hidden />
       {/* 방 위쪽 버튼 줄이 끝나는 높이. 말풍선이 이 아래에서 멈춘다. */}
       <div ref={limitRef} className="pointer-events-none invisible absolute top-0 left-0 box-content h-[2.9rem] pt-[max(0.75rem,env(safe-area-inset-top))]" aria-hidden />

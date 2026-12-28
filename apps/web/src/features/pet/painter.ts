@@ -46,7 +46,8 @@ export interface IStageFrame {
 export interface IPainter {
   /** 화소로 잰 canvas 크기 */
   resize: (width: number, height: number) => void;
-  draw: (frame: IStageFrame) => void;
+  /** 아직 준비하지 못해 빠뜨린 그림이 있으면 false를 돌려준다. 다음 프레임에 이어서 준비한다 */
+  draw: (frame: IStageFrame) => boolean;
   /** 지금 화면을 떠 둔다. 다음 장면을 그리면서 iris대로 걷어 낸다 */
   keepScene: () => void;
   /** 그리는 쪽마다 선을 흔드는 폭이 달라서 인형도 따로 읽는다 */

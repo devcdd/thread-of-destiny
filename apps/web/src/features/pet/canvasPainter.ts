@@ -238,6 +238,7 @@ export const createCanvasPainter = (canvas: HTMLCanvasElement): IPainter => {
         ctx.drawImage(kept, -originX, -originY, view.width, view.height);
         ctx.restore();
       } else kept = undefined;
+      return true;
     },
     destroy() {
       kept = undefined;
