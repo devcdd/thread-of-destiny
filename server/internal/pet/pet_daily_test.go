@@ -117,6 +117,7 @@ func TestAskToRaise(t *testing.T) {
 		if rec := call(a.HandleAskPet, me, ""); rec.Code != want {
 			t.Fatalf("부르기 응답 %d %s, 기대 %d", rec.Code, rec.Body, want)
 		}
+		a.Notifying.Wait() // 소식이 부른 차례대로 남아야 한다
 	}
 	pick := func(u core.User) (picked int) {
 		t.Helper()

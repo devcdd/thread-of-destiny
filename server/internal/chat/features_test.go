@@ -160,6 +160,8 @@ func TestAttachments(t *testing.T) {
 	if code != http.StatusCreated || photo.Photo == nil || photo.Photo.Width != 40 {
 		t.Fatalf("사진: %d %+v", code, photo)
 	}
+	// 소식은 요청이 끝난 뒤 따로 남겨서, 기다리지 않으면 녹음의 소식이 먼저 남을 수 있다.
+	a.Notifying.Wait()
 	code, sound := call[message](t, a.HandleSendVoice, me, http.MethodPost, "/?ms=1500&wave=AAGA", idOf(2), voice)
 	if code != http.StatusCreated || sound.Voice == nil || sound.Voice.DurationMs != 1500 || len(sound.Voice.Wave) != 3 {
 		t.Fatalf("녹음: %d %+v", code, sound)

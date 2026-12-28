@@ -189,6 +189,7 @@ func TestAddedOptionsAreNotifiedOnce(t *testing.T) {
 			return false
 		}
 		a.sendAddedOptions(options)
+		a.Notifying.Wait() // 다음에 보낸 소식이 먼저 남지 않게 한다
 		return true
 	}
 

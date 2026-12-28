@@ -11,12 +11,14 @@ import (
 	"thread-of-destiny/server/internal/core"
 )
 
+// answerWith는 답의 소식이 남을 때까지 기다린다. 소식은 요청이 끝난 뒤 따로 남겨서, 기다리지 않으면 다음 요청이 고칠 소식을 못 찾을 수 있다.
 func answerWith(t *testing.T, a *Service, u core.User, q questionDetail, label string) questionDetail {
 	t.Helper()
 	code, d := call(t, a.HandleAnswerQuestion, u, http.MethodPut, q.ID, fmt.Sprintf(`{"optionId":%q}`, optionID(t, q, label)))
 	if code != http.StatusOK {
 		t.Fatalf("%s 고르기: %d", label, code)
 	}
+	a.Notifying.Wait()
 	return d
 }
 
@@ -178,6 +180,7 @@ func TestMatchingAnswersReplaceDecision(t *testing.T) {
 	if code, d := decideOn(t, a, me, q, "늦잠", ""); code != http.StatusOK || !d.CanChange {
 		t.Fatalf("같이 정하기도 답이 갈리면 결론을 고를 수 있어야 한다: %d %+v", code, d.questionSummary)
 	}
+	a.Notifying.Wait() // 결론을 거둘 때 지울 소식이 먼저 남아 있어야 한다
 	if d := answerWith(t, a, me, q, "늦잠"); d.Decision == nil || *d.Result != "늦잠" {
 		t.Fatalf("답이 아직 갈려 있으면 결론이 남아야 한다: %+v", d.questionSummary)
 	}
