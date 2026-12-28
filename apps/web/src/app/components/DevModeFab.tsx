@@ -1,10 +1,11 @@
-import { useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import type { TDevKey } from "@/shared/api/client";
 import type { IWeather, TWeatherKind } from "@/features/map/api";
 import { setDevWeather, useDevWeather } from "@/features/map/devWeather";
 import { DEV_POKE_EVENT } from "@/features/poke/pokeShake";
 import { DEV_SUPER_POKE_EVENT, SUPER_POKE_MAX } from "@/features/poke/superPoke";
 import { useHoldRepeat } from "@/shared/hooks/useHoldRepeat";
+import { isTextField } from "@/shared/lib/keyboard";
 import { cx } from "@/shared/ui/ui";
 
 /** 비로그인은 로그아웃해서 로그인 화면을 본다 */
@@ -173,11 +174,29 @@ const WeatherPicker = () => {
   );
 };
 
-/** 테스트용. 서버가 DEV_LOGIN을 켰을 때만 보인다. 남자, 여자 더미 사용자와 비로그인을 오가고, 상대가 있으면 찌르기를 받아 보거나 날씨를 바꿔 본다 */
+/** T를 누를 때마다 숨기고 보인다. 새로 고치면 다시 보여서 숨긴 것을 잊어도 버튼을 잃지 않는다 */
+const useHiddenByKey = () => {
+  const [isHidden, setIsHidden] = useState(false);
+  useEffect(() => {
+    const handleKeyDown = (event: KeyboardEvent) => {
+      // 한글 자판에서는 key가 ㅅ이라 자리로 본다.
+      if (event.code !== "KeyT" || event.repeat || event.altKey || event.ctrlKey || event.metaKey || event.shiftKey) return;
+      if (isTextField(document.activeElement)) return;
+      setIsHidden(hidden => !hidden);
+    };
+    window.addEventListener("keydown", handleKeyDown);
+    return () => window.removeEventListener("keydown", handleKeyDown);
+  }, []);
+  return isHidden;
+};
+
+/** 테스트용. 서버가 DEV_LOGIN을 켰을 때만 보인다. 남자, 여자 더미 사용자와 비로그인을 오가고, 상대가 있으면 찌르기를 받아 보거나 날씨를 바꿔 본다. T 키로 숨기고 보인다 */
 export const DevModeFab = ({ current, onSelect, raise }: IDevModeFabProps) => {
   const [isOpen, setIsOpen] = useState(false);
   const [isSwitching, setIsSwitching] = useState(false);
+  const isHidden = useHiddenByKey();
   const active = MODES.find(({ id }) => id === current);
+  if (isHidden) return null;
 
   return (
     <div
