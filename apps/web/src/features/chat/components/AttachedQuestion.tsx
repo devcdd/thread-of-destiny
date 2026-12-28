@@ -11,7 +11,7 @@ export const AttachedQuestionLabel = ({ id }: { id: string }) => {
       type="button"
       aria-label={question && `질문 열기: ${question.title}`}
       onClick={() => navigate(`/decide/${id}`)}
-      className={cx("mb-0.5 flex h-5 max-w-[80%] items-center gap-1 px-1 text-[0.75rem] text-muted hover:text-ink active:opacity-60", TAP_AREA_Y)}
+      className={cx("mb-0.5 flex h-5 max-w-[80%] items-center gap-1 px-1 text-[0.75em] text-muted hover:text-ink active:opacity-60", TAP_AREA_Y)}
     >
       <span className="shrink-0 font-bold text-thread">정하자</span>
       <span className="truncate">{question?.title}</span>

@@ -11,6 +11,7 @@ import { autoEffectOf, chatEffectOf, type TChatEffect } from "@/features/chat/ef
 import { EffectStage, type IPlaying } from "@/features/chat/effects/EffectStage";
 import { useDeleteChatMutation, useDropOutgoing, useLoadOlderMutation, useReadChatMutation, useSendChatMutation, useUpdateChatMutation } from "@/features/chat/mutations";
 import { useChat, useOutbox } from "@/features/chat/queries";
+import { useChatSize } from "@/features/chat/chatSize";
 import { hasMessageMenu } from "@/features/chat/messageMenu";
 import { useSendPhotos } from "@/features/chat/useSendPhotos";
 import { PHOTO_ACCEPT } from "@/features/diary/components/Photos";
@@ -32,12 +33,13 @@ import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { ImageViewer } from "@/shared/ui/ImageViewer";
 import { LoadState } from "@/shared/ui/LoadState";
 import { goBackOr, PageHeader, PokeButton } from "@/shared/ui/PageHeader";
-import { Button, ChevronIcon, CloseIcon, cx, smoothScroll, TAP_AREA, TAP_AREA_Y, useIsOverlayOpen, usePinnedScreen } from "@/shared/ui/ui";
+import { Button, ChevronIcon, CloseIcon, cx, GearIcon, smoothScroll, TAP_AREA, TAP_AREA_Y, useIsOverlayOpen, usePinnedScreen } from "@/shared/ui/ui";
 import { AttachedQuestionChip, AttachedQuestionLabel } from "./AttachedQuestion";
 import { GameCard, GiftCard, GoneCard, NoticeCard, QuestionCard } from "./ChatCards";
 import { EffectIcon, MoreIcon, PaperPlaneIcon, PlusIcon, SearchIcon } from "./ChatIcons";
 import { OutgoingPhoto, OutgoingVoice, PhotoBubble, VoiceBubble } from "./ChatMedia";
 import { ChatSearch } from "./ChatSearch";
+import { ChatSettings } from "./ChatSettings";
 import { ChatSheet } from "./ChatSheet";
 import { HoldArea, MessageMenu } from "./MessageMenu";
 import { NoticeBar, NoticeDialog } from "./NoticeDialog";
@@ -64,7 +66,7 @@ const subscribeVisibility = (listener: () => void) => {
 const usePageVisible = () => useSyncExternalStore(subscribeVisibility, () => document.visibilityState === "visible");
 
 /** 채팅 위에 열려 있는 것. 한 번에 하나만 연다 */
-type TOpened = { name: "sheet" } | { name: "notice" } | { name: "search" } | { name: "photo"; photoId: string } | { name: "menu" | "edit" | "delete"; id: string };
+type TOpened = { name: "sheet" } | { name: "settings" } | { name: "notice" } | { name: "search" } | { name: "photo"; photoId: string } | { name: "menu" | "edit" | "delete"; id: string };
 
 /** 소곤소곤 탭의 첫 화면. 하단 앱바 없이 나가기 버튼으로 나간다. 둘이 이야기하고, 정하자와 밸런스게임과 효과는 + 시트에서 꺼낸다 */
 export const ChatPage = ({
@@ -89,8 +91,8 @@ export const ChatPage = ({
   const close = () => setOpened(undefined);
   // 시트에서 고른 것이 다른 창을 열었으면, 시트가 다 내려갔다는 알림이 그 창을 닫지 않게 한다.
   const closeOf = (name: TOpened["name"]) => () => setOpened(current => (current?.name === name ? undefined : current));
-  // + 시트와 메시지 메뉴 뒤로는 채팅이 그대로 보여서 가린 것으로 치지 않는다.
-  const isCovered = useIsOverlayOpen() && opened?.name !== "sheet" && opened?.name !== "menu";
+  // + 시트와 설정, 메시지 메뉴 뒤로는 채팅이 그대로 보여서 가린 것으로 치지 않는다.
+  const isCovered = useIsOverlayOpen() && !["sheet", "settings", "menu"].includes(opened?.name ?? "");
   // 선물 팝업 같은 것이 덮고 있으면 닫을 때까지 읽지 않은 것으로 두고 효과도 기다린다.
   const isVisible = isPageVisible && isActive && !isCovered;
   const chatQuery = useChat();
@@ -98,6 +100,7 @@ export const ChatPage = ({
   const outgoing = useOutbox();
   const sendMutation = useSendChatMutation();
   const dropOutgoing = useDropOutgoing();
+  const [size, setSize] = useChatSize();
   const olderMutation = useLoadOlderMutation();
   const { mutate: markRead } = useReadChatMutation();
   const games = useBalanceGames().data ?? [];
@@ -307,7 +310,7 @@ export const ChatPage = ({
     }
     if (message.kind === "notice") return <NoticeCard body={message.body} onOpen={() => setOpened({ name: "notice" })} />;
     const { photo, voice } = message;
-    if (photo) return <PhotoBubble photo={photo} onOpen={() => setOpened({ name: "photo", photoId: photo.id })} />;
+    if (photo) return <PhotoBubble photo={photo} scale={size.scale} onOpen={() => setOpened({ name: "photo", photoId: photo.id })} />;
     if (voice) return <VoiceBubble {...voice} color={personOf(message.authorId).color} />;
     return <Bubble body={message.body} color={personOf(message.authorId).color} />;
   };
@@ -342,6 +345,15 @@ export const ChatPage = ({
           <DoorIcon className="size-7" />
         </DoodleButton>
         <h1 className="min-w-0 truncate text-[1.3rem] font-bold">소곤소곤</h1>
+        <button
+          type="button"
+          aria-label="채팅 설정"
+          aria-haspopup="dialog"
+          onClick={() => setOpened({ name: "settings" })}
+          className={cx("shrink-0 rounded-full p-2 text-muted hover:bg-card hover:text-ink active:opacity-60", TAP_AREA_Y)}
+        >
+          <GearIcon />
+        </button>
       </PageHeader>
       {notice?.body && (
         <div className="mx-auto w-full max-w-3xl shrink-0 px-3 pb-2 sm:px-6">
@@ -379,7 +391,7 @@ export const ChatPage = ({
               </div>
             )}
             {chat && entries.length === 0 && <p className="py-16 text-center break-keep text-muted">{partner.nickname}에게 먼저 말을 걸어 봐요.</p>}
-            <ul className="mt-2 flex flex-col gap-1.5">
+            <ul className={cx("mt-2 flex flex-col", size.id === "small" ? "gap-1" : "gap-1.5")} style={{ fontSize: `${size.scale}rem` }}>
               {entries.map(({ id, authorId, message, outgoing, questionId: attachedId }, index) => {
                 const isMine = authorId === user.id;
                 const { day, showTime } = layout[index]!;
@@ -403,7 +415,7 @@ export const ChatPage = ({
                 return (
                   <Fragment key={id}>
                     {day && (
-                      <li className="my-2 flex items-center gap-2 text-[0.8rem] text-muted">
+                      <li className="my-2 flex items-center gap-2 text-[0.8em] text-muted">
                         <span aria-hidden className="h-px flex-1 bg-line" />
                         {formatDayLabel(day)}
                         <span aria-hidden className="h-px flex-1 bg-line" />
@@ -414,7 +426,7 @@ export const ChatPage = ({
                       <div className={cx("flex w-full items-end gap-1", isMine && "justify-end")}>
                         {isMine && menuButton}
                         {isUnread && (
-                          <span className="shrink-0 px-0.5 font-sans text-[0.75rem] font-bold text-thread">
+                          <span className="shrink-0 px-0.5 font-sans text-[0.75em] font-bold text-thread">
                             <span aria-hidden>1</span>
                             <span className="sr-only">아직 읽지 않았어요</span>
                           </span>
@@ -426,13 +438,13 @@ export const ChatPage = ({
                         <button
                           type="button"
                           onClick={() => play(shownEffect)}
-                          className={cx("mt-1 flex h-7 items-center gap-1 rounded-full border border-line bg-card pr-2.5 pl-1.5 text-[0.75rem] text-muted active:opacity-60", TAP_AREA_Y)}
+                          className={cx("mt-1 flex h-7 items-center gap-1 rounded-full border border-line bg-card pr-2.5 pl-1.5 text-[0.75em] text-muted active:opacity-60", TAP_AREA_Y)}
                         >
                           <EffectIcon effect={shownEffect} className="size-4" />
                           다시 보기
                         </button>
                       )}
-                      {meta && <span className="mt-0.5 px-1 text-[0.75rem] text-muted">{meta}</span>}
+                      {meta && <span className="mt-0.5 px-1 text-[0.75em] text-muted">{meta}</span>}
                       {outgoing?.status === "failed" && (
                         <span role="alert" className="mt-1 flex items-center gap-1 text-[0.8rem] text-thread">
                           보내지 못했어요
@@ -576,6 +588,7 @@ export const ChatPage = ({
           onClose={closeOf("sheet")}
         />
       )}
+      {opened?.name === "settings" && <ChatSettings size={size.id} onSizeChange={setSize} onClose={closeOf("settings")} />}
       {opened?.name === "menu" && target && (
         <MessageMenu
           message={target}
@@ -613,7 +626,7 @@ export const ChatPage = ({
 
 const Bubble = ({ body, color, isDim = false }: { body: string; color: string; isDim?: boolean }) => (
   <p
-    className={cx("max-w-[80%] min-w-0 rounded-2xl px-3.5 py-2 leading-snug break-keep wrap-break-word whitespace-pre-wrap transition-opacity select-text", isDim && "opacity-60")}
+    className={cx("max-w-[80%] min-w-0 rounded-2xl px-[0.875em] py-[0.5em] leading-snug break-keep wrap-break-word whitespace-pre-wrap transition-opacity select-text", isDim && "opacity-60")}
     style={fillOf(color)}
   >
     <MessageText body={body} />
