@@ -306,8 +306,8 @@ const AppBody = () => {
   // 연인 키우기와 지도 화면은 화면 전체를 쓰려고 하단 탭을 숨긴다.
   const isFullScreen = isFullScreenRoute(route);
   // 업무모드로 채팅하는 동안에는 찌르기, 소식, 선물, 출석을 화면에 알리지 않는다. 푸시는 ChangeWatcher가 연 스트림을 보고 서버가 막는다.
-  const isWorkModeOn = useWorkMode().isOn;
-  const isWorking = isWorkModeOn && route.name === "chat";
+  const workMode = useWorkMode();
+  const isWorking = workMode.isOn && route.name === "chat";
   const topOverlay = useTopOverlay();
   // 아래에서 올라오는 시트는 탭 자리까지 쓴다.
   const hidesTabBar = isOnboarding || hidesTabBarOn(route) || topOverlay === "sheet";
@@ -636,7 +636,7 @@ const AppBody = () => {
           {me.partner && me.couple && !me.user.leavingOn && !isWorking && (
             <InboxWatcher partnerName={me.partner.nickname} isQuiet={me.quietMode ?? false} muted={me.pushMuted ?? NO_MUTED} nightQuiet={me.nightQuiet ?? false} />
           )}
-          {me.partner && me.couple && !me.user.leavingOn && <ChangeWatcher isWorking={isWorking} />}
+          {me.partner && me.couple && !me.user.leavingOn && <ChangeWatcher isWorking={isWorking} isHeld={isWorking && !workMode.isSyncOn} />}
           {me.partner && me.couple && !me.user.leavingOn && !isWorking && (
             <GiftWatcher partnerName={me.partner.nickname} partnerColor={colorsOf(me.user, me.partner, devKey).partner} />
           )}

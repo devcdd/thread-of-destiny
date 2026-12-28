@@ -19,7 +19,7 @@ const (
 	readGrace = 2 * time.Second
 )
 
-// 업무모드 화면은 메시지를 받자마자 읽는다. 이만큼 더 기다려도 읽지 않으면 휴대폰의 망이 끊기는 바람에 연결만 남은 것으로 본다. 테스트에서 줄인다.
+// 업무모드 화면은 메시지를 받자마자 읽는다. 동기화를 꺼서 읽지 않는 화면은 살아 있다고 따로 알린다(core의 SeeWork). 이만큼 더 기다려도 둘 다 없으면 휴대폰의 망이 끊기는 바람에 연결만 남은 것으로 본다. 테스트에서 줄인다.
 var workReadGrace = 20 * time.Second
 
 func noteKey(u core.User) string { return "talk-" + *u.CoupleID }
@@ -84,6 +84,7 @@ func (a *Service) notify(u core.User, seq int64, note core.PushNote) {
 		a.NotifyPartner(u, note)
 		return
 	}
+	sentAt := time.Now()
 	a.Notifying.Go(func() {
 		time.Sleep(readGrace)
 		if !a.isUnread(u, seq) {
@@ -97,7 +98,7 @@ func (a *Service) notify(u core.User, seq int64, note core.PushNote) {
 			if !a.isUnread(u, seq) {
 				return
 			}
-			a.Changes.EndPartnerWork(*u.CoupleID, u.ID)
+			a.Changes.EndPartnerWork(*u.CoupleID, u.ID, sentAt)
 		}
 		a.NotifyPartner(u, note)
 	})

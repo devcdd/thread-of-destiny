@@ -26,7 +26,8 @@ export const chatQuery = queryOptions({
   gcTime: Infinity,
 });
 
-export const useChat = () => useQuery(chatQuery);
+/** isSyncOn이 false면 처음 한 번만 받고, 그 뒤로는 refetch를 부를 때만 받는다 */
+export const useChat = (isSyncOn = true) => useQuery({ ...chatQuery, enabled: query => isSyncOn || query.state.data === undefined });
 
 /** 보내는 중이거나 보내지 못한 메시지. 서버에서 받지 않고 mutations.ts가 넣고 뺀다 */
 export const useOutbox = () => useQuery<IOutgoing[]>({ queryKey: queryKeys.chatOutbox, queryFn: () => [], enabled: false, gcTime: Infinity }).data;

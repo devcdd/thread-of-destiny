@@ -1,5 +1,5 @@
 import { CHAT_SIZES, type TChatSize } from "@/features/chat/chatSize";
-import { setWorkModeOn, sortWorkEvents, useWorkMode } from "@/features/chat/workMode";
+import { CAPTION_SIZES, sortWorkEvents, updateWorkMode, useWorkMode } from "@/features/chat/workMode";
 import { haptic } from "@/shared/lib/haptics";
 import { BottomSheet } from "@/shared/ui/BottomSheet";
 import { Toggle } from "@/shared/ui/Toggle";
@@ -17,7 +17,7 @@ export const ChatSettings = ({
   onEditEvents: () => void;
   onClose: () => void;
 }) => {
-  const { isOn, events } = useWorkMode();
+  const { isOn, events, isSyncOn, captionSize, isCaptionPicked } = useWorkMode();
   const [first] = sortWorkEvents(events);
   return (
     <BottomSheet label="채팅 설정" onClose={onClose}>
@@ -41,28 +41,60 @@ export const ChatSettings = ({
               checked={isOn}
               onChange={() => {
                 haptic("selection");
-                setWorkModeOn(!isOn);
+                updateWorkMode({ isOn: !isOn });
               }}
             />
             {isOn && (
-              <button
-                type="button"
-                aria-haspopup="dialog"
-                onClick={() => {
-                  close();
-                  onEditEvents();
-                }}
-                className="flex min-h-11 w-full items-center gap-2 text-left active:opacity-60"
-              >
-                <span className="shrink-0">일정 수정하기</span>
-                <span className="min-w-0 flex-1 truncate text-right text-[0.9rem] text-muted">
-                  {first?.title}
-                  {events.length > 1 && ` 외 ${events.length - 1}개`}
-                </span>
-                <span className="-mr-1 shrink-0 text-muted">
-                  <ChevronIcon direction="right" />
-                </span>
-              </button>
+              <>
+                <Toggle
+                  label="동기화"
+                  hint={isSyncOn ? "새 메시지가 오면 바로 보여 줘요." : "위쪽의 연월을 누를 때만 새 메시지를 받아 와요. 그때까지 상대에게는 읽지 않은 것으로 보여요."}
+                  checked={isSyncOn}
+                  onChange={() => {
+                    haptic("selection");
+                    updateWorkMode({ isSyncOn: !isSyncOn });
+                  }}
+                />
+                <Toggle
+                  label="고른 일정만 캡션 보기"
+                  hint="일정 이름만 보이고, 일정을 누르면 거기에 붙은 메시지만 나와요."
+                  checked={isCaptionPicked}
+                  onChange={() => {
+                    haptic("selection");
+                    updateWorkMode({ isCaptionPicked: !isCaptionPicked });
+                  }}
+                />
+                <div className="flex min-h-11 items-center justify-between gap-3 py-1">
+                  <span className="shrink-0">캡션 크기</span>
+                  <Segmented
+                    label="캡션 크기"
+                    options={CAPTION_SIZES}
+                    value={captionSize}
+                    onChange={next => {
+                      haptic("selection");
+                      updateWorkMode({ captionSize: next });
+                    }}
+                  />
+                </div>
+                <button
+                  type="button"
+                  aria-haspopup="dialog"
+                  onClick={() => {
+                    close();
+                    onEditEvents();
+                  }}
+                  className="flex min-h-11 w-full items-center gap-2 text-left active:opacity-60"
+                >
+                  <span className="shrink-0">일정 수정하기</span>
+                  <span className="min-w-0 flex-1 truncate text-right text-[0.9rem] text-muted">
+                    {first?.title}
+                    {events.length > 1 && ` 외 ${events.length - 1}개`}
+                  </span>
+                  <span className="-mr-1 shrink-0 text-muted">
+                    <ChevronIcon direction="right" />
+                  </span>
+                </button>
+              </>
             )}
           </div>
           <p className="mt-2 px-1 text-[0.8rem] text-muted">메시지 크기와 업무모드는 이 기기의 소곤소곤에서만 바뀌어요.</p>

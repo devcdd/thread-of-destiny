@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { getChanges, openChangesStream, type IChanges } from "./changesApi";
+import { getChanges, openChangesStream, seeWork, type IChanges } from "./changesApi";
 import { type ILiveLocation, type IMapState } from "@/features/map/api";
 import { ApiError } from "@/shared/api/client";
 import { queryKeys } from "@/shared/api/queryClient";
@@ -150,9 +150,9 @@ export const watchChangeStream = ({ onChanges, onLive, onPartnerLive }: IChangeS
 /**
  * 상대나 내 다른 기기가 바꾼 것을 화면을 보는 동안 따라간다. 서버가 스트림으로 번호를 밀어 주면 바뀐 영역의 쿼리만 다시 받는다.
  * 스트림이 붙지 않는 동안에는 같은 번호를 가벼운 요청으로 자주 묻는다. 내가 이 화면에서 쓴 것은 서버가 빼고 알려 줘서 두 번 받지 않는다.
- * 업무모드로 채팅하는 동안에는 isWorking으로 알린다. 바뀌면 스트림을 새로 연다
+ * 업무모드로 채팅하는 동안에는 isWorking으로 알린다. 바뀌면 스트림을 새로 연다. isHeld는 그 채팅이 동기화를 꺼서 새 메시지를 받지 않는지다
  */
-export const ChangeWatcher = ({ isWorking }: { isWorking: boolean }) => {
+export const ChangeWatcher = ({ isWorking, isHeld }: { isWorking: boolean; isHeld: boolean }) => {
   const client = useQueryClient();
   const seenRef = useRef<IChanges>(undefined);
   const [isLive, setIsLive] = useState(false);
@@ -161,6 +161,7 @@ export const ChangeWatcher = ({ isWorking }: { isWorking: boolean }) => {
     (next: IChanges) => {
       const changed = changedAreas(seenRef.current, next);
       seenRef.current = next;
+      if (isHeld && (changed === "all" || changed.includes("chat"))) seeWork().catch(() => undefined);
       if (changed === "all") {
         void client.invalidateQueries({ predicate: query => !startsWith(query.queryKey, queryKeys.changes) });
         return;
@@ -169,7 +170,7 @@ export const ChangeWatcher = ({ isWorking }: { isWorking: boolean }) => {
       const keys = keysOfAreas(changed);
       if (keys.length > 0) void client.invalidateQueries({ predicate: query => keys.some(key => startsWith(query.queryKey, key)) });
     },
-    [client],
+    [client, isHeld],
   );
 
   const { data, error } = useQuery({ queryKey: queryKeys.changes, queryFn: getChanges, enabled: !isLive, refetchInterval: CHANGES_MS, staleTime: 0 });

@@ -246,6 +246,33 @@ func TestWorkModeEndsWhenNobodyReads(t *testing.T) {
 	}
 }
 
+// 동기화를 끈 화면은 읽지 않아도 살아 있다고 알리는 동안 업무모드로 남고, 소식은 종 목록에만 쌓인다.
+func TestWorkModeStaysWhileHeldScreenIsAlive(t *testing.T) {
+	grace := workReadGrace
+	workReadGrace = 50 * time.Millisecond
+	t.Cleanup(func() { workReadGrace = grace })
+	a := newDBApp(t)
+	me, partner := testutil.NewTestCouple(t, a.App)
+	a.Changes.Subscribe(*partner.CoupleID, "phone", partner.ID, true)
+	if code, _ := call[message](t, a.HandleSendMessage, me, http.MethodPost, "/", "", fmt.Sprintf(`{"id":%q,"body":"회의 끝났어?"}`, idOf(1))); code != http.StatusCreated {
+		t.Fatalf("보내기: %d", code)
+	}
+	req := httptest.NewRequest(http.MethodGet, "/api/changes?work=1", nil)
+	req.Header.Set("X-Client-Id", "phone")
+	if err := a.HandleChanges(httptest.NewRecorder(), req.WithContext(context.WithValue(req.Context(), core.CtxKey{}, partner))); err != nil {
+		t.Fatal(err)
+	}
+	a.Notifying.Wait()
+	if got := notes(t, a, partner); len(got) != 1 || !a.Changes.IsPartnerWorking(*me.CoupleID, me.ID) {
+		t.Fatalf("살아 있는 화면은 업무모드로 두고 종 목록에만 남긴다: %v", got)
+	}
+	send(t, a, me, 2, "어디야?")
+	a.Notifying.Wait()
+	if a.Changes.IsPartnerWorking(*me.CoupleID, me.ID) {
+		t.Fatal("다음 메시지에 답이 없으면 업무모드를 푼다")
+	}
+}
+
 // 둘 다 채팅을 열어 두면 바로 읽어서 알림을 만들지 않는다.
 func TestNoNoteWhenPartnerReadsRightAway(t *testing.T) {
 	a := newDBApp(t)

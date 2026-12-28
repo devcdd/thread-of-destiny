@@ -8,6 +8,9 @@ export interface IChanges {
 
 export const getChanges = () => request<IChanges>("/api/changes");
 
+/** 업무모드에서 동기화를 끈 화면이 살아 있다고 알린다. 알리지 않으면 읽지 않은 메시지를 서버가 푸시로 보낸다 */
+export const seeWork = () => request<IChanges>("/api/changes?work=1");
+
 /**
  * 변경 번호를 SSE로 받는 연결을 연다. EventSource는 Authorization 헤더를 못 붙여서 fetch로 열고 본문을 직접 읽는다(changes.ts).
  * isWorking이면 이 연결이 붙어 있는 동안 서버가 내 기기로 푸시를 보내지 않는다

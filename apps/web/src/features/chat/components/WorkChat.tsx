@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useIsScreenActive } from "@/app/screenStack";
 import { useSchedules } from "@/features/calendar/queries";
@@ -7,9 +8,10 @@ import { newMessageId, type IOutgoing } from "@/features/chat/chatState";
 import { useDropOutgoing, useSendChatMutation } from "@/features/chat/mutations";
 import { useChat, useOutbox } from "@/features/chat/queries";
 import { useMarkChatRead } from "@/features/chat/useMarkChatRead";
-import { workMemosOf, workRowsOf, workWeeksOf, type IWorkEvent, type IWorkMemo, type IWorkRow } from "@/features/chat/workMode";
+import { CAPTION_SIZES, workMemosOf, workRowsOf, workWeeksOf, type IWorkMemo, type IWorkMode, type IWorkRow } from "@/features/chat/workMode";
 import { MessageText } from "@/features/questions/components/MessageText";
 import { isSubmitEnter } from "@/features/questions/submitEnter";
+import { queryKeys } from "@/shared/api/queryClient";
 import type { IMe } from "@/shared/api/types";
 import { usePageVisible } from "@/shared/hooks/usePageVisible";
 import { formatMonthLabel, formatWrittenAt, monthOf, monthRange, WEEKDAY_LABELS, weekdayOf } from "@/shared/lib/dates";
@@ -19,6 +21,7 @@ import { useKeyboardOpen } from "@/shared/lib/keyboard";
 import { AutoGrowTextarea } from "@/shared/ui/AutoGrowTextarea";
 import { LoadState } from "@/shared/ui/LoadState";
 import { goBackOr } from "@/shared/ui/PageHeader";
+import { useToast } from "@/shared/ui/Toast";
 import { Button, ChevronIcon, cx, smoothScroll, useIsOverlayOpen, usePinnedScreen } from "@/shared/ui/ui";
 
 const goBack = goBackOr("/");
@@ -30,13 +33,13 @@ const dayNumberOf = (day: string) => Number(day.slice(8));
 /** 업무모드의 채팅. 업무용 월 달력처럼 보이고, 오늘 일정 아래에 최근 메시지가 메모처럼 붙는다. 글을 주고받는 것만 된다 */
 export const WorkChat = ({
   me,
-  events,
+  work: { events, isSyncOn, captionSize, isCaptionPicked },
   scale,
   isSettingsOpen,
   onOpenSettings,
 }: {
   me: IMe;
-  events: IWorkEvent[];
+  work: IWorkMode;
   /** 채팅 설정의 메시지 크기 */
   scale: number;
   /** 설정 시트나 일정 창이 열려 있는지 */
@@ -49,14 +52,17 @@ export const WorkChat = ({
   const isPageVisible = usePageVisible();
   // 설정 시트와 일정 창은 가린 것으로 치지 않는다. 읽지 않은 채로 두면 서버가 보는 사람이 없다고 보고 푸시를 보낸다(chat_push.go의 workReadGrace).
   const isCovered = useIsOverlayOpen() && !isSettingsOpen;
-  const chatQuery = useChat();
+  const chatQuery = useChat(isSyncOn);
   const chat = chatQuery.data;
   const outgoing = useOutbox();
   const sendMutation = useSendChatMutation();
   const dropOutgoing = useDropOutgoing();
   useMarkChatRead(chat, user.id, isPageVisible && isActive && !isCovered);
   const [text, setText] = useDraft("chat");
-  const [openId, setOpenId] = useState<string>();
+  const toast = useToast();
+  const client = useQueryClient();
+  const [isPulling, setIsPulling] = useState(false);
+  const [openKey, setOpenKey] = useState<string>();
   const [hasNewBelow, setHasNewBelow] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
   const latestRef = useRef<HTMLElement>(null);
@@ -77,6 +83,21 @@ export const WorkChat = ({
     listRef.current?.scrollTo({ top: listRef.current.scrollHeight, behavior });
   };
 
+  // 동기화를 끈 동안 메시지를 보내면 캐시가 새것으로 표시돼서, 다시 켜거나 나갈 때 밀린 메시지를 받게 한다.
+  useEffect(() => {
+    if (isSyncOn) return;
+    return () => void client.invalidateQueries({ queryKey: queryKeys.chat });
+  }, [isSyncOn, client]);
+
+  const pull = async () => {
+    haptic("light");
+    setIsPulling(true);
+    scrollToEnd("auto");
+    const { isError } = await chatQuery.refetch();
+    setIsPulling(false);
+    if (isError) toast("새 메모를 받지 못했어요", "error");
+  };
+
   const lastIdRef = useRef<string>(undefined);
   useLayoutEffect(() => {
     if (!last || last.id === lastIdRef.current) return;
@@ -90,7 +111,7 @@ export const WorkChat = ({
   useLayoutEffect(() => {
     const list = listRef.current;
     if (list && isAtEndRef.current) list.scrollTop = list.scrollHeight;
-  }, [scale, events]);
+  }, [scale, events, captionSize, isCaptionPicked]);
 
   // 키보드가 올라와 달력이 접히고 입력칸이 늘어도 마지막 메시지가 가려지지 않게 한다.
   useEffect(() => {
@@ -112,10 +133,10 @@ export const WorkChat = ({
   // 긴 메시지를 펼치면 끝이 아니라 첫 줄부터 보이게 한다.
   const openRowRef = useRef<HTMLLIElement>(null);
   useLayoutEffect(() => {
-    if (!openId) return;
+    if (!openKey) return;
     openRowRef.current?.scrollIntoView({ block: "nearest" });
     readEnd();
-  }, [openId]);
+  }, [openKey]);
 
   const send = () => {
     if (!text.trim()) return;
@@ -125,30 +146,50 @@ export const WorkChat = ({
   };
   const resend = ({ createdAt: _createdAt, status: _status, ...input }: IOutgoing) => sendMutation.mutate(input);
 
-  const renderRow = (row: IWorkRow) => {
-    const id = row.memo?.id;
-    const isOpen = id !== undefined && id === openId;
+  // block은 끝에서 몇 번째 벌인지다. 캡션을 골라 볼 때는 메시지가 아니라 일정 자리를 골라서, 새 메시지가 와도 고른 자리가 그대로다.
+  const renderRow = (row: IWorkRow, block: number) => {
+    const key = isCaptionPicked ? `${block}:${row.event.id}` : row.memo?.id;
+    const isOpen = key !== undefined && key === openKey && row.memo !== undefined;
     return (
       <WorkRow
-        key={id ?? row.event.id}
+        key={key ?? row.event.id}
         ref={isOpen ? openRowRef : undefined}
         row={row}
         isOpen={isOpen}
-        onToggle={() => setOpenId(isOpen ? undefined : id)}
+        isCaptionPicked={isCaptionPicked}
+        captionScale={captionScale}
+        onToggle={() => setOpenKey(isOpen ? undefined : key)}
         onResend={resend}
         onDrop={dropOutgoing}
       />
     );
   };
 
+  const captionScale = CAPTION_SIZES.find(({ id }) => id === captionSize)!.scale;
   const fontSize = `${scale}em`;
+  const monthLabel = formatMonthLabel(monthOf(today));
   return (
     <main className={cx(PINNED_MAIN, "text-[length:calc(15px*var(--text-scale,1))]")}>
       <header className="mx-auto flex h-14 w-full max-w-3xl shrink-0 items-center px-1.5 sm:px-3">
         <button type="button" aria-label="나가기" onClick={goBack} className="flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-card active:opacity-60">
           <ChevronIcon direction="left" />
         </button>
-        <h1 className="min-w-0 flex-1 truncate text-[1.2em] font-bold">{formatMonthLabel(monthOf(today))}</h1>
+        <h1 className="min-w-0 flex-1 truncate text-[1.2em] font-bold">
+          {isSyncOn ? (
+            monthLabel
+          ) : (
+            <button
+              type="button"
+              aria-label={`${monthLabel}, 새 메시지 받아 오기`}
+              aria-busy={isPulling}
+              disabled={isPulling}
+              onClick={() => void pull()}
+              className={cx("-my-2 min-h-11 pr-4 text-left transition-opacity active:opacity-60", isPulling && "animate-pulse")}
+            >
+              {monthLabel}
+            </button>
+          )}
+        </h1>
         <button
           type="button"
           aria-label="채팅 설정"
@@ -166,7 +207,7 @@ export const WorkChat = ({
         <div ref={listRef} onScroll={readEnd} className="h-full overflow-x-hidden overflow-y-auto overscroll-contain [overflow-anchor:none]">
           {older.map((rows, index) => (
             <ol key={index - older.length} aria-label="지난 메모" className={cx(COLUMN, "pt-4")} style={{ fontSize }}>
-              {rows.map(renderRow)}
+              {rows.map(row => renderRow(row, older.length - index))}
             </ol>
           ))}
           {/* 오늘 일정 한 벌이 칸을 다 채워서, 되풀이한 지난 일정은 위로 올려야만 보인다. */}
@@ -174,7 +215,7 @@ export const WorkChat = ({
             <h2 className="mb-0.5 text-[0.95em] font-bold">
               {dayNumberOf(today)}일 {WEEKDAY_LABELS[weekdayOf(today)]}요일
             </h2>
-            {chat ? <ol style={{ fontSize }}>{latest.map(renderRow)}</ol> : <LoadState query={chatQuery} />}
+            {chat ? <ol style={{ fontSize }}>{latest.map(row => renderRow(row, 0))}</ol> : <LoadState query={chatQuery} />}
           </section>
         </div>
         {hasNewBelow && (
@@ -281,6 +322,8 @@ const dotOf = (memo: IWorkMemo | undefined) => {
 const WorkRow = ({
   row: { event, memo },
   isOpen,
+  isCaptionPicked,
+  captionScale,
   onToggle,
   onResend,
   onDrop,
@@ -288,11 +331,15 @@ const WorkRow = ({
 }: {
   row: IWorkRow;
   isOpen: boolean;
+  isCaptionPicked: boolean;
+  /** 일정 이름에 견준 캡션의 글자 크기(em) */
+  captionScale: number;
   onToggle: () => void;
   onResend: (outgoing: IOutgoing) => void;
   onDrop: (id: string) => void;
   ref?: React.Ref<HTMLLIElement>;
 }) => {
+  const captionStyle = { fontSize: `${captionScale}em` };
   const failed = memo?.outgoing?.status === "failed" ? memo.outgoing : undefined;
   return (
     <li ref={ref} className="border-b border-line">
@@ -310,14 +357,18 @@ const WorkRow = ({
         />
         <span className="truncate leading-normal font-bold">{event.title}</span>
         <span className="text-[0.87em] text-muted tabular-nums">{event.time || "종일"}</span>
-        {memo && !isOpen && <span className={cx("col-start-2 col-end-4 truncate text-[0.95em] leading-normal text-ink/85", memo.outgoing && "opacity-60")}>{memo.text}</span>}
+        {memo && !isOpen && !isCaptionPicked && (
+          <span style={captionStyle} className={cx("col-start-2 col-end-4 truncate leading-normal text-ink/85", memo.outgoing && "opacity-60")}>
+            {memo.text}
+          </span>
+        )}
       </button>
       {memo && isOpen && (
         <div className="-mt-[0.55em] pb-[0.55em] pl-[1.35em]">
-          <p className="text-[0.95em] leading-normal break-keep wrap-break-word whitespace-pre-wrap text-ink/85 select-text">
+          <p style={captionStyle} className="leading-normal break-keep wrap-break-word whitespace-pre-wrap text-ink/85 select-text">
             <MessageText body={memo.text} />
           </p>
-          <p className="mt-0.5 text-[0.8em] text-muted">{formatWrittenAt(memo.createdAt)}</p>
+          {!isCaptionPicked && <p className="mt-0.5 text-[0.8em] text-muted">{formatWrittenAt(memo.createdAt)}</p>}
         </div>
       )}
       {failed && (

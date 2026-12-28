@@ -35,8 +35,20 @@ describe("workModeOf", () => {
   });
 
   it("꼴이 다른 일정은 버리고, 남은 것이 없으면 처음 일정으로 돌아간다", () => {
-    expect(workModeOf({ isOn: true, events: [event("09:00", "회의"), { id: 1 }, null] })).toEqual({ isOn: true, events: [event("09:00", "회의")] });
+    expect(workModeOf({ isOn: true, events: [event("09:00", "회의"), { id: 1 }, null] })).toMatchObject({ isOn: true, events: [event("09:00", "회의")] });
     expect(workModeOf({ isOn: "true", events: [] })).toEqual(workModeOf(undefined));
+  });
+});
+
+describe("workModeOf의 캡션과 동기화", () => {
+  it("예전에 저장한 값에는 없어서 동기화는 켜고 캡션은 모두 중간 크기로 보여 준다", () => {
+    expect(workModeOf({ isOn: true })).toMatchObject({ isSyncOn: true, captionSize: "medium", isCaptionPicked: false });
+    expect(workModeOf({ captionSize: "huge" }).captionSize).toBe("medium");
+  });
+
+  it("저장한 값을 되살린다", () => {
+    const saved = { isSyncOn: false, captionSize: "large", isCaptionPicked: true };
+    expect(workModeOf(saved)).toMatchObject(saved);
   });
 });
 

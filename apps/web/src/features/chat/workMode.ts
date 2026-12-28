@@ -12,9 +12,23 @@ export interface IWorkEvent {
   title: string;
 }
 
-interface IWorkMode {
+export type TCaptionSize = "small" | "medium" | "large";
+
+/** scale은 일정 이름의 글자 크기에 견준 캡션의 크기(em)다 */
+export const CAPTION_SIZES: { id: TCaptionSize; label: string; scale: number }[] = [
+  { id: "small", label: "작게", scale: 0.78 },
+  { id: "medium", label: "중간", scale: 0.95 },
+  { id: "large", label: "크게", scale: 1.2 },
+];
+
+export interface IWorkMode {
   isOn: boolean;
   events: IWorkEvent[];
+  /** 끄면 연월을 누를 때만 새 메시지를 받는다 */
+  isSyncOn: boolean;
+  captionSize: TCaptionSize;
+  /** 켜면 일정 이름만 보이고, 고른 일정에만 캡션이 나온다 */
+  isCaptionPicked: boolean;
 }
 
 export const WORK_EVENTS_MAX = 10;
@@ -48,22 +62,26 @@ const isWorkEvent = (value: unknown): value is IWorkEvent => {
 
 /** 저장된 값의 꼴이 다르거나 일정이 하나도 없으면 처음 일정으로 돌아간다 */
 export const workModeOf = (stored: unknown): IWorkMode => {
-  const { isOn, events } = (stored ?? {}) as { isOn?: unknown; events?: unknown };
+  const { isOn, events, isSyncOn, captionSize, isCaptionPicked } = (stored ?? {}) as Partial<Record<keyof IWorkMode, unknown>>;
   const known = Array.isArray(events) ? events.filter(isWorkEvent) : [];
-  return { isOn: isOn === true, events: known.length > 0 ? known : DEFAULT_EVENTS };
+  return {
+    isOn: isOn === true,
+    events: known.length > 0 ? known : DEFAULT_EVENTS,
+    // 동기화 설정이 생기기 전에 저장한 값에는 없어서, 끈 적이 없으면 켜진 것으로 본다.
+    isSyncOn: isSyncOn !== false,
+    captionSize: CAPTION_SIZES.find(({ id }) => id === captionSize)?.id ?? "medium",
+    isCaptionPicked: isCaptionPicked === true,
+  };
 };
 
 let current = workModeOf(storage.getJson(WORK_MODE_KEY));
 const listeners = new Set<() => void>();
 
-const update = (next: Partial<IWorkMode>) => {
+export const updateWorkMode = (next: Partial<IWorkMode>) => {
   current = { ...current, ...next };
   storage.setJson(WORK_MODE_KEY, current);
   listeners.forEach(listener => listener());
 };
-
-export const setWorkModeOn = (isOn: boolean) => update({ isOn });
-export const setWorkEvents = (events: IWorkEvent[]) => update({ events });
 
 const subscribe = (listener: () => void) => {
   listeners.add(listener);

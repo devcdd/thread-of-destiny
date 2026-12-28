@@ -74,6 +74,8 @@ type changeSub struct {
 	userID   string
 	// 업무모드로 채팅을 열어 둔 화면
 	working bool
+	// 보는 사람이 있다고 화면이 마지막으로 알린 때. 처음에는 스트림을 연 때다.
+	seenAt time.Time
 	// 번호가 바뀌었다는 신호. 밀린 신호는 하나로 합친다.
 	wake chan struct{}
 	// 상대가 보낸 실시간 위치(JSON, 멈췄으면 null). 밀리면 마지막 것만 둔다.
@@ -159,7 +161,7 @@ func (c *changeLog) Subscribe(coupleID, clientID, userID string, working bool) *
 	if len(couple.subs) >= changeClientMax {
 		return nil
 	}
-	sub := &changeSub{clientID: clientID, userID: userID, working: working, wake: make(chan struct{}, 1), Live: make(chan []byte, 1)}
+	sub := &changeSub{clientID: clientID, userID: userID, working: working, seenAt: time.Now(), wake: make(chan struct{}, 1), Live: make(chan []byte, 1)}
 	couple.subs[sub] = struct{}{}
 	return sub
 }
@@ -215,13 +217,26 @@ func (c *changeLog) IsPartnerWorking(coupleID, userID string) bool {
 	return false
 }
 
-// EndPartnerWork는 userID의 상대가 업무모드로 연 화면을 보통 화면으로 돌린다. 보는 사람 없이 연결만 남은 화면이 푸시를 계속 막지 않게 한다.
-func (c *changeLog) EndPartnerWork(coupleID, userID string) {
+// SeeWork는 clientID 화면이 업무모드로 살아 있다고 적는다. 동기화를 끈 화면은 메시지를 받아도 읽지 않아서, 읽음 대신 이것으로 연결만 남은 화면과 가린다.
+func (c *changeLog) SeeWork(coupleID, clientID string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if couple := c.couples[coupleID]; couple != nil && clientID != "" {
+		for sub := range couple.subs {
+			if sub.working && sub.clientID == clientID {
+				sub.seenAt = time.Now()
+			}
+		}
+	}
+}
+
+// EndPartnerWork는 userID의 상대가 업무모드로 연 화면 가운데 since 뒤로 살아 있다고 알리지 않은 것을 보통 화면으로 돌린다. 보는 사람 없이 연결만 남은 화면이 푸시를 계속 막지 않게 한다.
+func (c *changeLog) EndPartnerWork(coupleID, userID string, since time.Time) {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	if couple := c.couples[coupleID]; couple != nil {
 		for sub := range couple.subs {
-			if sub.userID != userID {
+			if sub.userID != userID && sub.seenAt.Before(since) {
 				sub.working = false
 			}
 		}
@@ -332,9 +347,12 @@ func (a *App) TouchUser(ctx context.Context, userID string, areas ...string) {
 }
 
 // GET /api/changes — 이 화면 말고 다른 곳에서 우리 커플의 무엇이 바뀌었는지 영역별 번호로 알려 준다.
-// 화면은 지난번에 받은 번호와 다른 영역만 다시 받는다.
+// 화면은 지난번에 받은 번호와 다른 영역만 다시 받는다. 업무모드에서 동기화를 끈 화면은 새 메시지가 온 것을 알 때마다 ?work=1로 불러 살아 있다고 알린다.
 func (a *App) HandleChanges(w http.ResponseWriter, r *http.Request) error {
 	u := CurrentUser(r)
+	if r.URL.Query().Get("work") == "1" {
+		a.Changes.SeeWork(*u.CoupleID, ClientIDOf(r))
+	}
 	return httpx.WriteJSON(w, http.StatusOK, a.changesFor(*u.CoupleID, ClientIDOf(r)))
 }
 

@@ -1,6 +1,6 @@
 import { useState, type ComponentProps } from "react";
 import { useChatSize } from "@/features/chat/chatSize";
-import { setWorkEvents, useWorkMode } from "@/features/chat/workMode";
+import { updateWorkMode, useWorkMode } from "@/features/chat/workMode";
 import { ChatPage } from "./ChatPage";
 import { ChatSettings } from "./ChatSettings";
 import { WorkChat } from "./WorkChat";
@@ -14,7 +14,7 @@ export const ChatScreen = (props: Omit<ComponentProps<typeof ChatPage>, "size" |
   const settings = { isSettingsOpen: opened !== undefined, onOpenSettings: () => setOpened("settings") };
   return (
     <div className={work.isOn ? "work-mode" : undefined}>
-      {work.isOn ? <WorkChat me={props.me} events={work.events} scale={size.scale} {...settings} /> : <ChatPage {...props} size={size} {...settings} />}
+      {work.isOn ? <WorkChat me={props.me} work={work} scale={size.scale} {...settings} /> : <ChatPage {...props} size={size} {...settings} />}
       {opened === "settings" && (
         <ChatSettings
           size={size.id}
@@ -24,7 +24,7 @@ export const ChatScreen = (props: Omit<ComponentProps<typeof ChatPage>, "size" |
           onClose={() => setOpened(current => (current === "settings" ? undefined : current))}
         />
       )}
-      {opened === "events" && <WorkEventsDialog events={work.events} onSave={setWorkEvents} onClose={() => setOpened(undefined)} />}
+      {opened === "events" && <WorkEventsDialog events={work.events} onSave={events => updateWorkMode({ events })} onClose={() => setOpened(undefined)} />}
     </div>
   );
 };
