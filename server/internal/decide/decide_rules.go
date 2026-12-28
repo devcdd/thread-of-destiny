@@ -12,7 +12,6 @@ const (
 	questionTitleMaxRunes = 100
 	optionMaxRunes        = 30
 	optionMaxCount        = 10
-	messageMaxRunes       = 500
 	// 같은 질문은 이 간격 안에 다시 찌를 수 없다. 푸시를 붙이면 상대 휴대폰이 계속 울리지 않게 하려는 값이다.
 	pokeInterval = time.Hour
 )
@@ -38,9 +37,6 @@ func cleanForm(kind, mode string, authorAnswers *bool, hasAnswer bool) (question
 	}
 	return form, nil
 }
-
-// chatIsAnswer는 대화를 남긴 것도 답한 것으로 볼지다. 직접 쓰기와 같이 정하기를 고른 질문은 답 칸과 대화가 하는 일이 같다. SQL 조건은 answeredCond에 있다.
-func chatIsAnswer(kind, mode string) bool { return kind == "text" && mode == "together" }
 
 // answersRevealed는 상대 답을 보여 줄지 정한다. 각자 답하기는 둘 다 답해야 열리고, 같이 정하기는 늘 열려 있다.
 func answersRevealed(mode string, mineAnswered, partnerAnswered bool) bool {

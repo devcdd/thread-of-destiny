@@ -33,9 +33,9 @@ func (a *Service) HandleSearch(w http.ResponseWriter, r *http.Request) error {
 	if q == "" || len([]rune(q)) > searchMaxRunes {
 		return httpx.Error(http.StatusBadRequest, "찾을 말을 100자 안으로 적어 주세요")
 	}
-	rows, err := a.DB.Query(r.Context(), `select `+messageCols+`, coalesce((select title from questions where questions.id = question_id), '')
+	rows, err := a.DB.Query(r.Context(), `select `+messageCols+`, coalesce((select title from questions where questions.id = question_id and chat_messages.kind = 'question'), '')
 		from chat_messages where couple_id = $1 and deleted_at is null and (not $2 or seq < $3)
-			and (body ilike $4 or question_id in (select id from questions where couple_id = $1 and title ilike $4))
+			and (body ilike $4 or kind = 'question' and question_id in (select id from questions where couple_id = $1 and title ilike $4))
 		order by seq desc limit $5`, core.CurrentUser(r).CoupleID, isOlder, before, "%"+likeEscaper.Replace(q)+"%", searchSize+1)
 	if err != nil {
 		return err

@@ -244,6 +244,7 @@ create table if not exists question_answers (
 -- 같이 정하기에서 상대도 답한 뒤에 답을 바꾼 때. 바꾼 적이 없으면 null이다.
 alter table question_answers add column if not exists changed_at timestamptz;
 
+-- 채팅이 생기기 전에 질문 안에서 나눈 예전 대화. 이제는 chat_messages에 질문을 붙여서 남기고, 여기에는 새로 쌓지 않는다.
 create table if not exists question_messages (
     id uuid primary key default gen_random_uuid(),
     question_id uuid not null references questions(id) on delete cascade,
@@ -618,7 +619,7 @@ alter table question_messages add column if not exists edited_at timestamptz;
 -- 지운 때. 행은 남기고 글만 지워서, 대화의 그 자리가 두 사람 모두에게 지운 메시지로 보인다.
 alter table question_messages add column if not exists deleted_at timestamptz;
 
--- 질문마다 내가 대화를 마지막으로 본 때. 상대가 그 뒤에 남긴 메시지가 새 대화다. 행이 없으면 한 번도 보지 않은 것이라 상대 메시지가 모두 새 대화다.
+-- 질문마다 내가 대화를 마지막으로 본 때. 대화를 채팅으로 합친 뒤로는 읽지도 쓰지도 않는다. 앞 버전으로 되돌려도 돌아가게 표만 남긴다.
 create table if not exists question_reads (
     question_id uuid not null references questions(id) on delete cascade,
     user_id uuid not null references users(id) on delete cascade,
@@ -1128,6 +1129,7 @@ create table if not exists chat_messages (
     deleted_at timestamptz,
     unique (couple_id, seq)
 );
+-- question_id는 question이면 카드에 보일 질문이고, 글과 사진, 녹음이면 그 메시지에 붙인 질문이다.
 -- text는 글, question은 정하자 질문 카드, game은 밸런스게임 카드, gift는 선물했다는 카드다. gift의 body는 선물에 붙인 한마디다.
 -- notice는 공지사항이다. 수정할 때마다 한 줄씩 쌓이고 마지막 것이 지금 공지다. 공지를 내리면 body가 빈 줄을 남긴다.
 alter table chat_messages drop constraint if exists chat_messages_kind_check;

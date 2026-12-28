@@ -3,6 +3,7 @@ package decide
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -27,15 +28,8 @@ func newTestCouple(t *testing.T, a *Service) (core.User, core.User) {
 // call은 u로 로그인한 요청을 h에 보낸다. id가 있으면 경로의 {id}로 넣는다. 답이 질문이면 풀어서 준다.
 func call(t *testing.T, h httpx.Handler, u core.User, method, id, body string) (int, questionDetail) {
 	t.Helper()
-	return callPath(t, h, u, method, map[string]string{"id": id}, body)
-}
-
-func callPath(t *testing.T, h httpx.Handler, u core.User, method string, path map[string]string, body string) (int, questionDetail) {
-	t.Helper()
-	r := httptest.NewRequest(method, "/api/questions/"+path["id"], strings.NewReader(body))
-	for name, value := range path {
-		r.SetPathValue(name, value)
-	}
+	r := httptest.NewRequest(method, "/api/questions/"+id, strings.NewReader(body))
+	r.SetPathValue("id", id)
 	r = r.WithContext(context.WithValue(r.Context(), core.CtxKey{}, u))
 	rec := httptest.NewRecorder()
 	h.ServeHTTP(rec, r)
@@ -46,6 +40,25 @@ func callPath(t *testing.T, h httpx.Handler, u core.User, method string, path ma
 		}
 	}
 	return rec.Code, d
+}
+
+// talk은 u가 질문을 붙여 채팅에 남긴 메시지의 id를 준다. n은 테스트 안에서 겹치지 않게 넘긴다.
+func talk(t *testing.T, a *Service, u core.User, questionID string, n int, body string) string {
+	t.Helper()
+	id := fmt.Sprintf("00000000-0000-4000-8000-%012d", n)
+	if code, _ := call(t, a.Chat.HandleSendMessage, u, http.MethodPost, "", fmt.Sprintf(`{"id":%q,"questionId":%q,"body":%q}`, id, questionID, body)); code != http.StatusCreated {
+		t.Fatalf("채팅에 남기지 못했다: %d", code)
+	}
+	a.Notifying.Wait()
+	return id
+}
+
+// oldMessage는 채팅이 생기기 전에 질문 안에 남긴 대화를 넣는다.
+func oldMessage(t *testing.T, a *Service, u core.User, questionID, body string) {
+	t.Helper()
+	if _, err := a.DB.Exec(context.Background(), `insert into question_messages (question_id, user_id, body) values ($1, $2, $3)`, questionID, u.ID, body); err != nil {
+		t.Fatal(err)
+	}
 }
 
 func setQuiet(t *testing.T, a *Service, u core.User, on bool) {

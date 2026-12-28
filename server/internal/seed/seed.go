@@ -214,10 +214,11 @@ func (a *Service) seedRecords(ctx context.Context, tx pgx.Tx, coupleID string, i
 	if err := seedFoods(ctx, tx, coupleID, ids, a.Now()); err != nil {
 		return err
 	}
-	if err := seedChat(ctx, tx, coupleID, ids, a.Now()); err != nil {
+	// 채팅 메시지가 질문을 붙이고 있어서 질문부터 넣는다.
+	if err := seedQuestions(ctx, tx, coupleID, ids, a.Now()); err != nil {
 		return err
 	}
-	if err := seedQuestions(ctx, tx, coupleID, ids, a.Now()); err != nil {
+	if err := seedChat(ctx, tx, coupleID, ids, a.Now()); err != nil {
 		return err
 	}
 	for _, s := range seedSchedules {
@@ -269,7 +270,6 @@ type seedQuestion struct {
 	mode     string
 	options  []string
 	answers  map[string]seedAnswer
-	messages []seedComment
 	// 질문을 만든 사람이 상대를 찔렀는지
 	poked bool
 }
@@ -288,9 +288,8 @@ var seedQuestionList = []seedQuestion{
 		options: []string{"초밥", "곱창", "파스타"},
 		answers: map[string]seedAnswer{"male": {option: "곱창"}}, poked: true},
 	{hoursAgo: 6, author: "female", title: "12월 여행 어디로 갈까?", kind: "choice", mode: "together",
-		options:  []string{"강릉", "부산", "제주"},
-		answers:  map[string]seedAnswer{"female": {option: "강릉"}},
-		messages: []seedComment{{"female", "바다 보고 싶어서 강릉 골랐어"}, {"male", "부산도 바다 있는데? 맛집은 부산이 더 많을걸"}}},
+		options: []string{"강릉", "부산", "제주"},
+		answers: map[string]seedAnswer{"female": {option: "강릉"}}},
 }
 
 var seedChatList = []struct {
@@ -298,21 +297,24 @@ var seedChatList = []struct {
 	author     string
 	body       string
 	effect     string
+	question   string // 붙여 보낸 질문의 글
 }{
-	{1500, "male", "오늘도 고생했어. 잘 자", "moon"},
-	{1498, "female", "너도 잘 자", "moon"},
-	{960, "female", "좋은 아침!", "sun"},
-	{955, "male", "일찍 일어났네", ""},
-	{130, "female", "이번 주 토요일에 볼까?", ""},
-	{128, "male", "좋아, 저녁 먹자", ""},
-	{126, "female", "먹고 싶은 거 생각해 둘게", ""},
+	{1500, "male", "오늘도 고생했어. 잘 자", "moon", ""},
+	{1498, "female", "너도 잘 자", "moon", ""},
+	{960, "female", "좋은 아침!", "sun", ""},
+	{955, "male", "일찍 일어났네", "", ""},
+	{350, "female", "바다 보고 싶어서 강릉 골랐어", "", "12월 여행 어디로 갈까?"},
+	{345, "male", "부산도 바다 있는데? 맛집은 부산이 더 많을걸", "", "12월 여행 어디로 갈까?"},
+	{130, "female", "이번 주 토요일에 볼까?", "", ""},
+	{128, "male", "좋아, 저녁 먹자", "", ""},
+	{126, "female", "먹고 싶은 거 생각해 둘게", "", ""},
 }
 
 func seedChat(ctx context.Context, tx pgx.Tx, coupleID string, ids map[string]string, now time.Time) error {
 	for i, m := range seedChatList {
-		if _, err := tx.Exec(ctx, `insert into chat_messages (id, couple_id, user_id, seq, rev, kind, body, effect, created_at)
-			values (gen_random_uuid(), $1, $2, $3, $3, 'text', $4, nullif($5, ''), $6)`,
-			coupleID, ids[m.author], i+1, m.body, m.effect, now.Add(-time.Duration(m.minutesAgo)*time.Minute)); err != nil {
+		if _, err := tx.Exec(ctx, `insert into chat_messages (id, couple_id, user_id, seq, rev, kind, body, effect, created_at, question_id)
+			values (gen_random_uuid(), $1, $2, $3, $3, 'text', $4, nullif($5, ''), $6, (select id from questions where couple_id = $1 and title = $7))`,
+			coupleID, ids[m.author], i+1, m.body, m.effect, now.Add(-time.Duration(m.minutesAgo)*time.Minute), m.question); err != nil {
 			return err
 		}
 	}
@@ -352,12 +354,6 @@ func seedQuestions(ctx context.Context, tx pgx.Tx, coupleID string, ids map[stri
 			}
 			if _, err := tx.Exec(ctx, `insert into question_answers (question_id, user_id, option_id, body, updated_at) values ($1, $2, $3, $4, $5)`,
 				qid, ids[who], optionID, body, created.Add(time.Hour)); err != nil {
-				return err
-			}
-		}
-		for i, m := range q.messages {
-			if _, err := tx.Exec(ctx, `insert into question_messages (question_id, user_id, body, created_at) values ($1, $2, $3, $4)`,
-				qid, ids[m.author], m.body, created.Add(time.Duration(i+1)*10*time.Minute)); err != nil {
 				return err
 			}
 		}

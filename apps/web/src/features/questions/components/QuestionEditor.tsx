@@ -34,8 +34,8 @@ export const QuestionEditor = ({ question, partnerName, onClose }: { question: I
   const updateMutation = useUpdateQuestionMutation();
   const toast = useToast();
   const isQuiet = useMe().data?.quietMode ?? false;
-  // 답을 가리는 종류로 바꾸면 나눈 대화를 볼 수 없게 되어서 서버도 막는다.
-  const canChangeType = question.messageCount === 0;
+  // 예전 대화는 답으로도 쳐서, 종류를 바꾸면 답했는지가 달라져 서버도 막는다.
+  const canChangeType = question.messages.length === 0;
   const { kind, mode } = QUESTION_TYPES[type];
   const isTitleOnly = !question.canEdit;
   const isChoice = kind === "choice" && !isTitleOnly;
@@ -88,7 +88,7 @@ export const QuestionEditor = ({ question, partnerName, onClose }: { question: I
           (canChangeType ? (
             <QuestionTypePicker value={type} onChange={setType} />
           ) : (
-            <p className="text-[0.85rem] break-keep text-muted">대화를 나눈 질문이라 {QUESTION_TYPES[type].label}에서 다른 종류로는 바꿀 수 없어요.</p>
+            <p className="text-[0.85rem] break-keep text-muted">예전 대화가 있는 질문이라 {QUESTION_TYPES[type].label}에서 다른 종류로는 바꿀 수 없어요.</p>
           ))}
         {isChoice && (
           <div className="flex flex-col gap-1.5">

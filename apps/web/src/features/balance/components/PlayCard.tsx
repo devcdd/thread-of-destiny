@@ -69,7 +69,7 @@ export const PlayCard = ({
         >
           {statusOf(game, partner.name)}
         </p>
-        {isSplit && <ShareButton card={{ gameId: game.id }} />}
+        {isSplit && <ShareButton gameId={game.id} />}
         {game.mine ? (
           <Button variant="primary" onClick={onNext}>
             다음

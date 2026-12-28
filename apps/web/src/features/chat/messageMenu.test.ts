@@ -27,6 +27,9 @@ describe("messageActionsOf", () => {
     expect(messageActionsOf(messageOf({}), "me")).toMatchObject({ canEdit: true, canDelete: true });
     expect(hasMessageMenu(messageOf({ authorId: "partner" }), "me")).toBe(false);
   });
+  it("질문을 붙인 글은 카드가 아니라서 다시 공유하지 않는다", () => {
+    expect(messageActionsOf(messageOf({ questionId: "q1" }), "me")).toEqual({ canEdit: true, canCopy: true, canDelete: true, canShare: false });
+  });
   it("상대가 올린 카드는 다시 공유만 한다", () => {
     const card = messageOf({ authorId: "partner", kind: "question", questionId: "q1", isShared: true });
     expect(messageActionsOf(card, "me")).toEqual({ canEdit: false, canCopy: false, canDelete: false, canShare: true });

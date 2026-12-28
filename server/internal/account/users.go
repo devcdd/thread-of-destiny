@@ -34,7 +34,7 @@ type meResponse struct {
 	Partner *core.User     `json:"partner"`
 	Couple  *coupleInfo    `json:"couple"`
 	Passes  *core.PassInfo `json:"passes"`
-	// 내가 답할 차례이거나 아직 읽지 않은 대화가 있는 소곤소곤 질문 수
+	// 내가 답할 차례인 소곤소곤 질문 수
 	WaitingQuestions int `json:"waitingQuestions"`
 	// 소곤소곤 채팅에서 아직 읽지 않은 메시지 수
 	UnreadChats int `json:"unreadChats"`

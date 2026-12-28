@@ -17,16 +17,16 @@ type voiceDraft struct {
 	wave []byte
 }
 
-// POST /api/chat/messages/{id}/photo — 본문은 사진 원본 바이트 그대로다. 한 장이 메시지 하나이고, id는 글처럼 화면이 만든다.
+// POST /api/chat/messages/{id}/photo?question=<질문 id> — 본문은 사진 원본 바이트 그대로다. 한 장이 메시지 하나이고, id는 글처럼 화면이 만든다.
 func (a *Service) HandleSendPhoto(w http.ResponseWriter, r *http.Request) error {
 	photo, err := a.Media.ReceivePhoto(w, r, media.PhotoGrade(core.CurrentUser(r)))
 	if err != nil {
 		return err
 	}
-	return a.send(w, r, draft{id: r.PathValue("id"), kind: "photo", photo: &photo})
+	return a.send(w, r, draft{id: r.PathValue("id"), kind: "photo", photo: &photo, questionID: questionOf(r)})
 }
 
-// POST /api/chat/messages/{id}/voice?ms=12345&wave=... — 본문은 녹음 파일 그대로다.
+// POST /api/chat/messages/{id}/voice?ms=12345&wave=...&question=<질문 id> — 본문은 녹음 파일 그대로다.
 func (a *Service) HandleSendVoice(w http.ResponseWriter, r *http.Request) error {
 	ms, wave, err := media.ReadVoiceQuery(r)
 	if err != nil {
@@ -36,7 +36,15 @@ func (a *Service) HandleSendVoice(w http.ResponseWriter, r *http.Request) error 
 	if err != nil {
 		return err
 	}
-	return a.send(w, r, draft{id: r.PathValue("id"), kind: "voice", voice: &voiceDraft{data, ext, ms, wave}})
+	return a.send(w, r, draft{id: r.PathValue("id"), kind: "voice", voice: &voiceDraft{data, ext, ms, wave}, questionID: questionOf(r)})
+}
+
+// questionOf는 사진이나 녹음에 붙인 질문이다. 없으면 nil이다.
+func questionOf(r *http.Request) *string {
+	if id := r.URL.Query().Get("question"); id != "" {
+		return &id
+	}
+	return nil
 }
 
 // attach는 방금 남긴 메시지에 사진이나 녹음을 붙이고 파일을 쓴다. discard는 커밋이 실패했을 때 그 파일을 지운다.

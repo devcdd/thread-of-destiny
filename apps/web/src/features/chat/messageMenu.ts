@@ -9,7 +9,7 @@ export const messageActionsOf = (message: IChatMessage, myId: string) => {
     canCopy: isAlive && message.kind === "text",
     // 질문을 만들 때 저절로 올라온 카드는 질문을 지울 때 같이 지워진다. 공지사항과 선물은 기록이라 지우지 않는다.
     canDelete: isAlive && isMine && (["text", "game", "photo", "voice"].includes(message.kind) || message.isShared),
-    canShare: isAlive && Boolean(message.questionId ?? message.gameId),
+    canShare: isAlive && (message.kind === "question" || message.kind === "game"),
   };
 };
 

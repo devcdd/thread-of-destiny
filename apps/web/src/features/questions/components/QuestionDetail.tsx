@@ -15,26 +15,23 @@ import {
   usePinQuestionMutation,
   usePokeQuestionMutation,
 } from "@/features/questions/mutations";
-import { ShareButton } from "@/features/chat/components/ShareButton";
 import { useQuestion } from "@/features/questions/queries";
-import { useMarkQuestionRead } from "@/features/questions/useMarkQuestionRead";
-import { useSeenLine } from "@/features/questions/useSeenLine";
 import { useDraft } from "@/shared/lib/drafts";
 import { haptic, type THaptic } from "@/shared/lib/haptics";
 import { josa, josaRo } from "@/shared/lib/josa";
-import { navigate } from "@/app/router";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { CountedTextarea } from "@/shared/ui/CountedTextarea";
 import { LoadState } from "@/shared/ui/LoadState";
 import { useToast } from "@/shared/ui/Toast";
 import { PageFooter } from "@/shared/ui/PageFooter";
 import { BackTitle, PageHeader } from "@/shared/ui/PageHeader";
-import { Avatar, Button, ChevronIcon, cx, PinIcon } from "@/shared/ui/ui";
+import { Avatar, Button, cx, PinIcon } from "@/shared/ui/ui";
 import { backToQuestionList } from "@/features/questions/navigation";
 import { awaitsPartner, resultOf } from "@/features/questions/questionStatus";
 import { DecisionPicker } from "./DecisionPicker";
 import { QuestionEditor } from "./QuestionEditor";
 import { QuestionTags } from "./QuestionTags";
+import { QuestionTalk } from "./QuestionTalk";
 import { RevealConfirm } from "./RevealConfirm";
 import { SettledActions } from "./SettledActions";
 import { WaitingRow } from "./WaitingRow";
@@ -105,11 +102,6 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
   const question = questionQuery.data;
   // 만든 사람이 지운 질문도 알림과 소식에는 남아 있어서 그 주소로 들어올 수 있다. 보는 중에 지워지면 다시 받다 404가 나도 앞 데이터가 남아서 따로 본다.
   const isGone = questionQuery.error instanceof ApiError && questionQuery.error.status === 404;
-  // 지운 메시지는 새 대화로 세지 않아서, 한 줄로 보여 줄 때도 건너뛴다.
-  const messages = question?.messages.filter(message => !message.deletedAt) ?? [];
-  const lastMessage = messages.at(-1);
-  const { ref: lastLineRef, isSeen: isLastLineSeen } = useSeenLine(lastMessage?.id);
-  const newMessageCount = useMarkQuestionRead(isGone ? undefined : question, isLastLineSeen ? "line" : "none");
   const answerMutation = useAnswerQuestionMutation();
   const optionMutation = useAddQuestionOptionMutation();
   const decideMutation = useDecideQuestionMutation();
@@ -315,7 +307,7 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
                   {user.nickname} (나)
                   {q.mine?.changedAt && <span className="text-muted"> · 바꿈</span>}
                   {asksMyAnswer && <span className="font-bold text-thread"> · 내 답을 적어 주세요</span>}
-                  {!q.mine && q.mineAnswered && <span className="text-muted"> · 대화로 답했어요</span>}
+                  {!q.mine && q.mineAnswered && <span className="text-muted"> · 예전 대화로 답했어요</span>}
                 </p>
                 {q.mine && !isEditing && !(q.canChange && draft.trim() && draft !== q.mine.body) ? (
                   <>
@@ -383,7 +375,7 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
                   <p className="leading-relaxed break-keep wrap-break-word whitespace-pre-wrap select-text">{q.partner.body}</p>
                 ) : (
                   <p className="text-muted">
-                    {q.partnerAnswered ? (q.revealed ? "대화로 답했어요." : "답했어요. 내가 답하면 열려요.") : "아직 답하지 않았어요."}
+                    {q.partnerAnswered ? (q.revealed ? "예전 대화로 답했어요." : "답했어요. 내가 답하면 열려요.") : "아직 답하지 않았어요."}
                   </p>
                 )}
               </div>
@@ -424,7 +416,6 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
       </section>
 
       <div className="mt-2 flex flex-wrap justify-end gap-1 text-[0.85rem]">
-        <ShareButton isGhost card={{ questionId: q.id }} />
         {(q.canEdit || q.canEditTitle) && (
           <Button variant="ghost" aria-label="질문 수정하기" disabled={isBusy} onClick={() => setOpenDialog("edit")}>
             수정하기
@@ -458,34 +449,12 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
         </Button>
       </div>
 
-      {/* 각자 답하기는 답이 열린 뒤에야 서로의 답을 두고 이야기할 수 있다. 같이 정하기는 늘 열려 있다. */}
-      {q.revealed && (
-        <button
-          type="button"
-          onClick={() => navigate(`/decide/${q.id}/chat`)}
-          className="mt-4 flex w-full items-center gap-3 rounded-3xl border border-line bg-card p-4 text-left hover:border-ink/30"
-        >
-          <span className="min-w-0 flex-1">
-            <span className="block font-bold">
-              대화 더 나누기{messages.length > 0 && ` (${messages.length})`}
-              {newMessageCount > 0 && (
-                <span className="ml-1.5 rounded-full bg-thread/15 px-2 py-0.5 text-[0.8rem] font-normal text-thread-strong">새 대화 {newMessageCount}</span>
-              )}
-            </span>
-            <span ref={lastLineRef} className="mt-0.5 block truncate text-[0.9rem] text-muted">
-              {lastMessage ? `${nameOf(lastMessage.authorId).name}: ${lastMessage.body}` : "아직 나눈 대화가 없어요"}
-            </span>
-          </span>
-          <span className="shrink-0 text-muted">
-            <ChevronIcon direction="right" />
-          </span>
-        </button>
-      )}
+      <QuestionTalk question={q} personOf={nameOf} />
       {openDialog === "edit" && <QuestionEditor question={q} partnerName={partner.nickname} onClose={() => setOpenDialog(undefined)} />}
       {openDialog === "delete" && (
         <ConfirmDialog
           title="이 질문을 지울까요?"
-          description={`${partner.nickname}에게 간 알림은 남지만 열면 지워진 질문으로 보여요.${messages.length > 0 ? " 나눈 대화도 같이 지워져요." : ""}`}
+          description={`${partner.nickname}에게 간 알림은 남지만 열면 지워진 질문으로 보여요.${(q.chats?.length ?? 0) > 0 ? " 채팅에서 나눈 대화는 채팅에 남아요." : ""}${q.messages.length > 0 ? " 예전 대화는 같이 지워져요." : ""}`}
           confirmLabel="지우기"
           workingLabel="지우는 중"
           onConfirm={async () => {

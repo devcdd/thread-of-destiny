@@ -1,10 +1,11 @@
 import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
-import { navigate } from "@/app/router";
+import { dropQueryParam, navigate } from "@/app/router";
 import { useIsScreenActive } from "@/app/screenStack";
 import { hasBalanceNews } from "@/features/balance/balance";
 import { readBalanceSeen } from "@/features/balance/deviceMemory";
 import { useBalanceGames } from "@/features/balance/queries";
 import { CHAT_MAX_LENGTH, type IChatMessage } from "@/features/chat/api";
+import { attachedQuestionOf, outgoingQuestionOf } from "@/features/chat/attachedQuestion";
 import { newMessageId, readSeqOf, unseenEffectOf, type IOutgoing } from "@/features/chat/chatState";
 import { autoEffectOf, chatEffectOf, type TChatEffect } from "@/features/chat/effects/chatEffects";
 import { EffectStage, type IPlaying } from "@/features/chat/effects/EffectStage";
@@ -32,6 +33,7 @@ import { ImageViewer } from "@/shared/ui/ImageViewer";
 import { LoadState } from "@/shared/ui/LoadState";
 import { goBackOr, PageHeader, PokeButton } from "@/shared/ui/PageHeader";
 import { Button, ChevronIcon, CloseIcon, cx, smoothScroll, TAP_AREA, TAP_AREA_Y, useIsOverlayOpen, usePinnedScreen } from "@/shared/ui/ui";
+import { AttachedQuestionChip, AttachedQuestionLabel } from "./AttachedQuestion";
 import { GameCard, GiftCard, GoneCard, NoticeCard, QuestionCard } from "./ChatCards";
 import { EffectIcon, MoreIcon, PaperPlaneIcon, PlusIcon, SearchIcon } from "./ChatIcons";
 import { OutgoingPhoto, OutgoingVoice, PhotoBubble, VoiceBubble } from "./ChatMedia";
@@ -63,7 +65,20 @@ const usePageVisible = () => useSyncExternalStore(subscribeVisibility, () => doc
 type TOpened = { name: "sheet" } | { name: "notice" } | { name: "search" } | { name: "photo"; photoId: string } | { name: "menu" | "edit" | "delete"; id: string };
 
 /** 소곤소곤 탭의 첫 화면. 하단 앱바 없이 나가기 버튼으로 나간다. 둘이 이야기하고, 정하자와 밸런스게임과 효과는 + 시트에서 꺼낸다 */
-export const ChatPage = ({ me, partner, colors, focusMessageId }: { me: IMe; partner: IUser; colors: { mine: string; partner: string }; focusMessageId?: string }) => {
+export const ChatPage = ({
+  me,
+  partner,
+  colors,
+  focusMessageId,
+  attachedQuestionId,
+}: {
+  me: IMe;
+  partner: IUser;
+  colors: { mine: string; partner: string };
+  focusMessageId?: string;
+  /** 주소의 ?question=. 질문 화면에서 "채팅에서 이야기하기"로 들어오면 보낼 메시지에 그 질문을 붙인다 */
+  attachedQuestionId?: string;
+}) => {
   usePinnedScreen();
   const { user } = me;
   const isActive = useIsScreenActive();
@@ -90,6 +105,13 @@ export const ChatPage = ({ me, partner, colors, focusMessageId }: { me: IMe; par
   const voiceKey = unsentVoiceKey(user.id, "chat");
   const showsRecorder = useUnsentVoice(voiceKey) !== undefined || isRecording;
   const [text, setText] = useDraft("chat");
+  // 주소에서 바로 빼고 따로 들어서, 알림이 가리킨 메시지로 옮겨 가도 떼기 전까지 붙어 있다.
+  const [questionId, setQuestionId] = useState(attachedQuestionId);
+  useEffect(() => {
+    if (!attachedQuestionId || !isActive) return;
+    setQuestionId(attachedQuestionId);
+    dropQueryParam("question");
+  }, [attachedQuestionId, isActive]);
   const [picked, setPicked] = useState<TChatEffect>();
   const [isAutoOff, setIsAutoOff] = useState(false);
   const [playing, setPlaying] = useState<IPlaying>();
@@ -225,7 +247,7 @@ export const ChatPage = ({ me, partner, colors, focusMessageId }: { me: IMe; par
   const send = () => {
     if (!text.trim()) return;
     haptic("light");
-    sendMutation.mutate({ id: newMessageId(), body: text, ...(effect && { effect }) });
+    sendMutation.mutate({ id: newMessageId(), body: text, questionId, ...(effect && { effect }) });
     if (effect) play(effect);
     setPicked(undefined);
     setIsAutoOff(false);
@@ -244,8 +266,8 @@ export const ChatPage = ({ me, partner, colors, focusMessageId }: { me: IMe; par
 
   const people = { mine: { name: user.nickname, color: colors.mine }, partner: { name: partner.nickname, color: colors.partner } };
   const entries = [
-    ...messages.map(message => ({ message, outgoing: undefined, id: message.id, authorId: message.authorId, createdAt: message.createdAt })),
-    ...outbox.map(outgoing => ({ message: undefined, outgoing, id: outgoing.id, authorId: user.id, createdAt: outgoing.createdAt })),
+    ...messages.map(message => ({ message, outgoing: undefined, id: message.id, authorId: message.authorId, createdAt: message.createdAt, questionId: attachedQuestionOf(message) })),
+    ...outbox.map(outgoing => ({ message: undefined, outgoing, id: outgoing.id, authorId: user.id, createdAt: outgoing.createdAt, questionId: outgoingQuestionOf(outgoing) })),
   ];
   const layout = chatLayoutOf(entries);
   const targetId = opened && "id" in opened ? opened.id : undefined;
@@ -274,10 +296,11 @@ export const ChatPage = ({ me, partner, colors, focusMessageId }: { me: IMe; par
     if (voice) return <VoiceBubble {...voice} color={personOf(message.authorId).color} />;
     return <Bubble body={message.body} color={personOf(message.authorId).color} />;
   };
-  const outgoingContentOf = ({ gameId, questionId, photo, voice, body, status }: IOutgoing) => {
+  const outgoingContentOf = (outgoing: IOutgoing) => {
+    const { gameId, questionId, photo, voice, body, status } = outgoing;
     const isDim = status === "sending";
     if (gameId) return <GameCard id={gameId} me={people.mine} partner={people.partner} />;
-    if (questionId) return <QuestionCard id={questionId} partnerName={partner.nickname} />;
+    if (questionId && !outgoingQuestionOf(outgoing)) return <QuestionCard id={questionId} partnerName={partner.nickname} />;
     if (photo) return <OutgoingPhoto file={photo} isDim={isDim} />;
     if (voice) return <OutgoingVoice recording={voice} color={colors.mine} isDim={isDim} />;
     return <Bubble body={body ?? ""} color={colors.mine} isDim={isDim} />;
@@ -317,7 +340,7 @@ export const ChatPage = ({ me, partner, colors, focusMessageId }: { me: IMe; par
             onClick={() => navigate("/decide/questions")}
             className="flex h-11 w-full items-center justify-between gap-2 rounded-2xl bg-thread/10 pr-2.5 pl-4 text-[0.9rem] font-bold text-thread-strong active:opacity-60"
           >
-            확인할 질문이 {me.waitingQuestions}개 있어요
+            답할 질문이 {me.waitingQuestions}개 있어요
             <ChevronIcon direction="right" />
           </button>
         </div>
@@ -339,10 +362,12 @@ export const ChatPage = ({ me, partner, colors, focusMessageId }: { me: IMe; par
             )}
             {chat && entries.length === 0 && <p className="py-16 text-center break-keep text-muted">{partner.nickname}에게 먼저 말을 걸어 봐요.</p>}
             <ul className="mt-2 flex flex-col gap-1.5">
-              {entries.map(({ id, authorId, message, outgoing }, index) => {
+              {entries.map(({ id, authorId, message, outgoing, questionId: attachedId }, index) => {
                 const isMine = authorId === user.id;
                 const { day, showTime } = layout[index]!;
                 const meta = message && messageMetaOf(message, showTime);
+                // 같은 질문을 두고 이어 말하면 첫 말풍선에만 적는다.
+                const labelId = day || entries[index - 1]?.questionId !== attachedId ? attachedId : undefined;
                 const isUnread = isMine && message && !message.deletedAt && message.seq > (chat?.partnerReadSeq ?? 0);
                 const shownEffect = message && !message.deletedAt ? message.effect : undefined;
                 const hasMenu = message && hasMessageMenu(message, user.id);
@@ -367,6 +392,7 @@ export const ChatPage = ({ me, partner, colors, focusMessageId }: { me: IMe; par
                       </li>
                     )}
                     <li id={messageElementId(id)} className={cx("flex flex-col", isMine ? "items-end" : "items-start")}>
+                      {labelId && <AttachedQuestionLabel id={labelId} />}
                       <div className={cx("flex w-full items-end gap-1", isMine && "justify-end")}>
                         {isMine && menuButton}
                         {isUnread && (
@@ -423,6 +449,11 @@ export const ChatPage = ({ me, partner, colors, focusMessageId }: { me: IMe; par
         }}
         className="shrink-0 border-t border-line bg-paper px-3 py-2.5 sm:px-0"
       >
+        {questionId && (
+          <div className="mx-auto flex max-w-3xl pb-2 sm:px-6">
+            <AttachedQuestionChip id={questionId} onDetach={() => setQuestionId(undefined)} />
+          </div>
+        )}
         {effect && (
           <div className="mx-auto flex max-w-3xl pb-2 sm:px-6">
             <span className="flex h-8 items-center gap-1.5 rounded-full border border-line bg-card pr-1 pl-2.5 text-[0.85rem]">
@@ -453,7 +484,7 @@ export const ChatPage = ({ me, partner, colors, focusMessageId }: { me: IMe; par
               onCancel={() => setIsRecording(false)}
               // 보내는 중과 실패는 다른 메시지처럼 대화 끝에 보여서, 녹음 줄은 바로 닫는다.
               onSend={async voice => {
-                sendMutation.mutate({ id: newMessageId(), voice });
+                sendMutation.mutate({ id: newMessageId(), voice, questionId });
                 setIsRecording(false);
               }}
             />
@@ -510,7 +541,7 @@ export const ChatPage = ({ me, partner, colors, focusMessageId }: { me: IMe; par
         onChange={({ currentTarget }) => {
           const files = [...(currentTarget.files ?? [])];
           currentTarget.value = "";
-          if (files.length > 0) void sendPhotos(files);
+          if (files.length > 0) void sendPhotos(files, questionId);
         }}
       />
 
@@ -537,7 +568,7 @@ export const ChatPage = ({ me, partner, colors, focusMessageId }: { me: IMe; par
           onClose={closeOf("menu")}
         />
       )}
-      {opened?.name === "edit" && target && <EditMessage message={target} partnerName={partner.nickname} onClose={close} />}
+      {opened?.name === "edit" && target && <EditMessage message={target} onClose={close} />}
       {opened?.name === "delete" && target && <DeleteMessage message={target} partnerName={partner.nickname} onClose={close} />}
       {opened?.name === "notice" && <NoticeDialog notice={notice} personOf={personOf} onClose={close} />}
       {opened?.name === "search" && (
@@ -571,13 +602,12 @@ const Bubble = ({ body, color, isDim = false }: { body: string; color: string; i
   </p>
 );
 
-const EditMessage = ({ message, partnerName, onClose }: { message: IChatMessage; partnerName: string; onClose: () => void }) => {
+const EditMessage = ({ message, onClose }: { message: IChatMessage; onClose: () => void }) => {
   const update = useUpdateChatMutation();
   return (
     <MessageEditDialog
       body={message.body}
       maxLength={CHAT_MAX_LENGTH}
-      partnerName={partnerName}
       updateMutation={{ ...update, mutate: (body, options) => update.mutate({ id: message.id, body }, options) }}
       onClose={onClose}
     />

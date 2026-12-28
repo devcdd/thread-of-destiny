@@ -47,7 +47,7 @@ const ResultRow = ({ game, me, partner, isUnseen }: { game: IBalanceGame; me: IP
         )}
       </dl>
       <div className="mt-1 -mb-1.5 flex justify-end">
-        <ShareButton isGhost card={{ gameId: game.id }} />
+        <ShareButton isGhost gameId={game.id} />
       </div>
       {isUnseen && (
         <span className="absolute top-5 right-0 size-2.5 rounded-full bg-thread">

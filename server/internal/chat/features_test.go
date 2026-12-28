@@ -104,6 +104,43 @@ func TestSharedQuestionCountsAsMessage(t *testing.T) {
 	}
 }
 
+func TestAttachedQuestionStaysOnMessage(t *testing.T) {
+	a := newDBApp(t)
+	ctx := context.Background()
+	me, partner := testutil.NewTestCouple(t, a.App)
+	var questionID string
+	if err := a.DB.QueryRow(ctx, `insert into questions (couple_id, author_id, title, kind, mode) values ($1, $2, '여행 어디로 갈까?', 'text', 'together') returning id::text`, me.CoupleID, me.ID).Scan(&questionID); err != nil {
+		t.Fatal(err)
+	}
+	code, m := call[message](t, a.HandleSendMessage, me, http.MethodPost, "/", "", fmt.Sprintf(`{"id":%q,"questionId":%q,"body":"강릉 어때?"}`, idOf(1), questionID))
+	if code != http.StatusCreated || m.Kind != "text" || m.IsShared || m.QuestionID == nil || unread(t, a, partner) != 1 {
+		t.Fatalf("글을 같이 보내면 카드가 아니라 질문을 붙인 메시지다: %d %+v", code, m)
+	}
+	var jpg bytes.Buffer
+	if err := jpeg.Encode(&jpg, image.NewRGBA(image.Rect(0, 0, 4, 4)), nil); err != nil {
+		t.Fatal(err)
+	}
+	if code, m := call[message](t, a.HandleSendPhoto, me, http.MethodPost, "/?question="+questionID, idOf(2), jpg.String()); code != http.StatusCreated || m.QuestionID == nil {
+		t.Fatalf("사진에도 질문을 붙인다: %d %+v", code, m)
+	}
+	if code, m := call[message](t, a.HandleUpdateMessage, me, http.MethodPut, "/", idOf(1), `{"body":"부산 어때?"}`); code != http.StatusOK || m.QuestionID == nil {
+		t.Fatalf("수정해도 질문은 붙어 있다: %d %+v", code, m)
+	}
+	type result struct {
+		Hits []searchHit `json:"hits"`
+	}
+	if _, got := call[result](t, a.HandleSearch, me, http.MethodGet, "/?q=여행", "", ""); len(got.Hits) != 0 {
+		t.Fatalf("질문 글로는 카드만 찾는다: %+v", got.Hits)
+	}
+	if _, got := call[result](t, a.HandleSearch, me, http.MethodGet, "/?q=부산", "", ""); len(got.Hits) != 1 || got.Hits[0].QuestionTitle != "" {
+		t.Fatalf("질문을 붙인 메시지는 제 글로 찾는다: %+v", got.Hits)
+	}
+	if code, m := call[message](t, a.HandleSendMessage, me, http.MethodPost, "/", "", fmt.Sprintf(`{"id":%q,"questionId":%q,"body":"이건 남겨 줘"}`, idOf(3), idOf(99))); code != http.StatusCreated || m.QuestionID != nil {
+		t.Fatalf("그 사이 지워진 질문이면 질문만 떼고 보낸다: %d %+v", code, m)
+	}
+	a.Notifying.Wait()
+}
+
 func TestSearch(t *testing.T) {
 	a := newDBApp(t)
 	me, partner := testutil.NewTestCouple(t, a.App)

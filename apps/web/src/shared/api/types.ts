@@ -51,7 +51,7 @@ export interface IMe {
   passes: { granted: number; used: number; left: number } | null;
   /** 한국 시간 기준 오늘(YYYY-MM-DD) */
   today: string;
-  /** 내가 아직 답하지 않았거나 상대가 남긴 새 대화가 있는 소곤소곤 질문 수 */
+  /** 내가 답할 차례인 소곤소곤 질문 수 */
   waitingQuestions: number;
   /** 소곤소곤 채팅에서 아직 읽지 않은 메시지 수. 예전 서버는 보내지 않는다 */
   unreadChats?: number;

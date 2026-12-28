@@ -1,5 +1,4 @@
 import type { IQuestionPage, IQuestionSummary, TQuestionSection } from "./api";
-import { awaitsMe } from "./questionStatus";
 
 export interface IQuestionGroup {
   /** 예전 서버가 묶음을 보내지 않으면 비어 있다 */
@@ -24,16 +23,13 @@ export const groupQuestions = (pages: IQuestionPage[]): IQuestionGroup[] => {
   return [...groups].map(([section, questions]) => ({ section, questions }));
 };
 
-/** 묶음의 제목. 내가 볼 것만 탭 배지와 같은 수를 붙인다. 보관함과 예전 서버의 목록은 묶지 않아서 undefined다 */
+/** 묶음의 제목. 답할 질문만 탭 배지와 같은 수를 붙인다. 보관함과 예전 서버의 목록은 묶지 않아서 undefined다 */
 export const groupTitleOf = ({ section, questions }: IQuestionGroup, partnerName: string): { text: string; count?: number } | undefined => {
   switch (section) {
     case "pinned":
       return { text: "고정한 질문" };
-    case "me": {
-      const toAnswer = questions.filter(awaitsMe).length;
-      const text = toAnswer === questions.length ? "답할 질문" : toAnswer === 0 ? "새 대화가 온 질문" : "답할 질문과 새 대화";
-      return { text, count: questions.length };
-    }
+    case "me":
+      return { text: "답할 질문", count: questions.length };
     case "partner":
       return { text: `${partnerName}의 답을 기다리는 질문` };
     case "done":

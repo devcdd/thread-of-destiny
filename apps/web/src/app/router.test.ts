@@ -345,7 +345,7 @@ describe("parseRoute", () => {
     expect(parseRoute("/calendar/24450450-378a-47c6-b306-acc8e5479e03/edit?day=2026-12-24")).toEqual({ ...edit, day: "2026-12-24" });
     const id = "24450450-378a-47c6-b306-acc8e5479e03";
     expect(parseRoute(`/decide/${id}`)).toEqual({ name: "question", id });
-    expect(parseRoute(`/decide/${id}/chat`)).toEqual({ name: "question-chat", id });
+    expect(parseRoute(`/decide/${id}/chat`)).toEqual({ name: "question", id });
     expect(parseRoute("/auth/kakao")).toEqual({ name: "kakao-callback" });
     expect(parseRoute("/invite")).toEqual({ name: "invite" });
     expect(parseRoute("/privacy")).toEqual({ name: "policy", page: "privacy" });
@@ -402,12 +402,13 @@ describe("parseRoute", () => {
     expect(parseRoute("/gifts/booth/jam/nope")).not.toEqual(expect.objectContaining({ name: "booth-jam" }));
   });
 
-  it("대화는 쿼리스트링의 메시지 id를 받는다", () => {
+  it("채팅은 쿼리스트링의 메시지와 질문 id를 받고, 예전 질문 대화 주소는 질문을 연다", () => {
     const id = "24450450-378a-47c6-b306-acc8e5479e03";
     const message = "0b9c7e2a-4f1d-4c3a-9e8b-1a2b3c4d5e6f";
-    expect(parseRoute(`/decide/${id}/chat?message=${message}`)).toEqual({ name: "question-chat", id, message });
+    expect(parseRoute(`/decide/${id}/chat?message=${message}`)).toEqual({ name: "question", id });
     expect(parseRoute(`/decide?message=${message}`)).toEqual({ name: "chat", message });
-    expect(parseRoute(`/decide/${id}/chat?message=nope`)).toEqual({ name: "question-chat", id });
+    expect(parseRoute(`/decide?question=${id}`)).toEqual({ name: "chat", question: id });
+    expect(parseRoute("/decide?question=nope")).toEqual({ name: "chat" });
     expect(parseRoute(`/decide/${id}?message=${message}`)).toEqual({ name: "question", id });
   });
 

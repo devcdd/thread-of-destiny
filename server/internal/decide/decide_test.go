@@ -142,9 +142,6 @@ func TestQuestionDeleteByAuthor(t *testing.T) {
 	me, partner := newTestCouple(t, a)
 
 	_, q := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"주말에 뭐 할까","kind":"text","mode":"together"}`)
-	if code, _ := call(t, a.HandleAddQuestionMessage, partner, http.MethodPost, q.ID, `{"body":"바다 가자"}`); code != http.StatusOK {
-		t.Fatalf("대화를 남기지 못했다: %d", code)
-	}
 	if code, _ := call(t, a.HandleDeleteQuestion, partner, http.MethodDelete, q.ID, ""); code != http.StatusForbidden {
 		t.Fatalf("상대는 지울 수 없어야 한다: %d", code)
 	}
@@ -192,7 +189,7 @@ func TestCreateQuestionWithMyAnswer(t *testing.T) {
 	}
 }
 
-func TestMatchedAnswersAndChatAfterReveal(t *testing.T) {
+func TestMatchedAnswers(t *testing.T) {
 	a := newDBApp(t)
 	me, partner := newTestCouple(t, a)
 
@@ -200,16 +197,10 @@ func TestMatchedAnswersAndChatAfterReveal(t *testing.T) {
 	if q.Matched != nil {
 		t.Fatal("한 사람만 답했으면 같은지 알리지 않아야 한다")
 	}
-	if code, _ := call(t, a.HandleAddQuestionMessage, me, http.MethodPost, q.ID, `{"body":"뭐 골랐어?"}`); code != http.StatusBadRequest {
-		t.Fatalf("각자 답하기는 답이 열리기 전에 대화할 수 없어야 한다: %d", code)
-	}
 
 	code, both := call(t, a.HandleAnswerQuestion, partner, http.MethodPut, q.ID, fmt.Sprintf(`{"optionId":%q}`, optionID(t, q, "반지")))
 	if code != http.StatusOK || both.Matched == nil || !*both.Matched {
 		t.Fatalf("같은 걸 골랐으면 matched가 true여야 한다: %d %+v", code, both.Matched)
-	}
-	if code, _ := call(t, a.HandleAddQuestionMessage, partner, http.MethodPost, q.ID, `{"body":"역시 반지지"}`); code != http.StatusOK {
-		t.Fatalf("답이 열린 각자 답하기는 대화할 수 있어야 한다: %d", code)
 	}
 
 	_, split := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"저녁","kind":"choice","mode":"together","options":["파스타","초밥"],"answer":"파스타"}`)
@@ -268,69 +259,6 @@ func TestQuestionPokesShareOneInboxRow(t *testing.T) {
 	}
 }
 
-func TestUpdateQuestionMessage(t *testing.T) {
-	a := newDBApp(t)
-	me, partner := newTestCouple(t, a)
-	edit := func(u core.User, questionID, messageID, body string) (int, questionDetail) {
-		t.Helper()
-		return callPath(t, a.HandleUpdateQuestionMessage, u, http.MethodPut, map[string]string{"id": questionID, "messageId": messageID}, body)
-	}
-
-	_, q := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"주말에 뭐 할까","kind":"text","mode":"together"}`)
-	_, sent := call(t, a.HandleAddQuestionMessage, me, http.MethodPost, q.ID, `{"body":"바다 가쟈"}`)
-	if len(sent.Messages) != 1 || sent.Messages[0].EditedAt != nil {
-		t.Fatalf("보낸 메시지에는 수정한 때가 없어야 한다: %+v", sent.Messages)
-	}
-	message := sent.Messages[0]
-	notified := inboxCount(t, a, partner)
-
-	if code, same := edit(me, q.ID, message.ID, `{"body":" 바다 가쟈 "}`); code != http.StatusOK || same.Messages[0].EditedAt != nil {
-		t.Fatalf("내용이 그대로면 수정한 때를 남기지 않아야 한다: %d %+v", code, same.Messages)
-	}
-	code, edited := edit(me, q.ID, message.ID, `{"body":"바다 가자"}`)
-	if code != http.StatusOK || len(edited.Messages) != 1 || edited.Messages[0].Body != "바다 가자" || edited.Messages[0].EditedAt == nil {
-		t.Fatalf("내 메시지를 수정하고 수정한 때를 남겨야 한다: %d %+v", code, edited.Messages)
-	}
-	if !edited.Messages[0].CreatedAt.Equal(message.CreatedAt) {
-		t.Fatal("수정해도 보낸 때는 그대로여야 한다")
-	}
-	if n := inboxCount(t, a, partner); n != notified {
-		t.Fatalf("수정은 상대에게 알리지 않아야 한다: %d -> %d", notified, n)
-	}
-
-	if code, _ := edit(partner, q.ID, message.ID, `{"body":"산 가자"}`); code != http.StatusNotFound {
-		t.Fatalf("상대 메시지는 수정할 수 없어야 한다: %d", code)
-	}
-	if code, _ := edit(me, q.ID, message.ID, `{"body":"  "}`); code != http.StatusBadRequest {
-		t.Fatalf("빈 내용은 400이어야 한다: %d", code)
-	}
-	_, other := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"저녁","kind":"text","mode":"together"}`)
-	if code, _ := edit(me, other.ID, message.ID, `{"body":"산 가자"}`); code != http.StatusNotFound {
-		t.Fatalf("다른 질문의 주소로는 수정할 수 없어야 한다: %d", code)
-	}
-	if _, seen := call(t, a.HandleGetQuestion, partner, http.MethodGet, q.ID, ""); seen.Messages[0].Body != "바다 가자" {
-		t.Fatalf("막힌 수정은 내용을 바꾸지 않아야 한다: %+v", seen.Messages)
-	}
-
-	if code, _ := call(t, a.HandleArchiveQuestion, me, http.MethodPut, q.ID, `{"archived":true}`); code != http.StatusOK {
-		t.Fatalf("보관하지 못했다: %d", code)
-	}
-	if code, archived := edit(me, q.ID, message.ID, `{"body":"보관한 뒤"}`); code != http.StatusOK || archived.Messages[0].Body != "보관한 뒤" {
-		t.Fatalf("보관한 질문도 메시지 보내기처럼 수정할 수 있어야 한다: %d %+v", code, archived.Messages)
-	}
-}
-
-func unreadOf(t *testing.T, a *Service, u core.User, questionID string) int {
-	t.Helper()
-	for _, s := range listQuestions(t, a, u) {
-		if s.ID == questionID {
-			return s.UnreadCount
-		}
-	}
-	t.Fatalf("목록에 질문 %s가 없다", questionID)
-	return 0
-}
-
 func waitingOf(t *testing.T, a *Service, u core.User) int {
 	t.Helper()
 	n, err := a.WaitingQuestions(context.Background(), u)
@@ -338,127 +266,6 @@ func waitingOf(t *testing.T, a *Service, u core.User) int {
 		t.Fatal(err)
 	}
 	return n
-}
-
-func TestUnreadMessages(t *testing.T) {
-	a := newDBApp(t)
-	me, partner := newTestCouple(t, a)
-	say := func(u core.User, questionID, text string) questionDetail {
-		t.Helper()
-		code, d := call(t, a.HandleAddQuestionMessage, u, http.MethodPost, questionID, fmt.Sprintf(`{"body":%q}`, text))
-		if code != http.StatusOK {
-			t.Fatalf("대화를 남기지 못했다: %d", code)
-		}
-		return d
-	}
-
-	_, q := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"주말에 뭐 할까","kind":"text","mode":"together"}`)
-	call(t, a.HandleAnswerQuestion, me, http.MethodPut, q.ID, `{"body":"바다"}`)
-	call(t, a.HandleAnswerQuestion, partner, http.MethodPut, q.ID, `{"body":"산"}`)
-	if waitingOf(t, a, me) != 0 || waitingOf(t, a, partner) != 0 {
-		t.Fatal("둘 다 답했고 대화가 없으면 배지에 세지 않아야 한다")
-	}
-
-	if sent := say(me, q.ID, "바다 가자"); sent.UnreadCount != 0 || unreadOf(t, a, me, q.ID) != 0 || waitingOf(t, a, me) != 0 {
-		t.Fatalf("내가 보낸 메시지는 새 대화가 아니다: %d", sent.UnreadCount)
-	}
-	say(me, q.ID, "토요일 어때")
-	if n := unreadOf(t, a, partner, q.ID); n != 2 {
-		t.Fatalf("상대에게는 한 번도 안 본 메시지가 모두 새 대화여야 한다: %d", n)
-	}
-	if n := waitingOf(t, a, partner); n != 1 {
-		t.Fatalf("둘 다 답한 질문도 새 대화가 있으면 배지에 세야 한다: %d", n)
-	}
-	if _, seen := call(t, a.HandleGetQuestion, partner, http.MethodGet, q.ID, ""); seen.UnreadCount != 2 || unreadOf(t, a, partner, q.ID) != 2 {
-		t.Fatalf("질문을 받아 가는 것만으로는 본 것으로 적지 않아야 한다: %d", seen.UnreadCount)
-	}
-
-	code, read := call(t, a.HandleReadQuestion, partner, http.MethodPost, q.ID, "")
-	if code != http.StatusOK || read.UnreadCount != 0 || unreadOf(t, a, partner, q.ID) != 0 || waitingOf(t, a, partner) != 0 {
-		t.Fatalf("본 것으로 적으면 새 대화와 배지가 지워져야 한다: %d %d", code, read.UnreadCount)
-	}
-
-	replied := say(partner, q.ID, "좋아")
-	if replied.UnreadCount != 0 || unreadOf(t, a, me, q.ID) != 1 || waitingOf(t, a, me) != 1 {
-		t.Fatalf("상대가 답장하면 나에게만 새 대화여야 한다: %d %d", replied.UnreadCount, unreadOf(t, a, me, q.ID))
-	}
-	mine := replied.Messages[0]
-	if code, _ := callPath(t, a.HandleUpdateQuestionMessage, me, http.MethodPut, map[string]string{"id": q.ID, "messageId": mine.ID}, `{"body":"바다 보러 가자"}`); code != http.StatusOK {
-		t.Fatalf("메시지를 수정하지 못했다: %d", code)
-	}
-	if n := unreadOf(t, a, partner, q.ID); n != 0 {
-		t.Fatalf("이미 본 메시지는 수정해도 새 대화가 아니다: %d", n)
-	}
-	call(t, a.HandleReadQuestion, me, http.MethodPost, q.ID, "")
-	say(partner, q.ID, "몇 시에 볼까")
-	if n := unreadOf(t, a, me, q.ID); n != 1 {
-		t.Fatalf("본 뒤에 온 메시지만 새 대화여야 한다: %d", n)
-	}
-
-	_, waiting := call(t, a.HandleCreateQuestion, partner, http.MethodPost, "", `{"title":"저녁","kind":"text","mode":"together"}`)
-	say(partner, waiting.ID, "파스타?")
-	if n := waitingOf(t, a, me); n != 2 {
-		t.Fatalf("답하지 않았고 새 대화도 있는 질문은 한 번만 세야 한다: %d", n)
-	}
-
-	if code, _ := call(t, a.HandleArchiveQuestion, me, http.MethodPut, q.ID, `{"archived":true}`); code != http.StatusOK {
-		t.Fatalf("보관하지 못했다: %d", code)
-	}
-	if n := waitingOf(t, a, me); n != 1 {
-		t.Fatalf("보관한 질문은 새 대화가 있어도 배지에서 빠져야 한다: %d", n)
-	}
-	if code, _ := call(t, a.HandleReadQuestion, me, http.MethodPost, "00000000-0000-0000-0000-000000000000", ""); code != http.StatusNotFound {
-		t.Fatalf("없는 질문은 404여야 한다: %d", code)
-	}
-}
-
-func TestQuestionReadsBackfill(t *testing.T) {
-	a := newDBApp(t)
-	me, partner := newTestCouple(t, a)
-	ctx := context.Background()
-
-	_, q := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"주말에 뭐 할까","kind":"text","mode":"together"}`)
-	call(t, a.HandleAnswerQuestion, me, http.MethodPut, q.ID, `{"body":"바다"}`)
-	call(t, a.HandleAddQuestionMessage, partner, http.MethodPost, q.ID, `{"body":"예전에 남긴 말"}`)
-
-	// question_reads가 생기기 전의 DB처럼 되돌린 뒤 서버를 다시 켤 때처럼 스키마를 한 번 더 돌린다.
-	if _, err := a.DB.Exec(ctx, `drop table question_reads; delete from data_migrations where name = 'backfill-question-reads'`); err != nil {
-		t.Fatal(err)
-	}
-	if _, err := a.DB.Exec(ctx, core.SchemaSQL); err != nil {
-		t.Fatal(err)
-	}
-	if unreadOf(t, a, me, q.ID) != 0 || waitingOf(t, a, me) != 0 {
-		t.Fatalf("표가 생기기 전에 오간 대화는 본 것으로 쳐야 한다: %d", unreadOf(t, a, me, q.ID))
-	}
-
-	call(t, a.HandleAddQuestionMessage, partner, http.MethodPost, q.ID, `{"body":"새로 남긴 말"}`)
-	if _, err := a.DB.Exec(ctx, core.SchemaSQL); err != nil {
-		t.Fatal(err)
-	}
-	if n := unreadOf(t, a, me, q.ID); n != 1 {
-		t.Fatalf("서버를 다시 켜도 그 뒤에 온 새 대화는 남아야 한다: %d", n)
-	}
-}
-
-func TestChatNotePointsAtMessage(t *testing.T) {
-	a := newDBApp(t)
-	me, partner := newTestCouple(t, a)
-
-	_, q := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"저녁","kind":"choice","mode":"together","options":["파스타","초밥"]}`)
-	code, said := call(t, a.HandleAddQuestionMessage, me, http.MethodPost, q.ID, `{"body":"초밥 어때?"}`)
-	if code != http.StatusOK || len(said.Messages) != 1 {
-		t.Fatalf("대화 남기기: %d %+v", code, said.Messages)
-	}
-	a.Notifying.Wait()
-
-	var path string
-	if err := a.DB.QueryRow(context.Background(), `select path from inbox_items where user_id = $1 and kind = $2`, partner.ID, core.PushChat).Scan(&path); err != nil {
-		t.Fatal(err)
-	}
-	if want := "/decide/" + q.ID + "/chat?message=" + said.Messages[0].ID; path != want {
-		t.Fatalf("대화 알림이 그 메시지를 가리켜야 한다: %s, 바란 값 %s", path, want)
-	}
 }
 
 func TestPokeNeedsMyAnswer(t *testing.T) {
@@ -601,38 +408,45 @@ func TestAskOnlyQuestion(t *testing.T) {
 	}
 }
 
-func TestChatCountsAsAnswerInOpenTextQuestion(t *testing.T) {
+// 대화로 답해 둔 질문이 채팅과 합친 뒤에 다시 답할 질문으로 돌아오면 안 된다.
+func TestOnlyOldChatCountsAsAnswer(t *testing.T) {
 	a := newDBApp(t)
 	me, partner := newTestCouple(t, a)
 	_, q := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"크리스마스 계획 짜자","kind":"text","mode":"together"}`)
 	call(t, a.HandleAnswerQuestion, partner, http.MethodPut, q.ID, `{"body":"24일 저녁 어때"}`)
-	if waitingOf(t, a, me) != 1 {
-		t.Fatal("상대가 답했으면 내 차례여야 한다")
+	talk(t, a, me, q.ID, 1, "좋아! 24일은 6시에 보자")
+	if _, d := call(t, a.HandleGetQuestion, me, http.MethodGet, q.ID, ""); d.MineAnswered || !d.AwaitsMe || waitingOf(t, a, me) != 1 {
+		t.Fatalf("채팅에서 이야기한 것은 답이 아니다: %+v", d.questionSummary)
 	}
-	if code, _ := call(t, a.HandlePoke, partner, http.MethodPost, q.ID, ""); code != http.StatusOK {
-		t.Fatalf("답하지 않은 상대는 찌를 수 있어야 한다: %d", code)
+	oldMessage(t, a, me, q.ID, "예전에 남긴 답")
+	if _, d := call(t, a.HandleGetQuestion, me, http.MethodGet, q.ID, ""); !d.MineAnswered || d.Mine != nil || waitingOf(t, a, me) != 0 || len(d.Messages) != 1 || d.MessageCount != 2 {
+		t.Fatalf("예전 대화는 그대로 답으로 보고 따로 준다: %+v", d)
 	}
-	if _, d := call(t, a.HandleAddQuestionMessage, me, http.MethodPost, q.ID, `{"body":"좋아! 24일은 6시에 보자"}`); !d.MineAnswered || d.AwaitsMe || d.Mine != nil || waitingOf(t, a, me) != 0 {
-		t.Fatalf("대화로 답했으면 배지에서 빠져야 한다: %+v", d.questionSummary)
+}
+
+func TestTalkInChatBelongsToQuestion(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	_, q := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"저녁","kind":"choice","mode":"each","options":["파스타","초밥"]}`)
+	answerWith(t, a, me, q, "초밥")
+	answerWith(t, a, partner, q, "초밥")
+	said := talk(t, a, partner, q.ID, 1, "어디 초밥?")
+	_, d := call(t, a.HandleGetQuestion, me, http.MethodGet, q.ID, "")
+	if len(d.Chats) != 1 || d.Chats[0].ID != said || d.Chats[0].Body != "어디 초밥?" || d.MessageCount != 1 {
+		t.Fatalf("질문을 붙여 보낸 메시지만 모아 준다: %+v", d.Chats)
 	}
-	if _, d := call(t, a.HandleGetQuestion, partner, http.MethodGet, q.ID, ""); d.MyPokeAt != nil {
-		t.Fatal("대화로 답해도 찌른 표시가 지워져야 한다")
+	if n, err := a.Chat.Unread(context.Background(), me); err != nil || n != 1 || waitingOf(t, a, me) != 0 {
+		t.Fatalf("새 메시지는 채팅에서만 센다: %d %v", n, err)
 	}
-	if code, _ := call(t, a.HandlePoke, partner, http.MethodPost, q.ID, ""); code != http.StatusConflict {
-		t.Fatalf("대화로 답한 사람은 찌를 수 없어야 한다: %d", code)
+	call(t, a.Chat.HandleDeleteMessage, partner, http.MethodDelete, said, "")
+	if _, d := call(t, a.HandleGetQuestion, me, http.MethodGet, q.ID, ""); len(d.Chats) != 0 || d.MessageCount != 0 {
+		t.Fatalf("채팅에서 지운 메시지는 질문에서도 빠진다: %+v", d.Chats)
 	}
 
-	_, choice := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"저녁","kind":"choice","mode":"together","options":["파스타","초밥"]}`)
-	if _, d := call(t, a.HandleAddQuestionMessage, partner, http.MethodPost, choice.ID, `{"body":"둘 다 좋은데"}`); d.MineAnswered || !d.AwaitsMe {
-		t.Fatalf("고르기 질문은 대화를 남겨도 골라야 답한 것이다: %+v", d.questionSummary)
-	}
-
-	_, open := call(t, a.HandleCreateQuestion, partner, http.MethodPost, "", `{"title":"주말에 뭐 할까","kind":"text","mode":"together"}`)
-	if _, d := call(t, a.HandleAddQuestionMessage, me, http.MethodPost, open.ID, `{"body":"글쎄"}`); !d.MineAnswered {
-		t.Fatalf("대화로 답한 것으로 봐야 한다: %+v", d.questionSummary)
-	}
-	if _, d := call(t, a.HandleGetQuestion, partner, http.MethodGet, open.ID, ""); !d.PartnerAnswered || !d.CanEdit {
-		t.Fatalf("대화만 오간 질문은 지금처럼 만든 사람이 고칠 수 있어야 한다: %+v", d)
+	stranger, _ := newTestCouple(t, a)
+	talk(t, a, stranger, q.ID, 2, "남의 질문")
+	if _, d := call(t, a.HandleGetQuestion, me, http.MethodGet, q.ID, ""); len(d.Chats) != 0 {
+		t.Fatalf("남의 질문에는 붙지 않는다: %+v", d.Chats)
 	}
 }
 
@@ -646,12 +460,9 @@ func TestNewMessageReopensArchivedQuestion(t *testing.T) {
 	if len(listQuestions(t, a, partner)) != 0 {
 		t.Fatal("한 사람이 보관하면 상대 목록에서도 빠져야 한다")
 	}
-	_, said := call(t, a.HandleAddQuestionMessage, me, http.MethodPost, q.ID, `{"body":"숙소 예약했어"}`)
-	if said.ArchivedAt != nil {
-		t.Fatal("보관한 질문에 새 대화가 오면 진행 중으로 돌아와야 한다")
-	}
-	if list := listQuestions(t, a, partner); len(list) != 1 || list[0].UnreadCount != 1 || waitingOf(t, a, partner) != 1 {
-		t.Fatalf("상대의 목록과 배지에 새 대화가 보여야 한다: %+v", list)
+	talk(t, a, me, q.ID, 1, "숙소 예약했어")
+	if list := listQuestions(t, a, partner); len(list) != 1 || list[0].ArchivedAt != nil {
+		t.Fatalf("보관한 질문을 붙여 이야기하면 진행 중으로 돌아와야 한다: %+v", list)
 	}
 }
 
@@ -692,11 +503,11 @@ func TestListSections(t *testing.T) {
 	want("묶음 차례", me, "pinned 고정한 것", "me 답할 것", "partner 내가 물은 것", "done 둘 다 답한 것")
 	want("상대에게는 반대로 묶인다", partner, "me 고정한 것", "me 내가 물은 것", "partner 답할 것", "done 둘 다 답한 것")
 
-	call(t, a.HandleAddQuestionMessage, partner, http.MethodPost, done.ID, `{"body":"예약했어"}`)
+	talk(t, a, partner, done.ID, 1, "예약했어")
 	answerWith(t, a, partner, mine, "가")
 	answerWith(t, a, me, toAnswer, "가")
 	answerWith(t, a, partner, toAnswer, "나")
-	want("새 대화가 온 질문과 상대가 답한 내 질문도 답할 묶음이다", me, "pinned 고정한 것", "me 둘 다 답한 것", "me 내가 물은 것", "done 답할 것")
+	want("상대가 답한 내 질문은 답할 묶음이고, 이야기만 온 질문은 아니다", me, "pinned 고정한 것", "me 내가 물은 것", "done 둘 다 답한 것", "done 답할 것")
 
 	call(t, a.HandleArchiveQuestion, me, http.MethodPut, toAnswer.ID, `{"archived":true}`)
 	if list, _ := listPage(t, a, me, "?archived=true"); len(list) != 1 || list[0].Section != "archived" {
@@ -779,61 +590,16 @@ func TestChangeQuestionForm(t *testing.T) {
 		t.Fatalf("모르는 종류는 400이어야 한다: %d", code)
 	}
 
-	call(t, a.HandleAddQuestionMessage, partner, http.MethodPost, q.ID, `{"body":"둘 다 좋은데"}`)
+	talk(t, a, partner, q.ID, 1, "둘 다 좋은데")
+	if code, _ := edit(q.ID, `{"title":"커플템","kind":"text","mode":"together"}`); code != http.StatusOK {
+		t.Fatalf("채팅에서 이야기한 질문은 종류를 바꿀 수 있어야 한다: %d", code)
+	}
+	oldMessage(t, a, partner, q.ID, "예전 대화")
 	if code, _ := edit(q.ID, `{"title":"커플템","kind":"text","mode":"each"}`); code != http.StatusConflict {
-		t.Fatalf("대화를 나눈 뒤에는 종류를 바꿀 수 없어야 한다: %d", code)
+		t.Fatalf("예전 대화가 있으면 종류를 바꿀 수 없어야 한다: %d", code)
 	}
-	if code, d := edit(q.ID, `{"title":"커플템 고르자","options":[{"label":"시계"},{"label":"신발"}]}`); code != http.StatusOK || d.Title != "커플템 고르자" {
-		t.Fatalf("대화를 나눈 뒤에도 질문과 선택지는 고칠 수 있어야 한다: %d", code)
-	}
-}
-
-func TestDeleteQuestionMessage(t *testing.T) {
-	a := newDBApp(t)
-	me, partner := newTestCouple(t, a)
-	remove := func(u core.User, questionID, messageID string) (int, questionDetail) {
-		t.Helper()
-		return callPath(t, a.HandleDeleteQuestionMessage, u, http.MethodDelete, map[string]string{"id": questionID, "messageId": messageID}, "")
-	}
-	say := func(u core.User, q questionDetail, body string) questionMessage {
-		t.Helper()
-		code, d := call(t, a.HandleAddQuestionMessage, u, http.MethodPost, q.ID, fmt.Sprintf(`{"body":%q}`, body))
-		if code != http.StatusOK {
-			t.Fatalf("대화를 남기지 못했다: %d", code)
-		}
-		a.Notifying.Wait()
-		return d.Messages[len(d.Messages)-1]
-	}
-
-	_, q := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"주말에 뭐 할까","kind":"text","mode":"together"}`)
-	clearInbox(t, a)
-	first, second := say(partner, q, "바다 가자"), say(partner, q, "아니 산 가자")
-	if code, _ := remove(me, q.ID, first.ID); code != http.StatusNotFound {
-		t.Fatalf("상대 메시지는 지울 수 없어야 한다: %d", code)
-	}
-	code, d := remove(partner, q.ID, second.ID)
-	if code != http.StatusOK || len(d.Messages) != 2 || d.Messages[1].DeletedAt == nil || d.Messages[1].Body != deletedMessageBody || d.Messages[0].Body != "바다 가자" {
-		t.Fatalf("지운 자리는 남기고 글만 지워야 한다: %d %+v", code, d.Messages)
-	}
-	if n := inboxCount(t, a, me); n != 1 {
-		t.Fatalf("지운 메시지의 소식만 빠져야 한다: %d", n)
-	}
-	if s := listQuestions(t, a, me)[0]; s.MessageCount != 1 || s.UnreadCount != 1 || !s.PartnerAnswered {
-		t.Fatalf("지운 메시지는 대화 수에 세지 않아야 한다: %+v", s)
-	}
-	if code, _ := callPath(t, a.HandleUpdateQuestionMessage, partner, http.MethodPut, map[string]string{"id": q.ID, "messageId": second.ID}, `{"body":"강 가자"}`); code != http.StatusNotFound {
-		t.Fatalf("지운 메시지는 수정할 수 없어야 한다: %d", code)
-	}
-	if code, _ := remove(partner, q.ID, second.ID); code != http.StatusNotFound {
-		t.Fatalf("이미 지운 메시지는 다시 지울 수 없어야 한다: %d", code)
-	}
-
-	remove(partner, q.ID, first.ID)
-	if s := listQuestions(t, a, me)[0]; s.MessageCount != 0 || s.UnreadCount != 0 || s.PartnerAnswered || !s.AwaitsPartner {
-		t.Fatalf("답 대신 남긴 대화를 모두 지우면 답하지 않은 것으로 돌아가야 한다: %+v", s)
-	}
-	if code, _ := call(t, a.HandleUpdateQuestion, me, http.MethodPut, q.ID, `{"title":"주말에 뭐 할까","kind":"text","mode":"each"}`); code != http.StatusOK {
-		t.Fatalf("남은 대화가 없으면 종류를 바꿀 수 있어야 한다: %d", code)
+	if code, d := edit(q.ID, `{"title":"커플템 고르자"}`); code != http.StatusOK || d.Title != "커플템 고르자" {
+		t.Fatalf("예전 대화가 있어도 질문 글은 고칠 수 있어야 한다: %d", code)
 	}
 }
 
@@ -866,12 +632,14 @@ func TestSearchQuestions(t *testing.T) {
 	}
 
 	_, trip := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"숙소 어디로 할까","kind":"choice","mode":"together","options":["강릉","속초"]}`)
-	_, said := call(t, a.HandleAddQuestionMessage, partner, http.MethodPost, trip.ID, `{"body":"바다보이는집 100% 좋대"}`)
+	said := talk(t, a, partner, trip.ID, 1, "바다보이는집 100% 좋대")
+	oldMessage(t, a, me, trip.ID, "예전에는 펜션도 봤어")
 	_, thanks := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"제일 고마웠던 일은","kind":"text","mode":"each"}`)
 	call(t, a.HandleAnswerQuestion, partner, http.MethodPut, thanks.ID, `{"body":"공항에 데리러 온 날"}`)
 	_, old := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"여름 바다 어디","kind":"text","mode":"together"}`)
 	call(t, a.HandleArchiveQuestion, me, http.MethodPut, old.ID, `{"archived":true}`)
 
+	expect(me, "펜션", false, []string{trip.Title}, 0)
 	expect(me, "강릉", false, []string{trip.Title}, 0)
 	expect(me, "바다", false, []string{trip.Title}, 1)
 	expect(me, "바다", true, []string{old.Title}, 1)
@@ -884,9 +652,9 @@ func TestSearchQuestions(t *testing.T) {
 	call(t, a.HandleAnswerQuestion, me, http.MethodPut, thanks.ID, `{"body":"죽 사 온 날"}`)
 	expect(me, "공항", false, []string{thanks.Title}, 0)
 
-	callPath(t, a.HandleDeleteQuestionMessage, partner, http.MethodDelete, map[string]string{"id": trip.ID, "messageId": said.Messages[0].ID}, "")
+	call(t, a.Chat.HandleDeleteMessage, partner, http.MethodDelete, said, "")
 	expect(me, "바다보이는집", false, []string{}, 0)
-	expect(me, "지운 메시지", false, []string{}, 0)
+	expect(me, "삭제된 메시지", false, []string{}, 0)
 }
 
 func TestQuestionCardFollowsQuestion(t *testing.T) {
@@ -907,10 +675,22 @@ func TestQuestionCardFollowsQuestion(t *testing.T) {
 	if n, err := a.Chat.Unread(context.Background(), partner); err != nil || n != 0 {
 		t.Fatalf("질문 카드는 정하자 배지가 세어서 새 대화로 치지 않는다: %d %v", n, err)
 	}
+	talk(t, a, partner, q.ID, 1, "국밥?")
+	talk(t, a, me, q.ID, 2, "좋아")
 	if code, _ := call(t, a.HandleDeleteQuestion, me, http.MethodDelete, q.ID, ""); code != http.StatusNoContent {
 		t.Fatalf("지우기: %d", code)
 	}
 	if id, isDeleted := card(); id != nil || !isDeleted {
 		t.Fatalf("질문을 지우면 카드는 지운 자리로 남는다: %v %v", id, isDeleted)
+	}
+	var kept, revs int
+	var isCaughtUp bool
+	if err := a.DB.QueryRow(context.Background(), `select count(*) filter (where kind = 'text' and question_id is null and deleted_at is null), count(distinct rev),
+			max(rev) = (select chat_rev from couples where id = $1) and min(rev) > 3
+		from chat_messages where couple_id = $1`, me.CoupleID).Scan(&kept, &revs, &isCaughtUp); err != nil {
+		t.Fatal(err)
+	}
+	if kept != 2 || revs != 3 || !isCaughtUp {
+		t.Fatalf("붙여 보낸 메시지는 질문만 떼고 채팅에 남고, 저마다 새 번호를 받는다: %d %d %v", kept, revs, isCaughtUp)
 	}
 }

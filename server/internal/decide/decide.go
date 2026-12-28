@@ -11,6 +11,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"thread-of-destiny/server/internal/chat"
 	"thread-of-destiny/server/internal/core"
 	"thread-of-destiny/server/internal/httpx"
 )
@@ -38,17 +39,16 @@ type questionSummary struct {
 	LaterAt *time.Time `json:"laterAt"`
 	// 내가 찌른 상대가 이따 답하겠다고 한 때. 있으면 답할 때까지 다시 찌를 수 없다.
 	PartnerLaterAt *time.Time `json:"partnerLaterAt"`
-	MessageCount   int        `json:"messageCount"`
-	PinnedAt       *time.Time `json:"pinnedAt"`
-	ArchivedAt     *time.Time `json:"archivedAt"`
+	// 이 질문을 붙여 채팅에서 보낸 메시지와 예전 대화를 더한 수
+	MessageCount int        `json:"messageCount"`
+	PinnedAt     *time.Time `json:"pinnedAt"`
+	ArchivedAt   *time.Time `json:"archivedAt"`
 	// 고르기 질문에 둘 다 답했을 때만 있다. 같은 선택지를 골랐으면 true다. 각자 답하기도 둘 다 답하면 답이 열려서 알려도 된다.
 	Matched *bool `json:"matched"`
 	// 답이 갈린 뒤에 고른 결론. 아직 고르지 않았거나 둘이 같은 답을 골랐으면 null이다.
 	Decision *questionDecision `json:"decision"`
 	// 정해진 선택지의 글자. 둘이 같이 고른 것이거나, 결론으로 고른 것이거나, 묻기만 한 질문에 상대가 고른 것이다.
 	Result *string `json:"result"`
-	// 내가 이 질문의 대화를 마지막으로 본 뒤에 상대가 남긴 메시지 수
-	UnreadCount int `json:"unreadCount"`
 	// 목록에서 들어갈 묶음. listSections 가운데 하나다.
 	Section string `json:"section"`
 }
@@ -73,18 +73,14 @@ type questionAnswer struct {
 	ChangedAt *time.Time `json:"changedAt"`
 }
 
+// questionMessage는 채팅이 생기기 전에 질문 안에서 나눈 예전 대화다. 읽기만 하고 새로 쌓이지 않는다.
 type questionMessage struct {
 	ID        string     `json:"id"`
 	AuthorID  string     `json:"authorId"`
 	Body      string     `json:"body"`
 	CreatedAt time.Time  `json:"createdAt"`
 	EditedAt  *time.Time `json:"editedAt"`
-	// 지운 때. 있으면 Body는 deletedMessageBody다.
-	DeletedAt *time.Time `json:"deletedAt"`
 }
-
-// 지운 메시지의 글 대신 남기는 말. deletedAt을 모르는 예전 화면도 빈 말풍선 대신 이 말을 보여 준다.
-const deletedMessageBody = "지운 메시지예요"
 
 type questionDetail struct {
 	questionSummary
@@ -100,6 +96,8 @@ type questionDetail struct {
 	CanEditTitle bool              `json:"canEditTitle"`
 	MyPokeAt     *time.Time        `json:"myPokeAt"`
 	Messages     []questionMessage `json:"messages"`
+	// 이 질문을 붙여 채팅에서 보낸 메시지
+	Chats []chat.Message `json:"chats"`
 }
 
 func (a questionAnswer) sameAs(b questionAnswer) bool {
@@ -137,11 +135,8 @@ func (d questionDetail) answerText(a questionAnswer) (string, bool) {
 	return "", false
 }
 
-// unreadMessages는 질문 q의 대화에서 $1(보는 사람)이 마지막으로 본 뒤에 상대가 남긴 메시지를 고른다. 한 번도 보지 않았으면 상대 메시지 전부다.
-const unreadMessages = `from question_messages m where m.question_id = q.id and m.user_id <> $1 and m.deleted_at is null
-	and m.created_at > coalesce((select r.read_at from question_reads r where r.question_id = q.id and r.user_id = $1), '-infinity')`
-
-// answeredCond는 질문 q에 who가 답했는지 보는 조건이다. chatIsAnswer인 질문은 대화를 남긴 것도 답으로 본다. 묻기만 한 사람이 대화에 남긴 말은 답이 아니다.
+// answeredCond는 질문 q에 who가 답했는지 보는 조건이다. 답은 답 칸에 적은 것만 세지만, 같이 정하기인 직접 쓰기에 예전 대화로 답해 둔 질문이 다시 답할 질문으로 돌아오지 않게 그 대화는 답으로 본다.
+// 묻기만 한 사람이 예전 대화에 남긴 말은 답이 아니다.
 func answeredCond(who string) string {
 	return `(exists (select 1 from question_answers a where a.question_id = q.id and a.user_id ` + who + `)
 		or q.kind = 'text' and q.mode = 'together' and exists (select 1 from question_messages m
@@ -155,13 +150,11 @@ var (
 	// 내가 만든 질문은 상대가 답하기 전까지 내 차례로 세지 않는다. 물어보자마자 내 배지가 느는 것을 막는다.
 	awaitsMe      = `(not ` + mineAnswered + ` and (q.author_id <> $1 or q.author_answers and ` + partnerAnswered + `))`
 	awaitsPartner = `(not ` + partnerAnswered + ` and (q.author_id = $1 or q.author_answers))`
-	// 내가 답할 차례이거나 상대가 남긴 새 대화가 있다. 배지에 세는 질문이고 목록에서는 me 묶음이다.
-	needsMe = `(` + awaitsMe + ` or exists (select 1 ` + unreadMessages + `))`
-	section = `case when q.archived_at is not null then 'archived' when ` + needsMe + ` then 'me' when q.pinned_at is not null then 'pinned'
+	section       = `case when q.archived_at is not null then 'archived' when ` + awaitsMe + ` then 'me' when q.pinned_at is not null then 'pinned'
 		when ` + awaitsPartner + ` then 'partner' else 'done' end`
 )
 
-// listSections는 목록에 묶음이 보이는 차례다. 고정한 질문도 내가 볼 것이 있으면 me에 들어가서, 묶음에 적힌 수가 배지와 늘 같다.
+// listSections는 목록에 묶음이 보이는 차례다. 고정한 질문도 내가 답할 차례면 me에 들어가서, 묶음에 적힌 수가 배지와 늘 같다.
 const listSections = `array['pinned', 'me', 'partner', 'done', 'archived']`
 
 var summaryCols = `q.id::text, q.title, q.kind, q.mode, q.author_id::text, q.created_at, q.edited_at,
@@ -169,10 +162,11 @@ var summaryCols = `q.id::text, q.title, q.kind, q.mode, q.author_id::text, q.cre
 	(select p.created_at from question_pokes p where p.question_id = q.id and p.from_user_id <> $1),
 	(select p.later_at from question_pokes p where p.question_id = q.id and p.from_user_id <> $1),
 	(select p.later_at from question_pokes p where p.question_id = q.id and p.from_user_id = $1),
-	(select count(*) from question_messages m where m.question_id = q.id and m.deleted_at is null)::int,
+	((select count(*) from question_messages m where m.question_id = q.id and m.deleted_at is null)
+		+ (select count(*) from chat_messages m where m.question_id = q.id and m.kind <> 'question' and m.deleted_at is null))::int,
 	q.pinned_at, q.archived_at,
 	(select count(a.option_id) = 2 and count(distinct a.option_id) = 1 from question_answers a where a.question_id = q.id),
-	(select count(*) ` + unreadMessages + `)::int, ` + section + `,
+	` + section + `,
 	q.decided_option_id::text, q.decided_by::text, q.decided_at,
 	(select o.label from question_options o where o.id = coalesce((select (array_agg(a.option_id))[1] from question_answers a
 		where a.question_id = q.id having count(distinct a.option_id) = 1
@@ -185,7 +179,7 @@ func scanSummary(row pgx.Row) (questionSummary, error) {
 		decidedID, decidedBy *string
 		decidedAt            *time.Time
 	)
-	err := row.Scan(&s.ID, &s.Title, &s.Kind, &s.Mode, &s.AuthorID, &s.CreatedAt, &s.EditedAt, &s.MineAnswered, &s.PartnerAnswered, &s.AuthorAnswers, &s.AwaitsMe, &s.AwaitsPartner, &s.PokedAt, &s.LaterAt, &s.PartnerLaterAt, &s.MessageCount, &s.PinnedAt, &s.ArchivedAt, &matched, &s.UnreadCount, &s.Section,
+	err := row.Scan(&s.ID, &s.Title, &s.Kind, &s.Mode, &s.AuthorID, &s.CreatedAt, &s.EditedAt, &s.MineAnswered, &s.PartnerAnswered, &s.AuthorAnswers, &s.AwaitsMe, &s.AwaitsPartner, &s.PokedAt, &s.LaterAt, &s.PartnerLaterAt, &s.MessageCount, &s.PinnedAt, &s.ArchivedAt, &matched, &s.Section,
 		&decidedID, &decidedBy, &decidedAt, &s.Result)
 	if s.MineAnswered {
 		s.PokedAt, s.LaterAt = nil, nil
@@ -214,6 +208,7 @@ const questionsPage = 200
 const searchCond = `($2 = '' or q.title ilike $3
 	or exists (select 1 from question_options o where o.question_id = q.id and o.label ilike $3)
 	or exists (select 1 from question_messages m where m.question_id = q.id and m.deleted_at is null and m.body ilike $3)
+	or exists (select 1 from chat_messages m where m.question_id = q.id and m.deleted_at is null and m.body ilike $3)
 	or exists (select 1 from question_answers a where a.question_id = q.id and a.body ilike $3 and (a.user_id = $1 or q.mode = 'together'
 		or exists (select 1 from question_answers mine where mine.question_id = q.id and mine.user_id = $1))))`
 
@@ -386,14 +381,17 @@ func loadQuestion(ctx context.Context, db core.Reader, id string, u core.User) (
 		return d, err
 	}
 
-	rows, err = db.Query(ctx, `select id::text, user_id::text, body, created_at, edited_at, deleted_at from question_messages where question_id = $1 order by created_at`, s.ID)
+	rows, err = db.Query(ctx, `select id::text, user_id::text, body, created_at, edited_at from question_messages where question_id = $1 and deleted_at is null order by created_at`, s.ID)
 	if err != nil {
 		return d, err
 	}
-	d.Messages, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (questionMessage, error) {
+	if d.Messages, err = pgx.CollectRows(rows, func(row pgx.CollectableRow) (questionMessage, error) {
 		var m questionMessage
-		return m, row.Scan(&m.ID, &m.AuthorID, &m.Body, &m.CreatedAt, &m.EditedAt, &m.DeletedAt)
-	})
+		return m, row.Scan(&m.ID, &m.AuthorID, &m.Body, &m.CreatedAt, &m.EditedAt)
+	}); err != nil {
+		return d, err
+	}
+	d.Chats, err = chat.MessagesAbout(ctx, db, s.ID)
 	return d, err
 }
 
@@ -498,9 +496,9 @@ func (a *Service) HandleUpdateQuestion(w http.ResponseWriter, r *http.Request) e
 				return nil, httpx.BadRequest(err)
 			}
 		}
-		// 답을 가리는 종류로 바꾸면 나눈 대화를 둘 다 볼 수 없게 된다.
-		if form != d.form() && d.MessageCount > 0 {
-			return nil, httpx.Error(http.StatusConflict, "대화를 나눈 질문은 종류를 바꿀 수 없어요")
+		// 예전 대화는 답으로도 쳐서, 종류를 바꾸면 답했는지가 달라진다.
+		if form != d.form() && len(d.Messages) > 0 {
+			return nil, httpx.Error(http.StatusConflict, "예전 대화가 있는 질문은 종류를 바꿀 수 없어요")
 		}
 		var options []editedOption
 		if form.Kind == "choice" && !isTitleOnly {
@@ -589,7 +587,7 @@ func replaceOptions(ctx context.Context, tx pgx.Tx, d questionDetail, u core.Use
 	return nil
 }
 
-// DELETE /api/questions/{id} — 만든 사람이 상대가 답하기 전까지 지운다. 상대에게 이미 간 알림과 소식은 그대로 두고, 그 주소로 열면 찾지 못했다고 답한다.
+// DELETE /api/questions/{id} — 만든 사람이 상대가 답하기 전까지 지운다. 이 질문을 붙여 채팅에서 보낸 메시지는 채팅에 남는다. 상대에게 이미 간 알림과 소식은 그대로 두고, 그 주소로 열면 찾지 못했다고 답한다.
 func (a *Service) HandleDeleteQuestion(w http.ResponseWriter, r *http.Request) error {
 	u := core.CurrentUser(r)
 	ctx := r.Context()
@@ -605,7 +603,7 @@ func (a *Service) HandleDeleteQuestion(w http.ResponseWriter, r *http.Request) e
 		return err
 	}
 	defer tx.Rollback(ctx)
-	if err := a.Chat.DropQuestionCard(ctx, tx, u, d.ID); err != nil {
+	if err := a.Chat.DropQuestion(ctx, tx, u, d.ID); err != nil {
 		return err
 	}
 	tag, err := tx.Exec(ctx, `delete from questions q where q.id::text = $1 and q.author_id::text = $2
@@ -799,98 +797,6 @@ func (a *Service) HandleAddOption(w http.ResponseWriter, r *http.Request) error 
 	})
 }
 
-// chatPath는 대화 알림 주소다. 대화 화면이 그 메시지까지 올라가 잠깐 강조한다.
-func chatPath(questionID, messageID string) string {
-	return "/decide/" + questionID + "/chat?message=" + messageID
-}
-
-// POST /api/questions/{id}/messages — 질문 안의 채팅이다. 같이 정하기는 언제나, 각자 답하기는 서로의 답이 열린 뒤에 쓴다. 질문과 상관없는 이야기는 소곤소곤 채팅(chat 패키지)에서 한다.
-// 보관한 질문이면 진행 중으로 돌아온다.
-func (a *Service) HandleAddQuestionMessage(w http.ResponseWriter, r *http.Request) error {
-	var body struct {
-		Body string `json:"body"`
-	}
-	if err := httpx.ReadJSON(r, &body, 16<<10); err != nil {
-		return err
-	}
-	u := core.CurrentUser(r)
-	return a.changeQuestion(w, r, func(tx pgx.Tx, d questionDetail) (func(), error) {
-		// 각자 답하기는 열리기 전에 대화하면 서로의 답을 묻고 답할 수 있어서 막는다. 같이 정하기는 늘 열려 있다.
-		if !d.Revealed {
-			return nil, httpx.Error(http.StatusBadRequest, "서로의 답이 열린 뒤에 대화할 수 있어요")
-		}
-		text, err := core.CleanBody(body.Body, messageMaxRunes)
-		if err != nil {
-			return nil, httpx.BadRequest(err)
-		}
-		ctx := r.Context()
-		note, err := saveMessage(ctx, tx, u, d, text)
-		if err != nil {
-			return nil, err
-		}
-		if chatIsAnswer(d.Kind, d.Mode) {
-			if err := dropPoke(ctx, tx, d, u); err != nil {
-				return nil, err
-			}
-		}
-		// 보관함에 두면 배지에도 세지 않아서 상대가 새 대화를 놓친다.
-		if _, err := tx.Exec(ctx, `update questions set archived_at = null where id = $1`, d.ID); err != nil {
-			return nil, err
-		}
-		return func() { a.NotifyPartner(u, note) }, nil
-	})
-}
-
-// PUT /api/questions/{id}/messages/{messageId} — 내가 보낸 메시지만 수정한다. 내용이 그대로면 수정한 때를 남기지 않는다. 상대에게 알리지 않는다.
-func (a *Service) HandleUpdateQuestionMessage(w http.ResponseWriter, r *http.Request) error {
-	var body struct {
-		Body string `json:"body"`
-	}
-	if err := httpx.ReadJSON(r, &body, 16<<10); err != nil {
-		return err
-	}
-	text, err := core.CleanBody(body.Body, messageMaxRunes)
-	if err != nil {
-		return httpx.BadRequest(err)
-	}
-	u := core.CurrentUser(r)
-	return a.withQuestion(w, r, func(d questionDetail) error {
-		tag, err := a.DB.Exec(r.Context(), `
-			update question_messages set body = $4, edited_at = case when body = $4 then edited_at else now() end
-			where id::text = $1 and question_id::text = $2 and user_id = $3 and deleted_at is null`, r.PathValue("messageId"), d.ID, u.ID, text)
-		return httpx.Affected(tag, err, "메시지를 찾지 못했어요")
-	})
-}
-
-// DELETE /api/questions/{id}/messages/{messageId} — 내가 보낸 메시지의 글을 지운다. 되돌릴 수 없고 그 자리는 지운 메시지로 남는다. 상대의 종 목록에 남은 그 메시지도 뺀다.
-func (a *Service) HandleDeleteQuestionMessage(w http.ResponseWriter, r *http.Request) error {
-	u, messageID := core.CurrentUser(r), r.PathValue("messageId")
-	return a.changeQuestion(w, r, func(tx pgx.Tx, d questionDetail) (func(), error) {
-		ctx := r.Context()
-		tag, err := tx.Exec(ctx, `update question_messages set body = $4, edited_at = null, deleted_at = now()
-			where id::text = $1 and question_id::text = $2 and user_id = $3 and deleted_at is null`, messageID, d.ID, u.ID, deletedMessageBody)
-		if err := httpx.Affected(tag, err, "메시지를 찾지 못했어요"); err != nil {
-			return nil, err
-		}
-		fixed, err := fixChatNotes(ctx, tx, u, d.ID, messageID)
-		if err != nil || !fixed {
-			return nil, err
-		}
-		return func() { a.Changes.Bump(*u.CoupleID, "", a.Now(), core.AreaInbox) }, nil
-	})
-}
-
-// POST /api/questions/{id}/read — 이 질문의 대화를 지금까지 본 것으로 적는다. 대화 화면이 새 대화를 받을 때마다 부르고, 질문 화면은 하나뿐인 새 대화를 한 줄로 다 보여 줬을 때 부른다.
-func (a *Service) HandleReadQuestion(w http.ResponseWriter, r *http.Request) error {
-	u := core.CurrentUser(r)
-	return a.withQuestion(w, r, func(d questionDetail) error {
-		_, err := a.DB.Exec(r.Context(), `
-			insert into question_reads (question_id, user_id) values ($1, $2)
-			on conflict (question_id, user_id) do update set read_at = now()`, d.ID, u.ID)
-		return err
-	})
-}
-
 // POST /api/questions/{id}/poke — 내가 답했거나 묻기만 했는데 상대가 아직 답하지 않았으면 콕 찌른다.
 func (a *Service) HandlePoke(w http.ResponseWriter, r *http.Request) error {
 	u := core.CurrentUser(r)
@@ -983,10 +889,10 @@ func (a *Service) HandleArchiveQuestion(w http.ResponseWriter, r *http.Request) 
 	})
 }
 
-// WaitingQuestions는 내가 들여다볼 것이 남은 질문 수다. 내가 답할 차례이거나 상대가 남긴 새 대화가 있는 질문을 한 번씩 센다.
+// WaitingQuestions는 내가 답할 차례인 질문 수다. 질문을 두고 채팅에서 보낸 말은 채팅의 읽지 않은 메시지로 센다.
 // 앱바 배지에 쓴다. 보관한 질문은 세지 않는다.
 func (a *Service) WaitingQuestions(ctx context.Context, u core.User) (int, error) {
 	var n int
-	err := a.DB.QueryRow(ctx, `select count(*) from questions q where q.couple_id = $2 and q.archived_at is null and `+needsMe, u.ID, u.CoupleID).Scan(&n)
+	err := a.DB.QueryRow(ctx, `select count(*) from questions q where q.couple_id = $2 and q.archived_at is null and `+awaitsMe, u.ID, u.CoupleID).Scan(&n)
 	return n, err
 }

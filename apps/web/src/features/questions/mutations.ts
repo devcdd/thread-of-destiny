@@ -1,6 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
-  addQuestionMessage,
   addQuestionOption,
   answerLater,
   answerQuestion,
@@ -8,12 +7,9 @@ import {
   createQuestion,
   decideQuestion,
   deleteQuestion,
-  deleteQuestionMessage,
   pinQuestion,
   pokeQuestion,
-  readQuestion,
   updateQuestion,
-  updateQuestionMessage,
   type IQuestion,
 } from "./api";
 import { ApiError } from "@/shared/api/client";
@@ -58,15 +54,6 @@ export const useCreateQuestionMutation = () => {
   });
 };
 
-export const useAddQuestionMessageMutation = () =>
-  useQuestionActionMutation(({ id, body }: { id: string; body: string }) => addQuestionMessage(id, body));
-
-export const useUpdateQuestionMessageMutation = () =>
-  useQuestionActionMutation(({ id, messageId, body }: { id: string; messageId: string; body: string }) => updateQuestionMessage(id, messageId, body));
-
-export const useDeleteQuestionMessageMutation = () =>
-  useQuestionActionMutation(({ id, messageId }: { id: string; messageId: string }) => deleteQuestionMessage(id, messageId));
-
 export const useAnswerQuestionMutation = () =>
   useQuestionActionMutation(({ id, answer }: { id: string; answer: Parameters<typeof answerQuestion>[1] }) => answerQuestion(id, answer));
 
@@ -75,8 +62,6 @@ export const useDecideQuestionMutation = () =>
 
 export const useAddQuestionOptionMutation = () =>
   useQuestionActionMutation(({ id, label }: { id: string; label: string }) => addQuestionOption(id, label));
-
-export const useReadQuestionMutation = () => useQuestionActionMutation(({ id }: { id: string }) => readQuestion(id));
 
 export const usePokeQuestionMutation = () => useQuestionActionMutation(({ id }: { id: string }) => pokeQuestion(id));
 

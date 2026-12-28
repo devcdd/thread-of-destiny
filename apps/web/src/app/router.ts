@@ -26,13 +26,12 @@ export type TRoute =
   | { name: "calendar"; day?: string; schedule?: string; subscribe?: true }
   | { name: "calendar-new"; day?: string; question?: string }
   | { name: "calendar-edit"; id: string; day?: string }
-  | { name: "chat"; message?: string }
+  | { name: "chat"; message?: string; question?: string }
   | { name: "decide"; archived: boolean }
   | { name: "decide-new"; example?: string }
   | { name: "balance"; view?: TBalanceView }
   | { name: "bucket"; item?: string }
   | { name: "question"; id: string }
-  | { name: "question-chat"; id: string; message?: string }
   | { name: "kakao-callback" }
   | { name: "invite" }
   | { name: "patch-notes" }
@@ -67,7 +66,8 @@ const MAP_PATH = "/settings/map";
  * 지도는 ?food=<음식 id>로 먹도감 음식을, ?play=<작품 id>로 놀도감 작품을, ?flag=<깃발 id>로 깃발을, ?place=<일정 장소 id>로 일정 장소를 받아 그 자리로 간다(깃발 푸시 주소).
  * ?travel=1이면 꺼 둔 운명의 실을 켜고 연다(찾아가기 푸시 주소). ?register=1이면 내 위치를 등록하는 창을 바로 연다(등록해 달라는 푸시 주소).
  * 캘린더는 ?subscribe=1이면 구독 창을 바로 연다(구독 주소 푸시 주소). 설정은 ?focus=location|birthday로 내려가 강조할 칸을 받는다(이어진 첫 주의 할 일 목록 주소). 선물 상점은 ?view=pass로 이용권 칸까지 내려간다.
- * 버킷리스트와 먹도감, 놀도감, 내 선물함은 ?item=<항목 id>로, 캘린더는 ?schedule=<일정 id>로, 채팅과 질문 안의 대화는 ?message=<메시지 id>로 내려가 강조할 항목을 받는다(푸시 주소)
+ * 버킷리스트와 먹도감, 놀도감, 내 선물함은 ?item=<항목 id>로, 캘린더는 ?schedule=<일정 id>로, 채팅은 ?message=<메시지 id>로 내려가 강조할 항목을 받는다(푸시 주소)
+ * 채팅은 ?question=<질문 id>로 보낼 메시지에 붙일 질문도 받는다.
  * 새 일정은 ?question=<질문 id>로 정하자에서 정한 것을, 새 질문은 ?example=<예시 id>로 예시를 받아 폼을 채워서 연다.
  */
 export const parseRoute = (url: string): TRoute => {
@@ -101,7 +101,8 @@ export const parseRoute = (url: string): TRoute => {
   if (path === "/decide/questions" || ((path === "/decide" || path === "/decide/") && isArchived)) return { name: "decide", archived: isArchived };
   if (path === "/decide" || path === "/decide/") {
     const message = idOf("message");
-    return { name: "chat", ...(message ? { message } : {}) };
+    const question = idOf("question");
+    return { name: "chat", ...(message ? { message } : {}), ...(question ? { question } : {}) };
   }
   if (path === "/decide/new") {
     const example = params.get("example");
@@ -161,12 +162,9 @@ export const parseRoute = (url: string): TRoute => {
     const opens = tab === "look" || tab === "home" || tab === "shop" ? { tab, ...(items.length > 0 ? { items } : {}) } : {};
     return { name: "pet", mine: params.get("view") === "mine", ...opens };
   }
+  // 질문 안의 대화가 /chat에 있었다. 예전 대화는 질문 화면에 있고, 이미 보낸 알림과 소식의 주소는 계속 받는다.
   const match = /^\/decide\/([0-9a-f-]{36})(\/chat)?\/?$/.exec(path);
-  if (match) {
-    if (!match[2]) return { name: "question", id: match[1]! };
-    const message = idOf("message");
-    return { name: "question-chat", id: match[1]!, ...(message ? { message } : {}) };
-  }
+  if (match) return { name: "question", id: match[1]! };
   const side = params.get("side");
   const comment = idOf("comment");
   return {

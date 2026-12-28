@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { queryKeys, useInvalidate } from "@/shared/api/queryClient";
 import { haptic } from "@/shared/lib/haptics";
 import { deleteChat, getOlderChat, postNotice, readChat, sendChat, updateChat, type IChatInput, type IChatMessage, type INoticeInput } from "./api";
+import { attachedQuestionOf } from "./attachedQuestion";
 import { prependOlder, storeMessage, type IChatState, type IOutgoing } from "./chatState";
 
 const useChatCache = () => {
@@ -12,9 +13,19 @@ const useChatCache = () => {
   };
 };
 
+/** 질문을 붙인 메시지면 질문 화면에 모인 대화도 다시 받는다. 지운 메시지는 응답에 질문이 없어서 앞의 것에서 찾는다 */
 const useStoreMessage = () => {
+  const client = useQueryClient();
+  const invalidate = useInvalidate();
   const { update } = useChatCache();
-  return (message: IChatMessage) => void update(state => storeMessage(state, message));
+  return (message: IChatMessage) => {
+    const known = client.getQueryData<IChatState>(queryKeys.chat)?.messages.find(({ id }) => id === message.id);
+    const questionId = attachedQuestionOf(message) ?? (known && attachedQuestionOf(known));
+    update(state => storeMessage(state, message));
+    if (!questionId) return;
+    void client.invalidateQueries({ queryKey: queryKeys.question(questionId) });
+    void invalidate.questions();
+  };
 };
 
 /** 누르자마자 화면에 올리고 보낸 차례대로 하나씩 보낸다. 실패한 것은 같은 id로 다시 보내서 두 번 남지 않는다 */

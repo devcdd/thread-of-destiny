@@ -20,7 +20,7 @@ export const TabIcon = ({ path }: { path: TTabPath }) => (
   </svg>
 );
 
-/** 탭에 붙는 숫자. 소곤소곤은 읽지 않은 메시지와 내가 답하지 않았거나 새 대화가 있는 질문 수, 이것저것은 열어 보지 않은 선물과 실타래 수다 */
+/** 탭에 붙는 숫자. 소곤소곤은 읽지 않은 메시지와 내가 답할 질문 수, 이것저것은 열어 보지 않은 선물과 실타래 수다 */
 export const tabBadgeOf = (path: TTabPath, counts: { waiting: number; unopened: number }) =>
   path === "/decide" ? counts.waiting : path === "/gifts" ? counts.unopened : 0;
 

@@ -1,3 +1,4 @@
+import type { IChatMessage } from "@/features/chat/api";
 import { request } from "@/shared/api/client";
 
 /** 답하는 방법. choice는 고르기, text는 직접 쓰기다. 화면은 mode와 묶어 questionTypes.ts의 세 가지로 보여 준다 */
@@ -35,6 +36,7 @@ export interface IQuestionSummary {
   laterAt?: string | null;
   /** 내가 찌른 상대가 이따 답하겠다고 한 때. 있으면 답할 때까지 다시 찌를 수 없다. 예전 서버는 보내지 않는다 */
   partnerLaterAt?: string | null;
+  /** 이 질문을 붙여 채팅에서 보낸 메시지와 예전 대화를 더한 수 */
   messageCount: number;
   /** 고정한 질문은 목록 맨 위에 온다 */
   pinnedAt: string | null;
@@ -46,13 +48,11 @@ export interface IQuestionSummary {
   decision?: IQuestionDecision | null;
   /** 정해진 선택지의 글자. 둘이 같이 고른 것이거나, 결론으로 고른 것이거나, 묻기만 한 질문에 상대가 고른 것이다. 예전 서버는 보내지 않는다 */
   result?: string | null;
-  /** 내가 이 질문의 대화를 마지막으로 본 뒤에 상대가 남긴 메시지 수. 예전 서버는 보내지 않는다 */
-  unreadCount?: number;
   /** 목록에서 들어갈 묶음. 서버가 이 묶음 차례로 준다. 예전 서버는 보내지 않는다 */
   section?: TQuestionSection;
 }
 
-/** me는 내가 답할 차례이거나 새 대화가 있어서 탭 배지에 세는 질문이다. 고정한 질문도 내가 볼 것이 있으면 me다 */
+/** me는 내가 답할 차례라서 탭 배지에 세는 질문이다. 고정한 질문도 내가 답할 차례면 me다 */
 export type TQuestionSection = "pinned" | "me" | "partner" | "done" | "archived";
 
 export interface IQuestionPage {
@@ -63,9 +63,7 @@ export interface IQuestionPage {
   elsewhere?: number;
 }
 
-/** 서버의 messageMaxRunes와 맞춘다 */
-export const MESSAGE_MAX_LENGTH = 500;
-
+/** 채팅이 생기기 전에 질문 안에서 나눈 예전 대화. 읽기만 한다 */
 export interface IQuestionMessage {
   id: string;
   authorId: string;
@@ -73,8 +71,6 @@ export interface IQuestionMessage {
   createdAt: string;
   /** 보낸 뒤 내용을 수정한 때. 예전 서버는 보내지 않는다 */
   editedAt?: string | null;
-  /** 지운 때. 있으면 body에는 지웠다는 말만 있다. 예전 서버는 보내지 않는다 */
-  deletedAt?: string | null;
 }
 
 export interface IQuestionAnswer {
@@ -98,6 +94,8 @@ export interface IQuestion extends IQuestionSummary {
   canEditTitle?: boolean;
   myPokeAt: string | null;
   messages: IQuestionMessage[];
+  /** 이 질문을 붙여 채팅에서 보낸 메시지. 예전 서버는 보내지 않는다 */
+  chats?: IChatMessage[];
 }
 
 export const listQuestions = (q: string, archived: boolean, offset: number) =>
@@ -142,20 +140,6 @@ export const decideQuestion = (id: string, input: { optionId: string; baseOption
 
 export const addQuestionOption = (id: string, label: string) =>
   request<IQuestion>(`/api/questions/${id}/options`, { method: "POST", body: JSON.stringify({ label }) });
-
-export const addQuestionMessage = (id: string, body: string) =>
-  request<IQuestion>(`/api/questions/${id}/messages`, { method: "POST", body: JSON.stringify({ body }) });
-
-/** 내가 보낸 메시지만 수정한다. 상대에게 다시 알리지 않는다 */
-export const updateQuestionMessage = (id: string, messageId: string, body: string) =>
-  request<IQuestion>(`/api/questions/${id}/messages/${messageId}`, { method: "PUT", body: JSON.stringify({ body }) });
-
-/** 내가 보낸 메시지의 글을 지운다. 그 자리는 두 사람 모두에게 지운 메시지로 남는다 */
-export const deleteQuestionMessage = (id: string, messageId: string) =>
-  request<IQuestion>(`/api/questions/${id}/messages/${messageId}`, { method: "DELETE" });
-
-/** 이 질문의 대화를 지금까지 본 것으로 적는다 */
-export const readQuestion = (id: string) => request<IQuestion>(`/api/questions/${id}/read`, { method: "POST" });
 
 export const pokeQuestion = (id: string) => request<IQuestion>(`/api/questions/${id}/poke`, { method: "POST" });
 

@@ -22,7 +22,6 @@ import { DecideList } from "@/features/decide/components/DecideList";
 import { FoodDex } from "@/features/foods/components/FoodDex";
 import { PlayDex } from "@/features/plays/components/PlayDex";
 import { NewQuestion } from "@/features/questions/components/NewQuestion";
-import { QuestionChat } from "@/features/questions/components/QuestionChat";
 import { QuestionDetail } from "@/features/questions/components/QuestionDetail";
 import { DevModeFab, type TDevMode } from "@/app/components/DevModeFab";
 import { AdminPage } from "@/features/admin/components/AdminPage";
@@ -457,7 +456,7 @@ const AppBody = () => {
     const colors = colorsOf(user, partner, devKey);
     switch (route.name) {
       case "chat":
-        return <ChatPage me={current} partner={partner} colors={colors} focusMessageId={route.message} />;
+        return <ChatPage me={current} partner={partner} colors={colors} focusMessageId={route.message} attachedQuestionId={route.question} />;
       case "decide":
         return <DecideList archived={route.archived} partnerName={partner.nickname} colors={colors} />;
       case "balance":
@@ -546,10 +545,6 @@ const AppBody = () => {
             partner={partner}
             colors={colors}
           />
-        );
-      case "question-chat":
-        return (
-          <QuestionChat key={route.id} id={route.id} focusMessageId={route.message} user={user} partner={partner} colors={colors} />
         );
       default: {
         const day = route.name === "diary" ? route.day : undefined;
@@ -651,8 +646,8 @@ const AppBody = () => {
         <DevModeFab
           current={me ? devKey : me === null ? "guest" : undefined}
           onSelect={switchMode}
-          // 연인 키우기는 오른쪽 아래에 통계 버튼이, 채팅과 질문 안의 대화는 입력칸이 있어서 한 칸 올린다.
-          raise={["pet", "chat", "question-chat"].includes(route.name) || !(hidesTabBar || HAS_NATIVE_TAB_BAR) ? 1 : 0}
+          // 연인 키우기는 오른쪽 아래에 통계 버튼이, 채팅은 입력칸이 있어서 한 칸 올린다.
+          raise={["pet", "chat"].includes(route.name) || !(hidesTabBar || HAS_NATIVE_TAB_BAR) ? 1 : 0}
         />
       )}
     </>

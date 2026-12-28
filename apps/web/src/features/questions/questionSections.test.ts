@@ -27,12 +27,9 @@ describe("groupQuestions", () => {
 
 describe("groupTitleOf", () => {
   const toAnswer = question("1", { section: "me", mineAnswered: false, awaitsMe: true });
-  const newChat = question("2", { section: "me", awaitsMe: false, unreadCount: 3 });
 
-  it("내가 볼 묶음은 왜 들어왔는지와 탭 배지에 세는 수를 알린다", () => {
+  it("답할 묶음은 탭 배지에 세는 수를 알린다", () => {
     expect(groupTitleOf({ section: "me", questions: [toAnswer, toAnswer] }, "서연")).toEqual({ text: "답할 질문", count: 2 });
-    expect(groupTitleOf({ section: "me", questions: [newChat] }, "서연")).toEqual({ text: "새 대화가 온 질문", count: 1 });
-    expect(groupTitleOf({ section: "me", questions: [toAnswer, newChat] }, "서연")).toEqual({ text: "답할 질문과 새 대화", count: 2 });
   });
 
   it("보관함과 묶음을 모르는 예전 서버의 목록에는 제목을 붙이지 않는다", () => {

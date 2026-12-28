@@ -17,7 +17,7 @@ export interface IChatMessage {
   kind: "text" | "question" | "game" | "gift" | "notice" | "photo" | "voice";
   /** 글과 공지사항. 선물이면 붙인 한마디다 */
   body: string;
-  /** 질문을 지웠으면 null이다 */
+  /** 질문 카드면 그 질문이고, 글과 사진, 음성 메시지면 붙여 보낸 질문이다. 질문을 지웠으면 null이다 */
   questionId: string | null;
   gameId: string | null;
   /** 받은 사람 화면에도 한 번 뜨는 효과 */
@@ -51,7 +51,7 @@ export interface IChatInput {
   id: string;
   body?: string;
   gameId?: string;
-  /** 다시 공유할 정하자 질문 */
+  /** 다시 공유할 정하자 질문. 글이나 사진, 음성 메시지와 같이 보내면 그 메시지에 붙인다 */
   questionId?: string;
   photo?: File;
   voice?: IRecording;
@@ -69,9 +69,10 @@ export const getOlderChat = (seq: number, throughId?: string) =>
 
 export const sendChat = ({ photo, voice, ...input }: IChatInput) => {
   const path = `/api/chat/messages/${input.id}`;
-  if (photo) return request<IChatMessage>(`${path}/photo`, { method: "POST", headers: { "Content-Type": photo.type || "application/octet-stream" }, body: photo });
+  const attached: Record<string, string> = input.questionId ? { question: input.questionId } : {};
+  if (photo) return request<IChatMessage>(`${path}/photo?${new URLSearchParams(attached)}`, { method: "POST", headers: { "Content-Type": photo.type || "application/octet-stream" }, body: photo });
   if (voice) {
-    const query = new URLSearchParams({ ms: String(Math.round(voice.durationMs)), ...(voice.wave && { wave: voice.wave }) });
+    const query = new URLSearchParams({ ms: String(Math.round(voice.durationMs)), ...(voice.wave && { wave: voice.wave }), ...attached });
     return request<IChatMessage>(`${path}/voice?${query}`, { method: "POST", headers: { "Content-Type": voice.blob.type || "application/octet-stream" }, body: voice.blob });
   }
   return request<IChatMessage>("/api/chat/messages", { method: "POST", body: JSON.stringify(input) });

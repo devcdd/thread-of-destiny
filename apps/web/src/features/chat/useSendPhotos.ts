@@ -16,14 +16,14 @@ export const useSendPhotos = () => {
   const { mutate } = useSendChatMutation();
   const toast = useToast();
   const [isPreparing, setIsPreparing] = useState(false);
-  const sendPhotos = async (files: File[]) => {
+  const sendPhotos = async (files: File[], questionId?: string) => {
     setIsPreparing(true);
     for (const file of files) {
       try {
         const jpeg = isHeicFile(file) ? await heicToJpeg(file) : file;
         const photo = isSuper ? await shrinkPhoto(jpeg, SUPER_PHOTO.side, SUPER_PHOTO.quality) : await shrinkPhoto(jpeg);
         if (photo.size > PHOTO_MAX_BYTES) throw new Error("사진은 한 장에 20MB까지 보낼 수 있어요");
-        mutate({ id: newMessageId(), photo });
+        mutate({ id: newMessageId(), photo, questionId });
       } catch (reason) {
         haptic("warning");
         toast(errorText(reason));

@@ -35,13 +35,17 @@ var (
 	effects   = []string{"fireworks", "moon", "sun", "hearts"}
 )
 
+// Message는 정하자가 질문 화면에 채팅 메시지를 그대로 실어 보낼 때 쓴다.
+type Message = message
+
 type message struct {
-	ID         string  `json:"id"`
-	Seq        int64   `json:"seq"`
-	Rev        int64   `json:"rev"`
-	AuthorID   string  `json:"authorId"`
-	Kind       string  `json:"kind"`
-	Body       string  `json:"body"`
+	ID       string `json:"id"`
+	Seq      int64  `json:"seq"`
+	Rev      int64  `json:"rev"`
+	AuthorID string `json:"authorId"`
+	Kind     string `json:"kind"`
+	Body     string `json:"body"`
+	// kind가 question이면 카드에 보일 질문이고, 아니면 이 메시지에 붙인 질문이다.
 	QuestionID *string `json:"questionId"`
 	GameID     *string `json:"gameId"`
 	Effect     *string `json:"effect"`
@@ -90,6 +94,11 @@ func listMessages(ctx context.Context, db core.RowsQueryer, where string, args .
 		return nil, err
 	}
 	return pgx.CollectRows(rows, func(row pgx.CollectableRow) (message, error) { return scanMessage(row) })
+}
+
+// MessagesAbout은 questionID를 붙여 보낸 메시지를 보낸 차례로 준다. 질문 카드는 빼고 준다.
+func MessagesAbout(ctx context.Context, db core.RowsQueryer, questionID string) ([]Message, error) {
+	return listMessages(ctx, db, `question_id = $1 and kind <> 'question' and deleted_at is null order by seq`, questionID)
 }
 
 type chatPage struct {
@@ -203,17 +212,26 @@ func (a *Service) AddGiftCard(ctx context.Context, tx pgx.Tx, u core.User, items
 	return err
 }
 
-// DropQuestionCard는 지우려는 질문의 카드를 지운 자리로 남긴다. 질문을 지우기 전에 불러야 카드를 찾는다.
-func (a *Service) DropQuestionCard(ctx context.Context, tx pgx.Tx, u core.User, questionID string) error {
+// DropQuestion은 지우려는 질문의 카드를 지운 자리로 남기고, 그 질문을 붙여 보낸 메시지에서는 질문만 뗀다. 질문을 지우기 전에 불러야 찾는다.
+// 화면은 rev로 나눠 받아서, 같은 번호가 여럿이면 쪽이 갈리는 자리에서 빠진다. 그래서 메시지마다 번호를 따로 준다.
+func (a *Service) DropQuestion(ctx context.Context, tx pgx.Tx, u core.User, questionID string) error {
 	rev, err := nextRev(ctx, tx, *u.CoupleID)
 	if err != nil {
 		return err
 	}
-	_, err = tx.Exec(ctx, `update chat_messages set rev = $3, deleted_at = now() where couple_id = $1 and question_id = $2 and deleted_at is null`, u.CoupleID, questionID, rev)
+	_, err = tx.Exec(ctx, `with found as (
+			select id, row_number() over (order by seq) - 1 as nth from chat_messages where couple_id = $1 and question_id = $2 and deleted_at is null
+		), changed as (
+			update chat_messages m set rev = $3 + found.nth,
+				deleted_at = case when m.kind = 'question' then now() end,
+				question_id = case when m.kind = 'question' then m.question_id end
+			from found where m.id = found.id returning m.rev
+		)
+		update couples set chat_rev = greatest(chat_rev, (select max(rev) from changed)) where id = $1`, u.CoupleID, questionID, rev)
 	return err
 }
 
-// POST /api/chat/messages — body로 글을, gameId와 questionId로 밸런스게임과 질문 카드를 보낸다. id는 화면이 만들고, 같은 id를 다시 보내면 먼저 남긴 메시지를 그대로 준다.
+// POST /api/chat/messages — body로 글을, gameId와 questionId로 밸런스게임과 질문 카드를 보낸다. body와 questionId를 같이 보내면 그 질문을 붙인 글이다. id는 화면이 만들고, 같은 id를 다시 보내면 먼저 남긴 메시지를 그대로 준다.
 func (a *Service) HandleSendMessage(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
 		ID         string  `json:"id"`
@@ -241,7 +259,7 @@ func (a *Service) HandleSendMessage(w http.ResponseWriter, r *http.Request) erro
 			return httpx.Error(http.StatusBadRequest, "둘 다 고른 게임만 공유할 수 있어요")
 		}
 		d.kind, d.gameID = "game", body.GameID
-	case body.QuestionID != nil:
+	case body.QuestionID != nil && body.Body == "":
 		var exists bool
 		if err := a.DB.QueryRow(ctx, `select exists (select 1 from questions where id::text = $1 and couple_id = $2)`, *body.QuestionID, u.CoupleID).Scan(&exists); err != nil {
 			return err
@@ -255,6 +273,7 @@ func (a *Service) HandleSendMessage(w http.ResponseWriter, r *http.Request) erro
 		if d.body, err = core.CleanBody(body.Body, messageMaxRunes); err != nil {
 			return httpx.BadRequest(err)
 		}
+		d.questionID = body.QuestionID
 	}
 	return a.send(w, r, d)
 }
@@ -298,6 +317,17 @@ func (a *Service) send(w http.ResponseWriter, r *http.Request, d draft) error {
 			return err
 		}
 	}
+	isAboutQuestion := d.questionID != nil && d.kind != "question"
+	if isAboutQuestion {
+		// 보관한 질문을 두고 다시 이야기하면 진행 중으로 돌아온다. 쓰는 사이에 지워진 질문이면 질문만 떼고 보낸다.
+		tag, err := tx.Exec(ctx, `update questions set archived_at = null where id::text = $1 and couple_id = $2`, *d.questionID, u.CoupleID)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			d.questionID = nil
+		}
+	}
 	m, err := scanMessage(tx.QueryRow(ctx, `insert into chat_messages (id, couple_id, user_id, seq, rev, kind, body, question_id, game_id, effect, is_shared, created_at)
 		values ($1, $2, $3, $4, $4, $5, $6, $7, $8, $9, $10, clock_timestamp()) on conflict (id) do nothing returning `+messageCols,
 		d.id, u.CoupleID, u.ID, rev, d.kind, d.body, d.questionID, d.gameID, d.effect, d.isShared))
@@ -320,7 +350,15 @@ func (a *Service) send(w http.ResponseWriter, r *http.Request, d draft) error {
 		return err
 	}
 	a.notify(u, m.Seq, note)
+	if isAboutQuestion {
+		a.touchQuestions(r)
+	}
 	return httpx.WriteJSON(w, http.StatusCreated, m)
+}
+
+// touchQuestions는 질문에 붙은 메시지가 바뀌었을 때 상대가 보고 있는 질문 화면도 다시 받게 한다.
+func (a *Service) touchQuestions(r *http.Request) {
+	a.Changes.Bump(*core.CurrentUser(r).CoupleID, core.ClientIDOf(r), a.Now(), core.AreaDecide)
 }
 
 // PUT /api/chat/messages/{id} — 내가 보낸 글만 수정한다. 내용이 그대로면 수정한 때를 남기지 않는다. 상대에게 알리지 않는다.
@@ -335,11 +373,18 @@ func (a *Service) HandleUpdateMessage(w http.ResponseWriter, r *http.Request) er
 	if err != nil {
 		return httpx.BadRequest(err)
 	}
-	return a.changeMessage(w, r, func(ctx context.Context, tx pgx.Tx, u core.User, rev int64) (message, error) {
-		return scanMessage(tx.QueryRow(ctx, `update chat_messages set rev = $4, body = $5, edited_at = case when body = $5 then edited_at else now() end
+	var questionID *string
+	err = a.changeMessage(w, r, func(ctx context.Context, tx pgx.Tx, u core.User, rev int64) (message, error) {
+		m, err := scanMessage(tx.QueryRow(ctx, `update chat_messages set rev = $4, body = $5, edited_at = case when body = $5 then edited_at else now() end
 			where id::text = $1 and couple_id = $2 and user_id = $3 and kind = 'text' and deleted_at is null returning `+messageCols,
 			r.PathValue("id"), u.CoupleID, u.ID, rev, text))
+		questionID = m.QuestionID
+		return m, err
 	})
+	if err == nil && questionID != nil {
+		a.touchQuestions(r)
+	}
+	return err
 }
 
 // DELETE /api/chat/messages/{id} — 내가 보낸 메시지를 지운다. 되돌릴 수 없고 그 자리는 삭제된 메시지로 남는다.
@@ -349,10 +394,11 @@ func (a *Service) HandleDeleteMessage(w http.ResponseWriter, r *http.Request) er
 		fixed            bool
 		photoID, voiceID *string
 		voiceExt         *string
+		questionID       *string
 	)
 	err := a.changeMessage(w, r, func(ctx context.Context, tx pgx.Tx, u core.User, rev int64) (message, error) {
-		if err := tx.QueryRow(ctx, `select photo_id::text, voice_id::text, voice_ext from chat_messages where id::text = $1 and couple_id = $2 and user_id = $3`,
-			r.PathValue("id"), u.CoupleID, u.ID).Scan(&photoID, &voiceID, &voiceExt); err != nil {
+		if err := tx.QueryRow(ctx, `select photo_id::text, voice_id::text, voice_ext, question_id::text from chat_messages where id::text = $1 and couple_id = $2 and user_id = $3`,
+			r.PathValue("id"), u.CoupleID, u.ID).Scan(&photoID, &voiceID, &voiceExt, &questionID); err != nil {
 			return message{}, err
 		}
 		m, err := scanMessage(tx.QueryRow(ctx, `update chat_messages set rev = $4, kind = 'text', body = $5, question_id = null, game_id = null, effect = null, is_shared = false,
@@ -373,6 +419,9 @@ func (a *Service) HandleDeleteMessage(w http.ResponseWriter, r *http.Request) er
 	}
 	if voiceID != nil && voiceExt != nil {
 		a.Media.RemoveVoiceFile(*voiceID, *voiceExt)
+	}
+	if questionID != nil {
+		a.touchQuestions(r)
 	}
 	if fixed {
 		a.Changes.Bump(*core.CurrentUser(r).CoupleID, "", a.Now(), core.AreaInbox)
