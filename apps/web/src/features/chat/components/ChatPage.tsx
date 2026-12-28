@@ -9,10 +9,10 @@ import { attachedQuestionOf, outgoingQuestionOf } from "@/features/chat/attached
 import { newMessageId, readSeqOf, unseenEffectOf, type IOutgoing } from "@/features/chat/chatState";
 import { autoEffectOf, chatEffectOf, type TChatEffect } from "@/features/chat/effects/chatEffects";
 import { EffectStage, type IPlaying } from "@/features/chat/effects/EffectStage";
-import { useDeleteChatMutation, useDropOutgoing, useLoadOlderMutation, useReadChatMutation, useSendChatMutation, useUpdateChatMutation } from "@/features/chat/mutations";
+import { useDeleteChatMutation, useDropOutgoing, useLikeChatMutation, useLoadOlderMutation, useReadChatMutation, useSendChatMutation, useUpdateChatMutation } from "@/features/chat/mutations";
 import { useChat, useOutbox } from "@/features/chat/queries";
 import { useChatSize } from "@/features/chat/chatSize";
-import { hasMessageMenu } from "@/features/chat/messageMenu";
+import { replyToOf } from "@/features/chat/reply";
 import { isSoloEmoji } from "@/features/chat/soloEmoji";
 import { useSendPhotos } from "@/features/chat/useSendPhotos";
 import { PHOTO_ACCEPT } from "@/features/diary/components/Photos";
@@ -34,16 +34,18 @@ import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { ImageViewer } from "@/shared/ui/ImageViewer";
 import { LoadState } from "@/shared/ui/LoadState";
 import { goBackOr, PageHeader, PokeButton } from "@/shared/ui/PageHeader";
-import { Button, ChevronIcon, CloseIcon, cx, GearIcon, smoothScroll, TAP_AREA, TAP_AREA_Y, useIsOverlayOpen, usePinnedScreen } from "@/shared/ui/ui";
+import { Button, ChevronIcon, CloseIcon, cx, GearIcon, HeartIcon, smoothScroll, TAP_AREA, TAP_AREA_Y, useIsOverlayOpen, usePinnedScreen } from "@/shared/ui/ui";
 import { AttachedQuestionChip, AttachedQuestionLabel } from "./AttachedQuestion";
 import { GameCard, GiftCard, GoneCard, NoticeCard, QuestionCard } from "./ChatCards";
-import { EffectIcon, MoreIcon, PaperPlaneIcon, PlusIcon, SearchIcon } from "./ChatIcons";
+import { EffectIcon, PaperPlaneIcon, PlusIcon, SearchIcon } from "./ChatIcons";
 import { OutgoingPhoto, OutgoingVoice, PhotoBubble, VoiceBubble } from "./ChatMedia";
 import { ChatSearch } from "./ChatSearch";
 import { ChatSettings } from "./ChatSettings";
 import { ChatSheet } from "./ChatSheet";
-import { HoldArea, MessageMenu } from "./MessageMenu";
+import { MessageMenu } from "./MessageMenu";
+import { MessageRow } from "./MessageRow";
 import { NoticeBar, NoticeDialog } from "./NoticeDialog";
+import { ReplyBar, ReplyQuote } from "./ReplyQuote";
 
 // 창 대신 메시지 목록만 스크롤한다.
 const PINNED_MAIN = "fixed inset-x-0 top-0 flex h-[calc(100dvh-var(--kb,0px))] flex-col bg-paper pt-[max(0.75rem,env(safe-area-inset-top))]";
@@ -101,7 +103,10 @@ export const ChatPage = ({
   const outgoing = useOutbox();
   const sendMutation = useSendChatMutation();
   const dropOutgoing = useDropOutgoing();
+  const { mutate: setLike } = useLikeChatMutation();
   const [size, setSize] = useChatSize();
+  const [replyToId, setReplyToId] = useState<string>();
+  const formRef = useRef<HTMLFormElement>(null);
   const olderMutation = useLoadOlderMutation();
   const { mutate: markRead } = useReadChatMutation();
   const games = useBalanceGames().data ?? [];
@@ -263,10 +268,18 @@ export const ChatPage = ({
     setText(next);
     if (!next.trim()) setIsAutoOff(false);
   };
+  // 답장을 쓰는 사이 상대가 지운 메시지면 답장이 풀린다.
+  const replyTarget = messages.find(message => message.id === replyToId && !message.deletedAt);
+  const replyInput = replyTarget && { replyToId: replyTarget.id };
+  const startReply = (id: string) => {
+    setReplyToId(id);
+    formRef.current?.querySelector("textarea")?.focus({ preventScroll: true });
+  };
   const send = () => {
     if (!text.trim()) return;
     haptic("light");
-    sendMutation.mutate({ id: newMessageId(), body: text, questionId, ...(effect && { effect }) });
+    sendMutation.mutate({ id: newMessageId(), body: text, questionId, ...(effect && { effect }), ...replyInput });
+    setReplyToId(undefined);
     if (effect) play(effect);
     setPicked(undefined);
     setIsAutoOff(false);
@@ -380,7 +393,7 @@ export const ChatPage = ({
           onPointerDown={holdScroll}
           onWheel={holdScroll}
           onKeyDown={holdScroll}
-          className="h-full overflow-y-auto overscroll-contain [overflow-anchor:none]"
+          className="h-full overflow-x-hidden overflow-y-auto overscroll-contain [overflow-anchor:none]"
         >
           <div ref={contentRef} className="mx-auto w-full max-w-3xl px-3 pb-3 sm:px-6">
             {!chat && <LoadState query={chatQuery} />}
@@ -401,18 +414,15 @@ export const ChatPage = ({
                 const labelId = day || entries[index - 1]?.questionId !== attachedId ? attachedId : undefined;
                 const isUnread = isMine && message && !message.deletedAt && message.seq > (chat?.partnerReadSeq ?? 0);
                 const shownEffect = message && !message.deletedAt ? message.effect : undefined;
-                const hasMenu = message && hasMessageMenu(message, user.id);
+                const canAct = message && !message.deletedAt;
                 const openMenu = () => setOpened({ name: "menu", id });
-                const menuButton = hasMenu && (
-                  <button
-                    type="button"
-                    aria-label="메시지 메뉴"
-                    onClick={openMenu}
-                    className={cx("flex size-7 shrink-0 items-center justify-center rounded-full text-muted hover:bg-ink/5 hover:text-ink active:opacity-60", TAP_AREA)}
-                  >
-                    <MoreIcon />
-                  </button>
-                );
+                const like = (liked: boolean) => {
+                  if (message && message.liked !== liked) setLike({ id, liked });
+                };
+                const originalId = message ? message.replyTo?.id : outgoing.replyToId;
+                // 받아 둔 메시지면 그것을 보여 준다. 방금 수정하거나 지운 것이 답장 위에도 바로 바뀐다.
+                const original = originalId ? messages.find(item => item.id === originalId) : undefined;
+                const replyTo = original ? replyToOf(original) : message?.replyTo;
                 return (
                   <Fragment key={id}>
                     {day && (
@@ -424,17 +434,36 @@ export const ChatPage = ({
                     )}
                     <li id={messageElementId(id)} className={cx("flex flex-col", isMine ? "items-end" : "items-start")}>
                       {labelId && <AttachedQuestionLabel id={labelId} />}
-                      <div className={cx("flex w-full items-end gap-1", isMine && "justify-end")}>
-                        {isMine && menuButton}
-                        {isUnread && (
-                          <span className="shrink-0 px-0.5 font-sans text-[0.75em] font-bold text-thread">
-                            <span aria-hidden>1</span>
-                            <span className="sr-only">아직 읽지 않았어요</span>
-                          </span>
-                        )}
-                        {message ? hasMenu ? <HoldArea onHold={openMenu}>{contentOf(message)}</HoldArea> : contentOf(message) : outgoingContentOf(outgoing)}
-                        {!isMine && menuButton}
-                      </div>
+                      {replyTo && <ReplyQuote replyTo={replyTo} person={personOf(replyTo.authorId)} onOpen={() => goToMessage(replyTo.id)} />}
+                      <MessageRow
+                        isMine={isMine}
+                        onHold={canAct ? openMenu : undefined}
+                        onReply={canAct ? () => startReply(id) : undefined}
+                        onDoubleTap={canAct && !isMine ? () => like(true) : undefined}
+                        side={
+                          <>
+                            {canAct && message.liked && <Heart onDrop={isMine ? undefined : () => like(false)} />}
+                            {isUnread && (
+                              <span className="shrink-0 px-0.5 font-sans text-[0.75em] font-bold text-thread">
+                                <span aria-hidden>1</span>
+                                <span className="sr-only">아직 읽지 않았어요</span>
+                              </span>
+                            )}
+                            {/* 키보드와 스크린 리더로는 길게 누를 수 없어서, 초점이 왔을 때만 보이는 버튼을 둔다. */}
+                            {canAct && (
+                              <button
+                                type="button"
+                                onClick={openMenu}
+                                className="sr-only focus-visible:not-sr-only focus-visible:shrink-0 focus-visible:rounded-full focus-visible:border focus-visible:border-line focus-visible:px-2 focus-visible:text-[0.75em] focus-visible:text-muted"
+                              >
+                                메시지 메뉴
+                              </button>
+                            )}
+                          </>
+                        }
+                      >
+                        {message ? contentOf(message) : outgoingContentOf(outgoing)}
+                      </MessageRow>
                       {shownEffect && (
                         <button
                           type="button"
@@ -474,6 +503,7 @@ export const ChatPage = ({
       </div>
 
       <form
+        ref={formRef}
         onSubmit={event => {
           event.preventDefault();
           send();
@@ -485,6 +515,7 @@ export const ChatPage = ({
             <AttachedQuestionChip id={questionId} onDetach={() => setQuestionId(undefined)} />
           </div>
         )}
+        {replyTarget && <ReplyBar replyTo={replyToOf(replyTarget)} person={personOf(replyTarget.authorId)} onCancel={() => setReplyToId(undefined)} />}
         {effect && (
           <div className="mx-auto flex max-w-3xl pb-2 sm:px-6">
             <span className="flex h-8 items-center gap-1.5 rounded-full border border-line bg-card pr-1 pl-2.5 text-[0.85rem]">
@@ -515,7 +546,8 @@ export const ChatPage = ({
               onCancel={() => setIsRecording(false)}
               // 보내는 중과 실패는 다른 메시지처럼 대화 끝에 보여서, 녹음 줄은 바로 닫는다.
               onSend={async voice => {
-                sendMutation.mutate({ id: newMessageId(), voice, questionId });
+                sendMutation.mutate({ id: newMessageId(), voice, questionId, ...replyInput });
+                setReplyToId(undefined);
                 setIsRecording(false);
               }}
             />
@@ -572,7 +604,9 @@ export const ChatPage = ({
         onChange={({ currentTarget }) => {
           const files = [...(currentTarget.files ?? [])];
           currentTarget.value = "";
-          if (files.length > 0) void sendPhotos(files, questionId);
+          if (files.length === 0) return;
+          void sendPhotos(files, { questionId, ...replyInput });
+          setReplyToId(undefined);
         }}
       />
 
@@ -594,6 +628,8 @@ export const ChatPage = ({
         <MessageMenu
           message={target}
           myId={user.id}
+          onReply={() => startReply(target.id)}
+          onLike={() => setLike({ id: target.id, liked: !target.liked })}
           onEdit={() => setOpened({ name: "edit", id: target.id })}
           onDelete={() => setOpened({ name: "delete", id: target.id })}
           onShare={() => sendMutation.mutate({ id: newMessageId(), ...(target.questionId ? { questionId: target.questionId } : { gameId: target.gameId ?? undefined }) })}
@@ -636,6 +672,23 @@ const Bubble = ({ body, color, isDim = false }: { body: string; color: string; i
       <MessageText body={body} />
     </p>
   );
+
+/** 말풍선 옆의 하트. 내가 누른 하트면 onDrop으로 뺀다 */
+const Heart = ({ onDrop }: { onDrop?: () => void }) => {
+  const icon = <HeartIcon filled className="size-[1.1em] animate-[like-pop_220ms_ease-out]" />;
+  if (!onDrop)
+    return (
+      <span className="shrink-0 py-0.5 text-thread">
+        {icon}
+        <span className="sr-only">상대가 하트를 눌렀어요</span>
+      </span>
+    );
+  return (
+    <button type="button" aria-label="하트 빼기" onClick={onDrop} className={cx("shrink-0 px-1 py-0.5 text-thread active:opacity-60", TAP_AREA)}>
+      {icon}
+    </button>
+  );
+};
 
 const EditMessage = ({ message, onClose }: { message: IChatMessage; onClose: () => void }) => {
   const update = useUpdateChatMutation();

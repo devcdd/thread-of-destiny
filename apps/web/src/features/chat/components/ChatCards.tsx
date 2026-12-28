@@ -22,7 +22,7 @@ export const QuestionCard = ({ id, partnerName }: { id: string; partnerName: str
   if (error instanceof ApiError && error.status === 404) return <GoneCard text="지운 질문이에요" />;
   const status = question && listStatusOf(question, partnerName);
   return (
-    <button type="button" onClick={() => navigate(`/decide/${id}`)} className={cx(CARD, "hover:border-ink/30 active:opacity-70")}>
+    <button type="button" data-opens-on-tap onClick={() => navigate(`/decide/${id}`)} className={cx(CARD, "hover:border-ink/30 active:opacity-70")}>
       <span className="block text-[0.8em] font-bold text-thread">정하자</span>
       <span className="mt-0.5 block min-h-6 leading-snug font-bold break-keep">{question?.title}</span>
       <span className="mt-1.5 flex min-h-7 items-center justify-between gap-2 text-[0.85em]">
@@ -41,7 +41,7 @@ export const GameCard = ({ id, me, partner }: { id: string; me: { name: string; 
     { ...partner, choice: game.partner },
   ];
   return (
-    <button type="button" onClick={() => navigate("/decide/balance?view=results")} className={cx(CARD, "hover:border-ink/30 active:opacity-70")}>
+    <button type="button" data-opens-on-tap onClick={() => navigate("/decide/balance?view=results")} className={cx(CARD, "hover:border-ink/30 active:opacity-70")}>
       <span className="block text-[0.8em] font-bold text-thread">밸런스게임</span>
       <span className="mt-0.5 block min-h-6 leading-snug font-bold break-keep">{game && `${game.a} vs ${game.b}`}</span>
       {game && isMatched(game) ? (
@@ -82,7 +82,7 @@ export const GiftCard = ({ items, note, from, to, isMine }: { items: string[]; n
 
 /** 공지사항을 올리거나 수정하거나 내렸다는 카드. 누르면 지금 공지와 기록을 연다 */
 export const NoticeCard = ({ body, onOpen }: { body: string; onOpen: () => void }) => (
-  <button type="button" onClick={onOpen} className={cx(CARD, "hover:border-ink/30 active:opacity-70")}>
+  <button type="button" data-opens-on-tap onClick={onOpen} className={cx(CARD, "hover:border-ink/30 active:opacity-70")}>
     <span className="flex items-center gap-1 text-[0.8em] font-bold text-thread">
       <MegaphoneIcon className="size-4" />
       공지사항

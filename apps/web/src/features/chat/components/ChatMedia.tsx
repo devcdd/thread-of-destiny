@@ -13,7 +13,7 @@ export const PhotoBubble = ({ photo, scale, onOpen }: { photo: IPhoto; scale: nu
   const maxHeight = PHOTO_MAX_HEIGHT * scale;
   const width = Math.max(96, Math.min(PHOTO_WIDTH * scale, Math.round((maxHeight * photo.width) / photo.height)));
   return (
-    <button type="button" aria-label="사진 크게 보기" onClick={onOpen} className="max-w-[80%] overflow-hidden rounded-2xl bg-line active:opacity-70" style={{ width }}>
+    <button type="button" data-opens-on-tap aria-label="사진 크게 보기" onClick={onOpen} className="max-w-[80%] overflow-hidden rounded-2xl bg-line active:opacity-70" style={{ width }}>
       <img
         src={photo.url}
         srcSet={srcSetOf(photo)}

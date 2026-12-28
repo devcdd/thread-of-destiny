@@ -146,6 +146,8 @@ func (a *Service) routes() http.Handler {
 	handle("GET /api/chat/search", a.RequireCouple(a.Chat.HandleSearch))
 	handle("PUT /api/chat/messages/{id}", a.RequireCouple(a.Touches(a.Chat.HandleUpdateMessage, core.AreaChat)))
 	handle("DELETE /api/chat/messages/{id}", a.RequireCouple(a.Touches(a.Chat.HandleDeleteMessage, core.AreaChat)))
+	handle("PUT /api/chat/messages/{id}/like", a.RequireCouple(a.Touches(a.Chat.HandleLikeMessage, core.AreaChat)))
+	handle("DELETE /api/chat/messages/{id}/like", a.RequireCouple(a.Touches(a.Chat.HandleUnlikeMessage, core.AreaChat)))
 	handle("POST /api/chat/read", a.RequireCouple(a.Touches(a.Chat.HandleRead, core.AreaChat)))
 
 	handle("GET /api/balance", a.RequireCouple(a.Balance.HandleListGames))

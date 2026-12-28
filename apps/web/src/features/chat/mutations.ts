@@ -1,9 +1,11 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { queryKeys, useInvalidate } from "@/shared/api/queryClient";
+import { errorText } from "@/shared/lib/errorText";
 import { haptic } from "@/shared/lib/haptics";
-import { deleteChat, getOlderChat, postNotice, readChat, sendChat, updateChat, type IChatInput, type IChatMessage, type INoticeInput } from "./api";
+import { useToast } from "@/shared/ui/Toast";
+import { deleteChat, getOlderChat, postNotice, readChat, sendChat, setChatLike, updateChat, type IChatInput, type IChatMessage, type INoticeInput } from "./api";
 import { attachedQuestionOf } from "./attachedQuestion";
-import { prependOlder, storeMessage, type IChatState, type IOutgoing } from "./chatState";
+import { markLiked, prependOlder, storeMessage, type IChatState, type IOutgoing } from "./chatState";
 
 const useChatCache = () => {
   const client = useQueryClient();
@@ -63,6 +65,26 @@ export const useUpdateChatMutation = () => {
 export const useDeleteChatMutation = () => {
   const store = useStoreMessage();
   return useMutation({ mutationFn: (id: string) => deleteChat(id), onSuccess: store });
+};
+
+export const useLikeChatMutation = () => {
+  const { update } = useChatCache();
+  const store = useStoreMessage();
+  const toast = useToast();
+  return useMutation({
+    mutationFn: ({ id, liked }: { id: string; liked: boolean }) => setChatLike(id, liked),
+    // 켰다가 바로 끄면 누른 차례대로 보내야 마지막 상태가 남는다.
+    scope: { id: "chat-like" },
+    onMutate: ({ id, liked }) => {
+      haptic("light");
+      update(state => markLiked(state, id, liked));
+    },
+    onSuccess: store,
+    onError: (reason, { id, liked }) => {
+      update(state => markLiked(state, id, !liked));
+      toast(errorText(reason), "error");
+    },
+  });
 };
 
 /** 공지사항을 올리거나 수정하거나 내린다. 상대가 먼저 바꿔서 실패하면 바뀐 공지를 다시 받는다 */

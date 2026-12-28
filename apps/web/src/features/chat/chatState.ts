@@ -37,6 +37,12 @@ export const storeMessage = (state: IChatState, message: IChatMessage): IChatSta
   notice: message.kind === "notice" ? newerNotice(state.notice, message) : state.notice,
 });
 
+/** 서버의 답을 기다리지 않고 하트를 먼저 바꿔 보여 준다 */
+export const markLiked = (state: IChatState, id: string, liked: boolean): IChatState => ({
+  ...state,
+  messages: state.messages.map(message => (message.id === id ? { ...message, liked } : message)),
+});
+
 /** 받은 메시지를 합친다. 내가 보낸 응답과 변경 알림이 어느 쪽부터 와도 rev가 큰 쪽이 남는다 */
 export const mergeMessages = (messages: readonly IChatMessage[], incoming: readonly IChatMessage[]) => {
   const byId = new Map(messages.map(message => [message.id, message]));

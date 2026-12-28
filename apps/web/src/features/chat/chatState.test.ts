@@ -15,7 +15,7 @@ const message = (seq: number, patch: Partial<IChatMessage> = {}): IChatMessage =
   isShared: false,
   giftItems: null,
   photo: null,
-  voice: null,
+  voice: null, replyTo: null, liked: false,
   createdAt: "2026-12-28T00:00:00Z",
   editedAt: null,
   deletedAt: null,

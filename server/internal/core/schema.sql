@@ -1146,6 +1146,11 @@ alter table chat_messages add column if not exists voice_id uuid unique;
 alter table chat_messages add column if not exists voice_ms int;
 alter table chat_messages add column if not exists voice_ext text check (voice_ext in ('m4a', 'webm'));
 alter table chat_messages add column if not exists voice_wave bytea check (octet_length(voice_wave) between 1 and 64);
+-- 답장이면 어느 메시지에 한 답장인지
+alter table chat_messages add column if not exists reply_to_id uuid references chat_messages(id) on delete set null;
+-- 상대가 하트를 눌렀는지. 내 메시지에는 누르지 못해서 누가 눌렀는지는 적지 않는다.
+alter table chat_messages add column if not exists liked boolean not null default false;
+create index if not exists idx_chat_messages_reply on chat_messages (reply_to_id) where reply_to_id is not null;
 create index if not exists idx_chat_messages_notice on chat_messages (couple_id, seq) where kind = 'notice';
 create index if not exists idx_chat_messages_rev on chat_messages (couple_id, rev);
 create index if not exists idx_chat_messages_question on chat_messages (question_id) where question_id is not null;

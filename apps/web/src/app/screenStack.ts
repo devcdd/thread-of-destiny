@@ -106,6 +106,9 @@ export interface ISwipeSample {
   t: number;
 }
 
+/** 왼쪽 끝에서 이만큼(px) 안쪽에서 시작한 터치만 뒤로 가기로 본다 */
+export const SWIPE_BACK_EDGE = 24;
+
 /** 손을 떼기 직전 이 시간(ms) 안의 움직임만 속도로 친다 */
 export const VELOCITY_WINDOW = 100;
 

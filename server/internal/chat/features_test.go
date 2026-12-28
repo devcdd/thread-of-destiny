@@ -141,6 +141,70 @@ func TestAttachedQuestionStaysOnMessage(t *testing.T) {
 	a.Notifying.Wait()
 }
 
+func TestReplyCarriesOriginal(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := testutil.NewTestCouple(t, a.App)
+	first := send(t, a, me, 1, "토요일 어때?")
+	reply := func(u core.User, n int, to string) (int, message) {
+		t.Helper()
+		defer a.Notifying.Wait()
+		return call[message](t, a.HandleSendMessage, u, http.MethodPost, "/", "", fmt.Sprintf(`{"id":%q,"body":"좋아","replyToId":%q}`, idOf(n), to))
+	}
+	code, m := reply(partner, 2, first.ID)
+	if code != http.StatusCreated || m.ReplyTo == nil || m.ReplyTo.ID != first.ID || m.ReplyTo.AuthorID != me.ID || m.ReplyTo.Body != first.Body {
+		t.Fatalf("원래 메시지를 같이 준다: %d %+v", code, m.ReplyTo)
+	}
+	if code, _ := reply(partner, 3, "1"); code != http.StatusBadRequest {
+		t.Fatalf("id가 이상하면 받지 않는다: %d", code)
+	}
+	stranger, _ := testutil.NewTestCouple(t, a.App)
+	if code, m := reply(stranger, 4, first.ID); code != http.StatusCreated || m.ReplyTo != nil {
+		t.Fatalf("남의 메시지는 답장에 담기지 않는다: %d %+v", code, m.ReplyTo)
+	}
+
+	rev := list(t, a, partner, "").Rev
+	if code, _ := call[message](t, a.HandleUpdateMessage, me, http.MethodPut, "/", first.ID, `{"body":"일요일 어때?"}`); code != http.StatusOK {
+		t.Fatalf("수정: %d", code)
+	}
+	page := list(t, a, partner, fmt.Sprintf("since=%d", rev))
+	if len(page.Messages) != 2 {
+		t.Fatalf("원래 메시지를 수정하면 답장도 다시 준다: %+v", page.Messages)
+	}
+	if code, _ := remove(t, a, me, first.ID); code != http.StatusOK {
+		t.Fatalf("지우기: %d", code)
+	}
+	for _, m := range list(t, a, partner, fmt.Sprintf("since=%d", page.Rev)).Messages {
+		if m.ID == idOf(2) && m.ReplyTo.IsDeleted && m.ReplyTo.Body == deletedBody {
+			return
+		}
+	}
+	t.Fatal("원래 메시지를 지우면 답장에서도 글이 사라진다")
+}
+
+func TestLikeOnlyPartnerMessage(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := testutil.NewTestCouple(t, a.App)
+	sent := send(t, a, me, 1, "보고 싶어")
+	if code, _ := call[message](t, a.HandleLikeMessage, me, http.MethodPut, "/", sent.ID, ""); code != http.StatusNotFound {
+		t.Fatalf("내 메시지에는 누르지 못한다: %d", code)
+	}
+	if code, m := call[message](t, a.HandleLikeMessage, partner, http.MethodPut, "/", sent.ID, ""); code != http.StatusOK || !m.Liked {
+		t.Fatalf("하트: %d %+v", code, m)
+	}
+	if page := list(t, a, me, fmt.Sprintf("since=%d", sent.Rev)); len(page.Messages) != 1 || !page.Messages[0].Liked {
+		t.Fatalf("보낸 사람도 바뀐 메시지로 받는다: %+v", page.Messages)
+	}
+	if code, m := call[message](t, a.HandleUnlikeMessage, partner, http.MethodDelete, "/", sent.ID, ""); code != http.StatusOK || m.Liked {
+		t.Fatalf("하트 빼기: %d %+v", code, m)
+	}
+	if code, _ := remove(t, a, me, sent.ID); code != http.StatusOK {
+		t.Fatal(code)
+	}
+	if code, _ := call[message](t, a.HandleLikeMessage, partner, http.MethodPut, "/", sent.ID, ""); code != http.StatusNotFound {
+		t.Fatalf("지운 메시지에는 누르지 못한다: %d", code)
+	}
+}
+
 func TestSearch(t *testing.T) {
 	a := newDBApp(t)
 	me, partner := testutil.NewTestCouple(t, a.App)

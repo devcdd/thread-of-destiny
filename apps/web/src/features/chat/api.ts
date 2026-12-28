@@ -6,6 +6,17 @@ import type { TChatEffect } from "./effects/chatEffects";
 /** 서버의 messageMaxRunes와 맞춘다 */
 export const CHAT_MAX_LENGTH = 1000;
 
+/** 답장 위에 보여 줄 원래 메시지. 아직 받지 않은 지난 대화일 수 있어서 서버가 앞부분을 같이 준다 */
+export interface IReplyTo {
+  id: string;
+  authorId: string;
+  kind: IChatMessage["kind"];
+  body: string;
+  isDeleted: boolean;
+  /** 사진이면 썸네일 주소 */
+  thumbUrl: string | null;
+}
+
 export interface IChatMessage {
   id: string;
   /** 보낸 차례. 이 차례로 늘어놓는다 */
@@ -28,6 +39,9 @@ export interface IChatMessage {
   giftItems: string[] | null;
   photo: IPhoto | null;
   voice: { url: string; durationMs: number; wave?: string } | null;
+  replyTo: IReplyTo | null;
+  /** 상대가 하트를 눌렀는지. 내 메시지에는 누를 수 없다 */
+  liked: boolean;
   createdAt: string;
   editedAt: string | null;
   deletedAt: string | null;
@@ -56,6 +70,8 @@ export interface IChatInput {
   photo?: File;
   voice?: IRecording;
   effect?: TChatEffect;
+  /** 답장할 메시지 */
+  replyToId?: string;
 }
 
 export const getLatestChat = () => request<IChatPage>("/api/chat/messages");
@@ -69,7 +85,7 @@ export const getOlderChat = (seq: number, throughId?: string) =>
 
 export const sendChat = ({ photo, voice, ...input }: IChatInput) => {
   const path = `/api/chat/messages/${input.id}`;
-  const attached: Record<string, string> = input.questionId ? { question: input.questionId } : {};
+  const attached: Record<string, string> = { ...(input.questionId && { question: input.questionId }), ...(input.replyToId && { replyTo: input.replyToId }) };
   if (photo) return request<IChatMessage>(`${path}/photo?${new URLSearchParams(attached)}`, { method: "POST", headers: { "Content-Type": photo.type || "application/octet-stream" }, body: photo });
   if (voice) {
     const query = new URLSearchParams({ ms: String(Math.round(voice.durationMs)), ...(voice.wave && { wave: voice.wave }), ...attached });
@@ -81,6 +97,8 @@ export const sendChat = ({ photo, voice, ...input }: IChatInput) => {
 export const updateChat = (id: string, body: string) => request<IChatMessage>(`/api/chat/messages/${id}`, { method: "PUT", body: JSON.stringify({ body }) });
 
 export const deleteChat = (id: string) => request<IChatMessage>(`/api/chat/messages/${id}`, { method: "DELETE" });
+
+export const setChatLike = (id: string, liked: boolean) => request<IChatMessage>(`/api/chat/messages/${id}/like`, { method: liked ? "PUT" : "DELETE" });
 
 export const readChat = (seq: number) => request<void>("/api/chat/read", { method: "POST", body: JSON.stringify({ seq }) });
 

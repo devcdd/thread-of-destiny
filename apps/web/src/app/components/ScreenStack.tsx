@@ -9,6 +9,7 @@ import {
   SLIDE_EASING,
   SLIDE_MOTION,
   SLIDE_MS,
+  SWIPE_BACK_EDGE,
   swipeVelocity,
   takeUpward,
   underScreenOf,
@@ -21,8 +22,6 @@ import { callNative } from "@/shared/lib/shell";
 import { isOverlayOpen } from "@/shared/ui/ui";
 import { useLatestRef } from "@/shared/hooks/useLatestRef";
 
-/** 왼쪽 끝에서 이만큼 안쪽에서 시작한 터치만 뒤로 가기로 본다 */
-const EDGE = 24;
 // 두 화면이 같은 종이 색이라 위 화면 왼쪽에 그림자를 드리워 경계를 낸다. 어두운 테마에서는 그림자가 묻혀서 선도 한 줄 긋는다.
 const EDGE_SHADOW = "-1px 0 0 var(--color-line), -6px 0 24px rgb(0 0 0 / 0.12)";
 
@@ -376,7 +375,7 @@ export const ScreenStack = ({
       const current = slideRef.current;
       if ((current && current.kind !== "in") || isOverlayOpen() || event.touches.length !== 1) return;
       const touch = event.touches[0]!;
-      if (touch.clientX > EDGE) return;
+      if (touch.clientX > SWIPE_BACK_EDGE) return;
       if (!current) warm();
       if (touchSwipe) start = { x: touch.clientX, y: touch.clientY, scrollY: window.scrollY };
     };

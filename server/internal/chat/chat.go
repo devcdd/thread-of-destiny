@@ -55,13 +55,30 @@ type message struct {
 	GiftItems []string     `json:"giftItems"`
 	Photo     *media.Photo `json:"photo"`
 	Voice     *media.Voice `json:"voice"`
-	CreatedAt time.Time    `json:"createdAt"`
-	EditedAt  *time.Time   `json:"editedAt"`
-	DeletedAt *time.Time   `json:"deletedAt"`
+	// 답장이면 원래 메시지다.
+	ReplyTo *quote `json:"replyTo"`
+	// 상대가 하트를 눌렀는지
+	Liked     bool       `json:"liked"`
+	CreatedAt time.Time  `json:"createdAt"`
+	EditedAt  *time.Time `json:"editedAt"`
+	DeletedAt *time.Time `json:"deletedAt"`
+}
+
+// quote는 답장 위에 보여 줄 원래 메시지의 앞부분이다. 화면이 아직 받지 않은 지난 대화일 수 있어서 답장에 같이 담는다.
+type quote struct {
+	ID        string  `json:"id"`
+	AuthorID  string  `json:"authorId"`
+	Kind      string  `json:"kind"`
+	Body      string  `json:"body"`
+	IsDeleted bool    `json:"isDeleted"`
+	ThumbURL  *string `json:"thumbUrl"`
 }
 
 const messageCols = `id::text, seq, rev, user_id::text, kind, body, question_id::text, game_id, effect, is_shared, gift_items,
-	photo_id::text, coalesce(photo_width, 0), coalesce(photo_height, 0), voice_id::text, coalesce(voice_ms, 0), coalesce(voice_ext, ''), voice_wave, created_at, edited_at, deleted_at`
+	photo_id::text, coalesce(photo_width, 0), coalesce(photo_height, 0), voice_id::text, coalesce(voice_ms, 0), coalesce(voice_ext, ''), voice_wave, liked,
+	(select json_build_object('id', o.id, 'authorId', o.user_id, 'kind', o.kind, 'body', left(o.body, 100), 'isDeleted', o.deleted_at is not null, 'thumbUrl', o.photo_id)
+		from chat_messages o where o.id = chat_messages.reply_to_id),
+	created_at, edited_at, deleted_at`
 
 // scanMessage는 messageCols 뒤에 더 고른 열을 extra로 받는다.
 func scanMessage(row pgx.Row, extra ...any) (message, error) {
@@ -73,7 +90,7 @@ func scanMessage(row pgx.Row, extra ...any) (message, error) {
 		voice            media.Voice
 	)
 	if err := row.Scan(append([]any{&m.ID, &m.Seq, &m.Rev, &m.AuthorID, &m.Kind, &m.Body, &m.QuestionID, &m.GameID, &m.Effect, &m.IsShared, &m.GiftItems,
-		&photoID, &photo.Width, &photo.Height, &voiceID, &voice.DurationMs, &voiceExt, &voice.Wave, &m.CreatedAt, &m.EditedAt, &m.DeletedAt}, extra...)...); err != nil {
+		&photoID, &photo.Width, &photo.Height, &voiceID, &voice.DurationMs, &voiceExt, &voice.Wave, &m.Liked, &m.ReplyTo, &m.CreatedAt, &m.EditedAt, &m.DeletedAt}, extra...)...); err != nil {
 		return m, err
 	}
 	if photoID != nil {
@@ -84,6 +101,11 @@ func scanMessage(row pgx.Row, extra ...any) (message, error) {
 	if voiceID != nil {
 		voice.URL = media.VoiceURL(*voiceID, voiceExt)
 		m.Voice = &voice
+	}
+	// 쿼리는 사진 id만 준다.
+	if m.ReplyTo != nil && m.ReplyTo.ThumbURL != nil {
+		_, thumb := media.PhotoURLs(*m.ReplyTo.ThumbURL)
+		m.ReplyTo.ThumbURL = &thumb
 	}
 	return m, nil
 }
@@ -156,8 +178,13 @@ func (a *Service) HandleListMessages(w http.ResponseWriter, r *http.Request) err
 			return err
 		}
 		if page.HasMore = len(page.Messages) > syncSize; page.HasMore {
-			page.Messages = page.Messages[:syncSize]
-			page.Rev = page.Messages[syncSize-1].Rev
+			// 한 번에 바뀐 메시지는 번호가 같다. 그 사이를 자르면 다음에 since로 받을 때 나머지가 빠진다.
+			cut := syncSize
+			for cut > 1 && page.Messages[cut-1].Rev == page.Messages[syncSize].Rev {
+				cut--
+			}
+			page.Messages = page.Messages[:cut]
+			page.Rev = page.Messages[cut-1].Rev
 		}
 		return httpx.WriteJSON(w, http.StatusOK, page)
 	}
@@ -239,6 +266,7 @@ func (a *Service) HandleSendMessage(w http.ResponseWriter, r *http.Request) erro
 		GameID     *string `json:"gameId"`
 		QuestionID *string `json:"questionId"`
 		Effect     *string `json:"effect"`
+		ReplyToID  string  `json:"replyToId"`
 	}
 	if err := httpx.ReadJSON(r, &body, 16<<10); err != nil {
 		return err
@@ -247,7 +275,7 @@ func (a *Service) HandleSendMessage(w http.ResponseWriter, r *http.Request) erro
 		return httpx.Error(http.StatusBadRequest, "없는 효과예요")
 	}
 	ctx, u := r.Context(), core.CurrentUser(r)
-	d := draft{id: body.ID, kind: "text", effect: body.Effect}
+	d := draft{id: body.ID, kind: "text", effect: body.Effect, replyToID: body.ReplyToID}
 	switch {
 	case body.GameID != nil:
 		// 답이 열리기 전에 올리면 카드에서 상대의 답이 드러난다.
@@ -280,7 +308,9 @@ func (a *Service) HandleSendMessage(w http.ResponseWriter, r *http.Request) erro
 
 // draft는 남기려는 메시지 하나다.
 type draft struct {
-	id, kind, body     string
+	id, kind, body string
+	// 답장할 메시지. 답장이 아니면 비어 있다.
+	replyToID          string
 	questionID, gameID *string
 	effect             *string
 	isShared           bool
@@ -291,7 +321,7 @@ type draft struct {
 }
 
 func (a *Service) send(w http.ResponseWriter, r *http.Request, d draft) error {
-	if !idPattern.MatchString(d.id) {
+	if !idPattern.MatchString(d.id) || (d.replyToID != "" && !idPattern.MatchString(d.replyToID)) {
 		return httpx.Error(http.StatusBadRequest, "메시지를 보내지 못했어요. 다시 해 주세요")
 	}
 	ctx, u := r.Context(), core.CurrentUser(r)
@@ -328,9 +358,9 @@ func (a *Service) send(w http.ResponseWriter, r *http.Request, d draft) error {
 			d.questionID = nil
 		}
 	}
-	m, err := scanMessage(tx.QueryRow(ctx, `insert into chat_messages (id, couple_id, user_id, seq, rev, kind, body, question_id, game_id, effect, is_shared, created_at)
-		values ($1, $2, $3, $4, $4, $5, $6, $7, $8, $9, $10, clock_timestamp()) on conflict (id) do nothing returning `+messageCols,
-		d.id, u.CoupleID, u.ID, rev, d.kind, d.body, d.questionID, d.gameID, d.effect, d.isShared))
+	m, err := scanMessage(tx.QueryRow(ctx, `insert into chat_messages (id, couple_id, user_id, seq, rev, kind, body, question_id, game_id, effect, is_shared, reply_to_id, created_at)
+		values ($1, $2, $3, $4, $4, $5, $6, $7, $8, $9, $10, (select o.id from chat_messages o where o.id = nullif($11, '')::uuid and o.couple_id = $2), clock_timestamp()) on conflict (id) do nothing returning `+messageCols,
+		d.id, u.CoupleID, u.ID, rev, d.kind, d.body, d.questionID, d.gameID, d.effect, d.isShared, d.replyToID))
 	if err != nil {
 		return httpx.NoRows(err, http.StatusConflict, "메시지를 보내지 못했어요. 다시 해 주세요")
 	}
@@ -378,8 +408,11 @@ func (a *Service) HandleUpdateMessage(w http.ResponseWriter, r *http.Request) er
 		m, err := scanMessage(tx.QueryRow(ctx, `update chat_messages set rev = $4, body = $5, edited_at = case when body = $5 then edited_at else now() end
 			where id::text = $1 and couple_id = $2 and user_id = $3 and kind = 'text' and deleted_at is null returning `+messageCols,
 			r.PathValue("id"), u.CoupleID, u.ID, rev, text))
+		if err != nil {
+			return m, err
+		}
 		questionID = m.QuestionID
-		return m, err
+		return m, touchReplies(ctx, tx, m)
 	})
 	if err == nil && questionID != nil {
 		a.touchQuestions(r)
@@ -402,10 +435,13 @@ func (a *Service) HandleDeleteMessage(w http.ResponseWriter, r *http.Request) er
 			return message{}, err
 		}
 		m, err := scanMessage(tx.QueryRow(ctx, `update chat_messages set rev = $4, kind = 'text', body = $5, question_id = null, game_id = null, effect = null, is_shared = false,
-				photo_id = null, photo_width = null, photo_height = null, voice_id = null, voice_ms = null, voice_ext = null, voice_wave = null, edited_at = null, deleted_at = now()
+				photo_id = null, photo_width = null, photo_height = null, voice_id = null, voice_ms = null, voice_ext = null, voice_wave = null, reply_to_id = null, liked = false, edited_at = null, deleted_at = now()
 			where id::text = $1 and couple_id = $2 and user_id = $3 and (kind in ('text', 'game', 'photo', 'voice') or is_shared) and deleted_at is null returning `+messageCols,
 			r.PathValue("id"), u.CoupleID, u.ID, rev, deletedBody))
 		if err != nil {
+			return m, err
+		}
+		if err := touchReplies(ctx, tx, m); err != nil {
 			return m, err
 		}
 		fixed, err = fixNote(ctx, tx, u, m)
@@ -427,6 +463,30 @@ func (a *Service) HandleDeleteMessage(w http.ResponseWriter, r *http.Request) er
 		a.Changes.Bump(*core.CurrentUser(r).CoupleID, "", a.Now(), core.AreaInbox)
 	}
 	return nil
+}
+
+// PUT /api/chat/messages/{id}/like — 상대 메시지에 하트를 켠다. 이미 켜져 있어도 그대로 둔다. 댓글 하트처럼 알림은 보내지 않는다.
+func (a *Service) HandleLikeMessage(w http.ResponseWriter, r *http.Request) error {
+	return a.setLiked(w, r, true)
+}
+
+// DELETE /api/chat/messages/{id}/like — 내가 켠 하트를 끈다. 켜져 있지 않아도 성공으로 본다.
+func (a *Service) HandleUnlikeMessage(w http.ResponseWriter, r *http.Request) error {
+	return a.setLiked(w, r, false)
+}
+
+func (a *Service) setLiked(w http.ResponseWriter, r *http.Request, liked bool) error {
+	return a.changeMessage(w, r, func(ctx context.Context, tx pgx.Tx, u core.User, rev int64) (message, error) {
+		return scanMessage(tx.QueryRow(ctx, `update chat_messages set rev = $4, liked = $5
+			where id::text = $1 and couple_id = $2 and user_id <> $3 and deleted_at is null returning `+messageCols,
+			r.PathValue("id"), u.CoupleID, u.ID, rev, liked))
+	})
+}
+
+// touchReplies는 수정하거나 지운 m에 달린 답장도 바뀐 것으로 친다. 답장 위에 보이는 원래 메시지를 화면이 다시 받게 한다.
+func touchReplies(ctx context.Context, tx pgx.Tx, m message) error {
+	_, err := tx.Exec(ctx, `update chat_messages set rev = $2 where reply_to_id = $1`, m.ID, m.Rev)
+	return err
 }
 
 func (a *Service) changeMessage(w http.ResponseWriter, r *http.Request, next func(ctx context.Context, tx pgx.Tx, u core.User, rev int64) (message, error)) error {
