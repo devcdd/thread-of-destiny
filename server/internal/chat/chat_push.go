@@ -19,6 +19,9 @@ const (
 	readGrace = 2 * time.Second
 )
 
+// 업무모드 화면은 메시지를 받자마자 읽는다. 이만큼 더 기다려도 읽지 않으면 휴대폰의 망이 끊기는 바람에 연결만 남은 것으로 본다. 테스트에서 줄인다.
+var workReadGrace = 20 * time.Second
+
 func noteKey(u core.User) string { return "talk-" + *u.CoupleID }
 
 func messagePath(id string) string { return "/decide?message=" + id }
@@ -83,17 +86,32 @@ func (a *Service) notify(u core.User, seq int64, note core.PushNote) {
 	}
 	a.Notifying.Go(func() {
 		time.Sleep(readGrace)
-		ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
-		defer cancel()
-		var isWanted bool
-		if err := a.DB.QueryRow(ctx, `select exists (select 1 from chat_messages where `+unreadBy+` and seq = $3)`, u.CoupleID, u.ID, seq).Scan(&isWanted); err != nil {
-			log.Printf("chat push: %v", err)
+		if !a.isUnread(u, seq) {
 			return
 		}
-		if isWanted {
-			a.NotifyPartner(u, note)
+		if a.Changes.IsPartnerWorking(*u.CoupleID, u.ID) {
+			select {
+			case <-time.After(workReadGrace):
+			case <-a.Stopping:
+			}
+			if !a.isUnread(u, seq) {
+				return
+			}
+			a.Changes.EndPartnerWork(*u.CoupleID, u.ID)
 		}
+		a.NotifyPartner(u, note)
 	})
+}
+
+// isUnread는 u가 보낸 seq를 상대가 아직 읽지 않았는지다. 확인하지 못하면 알리지 않게 false를 돌려준다.
+func (a *Service) isUnread(u core.User, seq int64) bool {
+	ctx, cancel := context.WithTimeout(context.Background(), 10*time.Second)
+	defer cancel()
+	var unread bool
+	if err := a.DB.QueryRow(ctx, `select exists (select 1 from chat_messages where `+unreadBy+` and seq = $3)`, u.CoupleID, u.ID, seq).Scan(&unread); err != nil {
+		log.Printf("chat push: %v", err)
+	}
+	return unread
 }
 
 // fixNote는 u가 지운 gone을 알린 줄을 상대의 종 목록에서 찾아 남은 말로 고치고, 남은 말이 없으면 줄을 뺀다. 받은 때는 그대로라서 새 소식으로 다시 뜨지 않는다.

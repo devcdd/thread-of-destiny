@@ -1,4 +1,4 @@
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
+import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { dropQueryParam, navigate } from "@/app/router";
 import { useIsScreenActive } from "@/app/screenStack";
 import { hasBalanceNews } from "@/features/balance/balance";
@@ -6,14 +6,16 @@ import { readBalanceSeen } from "@/features/balance/deviceMemory";
 import { useBalanceGames } from "@/features/balance/queries";
 import { CHAT_MAX_LENGTH, type IChatMessage } from "@/features/chat/api";
 import { attachedQuestionOf, outgoingQuestionOf } from "@/features/chat/attachedQuestion";
-import { newMessageId, readSeqOf, unseenEffectOf, type IOutgoing } from "@/features/chat/chatState";
+import { BOTTOM_SPACE, END_SLOP_PX, PINNED_MAIN } from "@/features/chat/chatFrame";
+import type { CHAT_SIZES } from "@/features/chat/chatSize";
+import { newMessageId, unseenEffectOf, type IOutgoing } from "@/features/chat/chatState";
 import { autoEffectOf, chatEffectOf, type TChatEffect } from "@/features/chat/effects/chatEffects";
 import { EffectStage, type IPlaying } from "@/features/chat/effects/EffectStage";
-import { useDeleteChatMutation, useDropOutgoing, useLikeChatMutation, useLoadOlderMutation, useReadChatMutation, useSendChatMutation, useUpdateChatMutation } from "@/features/chat/mutations";
+import { useDeleteChatMutation, useDropOutgoing, useLikeChatMutation, useLoadOlderMutation, useSendChatMutation, useUpdateChatMutation } from "@/features/chat/mutations";
 import { useChat, useOutbox } from "@/features/chat/queries";
-import { useChatSize } from "@/features/chat/chatSize";
 import { replyToOf } from "@/features/chat/reply";
 import { isSoloEmoji } from "@/features/chat/soloEmoji";
+import { useMarkChatRead } from "@/features/chat/useMarkChatRead";
 import { useSendPhotos } from "@/features/chat/useSendPhotos";
 import { PHOTO_ACCEPT } from "@/features/diary/components/Photos";
 import { VoiceComposer } from "@/features/diary/components/VoiceComment";
@@ -25,6 +27,7 @@ import { MessageText } from "@/features/questions/components/MessageText";
 import { isSubmitEnter } from "@/features/questions/submitEnter";
 import type { IMe, IUser } from "@/shared/api/types";
 import { useFocusItem } from "@/shared/hooks/useFocusItem";
+import { usePageVisible } from "@/shared/hooks/usePageVisible";
 import { fillOf } from "@/shared/lib/colors";
 import { formatDayLabel } from "@/shared/lib/dates";
 import { useDraft } from "@/shared/lib/drafts";
@@ -40,44 +43,33 @@ import { GameCard, GiftCard, GoneCard, NoticeCard, QuestionCard } from "./ChatCa
 import { EffectIcon, PaperPlaneIcon, PlusIcon, SearchIcon } from "./ChatIcons";
 import { OutgoingPhoto, OutgoingVoice, PhotoBubble, VoiceBubble } from "./ChatMedia";
 import { ChatSearch } from "./ChatSearch";
-import { ChatSettings } from "./ChatSettings";
 import { ChatSheet } from "./ChatSheet";
 import { MessageMenu } from "./MessageMenu";
 import { MessageRow } from "./MessageRow";
 import { NoticeBar, NoticeDialog } from "./NoticeDialog";
 import { ReplyBar, ReplyQuote } from "./ReplyQuote";
 
-// 창 대신 메시지 목록만 스크롤한다.
-const PINNED_MAIN = "fixed inset-x-0 top-0 flex h-[calc(100dvh-var(--kb,0px))] flex-col bg-paper pt-[max(0.75rem,env(safe-area-inset-top))]";
-
-// 입력 막대 아래에 비우는 높이. 막대의 아래 여백(0.625rem)은 빼고, 키보드가 올라오면 그만큼 줄인다.
-const BOTTOM_SPACE = "max(0px, calc(env(safe-area-inset-bottom) - 0.625rem - var(--kb, 0px)))";
-
 const goBack = goBackOr("/");
 
-const END_SLOP_PX = 24;
 // 스크롤이 이만큼 멎어 있으면 다 내려간 것으로 본다.
 const SCROLL_REST_MS = 150;
 // 맨 위에 닿기 전에 미리 받아서 올리는 손이 멈추지 않게 한다.
 const OLDER_AHEAD_PX = 600;
 const messageElementId = (id: string) => `chat-${id}`;
 
-const subscribeVisibility = (listener: () => void) => {
-  document.addEventListener("visibilitychange", listener);
-  return () => document.removeEventListener("visibilitychange", listener);
-};
-const usePageVisible = () => useSyncExternalStore(subscribeVisibility, () => document.visibilityState === "visible");
-
 /** 채팅 위에 열려 있는 것. 한 번에 하나만 연다 */
-type TOpened = { name: "sheet" } | { name: "settings" } | { name: "notice" } | { name: "search" } | { name: "photo"; photoId: string } | { name: "menu" | "edit" | "delete"; id: string };
+type TOpened = { name: "sheet" } | { name: "notice" } | { name: "search" } | { name: "photo"; photoId: string } | { name: "menu" | "edit" | "delete"; id: string };
 
-/** 소곤소곤 탭의 첫 화면. 하단 앱바 없이 나가기 버튼으로 나간다. 둘이 이야기하고, 정하자와 밸런스게임과 효과는 + 시트에서 꺼낸다 */
+/** 둘만의 채팅. 하단 앱바 없이 나가기 버튼으로 나간다. 둘이 이야기하고, 정하자와 밸런스게임과 효과는 + 시트에서 꺼낸다 */
 export const ChatPage = ({
   me,
   partner,
   colors,
   focusMessageId,
   attachedQuestionId,
+  size,
+  isSettingsOpen,
+  onOpenSettings,
 }: {
   me: IMe;
   partner: IUser;
@@ -85,6 +77,9 @@ export const ChatPage = ({
   focusMessageId?: string;
   /** 주소의 ?question=. 질문 화면에서 "채팅에서 이야기하기"로 들어오면 보낼 메시지에 그 질문을 붙인다 */
   attachedQuestionId?: string;
+  size: (typeof CHAT_SIZES)[number];
+  isSettingsOpen: boolean;
+  onOpenSettings: () => void;
 }) => {
   usePinnedScreen();
   const { user } = me;
@@ -95,7 +90,7 @@ export const ChatPage = ({
   // 시트에서 고른 것이 다른 창을 열었으면, 시트가 다 내려갔다는 알림이 그 창을 닫지 않게 한다.
   const closeOf = (name: TOpened["name"]) => () => setOpened(current => (current?.name === name ? undefined : current));
   // + 시트와 설정, 메시지 메뉴 뒤로는 채팅이 그대로 보여서 가린 것으로 치지 않는다.
-  const isCovered = useIsOverlayOpen() && !["sheet", "settings", "menu"].includes(opened?.name ?? "");
+  const isCovered = useIsOverlayOpen() && !isSettingsOpen && !["sheet", "menu"].includes(opened?.name ?? "");
   // 선물 팝업 같은 것이 덮고 있으면 닫을 때까지 읽지 않은 것으로 두고 효과도 기다린다.
   const isVisible = isPageVisible && isActive && !isCovered;
   const chatQuery = useChat();
@@ -104,11 +99,9 @@ export const ChatPage = ({
   const sendMutation = useSendChatMutation();
   const dropOutgoing = useDropOutgoing();
   const { mutate: setLike } = useLikeChatMutation();
-  const [size, setSize] = useChatSize();
   const [replyToId, setReplyToId] = useState<string>();
   const formRef = useRef<HTMLFormElement>(null);
   const olderMutation = useLoadOlderMutation();
-  const { mutate: markRead } = useReadChatMutation();
   const games = useBalanceGames().data ?? [];
   const { sendPhotos, isPreparing } = useSendPhotos();
   const photoInputRef = useRef<HTMLInputElement>(null);
@@ -246,23 +239,14 @@ export const ChatPage = ({
 
   // 읽기 전에 온 효과를 한 번 띄운다. 이미 띄운 차례를 적어 둬서, 읽음을 알리기 전에 다시 그려도 두 번 뜨지 않는다.
   const playedSeqRef = useRef(0);
-  const readSeq = readSeqOf(chat, user.id);
-  const readTriedRef = useRef(0);
   useEffect(() => {
-    if (!isVisible || !chat || readSeq === undefined) return;
+    if (!isVisible || !chat) return;
     const unseen = unseenEffectOf(chat, user.id, Math.max(chat.myReadSeq, playedSeqRef.current));
-    if (unseen?.effect) {
-      playedSeqRef.current = unseen.seq;
-      play(unseen.effect);
-    }
-    // 실패한 차례를 다시 그릴 때마다 되풀이해서 보내지 않는다. 다음 말이 오거나 화면을 다시 열면 보낸다.
-    if (readTriedRef.current === readSeq) return;
-    readTriedRef.current = readSeq;
-    markRead(readSeq);
-  }, [isVisible, chat, readSeq, user.id, markRead, play]);
-  useEffect(() => {
-    if (!isVisible) readTriedRef.current = 0;
-  }, [isVisible]);
+    if (!unseen?.effect) return;
+    playedSeqRef.current = unseen.seq;
+    play(unseen.effect);
+  }, [isVisible, chat, user.id, play]);
+  useMarkChatRead(chat, user.id, isVisible);
 
   const writeText = (next: string) => {
     setText(next);
@@ -363,7 +347,7 @@ export const ChatPage = ({
           type="button"
           aria-label="채팅 설정"
           aria-haspopup="dialog"
-          onClick={() => setOpened({ name: "settings" })}
+          onClick={onOpenSettings}
           className={cx("shrink-0 rounded-full p-2 text-muted hover:bg-card hover:text-ink active:opacity-60", TAP_AREA_Y)}
         >
           <GearIcon />
@@ -623,7 +607,6 @@ export const ChatPage = ({
           onClose={closeOf("sheet")}
         />
       )}
-      {opened?.name === "settings" && <ChatSettings size={size.id} onSizeChange={setSize} onClose={closeOf("settings")} />}
       {opened?.name === "menu" && target && (
         <MessageMenu
           message={target}

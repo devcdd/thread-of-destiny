@@ -37,8 +37,8 @@ func TestLiveLocation(t *testing.T) {
 	a.Now = func() time.Time { return now }
 	me, partner := newTestCouple(t, a)
 	stranger, _ := newTestCouple(t, a)
-	partnerSub := a.Changes.Subscribe(*partner.CoupleID, "", partner.ID)
-	mySub := a.Changes.Subscribe(*me.CoupleID, "", me.ID)
+	partnerSub := a.Changes.Subscribe(*partner.CoupleID, "", partner.ID, false)
+	mySub := a.Changes.Subscribe(*me.CoupleID, "", me.ID, false)
 
 	if code := liveRequest(t, a, me, http.MethodPut, `{"lat":37.5665,"lng":126.978,"heading":120}`); code != http.StatusNoContent {
 		t.Fatalf("위치를 공유하지 못했다: %d", code)

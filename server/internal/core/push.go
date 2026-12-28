@@ -236,9 +236,9 @@ func Clip(s string) string {
 // senderQuiet는 $2(보내는 사람)가 살금살금 모드를 켰는지 보는 조건이다. 상대에게 가는 푸시를 고르는 쿼리가 함께 쓴다.
 const senderQuiet = `exists (select 1 from users s where s.id = $2 and s.quiet_mode)`
 
-// partnerDevices는 지금 푸시를 보낼 상대의 기기다. $1은 커플, $2는 보내는 사람, $3은 알림 종류, $4는 PushEnvironments, $5는 heldAtNight다.
+// partnerDevices는 지금 푸시를 보낼 상대의 기기다. $1은 커플, $2는 보내는 사람, $3은 알림 종류, $4는 PushEnvironments, $5는 heldAtNight, $6은 WorkingUsers다.
 const partnerDevices = `from device_tokens d join users p on p.id = d.user_id
-	where p.couple_id = $1 and p.id <> $2 and not ($3 = any(p.push_muted)) and d.environment = any($4) and not (p.night_quiet and $5) and not ` + senderQuiet
+	where p.couple_id = $1 and p.id <> $2 and not ($3 = any(p.push_muted)) and d.environment = any($4) and not (p.night_quiet and $5) and not (p.id::text = any($6)) and not ` + senderQuiet
 
 // IsQuiet는 u가 지금 살금살금 모드인지다. 모았다가 보내는 알림은 모으는 사이에 모드를 끌 수 있어서, 보낼 때가 아니라 일을 한 때에 본다.
 // 읽지 못하면 몰래 한 일이 알려지지 않게 true를 돌려준다.
@@ -259,7 +259,7 @@ func (a *App) heldAtNight(kind string) bool {
 // ReachesPartner는 지금 kind를 보내면 상대 기기에 푸시가 가는지다.
 func (a *App) ReachesPartner(ctx context.Context, q Queryer, from User, kind string) (bool, error) {
 	var reaches bool
-	err := q.QueryRow(ctx, `select exists (select 1 `+partnerDevices+`)`, *from.CoupleID, from.ID, kind, a.PushEnvironments(), a.heldAtNight(kind)).Scan(&reaches)
+	err := q.QueryRow(ctx, `select exists (select 1 `+partnerDevices+`)`, *from.CoupleID, from.ID, kind, a.PushEnvironments(), a.heldAtNight(kind), a.Changes.WorkingUsers()).Scan(&reaches)
 	return reaches, err
 }
 
@@ -273,15 +273,15 @@ func (a *App) NotifyPartner(from User, note PushNote) {
 		ctx, cancel := context.WithTimeout(context.Background(), 20*time.Second)
 		defer cancel()
 		a.recordInbox(ctx, from, note)
-		a.pushTo(ctx, note, `select d.token, d.environment `+partnerDevices, *from.CoupleID, from.ID, note.Kind, a.PushEnvironments(), a.heldAtNight(note.Kind))
+		a.pushTo(ctx, note, `select d.token, d.environment `+partnerDevices, *from.CoupleID, from.ID, note.Kind, a.PushEnvironments(), a.heldAtNight(note.Kind), a.Changes.WorkingUsers())
 	})
 }
 
-// NotifyUsers는 정한 사용자들의 모든 기기에 바로 보낸다. 종 목록에는 남기지 않는다. 밤이라 푸시를 받지 않는 사람에게만 종 목록에 남겨서 나중에 볼 수 있게 한다.
+// NotifyUsers는 정한 사용자들의 모든 기기에 바로 보낸다. 종 목록에는 남기지 않는다. 밤이거나 업무모드라 푸시를 받지 않는 사람에게만 종 목록에 남겨서 나중에 볼 수 있게 한다.
 // 연결이 끊긴 사람에게는 밤에도 남기지 않는다. 새 상대와 이어진 뒤에 예전 상대의 소식이 보인다.
 func (a *App) NotifyUsers(ctx context.Context, userIDs []string, note PushNote) {
-	if a.heldAtNight(note.Kind) {
-		rows, _ := a.DB.Query(ctx, `select id::text from users where id::text = any($1) and couple_id is not null and night_quiet and not ($2 = any(push_muted))`, userIDs, note.Kind)
+	if night, working := a.heldAtNight(note.Kind), a.Changes.WorkingUsers(); night || len(working) > 0 {
+		rows, _ := a.DB.Query(ctx, `select id::text from users where id::text = any($1) and couple_id is not null and (night_quiet and $3 or id::text = any($4)) and not ($2 = any(push_muted))`, userIDs, note.Kind, night, working)
 		held, err := pgx.CollectRows(rows, pgx.RowTo[string])
 		if err != nil {
 			log.Printf("push: %v", err)
@@ -296,7 +296,7 @@ func (a *App) pushUsers(ctx context.Context, userIDs []string, note PushNote) {
 		return
 	}
 	a.pushTo(ctx, note, `select d.token, d.environment from device_tokens d join users p on p.id = d.user_id
-		where p.id::text = any($1) and not ($2 = any(p.push_muted)) and d.environment = any($3) and not (p.night_quiet and $4)`, userIDs, note.Kind, a.PushEnvironments(), a.heldAtNight(note.Kind))
+		where p.id::text = any($1) and not ($2 = any(p.push_muted)) and d.environment = any($3) and not (p.night_quiet and $4) and not (p.id::text = any($5))`, userIDs, note.Kind, a.PushEnvironments(), a.heldAtNight(note.Kind), a.Changes.WorkingUsers())
 }
 
 // PushEnvironments는 키가 설정돼 있어서 알림을 보낼 수 있는 device_tokens.environment 값들이다. 하나도 없으면 비어 있다.

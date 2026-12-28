@@ -79,7 +79,7 @@ interface IChangeStreamHandlers {
 }
 
 /** 변경 번호 스트림을 열어 두고, 끊기면 간격을 늘려 가며 다시 연다. 돌려주는 함수를 부르면 그만둔다 */
-export const watchChangeStream = ({ onChanges, onLive, onPartnerLive }: IChangeStreamHandlers, open: (signal: AbortSignal) => Promise<Response> = openChangesStream) => {
+export const watchChangeStream = ({ onChanges, onLive, onPartnerLive }: IChangeStreamHandlers, open: (signal: AbortSignal) => Promise<Response>) => {
   let stopped = false;
   let abort: AbortController | undefined;
   let retry: ReturnType<typeof setTimeout> | undefined;
@@ -149,9 +149,10 @@ export const watchChangeStream = ({ onChanges, onLive, onPartnerLive }: IChangeS
 
 /**
  * 상대나 내 다른 기기가 바꾼 것을 화면을 보는 동안 따라간다. 서버가 스트림으로 번호를 밀어 주면 바뀐 영역의 쿼리만 다시 받는다.
- * 스트림이 붙지 않는 동안에는 같은 번호를 가벼운 요청으로 자주 묻는다. 내가 이 화면에서 쓴 것은 서버가 빼고 알려 줘서 두 번 받지 않는다
+ * 스트림이 붙지 않는 동안에는 같은 번호를 가벼운 요청으로 자주 묻는다. 내가 이 화면에서 쓴 것은 서버가 빼고 알려 줘서 두 번 받지 않는다.
+ * 업무모드로 채팅하는 동안에는 isWorking으로 알린다. 바뀌면 스트림을 새로 연다
  */
-export const ChangeWatcher = () => {
+export const ChangeWatcher = ({ isWorking }: { isWorking: boolean }) => {
   const client = useQueryClient();
   const seenRef = useRef<IChanges>(undefined);
   const [isLive, setIsLive] = useState(false);
@@ -185,12 +186,15 @@ export const ChangeWatcher = () => {
     // 가려진 창은 연결을 놓는다. 돌아오면 새 연결의 첫 번호로 그동안 바뀐 것을 따라잡는다.
     const sync = () => {
       if (document.visibilityState === "visible") {
-        stop ??= watchChangeStream({
-          onChanges: apply,
-          onLive: setIsLive,
-          // 지도를 다시 받지 않고 받아 둔 지도 상태의 상대 위치만 바꾼다. 지도를 아직 안 열었으면 열 때 받는다.
-          onPartnerLive: partnerLive => client.setQueryData<IMapState>(queryKeys.map, state => state && { ...state, partnerLive }),
-        });
+        stop ??= watchChangeStream(
+          {
+            onChanges: apply,
+            onLive: setIsLive,
+            // 지도를 다시 받지 않고 받아 둔 지도 상태의 상대 위치만 바꾼다. 지도를 아직 안 열었으면 열 때 받는다.
+            onPartnerLive: partnerLive => client.setQueryData<IMapState>(queryKeys.map, state => state && { ...state, partnerLive }),
+          },
+          signal => openChangesStream(signal, isWorking),
+        );
         return;
       }
       stop?.();
@@ -211,7 +215,7 @@ export const ChangeWatcher = () => {
       window.removeEventListener("online", reconnect);
       stop?.();
     };
-  }, [apply]);
+  }, [apply, isWorking]);
 
   return null;
 };

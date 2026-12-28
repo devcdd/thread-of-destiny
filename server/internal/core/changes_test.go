@@ -196,7 +196,7 @@ func TestChangesStreamLimitsPerCouple(t *testing.T) {
 	a := &App{Now: time.Now}
 	couple := "couple"
 	for range changeClientMax {
-		if a.Changes.Subscribe(couple, "", "") == nil {
+		if a.Changes.Subscribe(couple, "", "", false) == nil {
 			t.Fatal("한도 안에서는 구독돼야 합니다")
 		}
 	}
@@ -206,7 +206,7 @@ func TestChangesStreamLimitsPerCouple(t *testing.T) {
 	if rec.Code != http.StatusTooManyRequests {
 		t.Fatalf("스트림이 꽉 찼으면 429여야 하는데 %d입니다", rec.Code)
 	}
-	if a.Changes.Subscribe("other", "", "") == nil {
+	if a.Changes.Subscribe("other", "", "", false) == nil {
 		t.Fatal("다른 커플은 구독돼야 합니다")
 	}
 }
@@ -215,9 +215,9 @@ func TestChangeLogCountsOpenStreams(t *testing.T) {
 	var c changeLog
 	// 스트림을 연 적 없이 쓰기만 한 커플은 세지 않는다.
 	c.Bump("quiet", "", time.Now(), AreaPet)
-	first := c.Subscribe("couple", "phone", "")
-	c.Subscribe("couple", "web", "")
-	c.Subscribe("other", "admin", "")
+	first := c.Subscribe("couple", "phone", "", false)
+	c.Subscribe("couple", "web", "", false)
+	c.Subscribe("other", "admin", "", false)
 	if got := c.Streams(""); got != (StreamSnapshot{Streams: 3, Couples: 2}) {
 		t.Fatalf("스트림 3개와 커플 2쌍이어야 합니다: %+v", got)
 	}
@@ -227,6 +227,54 @@ func TestChangeLogCountsOpenStreams(t *testing.T) {
 	c.unsubscribe("couple", first)
 	if got := c.Streams("admin"); got != (StreamSnapshot{Streams: 1, Couples: 1}) {
 		t.Fatalf("닫은 스트림은 빼야 합니다: %+v", got)
+	}
+}
+
+func TestWorkingUsersFollowTheStream(t *testing.T) {
+	a := &App{Now: time.Now}
+	couple := "couple"
+	if got := a.Changes.WorkingUsers(); got == nil || len(got) != 0 {
+		t.Fatalf("아무도 없으면 빈 배열이어야 합니다: %#v", got)
+	}
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		httpx.Handler(a.HandleChangesStream).ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), CtxKey{}, User{ID: r.URL.Query().Get("user"), CoupleID: &couple})))
+	}))
+	defer srv.Close()
+	// 첫 번호를 받을 때까지 기다려서, 돌아왔을 때는 구독이 끝나 있다.
+	open := func(query string) context.CancelFunc {
+		t.Helper()
+		ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+		req, err := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL+query, nil)
+		if err != nil {
+			t.Fatal(err)
+		}
+		res, err := srv.Client().Do(req)
+		if err != nil {
+			t.Fatal(err)
+		}
+		if _, err := io.ReadFull(res.Body, make([]byte, 5)); err != nil {
+			t.Fatal(err)
+		}
+		return func() {
+			cancel()
+			res.Body.Close()
+		}
+	}
+	closePartner := open("?user=partner")
+	defer closePartner()
+	closePC := open("?user=me&work=1")
+	closePhone := open("?user=me&work=1")
+	if got := a.Changes.WorkingUsers(); len(got) != 1 || got[0] != "me" {
+		t.Fatalf("업무모드로 연 사람만 한 번씩 있어야 합니다: %v", got)
+	}
+	closePC()
+	closePhone()
+	deadline := time.Now().Add(2 * time.Second)
+	for len(a.Changes.WorkingUsers()) > 0 {
+		if time.Now().After(deadline) {
+			t.Fatalf("화면을 닫았는데 아직 업무모드로 봅니다: %v", a.Changes.WorkingUsers())
+		}
+		time.Sleep(10 * time.Millisecond)
 	}
 }
 

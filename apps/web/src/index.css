@@ -143,6 +143,17 @@ body {
   background: var(--color-paper);
 }
 
+/* 업무모드 채팅. 손글씨와 붉은 강조색 대신 업무용 달력처럼 기본 글꼴과 파란색을 쓴다. */
+.work-mode {
+  --color-thread: #2b5c9e;
+  --color-thread-strong: #234d86;
+  font-family: var(--font-sans);
+  @variant dark {
+    --color-thread: #7fa9e0;
+    --color-thread-strong: #9bbce8;
+  }
+}
+
 .quiet-vignette {
   --quiet-dim: 5%;
   --quiet-edge: rgb(0 0 0 / 46%);

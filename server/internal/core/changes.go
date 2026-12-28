@@ -6,6 +6,7 @@ import (
 	"fmt"
 	"log"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
@@ -71,6 +72,8 @@ type coupleChanges struct {
 type changeSub struct {
 	clientID string
 	userID   string
+	// 업무모드로 채팅을 열어 둔 화면
+	working bool
 	// 번호가 바뀌었다는 신호. 밀린 신호는 하나로 합친다.
 	wake chan struct{}
 	// 상대가 보낸 실시간 위치(JSON, 멈췄으면 null). 밀리면 마지막 것만 둔다.
@@ -149,14 +152,14 @@ func (c *changeLog) SendLive(coupleID, fromUserID string, data []byte) {
 	}
 }
 
-func (c *changeLog) Subscribe(coupleID, clientID, userID string) *changeSub {
+func (c *changeLog) Subscribe(coupleID, clientID, userID string, working bool) *changeSub {
 	c.mu.Lock()
 	defer c.mu.Unlock()
 	couple := c.coupleOf(coupleID)
 	if len(couple.subs) >= changeClientMax {
 		return nil
 	}
-	sub := &changeSub{clientID: clientID, userID: userID, wake: make(chan struct{}, 1), Live: make(chan []byte, 1)}
+	sub := &changeSub{clientID: clientID, userID: userID, working: working, wake: make(chan struct{}, 1), Live: make(chan []byte, 1)}
 	couple.subs[sub] = struct{}{}
 	return sub
 }
@@ -181,6 +184,48 @@ func (c *changeLog) IsWatching(coupleID, userID string) bool {
 		}
 	}
 	return false
+}
+
+// WorkingUsers는 지금 업무모드로 채팅을 열어 둔 사람들이다. 푸시를 고르는 쿼리에 그대로 넘겨서, 아무도 없어도 null이 아니라 빈 배열이 되게 한다.
+func (c *changeLog) WorkingUsers() []string {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	userIDs := []string{}
+	for _, couple := range c.couples {
+		for sub := range couple.subs {
+			if sub.working && !slices.Contains(userIDs, sub.userID) {
+				userIDs = append(userIDs, sub.userID)
+			}
+		}
+	}
+	return userIDs
+}
+
+// IsPartnerWorking은 userID의 상대가 지금 업무모드로 채팅을 열어 두고 있는지다.
+func (c *changeLog) IsPartnerWorking(coupleID, userID string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if couple := c.couples[coupleID]; couple != nil {
+		for sub := range couple.subs {
+			if sub.working && sub.userID != userID {
+				return true
+			}
+		}
+	}
+	return false
+}
+
+// EndPartnerWork는 userID의 상대가 업무모드로 연 화면을 보통 화면으로 돌린다. 보는 사람 없이 연결만 남은 화면이 푸시를 계속 막지 않게 한다.
+func (c *changeLog) EndPartnerWork(coupleID, userID string) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if couple := c.couples[coupleID]; couple != nil {
+		for sub := range couple.subs {
+			if sub.userID != userID {
+				sub.working = false
+			}
+		}
+	}
 }
 
 // StreamSnapshot은 지금 열려 있는 스트림 수와 그 스트림을 연 커플 수다. 어드민의 서버 상태에 보인다.
@@ -302,11 +347,12 @@ func (a *App) changesFor(coupleID, clientID string) map[string]any {
 
 // GET /api/changes/stream — GET /api/changes와 같은 번호를 SSE로 흘려보낸다. 열자마자 한 번, 그 뒤로는 다른 곳에서 바뀔 때마다 보낸다.
 // 매번 번호 전체를 보내서, 화면은 끊겼다 다시 붙어도 놓친 변경을 첫 줄에서 알아챈다.
+// 업무모드로 채팅을 보는 화면은 ?work=1로 열고, 그 스트림이 붙어 있는 동안 그 사람에게는 푸시를 보내지 않는다.
 func (a *App) HandleChangesStream(w http.ResponseWriter, r *http.Request) error {
 	u := CurrentUser(r)
 	coupleID, clientID := *u.CoupleID, ClientIDOf(r)
 	// 번호를 읽기 전에 자리를 잡아야 그 사이의 변경을 놓치지 않는다.
-	sub := a.Changes.Subscribe(coupleID, clientID, u.ID)
+	sub := a.Changes.Subscribe(coupleID, clientID, u.ID, r.URL.Query().Get("work") == "1")
 	if sub == nil {
 		return httpx.Error(http.StatusTooManyRequests, "화면을 너무 많이 열어 두었어요")
 	}

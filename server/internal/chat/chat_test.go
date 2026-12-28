@@ -9,6 +9,7 @@ import (
 	"os"
 	"strings"
 	"testing"
+	"time"
 
 	"thread-of-destiny/server/internal/core"
 	"thread-of-destiny/server/internal/httpx"
@@ -219,11 +220,37 @@ func TestReadClearsUnreadAndNotes(t *testing.T) {
 	}
 }
 
+// 업무모드로 보는 동안에는 조용하지만, 연결만 남고 아무도 읽지 않으면 업무모드를 풀고 알린다.
+func TestWorkModeEndsWhenNobodyReads(t *testing.T) {
+	grace := workReadGrace
+	workReadGrace = 50 * time.Millisecond
+	t.Cleanup(func() { workReadGrace = grace })
+	a := newDBApp(t)
+	me, partner := testutil.NewTestCouple(t, a.App)
+	a.Changes.Subscribe(*partner.CoupleID, "phone", partner.ID, true)
+	code, m := call[message](t, a.HandleSendMessage, me, http.MethodPost, "/", "", fmt.Sprintf(`{"id":%q,"body":"회의 끝났어?"}`, idOf(1)))
+	if code != http.StatusCreated {
+		t.Fatalf("보내기: %d", code)
+	}
+	if code, _ := call[any](t, a.HandleRead, partner, http.MethodPost, "/", "", fmt.Sprintf(`{"seq":%d}`, m.Seq)); code != http.StatusNoContent {
+		t.Fatalf("읽음: %d", code)
+	}
+	a.Notifying.Wait()
+	if got := notes(t, a, partner); len(got) != 0 || !a.Changes.IsPartnerWorking(*me.CoupleID, me.ID) {
+		t.Fatalf("읽고 있으면 업무모드를 그대로 두고 알리지 않는다: %v", got)
+	}
+	send(t, a, me, 2, "어디야?")
+	a.Notifying.Wait()
+	if got := notes(t, a, partner); len(got) != 1 || a.Changes.IsPartnerWorking(*me.CoupleID, me.ID) {
+		t.Fatalf("읽지 않으면 업무모드를 풀고 알린다: %v", got)
+	}
+}
+
 // 둘 다 채팅을 열어 두면 바로 읽어서 알림을 만들지 않는다.
 func TestNoNoteWhenPartnerReadsRightAway(t *testing.T) {
 	a := newDBApp(t)
 	me, partner := testutil.NewTestCouple(t, a.App)
-	a.Changes.Subscribe(*partner.CoupleID, "phone", partner.ID)
+	a.Changes.Subscribe(*partner.CoupleID, "phone", partner.ID, false)
 	code, m := call[message](t, a.HandleSendMessage, me, http.MethodPost, "/", "", fmt.Sprintf(`{"id":%q,"body":"보고 있지?"}`, idOf(1)))
 	if code != http.StatusCreated {
 		t.Fatalf("보내기: %d", code)
