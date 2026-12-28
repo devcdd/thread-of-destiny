@@ -36,11 +36,11 @@ const COLORS: Record<TMark, readonly string[]> = {
 
 const inks = new Map<string, IInk[]>();
 /** 표시를 색마다 한 번만 읽는다 */
-const markInks = (mark: TMark, color: string) => {
-  const key = `${mark}${color}`;
+export const markInks = (mark: TMark, color: string, wobble = 0.6) => {
+  const key = `${mark}${color}${wobble}`;
   const cached = inks.get(key);
   if (cached) return cached;
-  const made = inkOfSvg(ART[mark].replaceAll("currentColor", color), { width: 2.2, wobble: 0.6 });
+  const made = inkOfSvg(ART[mark].replaceAll("currentColor", color), { width: 2.2, wobble });
   inks.set(key, made);
   return made;
 };
@@ -56,6 +56,12 @@ interface IMarkState {
   age: number;
   life: number;
   phase: number;
+}
+
+/** 지금 화면에 보일 표시 하나. angle은 라디안이다 */
+export interface IShownMark extends Pick<IMarkState, "mark" | "color" | "x" | "y" | "size"> {
+  angle: number;
+  alpha: number;
 }
 
 // 가벼운 표시는 떠오르고, 부스러기와 별은 떨어진다.
@@ -98,19 +104,34 @@ export const createMarks = (random: () => number = Math.random) => {
       }
       marks = marks.filter(mark => mark.age < mark.life);
     },
-    draw(ctx: CanvasRenderingContext2D) {
-      for (const mark of marks) {
-        const t = mark.age / mark.life;
+    /** 표시마다 지금 놓일 자리와 크기, 진하기를 넘긴다 */
+    each(visit: (mark: IShownMark) => void) {
+      for (const { mark, color, x, y, age, life, phase, size } of marks) {
+        const t = age / life;
         const pop = t < 0.14 ? (t / 0.14) * 1.25 : t < 0.24 ? 1.25 - ((t - 0.14) / 0.1) * 0.25 : 1;
-        const size = mark.size * pop * (mark.mark === "dust" ? 0.8 + t * 0.9 : mark.mark === "sleep" ? 0.7 + t * 0.7 : 0.9);
+        visit({
+          mark,
+          color,
+          x,
+          y,
+          angle: Math.sin(age * 3.4 + phase) * 0.2 + (mark === "star" || mark === "leaf" ? age * 3 : 0),
+          size: size * pop * (mark === "dust" ? 0.8 + t * 0.9 : mark === "sleep" ? 0.7 + t * 0.7 : 0.9),
+          alpha: Math.min(1, (1 - t) * 3.2),
+        });
+      }
+    },
+    draw(ctx: CanvasRenderingContext2D) {
+      this.each(({ mark, color, x, y, angle, size, alpha }) => {
         ctx.save();
-        ctx.translate(mark.x, mark.y);
-        ctx.rotate(Math.sin(mark.age * 3.4 + mark.phase) * 0.2 + (mark.mark === "star" || mark.mark === "leaf" ? mark.age * 3 : 0));
+        ctx.translate(x, y);
+        ctx.rotate(angle);
         ctx.scale(size, size);
         ctx.translate(-12, -12);
-        drawInks(ctx, markInks(mark.mark, mark.color), { alpha: Math.min(1, (1 - t) * 3.2) });
+        drawInks(ctx, markInks(mark, color), { alpha });
         ctx.restore();
-      }
+      });
     },
   };
 };
+
+export type TMarks = ReturnType<typeof createMarks>;

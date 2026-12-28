@@ -3,7 +3,7 @@ import type { IPet, TPetAction } from "@/features/pet/api";
 import { CARE_RULES, gainOf, suggestCare, waitTextOf } from "@/features/pet/careRules";
 import { GAUGES, type TGaugeKey } from "@/features/pet/gauges";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
-import type { TScene } from "@/features/pet/petStage";
+import type { TScene } from "@/features/pet/painter";
 import { cx } from "@/shared/ui/ui";
 import { CookieIcon, HugIcon, LoveIcon, MoonIcon, PatIcon, RiceBallIcon, SingIcon, WalkIcon } from "./PetIcons";
 

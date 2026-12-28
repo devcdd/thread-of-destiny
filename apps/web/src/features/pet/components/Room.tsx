@@ -3,7 +3,7 @@ import { useMapWeather } from "@/features/map/queries";
 import type { IPet, TPetAction } from "@/features/pet/api";
 import { WALLS, type IHome } from "@/features/pet/home";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
-import type { TScene } from "@/features/pet/petStage";
+import type { TScene } from "@/features/pet/painter";
 import { FULL_VIEW_MS, type IFullView } from "@/features/pet/useFullView";
 import { haptic } from "@/shared/lib/haptics";
 import { cx } from "@/shared/ui/ui";

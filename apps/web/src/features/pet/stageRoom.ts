@@ -46,7 +46,7 @@ const bake = (box: IBox, ratio: number, draw: (ctx: CanvasRenderingContext2D) =>
 
 const stamp = (ctx: CanvasRenderingContext2D, sprite: ISprite) => ctx.drawImage(sprite.image, sprite.left, sprite.top, sprite.width, sprite.height);
 
-type TLayer = "wall" | "rug" | "back" | "floor" | "ceiling";
+export type TLayer = "wall" | "rug" | "back" | "floor" | "ceiling";
 
 /** 그림에서 따로 움직이는 조각. 물고기, 촛불, 시계추 같은 것이다 */
 interface IMovingPart {
@@ -55,12 +55,13 @@ interface IMovingPart {
   box: IBox;
 }
 
-interface IItem {
+export interface IItem {
   name: string;
   layer: TLayer;
   /** 움직이지 않는 부분의 선. 화면 배율이 바뀌면 이것으로 sprite를 다시 굽는다 */
   still: IInk[];
-  sprite: ISprite;
+  /** canvas 2D로 그릴 때만 굽는다 */
+  sprite?: ISprite;
   moving: IMovingPart[];
   box: IBox;
   /** 걸려 있는 것은 위, 바닥에 놓인 것은 아래가 고정되어 흔들린다 */
@@ -95,15 +96,17 @@ const HUNG_ZONES = new Set<TFurnitureZone>(["wall", "art", "ceiling", "corner"])
 const FLOOR_BASE = 300;
 
 /** 시계마다 바늘이 도는 가운데와 시침, 분침 길이 */
-const CLOCKS: Record<string, readonly [x: number, y: number, hour: number, minute: number]> = {
+export const CLOCKS: Record<string, readonly [x: number, y: number, hour: number, minute: number]> = {
   clock: [202, 90, 8, 13],
   cuckoo: [292, 83, 4, 6.6],
   longclock: [268, 143, 4.4, 7.4],
 };
 
-type TMotion = (ctx: CanvasRenderingContext2D, box: IBox, time: number, isPlaying: boolean) => void;
+/** 조각을 옮기고 돌리는 데 쓰는 만큼만 추린 canvas. GPU로 그릴 때는 행렬만 쌓는 것을 넘긴다 */
+export type TMover = Pick<CanvasRenderingContext2D, "translate" | "rotate" | "scale" | "globalAlpha">;
+type TMotion = (ctx: TMover, box: IBox, time: number, isPlaying: boolean) => void;
 
-const turnAt = (ctx: CanvasRenderingContext2D, x: number, y: number, angle: number) => {
+const turnAt = (ctx: TMover, x: number, y: number, angle: number) => {
   ctx.translate(x, y);
   ctx.rotate(angle);
   ctx.translate(-x, -y);
@@ -122,7 +125,7 @@ const flicker =
   };
 
 /** data-part마다 움직이는 방법. 여기 없는 조각은 움직이지 않는 그림에 같이 굽는다 */
-const MOTIONS: Record<string, TMotion> = {
+export const MOTIONS: Record<string, TMotion> = {
   // 바늘은 그림 대신 지금 시각으로 직접 긋는다.
   hands: () => {},
   fish: (ctx, _box, time, isPlaying) => {
@@ -164,7 +167,7 @@ const MOTIONS: Record<string, TMotion> = {
   pop: (ctx, _box, time, isPlaying) => ctx.translate(0, isPlaying ? -Math.abs(Math.sin(time * 9)) * 7 + 3 : 0),
 };
 /** 몸통 뒤에 붙어서 몸통보다 먼저 그리는 조각 */
-const BEHIND = new Set(["tail", "wag", "paw", "bird"]);
+export const BEHIND = new Set(["tail", "wag", "paw", "bird"]);
 
 interface ILight {
   x: number;
@@ -176,7 +179,7 @@ interface ILight {
 const PINK = "255, 140, 178";
 const BLUE = "140, 190, 255";
 
-const LIGHTS: Record<string, ILight[]> = {
+export const LIGHTS: Record<string, ILight[]> = {
   lamp: [{ x: 40, y: 128, r: 86 }],
   pendant: [{ x: 204, y: 42, r: 120 }],
   moon: [{ x: 56, y: 237, r: 78 }],
@@ -204,7 +207,7 @@ const LIGHTS: Record<string, ILight[]> = {
 /** 불꽃이 있는 것. 낮에도 켜져 있고, 끄면 불꽃까지 사라진다 */
 const BURNING = new Set(["candles", "heater", "chandelier", "fireplace"]);
 /** 불빛이 반짝이는 조명. 나머지는 거의 일정하게 빛난다 */
-const TWINKLING = new Set(["tree", "lights", "candles", "heater", "disco", "chandelier", "fireplace"]);
+export const TWINKLING = new Set(["tree", "lights", "candles", "heater", "disco", "chandelier", "fireplace"]);
 /** 누르면 연주하고, 그동안 캐릭터가 춤춘다 */
 const MUSIC = new Set(["turntable", "guitar", "musicbox", "cassette", "piano", "drums"]);
 const MUSIC_SECONDS = 9;
@@ -246,7 +249,7 @@ const SEATS: Record<string, Pick<ISpot, "x" | "ground" | "seat" | "faces">> = {
 
 const bakeItem = ({ box, still }: Pick<IItem, "box" | "still">, ratio: number) => bake(box, ratio, ctx => drawInks(ctx, still, { shade: FURNITURE_SHADE }));
 
-const buildItem = (name: string, ratio: number): IItem | undefined => {
+const buildItem = (name: string): IItem | undefined => {
   const zone = FURNITURE_ZONES[name];
   const node = furnitureArtOf(name);
   if (!zone || !node) return undefined;
@@ -262,7 +265,6 @@ const buildItem = (name: string, ratio: number): IItem | undefined => {
     name,
     layer: ZONE_LAYERS[zone],
     still,
-    sprite: bakeItem({ box, still }, ratio),
     moving: parts.map(part => {
       const own = inks.filter(ink => ink.part === part);
       return { part, inks: own, box: boxOf(own) };
@@ -290,7 +292,7 @@ const SNOW_FLAKES: [number, number, number][] = [
 const LIGHT_PATCH = inkOfSvg('<path d="M58 214 L112 213 L140 262 L62 264 Z M66 238 h64 M92 214 L104 263" fill="none"/>', { wobble: 0 });
 const GLASS_INK = inkOfSvg(`<path d="${GLASS}"/>`, { wobble: 0 })[0]!;
 const WALL_HEART = inkOfSvg('<path d="M0 10 c-8-5-13-9-13-15 0-4 3-7 6-7 3 0 5 2 7 5 2-3 4-5 7-5 3 0 6 3 6 7 0 6-5 10-13 15Z" fill="#f7b2c4" stroke-width="2.4"/>', { wobble: 0.6 });
-const WALL_HEARTS: readonly (readonly [number, number, number])[] = [
+export const WALL_HEARTS: readonly (readonly [number, number, number])[] = [
   [200, 50, 1],
   [240, 150, 0.8],
   [168, 120, 0.7],
@@ -325,6 +327,8 @@ export const createRoom = () => {
   let time = 0;
   /** 벽지나 바닥을 바꾸면 앞 그림을 위에 겹쳐 흐려지게 한다 */
   let fading: { wall?: ISprite; floor?: ISprite; left: number } | undefined;
+  /** canvas 2D로 그릴 그림을 구워 두는지 */
+  let isBaked = true;
 
   const readWalls = (next: IHome) => {
     const node = skyOf(isNight, weather?.kind);
@@ -353,6 +357,10 @@ export const createRoom = () => {
       ctx.fillStyle = depth;
       ctx.fillRect(box.left, 207, box.right - box.left, 124);
     });
+  };
+
+  const bakeSprite = (item: IItem, { ratio }: IBackdrop) => {
+    if (isBaked) item.sprite = bakeItem(item, ratio);
   };
 
   const isLit = (item: IItem) => !!LIGHTS[item.name] && (item.isLit ?? (isNight || BURNING.has(item.name)));
@@ -397,7 +405,7 @@ export const createRoom = () => {
     ctx.scale(1 - item.squash.p * 0.7, 1 + item.squash.p);
     ctx.translate(-item.pivotX, -item.pivotY);
     drawMoving(ctx, item, true);
-    stamp(ctx, item.sprite);
+    if (item.sprite) stamp(ctx, item.sprite);
     drawMoving(ctx, item, false);
     ctx.restore();
   };
@@ -474,6 +482,25 @@ export const createRoom = () => {
         items.some(item => item.playing > 0 || Math.abs(item.swing.v) + Math.abs(item.squash.v) + Math.abs(item.drop.p) + Math.abs(item.swing.p) + Math.abs(item.squash.p) > 0.01)
       );
     },
+    /** GPU로 그리는 쪽이 읽는 지금 상태 */
+    get state() {
+      return { items, time, kind: weather?.kind ?? "clear", curtain: curtainSway.p, fade: Math.max(0, fading?.left ?? 0) };
+    },
+    isLit,
+    /** 방을 GPU로 그리는 동안에는 canvas 2D용 그림을 굽지 않는다 */
+    setBaked(next: boolean) {
+      if (isBaked === next) return;
+      isBaked = next;
+      wall = floor = fading = undefined;
+      if (next && home && backdrop) {
+        readWalls(home);
+        paintWalls(backdrop);
+      }
+      for (const item of items) {
+        item.sprite = undefined;
+        if (backdrop) bakeSprite(item, backdrop);
+      }
+    },
     get hasMusic() {
       return items.some(item => MUSIC.has(item.name) && item.playing > 0);
     },
@@ -491,14 +518,18 @@ export const createRoom = () => {
       }
       weather = nextWeather;
       isNight = !!nextWeather?.night;
-      if (!isSameWeather || hasNewWalls) readWalls(nextHome);
-      if (!isSameView || !isSameWeather || hasNewWalls) paintWalls(next);
+      if (isBaked && (!isSameWeather || hasNewWalls)) readWalls(nextHome);
+      if (isBaked && (!isSameView || !isSameWeather || hasNewWalls)) paintWalls(next);
       const kept = new Map(items.map(item => [item.name, item]));
       items = inDrawOrder(nextHome.furniture).flatMap(name => {
         const old = kept.get(name);
-        if (old) return [isSameView ? old : Object.assign(old, { sprite: bakeItem(old, next.ratio) })];
-        const item = buildItem(name, next.ratio);
+        if (old) {
+          if (!isSameView) bakeSprite(old, next);
+          return [old];
+        }
+        const item = buildItem(name);
         if (!item) return [];
+        bakeSprite(item, next);
         if (isAnimated && before) {
           if (item.isHung) {
             item.swing.v = 3.4;
@@ -669,3 +700,5 @@ export const createRoom = () => {
     },
   };
 };
+
+export type TRoom = ReturnType<typeof createRoom>;
