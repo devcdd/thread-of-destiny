@@ -13,6 +13,7 @@ import { useDeleteChatMutation, useDropOutgoing, useLoadOlderMutation, useReadCh
 import { useChat, useOutbox } from "@/features/chat/queries";
 import { useChatSize } from "@/features/chat/chatSize";
 import { hasMessageMenu } from "@/features/chat/messageMenu";
+import { isSoloEmoji } from "@/features/chat/soloEmoji";
 import { useSendPhotos } from "@/features/chat/useSendPhotos";
 import { PHOTO_ACCEPT } from "@/features/diary/components/Photos";
 import { VoiceComposer } from "@/features/diary/components/VoiceComment";
@@ -624,14 +625,17 @@ export const ChatPage = ({
   );
 };
 
-const Bubble = ({ body, color, isDim = false }: { body: string; color: string; isDim?: boolean }) => (
-  <p
-    className={cx("max-w-[80%] min-w-0 rounded-2xl px-[0.875em] py-[0.5em] leading-snug break-keep wrap-break-word whitespace-pre-wrap transition-opacity select-text", isDim && "opacity-60")}
-    style={fillOf(color)}
-  >
-    <MessageText body={body} />
-  </p>
-);
+const Bubble = ({ body, color, isDim = false }: { body: string; color: string; isDim?: boolean }) =>
+  isSoloEmoji(body) ? (
+    <p className={cx("text-[2.75em] leading-tight transition-opacity select-text", isDim && "opacity-60")}>{body}</p>
+  ) : (
+    <p
+      className={cx("max-w-[80%] min-w-0 rounded-2xl px-[0.875em] py-[0.5em] leading-snug break-keep wrap-break-word whitespace-pre-wrap transition-opacity select-text", isDim && "opacity-60")}
+      style={fillOf(color)}
+    >
+      <MessageText body={body} />
+    </p>
+  );
 
 const EditMessage = ({ message, onClose }: { message: IChatMessage; onClose: () => void }) => {
   const update = useUpdateChatMutation();
