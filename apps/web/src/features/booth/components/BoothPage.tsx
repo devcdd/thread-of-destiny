@@ -76,7 +76,8 @@ const swapAt = <T,>(list: T[], a: number, b: number) => list.map((each, i) => (i
 
 /**
  * 인생네컷처럼 사진을 골라 프레임에 넣어 한 장으로 만드는 화면. 사진 담기, 배열, 자리 맞추기, 필터, 프레임, 완성 순서로 간다.
- * 머리의 뒤로 가기는 앞 단계로 돌아가고, 첫 단계에서 담은 사진이 있으면 버릴지 묻고 나간다. 완성한 네컷은 바로 보관함에 넣는다.
+ * 머리의 뒤로 가기는 앞 단계로 돌아가고, 첫 단계에서는 화면을 나간다. 그 뒤 단계에서는 나가기 버튼으로 바로 나간다.
+ * 나갈 때 담은 사진이 있으면 버릴지 묻는다. 완성한 네컷은 바로 보관함에 넣는다.
  * 보관함에 새 네컷이 생기는 완성은 실타래가 들어서, 모자라면 완성하지 않고 알린다. 저장하기와 끄적끄적에 올리기도 보관함에 넣은 뒤에 한다.
  * start를 주면 그 상태에서 시작하고, seed를 주면 첫 완성이 보관함의 그 네컷을 바꾼다. jam을 주면 보관함에 넣을 때 그 같이 찍기를 닫는다.
  * isPreset이면 start는 저장한 세팅이라, 배열을 직접 바꾸기 전까지 사진을 더 담아도 세팅의 배열을 지킨다
@@ -399,15 +400,22 @@ const BoothEditor = ({ me, start, seed, jam, isPreset = false }: { me: IMe; star
     <main className="fixed inset-x-0 top-0 flex h-[calc(100dvh-var(--kb,0px))] flex-col bg-paper pt-[max(0.75rem,env(safe-area-inset-top))]">
       <PageHeader
         end={
-          step === "place" ? (
-            <Button variant="ghost" size="sm" onClick={() => setStep("layout")}>
-              배열 바꾸기
-            </Button>
-          ) : step === "done" ? (
+          step === "done" ? (
             <Button variant="primary" disabled={!print.data || print.isPending || isFinishing} onClick={finish}>
               {isFinishing ? "넣는 중" : "완료"}
             </Button>
-          ) : undefined
+          ) : step === "gather" ? undefined : (
+            <>
+              {step === "place" && (
+                <Button variant="ghost" size="sm" onClick={() => setStep("layout")}>
+                  배열 바꾸기
+                </Button>
+              )}
+              <Button variant="ghost" size="sm" onClick={() => askLeave(goBack)}>
+                나가기
+              </Button>
+            </>
+          )
         }
       >
         <BackTitle title={STEPS[stepIndex]!.title} onBack={handleBack} />
