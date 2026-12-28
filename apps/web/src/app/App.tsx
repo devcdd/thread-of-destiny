@@ -28,6 +28,7 @@ import { DevModeFab, type TDevMode } from "@/app/components/DevModeFab";
 import { AdminPage } from "@/features/admin/components/AdminPage";
 import { PatchNotes } from "@/features/patch-notes/components/PatchNotes";
 import { PolicyPage } from "@/features/account/components/PolicyPage";
+import { QuietVignette } from "@/features/account/components/QuietVignette";
 import { GiftBoxPage } from "@/features/gifts/components/GiftBoxPage";
 import { GiftShopPage } from "@/features/gifts/components/GiftShopPage";
 import { GiftsPage } from "@/features/gifts/components/GiftsPage";
@@ -635,6 +636,7 @@ const AppBody = () => {
             <GiftWatcher partnerName={me.partner.nickname} partnerColor={colorsOf(me.user, me.partner, devKey).partner} />
           )}
           {me.partner && me.couple && !me.user.leavingOn && <AttendanceWatcher />}
+          {me.partner && me.couple && !me.user.leavingOn && me.quietMode && <QuietVignette />}
           {HAS_NATIVE_BRIDGE && <WidgetSync userId={me.user.id} isLinked={Boolean(me.partner && me.couple) && !me.user.leavingOn} />}
           {!HAS_NATIVE_TAB_BAR && !hidesTabBar && !isOverlayOpen && <BottomBar route={route} waiting={waiting} unopened={unopened} />}
         </div>

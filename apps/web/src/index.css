@@ -143,6 +143,52 @@ body {
   background: var(--color-paper);
 }
 
+.quiet-vignette {
+  --quiet-dim: 5%;
+  --quiet-edge: rgb(0 0 0 / 46%);
+  overflow: hidden;
+  background: rgb(0 0 0 / var(--quiet-dim));
+  /* 어두운 화면은 검정으로 덮으면 움직여도 티가 나지 않고 글자만 흐려져서 가장자리를 남색으로 물들인다. */
+  @variant dark {
+    --quiet-dim: 12%;
+    --quiet-edge: rgb(26 20 78 / 62%);
+  }
+}
+
+/* fixed로는 PC의 스크롤바 자리를 덮지 못해서 그 줄만 밝게 남는다. 그 자리에 비치는 html 배경을 비네팅 가장자리와 비슷하게 어둡게 한다. */
+@media (hover: hover) and (pointer: fine) {
+  html:has(.quiet-vignette) {
+    background: color-mix(in srgb, var(--color-paper), black 28%);
+  }
+}
+
+/* 움직여도 화면 끝이 비지 않게 화면보다 크게 깐다. 63%가 화면 모서리다. */
+.quiet-vignette::before {
+  content: "";
+  position: absolute;
+  inset: -30%;
+  background: radial-gradient(ellipse at center, transparent 24%, var(--quiet-edge) 63%);
+  animation: quiet-drift 6s ease-in-out infinite;
+}
+
+@keyframes quiet-drift {
+  0%,
+  100% {
+    transform: scale(0.94);
+  }
+  25% {
+    opacity: 0.75;
+    transform: translate(7%, -5%) scale(1.12);
+  }
+  50% {
+    transform: translate(-1%, 5%) scale(0.94);
+  }
+  75% {
+    opacity: 0.75;
+    transform: translate(-7%, -2%) scale(1.12);
+  }
+}
+
 /* 받은 선물 팝업이 하나씩 열릴 때 작게 시작해 살짝 커졌다가 자리를 잡는다 */
 @keyframes combo-pop {
   0% {
