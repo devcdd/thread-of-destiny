@@ -83,7 +83,7 @@ func (a *Service) HandleAddDraftPhoto(w http.ResponseWriter, r *http.Request) er
 	} else if full != "" {
 		return httpx.Error(http.StatusConflict, full)
 	}
-	processed, err := a.Media.ReceivePhoto(w, r, photoGrade(u))
+	processed, err := a.Media.ReceivePhoto(w, r, media.PhotoGrade(u))
 	if err != nil {
 		return err
 	}

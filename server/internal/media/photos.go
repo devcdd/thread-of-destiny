@@ -15,6 +15,7 @@ import (
 
 	"github.com/jackc/pgx/v5"
 
+	"thread-of-destiny/server/internal/core"
 	"thread-of-destiny/server/internal/httpx"
 	"thread-of-destiny/server/internal/imaging"
 )
@@ -38,6 +39,14 @@ func ThumbURLOf(id *string) string {
 	}
 	_, thumb := PhotoURLs(*id)
 	return thumb
+}
+
+// PhotoGrade는 올린 사람의 등급에 맞는 본 사진 크기와 품질이다. 올릴 때 정해지고 등급이 바뀌어도 올려 둔 사진은 그대로다.
+func PhotoGrade(u core.User) imaging.Grade {
+	if u.PremiumLevel.AtLeast(core.LevelSuper) {
+		return imaging.GradeSuper
+	}
+	return imaging.GradeFull
 }
 
 // ReceivePhoto는 본문으로 온 사진 원본을 받아 grade에 맞춘 본 사진과 썸네일 두 크기로 줄인다.
@@ -141,7 +150,8 @@ func (a *Service) SweepPhotos(ctx context.Context) error {
 		union all select photo_id::text from play_items where photo_id = any($1::uuid[])
 		union all select photo_id::text from bucket_items where photo_id = any($1::uuid[])
 		union all select id::text from booth_sheets where id = any($1::uuid[])
-		union all select id::text from booth_photos where id = any($1::uuid[])`))
+		union all select id::text from booth_photos where id = any($1::uuid[])
+		union all select photo_id::text from chat_messages where photo_id = any($1::uuid[])`))
 	if removed > 0 {
 		log.Printf("photo sweep: DB에 없는 사진 파일 %d개를 지웠습니다", removed)
 	}

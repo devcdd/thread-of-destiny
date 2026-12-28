@@ -1,8 +1,8 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { queryKeys, useInvalidate } from "@/shared/api/queryClient";
 import { haptic } from "@/shared/lib/haptics";
-import { deleteChat, getOlderChat, readChat, sendChat, updateChat, type IChatInput, type IChatMessage } from "./api";
-import { mergeMessages, prependOlder, type IChatState, type IOutgoing } from "./chatState";
+import { deleteChat, getOlderChat, postNotice, readChat, sendChat, updateChat, type IChatInput, type IChatMessage, type INoticeInput } from "./api";
+import { prependOlder, storeMessage, type IChatState, type IOutgoing } from "./chatState";
 
 const useChatCache = () => {
   const client = useQueryClient();
@@ -14,8 +14,7 @@ const useChatCache = () => {
 
 const useStoreMessage = () => {
   const { update } = useChatCache();
-  // rev는 올리지 않는다. 올리면 그 앞 번호로 온 상대의 메시지를 못 받고 지나친다.
-  return (message: IChatMessage) => void update(state => ({ ...state, messages: mergeMessages(state.messages, [message]) }));
+  return (message: IChatMessage) => void update(state => storeMessage(state, message));
 };
 
 /** 누르자마자 화면에 올리고 보낸 차례대로 하나씩 보낸다. 실패한 것은 같은 id로 다시 보내서 두 번 남지 않는다 */
@@ -55,9 +54,16 @@ export const useDeleteChatMutation = () => {
   return useMutation({ mutationFn: (id: string) => deleteChat(id), onSuccess: store });
 };
 
+/** 공지사항을 올리거나 수정하거나 내린다. 상대가 먼저 바꿔서 실패하면 바뀐 공지를 다시 받는다 */
+export const usePostNoticeMutation = () => {
+  const store = useStoreMessage();
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: (input: INoticeInput) => postNotice(input), onSuccess: store, onError: () => void invalidate.chat() });
+};
+
 export const useLoadOlderMutation = () => {
   const { update } = useChatCache();
-  return useMutation({ mutationFn: (seq: number) => getOlderChat(seq), onSuccess: page => void update(state => prependOlder(state, page)) });
+  return useMutation({ mutationFn: ({ seq, throughId }: { seq: number; throughId?: string }) => getOlderChat(seq, throughId), onSuccess: page => void update(state => prependOlder(state, page)) });
 };
 
 export const useReadChatMutation = () => {

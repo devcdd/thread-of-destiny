@@ -5,6 +5,7 @@ import (
 	"testing"
 
 	"thread-of-destiny/server/internal/diary"
+	"thread-of-destiny/server/internal/media"
 )
 
 func TestSeedMediaPointsAtSeedEntries(t *testing.T) {
@@ -33,11 +34,11 @@ func TestSeedMediaPointsAtSeedEntries(t *testing.T) {
 			t.Errorf("음성 댓글이 붙을 글이 없습니다: %s %d일 전", v.entryAuthor, v.daysAgo)
 		}
 	}
-	if ext, ok := diary.SniffVoice(seedVoice); !ok || ext != "m4a" {
+	if ext, ok := media.SniffVoice(seedVoice); !ok || ext != "m4a" {
 		t.Errorf("seed_voice.m4a 형식 = %q", ext)
 	}
 	for i := range seedVoices {
-		if wave := seedVoiceWave(i); len(wave) == 0 || len(wave) > diary.VoiceWaveMaxBars || bytes.Contains(wave, []byte{0}) {
+		if wave := seedVoiceWave(i); len(wave) == 0 || len(wave) > media.VoiceWaveMaxBars || bytes.Contains(wave, []byte{0}) {
 			t.Errorf("파형 %d이 잘못됐습니다: %v", i, wave)
 		}
 	}

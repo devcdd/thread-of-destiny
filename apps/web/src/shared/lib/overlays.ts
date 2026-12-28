@@ -1,5 +1,5 @@
-/** 팝업의 뒤 배경 종류. 앱이 탭바에 같은 농도의 막을 덮는 데 쓴다 */
-export type TOverlayKind = "modal" | "photo";
+/** 팝업의 뒤 배경 종류. 앱이 탭바에 같은 농도의 막을 덮는 데 쓴다. sheet는 탭 자리까지 덮어서 앱 탭바를 숨긴다 */
+export type TOverlayKind = "modal" | "photo" | "sheet";
 
 export interface IOverlay {
   kind: TOverlayKind;

@@ -24,22 +24,23 @@ export const MessageEditDialog = ({
   body: string;
   maxLength: number;
   updateMutation: IAction<string>;
-  deleteMutation: IAction<void>;
+  /** 지우는 버튼이 따로 있는 채팅은 주지 않는다 */
+  deleteMutation?: IAction<void>;
   partnerName: string;
   onClose: () => void;
 }) => {
   const toast = useToast();
   const [draft, setDraft] = useState(body);
   const [isConfirming, setIsConfirming] = useState(false);
-  const isBusy = updateMutation.isPending || deleteMutation.isPending;
-  const error = (updateMutation.error ?? deleteMutation.error)?.message;
+  const isBusy = updateMutation.isPending || deleteMutation?.isPending;
+  const error = (updateMutation.error ?? deleteMutation?.error)?.message;
   const save = () => {
     if (!draft.trim() || isBusy) return;
     if (draft.trim() === body) {
       onClose();
       return;
     }
-    deleteMutation.reset();
+    deleteMutation?.reset();
     updateMutation.mutate(
       draft,
       {
@@ -53,7 +54,7 @@ export const MessageEditDialog = ({
   };
   const remove = () => {
     updateMutation.reset();
-    deleteMutation.mutate(
+    deleteMutation?.mutate(
       undefined,
       {
         onSuccess: () => {
@@ -98,15 +99,17 @@ export const MessageEditDialog = ({
                 취소
               </Button>
               <Button variant="thread" disabled={isBusy} onClick={remove}>
-                {deleteMutation.isPending ? "지우는 중" : "지우기"}
+                {deleteMutation?.isPending ? "지우는 중" : "지우기"}
               </Button>
             </div>
           </>
         ) : (
           <div className="flex justify-end gap-1">
-            <Button variant="ghost" className="mr-auto" onClick={() => setIsConfirming(true)}>
-              지우기
-            </Button>
+            {deleteMutation && (
+              <Button variant="ghost" className="mr-auto" onClick={() => setIsConfirming(true)}>
+                지우기
+              </Button>
+            )}
             <Button variant="ghost" onClick={onClose}>
               취소
             </Button>

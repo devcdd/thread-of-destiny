@@ -15,6 +15,7 @@ import {
   usePinQuestionMutation,
   usePokeQuestionMutation,
 } from "@/features/questions/mutations";
+import { ShareButton } from "@/features/chat/components/ShareButton";
 import { useQuestion } from "@/features/questions/queries";
 import { useMarkQuestionRead } from "@/features/questions/useMarkQuestionRead";
 import { useSeenLine } from "@/features/questions/useSeenLine";
@@ -423,6 +424,7 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
       </section>
 
       <div className="mt-2 flex flex-wrap justify-end gap-1 text-[0.85rem]">
+        <ShareButton isGhost card={{ questionId: q.id }} />
         {(q.canEdit || q.canEditTitle) && (
           <Button variant="ghost" aria-label="질문 수정하기" disabled={isBusy} onClick={() => setOpenDialog("edit")}>
             수정하기

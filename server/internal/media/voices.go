@@ -66,7 +66,8 @@ func (a *Service) HandleGetVoice(w http.ResponseWriter, r *http.Request) error {
 
 // SweepVoices는 DB에 없는 녹음 파일을 지운다.
 func (a *Service) SweepVoices(ctx context.Context) error {
-	removed, err := SweepDir(a.VoiceDir(), VoiceFileOnDisk, a.Now(), a.idsIn(ctx, `select voice_id::text from comments where voice_id = any($1::uuid[])`))
+	removed, err := SweepDir(a.VoiceDir(), VoiceFileOnDisk, a.Now(), a.idsIn(ctx, `select voice_id::text from comments where voice_id = any($1::uuid[])
+		union all select voice_id::text from chat_messages where voice_id = any($1::uuid[])`))
 	if removed > 0 {
 		log.Printf("voice sweep: DB에 없는 녹음 파일 %d개를 지웠습니다", removed)
 	}

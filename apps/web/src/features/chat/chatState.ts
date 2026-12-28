@@ -9,6 +9,7 @@ export interface IChatState {
   hasOlder: boolean;
   partnerReadSeq: number;
   myReadSeq: number;
+  notice: IChatMessage | null;
 }
 
 /** 아직 서버에 남지 않은 메시지. 보내는 동안과 보내지 못했을 때 맨 아래에 보인다 */
@@ -17,13 +18,23 @@ export interface IOutgoing extends IChatInput {
   status: "sending" | "failed";
 }
 
-export const stateOfPage = ({ room, rev, messages, hasMore, partnerReadSeq, myReadSeq }: IChatPage): IChatState => ({
+export const stateOfPage = ({ room, rev, messages, hasMore, partnerReadSeq, myReadSeq, notice }: IChatPage): IChatState => ({
   room,
   rev,
   messages,
   hasOlder: hasMore,
   partnerReadSeq,
   myReadSeq,
+  notice,
+});
+
+const newerNotice = (known: IChatMessage | null, next: IChatMessage | null) => (next && next.seq > (known?.seq ?? 0) ? next : known);
+
+/** 보내거나 바꾼 뒤 답으로 온 메시지 하나를 넣는다. rev는 올리지 않는다. 올리면 그 앞 번호로 온 상대의 메시지를 못 받고 지나친다 */
+export const storeMessage = (state: IChatState, message: IChatMessage): IChatState => ({
+  ...state,
+  messages: mergeMessages(state.messages, [message]),
+  notice: message.kind === "notice" ? newerNotice(state.notice, message) : state.notice,
 });
 
 /** 받은 메시지를 합친다. 내가 보낸 응답과 변경 알림이 어느 쪽부터 와도 rev가 큰 쪽이 남는다 */
@@ -48,6 +59,7 @@ export const applyChanges = (state: IChatState, page: IChatPage): IChatState => 
     messages: mergeMessages(state.messages, page.messages.filter(message => message.seq >= oldestSeq)),
     partnerReadSeq: Math.max(state.partnerReadSeq, page.partnerReadSeq),
     myReadSeq: Math.max(state.myReadSeq, page.myReadSeq),
+    notice: newerNotice(state.notice, page.notice),
   };
 };
 

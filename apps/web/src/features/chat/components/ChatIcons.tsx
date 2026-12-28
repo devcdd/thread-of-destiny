@@ -11,6 +11,27 @@ export const PaperPlaneIcon = ({ className = "size-5" }: { className?: string })
   </svg>
 );
 
+export const MegaphoneIcon = ({ className = "size-5" }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
+    <path d="M4 10v4a1.2 1.2 0 0 0 1.2 1.2H8l9 4.3V4.5L8 8.8H5.2A1.2 1.2 0 0 0 4 10ZM8 8.8v6.4M8.5 15.2l1 4.8h2.3l-.8-3.6M19.8 9.8a3.2 3.2 0 0 1 0 4.4" />
+  </svg>
+);
+
+export const SearchIcon = ({ className = "size-5" }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" className={className} aria-hidden>
+    <circle cx="10.8" cy="10.8" r="6.3" />
+    <path d="m15.5 15.5 4.5 4.5" />
+  </svg>
+);
+
+export const MoreIcon = ({ className = "size-4" }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" fill="currentColor" className={className} aria-hidden>
+    <circle cx="5" cy="12" r="1.9" />
+    <circle cx="12" cy="12" r="1.9" />
+    <circle cx="19" cy="12" r="1.9" />
+  </svg>
+);
+
 export const PlusIcon = ({ className = "size-6" }: { className?: string }) => (
   <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" className={className} aria-hidden>
     <path d="M12 5.5v13M5.5 12h13" />

@@ -321,6 +321,9 @@ func (a *Service) HandleSendGift(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	g.Day = core.FormatDay(core.DayOf(g.CreatedAt))
+	if err := a.Chat.AddGiftCard(ctx, tx, u, []string{item.Kind}, note); err != nil {
+		return err
+	}
 	delivered, err := a.ReachesPartner(ctx, tx, u, core.PushGift)
 	if err != nil {
 		return err

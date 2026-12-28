@@ -2,10 +2,10 @@ import { useEffect, useState, type ReactNode } from "react";
 import { useIsScreenActive } from "@/app/screenStack";
 import type { IBalanceGame } from "@/features/balance/api";
 import { isMatched, isUnseenResult, matchPercentOf } from "@/features/balance/balance";
+import { ShareButton } from "@/features/chat/components/ShareButton";
 import { onColorOf } from "@/shared/lib/colors";
 import { Button, cx, Segmented } from "@/shared/ui/ui";
 import type { IPerson } from "./ChoiceTile";
-import { TalkButton } from "./TalkButton";
 
 type TMatchFilter = "all" | "same" | "different";
 
@@ -46,11 +46,9 @@ const ResultRow = ({ game, me, partner, isUnseen }: { game: IBalanceGame; me: IP
           </>
         )}
       </dl>
-      {!isSame && (
-        <div className="mt-1 -mb-1.5 flex justify-end">
-          <TalkButton isSmall gameId={game.id} />
-        </div>
-      )}
+      <div className="mt-1 -mb-1.5 flex justify-end">
+        <ShareButton isGhost card={{ gameId: game.id }} />
+      </div>
       {isUnseen && (
         <span className="absolute top-5 right-0 size-2.5 rounded-full bg-thread">
           <span className="sr-only">새로 열린 답</span>

@@ -9,7 +9,6 @@ import (
 
 	"thread-of-destiny/server/internal/core"
 	"thread-of-destiny/server/internal/httpx"
-	"thread-of-destiny/server/internal/imaging"
 	"thread-of-destiny/server/internal/media"
 )
 
@@ -25,14 +24,6 @@ func photosPerEntry(u core.User) int {
 		return SuperPhotosPerEntry
 	}
 	return PhotosPerEntry
-}
-
-// photoGrade는 올린 사람의 등급에 맞는 본 사진 크기와 품질이다. 올릴 때 정해지고 등급이 바뀌어도 올려 둔 사진은 그대로다.
-func photoGrade(u core.User) imaging.Grade {
-	if u.PremiumLevel.AtLeast(core.LevelSuper) {
-		return imaging.GradeSuper
-	}
-	return imaging.GradeFull
 }
 
 // tooManyPhotosError는 하루에 올릴 수 있는 사진 수를 넘겼다는 오류다. 값이 그 수다.
@@ -103,7 +94,7 @@ func (a *Service) HandleAddPhoto(w http.ResponseWriter, r *http.Request) error {
 		return httpx.Error(http.StatusConflict, tooManyPhotosError(limit).Error())
 	}
 
-	processed, err := a.Media.ReceivePhoto(w, r, photoGrade(u))
+	processed, err := a.Media.ReceivePhoto(w, r, media.PhotoGrade(u))
 	if err != nil {
 		return err
 	}

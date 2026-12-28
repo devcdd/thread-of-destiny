@@ -161,6 +161,8 @@ export const usePetCheckoutMutation = () => {
         ...(home !== undefined && { home }),
       }));
       syncGifts(client, points);
+      // 선물했으면 채팅에 선물 카드가 올라간다.
+      void client.invalidateQueries({ queryKey: queryKeys.chat });
     },
     // 다른 기기에서 먼저 산 것처럼 화면이 모르는 변화가 있으면 실패하니, 다시 받아 지금 상태로 맞춘다.
     onError: () => void refetchPet(client),

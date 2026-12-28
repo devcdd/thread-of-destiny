@@ -13,6 +13,8 @@ import (
 
 	"thread-of-destiny/server/internal/core"
 	"thread-of-destiny/server/internal/httpx"
+	"thread-of-destiny/server/internal/imaging"
+	"thread-of-destiny/server/internal/media"
 )
 
 const (
@@ -21,8 +23,11 @@ const (
 	pageSize = 50
 	// 바뀐 메시지를 한 번에 주는 수. 더 있으면 hasMore로 알려서 이어 받게 한다.
 	syncSize = 200
+	// 검색 결과나 알림이 가리킨 오래된 메시지까지 한 번에 이어 주는 수와, 그 앞에 붙여 주는 수
+	throughSize    = 1000
+	throughContext = 20
 	// 지운 메시지의 글 대신 남기는 말
-	deletedBody = "지운 메시지예요"
+	deletedBody = "삭제된 메시지입니다"
 )
 
 var (
@@ -31,26 +36,52 @@ var (
 )
 
 type message struct {
-	ID         string     `json:"id"`
-	Seq        int64      `json:"seq"`
-	Rev        int64      `json:"rev"`
-	AuthorID   string     `json:"authorId"`
-	Kind       string     `json:"kind"`
-	Body       string     `json:"body"`
-	QuestionID *string    `json:"questionId"`
-	GameID     *string    `json:"gameId"`
-	Effect     *string    `json:"effect"`
-	CreatedAt  time.Time  `json:"createdAt"`
-	EditedAt   *time.Time `json:"editedAt"`
-	DeletedAt  *time.Time `json:"deletedAt"`
+	ID         string  `json:"id"`
+	Seq        int64   `json:"seq"`
+	Rev        int64   `json:"rev"`
+	AuthorID   string  `json:"authorId"`
+	Kind       string  `json:"kind"`
+	Body       string  `json:"body"`
+	QuestionID *string `json:"questionId"`
+	GameID     *string `json:"gameId"`
+	Effect     *string `json:"effect"`
+	// 이미 있는 질문을 다시 공유한 카드인지
+	IsShared bool `json:"isShared"`
+	// 선물 종류나 연인 키우기 상품 id. 상품 id에는 콜론이 들어 있다.
+	GiftItems []string     `json:"giftItems"`
+	Photo     *media.Photo `json:"photo"`
+	Voice     *media.Voice `json:"voice"`
+	CreatedAt time.Time    `json:"createdAt"`
+	EditedAt  *time.Time   `json:"editedAt"`
+	DeletedAt *time.Time   `json:"deletedAt"`
 }
 
-const messageCols = `id::text, seq, rev, user_id::text, kind, body, question_id::text, game_id, effect, created_at, edited_at, deleted_at`
+const messageCols = `id::text, seq, rev, user_id::text, kind, body, question_id::text, game_id, effect, is_shared, gift_items,
+	photo_id::text, coalesce(photo_width, 0), coalesce(photo_height, 0), voice_id::text, coalesce(voice_ms, 0), coalesce(voice_ext, ''), voice_wave, created_at, edited_at, deleted_at`
 
-func scanMessage(row pgx.Row) (message, error) {
-	var m message
-	err := row.Scan(&m.ID, &m.Seq, &m.Rev, &m.AuthorID, &m.Kind, &m.Body, &m.QuestionID, &m.GameID, &m.Effect, &m.CreatedAt, &m.EditedAt, &m.DeletedAt)
-	return m, err
+// scanMessage는 messageCols 뒤에 더 고른 열을 extra로 받는다.
+func scanMessage(row pgx.Row, extra ...any) (message, error) {
+	var (
+		m                message
+		photoID, voiceID *string
+		voiceExt         string
+		photo            media.Photo
+		voice            media.Voice
+	)
+	if err := row.Scan(append([]any{&m.ID, &m.Seq, &m.Rev, &m.AuthorID, &m.Kind, &m.Body, &m.QuestionID, &m.GameID, &m.Effect, &m.IsShared, &m.GiftItems,
+		&photoID, &photo.Width, &photo.Height, &voiceID, &voice.DurationMs, &voiceExt, &voice.Wave, &m.CreatedAt, &m.EditedAt, &m.DeletedAt}, extra...)...); err != nil {
+		return m, err
+	}
+	if photoID != nil {
+		photo.ID = *photoID
+		photo.URL, photo.ThumbURL = media.PhotoURLs(*photoID)
+		m.Photo = &photo
+	}
+	if voiceID != nil {
+		voice.URL = media.VoiceURL(*voiceID, voiceExt)
+		m.Voice = &voice
+	}
+	return m, nil
 }
 
 func listMessages(ctx context.Context, db core.RowsQueryer, where string, args ...any) ([]message, error) {
@@ -71,6 +102,8 @@ type chatPage struct {
 	HasMore        bool  `json:"hasMore"`
 	PartnerReadSeq int64 `json:"partnerReadSeq"`
 	MyReadSeq      int64 `json:"myReadSeq"`
+	// 마지막 공지. 내린 공지면 body가 비어 있고, 올린 적이 없으면 null이다.
+	Notice *message `json:"notice"`
 }
 
 func readNumber(r *http.Request, name string) (int64, bool, error) {
@@ -86,7 +119,7 @@ func readNumber(r *http.Request, name string) (int64, bool, error) {
 }
 
 // GET /api/chat/messages?since=N|before=N — since를 주면 그 번호 뒤에 새로 오거나 바뀐 메시지를, before를 주면 그 차례보다 앞선 대화를 준다.
-// 둘 다 없으면 가장 최근 대화를 준다. 메시지는 보낸 차례이고 since만 바뀐 차례다.
+// 둘 다 없으면 가장 최근 대화를 준다. before에 through=<메시지 id>를 붙이면 그 메시지가 나올 때까지 이어서 준다. 메시지는 보낸 차례이고 since만 바뀐 차례다.
 func (a *Service) HandleListMessages(w http.ResponseWriter, r *http.Request) error {
 	since, isSync, err := readNumber(r, "since")
 	if err != nil {
@@ -105,6 +138,9 @@ func (a *Service) HandleListMessages(w http.ResponseWriter, r *http.Request) err
 		from couples c where c.id = $1`, u.CoupleID, u.ID).Scan(&page.Rev, &page.PartnerReadSeq, &page.MyReadSeq); err != nil {
 		return err
 	}
+	if page.Notice, err = latestNotice(ctx, a.DB, *u.CoupleID); err != nil {
+		return err
+	}
 	if isSync {
 		page.Messages, err = listMessages(ctx, a.DB, `couple_id = $1 and rev > $2 order by rev limit $3`, u.CoupleID, since, syncSize+1)
 		if err != nil {
@@ -116,12 +152,23 @@ func (a *Service) HandleListMessages(w http.ResponseWriter, r *http.Request) err
 		}
 		return httpx.WriteJSON(w, http.StatusOK, page)
 	}
-	page.Messages, err = listMessages(ctx, a.DB, `couple_id = $1 and (not $2 or seq < $3) order by seq desc limit $4`, u.CoupleID, isOlder, before, pageSize+1)
+	size := pageSize
+	if through := r.URL.Query().Get("through"); isOlder && through != "" {
+		var between int
+		if err := a.DB.QueryRow(ctx, `select count(*) from chat_messages where couple_id = $1 and seq < $2
+			and seq >= (select seq from chat_messages where couple_id = $1 and id::text = $3)`, u.CoupleID, before, through).Scan(&between); err != nil {
+			return err
+		}
+		if between > 0 {
+			size = min(max(between+throughContext, pageSize), throughSize)
+		}
+	}
+	page.Messages, err = listMessages(ctx, a.DB, `couple_id = $1 and (not $2 or seq < $3) order by seq desc limit $4`, u.CoupleID, isOlder, before, size+1)
 	if err != nil {
 		return err
 	}
-	if page.HasMore = len(page.Messages) > pageSize; page.HasMore {
-		page.Messages = page.Messages[:pageSize]
+	if page.HasMore = len(page.Messages) > size; page.HasMore {
+		page.Messages = page.Messages[:size]
 	}
 	slices.Reverse(page.Messages)
 	return httpx.WriteJSON(w, http.StatusOK, page)
@@ -145,6 +192,17 @@ func (a *Service) AddQuestionCard(ctx context.Context, tx pgx.Tx, u core.User, q
 	return err
 }
 
+// AddGiftCard는 u가 상대에게 보낸 선물을 채팅에 카드로 올린다. 선물은 따로 알려서 새 메시지로 치지 않는다.
+func (a *Service) AddGiftCard(ctx context.Context, tx pgx.Tx, u core.User, items []string, note string) error {
+	rev, err := nextRev(ctx, tx, *u.CoupleID)
+	if err != nil {
+		return err
+	}
+	_, err = tx.Exec(ctx, `insert into chat_messages (id, couple_id, user_id, seq, rev, kind, body, gift_items, created_at)
+		values (gen_random_uuid(), $1, $2, $3, $3, 'gift', $4, $5, clock_timestamp())`, u.CoupleID, u.ID, rev, note, items)
+	return err
+}
+
 // DropQuestionCard는 지우려는 질문의 카드를 지운 자리로 남긴다. 질문을 지우기 전에 불러야 카드를 찾는다.
 func (a *Service) DropQuestionCard(ctx context.Context, tx pgx.Tx, u core.User, questionID string) error {
 	rev, err := nextRev(ctx, tx, *u.CoupleID)
@@ -155,42 +213,69 @@ func (a *Service) DropQuestionCard(ctx context.Context, tx pgx.Tx, u core.User, 
 	return err
 }
 
-// POST /api/chat/messages — body로 글을, gameId로 밸런스게임 카드를 보낸다. id는 화면이 만들고, 같은 id를 다시 보내면 먼저 남긴 메시지를 그대로 준다.
+// POST /api/chat/messages — body로 글을, gameId와 questionId로 밸런스게임과 질문 카드를 보낸다. id는 화면이 만들고, 같은 id를 다시 보내면 먼저 남긴 메시지를 그대로 준다.
 func (a *Service) HandleSendMessage(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
-		ID     string  `json:"id"`
-		Body   string  `json:"body"`
-		GameID *string `json:"gameId"`
-		Effect *string `json:"effect"`
+		ID         string  `json:"id"`
+		Body       string  `json:"body"`
+		GameID     *string `json:"gameId"`
+		QuestionID *string `json:"questionId"`
+		Effect     *string `json:"effect"`
 	}
 	if err := httpx.ReadJSON(r, &body, 16<<10); err != nil {
 		return err
-	}
-	if !idPattern.MatchString(body.ID) {
-		return httpx.Error(http.StatusBadRequest, "메시지를 보내지 못했어요. 다시 써 주세요")
 	}
 	if body.Effect != nil && !slices.Contains(effects, *body.Effect) {
 		return httpx.Error(http.StatusBadRequest, "없는 효과예요")
 	}
 	ctx, u := r.Context(), core.CurrentUser(r)
-	kind, text := "text", ""
-	if body.GameID != nil {
-		kind = "game"
+	d := draft{id: body.ID, kind: "text", effect: body.Effect}
+	switch {
+	case body.GameID != nil:
 		// 답이 열리기 전에 올리면 카드에서 상대의 답이 드러난다.
 		var opened bool
 		if err := a.DB.QueryRow(ctx, `select count(*) = 2 from balance_answers where couple_id = $1 and game_id = $2`, u.CoupleID, *body.GameID).Scan(&opened); err != nil {
 			return err
 		}
 		if !opened {
-			return httpx.Error(http.StatusBadRequest, "둘 다 고른 게임만 이야기할 수 있어요")
+			return httpx.Error(http.StatusBadRequest, "둘 다 고른 게임만 공유할 수 있어요")
 		}
-	} else {
+		d.kind, d.gameID = "game", body.GameID
+	case body.QuestionID != nil:
+		var exists bool
+		if err := a.DB.QueryRow(ctx, `select exists (select 1 from questions where id::text = $1 and couple_id = $2)`, *body.QuestionID, u.CoupleID).Scan(&exists); err != nil {
+			return err
+		}
+		if !exists {
+			return httpx.Error(http.StatusNotFound, "질문을 찾지 못했어요")
+		}
+		d.kind, d.questionID, d.isShared = "question", body.QuestionID, true
+	default:
 		var err error
-		if text, err = core.CleanBody(body.Body, messageMaxRunes); err != nil {
+		if d.body, err = core.CleanBody(body.Body, messageMaxRunes); err != nil {
 			return httpx.BadRequest(err)
 		}
 	}
+	return a.send(w, r, d)
+}
 
+// draft는 남기려는 메시지 하나다.
+type draft struct {
+	id, kind, body     string
+	questionID, gameID *string
+	effect             *string
+	isShared           bool
+	photo              *imaging.Photo
+	voice              *voiceDraft
+	// 커플의 채팅을 잠근 뒤 남겨도 되는지 본다. 같은 메시지를 다시 보낸 것이면 부르지 않는다.
+	check func(ctx context.Context, tx pgx.Tx) error
+}
+
+func (a *Service) send(w http.ResponseWriter, r *http.Request, d draft) error {
+	if !idPattern.MatchString(d.id) {
+		return httpx.Error(http.StatusBadRequest, "메시지를 보내지 못했어요. 다시 해 주세요")
+	}
+	ctx, u := r.Context(), core.CurrentUser(r)
 	tx, err := a.DB.Begin(ctx)
 	if err != nil {
 		return err
@@ -201,24 +286,37 @@ func (a *Service) HandleSendMessage(w http.ResponseWriter, r *http.Request) erro
 	if err != nil {
 		return err
 	}
-	sent, err := scanMessage(tx.QueryRow(ctx, `select `+messageCols+` from chat_messages where id = $1 and couple_id = $2 and user_id = $3`, body.ID, u.CoupleID, u.ID))
+	sent, err := scanMessage(tx.QueryRow(ctx, `select `+messageCols+` from chat_messages where id = $1 and couple_id = $2 and user_id = $3`, d.id, u.CoupleID, u.ID))
 	if err == nil {
 		return httpx.WriteJSON(w, http.StatusOK, sent)
 	}
 	if !errors.Is(err, pgx.ErrNoRows) {
 		return err
 	}
-	m, err := scanMessage(tx.QueryRow(ctx, `insert into chat_messages (id, couple_id, user_id, seq, rev, kind, body, game_id, effect, created_at)
-		values ($1, $2, $3, $4, $4, $5, $6, $7, $8, clock_timestamp()) on conflict (id) do nothing returning `+messageCols,
-		body.ID, u.CoupleID, u.ID, rev, kind, text, body.GameID, body.Effect))
+	if d.check != nil {
+		if err := d.check(ctx, tx); err != nil {
+			return err
+		}
+	}
+	m, err := scanMessage(tx.QueryRow(ctx, `insert into chat_messages (id, couple_id, user_id, seq, rev, kind, body, question_id, game_id, effect, is_shared, created_at)
+		values ($1, $2, $3, $4, $4, $5, $6, $7, $8, $9, $10, clock_timestamp()) on conflict (id) do nothing returning `+messageCols,
+		d.id, u.CoupleID, u.ID, rev, d.kind, d.body, d.questionID, d.gameID, d.effect, d.isShared))
 	if err != nil {
-		return httpx.NoRows(err, http.StatusConflict, "메시지를 보내지 못했어요. 다시 써 주세요")
+		return httpx.NoRows(err, http.StatusConflict, "메시지를 보내지 못했어요. 다시 해 주세요")
 	}
 	note, err := noteFor(ctx, tx, u, m)
 	if err != nil {
 		return err
 	}
+	// 파일을 다 쓴 뒤에 커밋한다. 커밋이 실패하면 파일은 지우고, 그 사이 서버가 꺼져 남은 파일은 정리 작업이 지운다.
+	discard := func() {}
+	if d.photo != nil || d.voice != nil {
+		if m, discard, err = a.attach(ctx, tx, m.ID, d); err != nil {
+			return err
+		}
+	}
 	if err := tx.Commit(ctx); err != nil {
+		discard()
 		return err
 	}
 	a.notify(u, m.Seq, note)
@@ -244,12 +342,22 @@ func (a *Service) HandleUpdateMessage(w http.ResponseWriter, r *http.Request) er
 	})
 }
 
-// DELETE /api/chat/messages/{id} — 내가 보낸 메시지를 지운다. 되돌릴 수 없고 그 자리는 지운 메시지로 남는다. 질문 카드는 질문을 지울 때 같이 지워진다.
+// DELETE /api/chat/messages/{id} — 내가 보낸 메시지를 지운다. 되돌릴 수 없고 그 자리는 삭제된 메시지로 남는다.
+// 질문을 만들 때 올라온 카드는 질문을 지울 때 같이 지워지고, 공지사항과 선물은 기록이라 지우지 못한다.
 func (a *Service) HandleDeleteMessage(w http.ResponseWriter, r *http.Request) error {
-	fixed := false
+	var (
+		fixed            bool
+		photoID, voiceID *string
+		voiceExt         *string
+	)
 	err := a.changeMessage(w, r, func(ctx context.Context, tx pgx.Tx, u core.User, rev int64) (message, error) {
-		m, err := scanMessage(tx.QueryRow(ctx, `update chat_messages set rev = $4, body = $5, game_id = null, effect = null, edited_at = null, deleted_at = now()
-			where id::text = $1 and couple_id = $2 and user_id = $3 and kind <> 'question' and deleted_at is null returning `+messageCols,
+		if err := tx.QueryRow(ctx, `select photo_id::text, voice_id::text, voice_ext from chat_messages where id::text = $1 and couple_id = $2 and user_id = $3`,
+			r.PathValue("id"), u.CoupleID, u.ID).Scan(&photoID, &voiceID, &voiceExt); err != nil {
+			return message{}, err
+		}
+		m, err := scanMessage(tx.QueryRow(ctx, `update chat_messages set rev = $4, kind = 'text', body = $5, question_id = null, game_id = null, effect = null, is_shared = false,
+				photo_id = null, photo_width = null, photo_height = null, voice_id = null, voice_ms = null, voice_ext = null, voice_wave = null, edited_at = null, deleted_at = now()
+			where id::text = $1 and couple_id = $2 and user_id = $3 and (kind in ('text', 'game', 'photo', 'voice') or is_shared) and deleted_at is null returning `+messageCols,
 			r.PathValue("id"), u.CoupleID, u.ID, rev, deletedBody))
 		if err != nil {
 			return m, err
@@ -257,10 +365,19 @@ func (a *Service) HandleDeleteMessage(w http.ResponseWriter, r *http.Request) er
 		fixed, err = fixNote(ctx, tx, u, m)
 		return m, err
 	})
-	if err == nil && fixed {
+	if err != nil {
+		return err
+	}
+	if photoID != nil {
+		a.Media.RemovePhotoFiles(*photoID)
+	}
+	if voiceID != nil && voiceExt != nil {
+		a.Media.RemoveVoiceFile(*voiceID, *voiceExt)
+	}
+	if fixed {
 		a.Changes.Bump(*core.CurrentUser(r).CoupleID, "", a.Now(), core.AreaInbox)
 	}
-	return err
+	return nil
 }
 
 func (a *Service) changeMessage(w http.ResponseWriter, r *http.Request, next func(ctx context.Context, tx pgx.Tx, u core.User, rev int64) (message, error)) error {
@@ -309,10 +426,10 @@ func (a *Service) HandleRead(w http.ResponseWriter, r *http.Request) error {
 	return httpx.NoContent(w)
 }
 
-// Unread는 상대가 보냈는데 u가 아직 읽지 않은 메시지 수다. 질문 카드는 정하자 배지가 세어서 뺀다.
+// Unread는 상대가 보냈는데 u가 아직 읽지 않은 메시지 수다. 질문을 만들 때 올라온 카드와 선물은 다른 배지가 세어서 뺀다.
 func (a *Service) Unread(ctx context.Context, u core.User) (int, error) {
 	var n int
-	err := a.DB.QueryRow(ctx, `select count(*) from chat_messages m where m.couple_id = $1 and m.user_id <> $2 and m.deleted_at is null and m.kind <> 'question'
+	err := a.DB.QueryRow(ctx, `select count(*) from chat_messages m where m.couple_id = $1 and m.user_id <> $2 and m.deleted_at is null and (m.kind not in ('question', 'gift') or m.is_shared)
 		and m.seq > coalesce((select read_seq from chat_reads where couple_id = $1 and user_id = $2), 0)`, u.CoupleID, u.ID).Scan(&n)
 	return n, err
 }

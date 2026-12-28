@@ -5,33 +5,40 @@ import { hasBalanceNews } from "@/features/balance/balance";
 import { readBalanceSeen } from "@/features/balance/deviceMemory";
 import { useBalanceGames } from "@/features/balance/queries";
 import { CHAT_MAX_LENGTH, type IChatMessage } from "@/features/chat/api";
-import { setChatSheetOpen, sheetHeight } from "@/features/chat/chatSheet";
-import { newMessageId, readSeqOf, unseenEffectOf } from "@/features/chat/chatState";
+import { newMessageId, readSeqOf, unseenEffectOf, type IOutgoing } from "@/features/chat/chatState";
 import { autoEffectOf, chatEffectOf, type TChatEffect } from "@/features/chat/effects/chatEffects";
 import { EffectStage } from "@/features/chat/effects/EffectStage";
 import { useDeleteChatMutation, useDropOutgoing, useLoadOlderMutation, useReadChatMutation, useSendChatMutation, useUpdateChatMutation } from "@/features/chat/mutations";
 import { useChat, useOutbox } from "@/features/chat/queries";
+import { hasMessageMenu } from "@/features/chat/messageMenu";
+import { useSendPhotos } from "@/features/chat/useSendPhotos";
+import { PHOTO_ACCEPT } from "@/features/diary/components/Photos";
+import { VoiceComposer } from "@/features/diary/components/VoiceComment";
+import { unsentVoiceKey, useUnsentVoice } from "@/features/diary/voiceDrafts";
 import { chatLayoutOf, messageMetaOf } from "@/features/questions/chatLayout";
 import { MessageEditDialog } from "@/features/questions/components/MessageEditDialog";
 import { MessageText } from "@/features/questions/components/MessageText";
 import { isSubmitEnter } from "@/features/questions/submitEnter";
 import type { IMe, IUser } from "@/shared/api/types";
-import { useEscapeKey } from "@/shared/hooks/useEscapeKey";
 import { useFocusItem } from "@/shared/hooks/useFocusItem";
 import { fillOf } from "@/shared/lib/colors";
 import { formatDayLabel } from "@/shared/lib/dates";
 import { useDraft } from "@/shared/lib/drafts";
 import { haptic } from "@/shared/lib/haptics";
-import { isTextField, useKeyboardOpen } from "@/shared/lib/keyboard";
-import { HAS_NATIVE_TAB_BAR, IS_FINE_POINTER } from "@/shared/lib/shell";
+import { HAS_NATIVE_TAB_BAR } from "@/shared/lib/shell";
 import { AutoGrowTextarea } from "@/shared/ui/AutoGrowTextarea";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
+import { ImageViewer } from "@/shared/ui/ImageViewer";
 import { LoadState } from "@/shared/ui/LoadState";
 import { PageHeader } from "@/shared/ui/PageHeader";
-import { Button, ChevronIcon, CloseIcon, cx, PencilIcon, smoothScroll, TAP_AREA, TAP_AREA_Y, useIsOverlayOpen, usePinnedScreen } from "@/shared/ui/ui";
-import { GameCard, GoneCard, QuestionCard } from "./ChatCards";
-import { EffectIcon, PaperPlaneIcon, PlusIcon } from "./ChatIcons";
+import { Button, ChevronIcon, CloseIcon, cx, smoothScroll, TAP_AREA, TAP_AREA_Y, useIsOverlayOpen, usePinnedScreen } from "@/shared/ui/ui";
+import { GameCard, GiftCard, GoneCard, NoticeCard, QuestionCard } from "./ChatCards";
+import { EffectIcon, MoreIcon, PaperPlaneIcon, PlusIcon, SearchIcon } from "./ChatIcons";
+import { OutgoingPhoto, OutgoingVoice, PhotoBubble, VoiceBubble } from "./ChatMedia";
+import { ChatSearch } from "./ChatSearch";
 import { ChatSheet } from "./ChatSheet";
+import { HoldArea, MessageMenu } from "./MessageMenu";
+import { NoticeBar, NoticeDialog } from "./NoticeDialog";
 
 // 창 대신 메시지 목록만 스크롤한다. 앱의 탭 첫 화면은 main에 최소 높이를 줘서(App의 tabSpace) 키보드만큼 줄지 못하게 막으니 되돌린다.
 const PINNED_MAIN = "fixed inset-x-0 top-0 flex h-[calc(100dvh-var(--kb,0px))] min-h-0! flex-col bg-paper pt-[max(0.75rem,env(safe-area-inset-top))]";
@@ -43,10 +50,6 @@ const TAB_SPACE = HAS_NATIVE_TAB_BAR ? "max(0px, calc(env(safe-area-inset-bottom
 const END_SLOP_PX = 24;
 // 맨 위에 닿기 전에 미리 받아서 올리는 손이 멈추지 않게 한다.
 const OLDER_AHEAD_PX = 600;
-const SHEET_MS = 280;
-// 시트를 연 채 입력칸을 눌렀는데 이만큼 기다려도 키보드가 오지 않으면 하드웨어 키보드로 보고 시트를 내린다.
-const KEYBOARD_WAIT_MS = 700;
-
 const messageElementId = (id: string) => `chat-${id}`;
 
 const subscribeVisibility = (listener: () => void) => {
@@ -55,57 +58,8 @@ const subscribeVisibility = (listener: () => void) => {
 };
 const usePageVisible = () => useSyncExternalStore(subscribeVisibility, () => document.visibilityState === "visible");
 
-/** opening과 closing은 시트가 움직이는 동안이다. closing에도 내용을 그려 둬야 내려가는 모습이 보인다 */
-type TSheetPhase = "closed" | "opening" | "open" | "closing";
-
-const useSheet = () => {
-  const [phase, setPhase] = useState<TSheetPhase>("closed");
-  const [height, setHeight] = useState(0);
-  const isActive = useIsScreenActive();
-  const isKeyboardOpen = useKeyboardOpen();
-  const isOpen = phase === "opening" || phase === "open";
-
-  const waitRef = useRef<ReturnType<typeof setTimeout>>(undefined);
-
-  const open = () => {
-    clearTimeout(waitRef.current);
-    setHeight(sheetHeight());
-    // 키보드가 떠 있으면 시트는 이미 그 뒤에 있는 셈이라, 움직이지 않고 키보드가 내려가며 드러나게 한다.
-    setPhase(isKeyboardOpen ? "open" : "opening");
-    const active = document.activeElement;
-    if (isTextField(active)) active.blur();
-  };
-  const close = useCallback(() => setPhase(current => (current === "closed" ? current : "closing")), []);
-
-  const yieldToKeyboard = () => {
-    if (!isOpen) return;
-    clearTimeout(waitRef.current);
-    waitRef.current = setTimeout(close, IS_FINE_POINTER ? 0 : KEYBOARD_WAIT_MS);
-  };
-  useEffect(() => () => clearTimeout(waitRef.current), []);
-
-  useEffect(() => {
-    if (phase !== "opening" && phase !== "closing") return;
-    const timer = setTimeout(() => setPhase(phase === "opening" ? "open" : "closed"), SHEET_MS);
-    return () => clearTimeout(timer);
-  }, [phase]);
-  const wasKeyboardOpenRef = useRef(isKeyboardOpen);
-  // 입력칸을 눌러 키보드가 다 올라오면 그 뒤에 남은 시트를 치운다.
-  useEffect(() => {
-    if (isKeyboardOpen && !wasKeyboardOpenRef.current) setPhase("closed");
-    wasKeyboardOpenRef.current = isKeyboardOpen;
-  }, [isKeyboardOpen]);
-  useEffect(() => {
-    if (!isActive) setPhase("closed");
-  }, [isActive]);
-  useLayoutEffect(() => {
-    setChatSheetOpen(isOpen && isActive);
-    return () => setChatSheetOpen(false);
-  }, [isOpen, isActive]);
-  useEscapeKey(close, isOpen && isActive);
-
-  return { phase, height, isOpen, open, close, yieldToKeyboard };
-};
+/** 채팅 위에 열려 있는 것. 한 번에 하나만 연다 */
+type TOpened = { name: "sheet" } | { name: "notice" } | { name: "search" } | { name: "photo"; photoId: string } | { name: "menu" | "edit" | "delete"; id: string };
 
 interface IPlaying {
   effect: TChatEffect;
@@ -119,7 +73,12 @@ export const ChatPage = ({ me, partner, colors, focusMessageId }: { me: IMe; par
   const { user } = me;
   const isActive = useIsScreenActive();
   const isPageVisible = usePageVisible();
-  const isCovered = useIsOverlayOpen();
+  const [opened, setOpened] = useState<TOpened>();
+  const close = () => setOpened(undefined);
+  // 시트에서 고른 것이 다른 창을 열었으면, 시트가 다 내려갔다는 알림이 그 창을 닫지 않게 한다.
+  const closeOf = (name: TOpened["name"]) => () => setOpened(current => (current?.name === name ? undefined : current));
+  // + 시트와 메시지 메뉴 뒤로는 채팅이 그대로 보여서 가린 것으로 치지 않는다.
+  const isCovered = useIsOverlayOpen() && opened?.name !== "sheet" && opened?.name !== "menu";
   // 선물 팝업 같은 것이 덮고 있으면 닫을 때까지 읽지 않은 것으로 두고 효과도 기다린다.
   const isVisible = isPageVisible && isActive && !isCovered;
   const chatQuery = useChat();
@@ -130,12 +89,15 @@ export const ChatPage = ({ me, partner, colors, focusMessageId }: { me: IMe; par
   const olderMutation = useLoadOlderMutation();
   const { mutate: markRead } = useReadChatMutation();
   const games = useBalanceGames().data ?? [];
-  const sheet = useSheet();
+  const { sendPhotos, isPreparing } = useSendPhotos();
+  const photoInputRef = useRef<HTMLInputElement>(null);
+  const [isRecording, setIsRecording] = useState(false);
+  const voiceKey = unsentVoiceKey(user.id, "chat");
+  const showsRecorder = useUnsentVoice(voiceKey) !== undefined || isRecording;
   const [text, setText] = useDraft("chat");
   const [picked, setPicked] = useState<TChatEffect>();
   const [isAutoOff, setIsAutoOff] = useState(false);
   const [playing, setPlaying] = useState<IPlaying>();
-  const [editingId, setEditingId] = useState<string>();
   const [hasNewBelow, setHasNewBelow] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
@@ -158,8 +120,8 @@ export const ChatPage = ({ me, partner, colors, focusMessageId }: { me: IMe; par
   const outbox = (outgoing ?? []).filter(({ id }) => !messages.some(message => message.id === id));
   const hasOlder = chat?.hasOlder ?? false;
   const firstSeq = messages[0]?.seq;
-  const loadOlder = () => {
-    if (hasOlder && firstSeq !== undefined && !olderMutation.isPending) olderMutation.mutate(firstSeq);
+  const loadOlder = (throughId?: string) => {
+    if (hasOlder && firstSeq !== undefined && !olderMutation.isPending) olderMutation.mutate({ seq: firstSeq, throughId });
   };
 
   // 지난 대화를 위에 붙이면 보던 말이 아래로 밀려난다. 늘어난 만큼 내려서 그 자리에 둔다.
@@ -219,7 +181,7 @@ export const ChatPage = ({ me, partner, colors, focusMessageId }: { me: IMe; par
   }, [focusMessageId]);
   const isWantedMissing = Boolean(wantedId && chat && !messages.some(message => message.id === wantedId));
   useEffect(() => {
-    if (isWantedMissing && !chatQuery.isFetching && !olderMutation.isError) loadOlder();
+    if (isWantedMissing && !chatQuery.isFetching && !olderMutation.isError) loadOlder(wantedId);
   }, [isWantedMissing, chatQuery.isFetching, firstSeq, olderMutation.isPending, olderMutation.isError]);
   // 먼저 그 자리로 바로 옮겨 둔다. 부드럽게 올라가는 동안 지난 대화가 더 붙거나 카드가 채워지면 스크롤이 도중에 끊긴다.
   const isWantedShown = Boolean(wantedId && isActive && messages.some(message => message.id === wantedId));
@@ -229,7 +191,7 @@ export const ChatPage = ({ me, partner, colors, focusMessageId }: { me: IMe; par
     document.getElementById(messageElementId(wantedId))?.scrollIntoView({ block: "center" });
     setWantedId(undefined);
   }, [isWantedShown, wantedId]);
-  useFocusItem({
+  const focusMessage = useFocusItem({
     id: focusMessageId,
     param: "message",
     query: chatQuery,
@@ -274,11 +236,11 @@ export const ChatPage = ({ me, partner, colors, focusMessageId }: { me: IMe; par
     setIsAutoOff(false);
     setText("");
   };
+  const resend = ({ createdAt: _createdAt, status: _status, ...input }: IOutgoing) => sendMutation.mutate(input);
   const pickEffect = (next: TChatEffect) => {
     haptic("selection");
     setPicked(next);
     if (!text.trim()) setText(chatEffectOf(next).phrase);
-    sheet.close();
   };
   const dropEffect = () => {
     setPicked(undefined);
@@ -291,21 +253,63 @@ export const ChatPage = ({ me, partner, colors, focusMessageId }: { me: IMe; par
     ...outbox.map(outgoing => ({ message: undefined, outgoing, id: outgoing.id, authorId: user.id, createdAt: outgoing.createdAt })),
   ];
   const layout = chatLayoutOf(entries);
-  const editing = messages.find(message => message.id === editingId);
-  const isMoving = sheet.phase === "opening" || sheet.phase === "closing";
+  const targetId = opened && "id" in opened ? opened.id : undefined;
+  const target = messages.find(message => message.id === targetId && !message.deletedAt);
+  const photos = messages.flatMap(({ photo }) => photo ?? []);
+  const notice = chat?.notice ?? null;
+  const personOf = (authorId: string) => (authorId === user.id ? people.mine : people.partner);
+  const goToMessage = (id: string) => {
+    olderMutation.reset();
+    setWantedId(id);
+    focusMessage(id);
+  };
 
   const contentOf = (message: IChatMessage) => {
     if (message.kind === "question") return message.questionId && !message.deletedAt ? <QuestionCard id={message.questionId} partnerName={partner.nickname} /> : <GoneCard text="지운 질문이에요" />;
-    if (message.deletedAt) return <GoneCard text="지운 메시지예요" />;
+    if (message.deletedAt) return <GoneCard text="삭제된 메시지입니다" />;
     if (message.kind === "game") return message.gameId && <GameCard id={message.gameId} me={people.mine} partner={people.partner} />;
-    return <Bubble body={message.body} color={message.authorId === user.id ? colors.mine : colors.partner} />;
+    if (message.kind === "gift") {
+      const isMine = message.authorId === user.id;
+      const [from, to] = isMine ? [people.mine, people.partner] : [people.partner, people.mine];
+      return <GiftCard items={message.giftItems ?? []} note={message.body} from={from.name} to={to.name} isMine={isMine} />;
+    }
+    if (message.kind === "notice") return <NoticeCard body={message.body} onOpen={() => setOpened({ name: "notice" })} />;
+    const { photo, voice } = message;
+    if (photo) return <PhotoBubble photo={photo} onOpen={() => setOpened({ name: "photo", photoId: photo.id })} />;
+    if (voice) return <VoiceBubble {...voice} color={personOf(message.authorId).color} />;
+    return <Bubble body={message.body} color={personOf(message.authorId).color} />;
+  };
+  const outgoingContentOf = ({ gameId, questionId, photo, voice, body, status }: IOutgoing) => {
+    const isDim = status === "sending";
+    if (gameId) return <GameCard id={gameId} me={people.mine} partner={people.partner} />;
+    if (questionId) return <QuestionCard id={questionId} partnerName={partner.nickname} />;
+    if (photo) return <OutgoingPhoto file={photo} isDim={isDim} />;
+    if (voice) return <OutgoingVoice recording={voice} color={colors.mine} isDim={isDim} />;
+    return <Bubble body={body ?? ""} color={colors.mine} isDim={isDim} />;
   };
 
   return (
     <main className={PINNED_MAIN}>
-      <PageHeader hasActions>
+      <PageHeader
+        hasActions
+        end={
+          <button
+            type="button"
+            aria-label="채팅 검색"
+            onClick={() => setOpened({ name: "search" })}
+            className={cx("rounded-full p-2 text-muted hover:bg-card hover:text-ink active:opacity-60", TAP_AREA_Y)}
+          >
+            <SearchIcon />
+          </button>
+        }
+      >
         <h1 className="text-[1.3rem] font-bold whitespace-nowrap">소곤소곤</h1>
       </PageHeader>
+      {notice?.body && (
+        <div className="mx-auto w-full max-w-3xl shrink-0 px-3 pb-2 sm:px-6">
+          <NoticeBar notice={notice} onOpen={() => setOpened({ name: "notice" })} />
+        </div>
+      )}
       {me.waitingQuestions > 0 && (
         <div className="mx-auto w-full max-w-3xl shrink-0 px-3 pb-2 sm:px-6">
           <button
@@ -322,14 +326,13 @@ export const ChatPage = ({ me, partner, colors, focusMessageId }: { me: IMe; par
         <div
           ref={listRef}
           onScroll={({ currentTarget }) => handleScroll(currentTarget)}
-          onClick={sheet.isOpen ? sheet.close : undefined}
           className="h-full overflow-y-auto overscroll-contain [overflow-anchor:none]"
         >
           <div ref={contentRef} className="mx-auto w-full max-w-3xl px-3 pb-3 sm:px-6">
             {!chat && <LoadState query={chatQuery} />}
             {olderMutation.isError && (
               <div className="flex justify-center py-3">
-                <Button size="sm" onClick={() => firstSeq !== undefined && olderMutation.mutate(firstSeq)}>
+                <Button size="sm" onClick={() => loadOlder(wantedId)}>
                   지난 대화 다시 받기
                 </Button>
               </div>
@@ -342,6 +345,18 @@ export const ChatPage = ({ me, partner, colors, focusMessageId }: { me: IMe; par
                 const meta = message && messageMetaOf(message, showTime);
                 const isUnread = isMine && message && !message.deletedAt && message.seq > (chat?.partnerReadSeq ?? 0);
                 const shownEffect = message && !message.deletedAt ? message.effect : undefined;
+                const hasMenu = message && hasMessageMenu(message, user.id);
+                const openMenu = () => setOpened({ name: "menu", id });
+                const menuButton = hasMenu && (
+                  <button
+                    type="button"
+                    aria-label="메시지 메뉴"
+                    onClick={openMenu}
+                    className={cx("flex size-7 shrink-0 items-center justify-center rounded-full text-muted hover:bg-ink/5 hover:text-ink active:opacity-60", TAP_AREA)}
+                  >
+                    <MoreIcon />
+                  </button>
+                );
                 return (
                   <Fragment key={id}>
                     {day && (
@@ -353,29 +368,15 @@ export const ChatPage = ({ me, partner, colors, focusMessageId }: { me: IMe; par
                     )}
                     <li id={messageElementId(id)} className={cx("flex flex-col", isMine ? "items-end" : "items-start")}>
                       <div className={cx("flex w-full items-end gap-1", isMine && "justify-end")}>
-                        {isMine && message && !message.deletedAt && message.kind !== "question" && (
-                          <button
-                            type="button"
-                            aria-label={message.kind === "game" ? "밸런스게임 카드 지우기" : "메시지 수정하거나 지우기"}
-                            onClick={() => setEditingId(id)}
-                            className={cx("flex size-7 shrink-0 items-center justify-center rounded-full text-muted/70 hover:bg-ink/5 hover:text-ink active:opacity-60", TAP_AREA)}
-                          >
-                            <PencilIcon className="size-3.5" />
-                          </button>
-                        )}
+                        {isMine && menuButton}
                         {isUnread && (
                           <span className="shrink-0 px-0.5 font-sans text-[0.75rem] font-bold text-thread">
                             <span aria-hidden>1</span>
                             <span className="sr-only">아직 읽지 않았어요</span>
                           </span>
                         )}
-                        {message ? (
-                          contentOf(message)
-                        ) : outgoing.gameId ? (
-                          <GameCard id={outgoing.gameId} me={people.mine} partner={people.partner} />
-                        ) : (
-                          <Bubble body={outgoing.body ?? ""} color={colors.mine} isDim={outgoing.status === "sending"} />
-                        )}
+                        {message ? hasMenu ? <HoldArea onHold={openMenu}>{contentOf(message)}</HoldArea> : contentOf(message) : outgoingContentOf(outgoing)}
+                        {!isMine && menuButton}
                       </div>
                       {shownEffect && (
                         <button
@@ -391,7 +392,7 @@ export const ChatPage = ({ me, partner, colors, focusMessageId }: { me: IMe; par
                       {outgoing?.status === "failed" && (
                         <span role="alert" className="mt-1 flex items-center gap-1 text-[0.8rem] text-thread">
                           보내지 못했어요
-                          <Button size="sm" onClick={() => sendMutation.mutate({ id, body: outgoing.body, gameId: outgoing.gameId, effect: outgoing.effect })}>
+                          <Button size="sm" onClick={() => resend(outgoing)}>
                             다시 보내기
                           </Button>
                           <Button size="sm" variant="ghost" onClick={() => dropOutgoing(id)}>
@@ -439,19 +440,37 @@ export const ChatPage = ({ me, partner, colors, focusMessageId }: { me: IMe; par
             </span>
           </div>
         )}
-        <div className="mx-auto flex max-w-3xl items-end gap-1.5 sm:px-6">
+        {isPreparing && (
+          <p role="status" className="mx-auto max-w-3xl px-2 pb-1.5 text-[0.85rem] text-muted sm:px-6">
+            사진을 준비하는 중이에요
+          </p>
+        )}
+        {showsRecorder && (
+          <div className="mx-auto max-w-3xl sm:px-6">
+            <VoiceComposer
+              draftKey={voiceKey}
+              label="음성 메시지"
+              onCancel={() => setIsRecording(false)}
+              // 보내는 중과 실패는 다른 메시지처럼 대화 끝에 보여서, 녹음 줄은 바로 닫는다.
+              onSend={async voice => {
+                sendMutation.mutate({ id: newMessageId(), voice });
+                setIsRecording(false);
+              }}
+            />
+          </div>
+        )}
+        <div className={cx("mx-auto flex max-w-3xl items-end gap-1.5 sm:px-6", showsRecorder && "hidden")}>
           <button
             type="button"
-            aria-label={sheet.isOpen ? "닫기" : "정하자, 밸런스게임, 효과 꺼내기"}
-            aria-expanded={sheet.isOpen}
+            aria-label="사진, 음성 메시지, 선물, 공지사항, 정하자, 밸런스게임, 효과 꺼내기"
+            aria-haspopup="dialog"
             onClick={() => {
               haptic("light");
-              if (sheet.isOpen) sheet.close();
-              else sheet.open();
+              setOpened({ name: "sheet" });
             }}
             className="flex size-11 shrink-0 items-center justify-center rounded-full text-muted hover:bg-card hover:text-ink active:opacity-60"
           >
-            <PlusIcon className={cx("size-6 transition-transform duration-200", sheet.isOpen && "rotate-45")} />
+            <PlusIcon />
           </button>
           <AutoGrowTextarea
             value={text}
@@ -461,7 +480,6 @@ export const ChatPage = ({ me, partner, colors, focusMessageId }: { me: IMe; par
             placeholder="메시지 보내기"
             aria-label="메시지"
             onChange={event => writeText(event.target.value)}
-            onFocus={sheet.yieldToKeyboard}
             onKeyDown={event => {
               if (!isSubmitEnter(event)) return;
               event.preventDefault();
@@ -482,26 +500,64 @@ export const ChatPage = ({ me, partner, colors, focusMessageId }: { me: IMe; par
         </div>
       </form>
 
-      {/* 시트는 이 칸보다 길게 넘쳐서, 칸이 늘어나는 동안 아래에서 밀려 올라오고 키보드가 덮고 있으면 그 뒤에 숨는다. */}
-      <div
-        className={cx("shrink-0", isMoving && "transition-[height] ease-[cubic-bezier(0.32,0.72,0,1)]")}
-        style={{ height: sheet.isOpen ? `max(0px, calc(${sheet.height}px - var(--kb, 0px)))` : TAB_SPACE, transitionDuration: isMoving ? `${SHEET_MS}ms` : undefined }}
-      >
-        {sheet.phase !== "closed" && (
-          <div style={{ height: sheet.height }} inert={!sheet.isOpen}>
-            <ChatSheet
-              waiting={me.waitingQuestions}
-              hasBalanceNews={hasBalanceNews(games, readBalanceSeen())}
-              effect={effect}
-              onOpen={navigate}
-              onPickEffect={pickEffect}
-            />
-          </div>
-        )}
-      </div>
+      <div className="shrink-0" style={{ height: TAB_SPACE }} />
+      <input
+        ref={photoInputRef}
+        type="file"
+        accept={PHOTO_ACCEPT}
+        multiple
+        hidden
+        onChange={({ currentTarget }) => {
+          const files = [...(currentTarget.files ?? [])];
+          currentTarget.value = "";
+          if (files.length > 0) void sendPhotos(files);
+        }}
+      />
 
       {playing && isActive && <EffectStage key={playing.key} effect={playing.effect} onDone={stopPlaying} />}
-      {editing && !editing.deletedAt && <EditMessage message={editing} partnerName={partner.nickname} onClose={() => setEditingId(undefined)} />}
+      {opened?.name === "sheet" && (
+        <ChatSheet
+          waiting={me.waitingQuestions}
+          hasBalanceNews={hasBalanceNews(games, readBalanceSeen())}
+          effect={effect}
+          onPickPhotos={() => photoInputRef.current?.click()}
+          onRecord={() => setIsRecording(true)}
+          onNotice={() => setOpened({ name: "notice" })}
+          onPickEffect={pickEffect}
+          onClose={closeOf("sheet")}
+        />
+      )}
+      {opened?.name === "menu" && target && (
+        <MessageMenu
+          message={target}
+          myId={user.id}
+          onEdit={() => setOpened({ name: "edit", id: target.id })}
+          onDelete={() => setOpened({ name: "delete", id: target.id })}
+          onShare={() => sendMutation.mutate({ id: newMessageId(), ...(target.questionId ? { questionId: target.questionId } : { gameId: target.gameId ?? undefined }) })}
+          onClose={closeOf("menu")}
+        />
+      )}
+      {opened?.name === "edit" && target && <EditMessage message={target} partnerName={partner.nickname} onClose={close} />}
+      {opened?.name === "delete" && target && <DeleteMessage message={target} partnerName={partner.nickname} onClose={close} />}
+      {opened?.name === "notice" && <NoticeDialog notice={notice} personOf={personOf} onClose={close} />}
+      {opened?.name === "search" && (
+        <ChatSearch
+          personOf={personOf}
+          onPick={id => {
+            close();
+            goToMessage(id);
+          }}
+          onClose={close}
+        />
+      )}
+      {opened?.name === "photo" && photos.some(({ id }) => id === opened.photoId) && (
+        <ImageViewer
+          images={photos.map(({ id, url }) => ({ id, url, fileName: "운명의실-채팅.jpg" }))}
+          index={photos.findIndex(({ id }) => id === opened.photoId)}
+          onIndexChange={index => setOpened({ name: "photo", photoId: photos[index]!.id })}
+          onClose={close}
+        />
+      )}
     </main>
   );
 };
@@ -517,26 +573,26 @@ const Bubble = ({ body, color, isDim = false }: { body: string; color: string; i
 
 const EditMessage = ({ message, partnerName, onClose }: { message: IChatMessage; partnerName: string; onClose: () => void }) => {
   const update = useUpdateChatMutation();
-  const remove = useDeleteChatMutation();
-  if (message.kind === "game") {
-    return (
-      <ConfirmDialog
-        title="카드를 지울까요?"
-        description={`되돌릴 수 없고, ${partnerName}에게는 지운 메시지라고 보여요.`}
-        confirmLabel="지우기"
-        workingLabel="지우는 중"
-        onConfirm={async () => void (await remove.mutateAsync(message.id))}
-        onClose={onClose}
-      />
-    );
-  }
   return (
     <MessageEditDialog
       body={message.body}
       maxLength={CHAT_MAX_LENGTH}
       partnerName={partnerName}
       updateMutation={{ ...update, mutate: (body, options) => update.mutate({ id: message.id, body }, options) }}
-      deleteMutation={{ ...remove, mutate: (_, options) => remove.mutate(message.id, options) }}
+      onClose={onClose}
+    />
+  );
+};
+
+const DeleteMessage = ({ message, partnerName, onClose }: { message: IChatMessage; partnerName: string; onClose: () => void }) => {
+  const remove = useDeleteChatMutation();
+  return (
+    <ConfirmDialog
+      title="이 메시지를 지울까요?"
+      description={`되돌릴 수 없고, ${partnerName}에게는 삭제된 메시지라고 보여요.`}
+      confirmLabel="지우기"
+      workingLabel="지우는 중"
+      onConfirm={async () => void (await remove.mutateAsync(message.id))}
       onClose={onClose}
     />
   );

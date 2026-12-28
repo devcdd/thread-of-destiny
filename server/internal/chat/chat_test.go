@@ -6,15 +6,25 @@ import (
 	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"os"
 	"strings"
 	"testing"
 
 	"thread-of-destiny/server/internal/core"
 	"thread-of-destiny/server/internal/httpx"
+	"thread-of-destiny/server/internal/media"
 	"thread-of-destiny/server/internal/testutil"
 )
 
-func newDBApp(t *testing.T) *Service { return &Service{App: testutil.NewDBApp(t)} }
+func newDBApp(t *testing.T) *Service {
+	c := testutil.NewDBApp(t)
+	c.Cfg.PhotoDir = t.TempDir()
+	m := &media.Service{App: c}
+	if err := os.MkdirAll(m.VoiceDir(), 0o755); err != nil {
+		t.Fatal(err)
+	}
+	return &Service{App: c, Media: m}
+}
 
 func idOf(n int) string { return fmt.Sprintf("00000000-0000-4000-8000-%012d", n) }
 

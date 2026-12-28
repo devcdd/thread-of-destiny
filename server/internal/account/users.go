@@ -315,7 +315,7 @@ type coupleFiles struct {
 	voices   []media.VoiceFile
 }
 
-// DeleteCoupleRecords는 owners가 쓴 글과 거기 달린 사진, 댓글, 오늘의 질문 답을 지우고 커플을 지운다(질문과 일정, 버킷리스트, 먹도감, 네컷 보관함은 커플과 함께 지워진다).
+// DeleteCoupleRecords는 owners가 쓴 글과 거기 달린 사진, 댓글, 오늘의 질문 답을 지우고 커플을 지운다(질문과 일정, 버킷리스트, 먹도감, 네컷 보관함, 채팅은 커플과 함께 지워진다).
 // 상대가 탈퇴했든 둘이 연결을 끊었든 운영자가 끊었든 owners의 연인 키우기도 처음 상태로 되돌린다.
 // left는 계정이 남는 사람으로, 화면이 연결이 끊긴 것을 안내하게 partner_left_on을 적는다.
 func (a *Service) DeleteCoupleRecords(ctx context.Context, tx pgx.Tx, coupleID *string, owners, left []string) (coupleFiles, error) {
@@ -331,12 +331,13 @@ func (a *Service) DeleteCoupleRecords(ctx context.Context, tx pgx.Tx, coupleID *
 	if files.photoIDs, err = pgx.CollectRows(rows, pgx.RowTo[string]); err != nil {
 		return files, err
 	}
-	// 먹도감과 놀도감, 버킷리스트, 네컷 보관함은 커플과 함께 지워져서 사진 파일 이름만 먼저 챙긴다.
+	// 먹도감과 놀도감, 버킷리스트, 네컷 보관함, 채팅은 커플과 함께 지워져서 사진 파일 이름만 먼저 챙긴다.
 	foodRows, err := tx.Query(ctx, `select photo_id::text from food_items where couple_id = $1 and photo_id is not null
 		union all select photo_id::text from play_items where couple_id = $1 and photo_id is not null
 		union all select photo_id::text from bucket_items where couple_id = $1 and photo_id is not null
 		union all select id::text from booth_sheets where couple_id = $1
-		union all select id::text from booth_photos where couple_id = $1`, coupleID)
+		union all select id::text from booth_photos where couple_id = $1
+		union all select photo_id::text from chat_messages where couple_id = $1 and photo_id is not null`, coupleID)
 	if err != nil {
 		return files, err
 	}
@@ -346,7 +347,8 @@ func (a *Service) DeleteCoupleRecords(ctx context.Context, tx pgx.Tx, coupleID *
 	}
 	files.photoIDs = append(files.photoIDs, foodPhotoIDs...)
 	files.voices, err = media.CollectVoiceFiles(tx.Query(ctx, `select c.voice_id::text, c.voice_ext from comments c join entries e on e.id = c.entry_id
-		where e.user_id::text = any($1) and c.voice_id is not null`, owners))
+		where e.user_id::text = any($1) and c.voice_id is not null
+		union all select voice_id::text, voice_ext from chat_messages where couple_id = $2 and voice_id is not null`, owners, coupleID))
 	if err != nil {
 		return files, err
 	}

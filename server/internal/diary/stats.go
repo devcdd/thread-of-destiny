@@ -188,10 +188,10 @@ type galleryVoice struct {
 	// 녹음한 사람
 	AuthorID string `json:"authorId"`
 	// 댓글이 달린 끄적끄적의 주인과 날짜. 화면이 그 글로 데려갈 때 쓴다.
-	EntryAuthorID string    `json:"entryAuthorId"`
-	Day           string    `json:"day"`
-	CreatedAt     time.Time `json:"createdAt"`
-	Voice         voice     `json:"voice"`
+	EntryAuthorID string      `json:"entryAuthorId"`
+	Day           string      `json:"day"`
+	CreatedAt     time.Time   `json:"createdAt"`
+	Voice         media.Voice `json:"voice"`
 }
 
 // GET /api/stats/voices?offset=N&who=mine|partner — 누가 녹음했는지로 거른다. 두 사람의 끄적끄적에 남긴 음성 댓글을 끄적끄적 날짜가 최근인 것부터 statsVoicesPage개씩 돌려준다.
@@ -226,7 +226,7 @@ func (a *Service) HandleStatsVoices(w http.ResponseWriter, r *http.Request) erro
 		)
 		err := row.Scan(&v.ID, &v.AuthorID, &v.EntryAuthorID, &d, &v.CreatedAt, &voiceID, &v.Voice.DurationMs, &voiceExt, &v.Voice.Wave)
 		v.Day = core.FormatDay(d)
-		v.Voice.URL = voiceURL(voiceID, voiceExt)
+		v.Voice.URL = media.VoiceURL(voiceID, voiceExt)
 		return v, err
 	})
 	if err != nil {

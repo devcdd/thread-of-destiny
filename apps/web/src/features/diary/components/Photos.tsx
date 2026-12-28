@@ -22,7 +22,7 @@ export const PHOTO_ACCEPT = "image/jpeg,image/png,image/webp" + HEIC_ACCEPT;
 const THUMB_SIDE = 480;
 
 /** 폭을 꽉 채우면 썸네일이 흐린 화면이 있어서, 화면 밀도에 맞춰 브라우저가 큰 사진을 고를 수 있게 한다 */
-const srcSetOf = ({ url, thumbUrl, width, height }: IPhoto) => {
+export const srcSetOf = ({ url, thumbUrl, width, height }: IPhoto) => {
   const thumbWidth = Math.round((width * Math.min(THUMB_SIDE, Math.max(width, height))) / Math.max(width, height));
   return `${thumbUrl} ${thumbWidth}w, ${url} ${width}w`;
 };

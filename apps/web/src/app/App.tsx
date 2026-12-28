@@ -16,7 +16,6 @@ import { CalendarPage } from "@/features/calendar/components/CalendarPage";
 import { EditSchedulePage, NewSchedulePage } from "@/features/calendar/components/SchedulePage";
 import { BalancePage } from "@/features/balance/components/BalancePage";
 import { ChatPage } from "@/features/chat/components/ChatPage";
-import { useIsChatSheetOpen } from "@/features/chat/chatSheet";
 import { chatQuery } from "@/features/chat/queries";
 import { BucketList } from "@/features/bucket/components/BucketList";
 import { DecideList } from "@/features/decide/components/DecideList";
@@ -302,13 +301,12 @@ const AppBody = () => {
 
   // 연인 키우기와 지도 화면은 화면 전체를 쓰려고 하단 탭을 숨긴다.
   const isFullScreen = isFullScreenRoute(route);
-  // 네컷 만들기의 조작판과 채팅의 + 시트는 탭 자리까지 써서 탭만 숨긴다. 뒤로 밀기와 상태 표시줄 덮개는 다른 화면처럼 둔다.
-  const isChatSheetOpen = useIsChatSheetOpen();
-  const hidesTabBar = isOnboarding || isFullScreen || route.name === "booth-new" || isChatSheetOpen;
+  const topOverlay = useTopOverlay();
+  // 네컷 만들기의 조작판과 아래에서 올라오는 시트는 탭 자리까지 써서 탭만 숨긴다. 뒤로 밀기와 상태 표시줄 덮개는 다른 화면처럼 둔다.
+  const hidesTabBar = isOnboarding || isFullScreen || route.name === "booth-new" || topOverlay === "sheet";
 
   const isOverlayOpen = useIsOverlayOpen();
   const hasLeaveGuard = useHasLeaveGuard();
-  const topOverlay = useTopOverlay();
   // 연결까지 마친 사람의 화면만 쌓는다. 온보딩 화면은 주소와 상관없이 정해져서 쌓을 것이 없다.
   const isStacked = Boolean(me?.partner && me.couple && !me.user.leavingOn && me.user.nickname.trim()) && route.name !== "invite" && !isLinkedScreen;
   // 앱에서는 앞 화면을 쌓아 뒀으면 WKWebView의 스와이프 대신 그 화면을 밑에 깔고 밀어서 뒤로 간다. 지도와 연인 키우기는 아래 canSwipeBack과 함께 밀어서 뒤로 가기를 아예 끈다.

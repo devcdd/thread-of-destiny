@@ -1,6 +1,6 @@
-import { queryOptions, useQuery } from "@tanstack/react-query";
+import { infiniteQueryOptions, keepPreviousData, queryOptions, useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { queryKeys } from "@/shared/api/queryClient";
-import { getChatChanges, getLatestChat } from "./api";
+import { getChatChanges, getLatestChat, getNotices, searchChat } from "./api";
 import { applyChanges, stateOfPage, type IChatState, type IOutgoing } from "./chatState";
 
 /** 처음에는 최근 대화를, 그 뒤에는 마지막으로 받은 번호 뒤에 바뀐 것만 받아서 합친다 */
@@ -30,3 +30,20 @@ export const useChat = () => useQuery(chatQuery);
 
 /** 보내는 중이거나 보내지 못한 메시지. 서버에서 받지 않고 mutations.ts가 넣고 뺀다 */
 export const useOutbox = () => useQuery<IOutgoing[]>({ queryKey: queryKeys.chatOutbox, queryFn: () => [], enabled: false, gcTime: Infinity }).data;
+
+/** 공지사항 기록. latestId는 지금 공지의 id라서 공지가 바뀌면 다시 받는다 */
+export const useNotices = (latestId: string | undefined) =>
+  useQuery({ queryKey: queryKeys.chatNotices(latestId), queryFn: getNotices, enabled: latestId !== undefined, placeholderData: keepPreviousData });
+
+/** q가 비어 있으면 찾지 않는다 */
+export const useChatSearch = (q: string) =>
+  useInfiniteQuery(
+    infiniteQueryOptions({
+      queryKey: queryKeys.chatSearch(q),
+      queryFn: ({ pageParam }) => searchChat(q, pageParam),
+      initialPageParam: undefined as number | undefined,
+      getNextPageParam: page => (page.hasMore ? page.hits.at(-1)?.seq : undefined),
+      enabled: q !== "",
+      staleTime: 0,
+    }),
+  );

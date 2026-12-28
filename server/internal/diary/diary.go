@@ -23,7 +23,7 @@ type comment struct {
 	// 고친 적이 없으면 null이다.
 	EditedAt *time.Time `json:"editedAt"`
 	// 음성 댓글이면 있고 body는 비어 있다.
-	Voice *voice `json:"voice"`
+	Voice *media.Voice `json:"voice"`
 	// 댓글 쓴 사람의 상대가 하트를 눌렀으면 true다. 내 댓글에는 누를 수 없어서 누른 사람은 언제나 상대다.
 	Liked   bool `json:"liked"`
 	voiceID string
@@ -48,7 +48,7 @@ func scanCommentWith(row pgx.Row, extra ...any) (comment, error) {
 	}
 	if voiceID != nil && voiceMs != nil && voiceExt != nil {
 		c.voiceID = *voiceID
-		c.Voice = &voice{URL: voiceURL(*voiceID, *voiceExt), DurationMs: *voiceMs, Wave: voiceWave}
+		c.Voice = &media.Voice{URL: media.VoiceURL(*voiceID, *voiceExt), DurationMs: *voiceMs, Wave: voiceWave}
 	}
 	return c, nil
 }

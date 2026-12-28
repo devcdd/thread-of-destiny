@@ -1112,8 +1112,7 @@ create table if not exists chat_messages (
     seq bigint not null,
     -- 마지막으로 보내거나 수정하거나 지운 때의 chat_rev. 화면은 마지막으로 받은 번호보다 큰 것만 받는다.
     rev bigint not null,
-    -- text는 글, question은 정하자 질문 카드, game은 밸런스게임 카드다.
-    kind text not null check (kind in ('text', 'question', 'game')),
+    kind text not null,
     body text not null default '',
     question_id uuid references questions(id) on delete set null,
     game_id text,
@@ -1125,6 +1124,23 @@ create table if not exists chat_messages (
     deleted_at timestamptz,
     unique (couple_id, seq)
 );
+-- text는 글, question은 정하자 질문 카드, game은 밸런스게임 카드, gift는 선물했다는 카드다. gift의 body는 선물에 붙인 한마디다.
+-- notice는 공지사항이다. 수정할 때마다 한 줄씩 쌓이고 마지막 것이 지금 공지다. 공지를 내리면 body가 빈 줄을 남긴다.
+alter table chat_messages drop constraint if exists chat_messages_kind_check;
+alter table chat_messages add constraint chat_messages_kind_check check (kind in ('text', 'question', 'game', 'gift', 'notice', 'photo', 'voice'));
+-- 이미 있는 질문을 다시 공유한 카드. 질문을 만들 때 저절로 올라온 카드와 달리 새 메시지로 세고 지울 수 있다.
+alter table chat_messages add column if not exists is_shared boolean not null default false;
+-- 선물 종류(gifts.kind)나 연인 키우기 상품 id(hat:catears)
+alter table chat_messages add column if not exists gift_items text[];
+-- 사진과 녹음 파일은 끄적끄적과 같은 폴더에 둔다.
+alter table chat_messages add column if not exists photo_id uuid unique;
+alter table chat_messages add column if not exists photo_width int;
+alter table chat_messages add column if not exists photo_height int;
+alter table chat_messages add column if not exists voice_id uuid unique;
+alter table chat_messages add column if not exists voice_ms int;
+alter table chat_messages add column if not exists voice_ext text check (voice_ext in ('m4a', 'webm'));
+alter table chat_messages add column if not exists voice_wave bytea check (octet_length(voice_wave) between 1 and 64);
+create index if not exists idx_chat_messages_notice on chat_messages (couple_id, seq) where kind = 'notice';
 create index if not exists idx_chat_messages_rev on chat_messages (couple_id, rev);
 create index if not exists idx_chat_messages_question on chat_messages (question_id) where question_id is not null;
 -- 어디까지 읽었는지. 커플이 바뀌면 번호를 처음부터 세어서 커플마다 둔다.

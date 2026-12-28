@@ -331,6 +331,9 @@ func (a *Service) HandleBuyCharacterItem(w http.ResponseWriter, r *http.Request)
 		if _, err := tx.Exec(ctx, `insert into pet_item_gifts (from_user_id, to_user_id, item) values ($1, $2, $3)`, u.ID, partner, item.ID); err != nil {
 			return err
 		}
+		if err := a.Chat.AddGiftCard(ctx, tx, u, []string{item.ID}, ""); err != nil {
+			return err
+		}
 	}
 	owned, err := ownedItemsOf(ctx, tx, partner)
 	if err != nil {
@@ -543,10 +546,15 @@ func (a *Service) HandlePetCheckout(w http.ResponseWriter, r *http.Request) erro
 			u.ID, partner).Scan(&notify); err != nil {
 			return err
 		}
+		ids := make([]string, 0, len(toBuy))
 		for _, item := range toBuy {
 			if _, err := tx.Exec(ctx, `insert into pet_item_gifts (from_user_id, to_user_id, item) values ($1, $2, $3)`, u.ID, partner, item.ID); err != nil {
 				return err
 			}
+			ids = append(ids, item.ID)
+		}
+		if err := a.Chat.AddGiftCard(ctx, tx, u, ids, ""); err != nil {
+			return err
 		}
 	}
 	var next decoration

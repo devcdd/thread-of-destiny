@@ -47,7 +47,7 @@ func newApp(cfg core.Config, db *pgxpool.Pool) *Service {
 // newServices는 기능마다 Service를 하나씩 만들어 서로 이어 준다.
 func newServices(c *core.App) *Service {
 	m := &media.Service{App: c}
-	ch := &chat.Service{App: c}
+	ch := &chat.Service{App: c, Media: m}
 	dec := &decide.Service{App: c, Chat: ch}
 	g := &geo.Service{
 		App:            c,
@@ -55,7 +55,7 @@ func newServices(c *core.App) *Service {
 		SearchLimiter:  ratelimit.New(30, time.Minute),
 		AskLimiter:     ratelimit.New(1, 24*time.Hour),
 	}
-	gf := &gifts.Service{App: c}
+	gf := &gifts.Service{App: c, Chat: ch}
 	sc := &schedule.Service{App: c, Gifts: gf}
 	f := &food.Service{App: c, Media: m}
 	pl := &play.Service{
@@ -77,7 +77,7 @@ func newServices(c *core.App) *Service {
 		Geo:                g,
 		Media:              m,
 	}
-	p := &pet.Service{App: c}
+	p := &pet.Service{App: c, Chat: ch}
 	return &Service{
 		App:      c,
 		Account:  acc,

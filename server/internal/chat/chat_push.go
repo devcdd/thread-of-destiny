@@ -24,8 +24,20 @@ func noteKey(u core.User) string { return "talk-" + *u.CoupleID }
 func messagePath(id string) string { return "/decide?message=" + id }
 
 func noteText(m message) string {
-	if m.Kind == "game" {
-		return "밸런스게임 이야기를 꺼냈어요"
+	switch m.Kind {
+	case "game":
+		return "밸런스게임을 공유했어요"
+	case "question":
+		return "질문을 다시 공유했어요"
+	case "photo":
+		return "사진을 보냈어요"
+	case "voice":
+		return "음성 메시지를 보냈어요"
+	case "notice":
+		if m.Body == "" {
+			return "공지사항을 내렸어요"
+		}
+		return "공지사항: " + m.Body
 	}
 	return m.Body
 }
@@ -38,7 +50,7 @@ func noteBody(text string, unread int) string {
 }
 
 // unreadBy는 $2가 보냈고 상대가 아직 읽지 않은 메시지를 고른다. 상대가 읽기 전에 보낸 말은 알림 하나로 모은다.
-const unreadBy = `couple_id = $1 and user_id = $2 and deleted_at is null and kind <> 'question'
+const unreadBy = `couple_id = $1 and user_id = $2 and deleted_at is null and (kind not in ('question', 'gift') or is_shared)
 	and seq > coalesce((select read_seq from chat_reads where couple_id = $1 and user_id <> $2), 0)`
 
 // noteFor는 방금 남긴 m을 알릴 소식을 만든다. 몇 개가 쌓였는지와 마지막 말을 보여 주고, 누르면 안 읽은 첫 말로 간다.

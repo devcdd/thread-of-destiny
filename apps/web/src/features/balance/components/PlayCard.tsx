@@ -1,8 +1,8 @@
+import { ShareButton } from "@/features/chat/components/ShareButton";
 import type { IBalanceGame, TBalanceChoice } from "@/features/balance/api";
 import { josa } from "@/shared/lib/josa";
 import { Button, cx } from "@/shared/ui/ui";
 import { ChoiceTile, type IPerson } from "./ChoiceTile";
-import { TalkButton } from "./TalkButton";
 
 const statusOf = (game: IBalanceGame, partnerName: string) => {
   if (game.mine && game.partner) return game.mine === game.partner ? "둘 다 같은 걸 골랐어요!" : "답이 갈렸어요. 왜 골랐는지 이야기해 볼까요?";
@@ -69,7 +69,7 @@ export const PlayCard = ({
         >
           {statusOf(game, partner.name)}
         </p>
-        {isSplit && <TalkButton gameId={game.id} />}
+        {isSplit && <ShareButton card={{ gameId: game.id }} />}
         {game.mine ? (
           <Button variant="primary" onClick={onNext}>
             다음

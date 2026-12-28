@@ -12,6 +12,8 @@ export const useSendGiftMutation = () => {
       client.setQueryData<IGifts>(queryKeys.gifts, previous =>
         previous ? { ...previous, points: result.points, gifts: [result.gift, ...previous.gifts] } : previous,
       );
+      // 채팅에 선물 카드가 올라간다.
+      void client.invalidateQueries({ queryKey: queryKeys.chat });
       // 캘린더 칸에도 오늘 보낸 선물 그림이 들어간다.
       void client.invalidateQueries({ queryKey: ["schedules"] });
     },

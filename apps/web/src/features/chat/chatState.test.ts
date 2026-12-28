@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { IChatMessage, IChatPage } from "./api";
-import { applyChanges, newMessageId, prependOlder, readSeqOf, stateOfPage, unseenEffectOf } from "./chatState";
+import { applyChanges, newMessageId, prependOlder, readSeqOf, stateOfPage, storeMessage, unseenEffectOf } from "./chatState";
 
 const message = (seq: number, patch: Partial<IChatMessage> = {}): IChatMessage => ({
   id: `m${seq}`,
@@ -12,6 +12,10 @@ const message = (seq: number, patch: Partial<IChatMessage> = {}): IChatMessage =
   questionId: null,
   gameId: null,
   effect: null,
+  isShared: false,
+  giftItems: null,
+  photo: null,
+  voice: null,
   createdAt: "2026-12-28T00:00:00Z",
   editedAt: null,
   deletedAt: null,
@@ -24,6 +28,7 @@ const page = (messages: IChatMessage[], patch: Partial<IChatPage> = {}): IChatPa
   hasMore: false,
   partnerReadSeq: 0,
   myReadSeq: 0,
+  notice: null,
   ...patch,
 });
 const seqs = (state: { messages: IChatMessage[] }) => state.messages.map(({ seq }) => seq);
@@ -71,4 +76,16 @@ it("아직 읽지 않은 마지막 효과 하나만 고른다", () => {
 it("메시지 id는 서버가 받는 uuid 모양이다", () => {
   expect(newMessageId()).toMatch(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
   expect(newMessageId()).not.toBe(newMessageId());
+});
+
+describe("공지사항", () => {
+  const notice = (seq: number, body: string) => message(seq, { kind: "notice", body });
+  it("늦게 온 응답이 새 공지를 옛 공지로 되돌리지 않는다", () => {
+    const state = storeMessage(stateOfPage(page([message(1)])), notice(3, "새 공지"));
+    expect(state.notice?.body).toBe("새 공지");
+    expect(applyChanges(state, page([], { notice: notice(2, "옛 공지") })).notice?.body).toBe("새 공지");
+  });
+  it("보낸 답으로 rev를 올리지 않는다", () => {
+    expect(storeMessage(stateOfPage(page([message(1)])), notice(3, "새 공지")).rev).toBe(1);
+  });
 });

@@ -59,6 +59,8 @@ export const queryKeys = {
   chat: ["chat"] as const,
   /** 다시 받을 것이 아니라서 chat이 바뀔 때 같이 걸리지 않게 나눠 둔다 */
   chatOutbox: ["chat-outbox"] as const,
+  chatNotices: (latestId: string | undefined) => ["chat-notices", latestId] as const,
+  chatSearch: (q: string) => ["chat-search", q] as const,
   boothSheets: ["booth-sheets"] as const,
   boothJams: ["booth-jams"] as const,
   boothPresets: ["booth-presets"] as const,

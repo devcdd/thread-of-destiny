@@ -167,6 +167,7 @@ export const VoicePlayer = ({
   durationMs,
   wave,
   color = "var(--color-ink)",
+  label = "음성 댓글",
   className,
   playSignal,
   onPlay,
@@ -177,6 +178,8 @@ export const VoicePlayer = ({
   /** encodeWave로 묶은 파형 */
   wave?: string;
   color?: string;
+  /** 스크린 리더가 부르는 이름 */
+  label?: string;
   className?: string;
   /** 값이 바뀔 때마다 처음부터 재생한다. 모아 듣기에서 앞 녹음이 끝나면 다음 녹음을 이어 튼다 */
   playSignal?: number;
@@ -254,7 +257,7 @@ export const VoicePlayer = ({
       />
       <button
         type="button"
-        aria-label={isPlaying ? "음성 댓글 멈추기" : "음성 댓글 듣기"}
+        aria-label={isPlaying ? `${label} 멈추기` : `${label} 듣기`}
         onClick={toggle}
         // 버튼은 작게 그리고 누르는 자리만 바깥으로 넓힌다.
         className="relative flex size-7 shrink-0 items-center justify-center rounded-full text-paper after:absolute after:-inset-1.5 after:content-[''] active:opacity-60"
@@ -306,6 +309,8 @@ const LiveBars = ({ bars }: { bars: number[] }) => (
 interface IVoiceComposerProps {
   /** 보내지 않은 녹음을 두는 자리(unsentVoiceKey) */
   draftKey: string;
+  /** 스크린 리더가 부르는 이름 */
+  label?: string;
   onCancel: () => void;
   onSend: (recording: IRecording) => Promise<void>;
 }
@@ -315,7 +320,7 @@ interface IVoiceComposerProps {
  * 보내지 않은 녹음이 남아 있으면 그 녹음부터 보여 준다. 보내거나 그만둘 때까지 draftKey에 그대로 있다.
  * onSend가 reject하면 녹음을 그대로 두어 다시 보낼 수 있다.
  */
-export const VoiceComposer = ({ draftKey, onCancel, onSend }: IVoiceComposerProps) => {
+export const VoiceComposer = ({ draftKey, label = "음성 댓글", onCancel, onSend }: IVoiceComposerProps) => {
   const unsent = useUnsentVoice(draftKey);
   const [state, setState] = useState<TComposerState>({ kind: "starting" });
   const isRecording = !unsent && state.kind === "recording";
@@ -474,7 +479,7 @@ export const VoiceComposer = ({ draftKey, onCancel, onSend }: IVoiceComposerProp
             </span>
           )}
           {unsent && (
-            <VoicePlayer url={unsent.url} durationMs={unsent.recording.durationMs} wave={unsent.recording.wave} className="w-full py-0.5" />
+            <VoicePlayer url={unsent.url} durationMs={unsent.recording.durationMs} wave={unsent.recording.wave} label={label} className="w-full py-0.5" />
           )}
           {state.kind === "denied" && <span className="text-[0.85rem] text-thread">마이크 권한을 허용해야 녹음할 수 있어요</span>}
           {state.kind === "failed" && <span className="text-[0.85rem] text-thread">{state.message}</span>}
@@ -487,7 +492,7 @@ export const VoiceComposer = ({ draftKey, onCancel, onSend }: IVoiceComposerProp
         {unsent && (
           <button
             type="button"
-            aria-label="음성 댓글 보내기"
+            aria-label={`${label} 보내기`}
             onClick={send}
             disabled={isSending}
             className={cx(ROUND_BUTTON, "bg-ink text-paper", INK_BUTTON_OFF)}
