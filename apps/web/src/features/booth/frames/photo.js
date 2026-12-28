@@ -64,11 +64,15 @@ const polaroid = {
     const fix = (q, i) => { const x = q.x + q.w / 2, y = q.y - 22; return [() => pin(x, y, cols[i % 4]), () => tape(x + 10, y + 2, 4), () => clip(q.x + q.w * 0.2, y + 2)][(i + (t.kind === "cork" ? 0 : 1)) % 3](); };
     const small = c.L.cols === 3, corner = (q, k, b) => { const o = grow(q, k, b); return [[o.x, o.y, 0], [o.x + o.w, o.y, 90], [o.x + o.w, o.y + o.h, 180], [o.x, o.y + o.h, 270]].map(([x, y, r]) => at(x, y, 1, r, P("M-6 -6H40L-6 40z", "#111011") + L("M36 -2L-2 36", "#3a3738", 2))).join(""); };
     const fy = H - (c.strip ? 44 : c.L.rows === 2 ? 88 : 58);
+    const say = c.say(josa(text.a, "이랑", "랑") + " " + text.b), pen = c.font("Nanum Pen Script"), size = c.strip ? 84 : c.L.rows === 2 ? 128 : 104, max = W - (c.strip ? 160 : 300);
+    // 나눔손글씨 펜은 T가 어림한 폭의 3분의 2쯤으로 그려진다. 긴 멘트의 끝 글자를 하트가 덮지 않게 그만큼 옆으로 민다.
+    const half = (Math.min(max, [...say].reduce((sum, ch) => sum + (ch <= "~" ? 0.56 : 0.98), 0) * size) / 2) * (pen.custom ? 1 : 0.66);
+    const heartX = c.strip ? 196 : Math.max(300, half + 64);
     return {
       defs: tile(c.id("ln"), 10, 10, L("M0 2H10M0 7H10", "#fff", 1.6, 'opacity=".7"') + L("M2 0V10M7 0V10", "#cfcbc2", 1, 'opacity=".5"')) + tile(c.id("ab"), 8, 8, L("M0 8L8 0", "#fff", 0.7, 'opacity=".07"')) + lin(c.id("pp"), [[0, "#ffffff"], [1, "#f3f0ea"]]),
       back: B(0, 0, W, H, t.bg) + speck + cells.map(q => lift(q, 20, 84)).join("") + cells.map((q, i) => turn(q, P(box(grow(q, 20, 84), 4), c.ref("pp")) + B(q.x - 3, q.y - 3, q.w + 6, q.h + 6, "#d9d5cd") + T(q.x + q.w / 2, q.y + q.h + 60, i === 0 ? text.date : NOTES[i], { size: small ? 46 : 54, font: "Nanum Pen Script", fill: "#33312e", rot: i % 2 ? -1.5 : 1, max: q.w - 20 }))).join("")
-        + T(W / 2, fy, c.say(josa(text.a, "이랑", "랑") + " " + text.b), { size: c.strip ? 84 : c.L.rows === 2 ? 128 : 104, font: c.font("Nanum Pen Script"), fill: t.ink, max: W - 160 }),
-      front: cells.map((q, i) => turn(q, t.kind === "album" ? corner(q, 20, 84) : fix(q, i))).join("") + at(W / 2 + (c.strip ? 196 : 300), fy - 30, c.strip ? 0.8 : 1.1, 12, L("M0 26C-40 0 -28 -34 0 -14C28 -36 42 0 0 26", t.kind === "album" ? "#ff9d8f" : "#d63a30", 7)),
+        + T(W / 2, fy, say, { size, font: pen, fill: t.ink, max }),
+      front: cells.map((q, i) => turn(q, t.kind === "album" ? corner(q, 20, 84) : fix(q, i))).join("") + at(W / 2 + heartX, fy - 30, c.strip ? 0.8 : 1.1, 12, L("M0 26C-40 0 -28 -34 0 -14C28 -36 42 0 0 26", t.kind === "album" ? "#ff9d8f" : "#d63a30", 7)),
     };
   },
 };
