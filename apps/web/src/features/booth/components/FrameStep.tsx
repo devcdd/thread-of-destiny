@@ -84,7 +84,7 @@ const TAB_NAMES: Record<TTab, string> = { frame: "프레임", tone: "색", capti
 /**
  * 5단계. 완성본을 크게 보여 주고, 아래 작은 시트에서 프레임, 색, 멘트, 글꼴을 차례로 고른다. 탭을 눌러 아무 단계로나 건너뛰고 언제든 완성한다.
  * 미리보기는 두 손가락이나 두 번 눌러 키운다. 단색 프레임은 사진에서 뽑은 색이 색 목록 뒤에 붙고, 색이 하나뿐인 프레임은 색 단계를 건너뛴다.
- * 멘트는 프레임 기본 글, 함께한 날, 준비한 말, 직접 쓴 말 가운데 고르거나 뺄 수 있고 날짜 줄은 따로 켜고 끈다.
+ * 멘트는 직접 쓴 말, 준비한 말, 프레임 기본 글, 함께한 날 가운데 고르거나 뺄 수 있고 날짜 줄은 따로 켜고 끈다.
  * 직접 쓰는 동안 키보드가 올라오면 멘트 칸만 남겨서 위의 네컷에 쓰는 글이 바로 보이게 한다.
  * price가 있으면 완성할 때 실타래가 들어서 완성하기 버튼에 값을 붙인다
  */
@@ -138,11 +138,14 @@ export const FrameStep = ({
   const tab = tabs.includes(picked) ? picked : "frame";
   const nextTab = tabs[tabs.indexOf(tab) + 1];
   const thumb = layout === "s4" ? { w: 30, h: 90 } : { w: 60, h: 90 };
+  const phrases = CAPTION_PHRASES.map((phrase, i) => ({ id: `${PHRASE_PREFIX}${i}`, name: phrase }));
+  // 대부분 직접 쓰거나 기본 멘트를 그대로 둬서 그 둘을 앞에 둔다.
   const captions = [
+    { id: "custom", name: "직접 쓰기" },
+    ...phrases.slice(0, 1),
     { id: "frame", name: "프레임 기본" },
     ...(daysText ? [{ id: "days", name: daysText }] : []),
-    ...CAPTION_PHRASES.map((phrase, i) => ({ id: `${PHRASE_PREFIX}${i}`, name: phrase })),
-    { id: "custom", name: "직접 쓰기" },
+    ...phrases.slice(1),
     { id: "none", name: "빼기" },
   ];
   const hasUserText = text.line !== "" || text.sub !== "";
