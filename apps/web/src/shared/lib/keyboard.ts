@@ -75,6 +75,20 @@ const revealFocusedField = () => {
   else if (above > 0) scroller.scrollTop -= above;
 };
 
+// iOS는 초점이 간 입력칸이 키보드에 가릴 것 같으면 키보드를 올리면서 화면을 통째로 민다. 잠긴 화면은 --kb만큼 스스로 줄어서,
+// 둘이 겹치면 화면 전체가 아래로 떨어졌다가 키보드를 따라 다시 올라온다. iOS가 자리를 재는 동안만 입력칸을 화면 위로 옮겨 밀지 않게 하고, 그리기 전에 되돌린다.
+const keepPageStill = () => {
+  const field = document.activeElement;
+  if (!isPageLocked() || !isTextField(field) || field.isContentEditable) return;
+  const { transform, transition } = field.style;
+  field.style.transition = "none";
+  field.style.transform = `translateY(${-field.getBoundingClientRect().top}px)`;
+  requestAnimationFrame(() => {
+    field.style.transform = transform;
+    field.style.transition = transition;
+  });
+};
+
 /**
  * 화면 키보드가 가린 높이를 html의 --kb에 넣는다. iOS Safari는 키보드가 올라와도 레이아웃 높이가 그대로라
  * 화면 아래에 붙인 입력 막대와 토스트, 팝업 최대 높이가 이 값을 더하거나 빼서 키보드 위에 머문다
@@ -96,7 +110,10 @@ export const watchKeyboardInset = () => {
   };
   update();
   // 키보드가 올라온 채로 다른 입력칸으로 옮기면 화면 높이가 그대로라 resize가 오지 않는다.
-  document.addEventListener("focusin", revealFocusedField);
+  document.addEventListener("focusin", () => {
+    revealFocusedField();
+    keepPageStill();
+  });
   viewport.addEventListener("resize", update);
   viewport.addEventListener("scroll", update);
   window.addEventListener("touchstart", () => (isTouching = true), { passive: true });
