@@ -65,7 +65,7 @@ export const LayoutStep = ({
         })}
       </div>
       <BottomPanel>
-        <NextButton className="w-full" onClick={short ? onMore : onNext}>{short ? `${short}장 더 담으러 가기` : "이 배열로 만들기"}</NextButton>
+        <NextButton className="w-full" onClick={short ? onMore : onNext}>{short ? `${short}장 더 담으러 가기` : "이 모양으로 만들기"}</NextButton>
       </BottomPanel>
     </>
   );

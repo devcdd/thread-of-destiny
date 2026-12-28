@@ -159,7 +159,7 @@ func (a *Service) HandleCreateJam(w http.ResponseWriter, r *http.Request) error 
 		return err
 	}
 	if layoutSlots[body.Layout] == 0 {
-		return httpx.Error(http.StatusBadRequest, "고를 수 없는 배열이에요")
+		return httpx.Error(http.StatusBadRequest, "고를 수 없는 모양이에요")
 	}
 	ctx := r.Context()
 	var id string

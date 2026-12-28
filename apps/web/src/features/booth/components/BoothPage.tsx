@@ -44,7 +44,7 @@ type TStep = TBoothStep;
 
 const STEPS: { id: TStep; title: string }[] = [
   { id: "gather", title: "사진 담기" },
-  { id: "layout", title: "배열 고르기" },
+  { id: "layout", title: "모양 고르기" },
   { id: "place", title: "자리 맞추기" },
   { id: "filter", title: "필터 고르기" },
   { id: "frame", title: "프레임 꾸미기" },
@@ -408,7 +408,7 @@ const BoothEditor = ({ me, start, seed, jam, isPreset = false }: { me: IMe; star
             <>
               {step === "place" && (
                 <Button variant="ghost" size="sm" onClick={() => setStep("layout")}>
-                  배열 바꾸기
+                  모양 바꾸기
                 </Button>
               )}
               <Button variant="ghost" size="sm" onClick={() => askLeave(goBack)}>
