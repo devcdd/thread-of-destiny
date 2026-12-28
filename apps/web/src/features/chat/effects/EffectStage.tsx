@@ -2,6 +2,7 @@ import { useEffect, useRef } from "react";
 import { createPortal } from "react-dom";
 import { useEscapeKey } from "@/shared/hooks/useEscapeKey";
 import { useLatestRef } from "@/shared/hooks/useLatestRef";
+import { useToast } from "@/shared/ui/Toast";
 import type { TChatEffect } from "./chatEffects";
 import { discardPrepared, loadScenes, playEffect, prepareEffect, type IPlayback } from "./player";
 
@@ -18,6 +19,7 @@ export interface IPlaying {
  * upcoming은 보내면 뜰 효과다. 미리 준비해 둬서 보내자마자 뜬다
  */
 export const EffectStage = ({ playing, upcoming, onDone }: { playing: IPlaying | undefined; upcoming: TChatEffect | undefined; onDone: () => void }) => {
+  const toast = useToast();
   const hostRef = useRef<HTMLDivElement>(null);
   const playbackRef = useRef<IPlayback>(undefined);
   const onDoneRef = useLatestRef(onDone);
@@ -31,7 +33,10 @@ export const EffectStage = ({ playing, upcoming, onDone }: { playing: IPlaying |
   useEffect(() => {
     const host = hostRef.current;
     if (!playing || !host) return;
-    const playback = playEffect(host, playing.effect, () => onDoneRef.current());
+    const playback = playEffect(host, playing.effect, {
+      onSingleTap: () => toast("빠르게 두 번 누르면 효과가 끝나요", "selection"),
+      onDone: () => onDoneRef.current(),
+    });
     playbackRef.current = playback;
     return () => {
       playbackRef.current = undefined;
@@ -50,6 +55,6 @@ export const EffectStage = ({ playing, upcoming, onDone }: { playing: IPlaying |
   }, [upcoming]);
   useEffect(() => discardPrepared, []);
 
-  // 눌러서 효과를 걷어도 이어서 쓰던 키보드는 내려가지 않게 한다.
-  return createPortal(<div ref={hostRef} aria-hidden data-keeps-keyboard onMouseDown={event => event.preventDefault()} className="pointer-events-none fixed inset-0 z-40" />, document.body);
+  // 빠르게 두 번 누를 때 글자가 선택되거나 화면이 확대되지 않게 한다.
+  return createPortal(<div ref={hostRef} aria-hidden onMouseDown={event => event.preventDefault()} className="pointer-events-none fixed inset-0 z-40 touch-manipulation" />, document.body);
 };

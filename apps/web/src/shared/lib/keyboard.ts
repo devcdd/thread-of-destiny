@@ -115,7 +115,7 @@ export const useKeyboardOpen = () => useSyncExternalStore(subscribeViewport, () 
 // 이보다 적게 움직이고 떼야 탭으로 본다.
 const TAP_SLOP_PX = 10;
 
-const blurTextField = () => {
+export const blurTextField = () => {
   const active = document.activeElement;
   if (isTextField(active)) active.blur();
 };

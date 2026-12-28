@@ -1,3 +1,4 @@
+import { blurTextField } from "@/shared/lib/keyboard";
 import type { TChatEffect } from "./chatEffects";
 import type { IStage } from "./scenes";
 import { lerp, smooth, times } from "./scenes/scene";
@@ -19,6 +20,8 @@ const COVER_SECONDS = 0.9;
 const UNCOVER_SECONDS = 1.1;
 const LEAVE_MS = 350;
 const STILL_MS = 1800;
+/** 이 안에 다시 누르면 두 번 누른 것으로 본다 */
+const DOUBLE_TAP_MS = 350;
 
 /** 장면 코드는 채팅을 열 때 함께 받지 않고 따로 받는다 */
 export const loadScenes = () => import("./scenes");
@@ -79,8 +82,11 @@ export interface IPlayback {
   stop: () => void;
 }
 
-/** host 안에 효과를 한 번 띄운다. 덮고 있는 동안 누르거나 글을 쓰면 걷고, 다 끝났거나 그릴 수 없으면 onDone을 부른다 */
-export const playEffect = (host: HTMLElement, effect: TChatEffect, onDone: () => void): IPlayback => {
+/**
+ * host 안에 효과를 한 번 띄운다. 나오는 동안 키보드가 가리지 않게 입력칸의 초점을 뺀다.
+ * 덮고 있는 동안 빠르게 두 번 누르면 걷고, 한 번만 누르면 onSingleTap을 부른다. 다 끝났거나 그릴 수 없으면 onDone을 부른다
+ */
+export const playEffect = (host: HTMLElement, effect: TChatEffect, { onSingleTap, onDone }: { onSingleTap: () => void; onDone: () => void }): IPlayback => {
   const { canvas, ready, dispose } = takeCanvas(effect);
   const ending = new AbortController();
   const { signal } = ending;
@@ -88,6 +94,7 @@ export const playEffect = (host: HTMLElement, effect: TChatEffect, onDone: () =>
   let isLeaving = false;
   let frame = 0;
   let timer: ReturnType<typeof setTimeout> | undefined;
+  let tapTimer: ReturnType<typeof setTimeout> | undefined;
 
   // 덮고 있는 동안에는 보이지 않는 채팅의 버튼이 눌리지 않게 대신 받는다.
   const cover = (next: boolean) => {
@@ -100,6 +107,7 @@ export const playEffect = (host: HTMLElement, effect: TChatEffect, onDone: () =>
     ending.abort();
     cancelAnimationFrame(frame);
     clearTimeout(timer);
+    clearTimeout(tapTimer);
     cover(false);
     dispose();
   };
@@ -115,10 +123,29 @@ export const playEffect = (host: HTMLElement, effect: TChatEffect, onDone: () =>
   const leave = () => {
     if (!isCovering) return;
     isLeaving = true;
+    isKeyboardBlocked = false;
     cover(false);
     fade(0, LEAVE_MS);
     clearTimeout(timer);
     timer = setTimeout(finish, LEAVE_MS);
+  };
+  const tap = () => {
+    if (tapTimer !== undefined) {
+      clearTimeout(tapTimer);
+      tapTimer = undefined;
+      leave();
+      return;
+    }
+    tapTimer = setTimeout(() => {
+      tapTimer = undefined;
+      if (isCovering) onSingleTap();
+    }, DOUBLE_TAP_MS);
+  };
+  // 걷히기 시작한 뒤에 누른 입력칸은 그대로 쓰게 둔다.
+  let isKeyboardBlocked = false;
+  const blockKeyboard = () => {
+    isKeyboardBlocked = true;
+    blurTextField();
   };
 
   const fit = ({ scene }: IStage, keyboard: number) => {
@@ -133,6 +160,7 @@ export const playEffect = (host: HTMLElement, effect: TChatEffect, onDone: () =>
 
   /** 구름과 연기는 앞 장면이 쌓여서 만들어진다. 보이지 않게 이어 그려서 보여 줄 순간까지 간다 */
   const showStill = async (stage: IStage) => {
+    blockKeyboard();
     canvas.style.opacity = "0";
     fit(stage, keyboardHeight());
     for (const back of times(16, index => (15 - index) * 2)) {
@@ -180,9 +208,13 @@ export const playEffect = (host: HTMLElement, effect: TChatEffect, onDone: () =>
         const cost = costOf(draw);
         if (cost > FRAME_BUDGET_MS) ratioLimit = Math.max(MIN_RATIO, ratio * Math.max(RATIO_STEP, Math.sqrt(FRAME_BUDGET_MS / cost)));
       } else draw();
-      if (!isLeaving) cover(time > COVER_SECONDS * 0.7 && time < scene.duration - UNCOVER_SECONDS * 0.6);
+      if (isLeaving) return;
+      const isUncovering = time >= scene.duration - UNCOVER_SECONDS * 0.6;
+      if (isUncovering) isKeyboardBlocked = false;
+      cover(time > COVER_SECONDS * 0.7 && !isUncovering);
     };
 
+    blockKeyboard();
     fit(stage, keyboard);
     // 첫 그리기에서는 GPU가 셰이더를 마저 다듬느라 멈칫한다. 투명하게 한 장 그려 두고 시작한다.
     scene.render(0, 0);
@@ -190,10 +222,8 @@ export const playEffect = (host: HTMLElement, effect: TChatEffect, onDone: () =>
     frame = requestAnimationFrame(tick);
   };
 
-  host.addEventListener("click", leave, { signal });
-  host.addEventListener("wheel", leave, { signal, passive: true });
-  host.addEventListener("touchmove", leave, { signal, passive: true });
-  document.addEventListener("input", leave, { signal });
+  host.addEventListener("click", tap, { signal });
+  document.addEventListener("focusin", () => isKeyboardBlocked && blurTextField(), { signal });
   canvas.addEventListener("webglcontextlost", finish, { signal });
   host.append(canvas);
   ready
