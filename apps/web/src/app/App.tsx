@@ -3,7 +3,6 @@ import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useSta
 import { acceptInvite } from "@/features/onboarding/api";
 import { deleteAccount } from "@/features/account/api";
 import { devSignIn, signOut } from "@/features/auth/api";
-import { questionListQuery } from "@/features/questions/queries";
 import { questionExampleOf } from "@/features/questions/questionExamples";
 import { loadSession } from "@/shared/api/client";
 import { type IMe, type TPushKind } from "@/shared/api/types";
@@ -13,11 +12,12 @@ import { clearAllDrafts, setDraftOwner } from "@/shared/lib/drafts";
 import { handleBackButton } from "@/app/backButton";
 import { APP_TABS, BottomBar, tabBadgeOf } from "@/app/components/BottomBar";
 import { appTabPathOf } from "./tabs";
-import { openAppTab } from "./openAppTab";
 import { CalendarPage } from "@/features/calendar/components/CalendarPage";
 import { EditSchedulePage, NewSchedulePage } from "@/features/calendar/components/SchedulePage";
 import { BalancePage } from "@/features/balance/components/BalancePage";
-import { GameQuestion } from "@/features/balance/components/GameQuestion";
+import { ChatPage } from "@/features/chat/components/ChatPage";
+import { useIsChatSheetOpen } from "@/features/chat/chatSheet";
+import { chatQuery } from "@/features/chat/queries";
 import { BucketList } from "@/features/bucket/components/BucketList";
 import { DecideList } from "@/features/decide/components/DecideList";
 import { FoodDex } from "@/features/foods/components/FoodDex";
@@ -73,6 +73,7 @@ import {
   isTabRoot,
   lastLeavingScrollY,
   navigate,
+  openTab,
   parseRoute,
   rememberedTabScroll,
   useHasLeaveGuard,
@@ -301,8 +302,9 @@ const AppBody = () => {
 
   // 연인 키우기와 지도 화면은 화면 전체를 쓰려고 하단 탭을 숨긴다.
   const isFullScreen = isFullScreenRoute(route);
-  // 네컷 만들기는 아래 조작판이 탭 자리까지 써서 탭만 숨긴다. 뒤로 밀기와 상태 표시줄 덮개는 다른 화면처럼 둔다.
-  const hidesTabBar = isOnboarding || isFullScreen || route.name === "booth-new";
+  // 네컷 만들기의 조작판과 채팅의 + 시트는 탭 자리까지 써서 탭만 숨긴다. 뒤로 밀기와 상태 표시줄 덮개는 다른 화면처럼 둔다.
+  const isChatSheetOpen = useIsChatSheetOpen();
+  const hidesTabBar = isOnboarding || isFullScreen || route.name === "booth-new" || isChatSheetOpen;
 
   const isOverlayOpen = useIsOverlayOpen();
   const hasLeaveGuard = useHasLeaveGuard();
@@ -334,7 +336,8 @@ const AppBody = () => {
   // 그만큼 내용 끝을 비우고, 화면 높이를 채우는 main은 맨 아래 푸터가 탭바 위에 오게 그만큼 줄인다.
   // 1.1.1 이하 앱은 웹뷰가 탭바 위에서 끝나서 이 값이 0이다.
   const tabSpace = HAS_NATIVE_TAB_BAR && isNativeBarScreen ? "pb-[env(safe-area-inset-bottom)] [&_main]:min-h-[calc(100dvh-env(safe-area-inset-bottom))]" : undefined;
-  const waiting = me?.waitingQuestions ?? 0;
+  // 채팅을 보고 있으면 읽었다고 알리기까지의 잠깐 동안 배지가 번쩍이지 않게 새 메시지는 세지 않는다.
+  const waiting = (me?.waitingQuestions ?? 0) + (route.name === "chat" ? 0 : (me?.unreadChats ?? 0));
   // 선물 탭 배지. 머리줄 선물 버튼, 받은 선물 팝업과 같은 쿼리를 쓴다.
   const unopenedData = useUnseenGifts(Boolean(me?.partner && me.couple)).data;
   const unopened = (unopenedData?.gifts.length ?? 0) + (unopenedData?.grants?.length ?? 0) + (unopenedData?.petGifts?.length ?? 0);
@@ -392,8 +395,8 @@ const AppBody = () => {
   const linkedUserId = me && !isOnboarding ? me.user.id : undefined;
   useEffect(() => {
     if (!linkedUserId) return;
-    // 정하자 탭을 처음 열 때 "불러오는 중"이 번쩍이지 않게 목록을 미리 받아 둔다.
-    void queryClient.prefetchInfiniteQuery(questionListQuery("", false));
+    // 소곤소곤 탭을 처음 열 때 "불러오는 중"이 번쩍이지 않게 대화를 미리 받아 둔다.
+    void queryClient.prefetchQuery(chatQuery);
   }, [linkedUserId, queryClient]);
   useEffect(() => {
     if (!pushUserId || !HAS_NATIVE_BRIDGE) return;
@@ -407,8 +410,8 @@ const AppBody = () => {
   useEffect(() => {
     if (me === null && HAS_NATIVE_BRIDGE) void clearWidget();
   }, [me]);
-  // 앱 아이콘에 내가 답하지 않았거나 새 대화가 있는 질문 수를 띄운다. 로그아웃하면 지운다.
-  const badge = me ? me.waitingQuestions : me === null ? 0 : undefined;
+  // 앱 아이콘에 소곤소곤 탭 배지와 같은 수를 띄운다. 로그아웃하면 지운다.
+  const badge = me ? waiting : me === null ? 0 : undefined;
   useEffect(() => {
     if (badge !== undefined) void nativeApp.setBadge(badge).catch(() => undefined);
   }, [badge]);
@@ -427,7 +430,7 @@ const AppBody = () => {
     if (!HAS_NATIVE_BRIDGE) return;
     const target = window as { todNavigate?: (path: string) => void; todBack?: () => boolean };
     // 앱 탭바가 여는 탭 주소는 웹 하단 앱바처럼 탭으로 열고, 알림이나 링크가 여는 주소는 쌓는다.
-    target.todNavigate = path => (APP_TABS.some(tab => tab.path === path) ? openAppTab(path) : navigate(path));
+    target.todNavigate = path => (APP_TABS.some(tab => tab.path === path) ? openTab(path) : navigate(path));
     target.todBack = handleBackButton;
     return () => {
       delete target.todNavigate;
@@ -450,6 +453,8 @@ const AppBody = () => {
     }
     const colors = colorsOf(user, partner, devKey);
     switch (route.name) {
+      case "chat":
+        return <ChatPage me={current} partner={partner} colors={colors} focusMessageId={route.message} />;
       case "decide":
         return <DecideList archived={route.archived} partnerName={partner.nickname} colors={colors} />;
       case "balance":
@@ -528,7 +533,6 @@ const AppBody = () => {
       case "patch-notes":
         return <PatchNotes />;
       case "decide-new":
-        if (route.game) return <GameQuestion key={route.game} gameId={route.game} />;
         return <NewQuestion key={route.example} example={questionExampleOf(route.example)} />;
       case "question":
         return (
@@ -634,7 +638,7 @@ const AppBody = () => {
           )}
           {me.partner && me.couple && !me.user.leavingOn && <AttendanceWatcher />}
           {HAS_NATIVE_BRIDGE && <WidgetSync userId={me.user.id} isLinked={Boolean(me.partner && me.couple) && !me.user.leavingOn} />}
-          {!HAS_NATIVE_TAB_BAR && !hidesTabBar && !isOverlayOpen && <BottomBar route={route} waiting={me.waitingQuestions} unopened={unopened} />}
+          {!HAS_NATIVE_TAB_BAR && !hidesTabBar && !isOverlayOpen && <BottomBar route={route} waiting={waiting} unopened={unopened} />}
         </div>
       )}
       {providers?.dev && (
@@ -642,7 +646,7 @@ const AppBody = () => {
           current={me ? devKey : me === null ? "guest" : undefined}
           onSelect={switchMode}
           // 연인 키우기 화면은 오른쪽 아래에 통계 버튼이 있어서 한 칸 올린다.
-          raise={route.name === "pet" ? 1 : hidesTabBar ? 0 : (HAS_NATIVE_TAB_BAR ? 0 : 1) + (route.name === "question-chat" ? 1 : 0)}
+          raise={route.name === "pet" ? 1 : hidesTabBar ? 0 : (HAS_NATIVE_TAB_BAR ? 0 : 1) + (route.name === "question-chat" || route.name === "chat" ? 1 : 0)}
         />
       )}
     </>

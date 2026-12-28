@@ -6,12 +6,11 @@ import { listStatusOf } from "@/features/questions/questionStatus";
 import { navigate } from "@/app/router";
 import { AuthorLegend } from "@/shared/ui/AuthorLegend";
 import { PageFooter } from "@/shared/ui/PageFooter";
-import { PageHeader } from "@/shared/ui/PageHeader";
+import { BackTitle, goUpTo, PageHeader } from "@/shared/ui/PageHeader";
 import { LoadMore } from "@/shared/ui/LoadMore";
 import { LoadState } from "@/shared/ui/LoadState";
 import { Button, ChevronIcon, cx, PersonDots, PinIcon, Segmented } from "@/shared/ui/ui";
 import { EmptyDecide } from "./EmptyDecide";
-import { WhisperTabs } from "./WhisperTabs";
 import { QuestionTags } from "@/features/questions/components/QuestionTags";
 
 interface IColors {
@@ -22,8 +21,8 @@ interface IColors {
 type TPlace = "open" | "archived";
 
 const PLACES: Record<TPlace, { label: string; name: string; path: string }> = {
-  open: { label: "진행 중", name: "진행 중인 질문", path: "/decide" },
-  archived: { label: "보관함", name: "보관함", path: "/decide?view=archived" },
+  open: { label: "진행 중", name: "진행 중인 질문", path: "/decide/questions" },
+  archived: { label: "보관함", name: "보관함", path: "/decide/questions?view=archived" },
 };
 const PLACE_IDS: TPlace[] = ["open", "archived"];
 
@@ -85,10 +84,9 @@ export const DecideList = ({
 
   return (
     <main className="relative mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
-      <PageHeader hasActions>
-        <h1 className="text-[1.3rem] font-bold whitespace-nowrap">소곤소곤</h1>
+      <PageHeader>
+        <BackTitle title="정하자" onBack={() => goUpTo("/decide")} />
       </PageHeader>
-      <WhisperTabs value="decide" />
       <div className="flex gap-2">
         <input
           data-search

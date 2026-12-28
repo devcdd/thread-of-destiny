@@ -42,11 +42,11 @@ const GROUPS: { label: string; kinds: { kind: TPushKind; label: string }[] }[] =
     ],
   },
   {
-    label: "정하자, 밸런스게임",
+    label: "소곤소곤",
     kinds: [
-      { kind: "question", label: "새 질문과 수정한 질문" },
-      { kind: "answer", label: "상대의 답" },
-      { kind: "chat", label: "대화" },
+      { kind: "question", label: "정하자의 새 질문과 수정한 질문" },
+      { kind: "answer", label: "정하자와 밸런스게임의 답" },
+      { kind: "chat", label: "채팅과 질문 안의 대화" },
     ],
   },
   { label: "버킷리스트", kinds: [{ kind: "bucket", label: "새로 담거나 이룬 것, 수정하거나 지운 것" }] },

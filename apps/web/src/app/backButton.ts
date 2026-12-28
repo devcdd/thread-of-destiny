@@ -1,7 +1,6 @@
 import { closeByBackButton } from "@/shared/hooks/useEscapeKey";
 import { isOverlayOpen } from "@/shared/lib/overlays";
-import { openAppTab } from "./openAppTab";
-import { askGoBackOr, canGoBack, isTabRoot, parseRoute, type TRoute } from "./router";
+import { askGoBackOr, canGoBack, isTabRoot, openTab, parseRoute, type TRoute } from "./router";
 import { activeTabOf } from "./tabs";
 
 // 링크로 바로 열리는 화면이라 윗 단계가 없다. 앞 화면이 없으면 앱에서 나간다.
@@ -19,7 +18,7 @@ export const handleBackButton = () => {
   const route = parseRoute(location.pathname + location.search);
   const tab = activeTabOf(route);
   if (!canGoBack() && (ENTRY_SCREENS.has(route.name) || (isTabRoot(route) && tab === "/"))) return false;
-  if (!canGoBack() && isTabRoot(route)) openAppTab("/");
+  if (!canGoBack() && isTabRoot(route)) openTab("/");
   else askGoBackOr(tab);
   return true;
 };

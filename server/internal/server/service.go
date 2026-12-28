@@ -6,6 +6,7 @@ import (
 	"thread-of-destiny/server/internal/balance"
 	"thread-of-destiny/server/internal/booth"
 	"thread-of-destiny/server/internal/bucket"
+	"thread-of-destiny/server/internal/chat"
 	"thread-of-destiny/server/internal/core"
 	"thread-of-destiny/server/internal/decide"
 	"thread-of-destiny/server/internal/diary"
@@ -28,6 +29,7 @@ type Service struct {
 	Balance  *balance.Service
 	Booth    *booth.Service
 	Bucket   *bucket.Service
+	Chat     *chat.Service
 	Decide   *decide.Service
 	Diary    *diary.Service
 	Food     *food.Service

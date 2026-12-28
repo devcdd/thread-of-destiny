@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState } from "react";
+import { parseRoute } from "@/app/router";
 import type { TPushKind } from "@/shared/api/types";
 import { followsPushPresent, inboxItemKey, inboxToastMessage, itemsToToast, openInboxItem } from "@/features/inbox/inboxToast";
 import { useAppInfo } from "@/shared/hooks/useAppInfo";
@@ -39,7 +40,9 @@ export const InboxWatcher = ({
     if (!known) return;
     // 한꺼번에 여러 개가 와도 토스트는 하나씩 덮어써서 가장 최근 것만 띄운다. 나머지는 모아보기에 남아 있다.
     const [latest] = itemsToToast(data.items, known, Date.now(), { pushPermission, quietPush, presentPush, muted, nightQuiet });
-    if (latest) toast(inboxToastMessage(latest), "light", undefined, () => openInboxItem(latest, () => setIsPokeOpen(true)));
+    // 채팅을 보고 있으면 말풍선으로 이미 보여서 토스트를 겹쳐 띄우지 않는다.
+    const isInView = latest !== undefined && parseRoute(latest.path).name === "chat" && parseRoute(location.pathname).name === "chat";
+    if (latest && !isInView) toast(inboxToastMessage(latest), "light", undefined, () => openInboxItem(latest, () => setIsPokeOpen(true)));
   }, [data, pushPermission, quietPush, presentPush, muted, nightQuiet, toast]);
 
   return isPokeOpen ? <PokeDialog partnerName={partnerName} isQuiet={isQuiet} onClose={() => setIsPokeOpen(false)} /> : null;

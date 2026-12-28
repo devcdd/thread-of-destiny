@@ -31,9 +31,10 @@ const (
 	AreaPlay      = "play"
 	AreaBalance   = "balance"
 	AreaBooth     = "booth"
+	AreaChat      = "chat"
 )
 
-var changeAreas = []string{AreaMe, AreaDiary, AreaSchedules, AreaDecide, AreaGifts, AreaPet, AreaPoke, AreaMap, AreaInbox, AreaBucket, AreaFood, AreaPlay, AreaBalance, AreaBooth}
+var changeAreas = []string{AreaMe, AreaDiary, AreaSchedules, AreaDecide, AreaGifts, AreaPet, AreaPoke, AreaMap, AreaInbox, AreaBucket, AreaFood, AreaPlay, AreaBalance, AreaBooth, AreaChat}
 
 // 화면 하나가 쓴 횟수를 기억해 두는 시간과 커플마다 기억하는 화면 수.
 // 기억에서 빠진 화면은 자기가 쓴 만큼을 남이 바꾼 것으로 보고 한 번 다시 받을 뿐이다.
@@ -46,8 +47,8 @@ const (
 const clientIDMaxLen = 64
 
 const (
-	// 중간의 nginx가 120초 동안 조용한 연결을 끊어서 그보다 자주 빈 줄을 보낸다. 화면은 이 줄이 끊기면 연결이 죽었다고 본다(changes.ts).
-	changeStreamPing = 25 * time.Second
+	// 화면은 이 줄이 끊기면 연결이 죽었다고 본다(changes.ts). 와이파이가 바뀌어 조용히 죽은 연결 때문에 채팅이 늦지 않게 자주 보낸다. nginx도 120초 동안 조용한 연결을 끊는다.
+	changeStreamPing = 10 * time.Second
 	// 스트림은 열 때만 로그인을 확인해서, 탈퇴하거나 연결이 끊긴 사람이 계속 붙어 있지 않게 이만큼 지나면 닫는다. 화면이 바로 다시 연다.
 	changeStreamLife = 15 * time.Minute
 	// 받는 쪽이 멈춘 연결에 쓰다가 핸들러가 붙잡히지 않게 한다.
@@ -166,6 +167,20 @@ func (c *changeLog) unsubscribe(coupleID string, sub *changeSub) {
 	if couple := c.couples[coupleID]; couple != nil {
 		delete(couple.subs, sub)
 	}
+}
+
+// IsWatching은 userID의 상대가 지금 앱을 열어 두고 있는지다.
+func (c *changeLog) IsWatching(coupleID, userID string) bool {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	if couple := c.couples[coupleID]; couple != nil {
+		for sub := range couple.subs {
+			if sub.userID != userID {
+				return true
+			}
+		}
+	}
+	return false
 }
 
 // StreamSnapshot은 지금 열려 있는 스트림 수와 그 스트림을 연 커플 수다. 어드민의 서버 상태에 보인다.

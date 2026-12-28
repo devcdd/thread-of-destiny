@@ -6,10 +6,9 @@ import { formatDayLabel } from "@/shared/lib/dates";
 import { useDraft } from "@/shared/lib/drafts";
 import { haptic } from "@/shared/lib/haptics";
 import { useKeyboardOpen } from "@/shared/lib/keyboard";
-import { MESSAGE_MAX_LENGTH } from "@/features/questions/api";
+import { MESSAGE_MAX_LENGTH, type IQuestionMessage } from "@/features/questions/api";
 import { chatLayoutOf, messageMetaOf } from "@/features/questions/chatLayout";
-import { messagePartsOf } from "@/features/questions/messageParts";
-import { useAddQuestionMessageMutation } from "@/features/questions/mutations";
+import { useAddQuestionMessageMutation, useDeleteQuestionMessageMutation, useUpdateQuestionMessageMutation } from "@/features/questions/mutations";
 import { useQuestion } from "@/features/questions/queries";
 import { isSubmitEnter } from "@/features/questions/submitEnter";
 import { useMarkQuestionRead } from "@/features/questions/useMarkQuestionRead";
@@ -22,6 +21,7 @@ import { useToast } from "@/shared/ui/Toast";
 import { Button, cx, PencilIcon, smoothScroll, TAP_AREA, usePinnedScreen } from "@/shared/ui/ui";
 import { ChatTopic } from "./ChatTopic";
 import { MessageEditDialog } from "./MessageEditDialog";
+import { MessageText } from "./MessageText";
 
 // 창 대신 메시지 목록만 스크롤한다. 키보드가 올라오면 --kb만큼 줄어서 머리는 위에, 입력 막대는 키보드 바로 위에 남는다.
 const PINNED_MAIN = "fixed inset-x-0 top-0 flex h-[calc(100dvh-var(--kb,0px))] flex-col bg-paper pt-[max(0.75rem,env(safe-area-inset-top))]";
@@ -45,6 +45,22 @@ interface IQuestionChatProps {
   partner: IUser;
   colors: { mine: string; partner: string };
 }
+
+const QuestionMessageEdit = ({ questionId, message, partnerName, onClose }: { questionId: string; message: IQuestionMessage; partnerName: string; onClose: () => void }) => {
+  const update = useUpdateQuestionMessageMutation();
+  const remove = useDeleteQuestionMessageMutation();
+  const target = { id: questionId, messageId: message.id };
+  return (
+    <MessageEditDialog
+      body={message.body}
+      maxLength={MESSAGE_MAX_LENGTH}
+      partnerName={partnerName}
+      updateMutation={{ ...update, mutate: (body, options) => update.mutate({ ...target, body }, options) }}
+      deleteMutation={{ ...remove, mutate: (_, options) => remove.mutate(target, options) }}
+      onClose={onClose}
+    />
+  );
+};
 
 /** 질문 안의 대화. 같이 정하기와 답이 열린 각자 답하기에서 질문 화면의 "대화 더 나누기"로 들어온다 */
 export const QuestionChat = ({ id, focusMessageId, user, partner, colors }: IQuestionChatProps) => {
@@ -169,15 +185,7 @@ export const QuestionChat = ({ id, focusMessageId, user, partner, colors }: IQue
                         className="max-w-[80%] min-w-0 rounded-2xl px-3.5 py-2 leading-snug break-keep wrap-break-word whitespace-pre-wrap select-text"
                         style={fillOf(colorOf(message.authorId))}
                       >
-                        {messagePartsOf(message.body).map((part, at) =>
-                          part.href ? (
-                            <a key={at} href={part.href} target="_blank" rel="noopener noreferrer" className="break-all underline underline-offset-2">
-                              {part.text}
-                            </a>
-                          ) : (
-                            part.text
-                          ),
-                        )}
+                        <MessageText body={message.body} />
                       </p>
                     )}
                   </div>
@@ -231,7 +239,7 @@ export const QuestionChat = ({ id, focusMessageId, user, partner, colors }: IQue
           </div>
         </form>
       )}
-      {editingMessage && <MessageEditDialog questionId={id} message={editingMessage} partnerName={partner.nickname} onClose={() => setEditingId(undefined)} />}
+      {editingMessage && <QuestionMessageEdit questionId={id} message={editingMessage} partnerName={partner.nickname} onClose={() => setEditingId(undefined)} />}
     </main>
   );
 };

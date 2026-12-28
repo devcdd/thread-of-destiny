@@ -148,12 +148,12 @@ describe("watchChangeStream", () => {
     const { connections, live, open, stop } = setup();
     await vi.advanceTimersByTimeAsync(0);
     firstOf(connections).push(eventOf({ boot: 1, revs }));
-    await vi.advanceTimersByTimeAsync(50_000);
+    await vi.advanceTimersByTimeAsync(20_000);
     firstOf(connections).push(encoder.encode(": ping\n\n"));
-    await vi.advanceTimersByTimeAsync(50_000);
+    await vi.advanceTimersByTimeAsync(20_000);
     expect(open).toHaveBeenCalledTimes(1);
 
-    await vi.advanceTimersByTimeAsync(10_000);
+    await vi.advanceTimersByTimeAsync(5_000);
     expect(live).toEqual([true, false]);
     await vi.advanceTimersByTimeAsync(1000);
     expect(open).toHaveBeenCalledTimes(2);

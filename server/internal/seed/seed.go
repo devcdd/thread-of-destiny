@@ -61,7 +61,7 @@ func (a *Service) Seed(ctx context.Context, reset bool) error {
 	if reset {
 		// 사진 파일은 남지만 DB에서 가리키지 않게 되니 개발용으로는 괜찮다.
 		if _, err := tx.Exec(ctx, `truncate couples, users, identities, refresh_tokens, user_avatars, entries, comments, entry_photos,
-			questions, question_options, question_answers, question_messages, question_pokes, invites, device_tokens, pokes, super_pokes, super_poke_resets, entry_likes, schedules, entry_drafts, point_grants, gifts, pet_cares, character_items, pet_gender_swaps, pet_renames, pet_alerts, pet_daily_notes, pet_makeovers, pet_mood_replies, pet_item_gifts cascade`); err != nil {
+			questions, question_options, question_answers, question_messages, question_pokes, chat_messages, chat_reads, invites, device_tokens, pokes, super_pokes, super_poke_resets, entry_likes, schedules, entry_drafts, point_grants, gifts, pet_cares, character_items, pet_gender_swaps, pet_renames, pet_alerts, pet_daily_notes, pet_makeovers, pet_mood_replies, pet_item_gifts cascade`); err != nil {
 			return err
 		}
 	} else {
@@ -214,6 +214,9 @@ func (a *Service) seedRecords(ctx context.Context, tx pgx.Tx, coupleID string, i
 	if err := seedFoods(ctx, tx, coupleID, ids, a.Now()); err != nil {
 		return err
 	}
+	if err := seedChat(ctx, tx, coupleID, ids, a.Now()); err != nil {
+		return err
+	}
 	if err := seedQuestions(ctx, tx, coupleID, ids, a.Now()); err != nil {
 		return err
 	}
@@ -288,6 +291,38 @@ var seedQuestionList = []seedQuestion{
 		options:  []string{"강릉", "부산", "제주"},
 		answers:  map[string]seedAnswer{"female": {option: "강릉"}},
 		messages: []seedComment{{"female", "바다 보고 싶어서 강릉 골랐어"}, {"male", "부산도 바다 있는데? 맛집은 부산이 더 많을걸"}}},
+}
+
+var seedChatList = []struct {
+	minutesAgo int
+	author     string
+	body       string
+	effect     string
+}{
+	{1500, "male", "오늘도 고생했어. 잘 자", "moon"},
+	{1498, "female", "너도 잘 자", "moon"},
+	{960, "female", "좋은 아침!", "sun"},
+	{955, "male", "일찍 일어났네", ""},
+	{130, "female", "이번 주 토요일에 볼까?", ""},
+	{128, "male", "좋아, 저녁 먹자", ""},
+	{126, "female", "먹고 싶은 거 생각해 둘게", ""},
+}
+
+func seedChat(ctx context.Context, tx pgx.Tx, coupleID string, ids map[string]string, now time.Time) error {
+	for i, m := range seedChatList {
+		if _, err := tx.Exec(ctx, `insert into chat_messages (id, couple_id, user_id, seq, rev, kind, body, effect, created_at)
+			values (gen_random_uuid(), $1, $2, $3, $3, 'text', $4, nullif($5, ''), $6)`,
+			coupleID, ids[m.author], i+1, m.body, m.effect, now.Add(-time.Duration(m.minutesAgo)*time.Minute)); err != nil {
+			return err
+		}
+	}
+	for _, id := range ids {
+		if _, err := tx.Exec(ctx, `insert into chat_reads (couple_id, user_id, read_seq) values ($1, $2, $3)`, coupleID, id, len(seedChatList)); err != nil {
+			return err
+		}
+	}
+	_, err := tx.Exec(ctx, `update couples set chat_rev = $2 where id = $1`, coupleID, len(seedChatList))
+	return err
 }
 
 func seedQuestions(ctx context.Context, tx pgx.Tx, coupleID string, ids map[string]string, now time.Time) error {

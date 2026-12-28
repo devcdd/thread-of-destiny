@@ -26,8 +26,9 @@ export type TRoute =
   | { name: "calendar"; day?: string; schedule?: string; subscribe?: true }
   | { name: "calendar-new"; day?: string; question?: string }
   | { name: "calendar-edit"; id: string; day?: string }
+  | { name: "chat"; message?: string }
   | { name: "decide"; archived: boolean }
-  | { name: "decide-new"; example?: string; game?: string }
+  | { name: "decide-new"; example?: string }
   | { name: "balance"; view?: TBalanceView }
   | { name: "bucket"; item?: string }
   | { name: "question"; id: string }
@@ -66,8 +67,8 @@ const MAP_PATH = "/settings/map";
  * 지도는 ?food=<음식 id>로 먹도감 음식을, ?play=<작품 id>로 놀도감 작품을, ?flag=<깃발 id>로 깃발을, ?place=<일정 장소 id>로 일정 장소를 받아 그 자리로 간다(깃발 푸시 주소).
  * ?travel=1이면 꺼 둔 운명의 실을 켜고 연다(찾아가기 푸시 주소). ?register=1이면 내 위치를 등록하는 창을 바로 연다(등록해 달라는 푸시 주소).
  * 캘린더는 ?subscribe=1이면 구독 창을 바로 연다(구독 주소 푸시 주소). 설정은 ?focus=location|birthday로 내려가 강조할 칸을 받는다(이어진 첫 주의 할 일 목록 주소). 선물 상점은 ?view=pass로 이용권 칸까지 내려간다.
- * 버킷리스트와 먹도감, 놀도감, 내 선물함은 ?item=<항목 id>로, 캘린더는 ?schedule=<일정 id>로, 대화는 ?message=<메시지 id>로 내려가 강조할 항목을 받는다(푸시 주소)
- * 새 일정은 ?question=<질문 id>로 정하자에서 정한 것을, 새 질문은 ?example=<예시 id>로 예시를, ?game=<게임 id>로 밸런스게임의 두 선택지를 받아 폼을 채워서 연다.
+ * 버킷리스트와 먹도감, 놀도감, 내 선물함은 ?item=<항목 id>로, 캘린더는 ?schedule=<일정 id>로, 채팅과 질문 안의 대화는 ?message=<메시지 id>로 내려가 강조할 항목을 받는다(푸시 주소)
+ * 새 일정은 ?question=<질문 id>로 정하자에서 정한 것을, 새 질문은 ?example=<예시 id>로 예시를 받아 폼을 채워서 연다.
  */
 export const parseRoute = (url: string): TRoute => {
   const [path = "", search = ""] = url.split("?");
@@ -95,11 +96,16 @@ export const parseRoute = (url: string): TRoute => {
   }
   const schedule = /^\/calendar\/([0-9a-f-]{36})\/edit$/.exec(path);
   if (schedule) return { name: "calendar-edit", id: schedule[1]!, ...(validDay ? { day: validDay } : {}) };
-  if (path === "/decide" || path === "/decide/") return { name: "decide", archived: params.get("view") === "archived" };
+  // 질문 목록이 /decide에 있었다. 예전 보관함 주소는 계속 받는다.
+  const isArchived = params.get("view") === "archived";
+  if (path === "/decide/questions" || ((path === "/decide" || path === "/decide/") && isArchived)) return { name: "decide", archived: isArchived };
+  if (path === "/decide" || path === "/decide/") {
+    const message = idOf("message");
+    return { name: "chat", ...(message ? { message } : {}) };
+  }
   if (path === "/decide/new") {
     const example = params.get("example");
-    const game = params.get("game");
-    return { name: "decide-new", ...(example ? { example } : {}), ...(game ? { game } : {}) };
+    return { name: "decide-new", ...(example ? { example } : {}) };
   }
   if (path === "/decide/balance") {
     const view = params.get("view");
@@ -186,8 +192,8 @@ export const historyDepth = () => {
 /** 뒤로 가면 이 문서의 앞 화면으로 돌아가는지. 처음 연 화면이면 false다 */
 export const canGoBack = () => historyDepth() > 0;
 
-/** 탭의 첫 화면. 밸런스게임은 정하자와 나란히 오가는 화면이라 같이 본다. 이 화면에서는 뒤로 가기 대신 탭으로 옮긴다 */
-export const isTabRoot = (route: TRoute) => ["diary", "calendar", "decide", "balance", "gifts"].includes(route.name);
+/** 탭의 첫 화면. 이 화면에서는 뒤로 가기 대신 탭으로 옮긴다 */
+export const isTabRoot = (route: TRoute) => ["diary", "calendar", "chat", "gifts"].includes(route.name);
 
 let leavingScrollY = 0;
 

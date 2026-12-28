@@ -6,6 +6,7 @@ import (
 	"strings"
 	"testing"
 
+	"thread-of-destiny/server/internal/chat"
 	"thread-of-destiny/server/internal/core"
 	"thread-of-destiny/server/internal/decide"
 	"thread-of-destiny/server/internal/geo"
@@ -17,7 +18,7 @@ import (
 // newDBApp은 테스트마다 새 스키마를 쓰는 DB에 붙은 Service를 만든다.
 func newDBApp(t *testing.T) *Service {
 	c := testutil.NewDBApp(t)
-	return &Service{App: c, Decide: &decide.Service{App: c}, Geo: &geo.Service{App: c}, Media: &media.Service{App: c}}
+	return &Service{App: c, Chat: &chat.Service{App: c}, Decide: &decide.Service{App: c}, Geo: &geo.Service{App: c}, Media: &media.Service{App: c}}
 }
 
 func newTestUser(t *testing.T, a *Service) core.User { return testutil.NewTestUser(t, a.App) }

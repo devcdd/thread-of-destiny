@@ -8,8 +8,8 @@ import { queryKeys } from "@/shared/api/queryClient";
 // 스트림이 붙지 않은 동안 서버의 변경 번호(server/internal/core/changes.go)를 이 간격으로 묻는다. 창이 가려지면 쿼리가 알아서 멈춘다.
 const CHANGES_MS = 5000;
 
-// 서버는 25초마다 빈 줄을 보낸다(server/internal/core/changes.go의 changeStreamPing). 두 번 넘게 거르면 연결이 죽은 것으로 본다.
-const STREAM_SILENCE_MS = 60_000;
+// 서버는 10초마다 빈 줄을 보낸다(server/internal/core/changes.go의 changeStreamPing). 두 번 넘게 거르면 연결이 죽은 것으로 본다.
+const STREAM_SILENCE_MS = 25_000;
 const STREAM_RETRY_MIN_MS = 1000;
 const STREAM_RETRY_MAX_MS = 30_000;
 
@@ -31,6 +31,8 @@ const AREA_KEYS: Record<string, QueryKey[]> = {
   food: [queryKeys.foods],
   play: [queryKeys.plays],
   balance: [queryKeys.balance],
+  // 앱바 배지의 읽지 않은 메시지 수가 같이 바뀐다.
+  chat: [queryKeys.chat, queryKeys.me],
   booth: [queryKeys.boothSheets, queryKeys.boothJams, queryKeys.boothPresets],
 };
 
@@ -196,9 +198,17 @@ export const ChangeWatcher = () => {
       setIsLive(false);
     };
     sync();
+    // 와이파이가 바뀌면 끊긴 줄 모르는 연결을 붙들고 있어서, 침묵을 기다리지 않고 바로 새로 연다.
+    const reconnect = () => {
+      stop?.();
+      stop = undefined;
+      sync();
+    };
     document.addEventListener("visibilitychange", sync);
+    window.addEventListener("online", reconnect);
     return () => {
       document.removeEventListener("visibilitychange", sync);
+      window.removeEventListener("online", reconnect);
       stop?.();
     };
   }, [apply]);

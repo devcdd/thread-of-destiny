@@ -14,7 +14,7 @@ import { AddToHomeScreen } from "./OpenInApp";
 const TAB_INTROS: Record<TTabPath, string> = {
   "/": "하루에 한 편씩 글을 남기고 댓글을 달아요",
   "/calendar": "둘의 일정과 기념일이 모여요",
-  "/decide": "서로에게 묻고 같이 정해요",
+  "/decide": "둘이 이야기하고 같이 정해요",
   "/gifts": "지도와 버킷리스트, 연인 키우기가 있어요",
 };
 

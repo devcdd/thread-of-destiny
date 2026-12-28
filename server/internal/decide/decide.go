@@ -317,6 +317,9 @@ func (a *Service) HandleCreateQuestion(w http.ResponseWriter, r *http.Request) e
 			}
 		}
 	}
+	if err := a.Chat.AddQuestionCard(ctx, tx, u, id); err != nil {
+		return err
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return err
 	}
@@ -589,20 +592,32 @@ func replaceOptions(ctx context.Context, tx pgx.Tx, d questionDetail, u core.Use
 // DELETE /api/questions/{id} — 만든 사람이 상대가 답하기 전까지 지운다. 상대에게 이미 간 알림과 소식은 그대로 두고, 그 주소로 열면 찾지 못했다고 답한다.
 func (a *Service) HandleDeleteQuestion(w http.ResponseWriter, r *http.Request) error {
 	u := core.CurrentUser(r)
-	d, err := loadQuestion(r.Context(), a.DB, r.PathValue("id"), u)
+	ctx := r.Context()
+	d, err := loadQuestion(ctx, a.DB, r.PathValue("id"), u)
 	if err != nil {
 		return err
 	}
 	if err := checkEditable(d, u, errDeleteLocked); err != nil {
 		return err
 	}
-	tag, err := a.DB.Exec(r.Context(), `delete from questions q where q.id::text = $1 and q.author_id::text = $2
+	tx, err := a.DB.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	if err := a.Chat.DropQuestionCard(ctx, tx, u, d.ID); err != nil {
+		return err
+	}
+	tag, err := tx.Exec(ctx, `delete from questions q where q.id::text = $1 and q.author_id::text = $2
 		and not exists (select 1 from question_answers a where a.question_id = q.id and a.user_id::text <> $2)`, d.ID, u.ID)
 	if err != nil {
 		return err
 	}
 	if tag.RowsAffected() == 0 {
 		return errDeleteLocked
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return err
 	}
 	return httpx.NoContent(w)
 }
@@ -789,7 +804,7 @@ func chatPath(questionID, messageID string) string {
 	return "/decide/" + questionID + "/chat?message=" + messageID
 }
 
-// POST /api/questions/{id}/messages — 질문 안의 채팅이다. 같이 정하기는 언제나, 각자 답하기는 서로의 답이 열린 뒤에 쓴다. 일반 채팅은 두지 않는다.
+// POST /api/questions/{id}/messages — 질문 안의 채팅이다. 같이 정하기는 언제나, 각자 답하기는 서로의 답이 열린 뒤에 쓴다. 질문과 상관없는 이야기는 소곤소곤 채팅(chat 패키지)에서 한다.
 // 보관한 질문이면 진행 중으로 돌아온다.
 func (a *Service) HandleAddQuestionMessage(w http.ResponseWriter, r *http.Request) error {
 	var body struct {

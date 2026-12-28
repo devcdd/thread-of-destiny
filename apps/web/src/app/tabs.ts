@@ -1,4 +1,3 @@
-import type { TWhisperTab } from "@/shared/lib/settings";
 import type { TRoute } from "./router";
 
 export type TTabPath = "/" | "/calendar" | "/decide" | "/gifts";
@@ -6,16 +5,9 @@ export type TTabPath = "/" | "/calendar" | "/decide" | "/gifts";
 /** 탭에 없는 화면(패치노트 등)은 앱 탭바처럼 끄적끄적 탭에 둔다 */
 export const activeTabOf = (route: TRoute): TTabPath => {
   if (route.name === "calendar" || route.name === "calendar-new" || route.name === "calendar-edit") return "/calendar";
-  if (route.name === "decide" || route.name === "decide-new" || route.name === "balance" || route.name === "question" || route.name === "question-chat") return "/decide";
+  if (["chat", "decide", "decide-new", "balance", "question", "question-chat"].includes(route.name)) return "/decide";
   if (["gifts", "gift-box", "gift-shop", "foods", "plays", "booth", "booth-new", "booth-jam", "bucket", "pet", "settings", "stats", "stats-entries", "stats-answers", "stats-photos", "stats-voices", "map"].includes(route.name)) return "/gifts";
   return "/";
-};
-
-/** 탭을 눌렀을 때 열 주소. 소곤소곤은 다른 탭에서 넘어올 때만 마지막에 본 쪽을 열고, 질문처럼 소곤소곤 안에 있었으면 그 화면의 첫 화면으로 간다 */
-export const tabEntryPathOf = (tab: string, current: TRoute, lastWhisper: TWhisperTab) => {
-  if (tab !== "/decide") return tab;
-  const isInside = activeTabOf(current) === "/decide";
-  return (isInside ? current.name === "balance" : lastWhisper === "balance") ? "/decide/balance" : "/decide";
 };
 
 /**

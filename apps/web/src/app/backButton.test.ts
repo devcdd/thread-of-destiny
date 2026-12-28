@@ -1,12 +1,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { closeOverlay, openOverlay, type IOverlay } from "@/shared/lib/overlays";
 import { handleBackButton } from "./backButton";
-import { openAppTab } from "./openAppTab";
 import { setLeaveGuard } from "./router";
 import { setStackHandle } from "./screenStack";
 
 vi.mock("./appVersion", () => ({ hasNewVersion: () => false }));
-vi.mock("./openAppTab", () => ({ openAppTab: vi.fn() }));
 
 const back = vi.fn();
 const replaceState = vi.fn();
@@ -21,7 +19,6 @@ const at = (path: string, depth: number) => {
 beforeEach(() => {
   back.mockClear();
   replaceState.mockClear();
-  vi.mocked(openAppTab).mockClear();
   setStackHandle(undefined);
 });
 
@@ -35,13 +32,13 @@ describe("handleBackButton", () => {
     at("/", 0);
     expect(handleBackButton()).toBe(false);
     expect(back).not.toHaveBeenCalled();
-    expect(openAppTab).not.toHaveBeenCalled();
+    expect(replaceState).not.toHaveBeenCalled();
   });
 
   it("다른 탭의 첫 화면이면 끄적끄적 탭으로 간다", () => {
     at("/calendar", 0);
     expect(handleBackButton()).toBe(true);
-    expect(openAppTab).toHaveBeenCalledWith("/");
+    expect(replaceState).toHaveBeenCalledWith({ depth: 0 }, "", "/");
     expect(back).not.toHaveBeenCalled();
   });
 

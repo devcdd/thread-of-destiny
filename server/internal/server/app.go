@@ -14,6 +14,7 @@ import (
 	"thread-of-destiny/server/internal/balance"
 	"thread-of-destiny/server/internal/booth"
 	"thread-of-destiny/server/internal/bucket"
+	"thread-of-destiny/server/internal/chat"
 	"thread-of-destiny/server/internal/core"
 	"thread-of-destiny/server/internal/decide"
 	"thread-of-destiny/server/internal/diary"
@@ -46,7 +47,8 @@ func newApp(cfg core.Config, db *pgxpool.Pool) *Service {
 // newServices는 기능마다 Service를 하나씩 만들어 서로 이어 준다.
 func newServices(c *core.App) *Service {
 	m := &media.Service{App: c}
-	dec := &decide.Service{App: c}
+	ch := &chat.Service{App: c}
+	dec := &decide.Service{App: c, Chat: ch}
 	g := &geo.Service{
 		App:            c,
 		KakaoLocalBase: "https://dapi.kakao.com",
@@ -70,6 +72,7 @@ func newServices(c *core.App) *Service {
 		KakaoNativeLimiter: ratelimit.New(60, time.Minute),
 		EmailSignInLimiter: ratelimit.New(10, 10*time.Minute),
 		UnlinkLimiter:      ratelimit.New(5, time.Hour),
+		Chat:               ch,
 		Decide:             dec,
 		Geo:                g,
 		Media:              m,
@@ -82,6 +85,7 @@ func newServices(c *core.App) *Service {
 		Balance:  &balance.Service{App: c},
 		Booth:    &booth.Service{App: c, Media: m, UploadLimiter: ratelimit.New(60, time.Hour)},
 		Bucket:   &bucket.Service{App: c, Food: f, Media: m},
+		Chat:     ch,
 		Decide:   dec,
 		Diary:    &diary.Service{App: c, Media: m},
 		Food:     f,

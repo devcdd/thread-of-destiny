@@ -56,6 +56,9 @@ export const queryKeys = {
   foods: ["foods"] as const,
   plays: ["plays"] as const,
   balance: ["balance"] as const,
+  chat: ["chat"] as const,
+  /** 다시 받을 것이 아니라서 chat이 바뀔 때 같이 걸리지 않게 나눠 둔다 */
+  chatOutbox: ["chat-outbox"] as const,
   boothSheets: ["booth-sheets"] as const,
   boothJams: ["booth-jams"] as const,
   boothPresets: ["booth-presets"] as const,
@@ -81,6 +84,7 @@ export const useInvalidate = () => {
       ]),
     /** 달력과 다가오는 일정 목록이 범위만 달리 같은 일정을 보여 주고, 놀도감 카드가 이은 일정의 날을 보여 준다 */
     schedules: () => Promise.all([client.invalidateQueries({ queryKey: ["schedules"] }), client.invalidateQueries({ queryKey: queryKeys.plays })]),
+    chat: () => client.invalidateQueries({ queryKey: queryKeys.chat }),
     /** 질문 목록과 앱바 배지(내가 답하지 않았거나 새 대화가 있는 질문 수)가 같이 바뀐다 */
     questions: () =>
       Promise.all([

@@ -1,6 +1,7 @@
 package account
 
 import (
+	"thread-of-destiny/server/internal/chat"
 	"thread-of-destiny/server/internal/core"
 	"thread-of-destiny/server/internal/decide"
 	"thread-of-destiny/server/internal/geo"
@@ -26,6 +27,7 @@ type Service struct {
 	UnlinkLimiter *ratelimit.Limiter
 	// 사귄 날과 생일을 바꾼 것
 	dateEdits core.Batcher[dateEdit]
+	Chat      *chat.Service
 	Decide    *decide.Service
 	Geo       *geo.Service
 	Media     *media.Service

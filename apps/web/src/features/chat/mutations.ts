@@ -1,0 +1,73 @@
+import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { queryKeys, useInvalidate } from "@/shared/api/queryClient";
+import { haptic } from "@/shared/lib/haptics";
+import { deleteChat, getOlderChat, readChat, sendChat, updateChat, type IChatInput, type IChatMessage } from "./api";
+import { mergeMessages, prependOlder, type IChatState, type IOutgoing } from "./chatState";
+
+const useChatCache = () => {
+  const client = useQueryClient();
+  return {
+    update: (next: (state: IChatState) => IChatState) => client.setQueryData<IChatState>(queryKeys.chat, state => state && next(state)),
+    outbox: (next: (items: IOutgoing[]) => IOutgoing[]) => client.setQueryData<IOutgoing[]>(queryKeys.chatOutbox, (items = []) => next(items)),
+  };
+};
+
+const useStoreMessage = () => {
+  const { update } = useChatCache();
+  // rev는 올리지 않는다. 올리면 그 앞 번호로 온 상대의 메시지를 못 받고 지나친다.
+  return (message: IChatMessage) => void update(state => ({ ...state, messages: mergeMessages(state.messages, [message]) }));
+};
+
+/** 누르자마자 화면에 올리고 보낸 차례대로 하나씩 보낸다. 실패한 것은 같은 id로 다시 보내서 두 번 남지 않는다 */
+export const useSendChatMutation = () => {
+  const { outbox } = useChatCache();
+  const store = useStoreMessage();
+  return useMutation({
+    mutationFn: (input: IChatInput) => sendChat(input),
+    scope: { id: "chat-send" },
+    onMutate: input => {
+      outbox(items => [...items.filter(({ id }) => id !== input.id), { ...input, createdAt: new Date().toISOString(), status: "sending" }]);
+    },
+    onSuccess: message => {
+      store(message);
+      outbox(items => items.filter(({ id }) => id !== message.id));
+    },
+    onError: (_, input) => {
+      haptic("error");
+      outbox(items => items.map(item => (item.id === input.id ? { ...item, status: "failed" } : item)));
+    },
+  });
+};
+
+/** 보내지 못한 메시지를 화면에서 뺀다 */
+export const useDropOutgoing = () => {
+  const { outbox } = useChatCache();
+  return (id: string) => void outbox(items => items.filter(item => item.id !== id));
+};
+
+export const useUpdateChatMutation = () => {
+  const store = useStoreMessage();
+  return useMutation({ mutationFn: ({ id, body }: { id: string; body: string }) => updateChat(id, body), onSuccess: store });
+};
+
+export const useDeleteChatMutation = () => {
+  const store = useStoreMessage();
+  return useMutation({ mutationFn: (id: string) => deleteChat(id), onSuccess: store });
+};
+
+export const useLoadOlderMutation = () => {
+  const { update } = useChatCache();
+  return useMutation({ mutationFn: (seq: number) => getOlderChat(seq), onSuccess: page => void update(state => prependOlder(state, page)) });
+};
+
+export const useReadChatMutation = () => {
+  const { update } = useChatCache();
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (seq: number) => readChat(seq),
+    onSuccess: (_, seq) => {
+      update(state => ({ ...state, myReadSeq: Math.max(state.myReadSeq, seq) }));
+      void invalidate.me();
+    },
+  });
+};

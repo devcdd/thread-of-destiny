@@ -123,10 +123,10 @@ func (a *Service) routes() http.Handler {
 	handle("GET /api/feed/{file}", a.Schedule.HandleFeed)
 
 	handle("GET /api/questions", a.RequireCouple(a.Decide.HandleListQuestions))
-	handle("POST /api/questions", a.RequireCouple(a.Touches(a.Decide.HandleCreateQuestion, core.AreaDecide)))
+	handle("POST /api/questions", a.RequireCouple(a.Touches(a.Decide.HandleCreateQuestion, core.AreaDecide, core.AreaChat)))
 	handle("GET /api/questions/{id}", a.RequireCouple(a.Decide.HandleGetQuestion))
 	handle("PUT /api/questions/{id}", a.RequireCouple(a.Touches(a.Decide.HandleUpdateQuestion, core.AreaDecide)))
-	handle("DELETE /api/questions/{id}", a.RequireCouple(a.Touches(a.Decide.HandleDeleteQuestion, core.AreaDecide)))
+	handle("DELETE /api/questions/{id}", a.RequireCouple(a.Touches(a.Decide.HandleDeleteQuestion, core.AreaDecide, core.AreaChat)))
 	handle("PUT /api/questions/{id}/answer", a.RequireCouple(a.Touches(a.Decide.HandleAnswerQuestion, core.AreaDecide)))
 	handle("PUT /api/questions/{id}/decision", a.RequireCouple(a.Touches(a.Decide.HandleDecideQuestion, core.AreaDecide)))
 	handle("POST /api/questions/{id}/options", a.RequireCouple(a.Touches(a.Decide.HandleAddOption, core.AreaDecide)))
@@ -138,6 +138,12 @@ func (a *Service) routes() http.Handler {
 	handle("POST /api/questions/{id}/later", a.RequireCouple(a.Touches(a.Decide.HandleAnswerLater, core.AreaDecide)))
 	handle("PUT /api/questions/{id}/pinned", a.RequireCouple(a.Touches(a.Decide.HandlePinQuestion, core.AreaDecide)))
 	handle("PUT /api/questions/{id}/archived", a.RequireCouple(a.Touches(a.Decide.HandleArchiveQuestion, core.AreaDecide)))
+
+	handle("GET /api/chat/messages", a.RequireCouple(a.Chat.HandleListMessages))
+	handle("POST /api/chat/messages", a.RequireCouple(a.Touches(a.Chat.HandleSendMessage, core.AreaChat)))
+	handle("PUT /api/chat/messages/{id}", a.RequireCouple(a.Touches(a.Chat.HandleUpdateMessage, core.AreaChat)))
+	handle("DELETE /api/chat/messages/{id}", a.RequireCouple(a.Touches(a.Chat.HandleDeleteMessage, core.AreaChat)))
+	handle("POST /api/chat/read", a.RequireCouple(a.Touches(a.Chat.HandleRead, core.AreaChat)))
 
 	handle("GET /api/balance", a.RequireCouple(a.Balance.HandleListGames))
 	handle("PUT /api/balance/{id}/answer", a.RequireCouple(a.Touches(a.Balance.HandleAnswerGame, core.AreaBalance)))

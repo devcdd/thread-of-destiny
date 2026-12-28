@@ -20,7 +20,6 @@ export const formOf = (example?: IQuestionExample): IQuestionForm =>
         ...EMPTY_QUESTION_FORM,
         type: example.type,
         options: example.options.length >= 2 ? example.options : EMPTY_QUESTION_FORM.options,
-        answer: example.answer ?? null,
       }
     : EMPTY_QUESTION_FORM;
 

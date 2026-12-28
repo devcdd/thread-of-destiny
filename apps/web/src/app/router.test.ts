@@ -221,10 +221,10 @@ describe("goBackOr", () => {
 describe("parseRoute", () => {
   it("주소를 화면으로 바꾼다", () => {
     expect(parseRoute("/")).toEqual({ name: "diary" });
-    expect(parseRoute("/decide")).toEqual({ name: "decide", archived: false });
+    expect(parseRoute("/decide")).toEqual({ name: "chat" });
+    expect(parseRoute("/decide/questions")).toEqual({ name: "decide", archived: false });
     expect(parseRoute("/decide/new")).toEqual({ name: "decide-new" });
     expect(parseRoute("/decide/new?example=eat")).toEqual({ name: "decide-new", example: "eat" });
-    expect(parseRoute("/decide/new?game=love-001")).toEqual({ name: "decide-new", game: "love-001" });
     expect(parseRoute("/decide/balance")).toEqual({ name: "balance" });
     expect(parseRoute("/decide/balance?view=results")).toEqual({ name: "balance", view: "results" });
     expect(parseRoute("/decide/balance?view=nope")).toEqual({ name: "balance" });
@@ -341,6 +341,7 @@ describe("parseRoute", () => {
     const id = "24450450-378a-47c6-b306-acc8e5479e03";
     const message = "0b9c7e2a-4f1d-4c3a-9e8b-1a2b3c4d5e6f";
     expect(parseRoute(`/decide/${id}/chat?message=${message}`)).toEqual({ name: "question-chat", id, message });
+    expect(parseRoute(`/decide?message=${message}`)).toEqual({ name: "chat", message });
     expect(parseRoute(`/decide/${id}/chat?message=nope`)).toEqual({ name: "question-chat", id });
     expect(parseRoute(`/decide/${id}?message=${message}`)).toEqual({ name: "question", id });
   });
@@ -360,7 +361,8 @@ describe("parseRoute", () => {
 
   it("질문 목록은 쿼리스트링으로 보관함을 연다", () => {
     expect(parseRoute("/decide?view=archived")).toEqual({ name: "decide", archived: true });
-    expect(parseRoute("/decide?view=nope")).toEqual({ name: "decide", archived: false });
+    expect(parseRoute("/decide/questions?view=archived")).toEqual({ name: "decide", archived: true });
+    expect(parseRoute("/decide/questions?view=nope")).toEqual({ name: "decide", archived: false });
   });
 
   it("모르는 주소는 끄적끄적으로 보낸다", () => {
@@ -386,9 +388,10 @@ describe("isTabRoot", () => {
     expect(isTabRoot(parseRoute("/?day=2026-12-01"))).toBe(true);
     expect(isTabRoot(parseRoute("/calendar"))).toBe(true);
     expect(isTabRoot(parseRoute("/calendar/new"))).toBe(false);
-    expect(isTabRoot(parseRoute("/decide?view=archived"))).toBe(true);
+    expect(isTabRoot(parseRoute("/decide"))).toBe(true);
+    expect(isTabRoot(parseRoute("/decide/questions"))).toBe(false);
     expect(isTabRoot(parseRoute("/decide/24450450-378a-47c6-b306-acc8e5479e03"))).toBe(false);
-    expect(isTabRoot(parseRoute("/decide/balance"))).toBe(true);
+    expect(isTabRoot(parseRoute("/decide/balance"))).toBe(false);
     expect(isTabRoot(parseRoute("/settings"))).toBe(false);
     expect(isTabRoot(parseRoute("/gifts/bucket"))).toBe(false);
   });

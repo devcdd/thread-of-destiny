@@ -1100,3 +1100,37 @@ create table if not exists booth_purchases (
     created_at timestamptz not null default now()
 );
 create index if not exists booth_purchases_user on booth_purchases (user_id);
+
+-- 소곤소곤 채팅. chat_rev는 커플의 채팅이 바뀔 때마다 1씩 커지는 번호다. 올리면서 커플 행을 잠가서, 번호가 작은 변경이 늦게 커밋돼 빠지는 일이 없다.
+alter table couples add column if not exists chat_rev bigint not null default 0;
+create table if not exists chat_messages (
+    -- 화면이 만든 id. 답을 못 받아 다시 보내도 한 번만 남는다.
+    id uuid primary key,
+    couple_id uuid not null references couples(id) on delete cascade,
+    user_id uuid not null references users(id) on delete cascade,
+    -- 보낸 차례. 보낼 때의 chat_rev라서 커플 안에서 겹치지 않는다.
+    seq bigint not null,
+    -- 마지막으로 보내거나 수정하거나 지운 때의 chat_rev. 화면은 마지막으로 받은 번호보다 큰 것만 받는다.
+    rev bigint not null,
+    -- text는 글, question은 정하자 질문 카드, game은 밸런스게임 카드다.
+    kind text not null check (kind in ('text', 'question', 'game')),
+    body text not null default '',
+    question_id uuid references questions(id) on delete set null,
+    game_id text,
+    -- 화면 전체에 띄우는 효과
+    effect text check (effect in ('fireworks', 'moon', 'sun', 'hearts')),
+    created_at timestamptz not null default now(),
+    edited_at timestamptz,
+    -- 지운 때. 행은 남기고 글만 지워서 그 자리가 지운 메시지로 보인다.
+    deleted_at timestamptz,
+    unique (couple_id, seq)
+);
+create index if not exists idx_chat_messages_rev on chat_messages (couple_id, rev);
+create index if not exists idx_chat_messages_question on chat_messages (question_id) where question_id is not null;
+-- 어디까지 읽었는지. 커플이 바뀌면 번호를 처음부터 세어서 커플마다 둔다.
+create table if not exists chat_reads (
+    couple_id uuid not null references couples(id) on delete cascade,
+    user_id uuid not null references users(id) on delete cascade,
+    read_seq bigint not null,
+    primary key (couple_id, user_id)
+);

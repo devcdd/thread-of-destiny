@@ -47,7 +47,15 @@ const useQuestionActionMutation = <T extends { id: string }>(mutationFn: (variab
 
 export const useCreateQuestionMutation = () => {
   const store = useStoreQuestion();
-  return useMutation({ mutationFn: createQuestion, onSuccess: store });
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: createQuestion,
+    onSuccess: question => {
+      store(question);
+      // 서버가 채팅에 질문 카드를 올린다.
+      void invalidate.chat();
+    },
+  });
 };
 
 export const useAddQuestionMessageMutation = () =>
@@ -92,6 +100,7 @@ export const useDeleteQuestionMutation = () => {
       // 지운 화면이 뒤로 빠지는 동안은 그대로 보이게, 지금 다시 받지 않고 다음에 열 때 다시 받게만 해 둔다.
       void client.invalidateQueries({ queryKey: queryKeys.question(id), refetchType: "none" });
       void invalidate.questions();
+      void invalidate.chat();
     },
     onError: (reason, id) => {
       if (isStale(reason)) void client.invalidateQueries({ queryKey: queryKeys.question(id) });

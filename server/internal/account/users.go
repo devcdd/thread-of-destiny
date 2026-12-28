@@ -36,6 +36,8 @@ type meResponse struct {
 	Passes  *core.PassInfo `json:"passes"`
 	// 내가 답할 차례이거나 아직 읽지 않은 대화가 있는 소곤소곤 질문 수
 	WaitingQuestions int `json:"waitingQuestions"`
+	// 소곤소곤 채팅에서 아직 읽지 않은 메시지 수
+	UnreadChats int `json:"unreadChats"`
 	// 화면이 오늘을 따로 계산하지 않게 서버가 한국 시간 기준 오늘을 알려 준다.
 	Today string `json:"today"`
 	// 어드민 화면을 열 수 있는 계정인지. 화면은 이 값으로 설정에 어드민 메뉴를 띄운다.
@@ -94,6 +96,9 @@ func (a *Service) HandleMe(w http.ResponseWriter, r *http.Request) error {
 		res.Couple = &couple
 		res.Passes = &passes
 		res.WaitingQuestions = waiting
+		if res.UnreadChats, err = a.Chat.Unread(ctx, u); err != nil {
+			return err
+		}
 	}
 	return httpx.WriteJSON(w, http.StatusOK, res)
 }

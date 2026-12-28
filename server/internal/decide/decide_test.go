@@ -888,3 +888,29 @@ func TestSearchQuestions(t *testing.T) {
 	expect(me, "바다보이는집", false, []string{}, 0)
 	expect(me, "지운 메시지", false, []string{}, 0)
 }
+
+func TestQuestionCardFollowsQuestion(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	_, q := call(t, a.HandleCreateQuestion, me, http.MethodPost, "", `{"title":"뭐 먹을까?","kind":"text","mode":"together"}`)
+	card := func() (questionID *string, isDeleted bool) {
+		t.Helper()
+		if err := a.DB.QueryRow(context.Background(), `select question_id::text, deleted_at is not null from chat_messages where couple_id = $1 and kind = 'question'`, me.CoupleID).
+			Scan(&questionID, &isDeleted); err != nil {
+			t.Fatal(err)
+		}
+		return questionID, isDeleted
+	}
+	if id, isDeleted := card(); id == nil || *id != q.ID || isDeleted {
+		t.Fatalf("질문을 만들면 채팅에 카드가 올라간다: %v %v", id, isDeleted)
+	}
+	if n, err := a.Chat.Unread(context.Background(), partner); err != nil || n != 0 {
+		t.Fatalf("질문 카드는 정하자 배지가 세어서 새 대화로 치지 않는다: %d %v", n, err)
+	}
+	if code, _ := call(t, a.HandleDeleteQuestion, me, http.MethodDelete, q.ID, ""); code != http.StatusNoContent {
+		t.Fatalf("지우기: %d", code)
+	}
+	if id, isDeleted := card(); id != nil || !isDeleted {
+		t.Fatalf("질문을 지우면 카드는 지운 자리로 남는다: %v %v", id, isDeleted)
+	}
+}

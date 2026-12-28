@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import { navigate, type TBalanceView } from "@/app/router";
 import { useIsScreenActive } from "@/app/screenStack";
-import { WhisperTabs } from "@/features/decide/components/WhisperTabs";
 import type { TBalanceChoice } from "@/features/balance/api";
 import { isUnseenResult, queueOf, resultsOf, waitingOf } from "@/features/balance/balance";
 import { useSeenResultAt, useSeenTurns, useSkippedGames } from "@/features/balance/deviceMemory";
@@ -11,7 +10,7 @@ import { haptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
 import { LoadState } from "@/shared/ui/LoadState";
 import { PageFooter } from "@/shared/ui/PageFooter";
-import { PageHeader } from "@/shared/ui/PageHeader";
+import { BackTitle, goUpTo, PageHeader } from "@/shared/ui/PageHeader";
 import { Button, Segmented } from "@/shared/ui/ui";
 import { InviteButton } from "./InviteButton";
 import { PlayCard } from "./PlayCard";
@@ -90,10 +89,9 @@ export const BalancePage = ({
 
   return (
     <main className="relative mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
-      <PageHeader hasActions>
-        <h1 className="text-[1.3rem] font-bold whitespace-nowrap">소곤소곤</h1>
+      <PageHeader>
+        <BackTitle title="밸런스게임" onBack={() => goUpTo("/decide")} />
       </PageHeader>
-      <WhisperTabs value="balance" />
       {!isLoaded && <LoadState query={gamesQuery} />}
       {isLoaded && (
         <>

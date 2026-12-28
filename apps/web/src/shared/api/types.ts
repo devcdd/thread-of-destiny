@@ -53,6 +53,8 @@ export interface IMe {
   today: string;
   /** 내가 아직 답하지 않았거나 상대가 남긴 새 대화가 있는 소곤소곤 질문 수 */
   waitingQuestions: number;
+  /** 소곤소곤 채팅에서 아직 읽지 않은 메시지 수. 예전 서버는 보내지 않는다 */
+  unreadChats?: number;
   /** 설정에서 끈 알림 종류. 예전 서버는 보내지 않는다 */
   pushMuted?: TPushKind[];
   /** 살금살금 모드. 켜 두면 내가 무엇을 해도 상대에게 푸시가 가지 않는다. 예전 서버는 보내지 않는다 */

@@ -140,7 +140,7 @@ const (
 	PushDiary    = "diary"
 	PushComment  = "comment"
 	PushSchedule = "schedule"
-	// 정하자의 대화. 예전에는 끄적끄적 댓글(comment)과 묶여 있었다.
+	// 소곤소곤 채팅과 정하자 질문 안의 대화. 예전에는 끄적끄적 댓글(comment)과 묶여 있었다.
 	PushChat = "chat"
 	// 일정 알림. 일정 주인에게 정한 때에 보낸다.
 	PushReminder = "reminder"
