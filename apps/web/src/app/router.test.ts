@@ -148,10 +148,10 @@ describe("dropQueryParam", () => {
 
 describe("openTab", () => {
   it("지금 탭의 첫 화면에서 그 탭을 다시 누르면 맨 위로 올린다", () => {
-    const history = fakeHistory(["/decide"]);
+    const history = fakeHistory(["/calendar"]);
     history.window.scrollY = 900;
-    openTab("/decide");
-    expect(history.paths()).toEqual(["/decide"]);
+    openTab("/calendar");
+    expect(history.paths()).toEqual(["/calendar"]);
     expect(history.window.scrollTo).toHaveBeenCalledWith({ top: 0, behavior: "smooth" });
   });
 
@@ -173,6 +173,70 @@ describe("openTab", () => {
     expect(history.current()).toBe("/calendar");
     expect(historyDepth()).toBe(0);
     expect(rememberedTabScroll("/gifts")).toBe(320);
+  });
+});
+
+describe("소곤소곤에 들어가고 나가기", () => {
+  const id = "24450450-378a-47c6-b306-acc8e5479e03";
+  const exit = goBackOr("/");
+
+  it("탭으로 열면 보던 화면 위에 쌓여서 나가면 그 화면으로 돌아간다", () => {
+    const history = fakeHistory(["/calendar"]);
+    openTab("/decide");
+    expect(history.paths()).toEqual(["/calendar", "/decide"]);
+    exit();
+    expect(history.current()).toBe("/calendar");
+  });
+
+  it("알림으로 바로 열었으면 나갈 때 끄적끄적으로 간다", () => {
+    const history = fakeHistory([`/decide?message=${id}`]);
+    dropQueryParam("message");
+    exit();
+    expect(history.paths()).toEqual(["/"]);
+  });
+
+  it("채팅을 보다가 채팅 알림을 누르면 기록을 쌓지 않는다", () => {
+    const history = fakeHistory(["/calendar"]);
+    openTab("/decide");
+    navigate(`/decide?message=${id}`);
+    expect(history.paths()).toEqual(["/calendar", `/decide?message=${id}`]);
+    dropQueryParam("message");
+    exit();
+    expect(history.current()).toBe("/calendar");
+  });
+
+  it("안쪽 화면에서 채팅 알림을 누르면 쌓여 있던 채팅으로 돌아가 그 메시지를 연다", () => {
+    const history = fakeHistory(["/calendar"]);
+    openTab("/decide");
+    navigate("/decide/questions");
+    navigate(`/decide/${id}`);
+    navigate(`/decide?message=${id}`);
+    expect(history.current()).toBe(`/decide?message=${id}`);
+    expect(historyDepth()).toBe(1);
+    exit();
+    expect(history.current()).toBe("/calendar");
+  });
+
+  it("목록에서 연 질문을 채팅에 공유해도 나가기 한 번으로 나간다", () => {
+    const history = fakeHistory(["/calendar"]);
+    openTab("/decide");
+    navigate("/decide/questions");
+    navigate(`/decide/${id}`);
+    stackUnder("/decide/questions");
+    goUpTo("/decide");
+    expect(history.current()).toBe("/decide");
+    expect(historyDepth()).toBe(1);
+    exit();
+    expect(history.current()).toBe("/calendar");
+  });
+
+  it("채팅을 다른 화면으로 바꾼 뒤에는 없는 채팅으로 돌아가지 않는다", () => {
+    const history = fakeHistory(["/calendar"]);
+    openTab("/decide");
+    navigate("/gifts", { replace: true });
+    navigate("/gifts/shop");
+    openTab("/decide");
+    expect(history.paths()).toEqual(["/calendar", "/gifts", "/gifts/shop", "/decide"]);
   });
 });
 
@@ -388,7 +452,8 @@ describe("isTabRoot", () => {
     expect(isTabRoot(parseRoute("/?day=2026-12-01"))).toBe(true);
     expect(isTabRoot(parseRoute("/calendar"))).toBe(true);
     expect(isTabRoot(parseRoute("/calendar/new"))).toBe(false);
-    expect(isTabRoot(parseRoute("/decide"))).toBe(true);
+    expect(isTabRoot(parseRoute("/gifts"))).toBe(true);
+    expect(isTabRoot(parseRoute("/decide"))).toBe(false);
     expect(isTabRoot(parseRoute("/decide/questions"))).toBe(false);
     expect(isTabRoot(parseRoute("/decide/24450450-378a-47c6-b306-acc8e5479e03"))).toBe(false);
     expect(isTabRoot(parseRoute("/decide/balance"))).toBe(false);

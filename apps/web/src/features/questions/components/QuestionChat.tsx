@@ -13,7 +13,6 @@ import { useQuestion } from "@/features/questions/queries";
 import { isSubmitEnter } from "@/features/questions/submitEnter";
 import { useMarkQuestionRead } from "@/features/questions/useMarkQuestionRead";
 import { useFocusItem } from "@/shared/hooks/useFocusItem";
-import { HAS_NATIVE_TAB_BAR } from "@/shared/lib/shell";
 import { AutoGrowTextarea } from "@/shared/ui/AutoGrowTextarea";
 import { LoadState } from "@/shared/ui/LoadState";
 import { BackTitle, goUpTo, PageHeader } from "@/shared/ui/PageHeader";
@@ -26,11 +25,8 @@ import { MessageText } from "./MessageText";
 // 창 대신 메시지 목록만 스크롤한다. 키보드가 올라오면 --kb만큼 줄어서 머리는 위에, 입력 막대는 키보드 바로 위에 남는다.
 const PINNED_MAIN = "fixed inset-x-0 top-0 flex h-[calc(100dvh-var(--kb,0px))] flex-col bg-paper pt-[max(0.75rem,env(safe-area-inset-top))]";
 
-// 키보드가 내려가 있으면 아래 탭바만큼 띄우고, 올라오면 탭바가 키보드 뒤로 숨어서 그만큼 줄인다.
-// iOS 앱은 safe-area-inset-bottom에 탭바 높이까지 들어 있고, 웹과 Android 앱은 하단 앱바(4rem)를 따로 더한다.
-const BAR_PADDING = HAS_NATIVE_TAB_BAR
-  ? "pb-[max(0.625rem,calc(env(safe-area-inset-bottom)-var(--kb,0px)))]"
-  : "pb-[max(0.625rem,calc(4.625rem+env(safe-area-inset-bottom)-var(--kb,0px)))]";
+// 키보드가 올라오면 기기 아래 여백이 그 뒤로 숨어서 그만큼 줄인다.
+const BAR_PADDING = "pb-[max(0.625rem,calc(env(safe-area-inset-bottom)-var(--kb,0px)))]";
 
 // 맨 아래에서 이만큼 안쪽이면 마지막 말을 보고 있는 것으로 친다.
 const END_SLOP_PX = 24;

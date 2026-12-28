@@ -133,7 +133,7 @@ export const BalancePage = ({
             ))}
         </>
       )}
-      <PageFooter />
+      <PageFooter hasTabBar={false} />
     </main>
   );
 };

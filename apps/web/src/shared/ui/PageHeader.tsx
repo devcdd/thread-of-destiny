@@ -98,7 +98,8 @@ export const BackTitle = ({ title, onBack }: { title: string; onBack: () => void
 
 export { goBackOr, goUpTo } from "@/app/router";
 
-const PokeButton = () => {
+/** 콕 찌르기. hasActions를 켜지 않는 채팅은 이것만 end로 넘긴다 */
+export const PokeButton = () => {
   const me = useMe().data;
   const partner = me?.partner;
   const pending = useSyncExternalStore(subscribePokes, getPendingPokes);

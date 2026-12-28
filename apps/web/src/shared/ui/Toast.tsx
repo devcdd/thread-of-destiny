@@ -96,12 +96,10 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
           // iOS 앱은 safe-area-inset-bottom이 탭바 높이까지 담고 있어서, 그대로 두면 탭바 윗변에 붙어 겹쳐 보인다.
           isAtTop
             ? "top-[calc(max(0.75rem,env(safe-area-inset-top))+3.25rem)]"
-            : HAS_NATIVE_TAB_BAR
-              ? isChat
-                ? "bottom-[calc(max(0.625rem,env(safe-area-inset-bottom))+var(--kb,0px)+4.5rem)]"
-                : "bottom-[calc(max(1.5rem,env(safe-area-inset-bottom)+1rem)+var(--kb,0px))]"
-              : isChat
-                ? "bottom-[calc(max(calc(4rem+env(safe-area-inset-bottom)),var(--kb,0px))+5rem)]"
+            : isChat
+              ? "bottom-[calc(max(env(safe-area-inset-bottom),var(--kb,0px))+5rem)]"
+              : HAS_NATIVE_TAB_BAR
+                ? "bottom-[calc(max(1.5rem,env(safe-area-inset-bottom)+1rem)+var(--kb,0px))]"
                 : "bottom-[calc(5rem+env(safe-area-inset-bottom)+var(--kb,0px))]",
           isVisible ? "translate-y-0 opacity-100" : cx("opacity-0", isAtTop ? "-translate-y-2" : "translate-y-2"),
         )}

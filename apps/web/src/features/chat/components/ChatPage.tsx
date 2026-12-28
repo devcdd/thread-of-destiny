@@ -15,6 +15,7 @@ import { useSendPhotos } from "@/features/chat/useSendPhotos";
 import { PHOTO_ACCEPT } from "@/features/diary/components/Photos";
 import { VoiceComposer } from "@/features/diary/components/VoiceComment";
 import { unsentVoiceKey, useUnsentVoice } from "@/features/diary/voiceDrafts";
+import { DoodleButton, DoorIcon } from "@/features/pet/components/PetIcons";
 import { chatLayoutOf, messageMetaOf } from "@/features/questions/chatLayout";
 import { MessageEditDialog } from "@/features/questions/components/MessageEditDialog";
 import { MessageText } from "@/features/questions/components/MessageText";
@@ -25,12 +26,11 @@ import { fillOf } from "@/shared/lib/colors";
 import { formatDayLabel } from "@/shared/lib/dates";
 import { useDraft } from "@/shared/lib/drafts";
 import { haptic } from "@/shared/lib/haptics";
-import { HAS_NATIVE_TAB_BAR } from "@/shared/lib/shell";
 import { AutoGrowTextarea } from "@/shared/ui/AutoGrowTextarea";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { ImageViewer } from "@/shared/ui/ImageViewer";
 import { LoadState } from "@/shared/ui/LoadState";
-import { PageHeader } from "@/shared/ui/PageHeader";
+import { goBackOr, PageHeader, PokeButton } from "@/shared/ui/PageHeader";
 import { Button, ChevronIcon, CloseIcon, cx, smoothScroll, TAP_AREA, TAP_AREA_Y, useIsOverlayOpen, usePinnedScreen } from "@/shared/ui/ui";
 import { GameCard, GiftCard, GoneCard, NoticeCard, QuestionCard } from "./ChatCards";
 import { EffectIcon, MoreIcon, PaperPlaneIcon, PlusIcon, SearchIcon } from "./ChatIcons";
@@ -40,12 +40,13 @@ import { ChatSheet } from "./ChatSheet";
 import { HoldArea, MessageMenu } from "./MessageMenu";
 import { NoticeBar, NoticeDialog } from "./NoticeDialog";
 
-// 창 대신 메시지 목록만 스크롤한다. 앱의 탭 첫 화면은 main에 최소 높이를 줘서(App의 tabSpace) 키보드만큼 줄지 못하게 막으니 되돌린다.
-const PINNED_MAIN = "fixed inset-x-0 top-0 flex h-[calc(100dvh-var(--kb,0px))] min-h-0! flex-col bg-paper pt-[max(0.75rem,env(safe-area-inset-top))]";
+// 창 대신 메시지 목록만 스크롤한다.
+const PINNED_MAIN = "fixed inset-x-0 top-0 flex h-[calc(100dvh-var(--kb,0px))] flex-col bg-paper pt-[max(0.75rem,env(safe-area-inset-top))]";
 
-// 입력 막대 아래에 비우는 높이. 하단 탭 자리이고, 키보드가 올라오면 탭바가 그 뒤로 숨어서 그만큼 줄인다.
-// iOS 앱은 safe-area-inset-bottom에 탭바 높이까지 들어 있고, 웹과 Android 앱은 하단 앱바(4rem)를 따로 더한다.
-const TAB_SPACE = HAS_NATIVE_TAB_BAR ? "max(0px, calc(env(safe-area-inset-bottom) - 0.625rem - var(--kb, 0px)))" : "max(0px, calc(4rem + env(safe-area-inset-bottom) - var(--kb, 0px)))";
+// 입력 막대 아래에 비우는 높이. 막대의 아래 여백(0.625rem)은 빼고, 키보드가 올라오면 그만큼 줄인다.
+const BOTTOM_SPACE = "max(0px, calc(env(safe-area-inset-bottom) - 0.625rem - var(--kb, 0px)))";
+
+const goBack = goBackOr("/");
 
 const END_SLOP_PX = 24;
 // 맨 위에 닿기 전에 미리 받아서 올리는 손이 멈추지 않게 한다.
@@ -61,7 +62,7 @@ const usePageVisible = () => useSyncExternalStore(subscribeVisibility, () => doc
 /** 채팅 위에 열려 있는 것. 한 번에 하나만 연다 */
 type TOpened = { name: "sheet" } | { name: "notice" } | { name: "search" } | { name: "photo"; photoId: string } | { name: "menu" | "edit" | "delete"; id: string };
 
-/** 소곤소곤 탭의 첫 화면. 둘이 이야기하고, 정하자와 밸런스게임과 효과는 + 시트에서 꺼낸다 */
+/** 소곤소곤 탭의 첫 화면. 하단 앱바 없이 나가기 버튼으로 나간다. 둘이 이야기하고, 정하자와 밸런스게임과 효과는 + 시트에서 꺼낸다 */
 export const ChatPage = ({ me, partner, colors, focusMessageId }: { me: IMe; partner: IUser; colors: { mine: string; partner: string }; focusMessageId?: string }) => {
   usePinnedScreen();
   const { user } = me;
@@ -285,19 +286,24 @@ export const ChatPage = ({ me, partner, colors, focusMessageId }: { me: IMe; par
   return (
     <main className={PINNED_MAIN}>
       <PageHeader
-        hasActions
         end={
-          <button
-            type="button"
-            aria-label="채팅 검색"
-            onClick={() => setOpened({ name: "search" })}
-            className={cx("rounded-full p-2 text-muted hover:bg-card hover:text-ink active:opacity-60", TAP_AREA_Y)}
-          >
-            <SearchIcon />
-          </button>
+          <>
+            <button
+              type="button"
+              aria-label="채팅 검색"
+              onClick={() => setOpened({ name: "search" })}
+              className={cx("rounded-full p-2 text-muted hover:bg-card hover:text-ink active:opacity-60", TAP_AREA_Y)}
+            >
+              <SearchIcon />
+            </button>
+            <PokeButton />
+          </>
         }
       >
-        <h1 className="text-[1.3rem] font-bold whitespace-nowrap">소곤소곤</h1>
+        <DoodleButton label="나가기" onClick={goBack} className="size-10! shrink-0">
+          <DoorIcon className="size-7" />
+        </DoodleButton>
+        <h1 className="min-w-0 truncate text-[1.3rem] font-bold">소곤소곤</h1>
       </PageHeader>
       {notice?.body && (
         <div className="mx-auto w-full max-w-3xl shrink-0 px-3 pb-2 sm:px-6">
@@ -494,7 +500,7 @@ export const ChatPage = ({ me, partner, colors, focusMessageId }: { me: IMe; par
         </div>
       </form>
 
-      <div className="shrink-0" style={{ height: TAB_SPACE }} />
+      <div className="shrink-0" style={{ height: BOTTOM_SPACE }} />
       <input
         ref={photoInputRef}
         type="file"

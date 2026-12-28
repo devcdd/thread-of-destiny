@@ -11,7 +11,7 @@ import { colorsOf } from "@/shared/lib/colors";
 import { clearAllDrafts, setDraftOwner } from "@/shared/lib/drafts";
 import { handleBackButton } from "@/app/backButton";
 import { APP_TABS, BottomBar, tabBadgeOf } from "@/app/components/BottomBar";
-import { appTabPathOf } from "./tabs";
+import { activeTabOf, appTabPathOf } from "./tabs";
 import { CalendarPage } from "@/features/calendar/components/CalendarPage";
 import { EditSchedulePage, NewSchedulePage } from "@/features/calendar/components/SchedulePage";
 import { BalancePage } from "@/features/balance/components/BalancePage";
@@ -135,6 +135,9 @@ const keepsScreen = (path: string) => !UNKEPT_SCREENS.has(parseRoute(path).name)
 
 // 연인 키우기와 지도 화면은 화면 전체를 쓴다.
 const isFullScreenRoute = (route: TRoute) => route.name === "pet" || route.name === "map";
+
+// 네컷 만들기의 조작판은 탭 자리까지 쓴다. 소곤소곤은 채팅의 나가기 버튼으로 나가고, 안쪽 화면에서만 앱바가 다시 나오지 않게 모두 숨긴다.
+const hidesTabBarOn = (route: TRoute) => isFullScreenRoute(route) || route.name === "booth-new" || activeTabOf(route) === "/decide";
 
 /**
  * 앱은 상태 표시줄 밑까지 웹을 펼쳐서, 스크롤한 글이 시계 뒤로 지나가지 않게 그 자리를 덮는다. 브라우저에서는 높이가 0이다.
@@ -303,8 +306,8 @@ const AppBody = () => {
   // 연인 키우기와 지도 화면은 화면 전체를 쓰려고 하단 탭을 숨긴다.
   const isFullScreen = isFullScreenRoute(route);
   const topOverlay = useTopOverlay();
-  // 네컷 만들기의 조작판과 아래에서 올라오는 시트는 탭 자리까지 써서 탭만 숨긴다. 뒤로 밀기와 상태 표시줄 덮개는 다른 화면처럼 둔다.
-  const hidesTabBar = isOnboarding || isFullScreen || route.name === "booth-new" || topOverlay === "sheet";
+  // 아래에서 올라오는 시트는 탭 자리까지 쓴다.
+  const hidesTabBar = isOnboarding || hidesTabBarOn(route) || topOverlay === "sheet";
 
   const isOverlayOpen = useIsOverlayOpen();
   const hasLeaveGuard = useHasLeaveGuard();
@@ -345,11 +348,12 @@ const AppBody = () => {
   const nativeBarRef = useLatestRef(nativeBar);
   // 화면이 옆으로 빠지며 탭 첫 화면으로 돌아갈 때는 다 빠지기를 기다리지 않고 손을 떼거나 뒤로 가기를 누른 순간 탭바를 올려서 두 움직임이 이어지게 한다.
   // 앱이 직접 밀 때는 밀기 시작할 때 불러서, 미는 동안 탭바가 앞 화면과 같이 보인다.
-  // 탭바만 바꿔서 bar만 보낸다. 뒤로 가지 못하면 지금 화면의 탭바 상태로 되돌린다.
+  // 소곤소곤에서 나갈 때는 고른 탭도 바뀌어서 path를 같이 보낸다. 뒤로 가지 못하면 지금 화면의 탭바 상태로 되돌린다.
   const raiseTabBarEarly = useCallback((path: string) => {
     if (!HAS_NATIVE_BRIDGE || nativeBarRef.current === "shown" || !isTabRoot(parseRoute(path))) return undefined;
-    notifyNative({ type: "state", bar: "shown" });
-    return () => notifyNative({ type: "state", bar: nativeBarRef.current });
+    const tabPathOf = (url: string) => appTabPathOf(parseRoute(url), url.split("?")[0]!);
+    notifyNative({ type: "state", path: tabPathOf(path), bar: "shown" });
+    return () => notifyNative({ type: "state", path: tabPathOf(location.pathname + location.search), bar: nativeBarRef.current });
   }, []);
   // 팝업이 열린 그 프레임 안에 앱이 탭바를 숨기도록 화면을 그리기 전에 보낸다.
   useLayoutEffect(() => {
@@ -614,6 +618,8 @@ const AppBody = () => {
                   <>
                     {!isFullScreenRoute(screenRoute) && <StatusBarCover />}
                     {renderPage(me, screenRoute)}
+                    {/* 앱바를 숨기는 화면이 옆으로 들어오고 나가는 동안, 밑에 깔린 앞 화면에는 앱바가 그대로 보이게 한다. */}
+                    {IS_ANDROID_SHELL && hidesTabBarOn(route) && !hidesTabBarOn(screenRoute) && <BottomBar route={screenRoute} waiting={waiting} unopened={unopened} />}
                   </>
                 );
               }}
@@ -645,8 +651,8 @@ const AppBody = () => {
         <DevModeFab
           current={me ? devKey : me === null ? "guest" : undefined}
           onSelect={switchMode}
-          // 연인 키우기 화면은 오른쪽 아래에 통계 버튼이 있어서 한 칸 올린다.
-          raise={route.name === "pet" ? 1 : hidesTabBar ? 0 : (HAS_NATIVE_TAB_BAR ? 0 : 1) + (route.name === "question-chat" || route.name === "chat" ? 1 : 0)}
+          // 연인 키우기는 오른쪽 아래에 통계 버튼이, 채팅과 질문 안의 대화는 입력칸이 있어서 한 칸 올린다.
+          raise={["pet", "chat", "question-chat"].includes(route.name) || !(hidesTabBar || HAS_NATIVE_TAB_BAR) ? 1 : 0}
         />
       )}
     </>

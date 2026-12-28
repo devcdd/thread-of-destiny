@@ -158,7 +158,7 @@ export const NewQuestion = ({ example }: { example?: IQuestionExample }) => {
           {createMutation.isPending ? "보내는 중" : "질문 보내기"}
         </Button>
       </form>
-      <PageFooter />
+      <PageFooter hasTabBar={false} />
     </main>
   );
 };

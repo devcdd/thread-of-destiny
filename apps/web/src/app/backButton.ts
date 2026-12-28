@@ -19,6 +19,7 @@ export const handleBackButton = () => {
   const tab = activeTabOf(route);
   if (!canGoBack() && (ENTRY_SCREENS.has(route.name) || (isTabRoot(route) && tab === "/"))) return false;
   if (!canGoBack() && isTabRoot(route)) openTab("/");
-  else askGoBackOr(tab);
+  // 채팅은 소곤소곤 탭의 맨 위라서 더 올라갈 곳이 없다.
+  else askGoBackOr(route.name === "chat" ? "/" : tab);
   return true;
 };

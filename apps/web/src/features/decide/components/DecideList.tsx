@@ -153,7 +153,7 @@ export const DecideList = ({
         </div>
       )}
       <LoadMore query={questionsQuery} />
-      <PageFooter />
+      <PageFooter hasTabBar={false} />
     </main>
   );
 };

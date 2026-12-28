@@ -54,6 +54,12 @@ describe("handleBackButton", () => {
     expect(replaceState).toHaveBeenCalledWith({ depth: 0 }, "", "/gifts");
   });
 
+  it("알림으로 바로 연 채팅이면 끄적끄적 탭으로 간다", () => {
+    at("/decide", 0);
+    expect(handleBackButton()).toBe(true);
+    expect(replaceState).toHaveBeenCalledWith({ depth: 0 }, "", "/");
+  });
+
   it("링크로 연 초대 화면에서는 앱에 맡긴다", () => {
     at("/invite?code=abc", 0);
     expect(handleBackButton()).toBe(false);

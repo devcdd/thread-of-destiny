@@ -23,8 +23,8 @@ const MODES: { id: TDevMode; label: string; short: string; color: string }[] = [
 interface IDevModeFabProps {
   current?: TDevMode;
   onSelect: (mode: TDevMode) => Promise<void>;
-  /** 아래에 깔린 막대 수. 웹 하단 앱바와 채팅 입력칸이 있으면 그만큼 위로 올린다 */
-  raise: number;
+  /** 1이면 웹 하단 앱바나 채팅 입력칸 위로 올린다 */
+  raise: 0 | 1;
 }
 
 // 서버가 한 번에 받는 찌르기 수(pokesPerRequestMax)와 맞춘다.
@@ -204,7 +204,6 @@ export const DevModeFab = ({ current, onSelect, raise }: IDevModeFabProps) => {
         "fixed right-4 z-40 flex flex-col items-end gap-2 font-sans text-[14px] select-none",
         raise === 0 && "bottom-[max(1rem,env(safe-area-inset-bottom))]",
         raise === 1 && "bottom-[calc(5rem+env(safe-area-inset-bottom))]",
-        raise >= 2 && "bottom-[calc(9.5rem+env(safe-area-inset-bottom))]",
       )}
     >
       {isOpen && (

@@ -41,7 +41,7 @@ open apps/ios/ThreadOfDestiny.xcodeproj
 | --- | --- | --- |
 | `appleSignIn` | `nonce`: 원문 nonce의 sha256(hex) | 네이티브 애플 로그인을 띄우고 `{ idToken, code }`를 돌려준다. 예전 앱은 id_token 문자열만 돌려준다. 사용자가 닫으면 `canceled`로 reject한다 |
 | `kakaoSignIn` | 없음 | 카카오톡(없으면 카카오 계정 창)으로 로그인하고 액세스 토큰을 돌려준다. 사용자가 그만두면 `canceled`로 reject한다 |
-| `state` | `path`, `bar`, `edge`, `tabs`, `canSwipeBack`, `slideBack`, `motion`, `barMinimize` (예전 앱용 `tabBar`, `overlayDim`, `showTabs`, `waiting`) | 탭바의 탭 목록과 선택 탭과 배지를 맞춘다. `tabs[].icon`은 웹 하단 앱바와 같은 아이콘의 SVG 경로(`d`, `width`)이고, 앱이 직접 그린다. 못 그리면 `symbol`의 SF Symbol을 쓴다. 탭바는 `bar`가 `shown`일 때만, 곧 탭 첫 화면에서 팝업이 없을 때만 보이고 아니면 아래로 내린다. `edge`가 `shown`이면 상태 표시줄 밑을 지나가는 내용을 iOS 26의 가장자리 효과로 흐리게 가린다. 지금 웹은 페이지 머리를 상태 표시줄 밑에 붙여 두고 그 자리를 불투명한 띠로 덮어서 `edge`를 보내지 않는다. 그래서 효과는 꺼져 있다. 1.1.1 이하 앱은 `bar`를 몰라서 `tabBar`(연결 전 화면에서 숨김)와 `overlayDim`(팝업 동안 덮는 막)을, 1.1.0 (2) 이하 앱은 `showTabs`를 본다. `motion`은 화면이 옆으로 움직이는 빠르기와 뒤로 갈지 정하는 기준이고(웹 `screenStack.ts`의 `SLIDE_MOTION`), `barMinimize`(`onScrollDown` `onScrollUp` `never` `automatic`)는 iOS 26에서 스크롤할 때 탭바를 줄이는 방식이다. 보내지 않으면 `onScrollDown`이다 |
+| `state` | `path`, `bar`, `edge`, `tabs`, `canSwipeBack`, `slideBack`, `motion`, `barMinimize` (예전 앱용 `tabBar`, `overlayDim`, `showTabs`, `waiting`) | 탭바의 탭 목록과 선택 탭과 배지를 맞춘다. `tabs[].icon`은 웹 하단 앱바와 같은 아이콘의 SVG 경로(`d`, `width`)이고, 앱이 직접 그린다. 못 그리면 `symbol`의 SF Symbol을 쓴다. 탭바는 `bar`가 `shown`일 때만, 곧 탭 첫 화면에서 팝업이 없을 때만 보이고 아니면 아래로 내린다. 소곤소곤은 탭으로 열어도 앞 화면 위에 쌓이는 화면이라 내린다. `edge`가 `shown`이면 상태 표시줄 밑을 지나가는 내용을 iOS 26의 가장자리 효과로 흐리게 가린다. 지금 웹은 페이지 머리를 상태 표시줄 밑에 붙여 두고 그 자리를 불투명한 띠로 덮어서 `edge`를 보내지 않는다. 그래서 효과는 꺼져 있다. 1.1.1 이하 앱은 `bar`를 몰라서 `tabBar`(연결 전 화면에서 숨김)와 `overlayDim`(팝업 동안 덮는 막)을, 1.1.0 (2) 이하 앱은 `showTabs`를 본다. `motion`은 화면이 옆으로 움직이는 빠르기와 뒤로 갈지 정하는 기준이고(웹 `screenStack.ts`의 `SLIDE_MOTION`), `barMinimize`(`onScrollDown` `onScrollUp` `never` `automatic`)는 iOS 26에서 스크롤할 때 탭바를 줄이는 방식이다. 보내지 않으면 `onScrollDown`이다 |
 | `slideIn`, `slideBack` | 없음 | 새 화면이 들어오는 것과 뒤로 가기 버튼으로 나가는 것을 앱이 옮긴다. 앱이 맡았으면 `true`를 돌려준다. 아래 "화면이 들어오고 나가는 움직임"을 본다 |
 | `haptic` | `kind`: `success` `warning` `error` `selection` `light` `medium` `heavy` `soft` `rigid` | 같은 이름의 iOS 햅틱을 울린다 |
 | `pushRegister` | 없음 | 알림 권한을 묻고 APNs 토큰과 환경(`sandbox`, `production`)을 돌려준다 |
@@ -96,7 +96,7 @@ iPhone은 `Info.plist`의 `CADisableMinimumFrameDurationOnPhone`이 있어야 �
 밀어서 뒤로 갈 때:
 
 - 웹은 돌아갈 앞 화면을 쌓아 뒀을 때 `state`의 `slideBack`을 켠다. 탭 첫 화면, 팝업이 열린 동안, 쓰던 내용이 있는 화면, 지도와 연인 키우기에서는 끈다.
-- 밀기 시작하면 앱은 지금 화면을 그림으로 떠서 탭바까지 덮고 `todSwipeBack("begin")`을 부른다. 웹은 그 밑에 앞 화면을 보여 주고, 앞 화면이 탭 첫 화면이면 `bar`를 `shown`으로 보낸다. 화면을 옮기는 동안 앱은 탭바를 움직임 없이 바로 보이고 숨긴다.
+- 밀기 시작하면 앱은 지금 화면을 그림으로 떠서 탭바까지 덮고 `todSwipeBack("begin")`을 부른다. 웹은 그 밑에 앞 화면을 보여 주고, 앞 화면이 탭 첫 화면이면 `bar`를 `shown`으로, 그 탭의 주소를 `path`로 보낸다. 화면을 옮기는 동안 앱은 탭바를 움직임 없이 바로 보이고 숨긴다.
 - 앱은 그림을 손가락에 맞춰 밀고, 밑의 웹뷰와 탭바는 30%만큼 덜 움직인다. 손을 떼면 웹과 같은 기준으로 뒤로 갈지 정한다. 이 비율과 기준, 걸리는 시간과 곡선은 웹이 `state`의 `motion`으로 보낸 값이라, 웹 `screenStack.ts`의 `SLIDE_MOTION`만 고치면 앱도 따라온다. 앱의 `SlideMotion`에 있는 값은 `motion`을 보내지 않는 예전 웹에서만 쓰인다.
 - 뒤로 가면 `todSwipeBack("back")`으로 웹이 `history.back()`을 하고, 아니면 그림이 제자리로 돌아온 뒤 `todSwipeBack("stay")`로 원래 화면을 다시 보여 준다. 웹이 다시 그렸다고 답한 뒤에 그림을 걷는다.
 

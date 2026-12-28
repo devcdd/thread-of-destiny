@@ -510,7 +510,7 @@ export const QuestionDetail = ({ id, user, partner, colors }: IQuestionDetailPro
           onClose={() => setOpenDialog(undefined)}
         />
       )}
-      <PageFooter />
+      <PageFooter hasTabBar={false} />
     </main>
   );
 };

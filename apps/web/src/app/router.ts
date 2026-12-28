@@ -189,11 +189,20 @@ export const historyDepth = () => {
   return typeof depth === "number" ? depth : 0;
 };
 
+const isChatPath = (path: string) => parseRoute(path).name === "chat";
+
+/** 지금 화면이나 그 아래에 쌓인 채팅의 depth. 기록에 채팅이 없으면 undefined다 */
+const chatDepth = () => {
+  if (isChatPath(location.pathname + location.search)) return historyDepth();
+  const chat = (history.state as { chat?: unknown } | null)?.chat;
+  return typeof chat === "number" ? chat : undefined;
+};
+
 /** 뒤로 가면 이 문서의 앞 화면으로 돌아가는지. 처음 연 화면이면 false다 */
 export const canGoBack = () => historyDepth() > 0;
 
-/** 탭의 첫 화면. 이 화면에서는 뒤로 가기 대신 탭으로 옮긴다 */
-export const isTabRoot = (route: TRoute) => ["diary", "calendar", "chat", "gifts"].includes(route.name);
+/** 하단 앱바가 보이는 탭의 첫 화면. 이 화면에서는 뒤로 가기 대신 탭으로 옮긴다. 채팅은 앱바 없이 나가기 버튼으로 나가서 넣지 않는다 */
+export const isTabRoot = (route: TRoute) => ["diary", "calendar", "gifts"].includes(route.name);
 
 let leavingScrollY = 0;
 
@@ -250,9 +259,15 @@ export const askGoBackOr = (fallback: string) => {
 
 /**
  * 윗 단계 화면인 path로 돌아간다. 바로 앞 화면이 그 주소면 뒤로 가서 보던 자리 그대로 꺼내고,
- * 알림이나 다른 화면에서 건너왔으면 지금 기록을 그 주소로 바꾼다
+ * 알림이나 다른 화면에서 건너왔으면 지금 기록을 그 주소로 바꾼다. 채팅은 더 아래에 쌓여 있어도 그 자리로 돌아간다
  */
-export const goUpTo = (path: string) => (upwardMoveOf(path, underPath()) === "back" ? goBack() : replaceUpward(path));
+export const goUpTo = (path: string) => {
+  if (upwardMoveOf(path, underPath()) === "back") return goBack();
+  const chat = chatDepth();
+  if (!isChatPath(path) || chat === undefined || chat >= historyDepth()) return replaceUpward(path);
+  markUpward(path);
+  navigate(path);
+};
 
 // 탭 첫 화면을 떠날 때의 스크롤. 다른 탭에 다녀와 그 첫 화면을 새로 그릴 때 되살린다.
 const tabRootScrolls = new Map<string, number>();
@@ -269,15 +284,23 @@ const go = (path: string, { replace, remembersScroll }: { replace: boolean; reme
   const currentPath = location.pathname + location.search;
   if (path === currentPath) return;
   if (guarded(() => go(path, { replace, remembersScroll }))) return;
+  const chat = chatDepth();
+  // 채팅이 두 번 쌓이면 나가기를 눌러도 다시 소곤소곤이 나와서, 아래에 있는 채팅으로 돌아간다.
+  if (!replace && isChatPath(path) && chat !== undefined && chat < historyDepth()) return rewindTo(chat, path);
   const previousPathname = location.pathname;
   // 창을 닫자마자 옮기면 창이 붙잡은 body가 아직 풀리지 않아서 window.scrollY가 0이다.
   leavingScrollY = pageScrollY();
   if (remembersScroll && isTabRoot(parseRoute(currentPath))) tabRootScrolls.set(currentPath, leavingScrollY);
   const depth = historyDepth();
-  // 지도를 보다가 누른 지도 알림은 같은 지도에서 자리만 옮긴다. 기록을 쌓으면 나가기를 두 번 눌러야 지도를 떠난다.
+  // 지도와 채팅을 보다가 누른 그 화면의 알림은 같은 화면에서 자리만 옮긴다. 기록을 쌓으면 나가기를 두 번 눌러야 떠난다.
   const staysOnMap = previousPathname === MAP_PATH && path.split("?")[0] === MAP_PATH;
-  if (replace || staysOnMap) history.replaceState({ depth }, "", path);
-  else history.pushState({ depth: depth + 1 }, "", path);
+  const staysOnChat = isChatPath(currentPath) && isChatPath(path);
+  const isReplacing = replace || staysOnMap || staysOnChat;
+  const nextDepth = isReplacing ? depth : depth + 1;
+  const nextChat = isChatPath(path) ? nextDepth : chat !== undefined && chat < nextDepth ? chat : undefined;
+  const state = { depth: nextDepth, ...(nextChat !== undefined && { chat: nextChat }) };
+  if (isReplacing) history.replaceState(state, "", path);
+  else history.pushState(state, "", path);
   // 새 배포가 있으면 화면을 옮기는 김에 새로 불러온다. 기록을 먼저 쌓고 그 자리를 다시 불러와서 새 문서도 depth를 이어받는다.
   // 주소로 새 문서를 열면 depth가 0이 되어 밀어서 뒤로 가기가 꺼지고, 머리의 뒤로 가기가 윗 단계를 새로 쌓는다.
   if (hasNewVersion()) return location.reload();
@@ -295,18 +318,36 @@ export const dropQueryParam = (name: string) => {
   if (!params.has(name)) return;
   params.delete(name);
   const search = params.toString();
-  history.replaceState({ depth: historyDepth() }, "", location.pathname + (search ? `?${search}` : ""));
+  history.replaceState({ ...(history.state as object | null), depth: historyDepth() }, "", location.pathname + (search ? `?${search}` : ""));
   listeners.forEach(listener => listener());
 };
 
-let pendingTab: string | undefined;
+let pendingPath: string | undefined;
+
+/** 기록을 depth까지 되돌리고 그 자리를 path로 바꾼다 */
+const rewindTo = (depth: number, path: string) => {
+  // history.go는 popstate가 와야 끝나서, 그 사이 다시 누르면 마지막에 누른 주소만 연다.
+  const isWaiting = pendingPath !== undefined;
+  pendingPath = path;
+  if (isWaiting) return;
+  const onPop = () => {
+    window.removeEventListener("popstate", onPop);
+    const target = pendingPath ?? path;
+    pendingPath = undefined;
+    go(target, { replace: true, remembersScroll: false });
+  };
+  window.addEventListener("popstate", onPop);
+  history.go(depth - historyDepth());
+};
 
 /**
  * 탭을 옮길 때마다 쌓인 기록을 처음 자리까지 되돌리고 그 자리를 탭 주소로 바꾼다.
  * 기록이 남으면 뒤로 가기가 이미 떠난 화면이나 같은 탭으로 가서, 앱 탭바처럼 탭마다 새로 시작한다.
+ * 소곤소곤만 보던 화면 위에 쌓아서, 나가기를 누르면 그 화면으로 돌아간다.
  * 지금 탭의 첫 화면에서 그 탭을 다시 누르면 맨 위로 올린다. 앱의 탭바도 같은 탭을 다시 누르면 같은 주소로 이 함수를 부른다
  */
 export const openTab = (path: string) => {
+  if (isChatPath(path)) return navigate(path);
   const depth = historyDepth();
   if (depth === 0 && path === location.pathname + location.search) {
     const reducesMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -315,18 +356,7 @@ export const openTab = (path: string) => {
   }
   if (guarded(() => openTab(path))) return;
   if (depth === 0) return navigate(path, { replace: true });
-  // history.go는 popstate가 와야 끝나서, 그 사이 다시 누르면 마지막에 누른 탭만 연다.
-  const isWaiting = pendingTab !== undefined;
-  pendingTab = path;
-  if (isWaiting) return;
-  const onPop = () => {
-    window.removeEventListener("popstate", onPop);
-    const target = pendingTab ?? path;
-    pendingTab = undefined;
-    go(target, { replace: true, remembersScroll: false });
-  };
-  window.addEventListener("popstate", onPop);
-  history.go(-depth);
+  rewindTo(0, path);
 };
 
 export const useRoute = () => {

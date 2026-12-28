@@ -94,7 +94,7 @@ const glide = (slide: ISlide, x: number, ms: number) => {
  * 그때는 goBack()으로 돌아갈 때도 같은 움직임으로 빠진다. slidesIn이면 지금 화면이 새로 쌓일 때 오른쪽에서 들어온다.
  * touchSwipe가 false면 손짓은 앱이 받아서 지금 화면의 그림을 밀고(apps/ios의 ScreenSlide.swift), 여기서는 window.todSwipeBack으로 앞 화면만 깔았다 걷는다.
  * appSlides면 들어오는 것과 버튼으로 나가는 것도 앱이 옮긴다. 들어올 때는 앱이 웹뷰를 통째로 밀어 넣어서, 여기서는 움직임 없이 새 화면으로 바꾸기만 한다.
- * slidesUp이면 markUpward로 알리고 바꿔치기한 윗 단계 화면이 왼쪽에서 나온다.
+ * slidesUp이면 markUpward로 알리고 바꿔치기하거나 여러 단계를 되돌아간 윗 단계 화면이 왼쪽에서 나온다.
  * onBackDecided는 뒤로 가기로 정해진 순간 돌아갈 주소로 부른다. 돌려준 함수는 뒤로 가지 못하고 제자리로 돌아올 때 부른다
  */
 export const ScreenStack = ({
@@ -234,7 +234,7 @@ export const ScreenStack = ({
     const isNew = !drawnIds.has(active.id);
     // 창을 연 채 떠났던 화면은 이보다 먼저 body를 다시 붙잡아서, 창을 닫을 때 돌아갈 자리까지 되돌려야 한다.
     scrollPageTo(active.scrollY);
-    if (wentUp && isNew && slidesUpRef.current && !isOverlayOpen() && !prefersReducedMotion()) {
+    if (wentUp && slidesUpRef.current && !isOverlayOpen() && !prefersReducedMotion()) {
       const node = nodes.current.get(active.id);
       if (node) slideUp(node, active.scrollY);
       return;
