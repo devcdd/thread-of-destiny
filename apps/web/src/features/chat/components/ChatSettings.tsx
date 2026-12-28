@@ -48,7 +48,7 @@ export const ChatSettings = ({
               <>
                 <Toggle
                   label="동기화"
-                  hint={isSyncOn ? "새 메시지가 오면 바로 보여 줘요." : "위쪽의 연월을 누를 때만 새 메시지를 받아 와요. 그때까지 상대에게는 읽지 않은 것으로 보여요."}
+                  hint={isSyncOn ? "새 메시지가 오면 바로 보여 줘요." : "새 메시지가 오면 위쪽의 연월에 빨간 점이 붙고, 누르면 받아 와요. 그때까지 상대에게는 읽지 않은 것으로 보여요."}
                   checked={isSyncOn}
                   onChange={() => {
                     haptic("selection");

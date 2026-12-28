@@ -168,25 +168,30 @@ export const WorkChat = ({
   const captionScale = CAPTION_SIZES.find(({ id }) => id === captionSize)!.scale;
   const fontSize = `${scale}em`;
   const monthLabel = formatMonthLabel(monthOf(today));
+  const hasUnread = (me.unreadChats ?? 0) > 0;
   return (
     <main className={cx(PINNED_MAIN, "text-[length:calc(15px*var(--text-scale,1))]")}>
       <header className="mx-auto flex h-14 w-full max-w-3xl shrink-0 items-center px-1.5 sm:px-3">
         <button type="button" aria-label="나가기" onClick={goBack} className="flex size-11 shrink-0 items-center justify-center rounded-full hover:bg-card active:opacity-60">
           <ChevronIcon direction="left" />
         </button>
-        <h1 className="min-w-0 flex-1 truncate text-[1.2em] font-bold">
+        <h1 className="min-w-0 flex-1 whitespace-nowrap text-[1.2em] font-bold">
           {isSyncOn ? (
             monthLabel
           ) : (
             <button
               type="button"
-              aria-label={`${monthLabel}, 새 메시지 받아 오기`}
+              aria-label={`${monthLabel}, ${hasUnread ? "새 메시지 있음, " : ""}새 메시지 받아 오기`}
               aria-busy={isPulling}
               disabled={isPulling}
               onClick={() => void pull()}
               className={cx("-my-2 min-h-11 pr-4 text-left transition-opacity active:opacity-60", isPulling && "animate-pulse")}
             >
-              {monthLabel}
+              <span className="relative">
+                {monthLabel}
+                {/* 업무모드에서는 thread가 파란색이라 빨간색을 직접 적는다. */}
+                {hasUnread && <span aria-hidden className="absolute top-0 -right-2 size-1.5 rounded-full bg-[#d6453d] dark:bg-[#e0675c]" />}
+              </span>
             </button>
           )}
         </h1>
