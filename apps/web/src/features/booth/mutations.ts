@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import {
+  addBoothJamPhoto,
   createBoothJam,
   createBoothPreset,
   createBoothSheet,
@@ -7,12 +8,16 @@ import {
   deleteBoothJamSlot,
   deleteBoothPreset,
   deleteBoothSheet,
+  putBoothJamDraft,
   putBoothJamSlot,
   type IBoothJam,
   type IBoothPreset,
   type IBoothSheet,
 } from "./api";
+import { deleteSavedDraft, saveDraftForLater, type IBoothDraftState } from "./draft";
 import type { TLayoutId } from "./frames";
+import { toJamDraft } from "./jam";
+import { fromServerPhoto, type IBoothPhoto } from "./photos";
 import type { IBoothRecipe, IBoothStyle } from "./recipe";
 import { uploadDraftPhoto } from "@/features/diary/api";
 import { queryKeys } from "@/shared/api/queryClient";
@@ -164,5 +169,51 @@ export const useDeleteBoothPresetMutation = () => {
     mutationFn: deleteBoothPreset,
     onSuccess: (_, id) => client.setQueryData<IBoothPreset[]>(queryKeys.boothPresets, presets => presets?.filter(each => each.id !== id)),
     onSettled: () => client.invalidateQueries({ queryKey: queryKeys.boothPresets }),
+  });
+};
+
+/** 만들던 네컷을 이 기기에 임시 저장한다 */
+export const useSaveBoothDraftMutation = (userId: string) => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (state: IBoothDraftState) => saveDraftForLater(userId, state),
+    onSettled: () => client.invalidateQueries({ queryKey: queryKeys.boothDrafts(userId) }),
+  });
+};
+
+export const useDeleteBoothDraftMutation = (userId: string) => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (id: string) => deleteSavedDraft(userId, id),
+    onSettled: () => client.invalidateQueries({ queryKey: queryKeys.boothDrafts(userId) }),
+  });
+};
+
+interface IJamDraftSave {
+  jam: string;
+  state: IBoothDraftState;
+  /** 꾸미기 시작할 때 칸에 들어 있던 사진 */
+  slots: string[];
+  base?: string;
+  force: boolean;
+  /** 이미 올린 사진. 실패해서 다시 저장할 때 또 올리지 않게 부르는 쪽이 들고 있는다 */
+  uploaded: Map<string, IBoothPhoto>;
+}
+
+/** 같이 찍기를 꾸미던 것을 서버에 임시 저장해 두 사람이 이어서 꾸민다. 기기에서 더 담은 사진은 먼저 올린다 */
+export const useSaveJamDraftMutation = () => {
+  const put = usePutJam();
+  const refresh = useRefreshJams();
+  return useMutation({
+    mutationFn: async ({ jam, state, slots, base, force, uploaded }: IJamDraftSave) => {
+      for (const photo of [...state.picks, ...state.cells]) {
+        if (photo?.blob && !uploaded.has(photo.key)) uploaded.set(photo.key, fromServerPhoto(await addBoothJamPhoto(jam, photo.blob)));
+      }
+      const onServer = (photo: IBoothPhoto) => uploaded.get(photo.key) ?? photo;
+      const shared = { ...state, picks: state.picks.map(onServer), cells: state.cells.map(cell => cell && onServer(cell)) };
+      return putBoothJamDraft(jam, { state: toJamDraft(shared, slots), base, force });
+    },
+    onSuccess: put,
+    onSettled: refresh,
   });
 };

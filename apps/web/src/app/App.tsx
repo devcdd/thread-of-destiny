@@ -526,7 +526,7 @@ const AppBody = () => {
       case "booth-new":
         return (
           <Suspense fallback={null}>
-            <BoothPage key={route.edit ?? route.jam ?? route.preset ?? "new"} me={current} editId={route.edit} jamId={route.jam} presetId={route.preset} />
+            <BoothPage key={route.edit ?? route.jam ?? route.preset ?? route.draft ?? "new"} me={current} editId={route.edit} jamId={route.jam} presetId={route.preset} draftId={route.draft} />
           </Suspense>
         );
       case "booth-jam":

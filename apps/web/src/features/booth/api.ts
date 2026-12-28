@@ -1,4 +1,5 @@
 import type { TLayoutId } from "@/features/booth/frames";
+import type { IJamDraftState } from "@/features/booth/jam";
 import { encodeRecipe, type IBoothRecipe, type IBoothStyle } from "@/features/booth/recipe";
 import type { IPhoto } from "@/features/diary/api";
 import { request } from "@/shared/api/client";
@@ -65,6 +66,17 @@ export interface IBoothJam {
   layout: TLayoutId;
   slots: IBoothJamSlot[];
   createdAt: string;
+  /** 꾸미다가 임시 저장한 것. 누구든 이어서 꾸민다 */
+  draft?: IBoothJamDraft;
+}
+
+/** state는 저장한 앱이 정한 모양이라 읽을 때 jam의 jamDraftStartOf로 거른다. photos는 state에 든 사진이고 그사이 지운 것도 들어 있다 */
+export interface IBoothJamDraft {
+  state: unknown;
+  photos: IPhoto[];
+  /** 저장한 사람이 탈퇴했으면 빈 문자열이다 */
+  savedBy: string;
+  savedAt: string;
 }
 
 export const listBoothJams = () => request<IBoothJam[]>("/api/booth/jams");
@@ -78,3 +90,11 @@ export const putBoothJamSlot = (id: string, slot: number, file: Blob) =>
   request<IBoothJam>(`/api/booth/jams/${id}/slots/${slot}`, { method: "PUT", body: file, headers: { "Content-Type": file.type || "image/jpeg" } });
 
 export const deleteBoothJamSlot = (id: string, slot: number) => request<IBoothJam>(`/api/booth/jams/${id}/slots/${slot}`, { method: "DELETE" });
+
+/** 꾸미면서 기기에서 더 담은 사진을 상대도 볼 수 있게 올린다 */
+export const addBoothJamPhoto = (id: string, file: Blob) =>
+  request<IPhoto>(`/api/booth/jams/${id}/photos`, { method: "POST", body: file, headers: { "Content-Type": file.type || "image/jpeg" } });
+
+/** base는 꾸미기 시작할 때 본 임시 저장의 savedAt이다. 그사이 다른 저장이 생겼으면 409고, force면 그래도 바꾼다 */
+export const putBoothJamDraft = (id: string, body: { state: IJamDraftState; base?: string; force: boolean }) =>
+  request<IBoothJam>(`/api/booth/jams/${id}/draft`, { method: "PUT", body: JSON.stringify(body) });

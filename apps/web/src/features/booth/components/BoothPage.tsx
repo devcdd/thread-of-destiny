@@ -8,18 +8,19 @@ import { loadPreviewFonts, loadTypefaces } from "@/features/booth/fonts";
 import { drawFrame, FRAMES, type IFrame, type IFrameSlot, type IFrameTone, type TLayoutId } from "@/features/booth/frames";
 import { filterEngine } from "@/features/booth/glFilter";
 import { createSheetKeeper } from "@/features/booth/keeper";
-import { clearBoothDraft, loadBoothDraft, saveBoothDraft } from "@/features/booth/draft";
-import { jamStartOf } from "@/features/booth/jam";
+import { clearBoothDraft, loadBoothDraft, loadSavedDraft, saveBoothDraft, type IFoundDraft } from "@/features/booth/draft";
+import { jamDraftStartOf, jamSlotIdsOf, jamStartOf } from "@/features/booth/jam";
 import { countOf, fillCells, firstLayoutOf, MAX_PICKS, otherLayoutsOf, type ILayoutChoice, type TCutCount } from "@/features/booth/layouts";
 import { DEFAULT_FILTER, gradeOf, type IFilterChoice } from "@/features/booth/looks";
-import { useKeepBoothSheetMutation, usePostBoothToDiaryMutation, useSaveBoothImageMutation } from "@/features/booth/mutations";
+import { useDeleteBoothDraftMutation, useKeepBoothSheetMutation, usePostBoothToDiaryMutation, useSaveBoothDraftMutation, useSaveBoothImageMutation, useSaveJamDraftMutation } from "@/features/booth/mutations";
 import { useBoothJams, useBoothPresets, useBoothSheets } from "@/features/booth/queries";
 import { loadImage, photoToneOf, readLocalPhoto, releaseBoothImages, useGradedPhotos, type IBoothPhoto } from "@/features/booth/photos";
 import { DEFAULT_PLACEMENT, panBy, upscaleOf, zoomTo, type IPlacement } from "@/features/booth/placement";
-import { editStartOf, presetStartOf, recipeOf, withoutMissing, type IBoothRecipe, type IBoothStart, type TBoothStep } from "@/features/booth/recipe";
+import { editStartOf, presetStartOf, recipeOf, reopenStepOf, withoutMissing, type IBoothRecipe, type IBoothStart, type TBoothStep } from "@/features/booth/recipe";
 import { EXPORT_LONG_SIDE, renderSheet, type ISheet } from "@/features/booth/render";
 import type { ISheetZoom } from "@/features/booth/sheetZoom";
 import { useGifts } from "@/features/gifts/queries";
+import { ApiError } from "@/shared/api/client";
 import type { IMe } from "@/shared/api/types";
 import { useLatestRef } from "@/shared/hooks/useLatestRef";
 import { useLeaveConfirm } from "@/shared/hooks/useLeaveConfirm";
@@ -58,7 +59,12 @@ const SOLID = FRAMES.find(frame => frame.id === "solid") ?? FRAMES[0]!;
 /** 보정을 다시 칠하는 미리보기의 긴 변. 휴대폰 화면 폭의 3배 해상도에서 2배쯤 키워도 흐리지 않다 */
 const PREVIEW_SIDE = 1000;
 
-const LEAVE_TEXT = { title: "만들던 네컷을 버릴까요?", description: "이 화면을 나가면 담은 사진과 꾸민 것이 사라져요." };
+/** 꾸미기 시작할 때 본 같이 찍기 */
+interface IJamBase {
+  slots: string[];
+  /** 그때 있던 임시 저장의 savedAt */
+  savedAt?: string;
+}
 
 /** 슬라이더를 끄는 동안 사진을 매번 다시 칠하지 않게 손을 멈춘 뒤의 값만 넘긴다 */
 const useSettled = <T,>(value: T, ms: number) => {
@@ -77,12 +83,13 @@ const swapAt = <T,>(list: T[], a: number, b: number) => list.map((each, i) => (i
 /**
  * 인생네컷처럼 사진을 골라 프레임에 넣어 한 장으로 만드는 화면. 사진 담기, 배열, 자리 맞추기, 필터, 프레임, 완성 순서로 간다.
  * 머리의 뒤로 가기는 앞 단계로 돌아가고, 첫 단계에서는 화면을 나간다. 그 뒤 단계에서는 나가기 버튼으로 바로 나간다.
- * 나갈 때 담은 사진이 있으면 버릴지 묻는다. 완성한 네컷은 바로 보관함에 넣는다.
+ * 나갈 때 담은 사진이 있으면 임시 저장할지 묻는다. 혼자 만들던 것은 이 기기에, 같이 찍기는 서버에 남겨 두 사람이 이어서 꾸민다. 완성한 네컷은 바로 보관함에 넣는다.
  * 보관함에 새 네컷이 생기는 완성은 실타래가 들어서, 모자라면 완성하지 않고 알린다. 저장하기와 끄적끄적에 올리기도 보관함에 넣은 뒤에 한다.
  * start를 주면 그 상태에서 시작하고, seed를 주면 첫 완성이 보관함의 그 네컷을 바꾼다. jam을 주면 보관함에 넣을 때 그 같이 찍기를 닫는다.
+ * jamBase는 꾸미기 시작할 때 본 그 같이 찍기고, savedId는 이어 만드는 임시 저장이다.
  * isPreset이면 start는 저장한 세팅이라, 배열을 직접 바꾸기 전까지 사진을 더 담아도 세팅의 배열을 지킨다
  */
-const BoothEditor = ({ me, start, seed, jam, isPreset = false }: { me: IMe; start?: IBoothStart; seed?: string; jam?: string; isPreset?: boolean }) => {
+const BoothEditor = ({ me, start, seed, jam, jamBase, savedId, isPreset = false }: { me: IMe; start?: IBoothStart; seed?: string; jam?: string; jamBase?: IJamBase; savedId?: string; isPreset?: boolean }) => {
   const toast = useToast();
   const [step, setStep] = useState<TStep>(start?.step ?? "gather");
   const [picks, setPicks] = useState<IBoothPhoto[]>(start?.picks ?? []);
@@ -114,7 +121,48 @@ const BoothEditor = ({ me, start, seed, jam, isPreset = false }: { me: IMe; star
   // 인화한 저장본마다 만든 방법. 보관함에 넣을 때 같이 보낸다.
   const recipesRef = useRef(new WeakMap<Blob, IBoothRecipe | undefined>());
   const [keeper] = useState(() => createSheetKeeper((blob, replaces) => keep.mutateAsync({ blob, replaces, recipe: recipesRef.current.get(blob), jam }), seed));
-  const [askLeave, leaveDialog] = useLeaveConfirm(picks.length > 0 && !isKept, undefined, { ...LEAVE_TEXT, onDiscard: () => void clearBoothDraft(me.user.id) });
+  const saveLocal = useSaveBoothDraftMutation(me.user.id);
+  const saveShared = useSaveJamDraftMutation();
+  const removeSaved = useDeleteBoothDraftMutation(me.user.id);
+  // 보관함에 넣은 뒤 이어서 만드는 것은 새 네컷이라 임시 저장도 새로 남긴다.
+  const savedIdRef = useRef(savedId);
+  // 나가기로 정한 뒤에 저절로 남기면 지운 것이 되살아난다.
+  const isLeavingRef = useRef(false);
+  const isOverwritingRef = useRef(false);
+  const uploadedRef = useRef(new Map<string, IBoothPhoto>());
+  const saveForLater = async () => {
+    // 완성한 것을 보관함에 넣는 중이면 끝나기를 기다리고, 들어갔으면 남길 것이 없다.
+    const seedNow = await keeper.target();
+    const { hasDraft: isLeft, state } = draftRef.current;
+    if (!isLeft) return;
+    const saveHere = async () => {
+      await saveLocal.mutateAsync({ ...state, seed: seedNow, savedId: savedIdRef.current });
+      toast("임시 저장했어요. 네컷 보관함에서 이어서 만들 수 있어요");
+    };
+    if (jam) {
+      try {
+        await saveShared.mutateAsync({ jam, state, slots: jamBase?.slots ?? [], base: jamBase?.savedAt, force: isOverwritingRef.current, uploaded: uploadedRef.current });
+        void clearBoothDraft(me.user.id);
+        toast("임시 저장했어요. 두 사람 모두 이어서 꾸밀 수 있어요");
+      } catch (reason) {
+        if (reason instanceof ApiError && reason.status === 409) isOverwritingRef.current = true;
+        // 이미 완성했거나 그만둔 같이 찍기에는 남길 곳이 없어서 이 기기에 남긴다.
+        if (!(reason instanceof ApiError && reason.status === 404)) throw reason;
+        await saveHere();
+      }
+    } else await saveHere();
+    isLeavingRef.current = true;
+  };
+  const [askLeave, leaveDialog] = useLeaveConfirm(picks.length > 0 && !isKept, {
+    title: "만들던 네컷을 임시 저장할까요?",
+    description: jam ? "임시 저장하면 두 사람 누구나 이어서 꾸밀 수 있어요. 저장하지 않으면 이번에 꾸민 것이 사라져요." : "임시 저장하면 이 기기의 네컷 보관함에서 이어서 만들 수 있어요. 저장하지 않으면 이번에 만든 것이 사라져요.",
+    confirmLabel: "임시 저장",
+    onSave: saveForLater,
+    onDiscard: () => {
+      isLeavingRef.current = true;
+      void clearBoothDraft(me.user.id);
+    },
+  });
 
   useEffect(loadPreviewFonts, []);
   // 고른 글꼴로 이어 만들거나 다시 꾸미면 글꼴 단계 전에도 그 글꼴로 그려야 한다.
@@ -123,11 +171,15 @@ const BoothEditor = ({ me, start, seed, jam, isPreset = false }: { me: IMe; star
   }, [caption.font.ko, caption.font.en]);
   // 가져온 사진은 기기 메모리에 들고 있는 주소라 화면을 떠날 때 놓아준다.
   const localUrlsRef = useRef(new Set((start?.localPhotos ?? []).map(photo => photo.src)));
+  const isMountedRef = useRef(false);
   useEffect(() => {
     const urls = localUrlsRef.current;
+    isMountedRef.current = true;
     return () => {
-      urls.forEach(url => URL.revokeObjectURL(url));
+      isMountedRef.current = false;
       releaseBoothImages();
+      // 개발 모드의 StrictMode는 떠나지 않고도 정리를 한 번 불러서, 정말 떠났을 때만 놓아준다.
+      setTimeout(() => !isMountedRef.current && urls.forEach(url => URL.revokeObjectURL(url)));
     };
   }, []);
 
@@ -202,7 +254,7 @@ const BoothEditor = ({ me, start, seed, jam, isPreset = false }: { me: IMe; star
   const saveDraft = async () => {
     const seedNow = await keeper.target();
     // 바꿀 네컷을 기다리는 사이 보관함에 넣었으면 남기지 않는다.
-    if (draftRef.current.hasDraft) await saveBoothDraft(me.user.id, { ...draftRef.current.state, seed: seedNow, jam });
+    if (draftRef.current.hasDraft && !isLeavingRef.current) await saveBoothDraft(me.user.id, { ...draftRef.current.state, seed: seedNow, jam, savedId: savedIdRef.current });
   };
   useEffect(() => {
     if (!hasDraft) return;
@@ -215,7 +267,10 @@ const BoothEditor = ({ me, start, seed, jam, isPreset = false }: { me: IMe; star
     return () => document.removeEventListener("visibilitychange", flush);
   }, []);
   useEffect(() => {
-    if (isKept) void clearBoothDraft(me.user.id);
+    if (!isKept) return;
+    void clearBoothDraft(me.user.id);
+    if (savedIdRef.current) removeSaved.mutate(savedIdRef.current);
+    savedIdRef.current = undefined;
   }, [isKept]);
 
   const stepIndex = STEPS.findIndex(each => each.id === step);
@@ -567,28 +622,28 @@ const photoExists = (photo: IBoothPhoto) => loadImage(photo.src).then(
   () => false,
 );
 
-type TDraftFound = NonNullable<Awaited<ReturnType<typeof loadBoothDraft>>>;
-
 /**
  * 네컷 만들기. editId를 주면 보관함의 그 네컷을 만든 방법으로 다시 꾸민다. 그사이 지운 사진은 칸을 비워 두고 연다.
  * 내가 만든 네컷은 고친 것으로 바꾸고, 상대가 만든 네컷은 그대로 두고 새로 넣는다. jamId를 주면 다 찬 같이 찍기를 칸 순서대로 꾸민다.
- * presetId를 주면 저장한 세팅으로 사진 담기부터 새로 만든다. 셋 다 없으면 기기에 남긴 만들던 것이 있는지 보고 이어 만들지 묻는다
+ * 같이 찍기에 임시 저장한 것이 있으면 거기서부터 잇는다. presetId를 주면 저장한 세팅으로 사진 담기부터 새로 만들고, draftId를 주면 이 기기에 임시 저장한 것을 이어 만든다. 다 없으면 기기에 남긴 만들던 것이 있는지 보고 이어 만들지 묻는다
  */
-export const BoothPage = ({ me, editId, jamId, presetId }: { me: IMe; editId?: string; jamId?: string; presetId?: string }) => {
+export const BoothPage = ({ me, editId, jamId, presetId, draftId }: { me: IMe; editId?: string; jamId?: string; presetId?: string; draftId?: string }) => {
   usePinnedScreen();
   const toast = useToast();
   const sheetsQuery = useBoothSheets();
   const jamsQuery = useBoothJams(Boolean(jamId));
   const presetsQuery = useBoothPresets(Boolean(presetId));
   const [jam, setJam] = useState<string>();
+  const [jamBase, setJamBase] = useState<IJamBase>();
+  const [savedId, setSavedId] = useState<string>();
   const sheet = editId ? sheetsQuery.data?.find(each => each.id === editId) : undefined;
   // undefined면 아직 정하는 중이고 null이면 처음부터 만든다.
   const [start, setStart] = useState<IBoothStart | null | undefined>(undefined);
   const [seed, setSeed] = useState<string>();
-  const [draft, setDraft] = useState<TDraftFound>();
+  const [draft, setDraft] = useState<IFoundDraft>();
   const isLoaded = Boolean(sheetsQuery.data);
   useEffect(() => {
-    if (editId || jamId || presetId) return;
+    if (editId || jamId || presetId || draftId) return;
     let isCurrent = true;
     void loadBoothDraft(me.user.id).then(found => {
       if (!isCurrent) return;
@@ -601,9 +656,10 @@ export const BoothPage = ({ me, editId, jamId, presetId }: { me: IMe; editId?: s
   }, []);
   // 확인 창은 이어 만들기를 누른 뒤에도 onClose를 불러서, 무엇을 골랐는지 들고 있다가 닫힐 때 정한다.
   const isResumingRef = useRef(false);
-  const resumeDraft = (found: TDraftFound) => {
+  const resumeDraft = (found: IFoundDraft) => {
     setSeed(found.seed);
     setJam(found.jam);
+    setSavedId(found.savedId);
     setStart(found.start);
     setDraft(undefined);
   };
@@ -634,6 +690,32 @@ export const BoothPage = ({ me, editId, jamId, presetId }: { me: IMe; editId?: s
     };
   }, [start, isLoaded]);
 
+  useEffect(() => {
+    if (!draftId || start !== undefined || !isLoaded) return;
+    let isCurrent = true;
+    void loadSavedDraft(me.user.id, draftId).then(async found => {
+      if (!found) {
+        if (!isCurrent) return;
+        toast("이미 완성했거나 지운 임시 저장이라 새로 만들어요", "warning");
+        setStart(null);
+        return;
+      }
+      const { start: ready, missing } = await withoutMissing(found.start, photoExists);
+      if (!isCurrent) {
+        found.start.localPhotos?.forEach(photo => URL.revokeObjectURL(photo.src));
+        return;
+      }
+      if (missing > 0) toast(`지워진 사진 ${missing}장은 빼고 열었어요`, "warning");
+      setSavedId(draftId);
+      // 바꿀 네컷을 그사이 지웠으면 새로 넣는 것이라 실타래가 드는 것을 미리 보여 준다.
+      setSeed(sheetsQuery.data?.some(each => each.id === found.seed) ? found.seed : undefined);
+      setStart({ ...ready, step: reopenStepOf(ready) });
+    });
+    return () => {
+      isCurrent = false;
+    };
+  }, [start, isLoaded]);
+
   const jams = jamsQuery.data;
   useEffect(() => {
     if (!jamId || start !== undefined || !jams) return;
@@ -645,7 +727,19 @@ export const BoothPage = ({ me, editId, jamId, presetId }: { me: IMe; editId?: s
     }
     if (!planned) toast("이미 완성했거나 그만둔 같이 찍기라 새로 만들어요", "warning");
     setJam(planned ? jamId : undefined);
-    setStart(planned ?? null);
+    if (!found || !planned) return setStart(null);
+    setJamBase({ slots: jamSlotIdsOf(found), savedAt: found.draft?.savedAt });
+    const saved = jamDraftStartOf(found);
+    if (!saved) return setStart(planned);
+    let isCurrent = true;
+    void withoutMissing(saved, photoExists).then(({ start: ready, missing }) => {
+      if (!isCurrent) return;
+      if (missing > 0) toast(`지워진 사진 ${missing}장은 빼고 열었어요`, "warning");
+      setStart({ ...ready, step: reopenStepOf(ready) });
+    });
+    return () => {
+      isCurrent = false;
+    };
   }, [start, jams]);
 
   const presets = presetsQuery.data;
@@ -657,7 +751,7 @@ export const BoothPage = ({ me, editId, jamId, presetId }: { me: IMe; editId?: s
   }, [start, presets]);
 
   if (start === undefined) {
-    const waiting = editId ? sheetsQuery : jamId ? jamsQuery : presetId ? presetsQuery : undefined;
+    const waiting = editId || draftId ? sheetsQuery : jamId ? jamsQuery : presetId ? presetsQuery : undefined;
     return (
       <main className="fixed inset-x-0 top-0 flex h-dvh flex-col bg-paper pt-[max(0.75rem,env(safe-area-inset-top))]">
         <PageHeader>
@@ -681,5 +775,5 @@ export const BoothPage = ({ me, editId, jamId, presetId }: { me: IMe; editId?: s
       </main>
     );
   }
-  return <BoothEditor me={me} start={start ?? undefined} seed={seed} jam={jam} isPreset={Boolean(presetId && start)} />;
+  return <BoothEditor me={me} start={start ?? undefined} seed={seed} jam={jam} jamBase={jamBase} savedId={savedId} isPreset={Boolean(presetId && start)} />;
 };

@@ -1067,8 +1067,12 @@ create table if not exists booth_jams (
     updated_at timestamptz not null default now()
 );
 create index if not exists booth_jams_couple on booth_jams (couple_id, created_at desc);
+-- 꾸미다가 임시 저장한 것. 두 사람이 같이 보고 누구든 이어서 꾸민다. draft_at은 상대가 그사이 저장한 것을 모르고 덮어쓰지 않게 견주는 데 쓴다.
+alter table booth_jams add column if not exists draft jsonb;
+alter table booth_jams add column if not exists draft_by uuid references users(id) on delete set null;
+alter table booth_jams add column if not exists draft_at timestamptz;
 
--- 같이 찍기 칸에 넣은 사진. id가 사진 파일 이름이다. 다 꾸며 보관함에 넣으면 jam_id가 비고, 네컷의 만든 방법이 가리키는 동안은 다시 꾸미기에 쓰려고 남긴다.
+-- 같이 찍기 칸에 넣은 사진. id가 사진 파일 이름이다. slot이 빈 것은 꾸미면서 기기에서 더 담은 사진이다. 다 꾸며 보관함에 넣으면 jam_id가 비고, 네컷의 만든 방법이 가리키는 동안은 다시 꾸미기에 쓰려고 남긴다.
 create table if not exists booth_photos (
     id uuid primary key default gen_random_uuid(),
     couple_id uuid not null references couples(id) on delete cascade,

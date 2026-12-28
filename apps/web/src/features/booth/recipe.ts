@@ -79,7 +79,7 @@ const captionOf = (raw: Partial<ICaption> | undefined): ICaption => ({
 const filterOf = (raw: Partial<IFilterChoice> | undefined): IFilterChoice =>
   LOOKS.some(look => look.id === raw?.look) ? { look: raw!.look!, strength: finite(raw?.strength, DEFAULT_FILTER.strength), smooth: finite(raw?.smooth, 0) } : DEFAULT_FILTER;
 
-const placeOf = (raw: Partial<IPlacement> | undefined): IPlacement => ({
+export const placeOf = (raw: Partial<IPlacement> | undefined): IPlacement => ({
   zoom: finite(raw?.zoom, 1),
   x: finite(raw?.x, 0),
   y: finite(raw?.y, 0),
@@ -135,6 +135,13 @@ export const withoutMissing = async (start: IBoothStart, exists: (photo: IBoothP
     missing,
     start: { ...start, picks: start.picks.filter(photo => found.get(photo.key)), cells: start.cells.map(cell => (cell && found.get(cell.key) ? cell : null)) },
   };
+};
+
+/** 지워진 사진이 있어 칸이 비면 빈칸을 채울 수 있는 단계에서 연다. 뒤 단계는 칸이 다 찬 것으로 보고 그린다 */
+export const reopenStepOf = (start: IBoothStart): IBoothStart["step"] => {
+  if (start.picks.length === 0) return "gather";
+  if (start.step === "gather" || start.step === "layout") return start.step;
+  return start.cells.length > 0 && start.cells.every(Boolean) ? start.step : "place";
 };
 
 /** 헤더에 실으려고 JSON을 UTF-8 base64url로 싼다. 한글 멘트가 들어가서 btoa에 바로 넣지 못한다 */

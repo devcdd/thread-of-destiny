@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { IBoothJam } from "./api";
-import { jamProgressOf, jamStartOf } from "./jam";
+import { jamDraftStartOf, jamProgressOf, jamSlotIdsOf, jamStartOf, toJamDraft } from "./jam";
+import { reopenStepOf } from "./recipe";
 
 const photo = (id: string) => ({ id, url: `/api/photos/${id}.jpg`, thumbUrl: `/api/photos/${id}_thumb.jpg`, width: 1200, height: 900 });
 
@@ -31,5 +32,34 @@ describe("booth jam", () => {
     expect(start.cells.map(cell => cell?.key)).toEqual(["a", "x1", "x2", "d"]);
     expect(start.places).toHaveLength(4);
     expect(jamProgressOf(full, "me").isFull).toBe(true);
+  });
+
+  it("임시 저장한 것을 상대가 이어 꾸미고, 그사이 바꾼 칸은 새 사진으로 갈아 끼운다", () => {
+    const full = { ...jam, slots: jam.slots.map(slot => ({ ...slot, photo: slot.photo ?? photo(`x${slot.slot}`) })) };
+    const start = jamStartOf(full)!;
+    const zoomed = { zoom: 2, x: 0.1, y: 0, flip: true };
+    const extra = { key: "extra", src: "", thumb: "", w: 800, h: 600 };
+    const state = toJamDraft({ ...start, step: "done", picks: [...start.picks, extra], localPhotos: [], places: start.places.map(() => zoomed), tone: 1 }, jamSlotIdsOf(full));
+    const saved: IBoothJam = {
+      ...full,
+      slots: full.slots.map(slot => (slot.slot === 1 ? { ...slot, photo: photo("new") } : slot)),
+      draft: { state: JSON.parse(JSON.stringify(state)), photos: state.photos.map(each => photo(each.photoId)), savedBy: "me", savedAt: "2026-12-28T00:00:00Z" },
+    };
+    const resumed = jamDraftStartOf(saved)!;
+    expect(resumed.step).toBe("frame");
+    expect(resumed.tone).toBe(1);
+    expect(resumed.cells.map(cell => cell?.key)).toEqual(["a", "new", "x2", "d"]);
+    expect(resumed.picks.map(pick => pick.key)).toEqual(["a", "new", "x2", "d", "extra"]);
+    expect(resumed.places[0]).toEqual(zoomed);
+    expect(resumed.places[1]?.zoom).toBe(1);
+    expect(jamDraftStartOf({ ...saved, draft: { ...saved.draft!, state: { layout: "gone" } } })).toBeUndefined();
+  });
+
+  it("지워진 사진으로 칸이 비면 자리 맞추기나 사진 담기에서 연다", () => {
+    const full = { ...jam, slots: jam.slots.map(slot => ({ ...slot, photo: slot.photo ?? photo(`x${slot.slot}`) })) };
+    const start = { ...jamStartOf(full)!, step: "frame" as const };
+    expect(reopenStepOf(start)).toBe("frame");
+    expect(reopenStepOf({ ...start, cells: [null, ...start.cells.slice(1)] })).toBe("place");
+    expect(reopenStepOf({ ...start, picks: [] })).toBe("gather");
   });
 });

@@ -39,6 +39,11 @@ describe("booth draft", () => {
     expect(restored.start.places[1]?.zoom).toBe(2);
   });
 
+  it("임시 저장한 것은 사흘이 지나도 이어 만든다", () => {
+    const stored = toStoredDraft({ ...state, savedId: "saved" }, 0);
+    expect(fromStoredDraft(stored, 90 * 24 * 60 * 60 * 1000, () => "", Infinity)?.savedId).toBe("saved");
+  });
+
   it("완성 화면에서 꺼졌으면 프레임 고르기부터 다시 연다", () => {
     expect(toStoredDraft(state, 0).step).toBe("frame");
   });

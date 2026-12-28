@@ -9,6 +9,7 @@ import { useBoothJams } from "@/features/booth/queries";
 import { readLocalPhoto } from "@/features/booth/photos";
 import type { IMe } from "@/shared/api/types";
 import { errorText } from "@/shared/lib/errorText";
+import { formatRelativeTime } from "@/shared/lib/dates";
 import { HEIC_ACCEPT } from "@/shared/lib/heic";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { ImageViewer } from "@/shared/ui/ImageViewer";
@@ -103,7 +104,10 @@ export const BoothJamPage = ({ me, colors, jamId }: { me: IMe; colors: { mine: s
     input?.click();
   };
 
-  const status = progress.isFull
+  const draftBy = jam.draft && (jam.draft.savedBy === me.user.id ? "내가" : `${partnerName}님이`);
+  const status = progress.isFull && jam.draft
+    ? `${draftBy} ${formatRelativeTime(jam.draft.savedAt)} 임시 저장했어요. 누구든 이어서 꾸밀 수 있어요. 완성하는 사람이 실타래 ${BOOTH_SHEET_PRICE.toLocaleString("ko-KR")}개를 써요`
+    : progress.isFull
     ? `칸이 다 찼어요. 누구든 꾸며서 완성하면 보관함에 들어가요. 완성하는 사람이 실타래 ${BOOTH_SHEET_PRICE.toLocaleString("ko-KR")}개를 써요`
     : progress.myEmptySlots.length > 0
       ? `내 칸 ${progress.mine.total - progress.mine.filled}개를 채워 주세요`
@@ -170,7 +174,7 @@ export const BoothJamPage = ({ me, colors, jamId }: { me: IMe; colors: { mine: s
         <div className="flex w-full max-w-md gap-2 px-2">
           {progress.isFull ? (
             <Button variant="primary" size="lg" className="flex-1" onClick={() => navigate(`/gifts/booth/new?jam=${jam.id}`)}>
-              꾸미기
+              {jam.draft ? "이어서 꾸미기" : "꾸미기"}
             </Button>
           ) : progress.myEmptySlots.length > 0 ? (
             <>

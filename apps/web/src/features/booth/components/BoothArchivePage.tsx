@@ -2,16 +2,17 @@ import { useEffect, useState } from "react";
 import { navigate } from "@/app/router";
 import { BOOTH_SHEET_PRICE, type IBoothJam, type IBoothPreset, type IBoothSheet } from "@/features/booth/api";
 import { daysCaptionOf, frameTextOf } from "@/features/booth/caption";
+import type { ISavedDraft } from "@/features/booth/draft";
 import { loadPreviewFonts, loadTypefaces } from "@/features/booth/fonts";
 import { FRAMES } from "@/features/booth/frames";
 import { jamProgressOf } from "@/features/booth/jam";
 import { LAYOUT_CHOICES } from "@/features/booth/layouts";
-import { useCreateBoothJamMutation, useDeleteBoothPresetMutation, useDeleteBoothSheetMutation, useSaveBoothPresetMutation } from "@/features/booth/mutations";
-import { useBoothJams, useBoothPresets, useBoothSheets } from "@/features/booth/queries";
+import { useCreateBoothJamMutation, useDeleteBoothDraftMutation, useDeleteBoothPresetMutation, useDeleteBoothSheetMutation, useSaveBoothPresetMutation } from "@/features/booth/mutations";
+import { useBoothJams, useBoothPresets, useBoothSheets, useSavedBoothDrafts } from "@/features/booth/queries";
 import { canEditAgain, styleOf, type IBoothStyle } from "@/features/booth/recipe";
 import { errorText } from "@/shared/lib/errorText";
 import type { IMe } from "@/shared/api/types";
-import { formatDayLabel, koreanDayOf } from "@/shared/lib/dates";
+import { formatDayLabel, formatRelativeTime, koreanDayOf } from "@/shared/lib/dates";
 import { AuthorLegend } from "@/shared/ui/AuthorLegend";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { ImageViewer } from "@/shared/ui/ImageViewer";
@@ -95,6 +96,45 @@ const PresetList = ({ presets, me, onRemove }: { presets: IBoothPreset[]; me: IM
   );
 };
 
+/** 임시 저장한 네컷 하나. 칸에 넣은 사진을, 아직 넣기 전이면 담은 사진을 앞에서부터 보여 준다 */
+const DraftRow = ({ draft, onRemove }: { draft: ISavedDraft; onRemove: () => void }) => {
+  const [thumbs, setThumbs] = useState<string[]>([]);
+  useEffect(() => {
+    const placed = draft.cells.filter((key): key is string => key !== null);
+    const photos = (placed.length > 0 ? placed : draft.picks).slice(0, 4).flatMap(key => draft.photos.find(photo => photo.key === key) ?? []);
+    const made: string[] = [];
+    setThumbs(
+      photos.flatMap(photo => {
+        if (!photo.blob) return photo.thumb ?? photo.src ?? [];
+        const url = URL.createObjectURL(photo.blob);
+        made.push(url);
+        return url;
+      }),
+    );
+    return () => made.forEach(url => URL.revokeObjectURL(url));
+  }, [draft]);
+  return (
+    <li className="flex items-center rounded-2xl border border-line bg-card">
+      <button type="button" onClick={() => navigate(`/gifts/booth/new?draft=${draft.savedId}`)} className="flex min-w-0 flex-1 items-center gap-3 p-3 text-left active:opacity-70">
+        <span className="flex shrink-0 gap-0.5">
+          {thumbs.map((url, i) => (
+            <img key={i} src={url} alt="" className="h-12 w-9 rounded-sm object-cover" />
+          ))}
+        </span>
+        <span className="min-w-0 flex-1">
+          <strong className="block truncate text-[0.95rem]">이어서 만들기</strong>
+          <span className="block truncate text-[0.85rem] text-muted">
+            사진 {draft.picks.length}장, {formatRelativeTime(new Date(draft.savedAt).toISOString())}
+          </span>
+        </span>
+      </button>
+      <button type="button" aria-label="임시 저장한 네컷 지우기" onClick={onRemove} className="flex size-11 shrink-0 items-center justify-center text-muted active:opacity-60">
+        <MenuIcon d={TRASH} />
+      </button>
+    </li>
+  );
+};
+
 /** 열어 둔 같이 찍기. 내가 채울 칸이 남았거나 다 차서 꾸밀 수 있는 것을 눈에 띄게 둔다 */
 const JamList = ({ jams, me, partnerName }: { jams: IBoothJam[]; me: IMe; partnerName: string }) => (
   <section className="mb-5">
@@ -103,7 +143,7 @@ const JamList = ({ jams, me, partnerName }: { jams: IBoothJam[]; me: IMe; partne
       {jams.map(jam => {
         const progress = jamProgressOf(jam, me.user.id);
         const choice = LAYOUT_CHOICES.find(each => each.id === jam.layout);
-        const status = progress.isFull ? "다 찼어요, 꾸며서 완성해요" : progress.myEmptySlots.length > 0 ? `내 칸 ${progress.myEmptySlots.length}개를 채워 주세요` : `${partnerName}님 차례예요`;
+        const status = progress.isFull ? (jam.draft ? "임시 저장한 것을 이어서 꾸며요" : "다 찼어요, 꾸며서 완성해요") : progress.myEmptySlots.length > 0 ? `내 칸 ${progress.myEmptySlots.length}개를 채워 주세요` : `${partnerName}님 차례예요`;
         const isMyTurn = progress.isFull || progress.myEmptySlots.length > 0;
         return (
           <li key={jam.id}>
@@ -180,6 +220,9 @@ export const BoothArchivePage = ({ me, colors, focusSheetId }: { me: IMe; colors
   const savePreset = useSaveBoothPresetMutation();
   const removePreset = useDeleteBoothPresetMutation();
   const [removingPreset, setRemovingPreset] = useState<IBoothPreset>();
+  const drafts = useSavedBoothDrafts(me.user.id).data ?? [];
+  const removeDraft = useDeleteBoothDraftMutation(me.user.id);
+  const [removingDraft, setRemovingDraft] = useState<ISavedDraft>();
   const [isStartingJam, setIsStartingJam] = useState(false);
   // 알림으로 들어오면 그 네컷을 바로 크게 연다. 목록을 받기 전이면 받은 뒤에 연다.
   const [openedId, setOpenedId] = useState<string | undefined>(focusSheetId);
@@ -223,9 +266,19 @@ export const BoothArchivePage = ({ me, colors, focusSheetId }: { me: IMe; colors
         <BackTitle title="네컷" onBack={goBack} />
       </PageHeader>
       {jams.length > 0 && <JamList jams={jams} me={me} partnerName={partnerName} />}
+      {drafts.length > 0 && (
+        <section className="mb-5">
+          <h2 className="mb-2 px-1 text-[0.85rem] text-muted">이 기기에 임시 저장한 네컷</h2>
+          <ul className="flex flex-col gap-2">
+            {drafts.map(draft => (
+              <DraftRow key={draft.savedId} draft={draft} onRemove={() => setRemovingDraft(draft)} />
+            ))}
+          </ul>
+        </section>
+      )}
       {presets.length > 0 && <PresetList presets={presets} me={me} onRemove={setRemovingPreset} />}
       {!sheets && <LoadState query={sheetsQuery} />}
-      {sheets?.length === 0 && jams.length === 0 && (
+      {sheets?.length === 0 && jams.length === 0 && drafts.length === 0 && (
         <div className="flex flex-col items-center gap-4 py-20 text-center">
           <BoothIcon className="size-14" />
           <p className="leading-relaxed text-muted">
@@ -313,6 +366,19 @@ export const BoothArchivePage = ({ me, colors, focusSheetId }: { me: IMe; colors
             toast("네컷을 지웠어요");
           }}
           onClose={() => setRemoving(undefined)}
+        />
+      )}
+      {removingDraft && (
+        <ConfirmDialog
+          title="임시 저장한 네컷을 지울까요?"
+          description="담은 사진과 꾸민 것이 이 기기에서 사라져요. 끄적끄적에 있는 사진은 그대로 남아요."
+          confirmLabel="지우기"
+          workingLabel="지우는 중"
+          onConfirm={async () => {
+            await removeDraft.mutateAsync(removingDraft.savedId);
+            toast("임시 저장한 네컷을 지웠어요");
+          }}
+          onClose={() => setRemovingDraft(undefined)}
         />
       )}
       {removingPreset && (

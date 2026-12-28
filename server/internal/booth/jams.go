@@ -47,6 +47,8 @@ type Jam struct {
 	Layout    string    `json:"layout"`
 	Slots     []JamSlot `json:"slots"`
 	CreatedAt time.Time `json:"createdAt"`
+	// Draft는 꾸미다가 임시 저장한 것이다. 없으면 빠진다.
+	Draft *JamDraft `json:"draft,omitempty"`
 }
 
 func (j Jam) filledBy(userID string) (filled, total int) {
@@ -87,14 +89,18 @@ func (a *Service) loadJams(ctx context.Context, q core.Reader, u core.User, jamI
 	if err != nil {
 		return nil, err
 	}
-	rows, err := q.Query(ctx, `select id::text, author_id::text, layout, created_at from booth_jams
+	rows, err := q.Query(ctx, `select id::text, author_id::text, layout, created_at, draft, draft_by::text, draft_at from booth_jams
 		where couple_id = $1 and ($2 = '' or id::text = $2) order by created_at desc, id`, u.CoupleID, jamID)
 	if err != nil {
 		return nil, err
 	}
 	jams, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (Jam, error) {
 		var j Jam
-		err := row.Scan(&j.ID, &j.AuthorID, &j.Layout, &j.CreatedAt)
+		var draft []byte
+		var draftBy *string
+		var draftAt *time.Time
+		err := row.Scan(&j.ID, &j.AuthorID, &j.Layout, &j.CreatedAt, &draft, &draftBy, &draftAt)
+		j.Draft = jamDraftOf(draft, draftBy, draftAt)
 		j.Slots = make([]JamSlot, layoutSlots[j.Layout])
 		for i := range j.Slots {
 			j.Slots[i] = JamSlot{Slot: i, OwnerID: ownerOf(i, j.AuthorID, u.ID, partner)}
@@ -109,7 +115,7 @@ func (a *Service) loadJams(ctx context.Context, q core.Reader, u core.User, jamI
 	for i, j := range jams {
 		ids[i], at[j.ID] = j.ID, i
 	}
-	photoRows, err := q.Query(ctx, `select id::text, jam_id::text, slot, width, height from booth_photos where jam_id::text = any($1)`, ids)
+	photoRows, err := q.Query(ctx, `select id::text, jam_id::text, slot, width, height from booth_photos where jam_id::text = any($1) and slot is not null`, ids)
 	if err != nil {
 		return nil, err
 	}
@@ -335,7 +341,7 @@ func closeJam(ctx context.Context, tx pgx.Tx, u core.User, jamID string) error {
 	return err
 }
 
-// ExpireJams는 오래 손대지 않은 같이 찍기를 지우고, 같이 찍기에도 네컷의 만든 방법에도 남지 않은 사진을 지운다.
+// ExpireJams는 오래 손대지 않은 같이 찍기를 지우고, 같이 찍기의 칸과 임시 저장에도, 네컷의 만든 방법에도 남지 않은 사진을 지운다.
 func (a *Service) ExpireJams(ctx context.Context) error {
 	now := a.Now()
 	if _, err := a.DB.Exec(ctx, `update booth_photos set jam_id = null, slot = null
@@ -345,7 +351,9 @@ func (a *Service) ExpireJams(ctx context.Context) error {
 	if _, err := a.DB.Exec(ctx, `delete from booth_jams where updated_at < $1`, now.Add(-jamExpiry)); err != nil {
 		return err
 	}
-	ids, err := collectIDs(a.DB.Query(ctx, `delete from booth_photos p where p.jam_id is null and p.created_at < $1
+	ids, err := collectIDs(a.DB.Query(ctx, `delete from booth_photos p where p.slot is null and p.created_at < $1
+		and not exists (select 1 from booth_jams j where j.id = p.jam_id
+			and j.draft @> jsonb_build_object('photos', jsonb_build_array(jsonb_build_object('photoId', p.id::text))))
 		and not exists (select 1 from booth_sheets s where s.couple_id = p.couple_id
 			and s.recipe @> jsonb_build_object('cells', jsonb_build_array(jsonb_build_object('photoId', p.id::text))))
 		returning p.id::text`, now.Add(-boothPhotoGrace)))

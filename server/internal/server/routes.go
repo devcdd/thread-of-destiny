@@ -94,6 +94,8 @@ func (a *Service) routes() http.Handler {
 	handle("GET /api/booth/jams", a.RequireCouple(a.Booth.HandleListJams))
 	handle("POST /api/booth/jams", a.RequireCouple(a.Touches(a.Booth.HandleCreateJam, core.AreaBooth)))
 	handle("DELETE /api/booth/jams/{id}", a.RequireCouple(a.Touches(a.Booth.HandleDeleteJam, core.AreaBooth)))
+	handle("PUT /api/booth/jams/{id}/draft", a.RequireCouple(a.Touches(a.Booth.HandlePutJamDraft, core.AreaBooth)))
+	handle("POST /api/booth/jams/{id}/photos", a.RequireCouple(a.Booth.HandleAddJamPhoto))
 	handle("PUT /api/booth/jams/{id}/slots/{slot}", a.RequireCouple(a.Touches(a.Booth.HandlePutJamSlot, core.AreaBooth)))
 	handle("DELETE /api/booth/jams/{id}/slots/{slot}", a.RequireCouple(a.Touches(a.Booth.HandleDeleteJamSlot, core.AreaBooth)))
 	handle("POST /api/entries/{id}/likes", a.RequireCouple(a.Touches(a.Diary.HandleAddLikes, core.AreaDiary)))

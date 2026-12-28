@@ -32,6 +32,10 @@ type recipeCell struct {
 	H       int    `json:"h"`
 }
 
+func (c recipeCell) isValid() bool {
+	return photoIDPattern.MatchString(c.PhotoID) && c.W > 0 && c.H > 0 && c.W <= recipeMaxSide && c.H <= recipeMaxSide
+}
+
 // recipe는 서버가 읽는 만든 방법의 일부다. 나머지(자리, 필터, 프레임, 멘트)는 웹만 읽는다.
 // 기기에서 가져온 사진이 든 네컷은 서버에 그 사진이 없어서 칸을 비우고 꾸민 값만 보낸다. 그 값으로 세팅을 저장한다.
 type recipe struct {
@@ -53,7 +57,7 @@ func readRecipe(data []byte) (recipe, error) {
 		return r, errors.New(recipeInvalid)
 	}
 	for _, c := range r.Cells {
-		if !photoIDPattern.MatchString(c.PhotoID) || c.W <= 0 || c.H <= 0 || c.W > recipeMaxSide || c.H > recipeMaxSide {
+		if !c.isValid() {
 			return r, errors.New(recipeInvalid)
 		}
 	}

@@ -6,9 +6,10 @@ import type { IPlacement } from "@/features/booth/placement";
 import type { IBoothStart, TBoothStep } from "@/features/booth/recipe";
 
 // 만들던 네컷을 기기에 남겨서 앱이 꺼지거나 새 버전으로 다시 불러와도 이어 만든다. 가져온 사진은 Blob이라 localStorage 대신 IndexedDB에 둔다.
+// 저절로 남기는 것은 사람마다 하나로 열쇠가 userId고, 임시 저장한 것은 여러 개라 열쇠가 `userId/id`다.
 const DB_NAME = "tod-booth";
 const STORE = "drafts";
-// 오래된 것은 이어 만들 일이 드물어서 사흘이 지나면 버린다.
+// 저절로 남긴 것이 오래되면 이어 만들 일이 드물어서 사흘이 지나면 버린다.
 const KEEP_MS = 3 * 24 * 60 * 60 * 1000;
 
 /** 남겨 둘 만드는 중의 상태 */
@@ -29,6 +30,8 @@ export interface IBoothDraftState {
   jam?: string;
   /** 다시 꾸미던 네컷에 적힌 날 */
   day?: string;
+  /** 임시 저장한 것을 이어 만들던 것이면 그 id */
+  savedId?: string;
 }
 
 interface IStoredPhoto {
@@ -58,6 +61,7 @@ export interface IStoredDraft {
   seed?: string;
   jam?: string;
   day?: string;
+  savedId?: string;
 }
 
 export const toStoredDraft = (state: IBoothDraftState, now: number): IStoredDraft => {
@@ -84,12 +88,20 @@ export const toStoredDraft = (state: IBoothDraftState, now: number): IStoredDraf
     seed: state.seed,
     jam: state.jam,
     day: state.day,
+    savedId: state.savedId,
   };
 };
 
-/** 남긴 것을 시작 상태로 되돌린다. 가져온 사진은 makeUrl로 다시 주소를 만든다. 오래됐거나 담은 사진이 없으면 undefined다 */
-export const fromStoredDraft = (stored: IStoredDraft | undefined, now: number, makeUrl: (blob: Blob) => string): { start: IBoothStart; seed?: string; jam?: string } | undefined => {
-  if (stored?.v !== 1 || now - stored.savedAt > KEEP_MS || stored.picks.length === 0) return undefined;
+export interface IFoundDraft {
+  start: IBoothStart;
+  seed?: string;
+  jam?: string;
+  savedId?: string;
+}
+
+/** 남긴 것을 시작 상태로 되돌린다. 가져온 사진은 makeUrl로 다시 주소를 만든다. keepMs보다 오래됐거나 담은 사진이 없으면 undefined다 */
+export const fromStoredDraft = (stored: IStoredDraft | undefined, now: number, makeUrl: (blob: Blob) => string, keepMs = KEEP_MS): IFoundDraft | undefined => {
+  if (stored?.v !== 1 || now - stored.savedAt > keepMs || stored.picks.length === 0) return undefined;
   const photos = new Map<string, IBoothPhoto>();
   for (const each of stored.photos) {
     if (each.blob) {
@@ -101,6 +113,7 @@ export const fromStoredDraft = (stored: IStoredDraft | undefined, now: number, m
   return {
     seed: stored.seed,
     jam: stored.jam,
+    savedId: stored.savedId,
     start: {
       step: stored.step,
       picks: pick(stored.picks),
@@ -153,3 +166,43 @@ export const loadBoothDraft = async (userId: string) => {
 };
 
 export const clearBoothDraft = (userId: string) => run("readwrite", store => store.delete(userId)).catch(() => undefined);
+
+const savedKeyOf = (userId: string, id: string) => `${userId}/${id}`;
+
+/** 임시 저장한다. 이어 만들던 것이면 그것을 바꾼다. 저절로 남긴 것과 달리 못 남기면 reject해서 화면이 알리게 한다 */
+export const saveDraftForLater = async (userId: string, state: IBoothDraftState) => {
+  const savedId = state.savedId ?? crypto.randomUUID();
+  try {
+    await run("readwrite", store => {
+      const request = store.put(toStoredDraft({ ...state, savedId }, Date.now()), savedKeyOf(userId, savedId));
+      store.delete(userId);
+      return request;
+    });
+  } catch {
+    throw new Error("이 기기에 임시 저장하지 못했어요. 저장 공간이 넉넉한지 확인해 주세요");
+  }
+};
+
+export interface ISavedDraft extends IStoredDraft {
+  savedId: string;
+}
+
+/** 이 기기에 임시 저장한 것을 최근 것부터 준다 */
+export const listSavedDrafts = async (userId: string): Promise<ISavedDraft[]> => {
+  try {
+    const all = await run<IStoredDraft[]>("readonly", store => store.getAll(IDBKeyRange.bound(savedKeyOf(userId, ""), savedKeyOf(userId, "\uffff"))));
+    return all.filter((each): each is ISavedDraft => each.savedId !== undefined).sort((a, b) => b.savedAt - a.savedAt);
+  } catch {
+    return [];
+  }
+};
+
+export const loadSavedDraft = async (userId: string, id: string) => {
+  try {
+    return fromStoredDraft(await run<IStoredDraft | undefined>("readonly", store => store.get(savedKeyOf(userId, id))), Date.now(), blob => URL.createObjectURL(blob), Infinity);
+  } catch {
+    return undefined;
+  }
+};
+
+export const deleteSavedDraft = (userId: string, id: string) => run("readwrite", store => store.delete(savedKeyOf(userId, id)));

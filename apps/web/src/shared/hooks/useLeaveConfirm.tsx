@@ -4,6 +4,9 @@ import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 
 interface IUnsaved {
   title: string;
+  description?: string;
+  confirmLabel?: string;
+  workingLabel?: string;
   /** 저장이 끝나면 떠난다. 실패하면 reject해서 창에 이유를 보여 주고 남는다 */
   onSave: () => Promise<void>;
   /** 저장하지 않고 떠난다. 쌓아 둔 화면은 남아 있어서 고치던 값을 여기서 버린다 */
@@ -42,9 +45,9 @@ export const useLeaveConfirm = (isDirty: boolean, unsaved?: IUnsaved, discard: {
   const dialog = unsaved ? (
     <ConfirmDialog
       title={pending.title ?? unsaved.title}
-      description="지금 저장할까요?"
-      confirmLabel="저장하기"
-      workingLabel="저장하는 중"
+      description={unsaved.description ?? "지금 저장할까요?"}
+      confirmLabel={unsaved.confirmLabel ?? "저장하기"}
+      workingLabel={unsaved.workingLabel ?? "저장하는 중"}
       cancelLabel="저장하지 않기"
       tone="neutral"
       onConfirm={() => unsaved.onSave().then(leaveNow)}
