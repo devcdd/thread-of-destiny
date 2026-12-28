@@ -41,7 +41,7 @@ export const OutgoingPhoto = ({ file, isDim }: { file: File; isDim: boolean }) =
   <img src={useObjectUrl(file)} alt="보내는 사진" className={cx("min-h-24 w-56 max-w-[80%] rounded-2xl bg-line object-cover", isDim && "opacity-60")} style={{ maxHeight: PHOTO_MAX_HEIGHT }} />
 );
 
-export const VoiceBubble = ({ url, durationMs, wave, color, isDim = false }: { url: string; durationMs: number; wave?: string; color: string; isDim?: boolean }) => (
+export const VoiceBubble = ({ url, durationMs, wave, color, isDim = false }: { url: string | undefined; durationMs: number; wave?: string; color: string; isDim?: boolean }) => (
   <VoicePlayer
     url={url}
     durationMs={durationMs}
@@ -53,6 +53,7 @@ export const VoiceBubble = ({ url, durationMs, wave, color, isDim = false }: { u
 );
 
 export const OutgoingVoice = ({ recording, color, isDim }: { recording: IRecording; color: string; isDim: boolean }) => {
+  // 주소가 아직 없을 때도 그려 둔다. 나중에 채워지면 맨 아래로 내려간 뒤에 말풍선이 커져서 가려진다.
   const url = useObjectUrl(recording.blob);
-  return url && <VoiceBubble url={url} durationMs={recording.durationMs} wave={recording.wave} color={color} isDim={isDim} />;
+  return <VoiceBubble url={url} durationMs={recording.durationMs} wave={recording.wave} color={color} isDim={isDim} />;
 };

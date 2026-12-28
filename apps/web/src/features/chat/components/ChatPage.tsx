@@ -51,6 +51,8 @@ const BOTTOM_SPACE = "max(0px, calc(env(safe-area-inset-bottom) - 0.625rem - var
 const goBack = goBackOr("/");
 
 const END_SLOP_PX = 24;
+// 스크롤이 이만큼 멎어 있으면 다 내려간 것으로 본다.
+const SCROLL_REST_MS = 150;
 // 맨 위에 닿기 전에 미리 받아서 올리는 손이 멈추지 않게 한다.
 const OLDER_AHEAD_PX = 600;
 const messageElementId = (id: string) => `chat-${id}`;
@@ -120,6 +122,8 @@ export const ChatPage = ({
   const contentRef = useRef<HTMLDivElement>(null);
   const isAtEndRef = useRef(true);
   const scrollTopRef = useRef(0);
+  const isScrolledByHandRef = useRef(false);
+  const restTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
 
   const effect = picked ?? (isAutoOff ? undefined : autoEffectOf(text));
   const play = useCallback((next: TChatEffect) => setPlaying({ effect: next }), []);
@@ -129,6 +133,7 @@ export const ChatPage = ({
     const list = listRef.current;
     if (!list) return;
     isAtEndRef.current = true;
+    isScrolledByHandRef.current = false;
     list.scrollTo({ top: list.scrollHeight, behavior });
   };
 
@@ -159,7 +164,8 @@ export const ChatPage = ({
     if (!lastEntry || lastEntry.id === lastIdRef.current) return;
     const isFirst = lastIdRef.current === undefined;
     lastIdRef.current = lastEntry.id;
-    if (isFirst || isLastMine || isAtEndRef.current) scrollToEnd(isFirst ? "auto" : smoothScroll());
+    // 지난 대화를 보던 중이면 바로 옮긴다. 먼 거리를 부드럽게 내려가면 그동안 음성 메시지가 늦게 채워지거나 관성 스크롤이 섞여 도중에 멈출 수 있다.
+    if (isFirst || isLastMine || isAtEndRef.current) scrollToEnd(isFirst || !isAtEndRef.current ? "auto" : smoothScroll());
     else setHasNewBelow(true);
   }, [lastEntry?.id]);
 
@@ -181,12 +187,21 @@ export const ChatPage = ({
     if (isActive && list) list.scrollTop = isAtEndRef.current ? list.scrollHeight : scrollTopRef.current;
   }, [isActive]);
 
+  const holdScroll = () => {
+    isScrolledByHandRef.current = true;
+  };
   const handleScroll = (list: HTMLDivElement) => {
     if (list.clientHeight === 0) return;
     const isNearEnd = list.scrollHeight - list.clientHeight - list.scrollTop < END_SLOP_PX;
-    // 부드럽게 내려가는 동안은 아직 끝이 아니어도 끝을 보는 것으로 두고, 위로 올렸을 때만 푼다.
-    isAtEndRef.current = isNearEnd || (isAtEndRef.current && list.scrollTop >= scrollTopRef.current);
+    // 부드럽게 내려가는 동안은 아직 끝이 아니어도 끝을 보는 것으로 두고, 손으로 위로 올렸을 때만 푼다.
+    isAtEndRef.current = isNearEnd || (isAtEndRef.current && (!isScrolledByHandRef.current || list.scrollTop >= scrollTopRef.current));
     scrollTopRef.current = list.scrollTop;
+    clearTimeout(restTimerRef.current);
+    if (isAtEndRef.current && !isNearEnd && !isScrolledByHandRef.current) {
+      restTimerRef.current = setTimeout(() => {
+        if (isAtEndRef.current && !isScrolledByHandRef.current) list.scrollTop = list.scrollHeight;
+      }, SCROLL_REST_MS);
+    }
     if (isNearEnd) setHasNewBelow(false);
     if (list.scrollTop < OLDER_AHEAD_PX && !olderMutation.isError) loadOlder();
   };
@@ -349,6 +364,9 @@ export const ChatPage = ({
         <div
           ref={listRef}
           onScroll={({ currentTarget }) => handleScroll(currentTarget)}
+          onPointerDown={holdScroll}
+          onWheel={holdScroll}
+          onKeyDown={holdScroll}
           className="h-full overflow-y-auto overscroll-contain [overflow-anchor:none]"
         >
           <div ref={contentRef} className="mx-auto w-full max-w-3xl px-3 pb-3 sm:px-6">

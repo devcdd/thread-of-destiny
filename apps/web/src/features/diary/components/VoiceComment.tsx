@@ -173,7 +173,8 @@ export const VoicePlayer = ({
   onPlay,
   onEnded,
 }: {
-  url: string;
+  /** 녹음 파일의 주소를 아직 만들지 못했으면 undefined다. 그동안은 재생할 수 없다 */
+  url: string | undefined;
   durationMs: number;
   /** encodeWave로 묶은 파형 */
   wave?: string;
@@ -241,7 +242,7 @@ export const VoicePlayer = ({
           setIsPlaying(false);
           setPositionMs(0);
           // iOS 웹뷰에서 녹음 직후 미리 듣기를 몇 번 반복하면 앞부분만 나오고 끊겨서, 메모리의 녹음본은 끝날 때마다 다시 읽는다.
-          if (url.startsWith("blob:")) event.currentTarget.load();
+          if (url?.startsWith("blob:")) event.currentTarget.load();
           onEnded?.();
         }}
         onLoadedMetadata={event => {
