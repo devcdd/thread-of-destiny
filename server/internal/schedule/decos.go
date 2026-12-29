@@ -1,6 +1,8 @@
 package schedule
 
 import (
+	"context"
+	"errors"
 	"fmt"
 	"net/http"
 	"regexp"
@@ -71,49 +73,60 @@ func (a *Service) HandleListDecos(w http.ResponseWriter, r *http.Request) error 
 	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"decos": list})
 }
 
-// POST /api/calendar-decos — 같은 id로 다시 보내면 새로 붙이지 않고 이미 붙인 것을 준다.
-func (a *Service) HandleCreateDeco(w http.ResponseWriter, r *http.Request) error {
-	var body struct {
-		ID       string  `json:"id"`
-		Kind     string  `json:"kind"`
-		Style    string  `json:"style"`
-		StartsOn string  `json:"startsOn"`
-		EndsOn   string  `json:"endsOn"`
-		Color    *string `json:"color"`
-		Opacity  *int    `json:"opacity"`
+type decoInput struct {
+	ID       string  `json:"id"`
+	Kind     string  `json:"kind"`
+	Style    string  `json:"style"`
+	StartsOn string  `json:"startsOn"`
+	EndsOn   string  `json:"endsOn"`
+	Color    *string `json:"color"`
+	Opacity  *int    `json:"opacity"`
+}
+
+func (in decoInput) check() (start, end time.Time, err error) {
+	if !decoIDPattern.MatchString(in.ID) || (in.Kind != "tape" && in.Kind != "fill") || !decoStylePattern.MatchString(in.Style) {
+		return start, end, httpx.Error(http.StatusBadRequest, "붙일 수 없는 꾸미기예요")
 	}
+	if in.Color != nil || in.Opacity != nil {
+		if in.Kind != "fill" || in.Color == nil || in.Opacity == nil {
+			return start, end, httpx.Error(http.StatusBadRequest, "색과 투명도는 배경에만 함께 고를 수 있어요")
+		}
+		if err := checkDecoPaint(*in.Color, *in.Opacity); err != nil {
+			return start, end, err
+		}
+	}
+	if start, err = core.ParseDay(in.StartsOn); err != nil {
+		return start, end, httpx.BadRequest(err)
+	}
+	if end, err = core.ParseDay(in.EndsOn); err != nil {
+		return start, end, httpx.BadRequest(err)
+	}
+	if end.Before(start) {
+		return start, end, httpx.Error(http.StatusBadRequest, "끝나는 날이 시작하는 날보다 빨라요")
+	}
+	if end.Sub(start) >= decoMaxDays*24*time.Hour {
+		return start, end, httpx.Error(http.StatusBadRequest, fmt.Sprintf("한 번에 %d일까지 꾸밀 수 있어요", decoMaxDays))
+	}
+	return start, end, nil
+}
+
+// 여러 개를 한 트랜잭션에서 붙여도 붙인 순서가 남게 now() 대신 clock_timestamp()를 쓴다.
+const insertDeco = `insert into calendar_decos (id, couple_id, created_by, kind, style, starts_on, ends_on, color, opacity, created_at)
+	values ($1, $2, $3, $4, $5, $6, $7, $8, $9, clock_timestamp()) on conflict (id) do nothing`
+
+// POST /api/calendar-decos — 같은 id로 다시 보내면 새로 붙이지 않고 이미 붙인 것을 준다. 하나씩 바로 저장하던 예전 화면이 쓴다.
+func (a *Service) HandleCreateDeco(w http.ResponseWriter, r *http.Request) error {
+	var body decoInput
 	if err := httpx.ReadJSON(r, &body, decoBodyLimit); err != nil {
 		return err
 	}
-	if !decoIDPattern.MatchString(body.ID) || (body.Kind != "tape" && body.Kind != "fill") || !decoStylePattern.MatchString(body.Style) {
-		return httpx.Error(http.StatusBadRequest, "붙일 수 없는 꾸미기예요")
-	}
-	if body.Color != nil || body.Opacity != nil {
-		if body.Kind != "fill" || body.Color == nil || body.Opacity == nil {
-			return httpx.Error(http.StatusBadRequest, "색과 투명도는 배경에만 함께 고를 수 있어요")
-		}
-		if err := checkDecoPaint(*body.Color, *body.Opacity); err != nil {
-			return err
-		}
-	}
-	start, err := core.ParseDay(body.StartsOn)
+	start, end, err := body.check()
 	if err != nil {
-		return httpx.BadRequest(err)
-	}
-	end, err := core.ParseDay(body.EndsOn)
-	if err != nil {
-		return httpx.BadRequest(err)
-	}
-	if end.Before(start) {
-		return httpx.Error(http.StatusBadRequest, "끝나는 날이 시작하는 날보다 빨라요")
-	}
-	if end.Sub(start) >= decoMaxDays*24*time.Hour {
-		return httpx.Error(http.StatusBadRequest, fmt.Sprintf("한 번에 %d일까지 꾸밀 수 있어요", decoMaxDays))
+		return err
 	}
 	ctx := r.Context()
 	u := core.CurrentUser(r)
-	if _, err := a.DB.Exec(ctx, `insert into calendar_decos (id, couple_id, created_by, kind, style, starts_on, ends_on, color, opacity)
-		values ($1, $2, $3, $4, $5, $6, $7, $8, $9) on conflict (id) do nothing`, body.ID, u.CoupleID, u.ID, body.Kind, body.Style, start, end, body.Color, body.Opacity); err != nil {
+	if _, err := a.DB.Exec(ctx, insertDeco, body.ID, u.CoupleID, u.ID, body.Kind, body.Style, start, end, body.Color, body.Opacity); err != nil {
 		return err
 	}
 	rows, err := a.DB.Query(ctx, `select `+decoCols+` from calendar_decos where id = $1 and couple_id = $2`, body.ID, u.CoupleID)
@@ -127,7 +140,94 @@ func (a *Service) HandleCreateDeco(w http.ResponseWriter, r *http.Request) error
 	return httpx.WriteJSON(w, http.StatusCreated, d)
 }
 
-// DELETE /api/calendar-decos/{id}
+type decoPiece struct {
+	ID       string `json:"id"`
+	StartsOn string `json:"startsOn"`
+	EndsOn   string `json:"endsOn"`
+}
+
+// 꾸미기 하나를 남은 조각으로 바꾼다. 조각이 없으면 지운다.
+// 조각은 붙인 때와 붙인 사람을 물려받아서 겹친 꾸미기끼리의 순서가 그대로다. 이미 없는 꾸미기면 그대로 넘어간다.
+func cutDeco(ctx context.Context, tx pgx.Tx, coupleID *string, id string, pieces []decoPiece) error {
+	var earliest, last time.Time
+	err := tx.QueryRow(ctx, `select starts_on, ends_on from calendar_decos where id::text = $1 and couple_id = $2 for update`, id, coupleID).Scan(&earliest, &last)
+	if errors.Is(err, pgx.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	for _, piece := range pieces {
+		start, err := core.ParseDay(piece.StartsOn)
+		if err != nil {
+			return httpx.BadRequest(err)
+		}
+		end, err := core.ParseDay(piece.EndsOn)
+		if err != nil {
+			return httpx.BadRequest(err)
+		}
+		if !decoIDPattern.MatchString(piece.ID) || start.Before(earliest) || end.Before(start) || end.After(last) {
+			return httpx.Error(http.StatusBadRequest, "자를 수 없는 꾸미기예요")
+		}
+		earliest = end.AddDate(0, 0, 1)
+		tag, err := tx.Exec(ctx, `insert into calendar_decos (id, couple_id, owner_id, created_by, kind, style, starts_on, ends_on, color, opacity, created_at)
+			select $1, couple_id, owner_id, created_by, kind, style, $2, $3, color, opacity, created_at from calendar_decos where id::text = $4
+			on conflict (id) do nothing`, piece.ID, start, end, id)
+		if err != nil {
+			return err
+		}
+		if tag.RowsAffected() == 0 {
+			return httpx.Error(http.StatusConflict, "꾸미기를 저장하지 못했어요. 다시 해 주세요")
+		}
+	}
+	_, err = tx.Exec(ctx, `delete from calendar_decos where id::text = $1`, id)
+	return err
+}
+
+// 한 번에 꾸민 것을 모두 담아서 하나만 붙일 때보다 크게 잡는다.
+const decoChangesBodyLimit = 128 << 10
+
+// POST /api/calendar-decos/changes — 꾸미기 화면에서 붙이고 지운 것을 한꺼번에 저장한다. 하나라도 실패하면 아무것도 저장하지 않는다.
+// 저장했는데 응답을 받지 못해 다시 보내도 결과가 같다. 이미 붙인 id는 건너뛰고, 이미 잘랐거나 상대가 먼저 지운 것은 넘어간다.
+func (a *Service) HandleSaveDecoChanges(w http.ResponseWriter, r *http.Request) error {
+	var body struct {
+		Added []decoInput `json:"added"`
+		Cuts  []struct {
+			ID     string      `json:"id"`
+			Pieces []decoPiece `json:"pieces"`
+		} `json:"cuts"`
+	}
+	if err := httpx.ReadJSON(r, &body, decoChangesBodyLimit); err != nil {
+		return err
+	}
+	ctx := r.Context()
+	u := core.CurrentUser(r)
+	tx, err := a.DB.Begin(ctx)
+	if err != nil {
+		return err
+	}
+	defer tx.Rollback(ctx)
+	for _, cut := range body.Cuts {
+		if err := cutDeco(ctx, tx, u.CoupleID, cut.ID, cut.Pieces); err != nil {
+			return err
+		}
+	}
+	for _, in := range body.Added {
+		start, end, err := in.check()
+		if err != nil {
+			return err
+		}
+		if _, err := tx.Exec(ctx, insertDeco, in.ID, u.CoupleID, u.ID, in.Kind, in.Style, start, end, in.Color, in.Opacity); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return err
+	}
+	return httpx.NoContent(w)
+}
+
+// DELETE /api/calendar-decos/{id} — 하나씩 바로 지우던 예전 화면이 쓴다.
 func (a *Service) HandleDeleteDeco(w http.ResponseWriter, r *http.Request) error {
 	tag, err := a.DB.Exec(r.Context(), `delete from calendar_decos where id::text = $1 and couple_id = $2`, r.PathValue("id"), core.CurrentUser(r).CoupleID)
 	if err := httpx.Affected(tag, err, "꾸미기를 찾지 못했어요"); err != nil {

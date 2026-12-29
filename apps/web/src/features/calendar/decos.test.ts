@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ICalendarDeco, TDecoKind } from "./api";
-import { applySteps, changesOf, DECO_STYLES, decoPiecesOf, decosToErase, findDecoStyle, parseHex, strokeRange } from "./decos";
+import { applySteps, changesOf, cutDecos, DECO_STYLES, decoPiecesOf, findDecoStyle, parseHex, strokeRange } from "./decos";
 import { monthGrid } from "@/shared/lib/dates";
 
 const deco = (id: string, kind: TDecoKind, startsOn: string, endsOn: string, style = kind === "tape" ? "pink-check" : "pink"): ICalendarDeco => ({ id, kind, style, startsOn, endsOn, ownerId: null });
@@ -51,34 +51,59 @@ it("거꾸로 그어도 앞선 날부터 붙는다", () => {
   expect(strokeRange("2026-12-24", "2026-12-22")).toEqual({ startsOn: "2026-12-22", endsOn: "2026-12-24" });
 });
 
-describe("decosToErase", () => {
-  const idsOf = (list: ICalendarDeco[], from: string, to = from) => decosToErase(list, "tape", { startsOn: from, endsOn: to }).map(each => each.id);
+const daysOf = (list: ICalendarDeco[]) => list.map(({ startsOn, endsOn }) => [startsOn.slice(8), endsOn.slice(8)]);
+const cutTape = (list: ICalendarDeco[], from: string, to = from) => cutDecos(list, "tape", { startsOn: from, endsOn: to }, ({ id }, index) => `${id}/${index}`);
 
-  it("그은 날에 걸친 같은 종류만 지운다", () => {
-    const list = [deco("a", "tape", "2026-12-01", "2026-12-03"), deco("b", "fill", "2026-12-01", "2026-12-03"), deco("c", "tape", "2026-12-05", "2026-12-06")];
-    expect(idsOf(list, "2026-12-03", "2026-12-04")).toEqual(["a"]);
+describe("cutDecos", () => {
+  const tape = deco("a", "tape", "2026-12-07", "2026-12-20");
+
+  it("가운데를 지우면 양쪽을 남기고, 끝을 지우면 짧아지고, 다 지우면 남는 조각이 없다", () => {
+    const left = (from: string, to?: string) => cutTape([tape], from, to).map(cut => daysOf(cut.pieces));
+    expect(left("2026-12-10")).toEqual([[["07", "09"], ["11", "20"]]]);
+    expect(left("2026-12-01", "2026-12-08")).toEqual([[["09", "20"]]]);
+    expect(left("2026-12-01", "2026-12-31")).toEqual([[]]);
   });
 
-  it("다른 무늬가 겹친 날은 맨 위 것만 지우고, 같은 무늬가 겹친 날은 같이 지운다", () => {
-    const list = [deco("under", "tape", "2026-12-01", "2026-12-03", "apricot"), deco("top", "tape", "2026-12-02", "2026-12-04"), deco("same", "tape", "2026-12-03", "2026-12-05")];
-    expect(idsOf(list, "2026-12-02")).toEqual(["top"]);
-    expect(idsOf(list, "2026-12-03")).toEqual(["top", "same"]);
-    expect(idsOf(list, "2026-12-01", "2026-12-02")).toEqual(["under", "top"]);
+  it("같은 종류만 자르고, 없는 날을 그으면 아무것도 자르지 않는다", () => {
+    expect(cutTape([tape, deco("b", "fill", "2026-12-07", "2026-12-20")], "2026-12-10").map(cut => cut.from.id)).toEqual(["a"]);
+    expect(cutTape([tape], "2026-12-25")).toEqual([]);
+  });
+
+  it("다른 무늬가 겹친 날은 맨 위 것만 자르고, 같은 무늬가 겹친 날은 같이 자른다", () => {
+    const top = deco("top", "tape", "2026-12-09", "2026-12-11", "apricot");
+    expect(cutTape([tape, top], "2026-12-10").map(cut => cut.from.id)).toEqual(["top"]);
+    expect(cutTape([tape, deco("same", "tape", "2026-12-09", "2026-12-11")], "2026-12-10").map(cut => cut.from.id)).toEqual(["a", "same"]);
   });
 });
 
 describe("저장하기 전의 동작", () => {
-  const saved = deco("saved", "tape", "2026-12-01", "2026-12-03");
-  const drawn = deco("drawn", "tape", "2026-12-05", "2026-12-06");
+  const saved = deco("saved", "tape", "2026-12-07", "2026-12-20");
+  const top = deco("top", "tape", "2026-12-15", "2026-12-16", "apricot");
+  const drawn = deco("drawn", "tape", "2026-12-22", "2026-12-26");
+  const cutStep = (list: ICalendarDeco[], from: string, to?: string) => ({ kind: "cut" as const, cuts: cutTape(list, from, to) });
 
-  it("붙였다가 지운 것은 서버에 보내지 않는다", () => {
-    const steps = [{ kind: "add" as const, decos: [drawn] }, { kind: "remove" as const, decos: [saved, drawn] }];
-    expect(applySteps([saved], steps)).toEqual([]);
-    expect(changesOf(steps)).toEqual({ added: [], removed: [saved] });
+  it("자른 조각은 원래 자리에 남아서 위에 겹친 것을 덮지 않는다", () => {
+    expect(applySteps([saved, top], [cutStep([saved, top], "2026-12-10")]).map(each => each.id)).toEqual(["saved/0", "saved/1", "top"]);
   });
 
-  it("일부만 저장된 뒤 다시 그려도 한 번만 보인다", () => {
-    expect(applySteps([saved, drawn], [{ kind: "add", decos: [drawn] }])).toEqual([saved, drawn]);
+  it("여러 번 자르면 마지막에 남은 조각만 보낸다", () => {
+    const first = cutStep([saved], "2026-12-10");
+    const steps = [first, cutStep(applySteps([saved], [first]), "2026-12-15", "2026-12-16")];
+    const { added, cuts } = changesOf(steps);
+    expect(added).toEqual([]);
+    expect(cuts.map(cut => [cut.from.id, daysOf(cut.pieces)])).toEqual([["saved", [["07", "09"], ["11", "14"], ["17", "20"]]]]);
+  });
+
+  it("저장하지 않은 것을 자르면 남은 조각만 새로 붙이고, 다 지우면 보내지 않는다", () => {
+    const add = { kind: "add" as const, deco: drawn };
+    expect(changesOf([add, cutStep([drawn], "2026-12-24")])).toMatchObject({ added: [{ startsOn: "2026-12-22" }, { startsOn: "2026-12-25" }], cuts: [] });
+    expect(changesOf([add, cutStep([drawn], "2026-12-20", "2026-12-31")])).toEqual({ added: [], cuts: [] });
+  });
+
+  it("저장한 목록을 새로 받은 뒤에도 한 번만 보인다", () => {
+    const steps = [{ kind: "add" as const, deco: drawn }, cutStep([drawn], "2026-12-24")];
+    const pieces = changesOf(steps).added;
+    expect(applySteps(pieces, steps).map(each => each.id)).toEqual(["drawn/0", "drawn/1"]);
   });
 });
 

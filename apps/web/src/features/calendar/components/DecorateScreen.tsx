@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type DOMAttributes, type PointerEvent, type ReactNode } from "react";
 import type { ICalendarDeco, TDecoKind } from "@/features/calendar/api";
-import { applySteps, changesOf, DECO_STYLES, decosToErase, findDecoStyle, presetStyle, strokeRange, type IDecoPiece, type IDecoStep } from "@/features/calendar/decos";
+import { applySteps, changesOf, cutDecos, DECO_STYLES, findDecoStyle, presetStyle, strokeRange, type IDecoPiece, type TDecoStep } from "@/features/calendar/decos";
 import { useDecoPresets } from "@/features/calendar/queries";
 import { useSaveDecosMutation } from "@/features/calendar/mutations";
 import { useEscapeKey } from "@/shared/hooks/useEscapeKey";
@@ -26,13 +26,11 @@ const KINDS: { id: TDecoKind; label: string }[] = [
 
 /** 꾸미기 화면이 달력 칸에 넘기는 것 */
 export interface IDecorating {
-  /** 저장하지 않은 것과 지금 긋는 것까지 얹은 꾸미기 */
+  /** 저장하지 않은 것과 지금 긋거나 지우는 것까지 얹은 꾸미기 */
   decos: ICalendarDeco[];
   handlers: DOMAttributes<HTMLElement> & { style: { touchAction: string } };
   /** 지우려고 그은 날 */
   isMarked: (day: string) => boolean;
-  /** 손을 떼면 지워질 꾸미기인지 */
-  isLeaving: (deco: ICalendarDeco) => boolean;
   onKeyPick: (day: string) => void;
 }
 
@@ -49,7 +47,7 @@ const tapeEdge = (weekday: number, isTorn: boolean, inward: 1 | -1) => {
  * 달력 한 주에 놓이는 꾸미기 한 조각. 날짜 칸과 같은 grid 안에서 칸 뒤에 깔린다.
  * 나란히 붙은 같은 무늬가 어긋나지 않게, 조각마다 한 주 너비로 무늬를 그리고 제 칸만 남겨 자른다
  */
-export const DecoPiece = ({ piece: { deco, from, to, isStart, isEnd }, row, isGhost, isLeaving }: { piece: IDecoPiece; row: number; isGhost: boolean; isLeaving: boolean }) => {
+export const DecoPiece = ({ piece: { deco, from, to, isStart, isEnd }, row, isGhost }: { piece: IDecoPiece; row: number; isGhost: boolean }) => {
   const style = findDecoStyle(deco);
   if (!style) return null;
   const isTape = deco.kind === "tape";
@@ -59,7 +57,7 @@ export const DecoPiece = ({ piece: { deco, from, to, isStart, isEnd }, row, isGh
   return (
     <span
       aria-hidden
-      className={cx("pointer-events-none col-span-full", isTape ? "mt-px h-1.5 self-start [--tape-scale:0.6]" : "self-stretch", isGhost && "opacity-75", isLeaving && "opacity-25")}
+      className={cx("pointer-events-none col-span-full", isTape ? "mt-px h-[0.425rem] self-start [--tape-scale:0.7]" : "self-stretch", isGhost && "opacity-75")}
       style={{ gridRow: row, background: style.background, clipPath }}
     />
   );
@@ -105,7 +103,7 @@ export const DecorateScreen = ({ month, saved, onMoveMonth, renderMonth, onClose
   const [picks, setPicks] = useDecoPicks();
   const [isErasing, setIsErasing] = useState(false);
   const [stroke, setStroke] = useState<{ from: string; to: string; isKeyboard?: boolean }>();
-  const [steps, setSteps] = useState<IDecoStep[]>([]);
+  const [steps, setSteps] = useState<TDecoStep[]>([]);
   const decos = applySteps(saved, steps);
   const saveMutation = useSaveDecosMutation();
   const isSaving = saveMutation.isPending;
@@ -142,7 +140,7 @@ export const DecorateScreen = ({ month, saved, onMoveMonth, renderMonth, onClose
     ownerId: null,
   });
   const range = stroke && strokeRange(stroke.from, stroke.to);
-  const leaving = isErasing && range ? decosToErase(decos, kind, range) : [];
+  const cutting = isErasing && range ? cutDecos(decos, kind, range, (from, index) => `${from.id}/${index}`) : [];
   // 기억해 둔 무늬나 새로 저장한 배경이 줄 밖에 있으면 보이게 민다.
   useEffect(() => {
     trayRef.current?.querySelector('[aria-pressed="true"]')?.scrollIntoView({ inline: "nearest", block: "nearest" });
@@ -159,10 +157,8 @@ export const DecorateScreen = ({ month, saved, onMoveMonth, renderMonth, onClose
   const commit = (from: string, to: string) => {
     setStroke(undefined);
     const days = strokeRange(from, to);
-    const step: IDecoStep = isErasing
-      ? { kind: "remove", decos: decosToErase(decos, kind, days) }
-      : { kind: "add", decos: [newDeco(newId(), days)] };
-    if (step.decos.length === 0) return;
+    const step: TDecoStep = isErasing ? { kind: "cut", cuts: cutDecos(decos, kind, days, newId) } : { kind: "add", deco: newDeco(newId(), days) };
+    if (step.kind === "cut" && step.cuts.length === 0) return;
     haptic("light");
     setSteps(list => [...list, step]);
   };
@@ -193,9 +189,8 @@ export const DecorateScreen = ({ month, saved, onMoveMonth, renderMonth, onClose
   };
 
   const decorating: IDecorating = {
-    decos: range && !isErasing ? [...decos, newDeco(GHOST_ID, range)] : decos,
+    decos: range ? applySteps(decos, [isErasing ? { kind: "cut", cuts: cutting } : { kind: "add", deco: newDeco(GHOST_ID, range) }]) : decos,
     isMarked: day => Boolean(isErasing && range && range.startsOn <= day && day <= range.endsOn),
-    isLeaving: deco => leaving.some(each => each.id === deco.id),
     onKeyPick: day => {
       if (isSaving) return;
       if (stroke?.isKeyboard) commit(stroke.from, day);
@@ -227,13 +222,16 @@ export const DecorateScreen = ({ month, saved, onMoveMonth, renderMonth, onClose
 
   const kindName = kind === "tape" ? "테이프" : "배경";
   const hintOf = () => {
-    if (isErasing) {
-      if (!range) return `${josa(kindName, "을", "를")} 지울 날을 누르세요`;
-      return leaving.length > 0 ? `${kindName} ${leaving.length}개를 지워요` : `여기에는 ${josa(kindName, "이", "가")} 없어요`;
+    if (!range) {
+      if (isErasing) return `${josa(kindName, "을", "를")} 지울 날을 누르거나 그어 보세요`;
+      return `${kind === "tape" ? "테이프를 붙일 날을 손가락으로" : "배경을 깔 날을"} 쭉 그어 보세요`;
     }
-    if (!range) return `${kind === "tape" ? "테이프를 붙일 날을 손가락으로" : "배경을 깔 날을"} 쭉 그어 보세요`;
-    if (range.startsOn === range.endsOn) return formatDayLabel(range.startsOn);
-    return `${formatDayLabel(range.startsOn)}부터 ${formatDayLabel(range.endsOn)}까지 ${countDays(range.startsOn, range.endsOn)}일`;
+    if (isErasing && cutting.length === 0) return `여기에는 ${josa(kindName, "이", "가")} 없어요`;
+    const days =
+      range.startsOn === range.endsOn
+        ? formatDayLabel(range.startsOn)
+        : `${formatDayLabel(range.startsOn)}부터 ${formatDayLabel(range.endsOn)}까지 ${countDays(range.startsOn, range.endsOn)}일`;
+    return isErasing ? `${days}만 지워요` : days;
   };
 
   return (

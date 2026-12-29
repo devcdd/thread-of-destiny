@@ -157,11 +157,21 @@ export interface ICalendarDeco {
 /** from과 to 사이에 걸친 꾸미기. 붙인 순서대로 온다 */
 export const listDecos = (from: string, to: string) => request<{ decos: ICalendarDeco[] }>(`/api/calendar-decos?from=${from}&to=${to}`).then(({ decos }) => decos);
 
-/** 같은 id로 다시 보내도 하나만 붙는다 */
-export const createDeco = ({ id, kind, style, startsOn, endsOn, color, opacity }: ICalendarDeco) =>
-  request<ICalendarDeco>("/api/calendar-decos", { method: "POST", body: JSON.stringify({ id, kind, style, startsOn, endsOn, color, opacity }) });
+/** 꾸미기 하나를 지우고 남은 조각. 조각이 없으면 통째로 지워진 것이다 */
+export interface IDecoCut {
+  from: ICalendarDeco;
+  pieces: ICalendarDeco[];
+}
 
-export const deleteDeco = (id: string) => request<void>(`/api/calendar-decos/${id}`, { method: "DELETE" });
+/** 붙인 것과 자른 것을 한꺼번에 저장한다. 하나라도 실패하면 아무것도 저장되지 않고, 같은 것을 다시 보내도 결과가 같다 */
+export const saveDecoChanges = ({ added, cuts }: { added: ICalendarDeco[]; cuts: IDecoCut[] }) =>
+  request<void>("/api/calendar-decos/changes", {
+    method: "POST",
+    body: JSON.stringify({
+      added: added.map(({ id, kind, style, startsOn, endsOn, color, opacity }) => ({ id, kind, style, startsOn, endsOn, color, opacity })),
+      cuts: cuts.map(({ from, pieces }) => ({ id: from.id, pieces: pieces.map(({ id, startsOn, endsOn }) => ({ id, startsOn, endsOn })) })),
+    }),
+  });
 
 export type TFillPattern = "solid" | "grid" | "dot" | "hatch";
 

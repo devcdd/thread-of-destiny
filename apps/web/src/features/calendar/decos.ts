@@ -1,5 +1,5 @@
 import { addDays } from "@/shared/lib/dates";
-import type { ICalendarDeco, IDecoPreset, IFillPaint, TDecoKind, TFillPattern } from "./api";
+import type { ICalendarDeco, IDecoCut, IDecoPreset, IFillPaint, TDecoKind, TFillPattern } from "./api";
 
 export interface IDecoStyle {
   id: string;
@@ -150,38 +150,58 @@ export const decoPiecesOf = (week: (string | null)[], decos: ICalendarDeco[]): I
 export const strokeRange = (from: string, to: string) => (from <= to ? { startsOn: from, endsOn: to } : { startsOn: to, endsOn: from });
 
 /**
- * 그은 날마다 맨 위에 보이는 같은 종류의 꾸미기. 하루만 걸쳐도 그 꾸미기를 통째로 지우고, 밑에 가려진 다른 무늬는 남긴다.
- * 같은 무늬끼리 겹친 것은 하나로 보여서 같이 지운다
+ * 그은 날만 잘라 낸다. 날마다 맨 위에 보이는 같은 종류만 자르고, 밑에 가려진 다른 무늬는 남긴다.
+ * 같은 무늬끼리 겹친 것은 하나로 보여서 같이 자른다. idOf는 조각의 id를 만든다
  */
-export const decosToErase = (decos: ICalendarDeco[], kind: TDecoKind, { startsOn, endsOn }: { startsOn: string; endsOn: string }) => {
-  const erased = new Set<ICalendarDeco>();
+export const cutDecos = (
+  decos: ICalendarDeco[],
+  kind: TDecoKind,
+  { startsOn, endsOn }: { startsOn: string; endsOn: string },
+  idOf: (from: ICalendarDeco, index: number) => string,
+): IDecoCut[] => {
+  const erased = new Map<ICalendarDeco, Set<string>>();
   for (let day = startsOn; day <= endsOn; day = addDays(day, 1)) {
     const stacked = decos.filter(deco => deco.kind === kind && covers(deco, day));
     const top = stacked.at(-1);
-    for (const deco of stacked) if (top && lookOf(deco) === lookOf(top)) erased.add(deco);
+    for (const deco of stacked) if (top && lookOf(deco) === lookOf(top)) erased.set(deco, (erased.get(deco) ?? new Set()).add(day));
   }
-  return decos.filter(deco => erased.has(deco));
+  return [...erased].map(([from, days]) => {
+    const pieces: ICalendarDeco[] = [];
+    for (let day = from.startsOn; day <= from.endsOn; day = addDays(day, 1)) {
+      if (days.has(day)) continue;
+      const last = pieces.at(-1);
+      if (last && addDays(last.endsOn, 1) === day) last.endsOn = day;
+      else pieces.push({ ...from, id: idOf(from, pieces.length), startsOn: day, endsOn: day });
+    }
+    return { from, pieces };
+  });
 };
 
 /** 꾸미기 화면에서 아직 저장하지 않은 한 번의 동작 */
-export interface IDecoStep {
-  kind: "add" | "remove";
-  decos: ICalendarDeco[];
-}
+export type TDecoStep = { kind: "add"; deco: ICalendarDeco } | { kind: "cut"; cuts: IDecoCut[] };
 
-const hasId = (list: ICalendarDeco[], { id }: ICalendarDeco) => list.some(each => each.id === id);
+/** 저장된 꾸미기에 아직 저장하지 않은 동작을 얹는다. 저장한 목록을 새로 받고 화면을 닫기 전에 같은 것이 두 번 보이지 않게 id로 거른다 */
+export const applySteps = (saved: ICalendarDeco[], steps: TDecoStep[]) =>
+  steps
+    .reduce(
+      (list, step) => (step.kind === "add" ? [...list, step.deco] : list.flatMap(deco => step.cuts.find(cut => cut.from.id === deco.id)?.pieces ?? [deco])),
+      saved,
+    )
+    .filter((deco, index, list) => list.findIndex(each => each.id === deco.id) === index);
 
-/** 저장된 꾸미기에 아직 저장하지 않은 동작을 얹는다. 일부만 저장된 채 실패해도 같은 것이 두 번 보이지 않게 id로 거른다 */
-export const applySteps = (saved: ICalendarDeco[], steps: IDecoStep[]) =>
-  steps.reduce((list, step) => {
-    const rest = list.filter(deco => !hasId(step.decos, deco));
-    return step.kind === "add" ? [...rest, ...step.decos] : rest;
-  }, saved);
-
-/** 동작을 모두 거친 뒤 서버에 보낼 것만 남긴다. 붙였다가 도로 지운 것은 보내지 않는다 */
-export const changesOf = (steps: IDecoStep[]) => {
-  const added = applySteps([], steps);
-  const drawn = steps.flatMap(step => (step.kind === "add" ? step.decos : []));
-  const removed = steps.flatMap(step => (step.kind === "remove" ? step.decos.filter(deco => !hasId(drawn, deco)) : []));
-  return { added, removed };
+/** 동작을 모두 거친 뒤 서버에 보낼 것. 저장된 것을 여러 번 잘랐으면 마지막에 남은 조각만 보내고, 붙였다가 도로 지운 것은 보내지 않는다 */
+export const changesOf = (steps: TDecoStep[]) => {
+  const allCuts = steps.flatMap(step => (step.kind === "cut" ? step.cuts : []));
+  const parentOf = new Map(allCuts.flatMap(({ from, pieces }) => pieces.map(piece => [piece.id, from.id] as const)));
+  const rootOf = (id: string): string => {
+    const parent = parentOf.get(id);
+    return parent === undefined ? id : rootOf(parent);
+  };
+  const drawn = new Set(steps.flatMap(step => (step.kind === "add" ? [step.deco.id] : [])));
+  const cutSaved = allCuts.map(({ from }) => from).filter(({ id }) => !parentOf.has(id) && !drawn.has(id));
+  const left = applySteps(cutSaved, steps);
+  return {
+    added: left.filter(({ id }) => drawn.has(rootOf(id))),
+    cuts: cutSaved.map((from): IDecoCut => ({ from, pieces: left.filter(({ id }) => rootOf(id) === from.id) })),
+  };
 };

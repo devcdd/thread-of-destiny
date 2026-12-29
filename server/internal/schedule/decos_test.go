@@ -3,10 +3,14 @@ package schedule
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
+
+	"github.com/jackc/pgx/v5"
 
 	"thread-of-destiny/server/internal/core"
 	"thread-of-destiny/server/internal/httpx"
@@ -90,5 +94,70 @@ func TestCreateDecoRejectsBadInput(t *testing.T) {
 		if rec := decoRequest(a, me, a.HandleCreateDeco, http.MethodPost, "/api/calendar-decos", "", body); rec.Code != http.StatusBadRequest {
 			t.Errorf("%s: 400이어야 한다: %d", name, rec.Code)
 		}
+	}
+}
+
+func TestSaveDecoChanges(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	stranger, _ := newTestCouple(t, a)
+	id := func(n int) string { return fmt.Sprintf("0b7e9d64-3c1f-4a52-8d3e-5f6a7b8c9d%02d", n) }
+	tape := func(n int, start, end string) string {
+		return `{"id":"` + id(n) + `","kind":"tape","style":"pink-check","startsOn":"` + start + `","endsOn":"` + end + `"}`
+	}
+	piece := func(n int, start, end string) string {
+		return `{"id":"` + id(n) + `","startsOn":"` + start + `","endsOn":"` + end + `"}`
+	}
+	save := func(u core.User, added, cutPieces string) int {
+		body := `{"added":[` + added + `],"cuts":[{"id":"` + id(50) + `","pieces":[` + cutPieces + `]}]}`
+		return decoRequest(a, u, a.HandleSaveDecoChanges, http.MethodPost, "/api/calendar-decos/changes", "", body).Code
+	}
+	expect := func(want ...string) {
+		t.Helper()
+		rows, err := a.DB.Query(context.Background(), `select right(id::text, 2) || ' ' || to_char(starts_on, 'DD') || '-' || to_char(ends_on, 'DD') || case when created_by = $2 then ' me' else ' partner' end
+			from calendar_decos where couple_id = $1 order by created_at, id`, me.CoupleID, me.ID)
+		if err != nil {
+			t.Fatal(err)
+		}
+		got, err := pgx.CollectRows(rows, pgx.RowTo[string])
+		if err != nil {
+			t.Fatal(err)
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("저장된 것이 다르다: %v, 바란 것 %v", got, want)
+		}
+	}
+
+	// id 순서와 반대로 보내서, 붙인 순서가 id가 아니라 보낸 순서로 남는지 본다.
+	if code := save(me, tape(50, "2026-12-07", "2026-12-20")+`,`+tape(40, "2026-12-15", "2026-12-16"), ""); code != http.StatusNoContent {
+		t.Fatalf("붙이지 못했다: %d", code)
+	}
+	expect("50 07-20 me", "40 15-16 me")
+
+	left, right := piece(61, "2026-12-07", "2026-12-09"), piece(62, "2026-12-11", "2026-12-20")
+	for name, c := range map[string]struct {
+		added, pieces string
+		code          int
+	}{
+		"밖으로 나간 조각":  {"", piece(61, "2026-12-06", "2026-12-09"), http.StatusBadRequest},
+		"겹친 조각":      {"", left + `,` + piece(62, "2026-12-09", "2026-12-20"), http.StatusBadRequest},
+		"이미 쓰는 id":   {"", left + `,` + piece(40, "2026-12-11", "2026-12-20"), http.StatusConflict},
+		"붙일 수 없는 기간": {tape(70, "2026-12-05", "2026-12-04"), left, http.StatusBadRequest},
+	} {
+		if code := save(me, c.added, c.pieces); code != c.code {
+			t.Errorf("%s: %d이어야 한다: %d", name, c.code, code)
+		}
+	}
+	if code := save(stranger, "", left); code != http.StatusNoContent {
+		t.Fatalf("없는 꾸미기는 넘어가야 한다: %d", code)
+	}
+	expect("50 07-20 me", "40 15-16 me")
+
+	// 응답을 받지 못해 같은 것을 다시 보내도 결과가 같다.
+	for range 2 {
+		if code := save(partner, tape(30, "2026-12-25", "2026-12-26"), left+`,`+right); code != http.StatusNoContent {
+			t.Fatalf("상대가 붙인 것도 자를 수 있어야 한다: %d", code)
+		}
+		expect("61 07-09 me", "62 11-20 me", "40 15-16 me", "30 25-26 partner")
 	}
 }
