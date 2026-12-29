@@ -88,6 +88,8 @@ const dayAtPoint = (event: PointerEvent) =>
   document.elementFromPoint(event.clientX, event.clientY)?.closest<HTMLElement>("[data-day]")?.dataset.day;
 
 interface IDecorateScreenProps {
+  /** 개인 꾸미기의 주인이 될 내 id */
+  userId: string;
   month: string;
   /** 저장된 꾸미기 */
   saved: ICalendarDeco[];
@@ -97,13 +99,15 @@ interface IDecorateScreenProps {
 }
 
 /** 달력 꾸미기. 테이프나 배경을 고르고 날짜 위를 긋는다. 저장을 누르기 전에는 이 화면에만 있고, 나가면 버린다. 달력을 옆으로 밀어 달을 넘기는 동작과 겹치지 않게 화면을 따로 덮는다 */
-export const DecorateScreen = ({ month, saved, onMoveMonth, renderMonth, onClose }: IDecorateScreenProps) => {
+export const DecorateScreen = ({ userId, month, saved, onMoveMonth, renderMonth, onClose }: IDecorateScreenProps) => {
   const overlay = useScrollLock("sheet");
   const toast = useToast();
   const [kind, setKind] = useState<TDecoKind>("tape");
   const [picks, setPicks] = useDecoPicks();
   const [isErasing, setIsErasing] = useState(false);
   const [isPickingColor, setIsPickingColor] = useState(false);
+  // 상대에게 보일 것은 그때마다 고르게, 켜 둔 것을 기억하지 않는다.
+  const [isShared, setIsShared] = useState(false);
   const [stroke, setStroke] = useState<{ from: string; to: string; isKeyboard?: boolean }>();
   const [steps, setSteps] = useState<TDecoStep[]>([]);
   const decos = applySteps(saved, steps);
@@ -143,7 +147,7 @@ export const DecorateScreen = ({ month, saved, onMoveMonth, renderMonth, onClose
     kind,
     ...(isPreset && picked?.paint ? picked.paint : { style: picked?.id ?? "", color: tapeColor }),
     ...days,
-    ownerId: null,
+    ownerId: isShared ? null : userId,
   });
   const range = stroke && strokeRange(stroke.from, stroke.to);
   const cutting = isErasing && range ? cutDecos(decos, kind, range, (from, index) => `${from.id}/${index}`) : [];
@@ -285,6 +289,13 @@ export const DecorateScreen = ({ month, saved, onMoveMonth, renderMonth, onClose
         </div>
         {renderMonth(decorating)}
       </div>
+      <label className={cx("shrink-0 border-t border-line bg-paper", isErasing && "opacity-40")}>
+        <span className="mx-auto flex h-10 max-w-3xl items-center gap-2 px-4 text-[0.9rem] sm:px-7">
+          <input type="checkbox" checked={isShared} disabled={isErasing} onChange={event => setIsShared(event.target.checked)} className="size-4 shrink-0 accent-ink" />
+          둘이 같이 보기
+          <span className="ml-auto text-[0.8rem] text-muted">{isShared ? "상대 달력에도 보여요" : "내 달력에만 보여요"}</span>
+        </span>
+      </label>
       <section aria-label={`${kindName} 고르기`} className="shrink-0 border-t border-line bg-paper pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <div className="mx-auto max-w-3xl px-3 pt-3 sm:px-6">
           <div className="mb-1 flex h-9 items-center gap-1.5 px-1">

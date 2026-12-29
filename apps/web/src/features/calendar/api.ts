@@ -150,7 +150,7 @@ export interface ICalendarDeco {
   /** 고른 색(#rrggbb)과 불투명도(%). 불투명도는 배경에만 있다. 색이 있으면 style은 무늬 모양이고, 없으면 색까지 정해진 기본 무늬다 */
   color?: string | null;
   opacity?: number | null;
-  /** null이면 두 사람의 공용이다. 지금은 모두 공용이다 */
+  /** 개인 것이면 주인의 id고 주인에게만 보인다. null이면 두 사람의 공용이다 */
   ownerId: string | null;
 }
 
@@ -168,7 +168,7 @@ export const saveDecoChanges = ({ added, cuts }: { added: ICalendarDeco[]; cuts:
   request<void>("/api/calendar-decos/changes", {
     method: "POST",
     body: JSON.stringify({
-      added: added.map(({ id, kind, style, startsOn, endsOn, color, opacity }) => ({ id, kind, style, startsOn, endsOn, color, opacity })),
+      added: added.map(({ id, kind, style, startsOn, endsOn, color, opacity, ownerId }) => ({ id, kind, style, startsOn, endsOn, color, opacity, isPrivate: ownerId !== null })),
       cuts: cuts.map(({ from, pieces }) => ({ id: from.id, pieces: pieces.map(({ id, startsOn, endsOn }) => ({ id, startsOn, endsOn })) })),
     }),
   });

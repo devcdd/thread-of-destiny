@@ -166,3 +166,59 @@ func TestSaveDecoChanges(t *testing.T) {
 		expect("61 07-09 me", "62 11-20 me", "40 15-16 me", "30 25-26 partner")
 	}
 }
+
+func TestPrivateDecos(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	const target = "/api/calendar-decos"
+	id := func(n int) string { return fmt.Sprintf("0b7e9d64-3c1f-4a52-8d3e-5f6a7b8c9d%02d", n) }
+	deco := func(n int, isPrivate bool) string {
+		return fmt.Sprintf(`{"id":"%s","kind":"tape","style":"check","startsOn":"2026-12-07","endsOn":"2026-12-10","isPrivate":%t}`, id(n), isPrivate)
+	}
+	change := func(u core.User, body string) {
+		t.Helper()
+		if rec := decoRequest(a, u, a.HandleSaveDecoChanges, http.MethodPost, target+"/changes", "", body); rec.Code != http.StatusNoContent {
+			t.Fatalf("저장해야 한다: %d %s", rec.Code, rec.Body)
+		}
+	}
+	expect := func(u core.User, want ...string) {
+		t.Helper()
+		var out struct {
+			Decos []Deco `json:"decos"`
+		}
+		rec := decoRequest(a, u, a.HandleListDecos, http.MethodGet, target+"?from=2026-12-01&to=2026-12-31", "", "")
+		if err := json.Unmarshal(rec.Body.Bytes(), &out); err != nil {
+			t.Fatal(err)
+		}
+		var got []string
+		for _, d := range out.Decos {
+			owner := "shared"
+			if d.OwnerID != nil && *d.OwnerID == me.ID {
+				owner = "mine"
+			}
+			got = append(got, d.ID[len(d.ID)-2:]+" "+owner)
+		}
+		if !slices.Equal(got, want) {
+			t.Fatalf("보이는 것이 다르다: %v, 바란 것 %v", got, want)
+		}
+	}
+
+	change(me, `{"added":[`+deco(10, true)+`,`+deco(20, false)+`]}`)
+	expect(me, "10 mine", "20 shared")
+	expect(partner, "20 shared")
+
+	// 상대가 id를 알아도 지우거나 자르거나 받아 볼 수 없다.
+	if rec := decoRequest(a, partner, a.HandleDeleteDeco, http.MethodDelete, target+"/"+id(10), id(10), ""); rec.Code != http.StatusNotFound {
+		t.Fatalf("상대의 개인 꾸미기는 지울 수 없어야 한다: %d", rec.Code)
+	}
+	if rec := decoRequest(a, partner, a.HandleCreateDeco, http.MethodPost, target, "", deco(10, true)); rec.Code != http.StatusConflict {
+		t.Fatalf("상대의 개인 꾸미기를 돌려주면 안 된다: %d", rec.Code)
+	}
+	change(partner, `{"cuts":[{"id":"`+id(10)+`","pieces":[]}]}`)
+	expect(me, "10 mine", "20 shared")
+
+	// 자르고 남은 조각도 개인 것이다.
+	change(me, `{"cuts":[{"id":"`+id(10)+`","pieces":[{"id":"`+id(11)+`","startsOn":"2026-12-07","endsOn":"2026-12-08"}]}]}`)
+	expect(me, "11 mine", "20 shared")
+	expect(partner, "20 shared")
+}

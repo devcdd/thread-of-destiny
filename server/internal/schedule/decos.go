@@ -14,7 +14,7 @@ import (
 	"thread-of-destiny/server/internal/httpx"
 )
 
-// 달력 꾸미기. 두 사람이 같은 꾸미기를 보고 누가 붙인 것이든 지운다.
+// 달력 꾸미기. 개인 것은 주인만 보고 지운다. 공용은 두 사람이 같이 보고 누가 붙인 것이든 지운다.
 
 type Deco struct {
 	ID       string `json:"id"`
@@ -28,6 +28,9 @@ type Deco struct {
 	// null이면 두 사람의 공용이다.
 	OwnerID *string `json:"ownerId"`
 }
+
+// 이 사람에게 보이는 꾸미기. $1은 커플, $2는 보는 사람이다.
+const decoVisible = `couple_id = $1 and (owner_id is null or owner_id = $2)`
 
 const decoCols = `id::text, kind, style, starts_on, ends_on, color, opacity, owner_id::text`
 
@@ -61,8 +64,9 @@ func (a *Service) HandleListDecos(w http.ResponseWriter, r *http.Request) error 
 	if err != nil {
 		return httpx.BadRequest(err)
 	}
+	u := core.CurrentUser(r)
 	rows, err := a.DB.Query(r.Context(), `select `+decoCols+` from calendar_decos
-		where couple_id = $1 and starts_on <= $3 and ends_on >= $2 order by created_at, id`, core.CurrentUser(r).CoupleID, from, to)
+		where `+decoVisible+` and starts_on <= $4 and ends_on >= $3 order by created_at, id`, u.CoupleID, u.ID, from, to)
 	if err != nil {
 		return err
 	}
@@ -81,6 +85,8 @@ type decoInput struct {
 	EndsOn   string  `json:"endsOn"`
 	Color    *string `json:"color"`
 	Opacity  *int    `json:"opacity"`
+	// 공용으로만 붙이던 예전 화면은 이 값을 보내지 않는다.
+	IsPrivate bool `json:"isPrivate"`
 }
 
 func (in decoInput) check() (start, end time.Time, err error) {
@@ -116,8 +122,8 @@ func (in decoInput) check() (start, end time.Time, err error) {
 }
 
 // 여러 개를 한 트랜잭션에서 붙여도 붙인 순서가 남게 now() 대신 clock_timestamp()를 쓴다.
-const insertDeco = `insert into calendar_decos (id, couple_id, created_by, kind, style, starts_on, ends_on, color, opacity, created_at)
-	values ($1, $2, $3, $4, $5, $6, $7, $8, $9, clock_timestamp()) on conflict (id) do nothing`
+const insertDeco = `insert into calendar_decos (id, couple_id, created_by, kind, style, starts_on, ends_on, color, opacity, owner_id, created_at)
+	values ($1, $2, $3, $4, $5, $6, $7, $8, $9, case when $10::boolean then $3::uuid end, clock_timestamp()) on conflict (id) do nothing`
 
 // POST /api/calendar-decos — 같은 id로 다시 보내면 새로 붙이지 않고 이미 붙인 것을 준다. 하나씩 바로 저장하던 예전 화면이 쓴다.
 func (a *Service) HandleCreateDeco(w http.ResponseWriter, r *http.Request) error {
@@ -131,10 +137,10 @@ func (a *Service) HandleCreateDeco(w http.ResponseWriter, r *http.Request) error
 	}
 	ctx := r.Context()
 	u := core.CurrentUser(r)
-	if _, err := a.DB.Exec(ctx, insertDeco, body.ID, u.CoupleID, u.ID, body.Kind, body.Style, start, end, body.Color, body.Opacity); err != nil {
+	if _, err := a.DB.Exec(ctx, insertDeco, body.ID, u.CoupleID, u.ID, body.Kind, body.Style, start, end, body.Color, body.Opacity, body.IsPrivate); err != nil {
 		return err
 	}
-	rows, err := a.DB.Query(ctx, `select `+decoCols+` from calendar_decos where id = $1 and couple_id = $2`, body.ID, u.CoupleID)
+	rows, err := a.DB.Query(ctx, `select `+decoCols+` from calendar_decos where `+decoVisible+` and id = $3`, u.CoupleID, u.ID, body.ID)
 	if err != nil {
 		return err
 	}
@@ -152,10 +158,10 @@ type decoPiece struct {
 }
 
 // 꾸미기 하나를 남은 조각으로 바꾼다. 조각이 없으면 지운다.
-// 조각은 붙인 때와 붙인 사람을 물려받아서 겹친 꾸미기끼리의 순서가 그대로다. 이미 없는 꾸미기면 그대로 넘어간다.
-func cutDeco(ctx context.Context, tx pgx.Tx, coupleID *string, id string, pieces []decoPiece) error {
+// 조각은 붙인 때와 붙인 사람을 물려받아서 겹친 꾸미기끼리의 순서가 그대로다. 이미 없거나 상대의 개인 꾸미기면 그대로 넘어간다.
+func cutDeco(ctx context.Context, tx pgx.Tx, u core.User, id string, pieces []decoPiece) error {
 	var earliest, last time.Time
-	err := tx.QueryRow(ctx, `select starts_on, ends_on from calendar_decos where id::text = $1 and couple_id = $2 for update`, id, coupleID).Scan(&earliest, &last)
+	err := tx.QueryRow(ctx, `select starts_on, ends_on from calendar_decos where `+decoVisible+` and id::text = $3 for update`, u.CoupleID, u.ID, id).Scan(&earliest, &last)
 	if errors.Is(err, pgx.ErrNoRows) {
 		return nil
 	}
@@ -213,7 +219,7 @@ func (a *Service) HandleSaveDecoChanges(w http.ResponseWriter, r *http.Request) 
 	}
 	defer tx.Rollback(ctx)
 	for _, cut := range body.Cuts {
-		if err := cutDeco(ctx, tx, u.CoupleID, cut.ID, cut.Pieces); err != nil {
+		if err := cutDeco(ctx, tx, u, cut.ID, cut.Pieces); err != nil {
 			return err
 		}
 	}
@@ -222,7 +228,7 @@ func (a *Service) HandleSaveDecoChanges(w http.ResponseWriter, r *http.Request) 
 		if err != nil {
 			return err
 		}
-		if _, err := tx.Exec(ctx, insertDeco, in.ID, u.CoupleID, u.ID, in.Kind, in.Style, start, end, in.Color, in.Opacity); err != nil {
+		if _, err := tx.Exec(ctx, insertDeco, in.ID, u.CoupleID, u.ID, in.Kind, in.Style, start, end, in.Color, in.Opacity, in.IsPrivate); err != nil {
 			return err
 		}
 	}
@@ -234,7 +240,8 @@ func (a *Service) HandleSaveDecoChanges(w http.ResponseWriter, r *http.Request) 
 
 // DELETE /api/calendar-decos/{id} — 하나씩 바로 지우던 예전 화면이 쓴다.
 func (a *Service) HandleDeleteDeco(w http.ResponseWriter, r *http.Request) error {
-	tag, err := a.DB.Exec(r.Context(), `delete from calendar_decos where id::text = $1 and couple_id = $2`, r.PathValue("id"), core.CurrentUser(r).CoupleID)
+	u := core.CurrentUser(r)
+	tag, err := a.DB.Exec(r.Context(), `delete from calendar_decos where `+decoVisible+` and id::text = $3`, u.CoupleID, u.ID, r.PathValue("id"))
 	if err := httpx.Affected(tag, err, "꾸미기를 찾지 못했어요"); err != nil {
 		return err
 	}

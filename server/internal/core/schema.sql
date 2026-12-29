@@ -1173,9 +1173,9 @@ create table if not exists calendar_decos (
     -- 화면이 만들어 보낸다. 저장이 끝나기 전에 되돌려도 같은 것을 지울 수 있다.
     id uuid primary key,
     couple_id uuid not null references couples(id) on delete cascade,
-    -- 누구 것인지. null이면 두 사람의 공용이고, 지금은 모두 공용이다.
+    -- 누구 것인지. 개인 것은 주인에게만 보이고, null이면 두 사람의 공용이다.
     owner_id uuid references users(id) on delete cascade,
-    -- 붙인 사람. 나중에 주인을 나눌 때 공용으로 붙인 것을 누구에게 줄지 정하는 데 쓴다.
+    -- 붙인 사람. 공용이어도 남긴다.
     created_by uuid references users(id) on delete set null,
     kind text not null check (kind in ('tape', 'fill')),
     style text not null,
@@ -1190,7 +1190,7 @@ create index if not exists idx_calendar_decos_couple on calendar_decos (couple_i
 alter table calendar_decos add column if not exists color text check (color ~ '^#[0-9a-f]{6}$');
 -- 불투명도(%)
 alter table calendar_decos add column if not exists opacity smallint check (opacity between 5 and 100);
--- 색과 투명도를 골라 저장해 둔 배경. owner_id가 null이면 calendar_decos처럼 두 사람의 공용이다.
+-- 색과 투명도를 골라 저장해 둔 배경. 지금은 모두 owner_id가 null이고 두 사람의 공용이다.
 create table if not exists calendar_deco_presets (
     id uuid primary key,
     couple_id uuid not null references couples(id) on delete cascade,

@@ -639,7 +639,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
       </div>
       <p className="mt-2 px-1 text-center text-[0.8rem] break-keep text-muted">{DOWNLOAD_NOTE}</p>
 
-      {isDecorating && <DecorateScreen month={month} saved={decos} onMoveMonth={moveMonth} renderMonth={monthCells} onClose={() => setIsDecorating(false)} />}
+      {isDecorating && <DecorateScreen userId={user.id} month={month} saved={decos} onMoveMonth={moveMonth} renderMonth={monthCells} onClose={() => setIsDecorating(false)} />}
       {dialog?.kind === "view" && (
         <ScheduleDialog
           key={dialog.schedule.id}
