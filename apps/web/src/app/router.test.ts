@@ -8,7 +8,7 @@ import {
   isSameOriginPath,
   isTabRoot,
   lastLeavingScrollY,
-  navigate,
+  movedPathOf, navigate,
   openTab,
   parseRoute,
   rememberedTabScroll,
@@ -109,6 +109,22 @@ describe("navigate", () => {
     navigate("/settings/map?food=0f8fad5b-d9cb-469f-a165-70867728950e");
     expect(lastLeavingScrollY()).toBe(3938);
     unlock();
+  });
+});
+
+describe("movedPathOf", () => {
+  it("한 화면이던 설정의 focus 주소를 그 칸이 있는 안쪽 화면으로 바꾼다", () => {
+    expect(movedPathOf("/settings?focus=birthday")).toBe("/settings/couple?focus=birthday");
+    expect(movedPathOf("/settings?focus=location")).toBe("/settings/location?focus=location");
+    expect(movedPathOf("/settings?focus=toString")).toBe("/settings?focus=toString");
+    expect(movedPathOf("/settings")).toBe("/settings");
+  });
+
+  it("예전 알림 주소를 열고 focus를 빼도 안쪽 화면에 남는다", () => {
+    const history = fakeHistory(["/"]);
+    navigate("/settings?focus=started-on");
+    dropQueryParam("focus");
+    expect(history.paths()).toEqual(["/", "/settings/couple"]);
   });
 });
 
@@ -294,9 +310,10 @@ describe("parseRoute", () => {
     expect(parseRoute("/decide/balance?view=nope")).toEqual({ name: "balance" });
     expect(parseRoute("/patch-notes")).toEqual({ name: "patch-notes" });
     expect(parseRoute("/settings")).toEqual({ name: "settings" });
-    expect(parseRoute("/settings?focus=location")).toEqual({ name: "settings", focus: "location" });
-    expect(parseRoute("/settings?focus=started-on")).toEqual({ name: "settings", focus: "started-on" });
-    expect(parseRoute("/settings?focus=nope")).toEqual({ name: "settings" });
+    expect(parseRoute("/settings/display")).toEqual({ name: "settings", section: "display" });
+    expect(parseRoute("/settings/location?focus=location")).toEqual({ name: "settings", section: "location", focus: "location" });
+    expect(parseRoute("/settings/couple?focus=started-on")).toEqual({ name: "settings", section: "couple", focus: "started-on" });
+    expect(parseRoute("/settings/couple?focus=location")).toEqual({ name: "settings", section: "couple" });
     expect(parseRoute("/settings/stats")).toEqual({ name: "stats" });
     expect(parseRoute("/settings/stats/entries")).toEqual({ name: "stats-entries" });
     expect(parseRoute("/settings/stats/entries?who=partner")).toEqual({ name: "stats-entries", who: "partner" });

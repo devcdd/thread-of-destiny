@@ -10,8 +10,14 @@ import { goBack, markUpward, underPath, upwardMoveOf } from "./screenStack";
 /** 휴대폰 폭에서 끄적끄적의 어느 사람 칸을 볼지 */
 export type TDiarySide = "mine" | "partner";
 
-/** 설정을 열 때 바로 내려갈 칸 */
-export type TSettingsFocus = "started-on" | "location" | "birthday";
+/** 설정의 안쪽 화면. 주소는 /settings/<묶음>이다 */
+const SETTINGS_SECTIONS = ["profile", "couple", "location", "notifications", "display", "account"] as const;
+export type TSettingsSection = (typeof SETTINGS_SECTIONS)[number];
+
+/** 설정의 안쪽 화면을 열 때 바로 내려갈 칸과 그 칸이 있는 화면 */
+const SETTINGS_FOCUS_SECTIONS = { "started-on": "couple", birthday: "couple", location: "location" } as const satisfies Record<string, TSettingsSection>;
+export type TSettingsFocus = keyof typeof SETTINGS_FOCUS_SECTIONS;
+const isSettingsFocus = (value: string | null): value is TSettingsFocus => value !== null && Object.hasOwn(SETTINGS_FOCUS_SECTIONS, value);
 
 export type TPolicyPage = "privacy" | "terms" | "support" | "account-deletion";
 
@@ -37,7 +43,7 @@ export type TRoute =
   | { name: "patch-notes" }
   | { name: "policy"; page: TPolicyPage }
   | { name: "admin" }
-  | { name: "settings"; focus?: TSettingsFocus }
+  | { name: "settings"; section?: TSettingsSection; focus?: TSettingsFocus }
   | { name: "stats" }
   | { name: "stats-entries"; who?: TStatsWho }
   | { name: "stats-answers"; who?: TStatsWho }
@@ -59,13 +65,24 @@ const PET_ITEM_PATTERN = /^[a-z]+:[a-z0-9]+$/;
 const MAP_PATH = "/settings/map";
 
 /**
+ * 설정이 한 화면이던 때의 /settings?focus=는 그 칸이 있는 안쪽 화면의 주소로 바꾼다. 서버가 만드는 알림과 이미 받은 소식에 이 주소가 남아 있다.
+ * focus를 주소에서 빼면 설정 첫 화면이 되어 버려서, parseRoute에서 읽기만 하지 않고 기록에 남기는 주소부터 바꾼다
+ */
+export const movedPathOf = (url: string) => {
+  const [path = "", search = ""] = url.split("?");
+  if (path !== "/settings" && path !== "/settings/") return url;
+  const focus = new URLSearchParams(search).get("focus");
+  return isSettingsFocus(focus) ? `/settings/${SETTINGS_FOCUS_SECTIONS[focus]}?focus=${focus}` : url;
+};
+
+/**
  * path에 쿼리스트링이 붙어 있어도 된다. 끄적끄적과 캘린더, 새 일정은 ?day=YYYY-MM-DD로 날짜를, 일정 고치기는 ?day=로 지금 연 회차의 날짜를,
  * 질문 목록은 ?view=archived로 보관함을, 밸런스게임은 ?view=results|waiting으로 볼 칸을(답이 열렸다는 푸시 주소), 연인 키우기는 ?view=mine으로 내 캐릭터를, ?tab=look|home|shop으로 바로 펼칠 탭을, 꾸미기 탭에서는 ?item=<상품 id,…>로 표시할 받은 선물을 받는다.
  * 끄적끄적은 ?side=mine|partner로 볼 사람 칸도, ?comment=<댓글 id>로 내려가 강조할 댓글도 받는다(푸시 주소).
  * ?write=1이면 오늘 글쓰기 에디터를 바로 연다(위젯 주소). ?answers=1이면 그날 오늘의 질문 답 창을 바로 연다(답 알림 주소)
  * 지도는 ?food=<음식 id>로 먹도감 음식을, ?play=<작품 id>로 놀도감 작품을, ?flag=<깃발 id>로 깃발을, ?place=<일정 장소 id>로 일정 장소를 받아 그 자리로 간다(깃발 푸시 주소).
  * ?travel=1이면 꺼 둔 운명의 실을 켜고 연다(찾아가기 푸시 주소). ?register=1이면 내 위치를 등록하는 창을 바로 연다(등록해 달라는 푸시 주소).
- * 캘린더는 ?subscribe=1이면 구독 창을 바로 연다(구독 주소 푸시 주소). 설정은 ?focus=location|birthday로 내려가 강조할 칸을 받는다(이어진 첫 주의 할 일 목록 주소). 선물 상점은 ?view=pass로 이용권 칸까지 내려간다.
+ * 캘린더는 ?subscribe=1이면 구독 창을 바로 연다(구독 주소 푸시 주소). 설정의 안쪽 화면은 ?focus=started-on|birthday|location으로 내려가 강조할 칸을 받는다(이어진 첫 주의 할 일 목록 주소). 선물 상점은 ?view=pass로 이용권 칸까지 내려간다.
  * 버킷리스트와 먹도감, 놀도감, 내 선물함은 ?item=<항목 id>로, 캘린더는 ?schedule=<일정 id>로, 채팅은 ?message=<메시지 id>로 내려가 강조할 항목을 받는다(푸시 주소)
  * 채팅은 ?question=<질문 id>로 보낼 메시지에 붙일 질문도 받는다.
  * 새 일정은 ?question=<질문 id>로 정하자에서 정한 것을, 새 질문은 ?example=<예시 id>로 예시를 받아 폼을 채워서 연다.
@@ -118,9 +135,11 @@ export const parseRoute = (url: string): TRoute => {
   if (path === "/invite") return { name: "invite" };
   if (path === "/patch-notes") return { name: "patch-notes" };
   if (path === "/privacy" || path === "/terms" || path === "/support" || path === "/account-deletion") return { name: "policy", page: path.slice(1) as TPolicyPage };
-  if (path === "/settings" || path === "/settings/") {
+  if (path === "/settings" || path === "/settings/") return { name: "settings" };
+  const section = SETTINGS_SECTIONS.find(each => path === `/settings/${each}`);
+  if (section) {
     const focus = params.get("focus");
-    return { name: "settings", ...(focus === "started-on" || focus === "location" || focus === "birthday" ? { focus } : {}) };
+    return { name: "settings", section, ...(isSettingsFocus(focus) && SETTINGS_FOCUS_SECTIONS[focus] === section ? { focus } : {}) };
   }
   if (path === "/admin" || path === "/admin/") return { name: "admin" };
   if (path === "/settings/stats") return { name: "stats" };
@@ -278,8 +297,9 @@ export const rememberedTabScroll = (path: string) => tabRootScrolls.get(path) ??
 export const navigate = (path: string, { replace = false } = {}) => go(path, { replace, remembersScroll: true });
 
 /** remembersScroll이 false면 떠나는 탭 첫 화면의 스크롤을 적지 않는다. 기록을 되돌린 직후에는 창이 아직 앞 화면의 스크롤을 들고 있다 */
-const go = (path: string, { replace, remembersScroll }: { replace: boolean; remembersScroll: boolean }) => {
-  if (!isSameOriginPath(path)) return;
+const go = (requested: string, { replace, remembersScroll }: { replace: boolean; remembersScroll: boolean }) => {
+  if (!isSameOriginPath(requested)) return;
+  const path = movedPathOf(requested);
   const currentPath = location.pathname + location.search;
   if (path === currentPath) return;
   if (guarded(() => go(path, { replace, remembersScroll }))) return;
@@ -319,6 +339,13 @@ export const dropQueryParam = (name: string) => {
   const search = params.toString();
   history.replaceState({ ...(history.state as object | null), depth: historyDepth() }, "", location.pathname + (search ? `?${search}` : ""));
   listeners.forEach(listener => listener());
+};
+
+/** 앱을 옮겨진 주소로 바로 열었으면 지금 기록을 새 주소로 바꾼다. 화면을 그리기 전에 한 번 부른다 */
+export const replaceMovedPath = () => {
+  const path = location.pathname + location.search;
+  const moved = movedPathOf(path);
+  if (moved !== path) history.replaceState(history.state, "", moved);
 };
 
 let pendingPath: string | undefined;

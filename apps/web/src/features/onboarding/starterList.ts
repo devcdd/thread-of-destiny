@@ -21,8 +21,8 @@ export const isStarterWeek = (me: Pick<IMe, "couple" | "today">) => {
 export const starterItemsOf = (me: Pick<IMe, "user" | "partner" | "couple" | "today" | "location">, hasCharacter: boolean): IStarterItem[] => {
   if (!me.partner || !isStarterWeek(me)) return [];
   const items = [
-    { label: "내 위치 등록하기", hint: "둘 다 등록하면 서로 얼마나 떨어져 있는지 보여요", path: "/settings?focus=location", isDone: Boolean(me.location) },
-    { label: "생일 넣기", hint: "해마다 캘린더에 나오고, 그날은 실타래를 두 배로 받아요", path: "/settings?focus=birthday", isDone: Boolean(me.user.birthday) },
+    { label: "내 위치 등록하기", hint: "둘 다 등록하면 서로 얼마나 떨어져 있는지 보여요", path: "/settings/location?focus=location", isDone: Boolean(me.location) },
+    { label: "생일 넣기", hint: "해마다 캘린더에 나오고, 그날은 실타래를 두 배로 받아요", path: "/settings/couple?focus=birthday", isDone: Boolean(me.user.birthday) },
     { label: `${me.partner.nickname} 캐릭터 고르기`, hint: "연인 키우기에서 밥을 주고 옷을 입히며 돌봐요", path: "/gifts/pet", isDone: hasCharacter },
   ];
   return items.filter(item => !item.isDone).map(({ label, hint, path }) => ({ label, hint, path }));

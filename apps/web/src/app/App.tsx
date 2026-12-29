@@ -476,27 +476,29 @@ const AppBody = () => {
       case "settings":
         return (
           <SettingsPage
+            section={route.section}
             focus={route.focus}
             user={user}
+            partner={partner}
             color={colors.mine}
             partnerColor={colors.partner}
-            font={font}
-            onFontChange={setFont}
-            handFontId={handFont.id}
-            onHandFontChange={setHandFont}
-            textSize={textSize}
-            onTextSizeChange={setTextSize}
-            theme={theme}
-            onThemeChange={setTheme}
+            display={{
+              font,
+              onFontChange: setFont,
+              handFontId: handFont.id,
+              onHandFontChange: setHandFont,
+              textSize,
+              onTextSizeChange: setTextSize,
+              theme,
+              onThemeChange: setTheme,
+            }}
             startedOn={couple.startedOn}
             today={current.today}
-            partner={partner}
             unlink={couple.unlink}
             location={current.location?.label}
             partnerLocation={current.partnerLocation?.label}
             hasMap={HAS_KAKAO_MAP && Boolean(current.location ?? current.partnerLocation)}
             distanceKm={current.distanceKm}
-            partnerName={partner.nickname}
             onSignOut={handleSignOut}
             onDeleteAccount={handleDeleteAccount}
             isAdmin={current.isAdmin === true}

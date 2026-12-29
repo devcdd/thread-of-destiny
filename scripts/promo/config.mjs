@@ -332,7 +332,7 @@ select u.c, u.f, 'rabbit', 37.5563, 126.9236, 35.1631, 129.1636, 333, now() - in
           name: "location",
           title: "먼저 <em>내 위치</em>를<br>등록해요",
           sub: "둘 사이 운명의 실 길이를 재 줘요",
-          shot: { viewer: "female", path: "/settings", sql: MAP_RESET_SQL, fill: { placeholder: "다른 곳으로 바꾸기", value: "서울숲" }, clickText: "찾기", focus: "middle", wait: 7000 },
+          shot: { viewer: "female", path: "/settings/location", sql: MAP_RESET_SQL, fill: { placeholder: "다른 곳으로 바꾸기", value: "서울숲" }, clickText: "찾기", focus: "middle", wait: 7000 },
         },
         {
           name: "traveler",

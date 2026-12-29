@@ -23,7 +23,7 @@ export const LiveShareSetting = ({ partner }: { partner: Pick<IUser, "id" | "nic
   };
 
   return (
-    <div className="mt-3 border-t border-line pt-2">
+    <>
       <Toggle label="지도를 열면 지금 위치 보여 주기" checked={isAllowed} onChange={() => (isAllowed ? save(false) : setAsking(true))} />
       <p className="mt-1 text-[0.85rem] break-keep text-muted">
         {isAllowed ? `지도를 보는 동안 ${partner.nickname}님에게 지금 있는 곳이 보여요.` : "꺼 두면 지도에서 눈 버튼을 눌러 켰을 때만 보여 줘요."} 이 기기에만 적용돼요.
@@ -37,6 +37,6 @@ export const LiveShareSetting = ({ partner }: { partner: Pick<IUser, "id" | "nic
           onClose={() => setAsking(false)}
         />
       )}
-    </div>
+    </>
   );
 };
