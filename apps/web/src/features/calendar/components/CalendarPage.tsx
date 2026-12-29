@@ -40,6 +40,7 @@ import { dayCellLabel } from "@/features/calendar/dayCellLabel";
 import { decoPiecesOf } from "@/features/calendar/decos";
 import { dayRowsOf } from "@/features/calendar/dayRows";
 import { foodRecordsOf } from "@/features/calendar/foodRecords";
+import { useLabelSize } from "@/features/calendar/labelSize";
 import { addPhoneSpans, byCellPriority, coversDay, fillCell, isMultiDay, layoutWeek, type ISpanPiece } from "@/features/calendar/spanLayout";
 import { dayTimeLabel, upcomingTimeLabel } from "@/features/calendar/scheduleTime";
 import { SubscribeDialog } from "./SubscribeDialog";
@@ -71,7 +72,8 @@ const RED_INK = "color-mix(in srgb, var(--color-thread) 80%, var(--color-ink))";
 const FADE_CLASS = "block overflow-hidden [mask-image:linear-gradient(to_right,black_calc(100%-0.75rem),transparent)]";
 
 // 이름표의 글자 앞에 붙는 도감 그림. 그림 둘레의 빈 곳만큼 다 당기면 FADE_CLASS가 왼쪽 테두리를 잘라서 1px만 당긴다.
-const LABEL_ICON = "-ml-px mr-px inline-block size-3 align-[-0.125rem] sm:size-3.5";
+const LABEL_ICON =
+  "-ml-px mr-px inline-block size-[calc(0.75rem*var(--calendar-label-scale,1))] align-[-0.125rem] sm:size-[calc(0.875rem*var(--calendar-label-scale,1))]";
 
 // 그날 주고받은 선물을 묶은 줄에 겹쳐 넣는 그림 수
 const BUNDLE_GIFTS = 3;
@@ -175,6 +177,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
   };
   const [isDownloading, setIsDownloading] = useState(false);
   const [marks, setMarks] = useCalendarMarks();
+  const [labelSize, setLabelSize] = useLabelSize();
   const calendarRef = useRef<HTMLElement>(null);
   const toast = useToast();
 
@@ -328,6 +331,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
     areaRef: calendarRef,
     gridRef: rangeDrag.gridProps.ref,
     month,
+    labelSize,
     linesOf: index => weekLinesRef.current[index] ?? 0,
     onStart: rangeDrag.cancel,
   });
@@ -782,6 +786,8 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
         <CalendarSettingsDialog
           marks={marks}
           onChange={setMarks}
+          labelSize={labelSize}
+          onLabelSizeChange={setLabelSize}
           isDownloading={isDownloading}
           onDownload={download}
           onSubscribe={() => setDialog({ kind: "subscribe" })}

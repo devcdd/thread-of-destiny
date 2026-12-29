@@ -41,18 +41,20 @@ export const weekVar = (index: number) => `--week-${index}`;
  * 달력에서 두 손가락으로 벌린 주를 펼치고 오므리면 접는다. 트랙패드로 벌려도 된다.
  * 손가락이 움직이는 동안은 다시 그리지 않고 grid의 CSS 변수(weekVar)만 바꿔서 높이가 끊기지 않고 따라온다.
  * 그동안 스크롤은 옮기지 않는다. iOS는 옮긴 직후에 읽은 스크롤 자리가 옛값이라, 매번 맞추면 지나쳤다가 되돌아오면서 화면이 떨린다.
- * linesOf는 그 주에서 줄이 가장 많은 날의 줄 수다. month가 바뀌면 모두 접는다
+ * linesOf는 그 주에서 줄이 가장 많은 날의 줄 수다. month가 바뀌거나, 펼칠 때 잰 줄 높이가 달라지게 labelSize가 바뀌면 모두 접는다
  */
 export const useWeekPinch = ({
   areaRef,
   gridRef,
   month,
+  labelSize,
   linesOf,
   onStart,
 }: {
   areaRef: RefObject<HTMLElement | null>;
   gridRef: RefObject<HTMLElement | null>;
   month: string;
+  labelSize: string;
   linesOf: (index: number) => number;
   onStart: () => void;
 }) => {
@@ -69,7 +71,7 @@ export const useWeekPinch = ({
   const openHeightRef = useLatestRef(openHeightOf);
   const onStartRef = useLatestRef(onStart);
 
-  useLayoutEffect(() => () => resetRef.current?.(), [month]);
+  useLayoutEffect(() => () => resetRef.current?.(), [month, labelSize]);
 
   useEffect(() => {
     const area = areaRef.current;

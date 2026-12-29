@@ -1,7 +1,8 @@
 import { haptic } from "@/shared/lib/haptics";
 import type { ICalendarMarks } from "@/shared/lib/settings";
-import { Button, cx, Modal, TAP_AREA_ROW } from "@/shared/ui/ui";
+import { Button, cx, Modal, Segmented, TAP_AREA_ROW } from "@/shared/ui/ui";
 import { DOWNLOAD_NOTE } from "@/features/calendar/download";
+import { LABEL_SIZES, type TLabelSize } from "@/features/calendar/labelSize";
 
 const OPTIONS: { key: keyof ICalendarMarks; label: string; caption: string }[] = [
   { key: "holidays", label: "공휴일 표시", caption: "설날, 추석, 크리스마스 같은 공휴일 이름을 보여 줘요. 꺼도 빨간 날은 그대로 빨갛게 보여요." },
@@ -18,6 +19,8 @@ const OPTIONS: { key: keyof ICalendarMarks; label: string; caption: string }[] =
 export const CalendarSettingsDialog = ({
   marks,
   onChange,
+  labelSize,
+  onLabelSizeChange,
   isDownloading,
   onDownload,
   onSubscribe,
@@ -26,6 +29,8 @@ export const CalendarSettingsDialog = ({
 }: {
   marks: ICalendarMarks;
   onChange: (marks: ICalendarMarks) => void;
+  labelSize: TLabelSize;
+  onLabelSizeChange: (size: TLabelSize) => void;
   isDownloading: boolean;
   onDownload: () => void;
   onSubscribe: () => void;
@@ -52,6 +57,24 @@ export const CalendarSettingsDialog = ({
           </span>
         </label>
       ))}
+      <section className="border-t border-dashed border-line pt-4">
+        <h2 className="font-bold">일정 글자 크기</h2>
+        <p className="mb-3 text-[0.85rem] break-keep text-muted">달력 칸에 쓰는 일정 이름의 크기예요. 2단계가 기본이에요.</p>
+        <Segmented
+          label="일정 글자 크기"
+          isWide
+          options={LABEL_SIZES}
+          value={labelSize}
+          onChange={next => {
+            haptic("selection");
+            onLabelSizeChange(next);
+          }}
+        />
+        {/* 창이 달력을 가려서 고른 크기를 여기서도 보여 준다. */}
+        <p aria-hidden className="mt-3 flex h-8 items-center justify-center">
+          <span className="rounded-[0.3rem] bg-thread/15 px-1 text-(length:--calendar-label-size) leading-(--calendar-label-leading)">우리 약속</span>
+        </p>
+      </section>
       {onPickPhoneCalendars && (
         <section className="border-t border-dashed border-line pt-4">
           <h2 className="font-bold">내 폰 캘린더 겹쳐 보기</h2>
