@@ -394,9 +394,12 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
                     setTappedDay(day);
                   }}
                   className={cx(
-                    "relative flex min-w-0 flex-col items-stretch gap-0.5 rounded-xl px-0.5 py-1 text-left",
+                    "relative flex min-w-0 flex-col items-stretch gap-0.5 px-0.5 py-1 text-left",
                     !decorating && "min-h-16 sm:min-h-20",
-                    isSelected ? "bg-ink/[0.06] ring-1 ring-ink/30 ring-inset" : "hover:bg-ink/[0.03]",
+                    // 위와 왼쪽 경계선은 옆 칸의 것이라 1px 넓혀서, 테두리가 네 면의 경계선에 겹치게 한다.
+                    isSelected
+                      ? "bg-ink/[0.06] after:pointer-events-none after:absolute after:-top-px after:right-0 after:bottom-0 after:-left-px after:border after:border-ink/40"
+                      : "hover:bg-ink/[0.03]",
                   )}
                 >
                   {items.anniversaries.length > 0 ? (
