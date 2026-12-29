@@ -71,6 +71,13 @@ describe("workMemosOf", () => {
     ]);
   });
 
+  it("받은 메시지와 보내는 중인 메시지의 이모지를 글로 바꾸고, 다시 보낼 글은 그대로 둔다", () => {
+    const sending: IOutgoing = { id: "new", body: "나도💕", createdAt: "2026-12-28T00:02:00Z", status: "sending" };
+    const memos = workMemosOf([message(1, { body: "💕" })], [sending], "me");
+    expect(memos.map(({ text }) => text)).toEqual(["(하트)", "나도(하트)"]);
+    expect(memos[1]?.outgoing?.body).toBe("나도💕");
+  });
+
   it("보내는 중인 메시지를 뒤에 붙이고, 이미 받은 것은 두 번 넣지 않는다", () => {
     const outgoing = (id: string): IOutgoing => ({ id, body: id, createdAt: "2026-12-28T00:02:00Z", status: "sending" });
     expect(workMemosOf([message(1)], [outgoing("m1"), outgoing("new")], "me").map(({ id }) => id)).toEqual(["m1", "new"]);

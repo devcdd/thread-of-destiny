@@ -3,6 +3,7 @@ import { addDays, monthGrid, monthOf, weekdayOf } from "@/shared/lib/dates";
 import { storage } from "@/shared/lib/storage";
 import type { IChatMessage } from "./api";
 import type { IOutgoing } from "./chatState";
+import { spellEmoji } from "./workEmoji";
 import { newId } from "@/shared/lib/newId";
 
 /** 업무모드 달력의 오늘 자리에 보이는 가짜 일정. 우리 캘린더의 일정과는 상관없고 이 기기에만 남는다 */
@@ -116,16 +117,18 @@ const RECENT_MAX = 50;
 // 사진, 음성 메시지, 카드는 화면에 그대로 띄우지 않고 무엇이 왔다는 것만 알린다.
 const ATTACHMENT_TEXT = "첨부 1개";
 
+const memoTextOf = (body: string | undefined) => (body ? spellEmoji(body) : ATTACHMENT_TEXT);
+
 /** 지운 메시지와 내린 공지사항은 보여 줄 글이 없어서 뺀다 */
 export const workMemosOf = (messages: readonly IChatMessage[], outgoing: readonly IOutgoing[], myId: string): IWorkMemo[] =>
   [
     ...messages
       .filter(({ deletedAt, kind, body }) => !deletedAt && !(kind === "notice" && !body))
-      .map(({ id, body, authorId, createdAt }) => ({ id, text: body || ATTACHMENT_TEXT, isMine: authorId === myId, createdAt })),
+      .map(({ id, body, authorId, createdAt }) => ({ id, text: memoTextOf(body), isMine: authorId === myId, createdAt })),
     // 보냈는데 답만 못 받은 것은 변경을 받을 때 먼저 들어와서 두 번 보이지 않게 뺀다.
     ...outgoing
       .filter(({ id }) => !messages.some(message => message.id === id))
-      .map(item => ({ id: item.id, text: item.body || ATTACHMENT_TEXT, isMine: true, createdAt: item.createdAt, outgoing: item })),
+      .map(item => ({ id: item.id, text: memoTextOf(item.body), isMine: true, createdAt: item.createdAt, outgoing: item })),
   ].slice(-RECENT_MAX);
 
 export interface IWorkRow {
