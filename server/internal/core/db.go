@@ -39,9 +39,9 @@ func MissingOrChanged(ctx context.Context, q Queryer, table, id string, u User, 
 	return httpx.Error(http.StatusNotFound, missing)
 }
 
-// SignOutEverywhere는 userID가 로그인해 둔 모든 기기와 위젯의 토큰을 지운다.
+// SignOutEverywhere는 userID가 로그인해 둔 모든 기기와 위젯의 토큰, 채팅 API key를 지운다.
 func SignOutEverywhere(ctx context.Context, q Execer, userID string) error {
-	for _, table := range []string{"refresh_tokens", "device_tokens", "widget_tokens"} {
+	for _, table := range []string{"refresh_tokens", "device_tokens", "widget_tokens", "chat_api_keys"} {
 		if _, err := q.Exec(ctx, `delete from `+table+` where user_id::text = $1`, userID); err != nil {
 			return err
 		}

@@ -15,6 +15,7 @@ import {
 import { queryKeys } from "@/shared/api/queryClient";
 import type { TPremiumLevel } from "@/shared/api/types";
 import { AdminActionLog } from "./AdminActionLog";
+import { AdminChatKey } from "./AdminChatKey";
 import { AdminPatchNotes } from "./AdminPatchNotes";
 import { AdminSpecialDays } from "./AdminSpecialDays";
 import { AdminStatus } from "./AdminStatus";
@@ -96,6 +97,10 @@ const Overview = () => {
       <section>
         <h2 className="mb-2 font-bold">서버 상태</h2>
         <AdminStatus />
+      </section>
+      <section>
+        <h2 className="mb-2 font-bold">채팅 API key</h2>
+        <AdminChatKey />
       </section>
     </div>
   );

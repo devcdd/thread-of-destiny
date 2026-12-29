@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient, type QueryKey } from "@tanstack/react-query";
-import { adminCreateSpecialDay, adminDeletePatchNote, adminDeleteSpecialDay, adminPurgeUser, adminRestoreUser, adminSavePatchNote, adminSetUserPremium, adminSignOutUser, adminUnlinkCouple, adminUpdateSpecialDay, adminWithdrawUser, grantCouplePasses, grantUserPoints, type TSpecialDayInput } from "./api";
+import { adminCreateSpecialDay, adminDeletePatchNote, adminDeleteSpecialDay, adminIssueChatKey, adminPurgeUser, adminRestoreUser, adminRevokeChatKey, adminSavePatchNote, adminSetUserPremium, adminSignOutUser, adminUnlinkCouple, adminUpdateSpecialDay, adminWithdrawUser, grantCouplePasses, grantUserPoints, type TSpecialDayInput } from "./api";
 import type { TPremiumLevel } from "@/shared/api/types";
 import { queryKeys } from "@/shared/api/queryClient";
 
@@ -56,3 +56,7 @@ export const useSaveSpecialDayMutation = () =>
   );
 
 export const useDeleteSpecialDayMutation = () => useAdminMutation((id: string) => adminDeleteSpecialDay(id), SPECIAL_DAY_CHANGED);
+
+export const useAdminIssueChatKeyMutation = () => useAdminMutation(() => adminIssueChatKey());
+
+export const useAdminRevokeChatKeyMutation = () => useAdminMutation(() => adminRevokeChatKey());

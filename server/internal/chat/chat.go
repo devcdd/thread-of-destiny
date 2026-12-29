@@ -510,6 +510,11 @@ func (a *Service) changeMessage(w http.ResponseWriter, r *http.Request, next fun
 	return httpx.WriteJSON(w, http.StatusOK, m)
 }
 
+// GET /api/chat/me — 받은 메시지의 authorId와 견줄 내 id. API key만 가진 쪽은 자기가 누구인지 다른 주소로 물을 수 없다.
+func (a *Service) HandleMe(w http.ResponseWriter, r *http.Request) error {
+	return httpx.WriteJSON(w, http.StatusOK, map[string]string{"id": core.CurrentUser(r).ID})
+}
+
 // POST /api/chat/read — seq까지 읽은 것으로 적는다. 읽은 대화를 알린 줄은 종 목록에서도 뺀다.
 func (a *Service) HandleRead(w http.ResponseWriter, r *http.Request) error {
 	var body struct {

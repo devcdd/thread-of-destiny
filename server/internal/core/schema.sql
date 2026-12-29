@@ -342,6 +342,12 @@ create table if not exists widget_tokens (
     created_at timestamptz not null default now()
 );
 create index if not exists idx_widget_tokens_user_id on widget_tokens (user_id);
+-- 어드민이 앱 밖에서 자기 채팅을 쓰려고 발급받은 API key. 한 사람에 하나고, 다시 발급하면 앞의 key는 못 쓴다. 해시만 둔다.
+create table if not exists chat_api_keys (
+    user_id uuid primary key references users(id) on delete cascade,
+    key_hash bytea not null unique,
+    created_at timestamptz not null default now()
+);
 -- 받지 않을 알림 종류(서버의 pushKinds 가운데). 비어 있으면 모두 받는다.
 alter table users add column if not exists push_muted text[] not null default '{}';
 -- 운명의 실 길이(두 사람 사이 거리)를 재고 지도에 찍으려고 주로 있는 곳을 둔다. 좌표는 서버가 소수 넷째 자리로 줄여 저장한다.

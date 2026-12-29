@@ -152,3 +152,11 @@ export const adminUpdateSpecialDay = (id: string, input: TSpecialDayInput) =>
   request<IAdminSpecialDay>(`/api/admin/special-days/${id}`, { method: "PUT", body: JSON.stringify(input) });
 
 export const adminDeleteSpecialDay = (id: string) => request<void>(`/api/admin/special-days/${id}`, { method: "DELETE" });
+
+/** 내 채팅만 쓸 수 있는 API key. createdAt은 발급한 때고, 발급하지 않았으면 null이다 */
+export const getAdminChatKey = () => request<{ createdAt: string | null }>("/api/admin/chat-key");
+
+/** 앞서 발급한 key는 바로 못 쓰게 된다. key는 이 응답에서만 볼 수 있다 */
+export const adminIssueChatKey = () => request<{ key: string }>("/api/admin/chat-key", { method: "POST" });
+
+export const adminRevokeChatKey = () => request<void>("/api/admin/chat-key", { method: "DELETE" });
