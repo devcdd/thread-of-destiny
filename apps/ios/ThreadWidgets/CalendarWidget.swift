@@ -144,9 +144,20 @@ struct CalendarWeekLayout {
     /// 점으로 그릴 때 날짜 뒤에 까는 띠. 잇지 못한 막대는 점으로 찍어서 뺀다
     var bands: [CalendarSlot] { slots.filter { !$0.isExcerpt } }
 
-    /// 이름표를 lanes줄까지 놓는다. 규칙은 웹 spanLayout.ts의 layoutWeek와 맞춘다.
+    /// 이름표를 lanes줄까지 놓되, 다 넣지 못해 +n을 적을 날만 crowded줄로 줄여 맨 아래를 비운다
+    init(week: [String], items: [WidgetSummary.CalendarItem], lanes: Int, crowded: Int) {
+        var limits = Array(repeating: lanes, count: 7)
+        self.init(week: week, items: items, limits: limits)
+        // 한 날의 줄을 줄이면 그날을 지나는 막대가 밀려 다른 날에도 +n이 생길 수 있다.
+        while let day = limits.indices.first(where: { hidden[$0] > 0 && limits[$0] > crowded }) {
+            limits[day] = crowded
+            self.init(week: week, items: items, limits: limits)
+        }
+    }
+
+    /// 이름표를 날마다 limits줄까지 놓는다. 규칙은 웹 spanLayout.ts의 layoutWeek와 맞춘다.
     /// 이 주에서 한 줄로 이을 수 있는 막대가 먼저 줄을 갖고, 남은 줄을 하루짜리로 채운 뒤에도 비면 잇지 못한 막대를 조각으로 꺼내 보인다
-    init(week: [String], items: [WidgetSummary.CalendarItem], lanes: Int) {
+    private init(week: [String], items: [WidgetSummary.CalendarItem], limits: [Int]) {
         let placed: [Placed] = items.compactMap { item in Self.covered(week, item.startsOn, item.endsOn).map { (item, $0) } }
         let bars = placed.filter { $0.item.startsOn < $0.item.endsOn }.sorted { a, b in
             if a.item.isPhone != b.item.isPhone { return b.item.isPhone }
@@ -163,16 +174,22 @@ struct CalendarWeekLayout {
                 let above = whole.filter { $0.days.contains(day) }
                 // 폰 일정의 막대는 그날 우리 일정이 한 줄은 보이게 남긴다.
                 let isReserved = bar.item.isPhone && !above.contains { !$0.item.isPhone } && ourSingles.contains { $0.days.contains(day) }
-                return above.count + (isReserved ? 1 : 0) < lanes
+                return above.count + (isReserved ? 1 : 0) < limits[day]
             }
             if fits { whole.append(bar) } else { folded.append(bar) }
         }
         // 우리 막대를 윗줄에 두되, 그러다 끊기는 막대가 생기면 시작하는 순서로 놓는다.
-        slots = Self.stacked(whole, lanes: lanes) ?? Self.stacked(whole.sorted { $0.days.lowerBound < $1.days.lowerBound }, lanes: lanes) ?? []
+        var stacked = Self.stacked(whole, limits: limits) ?? Self.stacked(whole.sorted { $0.days.lowerBound < $1.days.lowerBound }, limits: limits)
+        // 날마다 줄 수가 다르면 막대가 지나는 날마다 자리가 있어도 한 줄로 놓지 못할 때가 있다. 뒤의 막대부터 조각으로 돌린다.
+        while stacked == nil, let last = whole.popLast() {
+            folded.append(last)
+            stacked = Self.stacked(whole, limits: limits)
+        }
+        slots = stacked ?? []
 
         for single in ourSingles + singles.filter(\.item.isPhone) {
             let day = single.days.lowerBound
-            if let lane = (0..<lanes).first(where: { isFree($0, on: day) }) {
+            if let lane = (0..<limits[day]).first(where: { isFree($0, on: day) }) {
                 slots.append(CalendarSlot(item: single.item, from: day, length: 1, lane: lane))
             } else {
                 hidden[day] += 1
@@ -181,8 +198,8 @@ struct CalendarWeekLayout {
         for bar in folded {
             var start = bar.days.lowerBound
             while start <= bar.days.upperBound {
-                let runs = (0..<lanes).map { lane in
-                    CalendarSlot(item: bar.item, from: start, length: (start...bar.days.upperBound).prefix { isFree(lane, on: $0) }.count, lane: lane, isExcerpt: true)
+                let runs = (0..<limits[start]).map { lane in
+                    CalendarSlot(item: bar.item, from: start, length: (start...bar.days.upperBound).prefix { lane < limits[$0] && isFree(lane, on: $0) }.count, lane: lane, isExcerpt: true)
                 }
                 if let longest = runs.max(by: { $0.length < $1.length }), longest.length > 0 {
                     slots.append(longest)
@@ -197,10 +214,11 @@ struct CalendarWeekLayout {
 
     private func isFree(_ lane: Int, on day: Int) -> Bool { !slots.contains { $0.lane == lane && $0.days.contains(day) } }
 
-    /// 막대마다 처음부터 끝까지 비어 있는 가장 윗줄을 준다. lanes줄을 넘기는 막대가 있으면 nil이다
-    private static func stacked(_ bars: [Placed], lanes: Int) -> [CalendarSlot]? {
+    /// 막대마다 처음부터 끝까지 비어 있는 가장 윗줄을 준다. limits줄을 넘기는 막대가 있으면 nil이다
+    private static func stacked(_ bars: [Placed], limits: [Int]) -> [CalendarSlot]? {
         var slots: [CalendarSlot] = []
         for bar in bars {
+            let lanes = bar.days.map { limits[$0] }.min() ?? 0
             guard let lane = (0..<lanes).first(where: { lane in !slots.contains { $0.lane == lane && $0.days.overlaps(Range(bar.days)) } }) else { return nil }
             slots.append(CalendarSlot(item: bar.item, from: bar.days.lowerBound, length: bar.days.count, lane: lane))
         }
@@ -428,10 +446,18 @@ private struct CalendarWeekRow: View {
     /// 점으로 그릴 때 날짜와 점이 차지하는 높이
     static let dotsHeight: CGFloat = 28
     private static let dateHeight: CGFloat = 21
+    /// 오늘을 알리는 동그라미의 아래 끝. 이름표는 여기부터 쌓는다
+    private static let labelsTop: CGFloat = 19.5
+    private static let laneGap: CGFloat = 1
+    /// 칸 맨 아래에 +n을 적는 높이
+    private static let moreHeight: CGFloat = 6.5
 
-    private var labelHeight: CGFloat { 13 * labelScale }
-    private var laneHeight: CGFloat { labelHeight + 1 }
+    /// 글자 크기 10.5에서 받침과 획이 실제로 차지하는 높이다. 줄여서 일정을 한 줄이라도 더 넣는다
+    private var labelHeight: CGFloat { 10 * labelScale }
+    private var laneHeight: CGFloat { labelHeight + Self.laneGap }
     private var cell: CGFloat { size.width / 7 }
+
+    private func lanes(above bottom: CGFloat) -> Int { max(1, Int((size.height - Self.labelsTop - bottom + Self.laneGap) / laneHeight)) }
 
     private func isOutside(_ day: String) -> Bool { month.map { !day.hasPrefix($0) } ?? false }
 
@@ -439,8 +465,8 @@ private struct CalendarWeekRow: View {
         let isDots = style == .dots
         // 점으로 그릴 때는 여러 날 일정 한 줄만 날짜 뒤의 띠로 잇고, 나머지는 점으로 찍는다.
         let layout = isDots
-            ? CalendarWeekLayout(week: week, items: items.filter { !$0.isPhone && $0.startsOn < $0.endsOn }, lanes: 1)
-            : CalendarWeekLayout(week: week, items: items, lanes: max(1, Int((size.height - Self.dateHeight) / laneHeight)))
+            ? CalendarWeekLayout(week: week, items: items.filter { !$0.isPhone && $0.startsOn < $0.endsOn }, lanes: 1, crowded: 1)
+            : CalendarWeekLayout(week: week, items: items, lanes: lanes(above: 0), crowded: lanes(above: Self.moreHeight))
         let top = isDots ? max(0, (size.height - Self.dotsHeight) / 2) : 0
         let pieces = CalendarWeekLayout.decoPieces(week, summary.calendar?.decos ?? [])
         ZStack(alignment: .topLeading) {
@@ -457,7 +483,7 @@ private struct CalendarWeekRow: View {
                 Rectangle().fill(Color.line).frame(width: size.width, height: 1)
             }
             ForEach(0..<7, id: \.self) { index in
-                date(week[index], isSunday: index == 0, hidden: isDots ? 0 : layout.hidden[index])
+                date(week[index], isSunday: index == 0)
                     .frame(width: cell, height: Self.dateHeight)
                     .overlay(alignment: .bottom) { if isDots { dots(week[index], index, layout).offset(y: 7) } }
                     .opacity(isOutside(week[index]) ? 0.4 : 1)
@@ -468,7 +494,18 @@ private struct CalendarWeekRow: View {
                 label(slot.item)
                     .frame(width: cell * CGFloat(slot.length) - 3, height: labelHeight)
                     .opacity(slot.days.allSatisfy { isOutside(week[$0]) } ? 0.4 : 1)
-                    .offset(x: cell * CGFloat(slot.from) + 1.5, y: Self.dateHeight + CGFloat(slot.lane) * laneHeight)
+                    .offset(x: cell * CGFloat(slot.from) + 1.5, y: Self.labelsTop + CGFloat(slot.lane) * laneHeight)
+            }
+            ForEach(isDots ? [] : week.indices.filter { layout.hidden[$0] > 0 }, id: \.self) { index in
+                Text("+\(layout.hidden[index])")
+                    .font(.hand(9))
+                    .foregroundStyle(Color.ink.opacity(0.75))
+                    .modifier(Halo(isOn: true))
+                    .fixedSize()
+                    .frame(width: cell, height: Self.moreHeight)
+                    .opacity(isOutside(week[index]) ? 0.4 : 1)
+                    .offset(x: cell * CGFloat(index), y: size.height - Self.moreHeight)
+                    .accessibilityHidden(true)
             }
             HStack(spacing: 0) {
                 ForEach(week, id: \.self) { day in
@@ -507,7 +544,7 @@ private struct CalendarWeekRow: View {
             .offset(x: cell * CGFloat(slot.from) + (starts ? inset : 0))
     }
 
-    private func date(_ day: String, isSunday: Bool, hidden: Int) -> some View {
+    private func date(_ day: String, isSunday: Bool) -> some View {
         let isToday = day == today
         let isRed = isSunday || (summary.calendar?.holidays.contains(day) ?? false)
         let number = Int(day.suffix(2)) ?? 0
@@ -520,12 +557,6 @@ private struct CalendarWeekRow: View {
             .frame(width: 26, height: 18)
             .background { if isToday { Circle().fill(Color.thread).frame(width: 18, height: 18) } }
             .frame(maxWidth: .infinity)
-            .overlay(alignment: .trailing) {
-                if hidden > 0 {
-                    // 줄을 차지하면 칸이 늘어나거나 일정이 밀려서 숫자 옆 빈 곳에 적는다.
-                    Text("+\(hidden)").font(.hand(10)).foregroundStyle(Color.ink.opacity(0.75)).modifier(Halo(isOn: true)).padding(.trailing, 1)
-                }
-            }
             .accessibilityHidden(true)
     }
 
@@ -534,7 +565,7 @@ private struct CalendarWeekRow: View {
         let size = 10.5 * labelScale
         return text.reduce(into: AttributedString()) { result, character in
             var piece = AttributedString(String(character))
-            piece.font = character.isPicture ? .system(size: size * 0.78) : .hand(size)
+            piece.font = character.isPicture ? .system(size: size * 0.72) : .hand(size)
             result += piece
         }
     }
@@ -554,8 +585,8 @@ private struct CalendarWeekRow: View {
             .lineLimit(1)
             .fixedSize()
             .padding(.leading, 2.5)
-            // minWidth가 없으면 긴 제목만큼 이름표가 넓어져 옆 칸으로 넘친다.
-            .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            // 최솟값이 없으면 긴 제목만큼 넓어져 옆 칸으로 넘치고, 글꼴의 줄 높이만큼 높아져 아랫줄과 겹친다.
+            .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .leading)
             .privacySensitive(item.isPhone)
             .background(shape.fill(fill))
             .clipShape(shape)
