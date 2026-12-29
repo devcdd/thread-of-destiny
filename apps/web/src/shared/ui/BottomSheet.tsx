@@ -9,9 +9,20 @@ const CLOSE_DRAG_PX = 70;
 
 /**
  * 화면 아래에서 올라와 입력칸과 탭바까지 덮는 시트. 바깥이나 Esc를 누르거나 손잡이를 끌어내리면 닫힌다.
- * children이 받는 close로 닫으면 다 내려간 뒤에 onClose를 부른다
+ * children이 받는 close로 닫으면 다 내려간 뒤에 onClose를 부른다.
+ * 시트 안에서 한 단계 들어가 있는 동안 onBack을 넘기면 Esc와 Android의 뒤로 가기가 닫는 대신 그것을 부른다
  */
-export const BottomSheet = ({ label, onClose, children }: { label: string; onClose: () => void; children: (close: () => void) => ReactNode }) => {
+export const BottomSheet = ({
+  label,
+  onClose,
+  onBack,
+  children,
+}: {
+  label: string;
+  onClose: () => void;
+  onBack?: () => void;
+  children: (close: () => void) => ReactNode;
+}) => {
   const overlay = useScrollLock("sheet");
   const panelRef = useRef<HTMLDivElement>(null);
   // 입력칸으로 초점을 돌려보내면 키보드가 다시 올라와서, 입력칸에서 열었으면 기억하지 않는다.
@@ -40,7 +51,7 @@ export const BottomSheet = ({ label, onClose, children }: { label: string; onClo
     setIsUp(false);
     timerRef.current = setTimeout(onClose, SLIDE_MS);
   };
-  useEscapeKey(close, true, overlay);
+  useEscapeKey(onBack ?? close, true, overlay);
   const endDrag = () => {
     if (drag === undefined) return;
     if (drag > CLOSE_DRAG_PX) close();
