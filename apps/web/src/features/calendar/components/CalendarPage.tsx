@@ -4,7 +4,7 @@ import type { IAnniversary, ISchedule, TDecoKind } from "@/features/calendar/api
 import type { IGift } from "@/features/gifts/api";
 import type { IMe } from "@/shared/api/types";
 import { inkOf, tintOf } from "@/shared/lib/colors";
-import { addDays, addMonths, formatClock, formatDayLabel, formatDayRange, formatMonthLabel, isAwayFromKorea, koreanClock, monthGrid, monthOf, monthRange, WEEKDAY_LABELS } from "@/shared/lib/dates";
+import { addDays, addMonths, formatClock, formatDayLabel, formatDayRange, formatMonthLabel, isAwayFromKorea, koreanClock, monthGrid, monthOf, monthRange, WEEKDAY_LABELS, weekdayOf, weekdaysFrom } from "@/shared/lib/dates";
 import { formatDDay, isOver, UPCOMING_DAYS } from "@/shared/lib/dday";
 import { haptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
@@ -24,6 +24,7 @@ import { hasPremiumLevel } from "@/shared/lib/premium";
 import { useFocusItem } from "@/shared/hooks/useFocusItem";
 import { dropQueryParam, navigate } from "@/app/router";
 import { useCalendarMarks, usePhoneCalendarPicks } from "@/shared/lib/settings";
+import { useWeekStart } from "@/shared/lib/weekStart";
 import { GiftArt } from "@/features/gifts/components/GiftArt";
 import { PageFooter } from "@/shared/ui/PageFooter";
 import { PageHeader } from "@/shared/ui/PageHeader";
@@ -177,6 +178,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
   const [isDownloading, setIsDownloading] = useState(false);
   const [marks, setMarks] = useCalendarMarks();
   const [labelSize, setLabelSize] = useLabelSize();
+  const weekStart = useWeekStart();
   const calendarRef = useRef<HTMLElement>(null);
   const toast = useToast();
 
@@ -381,13 +383,13 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
   /** 달력의 요일 줄과 날짜 칸. decorating을 넘기면 꾸미기 화면에서 쓰는 칸이라, 눌러도 날을 고르지 않고 긋는 동작을 받는다 */
   const monthCells = (decorating?: IDecorating) => {
     const shownDecos = decorating?.decos ?? decos;
-    const weeks = monthGrid(month);
+    const weeks = monthGrid(month, weekStart);
     return (
       <>
         <div className="grid shrink-0 grid-cols-7 text-center text-[0.75rem] text-muted">
-          {WEEKDAY_LABELS.map((label, index) => (
-            <span key={label} className={cx("py-1", index === 0 && "text-thread")}>
-              {label}
+          {weekdaysFrom(weekStart).map(weekday => (
+            <span key={weekday} className={cx("py-1", weekday === 0 && "text-thread")}>
+              {WEEKDAY_LABELS[weekday]}
             </span>
           ))}
         </div>
@@ -462,7 +464,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
                         "mx-auto flex size-6 items-center justify-center rounded-full text-[0.85rem]",
                         day === today && "bg-thread font-bold text-paper",
                       )}
-                      style={day !== today && (index % 7 === 0 || items.holidays.length > 0) ? { color: RED_INK } : undefined}
+                      style={day !== today && (weekdayOf(day) === 0 || items.holidays.length > 0) ? { color: RED_INK } : undefined}
                     >
                       {Number(day.slice(8))}
                     </span>

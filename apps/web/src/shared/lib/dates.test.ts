@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { addDays, addMonths, daysTogether, formatClock, formatClockRange, koreanClock, formatDayLabel, formatDayRange, formatRelativeTime, formatTime, formatWrittenAt, isFreeToWrite, koreanDayOf, monthGrid, monthRange, reminderAt } from "./dates";
+import { addDays, addMonths, daysTogether, formatClock, formatClockRange, koreanClock, formatDayLabel, formatDayRange, formatRelativeTime, formatTime, formatWrittenAt, isFreeToWrite, koreanDayOf, monthGrid, monthRange, reminderAt, weekdaysFrom } from "./dates";
 
 describe("dates", () => {
   it("지금 시각을 한국 시간 HH:MM으로 준다. 자정은 00:00이다", () => {
@@ -92,11 +92,20 @@ describe("dates", () => {
   });
 
   it("일요일부터 시작하는 달력 칸을 만든다", () => {
-    const weeks = monthGrid("2026-11");
+    const weeks = monthGrid("2026-11", 0);
     // 2026년 11월 1일은 일요일이고 30일까지라서 다섯 주다.
     expect(weeks).toHaveLength(5);
     expect(weeks[0]![0]).toBe("2026-11-01");
     expect(weeks[4]!.filter(Boolean)).toEqual(["2026-11-29", "2026-11-30"]);
-    expect(monthGrid("2026-12")[0]!.slice(0, 2)).toEqual([null, null]);
+    expect(monthGrid("2026-12", 0)[0]!.slice(0, 2)).toEqual([null, null]);
+  });
+
+  it("월요일부터 시작하면 1일이 일요일인 달은 첫 주 맨 끝에서 시작한다", () => {
+    const weeks = monthGrid("2026-11", 1);
+    expect(weeks).toHaveLength(6);
+    expect(weeks[0]).toEqual([null, null, null, null, null, null, "2026-11-01"]);
+    expect(weeks[5]!.filter(Boolean)).toEqual(["2026-11-30"]);
+    expect(monthGrid("2026-12", 1)[0]!.slice(0, 2)).toEqual([null, "2026-12-01"]);
+    expect(weekdaysFrom(1)).toEqual([1, 2, 3, 4, 5, 6, 0]);
   });
 });

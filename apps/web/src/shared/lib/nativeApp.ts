@@ -91,6 +91,8 @@ export const nativeApp = {
   setWidgetCalendars: (ids: string[]) => send({ type: "widgetCalendars", ids }),
   /** 캘린더 위젯의 일정 이름에 곱할 배율. 1이 위젯의 원래 크기다 */
   setWidgetLabelScale: (scale: number) => send({ type: "widgetLabelScale", scale }),
+  /** 캘린더 위젯의 한 주를 시작하는 요일. 0이 일요일, 1이 월요일이다 */
+  setWidgetWeekStart: (start: 0 | 1) => send({ type: "widgetWeekStart", start }),
   /** 지도 화면의 네이티브 카카오 지도. action마다 받는 값은 components/NativeMapLayer.tsx가 보내는 것을 본다 */
   map: (message: { action: string; [key: string]: unknown }) => send({ type: "map", ...message }),
   /** 휴대폰 캘린더. 권한 창은 띄우지 않는다. 모르는 앱과 브라우저에서는 undefined다 */

@@ -105,9 +105,15 @@ describe("workRowsOf", () => {
 
 describe("workWeeksOf", () => {
   it("앞뒤 빈칸을 이웃한 달의 날짜로 채운다", () => {
-    const weeks = workWeeksOf("2026-12-28");
+    const weeks = workWeeksOf("2026-12-28", 0);
     expect(weeks).toHaveLength(5);
     expect(weeks[0]).toEqual(["2026-11-29", "2026-11-30", "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05"]);
     expect(weeks[4]?.at(-1)).toBe("2027-01-02");
+  });
+
+  it("월요일부터 시작해도 이웃한 달의 날짜로 채운다", () => {
+    const weeks = workWeeksOf("2026-11-10", 1);
+    expect(weeks).toHaveLength(6);
+    expect([weeks[0]?.[0], weeks[0]?.at(-1), weeks[5]?.[0], weeks[5]?.at(-1)]).toEqual(["2026-10-26", "2026-11-01", "2026-11-30", "2026-12-06"]);
   });
 });

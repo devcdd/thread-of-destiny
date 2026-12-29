@@ -2,9 +2,10 @@ import { useState } from "react";
 import { MonthPickerDialog } from "@/features/calendar/components/MonthPickerDialog";
 import { calendarMarksOf, dayMarksLabel, type TDayMark } from "@/features/diary/answerMarks";
 import { useCalendar } from "@/features/diary/queries";
-import { addMonths, formatMonthLabel, monthGrid, monthOf, WEEKDAY_LABELS, weekdayOf } from "@/shared/lib/dates";
+import { addMonths, formatMonthLabel, monthGrid, monthOf, WEEKDAY_LABELS, weekdayOf, weekdaysFrom } from "@/shared/lib/dates";
 import { haptic } from "@/shared/lib/haptics";
 import { IS_FINE_POINTER } from "@/shared/lib/shell";
+import { useWeekStart } from "@/shared/lib/weekStart";
 import { LoadState } from "@/shared/ui/LoadState";
 import { ChevronIcon, cx, Modal, TAP_AREA, TAP_AREA_Y } from "@/shared/ui/ui";
 import { DayMarkDot } from "./DayMarkDot";
@@ -29,6 +30,7 @@ const dayButtonLabel = (day: string, marks: { mine?: TDayMark; partner?: TDayMar
 export const CalendarPopup = ({ selected, today, startedOn, myColor, partnerColor, onSelect, onClose }: ICalendarPopupProps) => {
   const [month, setMonth] = useState(monthOf(selected));
   const [isPickingMonth, setIsPickingMonth] = useState(false);
+  const weekStart = useWeekStart();
   const calendar = useCalendar(month);
   const days = calendar.data ?? {};
 
@@ -82,14 +84,14 @@ export const CalendarPopup = ({ selected, today, startedOn, myColor, partnerColo
         </button>
       </div>
       <div className="grid grid-cols-7 text-center text-[0.8rem] text-muted">
-        {WEEKDAY_LABELS.map(label => (
-          <span key={label} className="py-1">
-            {label}
+        {weekdaysFrom(weekStart).map(weekday => (
+          <span key={weekday} className="py-1">
+            {WEEKDAY_LABELS[weekday]}
           </span>
         ))}
       </div>
       <div className="grid grid-cols-7 gap-y-1 text-center">
-        {monthGrid(month)
+        {monthGrid(month, weekStart)
           .flat()
           .map((day, index) => {
             if (!day) return <span key={`blank-${index}`} />;

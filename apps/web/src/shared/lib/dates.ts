@@ -71,11 +71,17 @@ export const WEEKDAY_LABELS = WEEKDAYS;
 /** 0이 일요일이다. WEEKDAY_LABELS의 자리와 같다 */
 export const weekdayOf = (day: string) => toUtc(day).getUTCDay();
 
-/** 달력 칸. 일요일부터 시작하고, 앞뒤 빈칸은 null이다 */
-export const monthGrid = (month: string): (string | null)[][] => {
+/** 한 주를 시작하는 요일. weekdayOf처럼 0이 일요일, 1이 월요일이다 */
+export type TWeekStart = 0 | 1;
+
+/** 달력의 왼쪽 칸부터 놓을 요일 */
+export const weekdaysFrom = (weekStart: TWeekStart) => WEEKDAYS.map((_, index) => (index + weekStart) % 7);
+
+/** 달력 칸. weekStart부터 시작하고, 앞뒤 빈칸은 null이다 */
+export const monthGrid = (month: string, weekStart: TWeekStart): (string | null)[][] => {
   const first = toUtc(`${month}-01`);
   const daysInMonth = new Date(Date.UTC(first.getUTCFullYear(), first.getUTCMonth() + 1, 0)).getUTCDate();
-  const cells: (string | null)[] = Array.from({ length: first.getUTCDay() }, () => null);
+  const cells: (string | null)[] = Array.from({ length: (first.getUTCDay() - weekStart + 7) % 7 }, () => null);
   for (let d = 1; d <= daysInMonth; d += 1) cells.push(`${month}-${String(d).padStart(2, "0")}`);
   while (cells.length % 7 !== 0) cells.push(null);
   const weeks: (string | null)[][] = [];

@@ -26,6 +26,8 @@ struct CalendarEntry: TimelineEntry {
     var phone: [WidgetSummary.CalendarItem] = []
     /// 일정 이름의 글자와 줄 높이에 곱할 배율
     var labelScale: CGFloat = 1
+    /// 한 주를 시작하는 요일. 0이 일요일, 1이 월요일이다
+    var weekStart = 0
 }
 
 struct CalendarProvider: AppIntentTimelineProvider {
@@ -38,21 +40,23 @@ struct CalendarProvider: AppIntentTimelineProvider {
     func snapshot(for configuration: CalendarWidgetIntent, in context: Context) async -> CalendarEntry {
         let now = Date()
         let content = await SummaryProvider.previewable(context.isPreview)
-        return CalendarEntry(date: now, content: content, style: configuration.style, phone: await phone(content, at: [now]), labelScale: WidgetShared.calendarLabelScale)
+        let weekStart = WidgetShared.calendarWeekStart
+        return CalendarEntry(date: now, content: content, style: configuration.style, phone: await phone(content, at: [now], weekStart: weekStart), labelScale: WidgetShared.calendarLabelScale, weekStart: weekStart)
     }
 
     func timeline(for configuration: CalendarWidgetIntent, in context: Context) async -> Timeline<CalendarEntry> {
         let style = configuration.style
         let content = await WidgetAPI.content()
         let plan = SummaryProvider.plan(from: Date(), refresh: SummaryProvider.refreshSeconds(content))
-        let phone = await phone(content, at: plan.dates)
+        let weekStart = WidgetShared.calendarWeekStart
+        let phone = await phone(content, at: plan.dates, weekStart: weekStart)
         let labelScale = WidgetShared.calendarLabelScale
-        return Timeline(entries: plan.dates.map { CalendarEntry(date: $0, content: content, style: style, phone: phone, labelScale: labelScale) }, policy: .after(plan.reload))
+        return Timeline(entries: plan.dates.map { CalendarEntry(date: $0, content: content, style: style, phone: phone, labelScale: labelScale, weekStart: weekStart) }, policy: .after(plan.reload))
     }
 
     /// dates에 그릴 달력에 들어가는 폰 일정
-    private func phone(_ content: WidgetContent, at dates: [Date]) async -> [WidgetSummary.CalendarItem] {
-        let days = dates.flatMap { span.weeks(at: $0).joined() }
+    private func phone(_ content: WidgetContent, at dates: [Date], weekStart: Int) async -> [WidgetSummary.CalendarItem] {
+        let days = dates.flatMap { span.weeks(at: $0, weekStart: weekStart).joined() }
         guard let summary = content.summary, let first = days.min(), let last = days.max() else { return [] }
         return await PhoneItems.load(first...last, besides: summary.calendar?.items ?? [])
     }
@@ -100,10 +104,11 @@ struct CalendarMonthWidget: Widget {
 enum CalendarSpan {
     case week, twoWeeks, month
 
-    /// date가 속한 주나 달의 날짜(YYYY-MM-DD)를 일요일부터 한 주씩 묶는다. 한 달은 앞뒤 달의 날로 빈칸을 채운다
-    func weeks(at date: Date) -> [[String]] {
+    /// date가 속한 주나 달의 날짜(YYYY-MM-DD)를 weekStart 요일부터 한 주씩 묶는다. 한 달은 앞뒤 달의 날로 빈칸을 채운다
+    func weeks(at date: Date, weekStart: Int) -> [[String]] {
         let calendar = Day.calendar
         let today = calendar.startOfDay(for: date)
+        func lead(_ day: Date) -> Int { (calendar.component(.weekday, from: day) - 1 - weekStart + 7) % 7 }
         var first = today, count = 1
         switch self {
         case .week: break
@@ -111,12 +116,12 @@ enum CalendarSpan {
         case .month:
             first = calendar.date(from: calendar.dateComponents([.year, .month], from: today)) ?? today
             let days = calendar.range(of: .day, in: .month, for: first)?.count ?? 31
-            count = (calendar.component(.weekday, from: first) - 1 + days + 6) / 7
+            count = (lead(first) + days + 6) / 7
         }
-        let lead = calendar.component(.weekday, from: first) - 1
+        let blanks = lead(first)
         return (0..<count).map { week in
             (0..<7).map { day in
-                Day.text(calendar.date(byAdding: .day, value: week * 7 + day - lead, to: first) ?? first)
+                Day.text(calendar.date(byAdding: .day, value: week * 7 + day - blanks, to: first) ?? first)
             }
         }
     }
@@ -269,7 +274,7 @@ struct CalendarWidgetView: View {
     }
 
     private func calendar(_ summary: WidgetSummary) -> some View {
-        let weeks = span.weeks(at: entry.date)
+        let weeks = span.weeks(at: entry.date, weekStart: entry.weekStart)
         let today = Day.text(entry.date)
         return VStack(spacing: 0) {
             if span == .month {
@@ -316,9 +321,10 @@ private extension CalendarWidgetView {
         VStack(spacing: 0) {
             HStack(spacing: 0) {
                 ForEach(0..<7, id: \.self) { index in
-                    Text(Self.weekdays[index])
+                    let weekday = (index + entry.weekStart) % 7
+                    Text(Self.weekdays[weekday])
                         .font(.hand(11))
-                        .foregroundStyle(index == 0 ? Color.redInk : Color.muted)
+                        .foregroundStyle(weekday == 0 ? Color.redInk : Color.muted)
                         .frame(maxWidth: .infinity)
                 }
             }
@@ -328,7 +334,7 @@ private extension CalendarWidgetView {
                 let size = CGSize(width: proxy.size.width, height: proxy.size.height / CGFloat(weeks.count))
                 VStack(spacing: 0) {
                     ForEach(weeks, id: \.first) { week in
-                        CalendarWeekRow(week: week, today: today, month: span == .month ? String(today.prefix(7)) : nil, style: entry.style, labelScale: entry.labelScale, summary: summary, items: items, size: size)
+                        CalendarWeekRow(week: week, sundayIndex: (7 - entry.weekStart) % 7, today: today, month: span == .month ? String(today.prefix(7)) : nil, style: entry.style, labelScale: entry.labelScale, summary: summary, items: items, size: size)
                     }
                 }
             }
@@ -434,6 +440,7 @@ private struct OwnerDot: View {
 
 private struct CalendarWeekRow: View {
     let week: [String]
+    let sundayIndex: Int
     let today: String
     /// 한 달 위젯이 보여 주는 달(YYYY-MM). 이 달이 아닌 날은 흐리게 그린다
     let month: String?
@@ -483,7 +490,7 @@ private struct CalendarWeekRow: View {
                 Rectangle().fill(Color.line).frame(width: size.width, height: 1)
             }
             ForEach(0..<7, id: \.self) { index in
-                date(week[index], isSunday: index == 0)
+                date(week[index], isSunday: index == sundayIndex)
                     .frame(width: cell, height: Self.dateHeight)
                     .overlay(alignment: .bottom) { if isDots { dots(week[index], index, layout).offset(y: 7) } }
                     .opacity(isOutside(week[index]) ? 0.4 : 1)

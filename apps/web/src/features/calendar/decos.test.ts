@@ -6,7 +6,7 @@ import { monthGrid } from "@/shared/lib/dates";
 const deco = (id: string, kind: TDecoKind, startsOn: string, endsOn: string, style = kind === "tape" ? "pink-check" : "pink"): ICalendarDeco => ({ id, kind, style, startsOn, endsOn, ownerId: null });
 
 describe("decoPiecesOf", () => {
-  const weeks = monthGrid("2026-12");
+  const weeks = monthGrid("2026-12", 0);
 
   it("주가 바뀌면 조각을 나누고, 이어지는 쪽은 끝으로 보지 않는다", () => {
     const trip = deco("a", "tape", "2026-12-18", "2026-12-20");
@@ -32,7 +32,7 @@ describe("decoPiecesOf", () => {
   it("달이 바뀌어도 같은 무늬면 이어진다", () => {
     const list = [deco("a", "tape", "2026-12-29", "2026-12-31"), deco("b", "tape", "2027-01-01", "2027-01-03")];
     expect(decoPiecesOf(weeks[4]!, list)).toMatchObject([{ from: 2, to: 4, isStart: true, isEnd: false }]);
-    expect(decoPiecesOf(monthGrid("2027-01")[0]!, list)).toMatchObject([{ from: 5, to: 6, isStart: false, isEnd: false }]);
+    expect(decoPiecesOf(monthGrid("2027-01", 0)[0]!, list)).toMatchObject([{ from: 5, to: 6, isStart: false, isEnd: false }]);
   });
 
   it("같은 배경이 겹친 날은 한 번만 깔고, 값이 같으면 직접 만든 배경도 같은 것으로 본다", () => {
@@ -128,7 +128,7 @@ it("같은 무늬라도 색이 다르면 이어 붙이지 않는다", () => {
     { ...deco("a", "tape", "2026-12-07", "2026-12-08", "check"), color: "#d9544d" },
     { ...deco("b", "tape", "2026-12-09", "2026-12-10", "check"), color: "#3f78c9" },
   ];
-  expect(decoPiecesOf(monthGrid("2026-12")[1]!, list)).toMatchObject([{ isEnd: true }, { isStart: true }]);
+  expect(decoPiecesOf(monthGrid("2026-12", 0)[1]!, list)).toMatchObject([{ isEnd: true }, { isStart: true }]);
 });
 
 it("컬러값은 #을 빼거나 줄여 써도 받는다", () => {

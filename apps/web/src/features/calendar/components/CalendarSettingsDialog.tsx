@@ -1,5 +1,7 @@
+import type { TWeekStart } from "@/shared/lib/dates";
 import { haptic } from "@/shared/lib/haptics";
 import type { ICalendarMarks } from "@/shared/lib/settings";
+import { pickWeekStart, useWeekStart } from "@/shared/lib/weekStart";
 import { Button, cx, Modal, Segmented, TAP_AREA_ROW } from "@/shared/ui/ui";
 import { DOWNLOAD_NOTE } from "@/features/calendar/download";
 import { LABEL_SIZES, type TLabelSize } from "@/features/calendar/labelSize";
@@ -14,6 +16,31 @@ const OPTIONS: { key: keyof ICalendarMarks; label: string; caption: string }[] =
   { key: "gifts", label: "선물 표시", caption: "주고받은 선물을 날짜 옆에 작은 그림으로 보여 주고, 날짜를 누르면 목록에도 보여 줘요." },
   { key: "foods", label: "먹도감 표시", caption: "같이 먹은 음식을 먹은 날에 보여 줘요. 캘린더 구독과 내려받기에는 들어가지 않아요." },
 ];
+
+const WEEK_STARTS: { id: "0" | "1"; label: string }[] = [
+  { id: "0", label: "일요일" },
+  { id: "1", label: "월요일" },
+];
+
+const WeekStartField = () => {
+  const weekStart = useWeekStart();
+  return (
+    <section className="border-t border-dashed border-line pt-4">
+      <h2 className="font-bold">한 주의 시작</h2>
+      <p className="mb-3 text-[0.85rem] break-keep text-muted">캘린더와 날짜를 고르는 달력이 이 요일부터 시작해요.</p>
+      <Segmented
+        label="한 주의 시작"
+        isWide
+        options={WEEK_STARTS}
+        value={`${weekStart}`}
+        onChange={next => {
+          haptic("selection");
+          pickWeekStart(Number(next) as TWeekStart);
+        }}
+      />
+    </section>
+  );
+};
 
 /** 달력에 무엇을 같이 보여 줄지 고르고, 휴대폰 캘린더에 우리 일정을 넣는다. 고른 것은 이 기기에만 저장한다 */
 export const CalendarSettingsDialog = ({
@@ -57,6 +84,7 @@ export const CalendarSettingsDialog = ({
           </span>
         </label>
       ))}
+      <WeekStartField />
       <section className="border-t border-dashed border-line pt-4">
         <h2 className="font-bold">일정 글자 크기</h2>
         <p className="mb-3 text-[0.85rem] break-keep text-muted">달력 칸에 쓰는 일정 이름의 크기예요. 2단계가 기본이에요.</p>

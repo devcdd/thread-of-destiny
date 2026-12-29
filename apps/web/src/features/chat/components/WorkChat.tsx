@@ -15,10 +15,11 @@ import { isSubmitEnter } from "@/features/questions/submitEnter";
 import { queryKeys } from "@/shared/api/queryClient";
 import type { IMe } from "@/shared/api/types";
 import { usePageVisible } from "@/shared/hooks/usePageVisible";
-import { formatMonthLabel, formatWrittenAt, monthOf, monthRange, WEEKDAY_LABELS, weekdayOf } from "@/shared/lib/dates";
+import { formatMonthLabel, formatWrittenAt, monthOf, monthRange, WEEKDAY_LABELS, weekdayOf, weekdaysFrom } from "@/shared/lib/dates";
 import { useDraft } from "@/shared/lib/drafts";
 import { haptic } from "@/shared/lib/haptics";
 import { useKeyboardOpen } from "@/shared/lib/keyboard";
+import { useWeekStart } from "@/shared/lib/weekStart";
 import { AutoGrowTextarea } from "@/shared/ui/AutoGrowTextarea";
 import { LoadState } from "@/shared/ui/LoadState";
 import { goBackOr } from "@/shared/ui/PageHeader";
@@ -278,20 +279,21 @@ const MonthGrid = ({ today }: { today: string }) => {
   const month = monthOf(today);
   const { from, to } = monthRange(month);
   const holidays = useSchedules(from, to).data?.holidays;
-  const weeks = workWeeksOf(today);
+  const weekStart = useWeekStart();
+  const weeks = workWeeksOf(today, weekStart);
   const redText = "text-[#b23b34] dark:text-[#e0675c]";
   return (
     <div aria-hidden className="shrink-0 border-b border-line pb-1">
       <div className="mx-auto grid w-full max-w-3xl grid-cols-7 justify-items-center px-2 sm:px-4">
-        {WEEKDAY_LABELS.map((label, index) => (
-          <span key={label} className={cx("text-[0.8em] leading-6", index === 0 ? redText : "text-muted")}>
-            {label}
+        {weekdaysFrom(weekStart).map(weekday => (
+          <span key={weekday} className={cx("text-[0.8em] leading-6", weekday === 0 ? redText : "text-muted")}>
+            {WEEKDAY_LABELS[weekday]}
           </span>
         ))}
-        {(isTyping ? weeks.filter(week => week.includes(today)) : weeks).flat().map((day, index) => {
+        {(isTyping ? weeks.filter(week => week.includes(today)) : weeks).flat().map(day => {
           const isOut = monthOf(day) !== month;
           const isToday = day === today;
-          const isRed = !isOut && (index % 7 === 0 || holidays?.some(holiday => holiday.day === day));
+          const isRed = !isOut && (weekdayOf(day) === 0 || holidays?.some(holiday => holiday.day === day));
           return (
             <span key={day} className="flex h-[3.1em] flex-col items-center gap-[0.2em] pt-[0.15em] [@media(max-height:700px)]:h-[2.7em]">
               <span

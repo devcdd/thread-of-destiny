@@ -3,6 +3,7 @@ package widget
 import (
 	"context"
 	"sort"
+	"time"
 
 	"thread-of-destiny/server/internal/core"
 	"thread-of-destiny/server/internal/schedule"
@@ -79,16 +80,24 @@ func lookOf(d schedule.Deco) (decoLook, bool) {
 	return look, true
 }
 
-// widgetCalendarRange는 위젯에 보일 수 있는 첫날과 끝날이다. 달력은 일요일에 시작한다.
+// widgetCalendarRange는 위젯에 보일 수 있는 첫날과 끝날이다.
+// 한 주의 시작은 기기마다 골라서 서버가 모른다. 일요일과 월요일 어느 쪽에서 시작해도 빈칸이 없게 넓은 쪽을 쓴다.
 // 위젯은 자정에 새로 받기 전에 날짜만 바꿔 그려서, 내일이 다음 달이나 다음 주여도 빈칸이 없게 내일 볼 범위까지 넣는다.
 func widgetCalendarRange(today core.Day) (from, to core.Day) {
-	sunday := func(d core.Day) core.Day { return d.AddDate(0, 0, -int(d.Weekday())) }
 	tomorrow := today.AddDate(0, 0, 1)
-	from = sunday(today.AddDate(0, 0, 1-today.Day()))
+	monthStart := today.AddDate(0, 0, 1-today.Day())
 	monthEnd := tomorrow.AddDate(0, 0, 1-tomorrow.Day()).AddDate(0, 1, -1)
-	to = sunday(monthEnd).AddDate(0, 0, 6)
-	if twoWeeks := sunday(tomorrow).AddDate(0, 0, 13); twoWeeks.After(to) {
-		to = twoWeeks
+	from, to = monthStart, monthEnd
+	for _, start := range []time.Weekday{time.Sunday, time.Monday} {
+		weekOf := func(d core.Day) core.Day { return d.AddDate(0, 0, -((int(d.Weekday()-start) + 7) % 7)) }
+		if first := weekOf(monthStart); first.Before(from) {
+			from = first
+		}
+		for _, last := range []core.Day{weekOf(monthEnd).AddDate(0, 0, 6), weekOf(tomorrow).AddDate(0, 0, 13)} {
+			if last.After(to) {
+				to = last
+			}
+		}
 	}
 	return from, to
 }

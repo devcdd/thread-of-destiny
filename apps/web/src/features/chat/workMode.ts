@@ -1,5 +1,5 @@
 import { useSyncExternalStore } from "react";
-import { addDays, monthGrid, monthOf, weekdayOf } from "@/shared/lib/dates";
+import { addDays, monthGrid, monthOf, weekdayOf, type TWeekStart } from "@/shared/lib/dates";
 import { storage } from "@/shared/lib/storage";
 import type { IChatMessage } from "./api";
 import type { IOutgoing } from "./chatState";
@@ -149,8 +149,8 @@ export const workRowsOf = (events: readonly IWorkEvent[], memos: readonly IWorkM
 };
 
 /** 오늘이 든 달의 달력 칸. monthGrid와 달리 앞뒤 빈칸을 이웃한 달의 날짜로 채운다 */
-export const workWeeksOf = (today: string) => {
+export const workWeeksOf = (today: string, weekStart: TWeekStart) => {
   const firstDay = `${monthOf(today)}-01`;
-  const start = addDays(firstDay, -weekdayOf(firstDay));
-  return monthGrid(monthOf(today)).map((week, row) => week.map((_, column) => addDays(start, row * 7 + column)));
+  const start = addDays(firstDay, -((weekdayOf(firstDay) - weekStart + 7) % 7));
+  return monthGrid(monthOf(today), weekStart).map((week, row) => week.map((_, column) => addDays(start, row * 7 + column)));
 };

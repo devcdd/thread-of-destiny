@@ -3,7 +3,7 @@ import { ApiError } from "@/shared/api/client";
 import { type ISchedule, type IScheduleInput, type IScheduleRepeat, type TRepeatUnit } from "@/features/calendar/api";
 import { colorsOf, inkOf } from "@/shared/lib/colors";
 import { formatDDay } from "@/shared/lib/dday";
-import { formatClock, formatDayLabel, isAwayFromKorea, koreanClock, koreanToday, reminderAt, WEEKDAY_LABELS, weekdayOf } from "@/shared/lib/dates";
+import { formatClock, formatDayLabel, isAwayFromKorea, koreanClock, koreanToday, reminderAt, WEEKDAY_LABELS, weekdayOf, weekdaysFrom } from "@/shared/lib/dates";
 import {
   ALL_DAY_REMIND_DEFAULT,
   allDayRemindMinutes,
@@ -36,6 +36,7 @@ import { josa } from "@/shared/lib/josa";
 import { useDeleteScheduleMutation, useSavePhoneEventMutation, useSaveScheduleMutation, useShowSchedulePlaceOnMapMutation } from "@/features/calendar/mutations";
 import { lastScheduleCalendar, lastScheduleTogether, rememberScheduleCalendar, rememberScheduleTogether, usePhoneCalendarPicks } from "@/shared/lib/settings";
 import { IS_NATIVE_SHELL } from "@/shared/lib/shell";
+import { useWeekStart } from "@/shared/lib/weekStart";
 import { useToast } from "@/shared/ui/Toast";
 import { AddFieldChips, FIELD, FORM_STACK, FormCard, FormField, FormRow, KoreanTimeNote, SelectRow } from "@/shared/ui/form";
 import { Toggle } from "@/shared/ui/Toggle";
@@ -229,6 +230,7 @@ export const ScheduleForm = ({
   /** 저장할 휴대폰 캘린더. 우리 일정이면 undefined다 */
   const phoneCalendar = canPickCalendar ? phoneCalendars.find(({ id }) => id === pickedCalendar) : undefined;
   const isForPhone = Boolean(phoneEvent ?? phoneCalendar);
+  const weekStart = useWeekStart();
   const colors = me && colorsOf(me.user, me.partner);
   const ourColor = !colors ? "var(--color-muted)" : me.partner ? `linear-gradient(90deg, ${colors.mine} 50%, ${colors.partner} 50%)` : colors.mine;
   // 폰 일정의 장소는 서버에서 찾지 않고 글로만 적는다.
@@ -601,7 +603,8 @@ export const ScheduleForm = ({
           />
           {form.repeat.unit === "week" && (
             <div role="group" aria-label="반복할 요일" className="grid grid-cols-7 gap-1 py-0.5">
-              {WEEKDAY_LABELS.map((label, weekday) => {
+              {weekdaysFrom(weekStart).map(weekday => {
+                const label = WEEKDAY_LABELS[weekday];
                 const isOn = form.repeat!.weekdays.includes(weekday);
                 // 첫 회차가 시작하는 날의 요일은 뺄 수 없다.
                 const isStart = Boolean(form.startsOn) && weekday === weekdayOf(form.startsOn);

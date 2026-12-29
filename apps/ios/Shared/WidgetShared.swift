@@ -35,6 +35,12 @@ enum WidgetShared {
         set { defaults.set(newValue, forKey: "widget.calendarLabelScale") }
     }
 
+    /// 캘린더 위젯의 한 주를 시작하는 요일. 0이 일요일, 1이 월요일이고 배율처럼 기기의 취향이다
+    static var calendarWeekStart: Int {
+        get { defaults.integer(forKey: "widget.calendarWeekStart") }
+        set { defaults.set(newValue, forKey: "widget.calendarWeekStart") }
+    }
+
     private static var container: URL? {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)
     }

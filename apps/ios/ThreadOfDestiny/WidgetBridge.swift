@@ -4,7 +4,7 @@ import WidgetKit
 /// 웹이 위젯에 넘기는 것을 받는다. 메시지 형식은 apps/web/src/features/widget/widget.ts와 맞춘다.
 @MainActor
 enum WidgetBridge {
-    static let messages = ["widgetState", "widgetSession", "widgetAssets", "widgetCalendars", "widgetLabelScale"]
+    static let messages = ["widgetState", "widgetSession", "widgetAssets", "widgetCalendars", "widgetLabelScale", "widgetWeekStart"]
 
     static func handle(_ type: String, _ message: [String: Any]) throws -> Any? {
         switch type {
@@ -28,6 +28,12 @@ enum WidgetBridge {
             guard let scale = message["scale"] as? Double, (0.5...1.5).contains(scale) else { throw BridgeError("scale은 0.5에서 1.5 사이여야 합니다") }
             guard scale != WidgetShared.calendarLabelScale else { return nil }
             WidgetShared.calendarLabelScale = scale
+            reloadCalendars()
+            return nil
+        case "widgetWeekStart":
+            guard let start = message["start"] as? Int, (0...1).contains(start) else { throw BridgeError("start는 0이나 1이어야 합니다") }
+            guard start != WidgetShared.calendarWeekStart else { return nil }
+            WidgetShared.calendarWeekStart = start
             reloadCalendars()
             return nil
         default:
