@@ -1161,3 +1161,21 @@ create table if not exists chat_reads (
     read_seq bigint not null,
     primary key (couple_id, user_id)
 );
+
+-- 달력 꾸미기. 기간에 붙인 마스킹 테이프(tape)와 칸 전체에 깐 배경(fill)이다. style은 무늬 이름이고 화면이 그린다.
+create table if not exists calendar_decos (
+    -- 화면이 만들어 보낸다. 저장이 끝나기 전에 되돌려도 같은 것을 지울 수 있다.
+    id uuid primary key,
+    couple_id uuid not null references couples(id) on delete cascade,
+    -- 누구 것인지. null이면 두 사람의 공용이고, 지금은 모두 공용이다.
+    owner_id uuid references users(id) on delete cascade,
+    -- 붙인 사람. 나중에 주인을 나눌 때 공용으로 붙인 것을 누구에게 줄지 정하는 데 쓴다.
+    created_by uuid references users(id) on delete set null,
+    kind text not null check (kind in ('tape', 'fill')),
+    style text not null,
+    starts_on date not null,
+    ends_on date not null,
+    created_at timestamptz not null default now(),
+    check (ends_on >= starts_on)
+);
+create index if not exists idx_calendar_decos_couple on calendar_decos (couple_id, starts_on);

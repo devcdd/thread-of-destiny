@@ -1,6 +1,6 @@
-import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/shared/api/client";
-import { createSchedule, deleteCalendarFeed, deleteSchedule, renewCalendarFeed, showSchedulePlaceOnMap, updateSchedule, type ICalendarFeeds, type IScheduleInput } from "./api";
+import { createDeco, createSchedule, deleteCalendarFeed, deleteDeco, deleteSchedule, renewCalendarFeed, showSchedulePlaceOnMap, updateSchedule, type ICalendarDeco, type ICalendarFeeds, type IScheduleInput } from "./api";
 import { queryKeys, useInvalidate } from "@/shared/api/queryClient";
 
 /** id가 있으면 고치고, 없으면 새로 등록한다 */
@@ -47,3 +47,47 @@ const useCalendarFeedMutation = (mutationFn: () => Promise<ICalendarFeeds>) => {
 export const useRenewCalendarFeedMutation = () => useCalendarFeedMutation(renewCalendarFeed);
 
 export const useDeleteCalendarFeedMutation = () => useCalendarFeedMutation(deleteCalendarFeed);
+
+/** 받아 둔 달마다 꾸미기 목록을 바꾼다. from과 to는 그 목록이 담은 기간이다 */
+const patchDecos = async (client: QueryClient, patch: (list: ICalendarDeco[], from: string, to: string) => ICalendarDeco[]) => {
+  await client.cancelQueries({ queryKey: queryKeys.decos });
+  for (const [key, list] of client.getQueriesData<ICalendarDeco[]>({ queryKey: queryKeys.decos })) {
+    if (list) client.setQueryData(key, patch(list, key[1] as string, key[2] as string));
+  }
+};
+
+/** 연달아 그어도 바로 보이게 화면을 먼저 바꾼다. 붙이자마자 되돌려도 순서가 뒤집히지 않게 요청은 한 줄로 세운다 */
+const useDecoMutation = (send: (decos: ICalendarDeco[]) => Promise<unknown>, patch: (list: ICalendarDeco[], decos: ICalendarDeco[], from: string, to: string) => ICalendarDeco[]) => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationKey: queryKeys.decos,
+    scope: { id: "calendar-decos" },
+    mutationFn: send,
+    onMutate: decos => patchDecos(client, (list, from, to) => patch(list, decos, from, to)),
+    onSettled: () => {
+      // 뒤에 남은 요청이 있을 때 다시 받으면 아직 저장하지 않은 것이 화면에서 잠깐 사라진다.
+      if (client.isMutating({ mutationKey: queryKeys.decos }) === 1) void client.invalidateQueries({ queryKey: queryKeys.decos });
+    },
+  });
+};
+
+export const useAddDecosMutation = () =>
+  useDecoMutation(
+    async decos => {
+      for (const deco of decos) await createDeco(deco);
+    },
+    (list, decos, from, to) => [...list, ...decos.filter(deco => deco.startsOn <= to && deco.endsOn >= from)],
+  );
+
+/** 상대가 먼저 지운 것은 실패로 보지 않는다 */
+export const useRemoveDecosMutation = () =>
+  useDecoMutation(
+    async decos => {
+      for (const { id } of decos) {
+        await deleteDeco(id).catch((reason: unknown) => {
+          if (!(reason instanceof ApiError && reason.status === 404)) throw reason;
+        });
+      }
+    },
+    (list, decos) => list.filter(each => !decos.some(deco => deco.id === each.id)),
+  );

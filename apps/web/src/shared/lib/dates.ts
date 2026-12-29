@@ -13,8 +13,10 @@ const fromUtc = (date: Date) => date.toISOString().slice(0, 10);
 export const monthOf = (day: string) => day.slice(0, 7);
 
 /** 사귄 날을 1일째로 센다 */
-export const daysTogether = (startedOn: string, today: string) =>
-  Math.round((toUtc(today).getTime() - toUtc(startedOn).getTime()) / 86_400_000) + 1;
+export const daysTogether = (startedOn: string, today: string) => countDays(startedOn, today);
+
+/** from과 to를 모두 넣어 센 날 수 */
+export const countDays = (from: string, to: string) => Math.round((toUtc(to).getTime() - toUtc(from).getTime()) / 86_400_000) + 1;
 
 const dayFormat = new Intl.DateTimeFormat("sv-SE", { timeZone: "Asia/Seoul" });
 

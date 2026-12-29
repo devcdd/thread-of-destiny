@@ -9,7 +9,7 @@ import { formatDDay, isOver, UPCOMING_DAYS } from "@/shared/lib/dday";
 import { haptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
 import { queryKeys } from "@/shared/api/queryClient";
-import { useFindSchedule, useLaterSchedules, useSchedules } from "@/features/calendar/queries";
+import { useDecos, useFindSchedule, useLaterSchedules, useSchedules } from "@/features/calendar/queries";
 import { useCalendar as useDiaryCalendar } from "@/features/diary/queries";
 import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
 import { useFoods } from "@/features/foods/queries";
@@ -32,10 +32,12 @@ import { Button, ChevronIcon, cx, GearIcon, PencilIcon, smoothScroll, TAP_AREA_Y
 import { useHorizontalSwipe } from "@/shared/hooks/useHorizontalSwipe";
 import { useNow } from "@/shared/hooks/useNow";
 import { CalendarSettingsDialog } from "./CalendarSettingsDialog";
+import { decoLabel, DecoPiece, DecorateScreen, GHOST_ID, TapeIcon, type IDecorating } from "./DecorateScreen";
 import { DOWNLOAD_NOTE, downloadICS } from "@/features/calendar/download";
 import { ScheduleDialog, repeatLabel } from "./ScheduleDialog";
 import { ScheduleLegend } from "./ScheduleLegend";
 import { dayCellLabel } from "@/features/calendar/dayCellLabel";
+import { decoPiecesOf } from "@/features/calendar/decos";
 import { dayRowsOf } from "@/features/calendar/dayRows";
 import { foodRecordsOf } from "@/features/calendar/foodRecords";
 import { byCellPriority, coversDay, fillCell, isMultiDay, layoutWeek, type ISpanSlot } from "@/features/calendar/spanLayout";
@@ -154,6 +156,8 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
   const upcomingTo = addDays(today, UPCOMING_DAYS);
   const upcomingQuery = useSchedules(today, upcomingTo);
   const later = useLaterSchedules(upcomingTo).data ?? [];
+  const decos = useDecos(range.from, range.to).data ?? [];
+  const [isDecorating, setIsDecorating] = useState(false);
   const schedules = monthQuery.data?.schedules ?? [];
   const anniversaries = monthQuery.data?.anniversaries ?? [];
   const gifts = marks.gifts ? (monthQuery.data?.gifts ?? []) : [];
@@ -310,6 +314,136 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
       .finally(() => setIsDownloading(false));
   };
 
+  /** 달력의 요일 줄과 날짜 칸. decorating을 넘기면 꾸미기 화면에서 쓰는 칸이라, 눌러도 날을 고르지 않고 긋는 동작을 받는다 */
+  const monthCells = (decorating?: IDecorating) => {
+    const shownDecos = decorating?.ghost ? [...decos, decorating.ghost] : decos;
+    return (
+      <>
+        <div className="grid grid-cols-7 text-center text-[0.75rem] text-muted">
+          {WEEKDAY_LABELS.map((label, index) => (
+            <span key={label} className={cx("py-1", index === 0 && "text-thread")}>
+              {label}
+            </span>
+          ))}
+        </div>
+        <div className="grid grid-cols-7 gap-px" {...decorating?.handlers}>
+          {monthGrid(month).flatMap((week, weekIndex) => {
+            const lanes = layoutWeek(week, schedules);
+            const pieces = decoPiecesOf(week, shownDecos);
+            // 테이프가 있는 주만 날짜를 띠 아래로 내린다. 칸마다 내리면 같은 줄의 날짜 높이가 어긋난다.
+            const hasTape = pieces.some(piece => piece.deco.kind === "tape");
+            const row = weekIndex + 1;
+            const cells = week.map((day, weekday) => {
+              const index = weekIndex * 7 + weekday;
+              if (!day) return <span key={`blank-${index}`} style={{ gridRow: row, gridColumn: weekday + 1 }} />;
+              const items = itemsOf(day);
+              const labels: ICellLabel[] = [
+                ...items.anniversaries.map(a => ({
+                  key: a.key,
+                  text: a.title,
+                  color: RED_INK,
+                  background: mixWithCard("var(--color-thread)", 14),
+                })),
+                ...items.schedules.filter(s => !isMultiDay(s)).sort(byCellPriority).map(s => {
+                  return { key: keyOf(s), text: s.title, ...paintOf(s).chip, Icon: s.playId ? PlayBookIcon : undefined };
+                }),
+                ...items.foods.map(f => ({ key: `food:${f.id}`, text: f.name, color: "var(--color-ink)", background: "transparent", Icon: FoodBookIcon })),
+                // 공휴일과 챙기는 날은 일정과 헷갈리지 않게 배경 없이 글자로만 쓴다. 공휴일은 날짜 숫자가 이미 빨개서 이름은 자리가 남을 때만 넣는다.
+                ...(marks.holidays ? items.holidays : []).map(h => ({
+                  key: `holiday:${h.name}`,
+                  text: h.name,
+                  color: RED_INK,
+                  background: "transparent",
+                  optional: true,
+                })),
+                ...items.specialDays.map(h => ({ key: `special:${h.name}`, text: h.name, color: "var(--color-muted)", background: "transparent", optional: true })),
+              ];
+              const isSelected = decorating ? decorating.isMarked(day) : day === selected;
+              const cell = fillCell(lanes.get(day) ?? [], labels, CELL_ITEMS);
+              const gift = items.gifts[0];
+              return (
+                <button
+                  key={day}
+                  type="button"
+                  aria-label={dayCellLabel(day, {
+                    marks: [
+                      ...items.anniversaries.map(a => a.title),
+                      ...[...(marks.holidays ? items.holidays : []), ...items.specialDays].map(h => h.name),
+                      ...(decorating ? pieces.filter(piece => coversDay(piece.deco, day)).map(piece => decoLabel(piece.deco)) : []),
+                    ],
+                    schedules: items.schedules.map(s => ({ owner: ownerOf(s).label, title: s.title })),
+                    foods: items.foods.map(f => f.name),
+                    giftCount: items.gifts.length,
+                  })}
+                  aria-current={day === today ? "date" : undefined}
+                  aria-pressed={isSelected}
+                  data-day={day}
+                  style={{ gridRow: row, gridColumn: weekday + 1 }}
+                  onClick={event => {
+                    // 손가락과 마우스는 pointer 이벤트로 받는다. 키보드로 누른 클릭만 detail이 0이다.
+                    if (decorating) return event.detail === 0 && decorating.onKeyPick(day);
+                    haptic("selection");
+                    if (tappedDay === day) return openNew();
+                    setSelected(day);
+                    setTappedDay(day);
+                  }}
+                  className={cx(
+                    "relative flex min-w-0 flex-col items-stretch gap-0.5 rounded-xl px-0.5 pb-1 text-left",
+                    hasTape ? "min-h-[4.875rem] pt-[1.125rem] sm:min-h-[5.875rem]" : "min-h-16 pt-1 sm:min-h-20",
+                    isSelected ? "bg-ink/[0.06] ring-1 ring-ink/30" : "hover:bg-ink/[0.03]",
+                  )}
+                >
+                  {items.anniversaries.length > 0 ? (
+                    // 기념일은 날짜에 손으로 그린 하트를 두른다. 칸 높이가 바뀌지 않게 숫자 자리는 그대로 두고 하트만 겹친다.
+                    <span className="relative mx-auto flex size-6 items-center justify-center text-[0.8rem]" style={{ color: RED_INK }}>
+                      <HandHeart isToday={day === today} />
+                      {/* 칸 가운데에 두면 하트 몸통보다 아래로 처져 보여서 1px 올린다. 더 올리면 하트 가운데 오목한 곳에 닿는다. */}
+                      <span className={cx("relative -top-px", day === today && "font-bold")}>{Number(day.slice(8))}</span>
+                    </span>
+                  ) : (
+                    <span
+                      className={cx(
+                        "mx-auto flex size-6 items-center justify-center rounded-full text-[0.85rem]",
+                        day === today && "bg-thread font-bold text-paper",
+                      )}
+                      style={day !== today && (index % 7 === 0 || items.holidays.length > 0) ? { color: RED_INK } : undefined}
+                    >
+                      {Number(day.slice(8))}
+                    </span>
+                  )}
+                  {/* 선물은 여럿이어도 그림 하나만 날짜 옆에 둔다. 줄을 차지하면 일정 이름이 그만큼 덜 보인다. */}
+                  {gift && (
+                    <span className={cx("absolute right-0 sm:right-1", hasTape ? "top-4" : "top-0.5")}>
+                      <GiftArt kind={gift.kind} still accent={gift.fromMe ? colors.mine : colors.partner} className="size-3.5 sm:size-5" />
+                    </span>
+                  )}
+                  {cell.visible.map((entry, lane) =>
+                    !entry ? (
+                      <span key={`lane-${lane}`} aria-hidden className={cx(LABEL_CLASS, "invisible")}>
+                        {"\u00a0"}
+                      </span>
+                    ) : "schedule" in entry ? (
+                      <SpanLabel key={keyOf(entry.schedule)} slot={entry} day={day} paint={paintOf(entry.schedule).chip} />
+                    ) : (
+                      <span key={entry.key} className={LABEL_CLASS} style={{ color: entry.color, background: entry.background }}>
+                        <span className={FADE_CLASS}>
+                          {entry.Icon && <entry.Icon className={LABEL_ICON} />}
+                          {entry.text}
+                        </span>
+                      </span>
+                    ),
+                  )}
+                  {cell.hiddenCount > 0 && <span className="px-0.5 font-sans text-[max(0.65rem,11px)] text-muted">+{cell.hiddenCount}</span>}
+                </button>
+              );
+            });
+            return [...pieces.map(piece => <DecoPiece key={`${piece.deco.id}:${weekIndex}`} piece={piece} row={row} isGhost={piece.deco.id === GHOST_ID} />), ...cells];
+          })}
+        </div>
+      </>
+    );
+  };
+
   return (
     <main className="relative mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
       <PageHeader hasActions>
@@ -354,6 +488,9 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
           >
             오늘
           </Button>
+          <button type="button" aria-label="달력 꾸미기" aria-haspopup="dialog" onClick={() => setIsDecorating(true)} className={HEADER_ICON_BUTTON}>
+            <TapeIcon />
+          </button>
           <button
             type="button"
             aria-label="캘린더 설정"
@@ -363,113 +500,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
             <GearIcon />
           </button>
         </div>
-        <div className="grid grid-cols-7 text-center text-[0.75rem] text-muted">
-          {WEEKDAY_LABELS.map((label, index) => (
-            <span key={label} className={cx("py-1", index === 0 && "text-thread")}>
-              {label}
-            </span>
-          ))}
-        </div>
-        <div className="grid grid-cols-7 gap-px">
-          {monthGrid(month).flatMap((week, weekIndex) => {
-            const lanes = layoutWeek(week, schedules);
-            return week.map((day, weekday) => {
-              const index = weekIndex * 7 + weekday;
-              if (!day) return <span key={`blank-${index}`} />;
-              const items = itemsOf(day);
-              const labels: ICellLabel[] = [
-                ...items.anniversaries.map(a => ({
-                  key: a.key,
-                  text: a.title,
-                  color: RED_INK,
-                  background: mixWithCard("var(--color-thread)", 14),
-                })),
-                ...items.schedules.filter(s => !isMultiDay(s)).sort(byCellPriority).map(s => {
-                  return { key: keyOf(s), text: s.title, ...paintOf(s).chip, Icon: s.playId ? PlayBookIcon : undefined };
-                }),
-                ...items.foods.map(f => ({ key: `food:${f.id}`, text: f.name, color: "var(--color-ink)", background: "transparent", Icon: FoodBookIcon })),
-                // 공휴일과 챙기는 날은 일정과 헷갈리지 않게 배경 없이 글자로만 쓴다. 공휴일은 날짜 숫자가 이미 빨개서 이름은 자리가 남을 때만 넣는다.
-                ...(marks.holidays ? items.holidays : []).map(h => ({
-                  key: `holiday:${h.name}`,
-                  text: h.name,
-                  color: RED_INK,
-                  background: "transparent",
-                  optional: true,
-                })),
-                ...items.specialDays.map(h => ({ key: `special:${h.name}`, text: h.name, color: "var(--color-muted)", background: "transparent", optional: true })),
-              ];
-              const isSelected = day === selected;
-              const cell = fillCell(lanes.get(day) ?? [], labels, CELL_ITEMS);
-              const gift = items.gifts[0];
-              return (
-                <button
-                  key={day}
-                  type="button"
-                  aria-label={dayCellLabel(day, {
-                    marks: [...items.anniversaries.map(a => a.title), ...[...(marks.holidays ? items.holidays : []), ...items.specialDays].map(h => h.name)],
-                    schedules: items.schedules.map(s => ({ owner: ownerOf(s).label, title: s.title })),
-                    foods: items.foods.map(f => f.name),
-                    giftCount: items.gifts.length,
-                  })}
-                  aria-current={day === today ? "date" : undefined}
-                  aria-pressed={isSelected}
-                  onClick={() => {
-                    haptic("selection");
-                    if (tappedDay === day) return openNew();
-                    setSelected(day);
-                    setTappedDay(day);
-                  }}
-                  className={cx(
-                    "relative flex min-h-16 min-w-0 flex-col items-stretch gap-0.5 rounded-xl px-0.5 py-1 text-left sm:min-h-20",
-                    isSelected ? "bg-ink/[0.06] ring-1 ring-ink/30" : "hover:bg-paper",
-                  )}
-                >
-                  {items.anniversaries.length > 0 ? (
-                    // 기념일은 날짜에 손으로 그린 하트를 두른다. 칸 높이가 바뀌지 않게 숫자 자리는 그대로 두고 하트만 겹친다.
-                    <span className="relative mx-auto flex size-6 items-center justify-center text-[0.8rem]" style={{ color: RED_INK }}>
-                      <HandHeart isToday={day === today} />
-                      {/* 칸 가운데에 두면 하트 몸통보다 아래로 처져 보여서 1px 올린다. 더 올리면 하트 가운데 오목한 곳에 닿는다. */}
-                      <span className={cx("relative -top-px", day === today && "font-bold")}>{Number(day.slice(8))}</span>
-                    </span>
-                  ) : (
-                    <span
-                      className={cx(
-                        "mx-auto flex size-6 items-center justify-center rounded-full text-[0.85rem]",
-                        day === today && "bg-thread font-bold text-paper",
-                      )}
-                      style={day !== today && (index % 7 === 0 || items.holidays.length > 0) ? { color: RED_INK } : undefined}
-                    >
-                      {Number(day.slice(8))}
-                    </span>
-                  )}
-                  {/* 선물은 여럿이어도 그림 하나만 날짜 옆에 둔다. 줄을 차지하면 일정 이름이 그만큼 덜 보인다. */}
-                  {gift && (
-                    <span className="absolute top-0.5 right-0 sm:right-1">
-                      <GiftArt kind={gift.kind} still accent={gift.fromMe ? colors.mine : colors.partner} className="size-3.5 sm:size-5" />
-                    </span>
-                  )}
-                  {cell.visible.map((entry, lane) =>
-                    !entry ? (
-                      <span key={`lane-${lane}`} aria-hidden className={cx(LABEL_CLASS, "invisible")}>
-                        {"\u00a0"}
-                      </span>
-                    ) : "schedule" in entry ? (
-                      <SpanLabel key={keyOf(entry.schedule)} slot={entry} day={day} paint={paintOf(entry.schedule).chip} />
-                    ) : (
-                      <span key={entry.key} className={LABEL_CLASS} style={{ color: entry.color, background: entry.background }}>
-                        <span className={FADE_CLASS}>
-                          {entry.Icon && <entry.Icon className={LABEL_ICON} />}
-                          {entry.text}
-                        </span>
-                      </span>
-                    ),
-                  )}
-                  {cell.hiddenCount > 0 && <span className="px-0.5 font-sans text-[max(0.65rem,11px)] text-muted">+{cell.hiddenCount}</span>}
-                </button>
-              );
-            });
-          })}
-        </div>
+        {monthCells()}
         {isAwayFromKorea() && <p className="mt-2 text-center text-[0.8rem] text-muted">날짜와 시각은 모두 한국 시간이에요</p>}
         {partner && <ScheduleLegend colors={colors} myName={user.nickname} partnerName={partner.nickname} />}
       </section>
@@ -585,6 +616,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
       </div>
       <p className="mt-2 px-1 text-center text-[0.8rem] break-keep text-muted">{DOWNLOAD_NOTE}</p>
 
+      {isDecorating && <DecorateScreen month={month} decos={decos} onMoveMonth={moveMonth} renderMonth={monthCells} onClose={() => setIsDecorating(false)} />}
       {dialog?.kind === "view" && (
         <ScheduleDialog
           key={dialog.schedule.id}

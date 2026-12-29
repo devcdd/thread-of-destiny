@@ -136,3 +136,26 @@ export const getCalendarFeed = () => request<ICalendarFeeds>("/api/schedules/fee
 export const renewCalendarFeed = () => request<ICalendarFeeds>("/api/schedules/feed", { method: "POST" });
 
 export const deleteCalendarFeed = () => request<ICalendarFeeds>("/api/schedules/feed", { method: "DELETE" });
+
+/** tape는 날짜 위에 붙는 마스킹 테이프, fill은 칸 전체에 까는 배경이다 */
+export type TDecoKind = "tape" | "fill";
+
+export interface ICalendarDeco {
+  id: string;
+  kind: TDecoKind;
+  /** 무늬 이름. decos.ts의 DECO_STYLES에서 찾는다 */
+  style: string;
+  startsOn: string;
+  endsOn: string;
+  /** null이면 두 사람의 공용이다. 지금은 모두 공용이다 */
+  ownerId: string | null;
+}
+
+/** from과 to 사이에 걸친 꾸미기. 붙인 순서대로 온다 */
+export const listDecos = (from: string, to: string) => request<{ decos: ICalendarDeco[] }>(`/api/calendar-decos?from=${from}&to=${to}`).then(({ decos }) => decos);
+
+/** 같은 id로 다시 보내도 하나만 붙는다 */
+export const createDeco = ({ id, kind, style, startsOn, endsOn }: ICalendarDeco) =>
+  request<ICalendarDeco>("/api/calendar-decos", { method: "POST", body: JSON.stringify({ id, kind, style, startsOn, endsOn }) });
+
+export const deleteDeco = (id: string) => request<void>(`/api/calendar-decos/${id}`, { method: "DELETE" });

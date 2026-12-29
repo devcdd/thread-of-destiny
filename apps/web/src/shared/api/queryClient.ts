@@ -52,6 +52,9 @@ export const queryKeys = {
   mapWeather: ["map", "weather"] as const,
   attendance: ["attendance"] as const,
   inbox: ["inbox"] as const,
+  /** 달력 꾸미기. 끄적끄적 달력 점의 calendar와 앞이 겹치지 않게 이름을 달리한다 */
+  decos: ["calendar-decos"] as const,
+  decosBetween: (from: string, to: string) => ["calendar-decos", from, to] as const,
   bucket: ["bucket"] as const,
   foods: ["foods"] as const,
   plays: ["plays"] as const,

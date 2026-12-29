@@ -33,6 +33,7 @@ const AREA_KEYS: Record<string, QueryKey[]> = {
   balance: [queryKeys.balance],
   // 앱바 배지의 읽지 않은 메시지 수가 같이 바뀐다.
   chat: [queryKeys.chat, queryKeys.me],
+  deco: [queryKeys.decos],
   booth: [queryKeys.boothSheets, queryKeys.boothJams, queryKeys.boothPresets],
 };
 
