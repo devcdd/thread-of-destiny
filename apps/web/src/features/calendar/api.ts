@@ -147,6 +147,9 @@ export interface ICalendarDeco {
   style: string;
   startsOn: string;
   endsOn: string;
+  /** 직접 고른 색(#rrggbb)과 불투명도(%). 있으면 style은 무늬 모양(TFillPattern)이다 */
+  color?: string | null;
+  opacity?: number | null;
   /** null이면 두 사람의 공용이다. 지금은 모두 공용이다 */
   ownerId: string | null;
 }
@@ -155,7 +158,30 @@ export interface ICalendarDeco {
 export const listDecos = (from: string, to: string) => request<{ decos: ICalendarDeco[] }>(`/api/calendar-decos?from=${from}&to=${to}`).then(({ decos }) => decos);
 
 /** 같은 id로 다시 보내도 하나만 붙는다 */
-export const createDeco = ({ id, kind, style, startsOn, endsOn }: ICalendarDeco) =>
-  request<ICalendarDeco>("/api/calendar-decos", { method: "POST", body: JSON.stringify({ id, kind, style, startsOn, endsOn }) });
+export const createDeco = ({ id, kind, style, startsOn, endsOn, color, opacity }: ICalendarDeco) =>
+  request<ICalendarDeco>("/api/calendar-decos", { method: "POST", body: JSON.stringify({ id, kind, style, startsOn, endsOn, color, opacity }) });
 
 export const deleteDeco = (id: string) => request<void>(`/api/calendar-decos/${id}`, { method: "DELETE" });
+
+export type TFillPattern = "solid" | "grid" | "dot" | "hatch";
+
+/** 배경 하나를 그리는 값. opacity는 불투명도(%)다 */
+export interface IFillPaint {
+  style: TFillPattern;
+  color: string;
+  opacity: number;
+}
+
+/** 저장해 둔 배경. 두 사람이 같이 쓴다 */
+export interface IDecoPreset extends IFillPaint {
+  id: string;
+  ownerId: string | null;
+}
+
+export const listDecoPresets = () => request<{ presets: IDecoPreset[] }>("/api/calendar-deco-presets").then(({ presets }) => presets);
+
+/** 없는 id면 새로 저장한다 */
+export const putDecoPreset = (id: string, { style, color, opacity }: IFillPaint) =>
+  request<void>(`/api/calendar-deco-presets/${id}`, { method: "PUT", body: JSON.stringify({ style, color, opacity }) });
+
+export const deleteDecoPreset = (id: string) => request<void>(`/api/calendar-deco-presets/${id}`, { method: "DELETE" });

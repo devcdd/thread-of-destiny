@@ -1,6 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
 import { useEffect, useMemo, useRef, useState, type ReactNode } from "react";
-import type { IAnniversary, ISchedule } from "@/features/calendar/api";
+import type { IAnniversary, ISchedule, TDecoKind } from "@/features/calendar/api";
 import type { IGift } from "@/features/gifts/api";
 import type { IMe } from "@/shared/api/types";
 import { inkOf, tintOf } from "@/shared/lib/colors";
@@ -326,7 +326,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
             </span>
           ))}
         </div>
-        <div className="grid grid-cols-7 gap-px" {...decorating?.handlers}>
+        <div className="grid grid-cols-7 border-t border-line" {...decorating?.handlers}>
           {monthGrid(month).flatMap((week, weekIndex) => {
             const lanes = layoutWeek(week, schedules);
             const pieces = decoPiecesOf(week, shownDecos);
@@ -390,7 +390,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
                   className={cx(
                     "relative flex min-w-0 flex-col items-stretch gap-0.5 rounded-xl px-0.5 pb-1 text-left",
                     hasTape ? "min-h-[4.875rem] pt-[1.125rem] sm:min-h-[5.875rem]" : "min-h-16 pt-1 sm:min-h-20",
-                    isSelected ? "bg-ink/[0.06] ring-1 ring-ink/30" : "hover:bg-ink/[0.03]",
+                    isSelected ? "bg-ink/[0.06] ring-1 ring-ink/30 ring-inset" : "hover:bg-ink/[0.03]",
                   )}
                 >
                   {items.anniversaries.length > 0 ? (
@@ -437,7 +437,20 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
                 </button>
               );
             });
-            return [...pieces.map(piece => <DecoPiece key={`${piece.deco.id}:${weekIndex}`} piece={piece} row={row} isGhost={piece.deco.id === GHOST_ID} />), ...cells];
+            const drawPieces = (kind: TDecoKind) =>
+              pieces
+                .filter(piece => piece.deco.kind === kind)
+                .map(piece => <DecoPiece key={`${piece.deco.id}:${weekIndex}`} piece={piece} row={row} isGhost={piece.deco.id === GHOST_ID} />);
+            // 배경 위에서도 날짜가 나뉘어 보이고 테이프는 끊기지 않게, 칸 경계선을 배경과 테이프 사이에 긋는다.
+            const lines = week.map((_, weekday) => (
+              <span
+                key={`line-${weekIndex * 7 + weekday}`}
+                aria-hidden
+                className={cx("pointer-events-none border-b border-line", weekday < 6 && "border-r")}
+                style={{ gridRow: row, gridColumn: weekday + 1 }}
+              />
+            ));
+            return [...drawPieces("fill"), ...lines, ...drawPieces("tape"), ...cells];
           })}
         </div>
       </>
@@ -707,20 +720,19 @@ const HandHeart = ({ isToday }: { isToday: boolean }) => (
 
 const mixWithCard = (color: string, percent: number) => `color-mix(in srgb, ${color} ${percent}%, var(--color-card))`;
 
-// 달력 칸의 좌우 안쪽 여백(px-0.5)과 칸 사이 틈(gap-px)
+// 달력 칸의 좌우 안쪽 여백(px-0.5)
 const CELL_PADDING = 2;
-const CELL_GAP = 1;
 
 /**
- * 여러 날 일정을 칸끼리 이어진 막대 한 조각으로 그린다. 오른쪽 칸으로 이어지면 여백과 틈을 덮어 옆 조각에 붙인다.
+ * 여러 날 일정을 칸끼리 이어진 막대 한 조각으로 그린다. 오른쪽 칸으로 이어지면 여백을 덮어 옆 조각에 붙인다.
  * 이름은 주마다 첫 조각에만 쓰고, 그 주에서 막대가 끝나는 곳까지 넘쳐 보이게 둔다.
  */
 const SpanLabel = ({ slot, day, paint }: { slot: ISpanSlot; day: string; paint: IChipPaint }) => {
   // 칸 너비가 소수점 픽셀이라 딱 맞대면 틈이 비쳐서 1px 겹친다.
-  const reachRight = slot.joinsNext ? CELL_PADDING + CELL_GAP + 1 : 0;
+  const reachRight = slot.joinsNext ? CELL_PADDING + 1 : 0;
   const reachLeft = slot.joinsPrev ? CELL_PADDING : 0;
   // 첫 조각 너비(100%)에서 막대 전체 너비를 구한다. 양쪽 px-0.5만큼 글자 자리를 줄인다.
-  const textWidth = `calc(${slot.length} * (100% - ${reachRight}px) + ${(slot.length - 1) * (CELL_PADDING * 2 + CELL_GAP) - 4}px)`;
+  const textWidth = `calc(${slot.length} * (100% - ${reachRight}px) + ${(slot.length - 1) * CELL_PADDING * 2 - 4}px)`;
   return (
     <span
       className={cx(LABEL_CLASS, "relative")}

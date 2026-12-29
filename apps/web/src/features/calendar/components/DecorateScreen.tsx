@@ -1,6 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type DOMAttributes, type PointerEvent, type ReactNode } from "react";
 import type { ICalendarDeco, TDecoKind } from "@/features/calendar/api";
-import { DECO_STYLES, decosTouching, findDecoStyle, strokeRange, type IDecoPiece } from "@/features/calendar/decos";
+import { DECO_STYLES, decosTouching, findDecoStyle, presetStyle, strokeRange, type IDecoPiece } from "@/features/calendar/decos";
+import { useDecoPresets } from "@/features/calendar/queries";
 import { useAddDecosMutation, useRemoveDecosMutation } from "@/features/calendar/mutations";
 import { useEscapeKey } from "@/shared/hooks/useEscapeKey";
 import { countDays, formatDayLabel, formatMonthLabel } from "@/shared/lib/dates";
@@ -9,6 +10,7 @@ import { haptic } from "@/shared/lib/haptics";
 import { newId } from "@/shared/lib/newId";
 import { useToast } from "@/shared/ui/Toast";
 import { Button, ChevronIcon, cx, Segmented, useScrollLock } from "@/shared/ui/ui";
+import { FillEditor, type IFillDraft } from "./FillEditor";
 import { TapeRoll } from "./TapeRoll";
 
 /** 긋는 동안 미리 보여 주는 꾸미기의 id */
@@ -20,6 +22,13 @@ const KINDS: { id: TDecoKind; label: string }[] = [
 ];
 
 const ERASER = "eraser";
+
+const TRAY = "grid gap-y-1 pt-1";
+const SHORT_ROW =
+  "[@media(max-height:740px)]:-mx-3 [@media(max-height:740px)]:auto-cols-[4.5rem] [@media(max-height:740px)]:grid-flow-col [@media(max-height:740px)]:grid-cols-none [@media(max-height:740px)]:grid-rows-1 [@media(max-height:740px)]:overflow-x-auto [@media(max-height:740px)]:px-3";
+const TAPE_TRAY = cx(TRAY, "grid-cols-5", SHORT_ROW);
+// 저장한 배경이 늘어도 높이가 그대로라 달력을 가리지 않게, 두 줄로 두고 옆으로 민다. 다섯 칸 반이 보여서 더 있다는 것을 알 수 있다.
+const FILL_TRAY = cx(TRAY, "-mx-3 auto-cols-[18%] grid-flow-col grid-rows-2 overflow-x-auto px-3 pb-0.5", SHORT_ROW);
 
 /** 꾸미기 화면이 달력 칸에 넘기는 것 */
 export interface IDecorating {
@@ -107,6 +116,20 @@ export const DecorateScreen = ({ month, decos, onMoveMonth, renderMonth, onClose
   useEscapeKey(() => (stroke ? setStroke(undefined) : onClose()), true, overlay);
 
   const isErasing = tool === ERASER;
+  const presets = useDecoPresets().data ?? [];
+  const [editing, setEditing] = useState<IFillDraft>();
+  const styles = kind === "tape" ? DECO_STYLES.tape : [...presets.map(presetStyle), ...DECO_STYLES.fill];
+  // 고른 배경을 상대가 지웠으면 첫 기본 무늬로 돌아간다.
+  const picked = isErasing ? undefined : (styles.find(style => style.id === tool) ?? DECO_STYLES[kind][0]!);
+  const isPreset = presets.some(preset => preset.id === picked?.id);
+  /** 저장한 배경은 id 대신 값을 붙여서, 나중에 고치거나 지워도 깐 것이 그대로 남는다 */
+  const newDeco = (id: string, days: { startsOn: string; endsOn: string }): ICalendarDeco => ({
+    id,
+    kind,
+    ...(isPreset && picked?.paint ? picked.paint : { style: picked?.id ?? "" }),
+    ...days,
+    ownerId: null,
+  });
   const range = stroke && strokeRange(stroke.from, stroke.to);
 
   const apply = ({ kind: action, decos: targets }: TStep) => {
@@ -123,7 +146,7 @@ export const DecorateScreen = ({ month, decos, onMoveMonth, renderMonth, onClose
     const days = strokeRange(from, to);
     const step: TStep = isErasing
       ? { kind: "remove", decos: decosTouching(decos, kind, days) }
-      : { kind: "add", decos: [{ id: newId(), kind, style: tool, ...days, ownerId: null }] };
+      : { kind: "add", decos: [newDeco(newId(), days)] };
     if (step.decos.length === 0) return;
     haptic("light");
     setSteps(list => [...list, step]);
@@ -154,7 +177,7 @@ export const DecorateScreen = ({ month, decos, onMoveMonth, renderMonth, onClose
   };
 
   const decorating: IDecorating = {
-    ghost: range && !isErasing ? { id: GHOST_ID, kind, style: tool, ...range, ownerId: null } : undefined,
+    ghost: range && !isErasing ? newDeco(GHOST_ID, range) : undefined,
     isMarked: day => Boolean(isErasing && range && range.startsOn <= day && day <= range.endsOn),
     onKeyPick: day => (stroke?.isKeyboard ? commit(stroke.from, day) : setStroke({ from: day, to: day, isKeyboard: true })),
     handlers: {
@@ -188,7 +211,15 @@ export const DecorateScreen = ({ month, decos, onMoveMonth, renderMonth, onClose
       : `${formatDayLabel(range.startsOn)}부터 ${formatDayLabel(range.endsOn)}까지 ${countDays(range.startsOn, range.endsOn)}일`
     : isErasing
       ? `${kind === "tape" ? "테이프를" : "배경을"} 지울 날을 누르세요`
-      : `${kind === "tape" ? "테이프를 붙일" : "배경을 깔"} 날을 손가락으로 쭉 그어 보세요`;
+      : `${kind === "tape" ? "테이프를 붙일 날을 손가락으로" : "배경을 깔 날을"} 쭉 그어 보세요`;
+
+  const eraser = (
+    <ToolButton name="지우기" isOn={isErasing} onPick={() => pickTool(ERASER)}>
+      <span className="flex size-11 items-center justify-center rounded-xl border border-line bg-card">
+        <EraserIcon />
+      </span>
+    </ToolButton>
+  );
 
   return (
     <div
@@ -226,24 +257,50 @@ export const DecorateScreen = ({ month, decos, onMoveMonth, renderMonth, onClose
       </div>
       <section aria-label={`${kindName} 고르기`} className="shrink-0 border-t border-line bg-paper pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <div className="mx-auto max-w-3xl px-3 pt-3 sm:px-6">
-          <p aria-live="polite" className="mb-2 truncate px-1 text-[0.9rem]">
-            {hint}
-          </p>
+          <div className="mb-1 flex h-9 items-center gap-1.5 px-1">
+            <p aria-live="polite" className="min-w-0 flex-1 truncate text-[0.9rem]">
+              {hint}
+            </p>
+            {picked?.paint && !range && (
+              <>
+                {isPreset && (
+                  <Button size="sm" onClick={() => picked.paint && setEditing({ id: picked.id, paint: picked.paint })}>
+                    수정하기
+                  </Button>
+                )}
+                <Button size="sm" onClick={() => picked.paint && setEditing({ paint: picked.paint })}>
+                  복제
+                </Button>
+              </>
+            )}
+          </div>
           {/* 키가 작은 휴대폰에서는 달력이 가려지지 않게 한 줄로 두고 옆으로 민다. */}
-          <div className="grid grid-cols-5 gap-y-1 pt-1 [@media(max-height:740px)]:-mx-3 [@media(max-height:740px)]:auto-cols-[4.5rem] [@media(max-height:740px)]:grid-flow-col [@media(max-height:740px)]:grid-cols-none [@media(max-height:740px)]:overflow-x-auto [@media(max-height:740px)]:px-3">
-            {DECO_STYLES[kind].map(style => (
-              <ToolButton key={style.id} name={style.name} isOn={tool === style.id} onPick={() => pickTool(style.id)}>
+          <div className={kind === "tape" ? TAPE_TRAY : FILL_TRAY}>
+            {kind === "fill" && (
+              <ToolButton name="만들기" isOn={false} onPick={() => setEditing({ paint: DECO_STYLES.fill[0]!.paint! })}>
+                <span className="flex size-11 items-center justify-center rounded-xl border border-dashed border-ink/40 text-[1.4rem] leading-none">+</span>
+              </ToolButton>
+            )}
+            {kind === "fill" && eraser}
+            {styles.map(style => (
+              <ToolButton key={style.id} name={style.name} isOn={picked?.id === style.id} onPick={() => pickTool(style.id)}>
                 {kind === "tape" ? <TapeRoll style={style} /> : <span className="block size-11 rounded-xl border border-line" style={{ background: style.background }} />}
               </ToolButton>
             ))}
-            <ToolButton name="지우기" isOn={isErasing} onPick={() => pickTool(ERASER)}>
-              <span className="flex size-11 items-center justify-center rounded-xl border border-line bg-card">
-                <EraserIcon />
-              </span>
-            </ToolButton>
+            {kind === "tape" && eraser}
           </div>
         </div>
       </section>
+      {editing && (
+        <FillEditor
+          draft={editing}
+          onSaved={id => {
+            setEditing(undefined);
+            setTool(id);
+          }}
+          onClose={() => setEditing(undefined)}
+        />
+      )}
     </div>
   );
 };

@@ -20,11 +20,14 @@ type Deco struct {
 	Style    string `json:"style"`
 	StartsOn string `json:"startsOn"`
 	EndsOn   string `json:"endsOn"`
+	// 직접 고른 색(#rrggbb)과 불투명도(%). 기본 배경과 테이프면 둘 다 null이다.
+	Color   *string `json:"color"`
+	Opacity *int    `json:"opacity"`
 	// null이면 두 사람의 공용이다.
 	OwnerID *string `json:"ownerId"`
 }
 
-const decoCols = `id::text, kind, style, starts_on, ends_on, owner_id::text`
+const decoCols = `id::text, kind, style, starts_on, ends_on, color, opacity, owner_id::text`
 
 // 달력 한 달에 보이는 주는 많아야 여섯이다.
 const decoMaxDays = 42
@@ -32,7 +35,8 @@ const decoMaxDays = 42
 const decoBodyLimit = 4 << 10
 
 var (
-	decoIDPattern = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
+	decoColorPattern = regexp.MustCompile(`^#[0-9a-f]{6}$`)
+	decoIDPattern    = regexp.MustCompile(`^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$`)
 	// 무늬 목록은 화면에만 있다. 무늬가 늘어도 서버를 고치지 않게 꼴만 본다.
 	decoStylePattern = regexp.MustCompile(`^[a-z0-9-]{1,32}$`)
 )
@@ -40,7 +44,7 @@ var (
 func scanDeco(row pgx.CollectableRow) (Deco, error) {
 	var d Deco
 	var start, end time.Time
-	err := row.Scan(&d.ID, &d.Kind, &d.Style, &start, &end, &d.OwnerID)
+	err := row.Scan(&d.ID, &d.Kind, &d.Style, &start, &end, &d.Color, &d.Opacity, &d.OwnerID)
 	d.StartsOn, d.EndsOn = core.FormatDay(start), core.FormatDay(end)
 	return d, err
 }
@@ -70,17 +74,27 @@ func (a *Service) HandleListDecos(w http.ResponseWriter, r *http.Request) error 
 // POST /api/calendar-decos — 같은 id로 다시 보내면 새로 붙이지 않고 이미 붙인 것을 준다.
 func (a *Service) HandleCreateDeco(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
-		ID       string `json:"id"`
-		Kind     string `json:"kind"`
-		Style    string `json:"style"`
-		StartsOn string `json:"startsOn"`
-		EndsOn   string `json:"endsOn"`
+		ID       string  `json:"id"`
+		Kind     string  `json:"kind"`
+		Style    string  `json:"style"`
+		StartsOn string  `json:"startsOn"`
+		EndsOn   string  `json:"endsOn"`
+		Color    *string `json:"color"`
+		Opacity  *int    `json:"opacity"`
 	}
 	if err := httpx.ReadJSON(r, &body, decoBodyLimit); err != nil {
 		return err
 	}
 	if !decoIDPattern.MatchString(body.ID) || (body.Kind != "tape" && body.Kind != "fill") || !decoStylePattern.MatchString(body.Style) {
 		return httpx.Error(http.StatusBadRequest, "붙일 수 없는 꾸미기예요")
+	}
+	if body.Color != nil || body.Opacity != nil {
+		if body.Kind != "fill" || body.Color == nil || body.Opacity == nil {
+			return httpx.Error(http.StatusBadRequest, "색과 투명도는 배경에만 함께 고를 수 있어요")
+		}
+		if err := checkDecoPaint(*body.Color, *body.Opacity); err != nil {
+			return err
+		}
 	}
 	start, err := core.ParseDay(body.StartsOn)
 	if err != nil {
@@ -98,8 +112,8 @@ func (a *Service) HandleCreateDeco(w http.ResponseWriter, r *http.Request) error
 	}
 	ctx := r.Context()
 	u := core.CurrentUser(r)
-	if _, err := a.DB.Exec(ctx, `insert into calendar_decos (id, couple_id, created_by, kind, style, starts_on, ends_on)
-		values ($1, $2, $3, $4, $5, $6, $7) on conflict (id) do nothing`, body.ID, u.CoupleID, u.ID, body.Kind, body.Style, start, end); err != nil {
+	if _, err := a.DB.Exec(ctx, `insert into calendar_decos (id, couple_id, created_by, kind, style, starts_on, ends_on, color, opacity)
+		values ($1, $2, $3, $4, $5, $6, $7, $8, $9) on conflict (id) do nothing`, body.ID, u.CoupleID, u.ID, body.Kind, body.Style, start, end, body.Color, body.Opacity); err != nil {
 		return err
 	}
 	rows, err := a.DB.Query(ctx, `select `+decoCols+` from calendar_decos where id = $1 and couple_id = $2`, body.ID, u.CoupleID)
@@ -120,4 +134,20 @@ func (a *Service) HandleDeleteDeco(w http.ResponseWriter, r *http.Request) error
 		return err
 	}
 	return httpx.NoContent(w)
+}
+
+// 화면의 슬라이더와 schema.sql의 제약이 같은 범위를 쓴다.
+const (
+	decoMinOpacity = 5
+	decoMaxOpacity = 100
+)
+
+func checkDecoPaint(color string, opacity int) error {
+	if !decoColorPattern.MatchString(color) {
+		return httpx.Error(http.StatusBadRequest, "색은 #rrggbb 꼴이어야 해요")
+	}
+	if opacity < decoMinOpacity || opacity > decoMaxOpacity {
+		return httpx.Error(http.StatusBadRequest, "고를 수 없는 투명도예요")
+	}
+	return nil
 }

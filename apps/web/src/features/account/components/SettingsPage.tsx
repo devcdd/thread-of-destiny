@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { type IUnlink, type IUser } from "@/shared/api/types";
-import { isHardToRead, PALETTE, PALETTE_NAMES } from "@/shared/lib/colors";
+import { isHardToRead, PALETTE, PALETTE_NAMES, RAINBOW } from "@/shared/lib/colors";
 import { haptic } from "@/shared/lib/haptics";
 import { HAND_FONTS, TEXT_SIZES, type TTextSize } from "@/shared/lib/fonts";
 import { POLICY_LINKS } from "@/shared/lib/links";
@@ -165,8 +165,6 @@ const BirthdayField = ({ label, user, today, draft }: { label: string; user: IUs
   );
 };
 
-// 직접 고르기 동그라미. 아직 고르지 않았을 때 무지개로 "아무 색이나"를 보여 준다.
-const RAINBOW = "conic-gradient(#e05a5a, #e0c05a, #6fbf6f, #5aa8e0, #8a6fe0, #e05aa8, #e05a5a)";
 // 색 고르기 창은 끄는 동안 값을 계속 보내서, 손을 멈춘 뒤에 한 번만 저장한다.
 const CUSTOM_COLOR_SAVE_MS = 600;
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ICalendarDeco, TDecoKind } from "./api";
-import { DECO_STYLES, decoPiecesOf, decosTouching, strokeRange } from "./decos";
+import { DECO_STYLES, decoPiecesOf, decosTouching, findDecoStyle, parseHex, strokeRange } from "./decos";
 import { monthGrid } from "@/shared/lib/dates";
 
 const deco = (id: string, kind: TDecoKind, startsOn: string, endsOn: string): ICalendarDeco => ({ id, kind, style: "pink", startsOn, endsOn, ownerId: null });
@@ -40,4 +40,18 @@ it("무늬 이름은 종류 안에서 겹치지 않고 서버가 받는 꼴이�
     expect(new Set(styles.map(style => style.id)).size).toBe(styles.length);
     for (const { id } of styles) expect(id).toMatch(/^[a-z0-9-]{1,32}$/);
   }
+});
+
+it("컬러값은 #을 빼거나 줄여 써도 받는다", () => {
+  expect(parseHex(" F0899D ")).toBe("#f0899d");
+  expect(parseHex("#abc")).toBe("#aabbcc");
+  expect(parseHex("#12345")).toBeUndefined();
+  expect(parseHex("red")).toBeUndefined();
+});
+
+it("직접 고른 색이 있으면 같은 이름의 기본 배경 대신 그 색으로 그린다", () => {
+  const picked = { kind: "fill" as const, style: "grid", color: "#000000", opacity: 40 };
+  expect(findDecoStyle(picked)).toMatchObject({ name: "모눈 60%", paint: { style: "grid", color: "#000000", opacity: 40 } });
+  expect(findDecoStyle({ kind: "fill", style: "grid" })?.name).toBe("모눈");
+  expect(findDecoStyle({ ...picked, style: "unknown" })).toBeUndefined();
 });

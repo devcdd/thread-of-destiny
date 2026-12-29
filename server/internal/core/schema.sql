@@ -1179,3 +1179,20 @@ create table if not exists calendar_decos (
     check (ends_on >= starts_on)
 );
 create index if not exists idx_calendar_decos_couple on calendar_decos (couple_id, starts_on);
+-- 색을 직접 고른 배경. 이때 style은 무늬 모양(solid, grid, dot, hatch)이다. 둘 다 비어 있으면 화면에 있는 기본 배경이다.
+-- 저장한 배경에서 골라도 값을 복사해 둬서, 저장한 배경을 고치거나 지워도 이미 깐 것은 그대로다.
+alter table calendar_decos add column if not exists color text check (color ~ '^#[0-9a-f]{6}$');
+-- 불투명도(%)
+alter table calendar_decos add column if not exists opacity smallint check (opacity between 5 and 100);
+-- 색과 투명도를 골라 저장해 둔 배경. owner_id가 null이면 calendar_decos처럼 두 사람의 공용이다.
+create table if not exists calendar_deco_presets (
+    id uuid primary key,
+    couple_id uuid not null references couples(id) on delete cascade,
+    owner_id uuid references users(id) on delete cascade,
+    created_by uuid references users(id) on delete set null,
+    style text not null,
+    color text not null check (color ~ '^#[0-9a-f]{6}$'),
+    opacity smallint not null check (opacity between 5 and 100),
+    created_at timestamptz not null default now()
+);
+create index if not exists idx_calendar_deco_presets_couple on calendar_deco_presets (couple_id, created_at);

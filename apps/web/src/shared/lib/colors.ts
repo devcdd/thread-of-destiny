@@ -119,3 +119,6 @@ export const colorsOf = (user: IUser, partner: IUser | null, devKey?: TDevKey) =
       : [FEMALE, MALE];
   return { mine: user.color ?? mineDefault, partner: partner?.color ?? partnerDefault };
 };
+
+// 직접 고르기 동그라미. 아직 고르지 않았을 때 무지개로 "아무 색이나"를 보여 준다.
+export const RAINBOW = "conic-gradient(#e05a5a, #e0c05a, #6fbf6f, #5aa8e0, #8a6fe0, #e05aa8, #e05a5a)";

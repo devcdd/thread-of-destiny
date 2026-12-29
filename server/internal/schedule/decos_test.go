@@ -83,6 +83,8 @@ func TestCreateDecoRejectsBadInput(t *testing.T) {
 		"종류":     `{"id":"` + testDecoID + `","kind":"frame","style":"pink","startsOn":"2026-12-01","endsOn":"2026-12-01"}`,
 		"무늬":     `{"id":"` + testDecoID + `","kind":"tape","style":"url(x)","startsOn":"2026-12-01","endsOn":"2026-12-01"}`,
 		"거꾸로":    `{"id":"` + testDecoID + `","kind":"tape","style":"pink","startsOn":"2026-12-02","endsOn":"2026-12-01"}`,
+		"테이프 색":  `{"id":"` + testDecoID + `","kind":"tape","style":"pink","startsOn":"2026-12-01","endsOn":"2026-12-01","color":"#f0899d","opacity":15}`,
+		"색만":     `{"id":"` + testDecoID + `","kind":"fill","style":"solid","startsOn":"2026-12-01","endsOn":"2026-12-01","color":"#f0899d"}`,
 		"너무 긴 것": `{"id":"` + testDecoID + `","kind":"tape","style":"pink","startsOn":"2026-12-01","endsOn":"2027-01-12"}`,
 	} {
 		if rec := decoRequest(a, me, a.HandleCreateDeco, http.MethodPost, "/api/calendar-decos", "", body); rec.Code != http.StatusBadRequest {

@@ -1,4 +1,4 @@
-import type { ICalendarDeco, TDecoKind } from "./api";
+import type { ICalendarDeco, IDecoPreset, IFillPaint, TDecoKind, TFillPattern } from "./api";
 
 export interface IDecoStyle {
   id: string;
@@ -7,6 +7,8 @@ export interface IDecoStyle {
   background: string;
   /** 테이프 롤 윗면에 비치는 종이 색. 테이프에만 있다 */
   color?: string;
+  /** 배경을 이루는 값. 배경에만 있다 */
+  paint?: IFillPaint;
 }
 
 const mix = (color: string, percent: number) => `color-mix(in srgb, ${color} ${percent}%, var(--color-card))`;
@@ -41,26 +43,65 @@ const TAPES: IDecoStyle[] = [
   { id: "thread", name: "붉은 실", color: THREAD, background: `repeating-linear-gradient(90deg, ${THREAD} 0 7px, transparent 7px 11px) 0 50%/100% 2px no-repeat, ${mix(THREAD, 16)}` },
 ];
 
-// 넓게 깔려서 테이프 색을 그대로 쓰면 탁해 보인다.
-const FILLS: IDecoStyle[] = [
-  { id: "pink", name: "분홍", background: mix("#f0899d", 27) },
-  { id: "yellow", name: "노랑", background: mix("#f5cf4f", 30) },
-  { id: "sky", name: "하늘", background: mix("#7fb2e5", 27) },
-  { id: "green", name: "연두", background: mix("#8fce8a", 30) },
-  { id: "violet", name: "보라", background: mix("#b394e0", 27) },
-  {
-    id: "grid",
-    name: "모눈",
-    background: "linear-gradient(90deg, var(--color-line) 1px, transparent 1px) 0 0/9px 9px, linear-gradient(var(--color-line) 1px, transparent 1px) 0 0/9px 9px",
-  },
-  { id: "dot", name: "물방울", background: `radial-gradient(circle, ${mix(PINK, 45)} 1.6px, transparent 2px) 0 0/11px 11px, ${mix(PINK, 7)}` },
-  { id: "hatch", name: "빗금", background: `repeating-linear-gradient(135deg, ${mix(TEAL, 28)} 0 2px, ${mix(TEAL, 8)} 2px 9px)` },
+/** 배경 한 칸의 CSS background. 색을 투명하게 깔아서 어두운 화면에서도 같은 값을 쓴다 */
+export const fillBackground = ({ style, color, opacity }: IFillPaint) => {
+  // 선과 점은 면보다 좁아서 같은 투명도로는 보이지 않는다.
+  const ink = (scale: number) => `color-mix(in srgb, ${color} ${Math.min(100, Math.round(opacity * scale))}%, transparent)`;
+  if (style === "grid") return `linear-gradient(90deg, ${ink(2)} 1px, transparent 1px) 0 0/9px 9px, linear-gradient(${ink(2)} 1px, transparent 1px) 0 0/9px 9px`;
+  if (style === "dot") return `radial-gradient(circle, ${ink(2.5)} 1.6px, transparent 2px) 0 0/11px 11px, ${ink(0.4)}`;
+  if (style === "hatch") return `repeating-linear-gradient(135deg, ${ink(1.8)} 0 2px, ${ink(0.5)} 2px 9px)`;
+  return ink(1);
+};
+
+export const FILL_PATTERNS: { id: TFillPattern; label: string }[] = [
+  { id: "solid", label: "단색" },
+  { id: "grid", label: "모눈" },
+  { id: "dot", label: "물방울" },
+  { id: "hatch", label: "빗금" },
 ];
+
+/** 배경 색으로 바로 고를 수 있는 색. 넓게 깔려서 테이프 색보다 맑은 색을 쓴다 */
+export const FILL_COLORS = ["#f0899d", "#f5a65b", "#f5cf4f", "#8fce8a", "#5fb3b3", "#7fb2e5", "#b394e0", "#8a8378"];
+
+/** 슬라이더로 고를 수 있는 불투명도(%). 서버의 decoMinOpacity, decoMaxOpacity와 같다 */
+export const FILL_OPACITY = { min: 5, max: 100 };
+
+const fill = (id: string, name: string, paint: IFillPaint) => ({ id, name, paint, background: fillBackground(paint) });
+
+const FILLS = [
+  fill("pink", "분홍", { style: "solid", color: "#f0899d", opacity: 14 }),
+  fill("yellow", "노랑", { style: "solid", color: "#f5cf4f", opacity: 17 }),
+  fill("sky", "하늘", { style: "solid", color: "#7fb2e5", opacity: 14 }),
+  fill("green", "연두", { style: "solid", color: "#8fce8a", opacity: 16 }),
+  fill("violet", "보라", { style: "solid", color: "#b394e0", opacity: 14 }),
+  fill("grid", "모눈", { style: "grid", color: "#8a8378", opacity: 12 }),
+  fill("dot", "물방울", { style: "dot", color: "#f0899d", opacity: 18 }),
+  fill("hatch", "빗금", { style: "hatch", color: "#5fb3b3", opacity: 12 }),
+];
+
+/** 저장한 배경을 기본 배경과 같은 꼴로 바꾼다. 이름은 무늬와 투명도로 짓는다 */
+export const presetStyle = ({ id, style, color, opacity }: IDecoPreset): IDecoStyle => {
+  const paint = { style, color, opacity };
+  return { id, name: `${FILL_PATTERNS.find(each => each.id === style)?.label ?? "배경"} ${100 - opacity}%`, paint, background: fillBackground(paint) };
+};
+
+/** 컬러값 칸에 적은 글을 #rrggbb로 바꾼다. #을 빼거나 세 자리로 줄여 써도 받고, 색이 아니면 undefined다 */
+export const parseHex = (text: string) => {
+  const hex = text.trim().replace(/^#/, "").toLowerCase();
+  if (/^[0-9a-f]{6}$/.test(hex)) return `#${hex}`;
+  if (/^[0-9a-f]{3}$/.test(hex)) return `#${[...hex].map(each => each + each).join("")}`;
+  return undefined;
+};
 
 export const DECO_STYLES: Record<TDecoKind, IDecoStyle[]> = { tape: TAPES, fill: FILLS };
 
+const isFillPattern = (style: string): style is TFillPattern => FILL_PATTERNS.some(each => each.id === style);
+
 /** 새 화면에서 붙인 무늬를 아직 모르는 예전 화면이면 undefined다 */
-export const findDecoStyle = ({ kind, style }: Pick<ICalendarDeco, "kind" | "style">) => DECO_STYLES[kind]?.find(each => each.id === style);
+export const findDecoStyle = ({ kind, style, color, opacity }: Pick<ICalendarDeco, "kind" | "style" | "color" | "opacity">): IDecoStyle | undefined => {
+  if (!color || !opacity) return DECO_STYLES[kind]?.find(each => each.id === style);
+  return isFillPattern(style) ? presetStyle({ id: style, style, color, opacity, ownerId: null }) : undefined;
+};
 
 /** 꾸미기 하나가 한 주에서 차지하는 칸. from과 to는 요일 번호고 둘 다 포함한다 */
 export interface IDecoPiece {
