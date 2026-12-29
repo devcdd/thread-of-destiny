@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { IAnniversary, ISchedule } from "./api";
-import { byCellPriority, dayTitlesOf, fillCell, layoutWeek, type ISpanSlot } from "./spanLayout";
+import type { IPhoneEvent } from "./phoneEvents";
+import { addPhoneSpans, byCellPriority, dayTitlesOf, fillCell, layoutWeek, type ISpanSlot } from "./spanLayout";
 
 const schedule = (id: string, startsOn: string, endsOn: string, startTime: string | null = null): ISchedule => ({
   id,
@@ -47,6 +48,40 @@ describe("layoutWeek", () => {
     const lanes = layoutWeek(week, [overlap, after, long]);
     expect(lanes.get("2026-12-03")?.map(slot => slot?.schedule.id)).toEqual(["long", "overlap"]);
     expect(lanes.get("2026-12-05")?.map(slot => slot?.schedule.id)).toEqual(["after", "overlap"]);
+  });
+});
+
+describe("addPhoneSpans", () => {
+  const phone = (id: string, startsOn: string, endsOn: string) => ({ id, title: id, startsOn, endsOn }) as IPhoneEvent;
+  const place = (ours: ISchedule[], events: IPhoneEvent[], labels: Record<string, number> = {}) =>
+    addPhoneSpans(week, layoutWeek(week, ours), events, day => labels[day] ?? 0, 2);
+  const at = (lanes: ReturnType<typeof place>, day: string) =>
+    Array.from(lanes.get(day) ?? [], slot => (!slot ? null : "event" in slot ? `${slot.event.id} ${slot.index + 1}/${slot.length}` : slot.schedule.id));
+
+  it("여러 날 폰 일정을 한 막대로 잇고, 하루짜리는 놓지 않는다", () => {
+    const lanes = place([], [phone("trip", "2026-12-02", "2026-12-04"), phone("one", "2026-12-02", "2026-12-02")]);
+    expect(["2026-12-02", "2026-12-03", "2026-12-04"].map(day => at(lanes, day))).toEqual([["trip 1/3"], ["trip 2/3"], ["trip 3/3"]]);
+  });
+
+  it("먼저 시작한 폰 일정이 있어도 우리 막대가 윗줄을 지킨다", () => {
+    const lanes = place([schedule("ours", "2026-12-03", "2026-12-04")], [phone("trip", "2026-12-01", "2026-12-04")]);
+    expect(at(lanes, "2026-12-01")).toEqual([null, "trip 1/4"]);
+    expect(at(lanes, "2026-12-03")).toEqual(["ours", "trip 3/4"]);
+  });
+
+  it("하루짜리 우리 일정이 있는 날에 맞춰 막대 전체를 아랫줄로 내린다", () => {
+    const lanes = place([], [phone("trip", "2026-12-01", "2026-12-03")], { "2026-12-02": 1 });
+    expect(["2026-12-01", "2026-12-02", "2026-12-03"].map(day => at(lanes, day)[1])).toEqual(["trip 1/3", "trip 2/3", "trip 3/3"]);
+  });
+
+  it("우리 일정으로 꽉 찬 날만 +n으로 보내고 앞뒤는 따로 잇는다", () => {
+    const lanes = place([], [phone("trip", "2026-12-01", "2026-12-05")], { "2026-12-03": 2 });
+    expect(at(lanes, "2026-12-02")).toEqual(["trip 2/2"]);
+    expect(at(lanes, "2026-12-03")).toEqual([null, null, "trip 1/1"]);
+    expect(at(lanes, "2026-12-04")).toEqual(["trip 1/2"]);
+    const labels: { key: string; optional?: boolean }[] = [{ key: "dinner" }, { key: "lunch" }];
+    const full = fillCell(lanes.get("2026-12-03") ?? [], labels, 2);
+    expect(full).toEqual({ visible: labels, hiddenCount: 1 });
   });
 });
 

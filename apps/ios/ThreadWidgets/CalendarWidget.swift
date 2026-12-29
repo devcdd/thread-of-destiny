@@ -145,17 +145,24 @@ struct CalendarWeekLayout {
             if lane < lanes { slots.append(CalendarSlot(item: item, from: days.lowerBound, length: days.count, lane: lane)) }
         }
         let placed = items.compactMap { item in Self.covered(week, item.startsOn, item.endsOn).map { (item: item, days: $0) } }
-        let spans = placed.filter { !$0.item.isPhone && $0.item.startsOn < $0.item.endsOn }.sorted { a, b in
+        func isAhead(_ a: (item: WidgetSummary.CalendarItem, days: ClosedRange<Int>), _ b: (item: WidgetSummary.CalendarItem, days: ClosedRange<Int>)) -> Bool {
             if a.days.lowerBound != b.days.lowerBound { return a.days.lowerBound < b.days.lowerBound }
             if a.days.count != b.days.count { return a.days.count > b.days.count }
             return a.item.startsOn < b.item.startsOn
         }
-        for span in spans { place(span.item, span.days) }
+        for span in placed.filter({ !$0.item.isPhone && $0.item.startsOn < $0.item.endsOn }).sorted(by: isAhead) { place(span.item, span.days) }
         for single in placed where !single.item.isPhone && single.item.startsOn == single.item.endsOn { place(single.item, single.days) }
-        // 폰 일정이 우리 일정을 밀어내지 않게 맨 뒤에 놓고, 앱처럼 여러 날도 잇지 않고 날마다 쓴다.
-        for phone in placed where phone.item.isPhone {
-            for day in phone.days { place(phone.item, day...day) }
+        // 폰 일정은 우리 일정을 밀어내지 않게 남은 줄에 놓는다. 웹 addPhoneSpans처럼 lanes줄 안에서 이을 수 있는 날까지 잇고, 막히면 끊는다.
+        for span in placed.filter({ $0.item.isPhone && $0.item.startsOn < $0.item.endsOn }).sorted(by: isAhead) {
+            var start = span.days.lowerBound
+            while start <= span.days.upperBound {
+                let ends = (0..<lanes).map { lane in (start...span.days.upperBound).prefix { !taken[$0].contains(lane) }.last ?? start }
+                let end = ends.max() ?? start
+                place(span.item, start...end)
+                start = end + 1
+            }
         }
+        for single in placed where single.item.isPhone && single.item.startsOn == single.item.endsOn { place(single.item, single.days) }
     }
 
     /// 이 주에서 start부터 end까지가 차지하는 칸

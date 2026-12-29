@@ -40,7 +40,7 @@ import { dayCellLabel } from "@/features/calendar/dayCellLabel";
 import { decoPiecesOf } from "@/features/calendar/decos";
 import { dayRowsOf } from "@/features/calendar/dayRows";
 import { foodRecordsOf } from "@/features/calendar/foodRecords";
-import { byCellPriority, coversDay, fillCell, isMultiDay, layoutWeek, type ISpanSlot } from "@/features/calendar/spanLayout";
+import { addPhoneSpans, byCellPriority, coversDay, fillCell, isMultiDay, layoutWeek, type ISpanPiece } from "@/features/calendar/spanLayout";
 import { dayTimeLabel, upcomingTimeLabel } from "@/features/calendar/scheduleTime";
 import { SubscribeDialog } from "./SubscribeDialog";
 import { onCalendarFocus, rememberViewedDay, viewedDay } from "@/features/calendar/viewedDay";
@@ -81,6 +81,8 @@ const HEADER_ICON_BUTTON = "relative rounded-full p-2.5 text-muted after:absolut
 interface IChipPaint {
   color: string;
   background: string;
+  /** 휴대폰 캘린더의 일정이면 우리 일정과 가려지게 두르는 테두리 색 */
+  border?: string;
 }
 
 /** 달력 칸의 하루짜리 이름표. optional이면 자리가 남을 때만 넣는다 */
@@ -88,14 +90,14 @@ interface ICellLabel extends IChipPaint {
   key: string;
   text: string;
   optional?: boolean;
-  /** 휴대폰 캘린더의 일정이면 우리 일정과 가려지게 두르는 테두리 색 */
-  border?: string;
   /** 먹도감이나 놀도감에서 온 것이면 이름 앞에 붙이는 그림 */
   Icon?: typeof FoodBookIcon;
 }
 
 // 반복하는 일정은 회차마다 같은 id로 와서 시작하는 날을 붙여 가른다.
 const keyOf = (s: ISchedule) => `${s.id}:${s.startsOn}`;
+
+const phoneChipOf = (event: IPhoneEvent): IChipPaint => ({ color: "var(--color-ink)", background: "transparent", border: event.color });
 
 type TDialog =
   | { kind: "view"; schedule: ISchedule }
@@ -337,6 +339,19 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
       .finally(() => setIsDownloading(false));
   };
 
+  /** 그날 칸에서 폰 일정보다 먼저 줄을 차지하는 하루짜리 이름표 */
+  const ourLabelsOf = (day: string): ICellLabel[] => {
+    const items = itemsOf(day);
+    return [
+      ...items.anniversaries.map(a => ({ key: a.key, text: a.title, color: RED_INK, background: mixWithCard("var(--color-thread)", 14) })),
+      ...items.schedules
+        .filter(s => !isMultiDay(s))
+        .sort(byCellPriority)
+        .map(s => ({ key: keyOf(s), text: s.title, ...paintOf(s).chip, Icon: s.playId ? PlayBookIcon : undefined })),
+      ...items.foods.map(f => ({ key: `food:${f.id}`, text: f.name, color: "var(--color-ink)", background: "transparent", Icon: FoodBookIcon })),
+    ];
+  };
+
   /** 달력의 요일 줄과 날짜 칸. decorating을 넘기면 꾸미기 화면에서 쓰는 칸이라, 눌러도 날을 고르지 않고 긋는 동작을 받는다 */
   const monthCells = (decorating?: IDecorating) => {
     const shownDecos = decorating?.decos ?? decos;
@@ -356,7 +371,9 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
           style={decorating && { ...decorating.handlers.style, minHeight: `${weeks.length * 3.1}rem` }}
         >
           {weeks.flatMap((week, weekIndex) => {
-            const lanes = layoutWeek(week, schedules);
+            const limit = decorating ? DECORATING_CELL_ITEMS : CELL_ITEMS;
+            const ourLabels = new Map(week.flatMap(day => (day ? [[day, ourLabelsOf(day)] as const] : [])));
+            const lanes = addPhoneSpans(week, layoutWeek(week, schedules), decorating ? [] : phoneEvents, day => ourLabels.get(day)?.length ?? 0, limit);
             const pieces = decoPiecesOf(week, shownDecos);
             const row = weekIndex + 1;
             const cells = week.map((day, weekday) => {
@@ -364,24 +381,9 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
               if (!day) return <span key={`blank-${index}`} style={{ gridRow: row, gridColumn: weekday + 1 }} />;
               const items = itemsOf(day);
               const labels: ICellLabel[] = [
-                ...items.anniversaries.map(a => ({
-                  key: a.key,
-                  text: a.title,
-                  color: RED_INK,
-                  background: mixWithCard("var(--color-thread)", 14),
-                })),
-                ...items.schedules.filter(s => !isMultiDay(s)).sort(byCellPriority).map(s => {
-                  return { key: keyOf(s), text: s.title, ...paintOf(s).chip, Icon: s.playId ? PlayBookIcon : undefined };
-                }),
-                ...items.foods.map(f => ({ key: `food:${f.id}`, text: f.name, color: "var(--color-ink)", background: "transparent", Icon: FoodBookIcon })),
-                // 우리 일정이 +n으로 밀리지 않게 뒤에 두고, 여러 날 일정도 줄을 먼저 차지하는 막대로 잇지 않고 날마다 쓴다.
-                ...(decorating ? [] : items.phoneEvents).map(event => ({
-                  key: `phone:${event.id}`,
-                  text: event.title,
-                  color: "var(--color-ink)",
-                  background: "transparent",
-                  border: event.color,
-                })),
+                ...(ourLabels.get(day) ?? []),
+                // 우리 일정이 +n으로 밀리지 않게 뒤에 둔다.
+                ...(decorating ? [] : items.phoneEvents.filter(event => !isMultiDay(event))).map(event => ({ key: `phone:${event.id}`, text: event.title, ...phoneChipOf(event) })),
                 // 공휴일과 챙기는 날은 일정과 헷갈리지 않게 배경 없이 글자로만 쓴다. 공휴일은 날짜 숫자가 이미 빨개서 이름은 자리가 남을 때만 넣는다.
                 ...(marks.holidays ? items.holidays : []).map(h => ({
                   key: `holiday:${h.name}`,
@@ -393,7 +395,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
                 ...items.specialDays.map(h => ({ key: `special:${h.name}`, text: h.name, color: "var(--color-muted)", background: "transparent", optional: true })),
               ];
               const isSelected = decorating ? decorating.isMarked(day) : day === selected;
-              const cell = fillCell(lanes.get(day) ?? [], labels, decorating ? DECORATING_CELL_ITEMS : CELL_ITEMS);
+              const cell = fillCell(lanes.get(day) ?? [], labels, limit);
               const gift = items.gifts[0];
               return (
                 <button
@@ -461,7 +463,9 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
                         {"\u00a0"}
                       </span>
                     ) : "schedule" in entry ? (
-                      <SpanLabel key={keyOf(entry.schedule)} slot={entry} day={day} paint={paintOf(entry.schedule).chip} />
+                      <SpanLabel key={keyOf(entry.schedule)} slot={entry} item={entry.schedule} day={day} paint={paintOf(entry.schedule).chip} Icon={entry.schedule.playId ? PlayBookIcon : undefined} />
+                    ) : "event" in entry ? (
+                      <SpanLabel key={`phone:${entry.event.id}`} slot={entry} item={entry.event} day={day} paint={{ ...phoneChipOf(entry.event), background: "var(--color-card)" }} />
                     ) : (
                       <span key={entry.key} className={LABEL_CLASS} style={{ color: entry.color, background: entry.background, boxShadow: entry.border && `inset 0 0 0 1px ${entry.border}` }}>
                         <span className={FADE_CLASS}>
@@ -786,9 +790,23 @@ const CELL_PADDING = 2;
 
 /**
  * 여러 날 일정을 칸끼리 이어진 막대 한 조각으로 그린다. 오른쪽 칸으로 이어지면 여백을 덮어 옆 조각에 붙인다.
- * 이름은 주마다 첫 조각에만 쓰고, 그 주에서 막대가 끝나는 곳까지 넘쳐 보이게 둔다.
+ * 이름은 막대의 첫 조각에만 쓰고, 그 주에서 막대가 끝나는 곳까지 넘쳐 보이게 둔다.
  */
-const SpanLabel = ({ slot, day, paint }: { slot: ISpanSlot; day: string; paint: IChipPaint }) => {
+const SpanLabel = ({
+  slot,
+  item,
+  day,
+  paint,
+  Icon,
+}: {
+  slot: ISpanPiece;
+  item: Pick<ISchedule, "title" | "startsOn" | "endsOn">;
+  day: string;
+  paint: IChipPaint;
+  Icon?: ICellLabel["Icon"];
+}) => {
+  const isStart = day === item.startsOn;
+  const isEnd = day === item.endsOn;
   // 칸 너비가 소수점 픽셀이라 딱 맞대면 틈이 비쳐서 1px 겹친다.
   const reachRight = slot.joinsNext ? CELL_PADDING + 1 : 0;
   const reachLeft = slot.joinsPrev ? CELL_PADDING : 0;
@@ -805,18 +823,24 @@ const SpanLabel = ({ slot, day, paint }: { slot: ISpanSlot; day: string; paint: 
         marginLeft: -reachLeft,
         marginRight: -reachRight,
         // 앞뒤 달이나 앞뒤 주에서 이어지는 쪽은 모서리를 각지게 둬서 끊긴 게 아니라 이어진다는 걸 보인다.
-        borderTopLeftRadius: day === slot.schedule.startsOn ? undefined : 0,
-        borderBottomLeftRadius: day === slot.schedule.startsOn ? undefined : 0,
-        borderTopRightRadius: day === slot.schedule.endsOn ? undefined : 0,
-        borderBottomRightRadius: day === slot.schedule.endsOn ? undefined : 0,
+        borderTopLeftRadius: isStart ? undefined : 0,
+        borderBottomLeftRadius: isStart ? undefined : 0,
+        borderTopRightRadius: isEnd ? undefined : 0,
+        borderBottomRightRadius: isEnd ? undefined : 0,
       }}
     >
+      {paint.border && (
+        <span
+          className="pointer-events-none absolute inset-0 rounded-[inherit] border"
+          style={{ borderColor: paint.border, borderLeftWidth: isStart ? undefined : 0, borderRightWidth: isEnd ? undefined : 0 }}
+        />
+      )}
       {"\u00a0"}
       {slot.index === 0 && (
         // 넘친 글자를 누르면 첫 칸이 눌리지 않고 그 아래 칸이 눌리게 한다.
         <span className={cx("pointer-events-none absolute top-0 left-0.5 z-[1]", FADE_CLASS)} style={{ width: textWidth, color: paint.color }}>
-          {slot.schedule.playId && <PlayBookIcon className={LABEL_ICON} />}
-          {slot.schedule.title}
+          {Icon && <Icon className={LABEL_ICON} />}
+          {item.title}
         </span>
       )}
     </span>
