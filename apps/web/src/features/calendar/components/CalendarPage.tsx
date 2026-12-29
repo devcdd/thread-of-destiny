@@ -50,6 +50,8 @@ import { LoadState } from "@/shared/ui/LoadState";
 
 // 좁은 달력 칸에 일정 이름을 몇 줄까지 넣을지. 넘치면 +n으로 줄인다.
 const CELL_ITEMS = 2;
+// 꾸미기 화면은 여섯 주가 스크롤 없이 들어가야 세로로도 그을 수 있어서 한 줄만 넣는다.
+const DECORATING_CELL_ITEMS = 1;
 
 // 손글씨 글꼴은 같은 크기의 고딕보다 글자가 작아서, 가장 작은 글자인 달력 칸 안은 고른 글꼴과 상관없이 고딕으로 쓴다.
 const LABEL_CLASS = "rounded-[0.3rem] px-0.5 font-sans text-[max(0.65rem,11px)] leading-[1.35] whitespace-nowrap sm:text-[0.7rem]";
@@ -317,18 +319,23 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
 
   /** 달력의 요일 줄과 날짜 칸. decorating을 넘기면 꾸미기 화면에서 쓰는 칸이라, 눌러도 날을 고르지 않고 긋는 동작을 받는다 */
   const monthCells = (decorating?: IDecorating) => {
-    const shownDecos = decorating?.ghost ? [...decos, decorating.ghost] : decos;
+    const shownDecos = decorating?.decos ?? decos;
+    const weeks = monthGrid(month);
     return (
       <>
-        <div className="grid grid-cols-7 text-center text-[0.75rem] text-muted">
+        <div className="grid shrink-0 grid-cols-7 text-center text-[0.75rem] text-muted">
           {WEEKDAY_LABELS.map((label, index) => (
             <span key={label} className={cx("py-1", index === 0 && "text-thread")}>
               {label}
             </span>
           ))}
         </div>
-        <div className="grid grid-cols-7 border-t border-line" {...decorating?.handlers}>
-          {monthGrid(month).flatMap((week, weekIndex) => {
+        <div
+          className={cx("grid grid-cols-7 border-t border-line", decorating && "auto-rows-[minmax(3.1rem,4rem)] sm:auto-rows-[minmax(3.1rem,5rem)]")}
+          {...decorating?.handlers}
+          style={decorating && { ...decorating.handlers.style, minHeight: `${weeks.length * 3.1}rem` }}
+        >
+          {weeks.flatMap((week, weekIndex) => {
             const lanes = layoutWeek(week, schedules);
             const pieces = decoPiecesOf(week, shownDecos);
             const row = weekIndex + 1;
@@ -358,7 +365,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
                 ...items.specialDays.map(h => ({ key: `special:${h.name}`, text: h.name, color: "var(--color-muted)", background: "transparent", optional: true })),
               ];
               const isSelected = decorating ? decorating.isMarked(day) : day === selected;
-              const cell = fillCell(lanes.get(day) ?? [], labels, CELL_ITEMS);
+              const cell = fillCell(lanes.get(day) ?? [], labels, decorating ? DECORATING_CELL_ITEMS : CELL_ITEMS);
               const gift = items.gifts[0];
               return (
                 <button
@@ -387,7 +394,8 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
                     setTappedDay(day);
                   }}
                   className={cx(
-                    "relative flex min-h-16 min-w-0 flex-col items-stretch gap-0.5 rounded-xl px-0.5 py-1 text-left sm:min-h-20",
+                    "relative flex min-w-0 flex-col items-stretch gap-0.5 rounded-xl px-0.5 py-1 text-left",
+                    !decorating && "min-h-16 sm:min-h-20",
                     isSelected ? "bg-ink/[0.06] ring-1 ring-ink/30 ring-inset" : "hover:bg-ink/[0.03]",
                   )}
                 >
@@ -411,7 +419,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
                   )}
                   {/* 선물은 여럿이어도 그림 하나만 날짜 옆에 둔다. 줄을 차지하면 일정 이름이 그만큼 덜 보인다. */}
                   {gift && (
-                    <span className={"absolute top-2 right-0 sm:right-1"}>
+                    <span className="absolute top-2 right-0 sm:right-1">
                       <GiftArt kind={gift.kind} still accent={gift.fromMe ? colors.mine : colors.partner} className="size-3.5 sm:size-5" />
                     </span>
                   )}
@@ -431,14 +439,14 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
                       </span>
                     ),
                   )}
-                  {cell.hiddenCount > 0 && <span className="px-0.5 font-sans text-[max(0.65rem,11px)] text-muted">+{cell.hiddenCount}</span>}
+                  {!decorating && cell.hiddenCount > 0 && <span className="px-0.5 font-sans text-[max(0.65rem,11px)] text-muted">+{cell.hiddenCount}</span>}
                 </button>
               );
             });
             const drawPieces = (kind: TDecoKind) =>
               pieces
                 .filter(piece => piece.deco.kind === kind)
-                .map(piece => <DecoPiece key={`${piece.deco.id}:${weekIndex}`} piece={piece} row={row} isGhost={piece.deco.id === GHOST_ID} />);
+                .map(piece => <DecoPiece key={`${piece.deco.id}:${weekIndex}`} piece={piece} row={row} isGhost={piece.deco.id === GHOST_ID} isLeaving={decorating?.isLeaving(piece.deco) ?? false} />);
             // 배경 위에서도 날짜가 나뉘어 보이고 테이프는 끊기지 않게, 칸 경계선을 배경과 테이프 사이에 긋는다.
             const lines = week.map((_, weekday) => (
               <span
@@ -627,7 +635,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
       </div>
       <p className="mt-2 px-1 text-center text-[0.8rem] break-keep text-muted">{DOWNLOAD_NOTE}</p>
 
-      {isDecorating && <DecorateScreen month={month} decos={decos} onMoveMonth={moveMonth} renderMonth={monthCells} onClose={() => setIsDecorating(false)} />}
+      {isDecorating && <DecorateScreen month={month} saved={decos} onMoveMonth={moveMonth} renderMonth={monthCells} onClose={() => setIsDecorating(false)} />}
       {dialog?.kind === "view" && (
         <ScheduleDialog
           key={dialog.schedule.id}

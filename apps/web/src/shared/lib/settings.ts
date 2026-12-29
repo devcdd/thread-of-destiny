@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { SHELL_COLORS } from "./colors";
 import { applyHandFont, applyTextSize, findHandFont, findTextSize, type TTextSize } from "./fonts";
+import type { TDecoKind } from "@/features/calendar/api";
 import type { TMapLayers } from "@/features/map/components/MapFlags";
 import { FLAG_MARKS, type TFlagMark } from "@/features/map/api";
 import { mapLayersOf } from "@/features/map/mapLayers";
@@ -36,6 +37,7 @@ const OLD_FOOD_SORT_KEY = "tod.foodSort";
 const FOOD_SORT_KEY = "tod.foodDexSort";
 const PLAY_SORT_KEY = "tod.playSort";
 const CALENDAR_MARKS_KEY = "tod.calendarMarks";
+const DECO_PICKS_KEY = "tod.decoPicks";
 const MAP_RECENT_SEARCHES_KEY = "tod.mapRecentSearches";
 const MAP_LAYERS_KEY = "tod.mapLayers";
 // 일정과 놀도감은 나중에 생긴 것이라 따로 둔다. 예전에 고른 것이 남은 기기에서도 처음에는 켜 둔다.
@@ -95,6 +97,13 @@ export const useCalendarMarks = () => {
   const [marks, setMarks] = useState(readCalendarMarks);
   useEffect(() => write(CALENDAR_MARKS_KEY, JSON.stringify(marks)), [marks]);
   return [marks, setMarks] as const;
+};
+
+/** 달력 꾸미기에서 테이프와 배경마다 마지막으로 고른 무늬. 이 기기에서만 기억한다 */
+export const useDecoPicks = () => {
+  const [picks, setPicks] = useState(() => storage.getJson<Partial<Record<TDecoKind, string>>>(DECO_PICKS_KEY) ?? {});
+  useEffect(() => storage.setJson(DECO_PICKS_KEY, picks), [picks]);
+  return [picks, setPicks] as const;
 };
 
 const useDexSort = (key: string, fallback: () => TDexSort) => {

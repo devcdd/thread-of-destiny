@@ -149,6 +149,39 @@ export const decoPiecesOf = (week: (string | null)[], decos: ICalendarDeco[]): I
 /** 거꾸로 그어도 앞선 날이 시작이다 */
 export const strokeRange = (from: string, to: string) => (from <= to ? { startsOn: from, endsOn: to } : { startsOn: to, endsOn: from });
 
-/** 그은 날에 걸친 같은 종류의 꾸미기. 하루만 걸쳐도 그 꾸미기를 통째로 지운다 */
-export const decosTouching = (decos: ICalendarDeco[], kind: TDecoKind, { startsOn, endsOn }: { startsOn: string; endsOn: string }) =>
-  decos.filter(deco => deco.kind === kind && deco.startsOn <= endsOn && deco.endsOn >= startsOn);
+/**
+ * 그은 날마다 맨 위에 보이는 같은 종류의 꾸미기. 하루만 걸쳐도 그 꾸미기를 통째로 지우고, 밑에 가려진 다른 무늬는 남긴다.
+ * 같은 무늬끼리 겹친 것은 하나로 보여서 같이 지운다
+ */
+export const decosToErase = (decos: ICalendarDeco[], kind: TDecoKind, { startsOn, endsOn }: { startsOn: string; endsOn: string }) => {
+  const erased = new Set<ICalendarDeco>();
+  for (let day = startsOn; day <= endsOn; day = addDays(day, 1)) {
+    const stacked = decos.filter(deco => deco.kind === kind && covers(deco, day));
+    const top = stacked.at(-1);
+    for (const deco of stacked) if (top && lookOf(deco) === lookOf(top)) erased.add(deco);
+  }
+  return decos.filter(deco => erased.has(deco));
+};
+
+/** 꾸미기 화면에서 아직 저장하지 않은 한 번의 동작 */
+export interface IDecoStep {
+  kind: "add" | "remove";
+  decos: ICalendarDeco[];
+}
+
+const hasId = (list: ICalendarDeco[], { id }: ICalendarDeco) => list.some(each => each.id === id);
+
+/** 저장된 꾸미기에 아직 저장하지 않은 동작을 얹는다. 일부만 저장된 채 실패해도 같은 것이 두 번 보이지 않게 id로 거른다 */
+export const applySteps = (saved: ICalendarDeco[], steps: IDecoStep[]) =>
+  steps.reduce((list, step) => {
+    const rest = list.filter(deco => !hasId(step.decos, deco));
+    return step.kind === "add" ? [...rest, ...step.decos] : rest;
+  }, saved);
+
+/** 동작을 모두 거친 뒤 서버에 보낼 것만 남긴다. 붙였다가 도로 지운 것은 보내지 않는다 */
+export const changesOf = (steps: IDecoStep[]) => {
+  const added = applySteps([], steps);
+  const drawn = steps.flatMap(step => (step.kind === "add" ? step.decos : []));
+  const removed = steps.flatMap(step => (step.kind === "remove" ? step.decos.filter(deco => !hasId(drawn, deco)) : []));
+  return { added, removed };
+};
