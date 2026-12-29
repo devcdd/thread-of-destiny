@@ -83,13 +83,14 @@ func TestCreateDecoRejectsBadInput(t *testing.T) {
 	a := newDBApp(t)
 	me, _ := newTestCouple(t, a)
 	for name, body := range map[string]string{
-		"id":     `{"id":"1","kind":"tape","style":"pink","startsOn":"2026-12-01","endsOn":"2026-12-01"}`,
-		"종류":     `{"id":"` + testDecoID + `","kind":"frame","style":"pink","startsOn":"2026-12-01","endsOn":"2026-12-01"}`,
-		"무늬":     `{"id":"` + testDecoID + `","kind":"tape","style":"url(x)","startsOn":"2026-12-01","endsOn":"2026-12-01"}`,
-		"거꾸로":    `{"id":"` + testDecoID + `","kind":"tape","style":"pink","startsOn":"2026-12-02","endsOn":"2026-12-01"}`,
-		"테이프 색":  `{"id":"` + testDecoID + `","kind":"tape","style":"pink","startsOn":"2026-12-01","endsOn":"2026-12-01","color":"#f0899d","opacity":15}`,
-		"색만":     `{"id":"` + testDecoID + `","kind":"fill","style":"solid","startsOn":"2026-12-01","endsOn":"2026-12-01","color":"#f0899d"}`,
-		"너무 긴 것": `{"id":"` + testDecoID + `","kind":"tape","style":"pink","startsOn":"2026-12-01","endsOn":"2027-01-12"}`,
+		"id":      `{"id":"1","kind":"tape","style":"pink","startsOn":"2026-12-01","endsOn":"2026-12-01"}`,
+		"종류":      `{"id":"` + testDecoID + `","kind":"frame","style":"pink","startsOn":"2026-12-01","endsOn":"2026-12-01"}`,
+		"무늬":      `{"id":"` + testDecoID + `","kind":"tape","style":"url(x)","startsOn":"2026-12-01","endsOn":"2026-12-01"}`,
+		"거꾸로":     `{"id":"` + testDecoID + `","kind":"tape","style":"pink","startsOn":"2026-12-02","endsOn":"2026-12-01"}`,
+		"테이프 투명도": `{"id":"` + testDecoID + `","kind":"tape","style":"pink","startsOn":"2026-12-01","endsOn":"2026-12-01","color":"#f0899d","opacity":15}`,
+		"테이프 색 꼴": `{"id":"` + testDecoID + `","kind":"tape","style":"check","startsOn":"2026-12-01","endsOn":"2026-12-01","color":"red"}`,
+		"색만":      `{"id":"` + testDecoID + `","kind":"fill","style":"solid","startsOn":"2026-12-01","endsOn":"2026-12-01","color":"#f0899d"}`,
+		"너무 긴 것":  `{"id":"` + testDecoID + `","kind":"tape","style":"pink","startsOn":"2026-12-01","endsOn":"2027-01-12"}`,
 	} {
 		if rec := decoRequest(a, me, a.HandleCreateDeco, http.MethodPost, "/api/calendar-decos", "", body); rec.Code != http.StatusBadRequest {
 			t.Errorf("%s: 400이어야 한다: %d", name, rec.Code)
@@ -126,6 +127,10 @@ func TestSaveDecoChanges(t *testing.T) {
 		if !slices.Equal(got, want) {
 			t.Fatalf("저장된 것이 다르다: %v, 바란 것 %v", got, want)
 		}
+	}
+
+	if code := save(stranger, `{"id":"`+id(1)+`","kind":"tape","style":"check","color":"#d9544d","startsOn":"2026-12-07","endsOn":"2026-12-07"}`, ""); code != http.StatusNoContent {
+		t.Fatalf("테이프는 색만 골라 붙일 수 있어야 한다: %d", code)
 	}
 
 	// id 순서와 반대로 보내서, 붙인 순서가 id가 아니라 보낸 순서로 남는지 본다.

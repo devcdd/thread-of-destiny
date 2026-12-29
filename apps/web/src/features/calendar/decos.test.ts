@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ICalendarDeco, TDecoKind } from "./api";
-import { applySteps, changesOf, cutDecos, DECO_STYLES, decoPiecesOf, findDecoStyle, parseHex, strokeRange } from "./decos";
+import { applySteps, changesOf, cutDecos, decoPiecesOf, FILL_STYLES, findDecoStyle, parseHex, strokeRange, TAPE_PATTERNS } from "./decos";
 import { monthGrid } from "@/shared/lib/dates";
 
 const deco = (id: string, kind: TDecoKind, startsOn: string, endsOn: string, style = kind === "tape" ? "pink-check" : "pink"): ICalendarDeco => ({ id, kind, style, startsOn, endsOn, ownerId: null });
@@ -108,10 +108,27 @@ describe("저장하기 전의 동작", () => {
 });
 
 it("무늬 이름은 종류 안에서 겹치지 않고 서버가 받는 꼴이다", () => {
-  for (const styles of Object.values(DECO_STYLES)) {
+  for (const styles of [TAPE_PATTERNS, FILL_STYLES]) {
     expect(new Set(styles.map(style => style.id)).size).toBe(styles.length);
     for (const { id } of styles) expect(id).toMatch(/^[a-z0-9-]{1,32}$/);
   }
+});
+
+it("테이프는 고른 색으로 그리고, 색을 고를 수 없던 때 붙인 것은 그때 색으로 그린다", () => {
+  const nameOf = (style: string, color?: string) => findDecoStyle({ kind: "tape", style, color })?.name;
+  expect(nameOf("check", "#d9544d")).toBe("빨강 체크");
+  expect(nameOf("check", "#123456")).toBe("체크");
+  expect(nameOf("pink-check")).toBe("분홍 체크");
+  expect(nameOf("thread")).toBe("실");
+  expect(nameOf("unknown", "#123456")).toBeUndefined();
+});
+
+it("같은 무늬라도 색이 다르면 이어 붙이지 않는다", () => {
+  const list = [
+    { ...deco("a", "tape", "2026-12-07", "2026-12-08", "check"), color: "#d9544d" },
+    { ...deco("b", "tape", "2026-12-09", "2026-12-10", "check"), color: "#3f78c9" },
+  ];
+  expect(decoPiecesOf(monthGrid("2026-12")[1]!, list)).toMatchObject([{ isEnd: true }, { isStart: true }]);
 });
 
 it("컬러값은 #을 빼거나 줄여 써도 받는다", () => {

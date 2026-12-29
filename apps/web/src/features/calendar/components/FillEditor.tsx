@@ -2,21 +2,19 @@ import { useState } from "react";
 import type { IFillPaint } from "@/features/calendar/api";
 import { FILL_COLORS, FILL_OPACITY, FILL_PATTERNS, fillBackground, parseHex } from "@/features/calendar/decos";
 import { useDeleteDecoPresetMutation, useSaveDecoPresetMutation } from "@/features/calendar/mutations";
-import { RAINBOW } from "@/shared/lib/colors";
 import { errorText } from "@/shared/lib/errorText";
 import { haptic } from "@/shared/lib/haptics";
 import { newId } from "@/shared/lib/newId";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { FIELD } from "@/shared/ui/form";
 import { Button, cx, Modal, Segmented } from "@/shared/ui/ui";
+import { ColorSwatches } from "./ColorSwatches";
 
 /** id가 있으면 저장한 배경을 수정하고, 없으면 paint에서 시작해 새로 저장한다 */
 export interface IFillDraft {
   id?: string;
   paint: IFillPaint;
 }
-
-const SWATCH = "relative size-8 rounded-full border-2 transition-transform after:absolute after:-inset-1.5";
 
 /** 배경의 무늬와 색, 투명도를 골라 저장하는 창 */
 export const FillEditor = ({ draft, onSaved, onClose }: { draft: IFillDraft; onSaved: (id: string) => void; onClose: () => void }) => {
@@ -26,7 +24,6 @@ export const FillEditor = ({ draft, onSaved, onClose }: { draft: IFillDraft; onS
   const saveMutation = useSaveDecoPresetMutation();
   const deleteMutation = useDeleteDecoPresetMutation();
   const isHexValid = parseHex(hexText) !== undefined;
-  const isCustom = !FILL_COLORS.includes(paint.color);
   const isDirty = paint.style !== draft.paint.style || paint.opacity !== draft.paint.opacity || hexText !== draft.paint.color;
 
   const title = draft.id ? "배경 수정하기" : "배경 만들기";
@@ -66,22 +63,13 @@ export const FillEditor = ({ draft, onSaved, onClose }: { draft: IFillDraft; onS
         </div>
         <Segmented label="무늬" isWide options={FILL_PATTERNS} value={paint.style} onChange={style => setPaint({ ...paint, style })} />
         <div>
-          <div className="flex flex-wrap items-center gap-3">
-            {FILL_COLORS.map(color => (
-              <button
-                key={color}
-                type="button"
-                aria-label={color}
-                aria-pressed={color === paint.color}
-                onClick={() => pickColor(color)}
-                className={cx(SWATCH, color === paint.color ? "scale-110 border-ink" : "border-transparent")}
-                style={{ background: color }}
-              />
-            ))}
-            <label title="직접 고르기" className={cx(SWATCH, isCustom ? "scale-110 border-ink" : "border-transparent")} style={{ background: isCustom ? paint.color : RAINBOW }}>
-              <input type="color" aria-label="색 직접 고르기" value={paint.color} onChange={event => pickColor(event.target.value)} className="absolute inset-0 size-full opacity-0" />
-            </label>
-          </div>
+          <ColorSwatches
+            colors={FILL_COLORS}
+            value={paint.color}
+            onPick={pickColor}
+            className="flex flex-wrap items-center gap-3"
+            swatchClassName="size-8 after:-inset-1.5"
+          />
           <label className="mt-3 flex items-center gap-3 text-[0.95rem]">
             <span className="w-14 shrink-0">컬러값</span>
             <input

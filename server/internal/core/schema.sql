@@ -1179,7 +1179,7 @@ create table if not exists calendar_decos (
     check (ends_on >= starts_on)
 );
 create index if not exists idx_calendar_decos_couple on calendar_decos (couple_id, starts_on);
--- 색을 직접 고른 배경. 이때 style은 무늬 모양(solid, grid, dot, hatch)이다. 둘 다 비어 있으면 화면에 있는 기본 배경이다.
+-- 고른 색. 색이 있으면 style은 무늬 모양이고, 비어 있으면 색까지 정해진 기본 무늬다. 배경은 불투명도도 같이 있고 테이프는 색만 있다.
 -- 저장한 배경에서 골라도 값을 복사해 둬서, 저장한 배경을 고치거나 지워도 이미 깐 것은 그대로다.
 alter table calendar_decos add column if not exists color text check (color ~ '^#[0-9a-f]{6}$');
 -- 불투명도(%)

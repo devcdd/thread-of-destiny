@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type DOMAttributes, type PointerEvent, type ReactNode } from "react";
 import type { ICalendarDeco, TDecoKind } from "@/features/calendar/api";
-import { applySteps, changesOf, cutDecos, DECO_STYLES, findDecoStyle, presetStyle, strokeRange, type IDecoPiece, type TDecoStep } from "@/features/calendar/decos";
+import { applySteps, changesOf, cutDecos, FILL_STYLES, findDecoStyle, parseHex, presetStyle, strokeRange, TAPE_COLORS, TAPE_PATTERNS, tapeStyle, type IDecoPiece, type TDecoStep } from "@/features/calendar/decos";
 import { useDecoPresets } from "@/features/calendar/queries";
 import { useSaveDecosMutation } from "@/features/calendar/mutations";
 import { useEscapeKey } from "@/shared/hooks/useEscapeKey";
@@ -13,6 +13,7 @@ import { useDecoPicks } from "@/shared/lib/settings";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { useToast } from "@/shared/ui/Toast";
 import { Button, ChevronIcon, CloseIcon, cx, Segmented, useScrollLock } from "@/shared/ui/ui";
+import { ColorSwatches } from "./ColorSwatches";
 import { FillEditor, type IFillDraft } from "./FillEditor";
 import { TapeRoll } from "./TapeRoll";
 
@@ -102,6 +103,7 @@ export const DecorateScreen = ({ month, saved, onMoveMonth, renderMonth, onClose
   const [kind, setKind] = useState<TDecoKind>("tape");
   const [picks, setPicks] = useDecoPicks();
   const [isErasing, setIsErasing] = useState(false);
+  const [isPickingColor, setIsPickingColor] = useState(false);
   const [stroke, setStroke] = useState<{ from: string; to: string; isKeyboard?: boolean }>();
   const [steps, setSteps] = useState<TDecoStep[]>([]);
   const decos = applySteps(saved, steps);
@@ -127,15 +129,19 @@ export const DecorateScreen = ({ month, saved, onMoveMonth, renderMonth, onClose
 
   const presets = useDecoPresets().data ?? [];
   const [editing, setEditing] = useState<IFillDraft>();
-  const styles = kind === "tape" ? DECO_STYLES.tape : [...presets.map(presetStyle), ...DECO_STYLES.fill];
+  const styles =
+    kind === "tape"
+      ? TAPE_PATTERNS.flatMap(({ id, color }) => tapeStyle(id, parseHex(picks.tapeColors?.[id] ?? "") ?? color) ?? [])
+      : [...presets.map(presetStyle), ...FILL_STYLES];
   // 아직 고른 적이 없거나 고른 배경을 상대가 지웠으면 맨 앞의 것을 쓴다.
   const picked = isErasing ? undefined : (styles.find(style => style.id === picks[kind]) ?? styles[0]!);
   const isPreset = presets.some(preset => preset.id === picked?.id);
+  const tapeColor = picked?.color;
   /** 저장한 배경은 id 대신 값을 붙여서, 나중에 고치거나 지워도 깐 것이 그대로 남는다 */
   const newDeco = (id: string, days: { startsOn: string; endsOn: string }): ICalendarDeco => ({
     id,
     kind,
-    ...(isPreset && picked?.paint ? picked.paint : { style: picked?.id ?? "" }),
+    ...(isPreset && picked?.paint ? picked.paint : { style: picked?.id ?? "", color: tapeColor }),
     ...days,
     ownerId: null,
   });
@@ -170,17 +176,25 @@ export const DecorateScreen = ({ month, saved, onMoveMonth, renderMonth, onClose
   const pickKind = (next: TDecoKind) => {
     haptic("selection");
     setStroke(undefined);
+    setIsPickingColor(false);
     setKind(next);
   };
   const pickStyle = (next: string) => {
     haptic("selection");
     setStroke(undefined);
+    // 이미 고른 테이프를 한 번 더 누르면 색을 고른다.
+    setIsPickingColor(kind === "tape" && picked?.id === next && !isPickingColor);
     setIsErasing(false);
     setPicks({ ...picks, [kind]: next });
+  };
+  const pickColor = (color: string) => {
+    if (!picked) return;
+    setPicks({ ...picks, tape: picked.id, tapeColors: { ...picks.tapeColors, [picked.id]: color } });
   };
   const pickEraser = () => {
     haptic("selection");
     setStroke(undefined);
+    setIsPickingColor(false);
     setIsErasing(true);
   };
   const moveMonth = (delta: number) => {
@@ -224,7 +238,7 @@ export const DecorateScreen = ({ month, saved, onMoveMonth, renderMonth, onClose
   const hintOf = () => {
     if (!range) {
       if (isErasing) return `${josa(kindName, "을", "를")} 지울 날을 누르거나 그어 보세요`;
-      return `${kind === "tape" ? "테이프를 붙일 날을 손가락으로" : "배경을 깔 날을"} 쭉 그어 보세요`;
+      return `${kind === "tape" ? "테이프를 붙일" : "배경을 깔"} 날을 쭉 그어 보세요`;
     }
     if (isErasing && cutting.length === 0) return `여기에는 ${josa(kindName, "이", "가")} 없어요`;
     const days =
@@ -274,9 +288,24 @@ export const DecorateScreen = ({ month, saved, onMoveMonth, renderMonth, onClose
       <section aria-label={`${kindName} 고르기`} className="shrink-0 border-t border-line bg-paper pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <div className="mx-auto max-w-3xl px-3 pt-3 sm:px-6">
           <div className="mb-1 flex h-9 items-center gap-1.5 px-1">
-            <p aria-live="polite" className="min-w-0 flex-1 truncate text-[0.9rem]">
-              {hintOf()}
-            </p>
+            {isPickingColor && tapeColor && !range ? (
+              <ColorSwatches
+                colors={TAPE_COLORS}
+                value={tapeColor}
+                onPick={pickColor}
+                className="flex min-w-0 flex-1 items-center justify-between sm:justify-start sm:gap-3"
+                swatchClassName="aspect-square w-7 min-w-0 after:-inset-x-0.5 after:-inset-y-2"
+              />
+            ) : (
+              <p aria-live="polite" className="min-w-0 flex-1 truncate text-[0.9rem]">
+                {hintOf()}
+              </p>
+            )}
+            {tapeColor && !range && !isPickingColor && (
+              <Button size="sm" onClick={() => setIsPickingColor(true)}>
+                색 바꾸기
+              </Button>
+            )}
             {picked?.paint && !range && (
               <>
                 {isPreset && (
@@ -301,12 +330,12 @@ export const DecorateScreen = ({ month, saved, onMoveMonth, renderMonth, onClose
             </div>
             <div key={kind} ref={trayRef} className="-mr-3 grid min-w-0 flex-1 scroll-px-6 auto-cols-[4.5rem] grid-flow-col overflow-x-auto pr-3 pb-0.5 pl-1.5 sm:-mr-6 sm:pr-6">
               {kind === "fill" && (
-                <ToolButton name="만들기" isOn={false} onPick={() => setEditing({ paint: DECO_STYLES.fill[0]!.paint! })}>
+                <ToolButton name="만들기" isOn={false} onPick={() => setEditing({ paint: FILL_STYLES[0]!.paint! })}>
                   <span className="flex size-11 items-center justify-center rounded-xl border border-dashed border-ink/40 text-[1.4rem] leading-none">+</span>
                 </ToolButton>
               )}
               {styles.map(style => (
-                <ToolButton key={style.id} name={style.name} isOn={picked?.id === style.id} onPick={() => pickStyle(style.id)}>
+                <ToolButton key={style.id} name={style.label ?? style.name} label={style.name} isOn={picked?.id === style.id} onPick={() => pickStyle(style.id)}>
                   {kind === "tape" ? <TapeRoll style={style} /> : <span className="block size-11 rounded-xl border border-line" style={{ background: style.background }} />}
                 </ToolButton>
               ))}
@@ -337,9 +366,11 @@ export const DecorateScreen = ({ month, saved, onMoveMonth, renderMonth, onClose
   );
 };
 
-const ToolButton = ({ name, isOn, onPick, children }: { name: string; isOn: boolean; onPick: () => void; children: ReactNode }) => (
+/** label은 보이는 이름만으로 모자랄 때 스크린 리더가 읽는 이름이다 */
+const ToolButton = ({ name, label, isOn, onPick, children }: { name: string; label?: string; isOn: boolean; onPick: () => void; children: ReactNode }) => (
   <button
     type="button"
+    aria-label={label}
     aria-pressed={isOn}
     onClick={onPick}
     className={cx(

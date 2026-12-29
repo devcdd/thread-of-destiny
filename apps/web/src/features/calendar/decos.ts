@@ -1,27 +1,21 @@
+import { PALETTE_NAMES } from "@/shared/lib/colors";
 import { addDays } from "@/shared/lib/dates";
 import type { ICalendarDeco, IDecoCut, IDecoPreset, IFillPaint, TDecoKind, TFillPattern } from "./api";
 
 export interface IDecoStyle {
   id: string;
   name: string;
+  /** 고르는 자리에 쓰는 짧은 이름. 색이 보이는 테이프는 무늬만 쓴다 */
+  label?: string;
   /** CSS background. 어두운 화면에서도 날짜와 일정이 읽히게 카드색에 섞은 색만 쓴다 */
   background: string;
-  /** 테이프 롤 윗면에 비치는 종이 색. 테이프에만 있다 */
+  /** 테이프의 색. 테이프에만 있다 */
   color?: string;
   /** 배경을 이루는 값. 배경에만 있다 */
   paint?: IFillPaint;
 }
 
 const mix = (color: string, percent: number) => `color-mix(in srgb, ${color} ${percent}%, var(--color-card))`;
-
-const PINK = "#c4697c";
-const YELLOW = "#e6b93e";
-const BLUE = "#5b7fa6";
-const GREEN = "#6f9a74";
-const VIOLET = "#8a6fb0";
-const TEAL = "#4f9c9c";
-const APRICOT = "#e0944f";
-const THREAD = "var(--color-thread)";
 
 /** 무늬 한 칸의 길이. 롤보다 얇은 달력의 테이프에서도 무늬가 잘리지 않게, 달력에서는 --tape-scale로 줄인다 */
 const px = (length: number) => `calc(${length}px * var(--tape-scale, 1))`;
@@ -32,21 +26,69 @@ const check = (color: string) => {
   return `linear-gradient(90deg, ${line} 50%, transparent 50%) ${size}, linear-gradient(${line} 50%, transparent 50%) ${size}, ${mix(color, 16)}`;
 };
 
-const TAPES: IDecoStyle[] = [
-  { id: "pink-check", name: "분홍 체크", color: PINK, background: check(PINK) },
-  { id: "yellow-check", name: "노랑 체크", color: YELLOW, background: check(YELLOW) },
-  { id: "blue-stripe", name: "파랑 줄무늬", color: BLUE, background: `repeating-linear-gradient(115deg, ${mix(BLUE, 45)} 0 ${px(5)}, ${mix(BLUE, 16)} ${px(5)} ${px(10)})` },
-  { id: "green-dot", name: "초록 물방울", color: GREEN, background: `radial-gradient(circle, var(--color-card) ${px(1.8)}, transparent ${px(2.2)}) 0 0/${px(8)} ${px(8)}, ${mix(GREEN, 50)}` },
-  { id: "violet-stripe", name: "보라 줄무늬", color: VIOLET, background: `repeating-linear-gradient(90deg, ${mix(VIOLET, 45)} 0 ${px(3)}, ${mix(VIOLET, 16)} ${px(3)} ${px(8)})` },
-  {
-    id: "teal-grid",
-    name: "청록 모눈",
-    color: TEAL,
-    background: `linear-gradient(90deg, ${mix(TEAL, 65)} 1px, transparent 1px) 0 0/${px(6)} ${px(6)}, linear-gradient(${mix(TEAL, 65)} 1px, transparent 1px) 0 0/${px(6)} ${px(6)}, ${mix(TEAL, 16)}`,
-  },
-  { id: "apricot", name: "살구 단색", color: APRICOT, background: mix(APRICOT, 50) },
-  { id: "thread", name: "붉은 실", color: THREAD, background: `repeating-linear-gradient(90deg, ${THREAD} 0 7px, transparent 7px 11px) 0 50%/100% 2px no-repeat, ${mix(THREAD, 16)}` },
+interface ITapePattern {
+  id: string;
+  label: string;
+  /** 색을 고른 적이 없을 때 쓰는 색 */
+  color: string;
+  draw: (color: string) => string;
+}
+
+export interface INamedColor {
+  color: string;
+  name: string;
+}
+
+/** 테이프 색으로 바로 고를 수 있는 색 */
+export const TAPE_COLORS: INamedColor[] = [
+  { color: "#d9544d", name: "빨강" },
+  { color: "#e8914a", name: "주황" },
+  { color: "#e9bf3c", name: "노랑" },
+  { color: "#62a56a", name: "초록" },
+  { color: "#62b5e5", name: "하늘" },
+  { color: "#3f78c9", name: "파랑" },
+  { color: "#3a4a8c", name: "남색" },
+  { color: "#8f68c4", name: "보라" },
+  { color: "#e57aa5", name: "핑크" },
 ];
+
+export const TAPE_PATTERNS: ITapePattern[] = [
+  { id: "check", label: "체크", color: "#e57aa5", draw: check },
+  { id: "slash", label: "사선", color: "#3f78c9", draw: color => `repeating-linear-gradient(115deg, ${mix(color, 45)} 0 ${px(5)}, ${mix(color, 16)} ${px(5)} ${px(10)})` },
+  { id: "dot", label: "물방울", color: "#62a56a", draw: color => `radial-gradient(circle, var(--color-card) ${px(1.8)}, transparent ${px(2.2)}) 0 0/${px(8)} ${px(8)}, ${mix(color, 50)}` },
+  { id: "stripe", label: "줄무늬", color: "#8f68c4", draw: color => `repeating-linear-gradient(90deg, ${mix(color, 45)} 0 ${px(3)}, ${mix(color, 16)} ${px(3)} ${px(8)})` },
+  {
+    id: "grid",
+    label: "모눈",
+    color: "#62b5e5",
+    draw: color => {
+      const size = `0 0/${px(6)} ${px(6)}`;
+      return `linear-gradient(90deg, ${mix(color, 65)} 1px, transparent 1px) ${size}, linear-gradient(${mix(color, 65)} 1px, transparent 1px) ${size}, ${mix(color, 16)}`;
+    },
+  },
+  { id: "solid", label: "단색", color: "#e8914a", draw: color => mix(color, 50) },
+  { id: "thread", label: "실", color: "#d9544d", draw: color => `repeating-linear-gradient(90deg, ${color} 0 7px, transparent 7px 11px) 0 50%/100% 2px no-repeat, ${mix(color, 16)}` },
+];
+
+/** 색을 고를 수 없던 때 붙인 테이프. 이름 하나가 무늬와 색을 같이 가리킨다 */
+const OLD_TAPES: Record<string, { pattern: string; color: string }> = {
+  "pink-check": { pattern: "check", color: "#c4697c" },
+  "yellow-check": { pattern: "check", color: "#e6b93e" },
+  "blue-stripe": { pattern: "slash", color: "#5b7fa6" },
+  "green-dot": { pattern: "dot", color: "#6f9a74" },
+  "violet-stripe": { pattern: "stripe", color: "#8a6fb0" },
+  "teal-grid": { pattern: "grid", color: "#4f9c9c" },
+  apricot: { pattern: "solid", color: "#e0944f" },
+  thread: { pattern: "thread", color: "var(--color-thread)" },
+};
+
+/** 무늬를 아직 모르는 예전 화면이면 undefined다 */
+export const tapeStyle = (id: string, color: string): IDecoStyle | undefined => {
+  const pattern = TAPE_PATTERNS.find(each => each.id === id);
+  if (!pattern) return undefined;
+  const colorName = TAPE_COLORS.find(each => each.color === color)?.name ?? PALETTE_NAMES[color] ?? "";
+  return { id, name: `${colorName} ${pattern.label}`.trim(), label: pattern.label, color, background: pattern.draw(color) };
+};
 
 /** 배경 한 칸의 CSS background. 색을 투명하게 깔아서 어두운 화면에서도 같은 값을 쓴다 */
 export const fillBackground = ({ style, color, opacity }: IFillPaint) => {
@@ -66,14 +108,23 @@ export const FILL_PATTERNS: { id: TFillPattern; label: string }[] = [
 ];
 
 /** 배경 색으로 바로 고를 수 있는 색. 넓게 깔려서 테이프 색보다 맑은 색을 쓴다 */
-export const FILL_COLORS = ["#f0899d", "#f5a65b", "#f5cf4f", "#8fce8a", "#5fb3b3", "#7fb2e5", "#b394e0", "#8a8378"];
+export const FILL_COLORS: INamedColor[] = [
+  { color: "#f0899d", name: "분홍" },
+  { color: "#f5a65b", name: "주황" },
+  { color: "#f5cf4f", name: "노랑" },
+  { color: "#8fce8a", name: "연두" },
+  { color: "#5fb3b3", name: "청록" },
+  { color: "#7fb2e5", name: "하늘" },
+  { color: "#b394e0", name: "보라" },
+  { color: "#8a8378", name: "회색" },
+];
 
 /** 슬라이더로 고를 수 있는 불투명도(%). 서버의 decoMinOpacity, decoMaxOpacity와 같다 */
 export const FILL_OPACITY = { min: 5, max: 100 };
 
 const fill = (id: string, name: string, paint: IFillPaint) => ({ id, name, paint, background: fillBackground(paint) });
 
-const FILLS = [
+export const FILL_STYLES: IDecoStyle[] = [
   fill("pink", "분홍", { style: "solid", color: "#f0899d", opacity: 14 }),
   fill("yellow", "노랑", { style: "solid", color: "#f5cf4f", opacity: 17 }),
   fill("sky", "하늘", { style: "solid", color: "#7fb2e5", opacity: 14 }),
@@ -98,13 +149,15 @@ export const parseHex = (text: string) => {
   return undefined;
 };
 
-export const DECO_STYLES: Record<TDecoKind, IDecoStyle[]> = { tape: TAPES, fill: FILLS };
-
 const isFillPattern = (style: string): style is TFillPattern => FILL_PATTERNS.some(each => each.id === style);
 
 /** 새 화면에서 붙인 무늬를 아직 모르는 예전 화면이면 undefined다 */
 export const findDecoStyle = ({ kind, style, color, opacity }: Pick<ICalendarDeco, "kind" | "style" | "color" | "opacity">): IDecoStyle | undefined => {
-  if (!color || !opacity) return DECO_STYLES[kind]?.find(each => each.id === style);
+  if (kind === "tape") {
+    const old = OLD_TAPES[style];
+    return color ? tapeStyle(style, color) : old && tapeStyle(old.pattern, old.color);
+  }
+  if (!color || !opacity) return FILL_STYLES.find(each => each.id === style);
   return isFillPattern(style) ? presetStyle({ id: style, style, color, opacity, ownerId: null }) : undefined;
 };
 

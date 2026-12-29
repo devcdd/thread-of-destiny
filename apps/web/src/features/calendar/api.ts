@@ -143,11 +143,11 @@ export type TDecoKind = "tape" | "fill";
 export interface ICalendarDeco {
   id: string;
   kind: TDecoKind;
-  /** 무늬 이름. decos.ts의 DECO_STYLES에서 찾는다 */
+  /** 무늬 이름. decos.ts의 findDecoStyle이 찾는다 */
   style: string;
   startsOn: string;
   endsOn: string;
-  /** 직접 고른 색(#rrggbb)과 불투명도(%). 있으면 style은 무늬 모양(TFillPattern)이다 */
+  /** 고른 색(#rrggbb)과 불투명도(%). 불투명도는 배경에만 있다. 색이 있으면 style은 무늬 모양이고, 없으면 색까지 정해진 기본 무늬다 */
   color?: string | null;
   opacity?: number | null;
   /** null이면 두 사람의 공용이다. 지금은 모두 공용이다 */

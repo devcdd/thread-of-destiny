@@ -22,7 +22,7 @@ type Deco struct {
 	Style    string `json:"style"`
 	StartsOn string `json:"startsOn"`
 	EndsOn   string `json:"endsOn"`
-	// 직접 고른 색(#rrggbb)과 불투명도(%). 기본 배경과 테이프면 둘 다 null이다.
+	// 고른 색(#rrggbb)과 불투명도(%). 불투명도는 배경에만 있다. 색까지 정해진 기본 무늬면 둘 다 null이다.
 	Color   *string `json:"color"`
 	Opacity *int    `json:"opacity"`
 	// null이면 두 사람의 공용이다.
@@ -87,13 +87,18 @@ func (in decoInput) check() (start, end time.Time, err error) {
 	if !decoIDPattern.MatchString(in.ID) || (in.Kind != "tape" && in.Kind != "fill") || !decoStylePattern.MatchString(in.Style) {
 		return start, end, httpx.Error(http.StatusBadRequest, "붙일 수 없는 꾸미기예요")
 	}
-	if in.Color != nil || in.Opacity != nil {
-		if in.Kind != "fill" || in.Color == nil || in.Opacity == nil {
-			return start, end, httpx.Error(http.StatusBadRequest, "색과 투명도는 배경에만 함께 고를 수 있어요")
-		}
-		if err := checkDecoPaint(*in.Color, *in.Opacity); err != nil {
-			return start, end, err
-		}
+	switch {
+	case in.Kind == "tape" && in.Opacity != nil:
+		return start, end, httpx.Error(http.StatusBadRequest, "투명도는 배경에만 고를 수 있어요")
+	case in.Kind == "fill" && (in.Color == nil) != (in.Opacity == nil):
+		return start, end, httpx.Error(http.StatusBadRequest, "배경은 색과 투명도를 함께 골라야 해요")
+	case in.Color != nil && in.Opacity != nil:
+		err = checkDecoPaint(*in.Color, *in.Opacity)
+	case in.Color != nil:
+		err = checkDecoColor(*in.Color)
+	}
+	if err != nil {
+		return start, end, err
 	}
 	if start, err = core.ParseDay(in.StartsOn); err != nil {
 		return start, end, httpx.BadRequest(err)
@@ -242,9 +247,16 @@ const (
 	decoMaxOpacity = 100
 )
 
-func checkDecoPaint(color string, opacity int) error {
+func checkDecoColor(color string) error {
 	if !decoColorPattern.MatchString(color) {
 		return httpx.Error(http.StatusBadRequest, "색은 #rrggbb 꼴이어야 해요")
+	}
+	return nil
+}
+
+func checkDecoPaint(color string, opacity int) error {
+	if err := checkDecoColor(color); err != nil {
+		return err
 	}
 	if opacity < decoMinOpacity || opacity > decoMaxOpacity {
 		return httpx.Error(http.StatusBadRequest, "고를 수 없는 투명도예요")

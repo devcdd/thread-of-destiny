@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { SHELL_COLORS } from "./colors";
 import { applyHandFont, applyTextSize, findHandFont, findTextSize, type TTextSize } from "./fonts";
-import type { TDecoKind } from "@/features/calendar/api";
 import type { TMapLayers } from "@/features/map/components/MapFlags";
 import { FLAG_MARKS, type TFlagMark } from "@/features/map/api";
 import { mapLayersOf } from "@/features/map/mapLayers";
@@ -99,9 +98,16 @@ export const useCalendarMarks = () => {
   return [marks, setMarks] as const;
 };
 
-/** 달력 꾸미기에서 테이프와 배경마다 마지막으로 고른 무늬. 이 기기에서만 기억한다 */
+interface IDecoPicks {
+  tape?: string;
+  fill?: string;
+  /** 테이프 무늬마다 고른 색 */
+  tapeColors?: Record<string, string>;
+}
+
+/** 달력 꾸미기에서 마지막으로 고른 무늬와 색. 이 기기에서만 기억한다 */
 export const useDecoPicks = () => {
-  const [picks, setPicks] = useState(() => storage.getJson<Partial<Record<TDecoKind, string>>>(DECO_PICKS_KEY) ?? {});
+  const [picks, setPicks] = useState(() => storage.getJson<IDecoPicks>(DECO_PICKS_KEY) ?? {});
   useEffect(() => storage.setJson(DECO_PICKS_KEY, picks), [picks]);
   return [picks, setPicks] as const;
 };
