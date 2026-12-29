@@ -1,6 +1,6 @@
 import { useState } from "react";
 import { CHAT_MAX_LENGTH, type IChatMessage } from "@/features/chat/api";
-import { newMessageId } from "@/features/chat/chatState";
+import { newId } from "@/shared/lib/newId";
 import { usePostNoticeMutation } from "@/features/chat/mutations";
 import { useNotices } from "@/features/chat/queries";
 import { MessageText } from "@/features/questions/components/MessageText";
@@ -46,7 +46,7 @@ export const NoticeDialog = ({ notice, personOf, onClose }: { notice: IChatMessa
   const canSave = isEditing && draft.trim() !== "" && draft.trim() !== current;
   const post = (body: string, done: string) =>
     mutation.mutate(
-      { id: newMessageId(), body, baseId: notice?.id },
+      { id: newId(), body, baseId: notice?.id },
       {
         onSuccess: () => {
           haptic("light");

@@ -4,7 +4,8 @@ import { useIsScreenActive } from "@/app/screenStack";
 import { useSchedules } from "@/features/calendar/queries";
 import { CHAT_MAX_LENGTH } from "@/features/chat/api";
 import { BOTTOM_SPACE, END_SLOP_PX, PINNED_MAIN } from "@/features/chat/chatFrame";
-import { newMessageId, type IOutgoing } from "@/features/chat/chatState";
+import type { IOutgoing } from "@/features/chat/chatState";
+import { newId } from "@/shared/lib/newId";
 import { useDropOutgoing, useSendChatMutation } from "@/features/chat/mutations";
 import { useChat, useOutbox } from "@/features/chat/queries";
 import { useMarkChatRead } from "@/features/chat/useMarkChatRead";
@@ -141,7 +142,7 @@ export const WorkChat = ({
   const send = () => {
     if (!text.trim()) return;
     haptic("light");
-    sendMutation.mutate({ id: newMessageId(), body: text });
+    sendMutation.mutate({ id: newId(), body: text });
     setText("");
   };
   const resend = ({ createdAt: _createdAt, status: _status, ...input }: IOutgoing) => sendMutation.mutate(input);

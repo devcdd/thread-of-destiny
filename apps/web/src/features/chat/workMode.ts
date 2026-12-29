@@ -2,7 +2,8 @@ import { useSyncExternalStore } from "react";
 import { addDays, monthGrid, monthOf, weekdayOf } from "@/shared/lib/dates";
 import { storage } from "@/shared/lib/storage";
 import type { IChatMessage } from "./api";
-import { newMessageId, type IOutgoing } from "./chatState";
+import type { IOutgoing } from "./chatState";
+import { newId } from "@/shared/lib/newId";
 
 /** 업무모드 달력의 오늘 자리에 보이는 가짜 일정. 우리 캘린더의 일정과는 상관없고 이 기기에만 남는다 */
 export interface IWorkEvent {
@@ -90,7 +91,7 @@ const subscribe = (listener: () => void) => {
 
 export const useWorkMode = () => useSyncExternalStore(subscribe, () => current);
 
-export const newWorkEvent = (example: Omit<IWorkEvent, "id"> = { time: "", title: "" }): IWorkEvent => ({ id: newMessageId(), ...example });
+export const newWorkEvent = (example: Omit<IWorkEvent, "id"> = { time: "", title: "" }): IWorkEvent => ({ id: newId(), ...example });
 
 /** 종일 일정을 앞에 두고 이른 시각부터 놓는다 */
 export const sortWorkEvents = (events: readonly IWorkEvent[]) => [...events].sort((a, b) => a.time.localeCompare(b.time));

@@ -1,5 +1,5 @@
 import { goUpTo } from "@/app/router";
-import { newMessageId } from "@/features/chat/chatState";
+import { newId } from "@/shared/lib/newId";
 import { useSendChatMutation } from "@/features/chat/mutations";
 import { Button } from "@/shared/ui/ui";
 
@@ -10,7 +10,7 @@ export const ShareButton = ({ gameId, isGhost = false }: { gameId: string; isGho
     <Button
       variant={isGhost ? "ghost" : undefined}
       onClick={() => {
-        mutate({ id: newMessageId(), gameId });
+        mutate({ id: newId(), gameId });
         goUpTo("/decide");
       }}
     >

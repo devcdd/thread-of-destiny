@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { IChatMessage, IChatPage } from "./api";
-import { applyChanges, newMessageId, prependOlder, readSeqOf, stateOfPage, storeMessage, unseenEffectOf } from "./chatState";
+import { applyChanges, prependOlder, readSeqOf, stateOfPage, storeMessage, unseenEffectOf } from "./chatState";
 
 const message = (seq: number, patch: Partial<IChatMessage> = {}): IChatMessage => ({
   id: `m${seq}`,
@@ -71,11 +71,6 @@ it("아직 읽지 않은 마지막 효과 하나만 고른다", () => {
   const state = stateOfPage(page([message(1, { effect: "sun" }), message(2, { effect: "moon" }), message(3, { effect: "hearts", authorId: "me" }), message(4, { effect: "sun", deletedAt: "x" })]));
   expect(unseenEffectOf(state, "me", 0)?.seq).toBe(2);
   expect(unseenEffectOf(state, "me", 2)).toBeUndefined();
-});
-
-it("메시지 id는 서버가 받는 uuid 모양이다", () => {
-  expect(newMessageId()).toMatch(/^[0-9a-f]{8}(-[0-9a-f]{4}){3}-[0-9a-f]{12}$/);
-  expect(newMessageId()).not.toBe(newMessageId());
 });
 
 describe("공지사항", () => {

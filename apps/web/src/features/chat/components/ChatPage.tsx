@@ -8,7 +8,8 @@ import { CHAT_MAX_LENGTH, type IChatMessage } from "@/features/chat/api";
 import { attachedQuestionOf, outgoingQuestionOf } from "@/features/chat/attachedQuestion";
 import { BOTTOM_SPACE, END_SLOP_PX, PINNED_MAIN } from "@/features/chat/chatFrame";
 import type { CHAT_SIZES } from "@/features/chat/chatSize";
-import { newMessageId, unseenEffectOf, type IOutgoing } from "@/features/chat/chatState";
+import { unseenEffectOf, type IOutgoing } from "@/features/chat/chatState";
+import { newId } from "@/shared/lib/newId";
 import { autoEffectOf, chatEffectOf, type TChatEffect } from "@/features/chat/effects/chatEffects";
 import { EffectStage, type IPlaying } from "@/features/chat/effects/EffectStage";
 import { useDeleteChatMutation, useDropOutgoing, useLikeChatMutation, useLoadOlderMutation, useSendChatMutation, useUpdateChatMutation } from "@/features/chat/mutations";
@@ -262,7 +263,7 @@ export const ChatPage = ({
   const send = () => {
     if (!text.trim()) return;
     haptic("light");
-    sendMutation.mutate({ id: newMessageId(), body: text, questionId, ...(effect && { effect }), ...replyInput });
+    sendMutation.mutate({ id: newId(), body: text, questionId, ...(effect && { effect }), ...replyInput });
     setReplyToId(undefined);
     if (effect) play(effect);
     setPicked(undefined);
@@ -530,7 +531,7 @@ export const ChatPage = ({
               onCancel={() => setIsRecording(false)}
               // 보내는 중과 실패는 다른 메시지처럼 대화 끝에 보여서, 녹음 줄은 바로 닫는다.
               onSend={async voice => {
-                sendMutation.mutate({ id: newMessageId(), voice, questionId, ...replyInput });
+                sendMutation.mutate({ id: newId(), voice, questionId, ...replyInput });
                 setReplyToId(undefined);
                 setIsRecording(false);
               }}
@@ -615,7 +616,7 @@ export const ChatPage = ({
           onLike={() => setLike({ id: target.id, liked: !target.liked })}
           onEdit={() => setOpened({ name: "edit", id: target.id })}
           onDelete={() => setOpened({ name: "delete", id: target.id })}
-          onShare={() => sendMutation.mutate({ id: newMessageId(), ...(target.questionId ? { questionId: target.questionId } : { gameId: target.gameId ?? undefined }) })}
+          onShare={() => sendMutation.mutate({ id: newId(), ...(target.questionId ? { questionId: target.questionId } : { gameId: target.gameId ?? undefined }) })}
           onClose={closeOf("menu")}
         />
       )}
