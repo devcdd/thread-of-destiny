@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { ApiError } from "@/shared/api/client";
 import { type ISchedule, type IScheduleInput, type IScheduleRepeat, type TRepeatUnit } from "@/features/calendar/api";
-import { inkOf } from "@/shared/lib/colors";
+import { colorsOf, inkOf } from "@/shared/lib/colors";
 import { formatDDay } from "@/shared/lib/dday";
 import { formatClock, formatDayLabel, isAwayFromKorea, koreanClock, koreanToday, reminderAt, WEEKDAY_LABELS, weekdayOf } from "@/shared/lib/dates";
 import {
@@ -40,6 +40,7 @@ import { useToast } from "@/shared/ui/Toast";
 import { AddFieldChips, FIELD, FORM_STACK, FormCard, FormField, FormRow, KoreanTimeNote, SelectRow } from "@/shared/ui/form";
 import { Toggle } from "@/shared/ui/Toggle";
 import { Button, ChevronIcon, cx, DateInput, Modal, Segmented, TAP_AREA_Y, TimeInput } from "@/shared/ui/ui";
+import { CalendarSelect } from "./CalendarSelect";
 import { ScheduleMergeDialog } from "./ScheduleMergeDialog";
 import { SchedulePlacesField } from "./SchedulePlacesField";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
@@ -228,6 +229,8 @@ export const ScheduleForm = ({
   /** 저장할 휴대폰 캘린더. 우리 일정이면 undefined다 */
   const phoneCalendar = canPickCalendar ? phoneCalendars.find(({ id }) => id === pickedCalendar) : undefined;
   const isForPhone = Boolean(phoneEvent ?? phoneCalendar);
+  const colors = me && colorsOf(me.user, me.partner);
+  const ourColor = !colors ? "var(--color-muted)" : me.partner ? `linear-gradient(90deg, ${colors.mine} 50%, ${colors.partner} 50%)` : colors.mine;
   // 폰 일정의 장소는 서버에서 찾지 않고 글로만 적는다.
   const [phonePlace, setPhonePlace] = useState(phoneEvent?.location ?? "");
   const [phoneSpan, setPhoneSpan] = useState<"this" | "future">("this");
@@ -476,16 +479,7 @@ export const ScheduleForm = ({
           </Button>
         </div>
       )}
-      {canPickCalendar && (
-        <FormCard>
-          <SelectRow
-            label="캘린더"
-            options={[{ id: "", label: "우리 캘린더" }, ...phoneCalendars.map(({ id, title, account }) => ({ id, label: account ? `${title} (${account})` : title }))]}
-            value={phoneCalendar?.id ?? ""}
-            onChange={pickCalendar}
-          />
-        </FormCard>
-      )}
+      {canPickCalendar && <CalendarSelect options={[{ id: "", title: "우리 캘린더", color: ourColor }, ...phoneCalendars]} value={phoneCalendar?.id ?? ""} onChange={pickCalendar} />}
       {phoneEvent?.isRepeating && (
         <Segmented
           isWide
