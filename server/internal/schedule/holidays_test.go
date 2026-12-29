@@ -104,7 +104,7 @@ func TestRefreshHolidaysKeepsYearWhenEmpty(t *testing.T) {
 	if err := a.RefreshHolidays(ctx); err != nil {
 		t.Fatal(err)
 	}
-	got, err := a.holidaysBetween(ctx, time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2027, 12, 31, 0, 0, 0, 0, time.UTC))
+	got, err := a.HolidaysBetween(ctx, time.Date(2025, 1, 1, 0, 0, 0, 0, time.UTC), time.Date(2027, 12, 31, 0, 0, 0, 0, time.UTC))
 	if err != nil {
 		t.Fatal(err)
 	}

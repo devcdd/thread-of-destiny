@@ -70,7 +70,7 @@ export const TAPE_PATTERNS: ITapePattern[] = [
   { id: "thread", label: "실", color: "#d9544d", draw: color => `repeating-linear-gradient(90deg, ${color} 0 7px, transparent 7px 11px) 0 50%/100% 2px no-repeat, ${mix(color, 16)}` },
 ];
 
-/** 색을 고를 수 없던 때 붙인 테이프. 이름 하나가 무늬와 색을 같이 가리킨다 */
+/** 색을 고를 수 없던 때 붙인 테이프. 이름 하나가 무늬와 색을 같이 가리킨다. 서버 widget/calendar.go의 namedDecos와 맞춘다 */
 const OLD_TAPES: Record<string, { pattern: string; color: string }> = {
   "pink-check": { pattern: "check", color: "#c4697c" },
   "yellow-check": { pattern: "check", color: "#e6b93e" },
@@ -124,6 +124,7 @@ export const FILL_OPACITY = { min: 5, max: 100 };
 
 const fill = (id: string, name: string, paint: IFillPaint) => ({ id, name, paint, background: fillBackground(paint) });
 
+/** 고치거나 더하면 서버 widget/calendar.go의 namedDecos도 같이 고친다 */
 export const FILL_STYLES: IDecoStyle[] = [
   fill("pink", "분홍", { style: "solid", color: "#f0899d", opacity: 14 }),
   fill("yellow", "노랑", { style: "solid", color: "#f5cf4f", opacity: 17 }),

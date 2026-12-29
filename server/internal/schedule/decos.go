@@ -64,17 +64,21 @@ func (a *Service) HandleListDecos(w http.ResponseWriter, r *http.Request) error 
 	if err != nil {
 		return httpx.BadRequest(err)
 	}
-	u := core.CurrentUser(r)
-	rows, err := a.DB.Query(r.Context(), `select `+decoCols+` from calendar_decos
-		where `+decoVisible+` and starts_on <= $4 and ends_on >= $3 order by created_at, id`, u.CoupleID, u.ID, from, to)
-	if err != nil {
-		return err
-	}
-	list, err := pgx.CollectRows(rows, scanDeco)
+	list, err := a.DecosBetween(r.Context(), core.CurrentUser(r), from, to)
 	if err != nil {
 		return err
 	}
 	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"decos": list})
+}
+
+// DecosBetween은 from과 to 사이에 걸친 것 가운데 u에게 보이는 꾸미기를 붙인 순서대로 준다.
+func (a *Service) DecosBetween(ctx context.Context, u core.User, from, to core.Day) ([]Deco, error) {
+	rows, err := a.DB.Query(ctx, `select `+decoCols+` from calendar_decos
+		where `+decoVisible+` and starts_on <= $4 and ends_on >= $3 order by created_at, id`, u.CoupleID, u.ID, from, to)
+	if err != nil {
+		return nil, err
+	}
+	return pgx.CollectRows(rows, scanDeco)
 }
 
 type decoInput struct {

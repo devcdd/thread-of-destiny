@@ -15,9 +15,25 @@ extension Color {
     static let faintLine = themed(light: 0xd5d2cb, dark: 0x55524c)
     static let ink = themed(light: 0x2d2b28, dark: 0xecebe7)
     static let muted = themed(light: 0x736f68, dark: 0x9c988f)
+    /// 달력의 일요일과 쉬는 날
+    static let redInk = inked("")
     static let thread = themed(light: 0xc4463c, dark: 0xe0675c)
     /// 캐릭터 얼굴 뒤에 까는 살구색. 그림 안의 색이라 어두운 화면에서도 같다
     static let cream = Color(uiColor: UIColor(hex: 0xfff6ec))
+
+    /// 카드 위에 color를 amount만큼 칠한 불투명한 색. color를 읽지 못하면 실 색이다
+    static func onCard(_ color: String, _ amount: CGFloat) -> Color { blended(color, amount, with: .card) }
+
+    /// 작은 글자도 읽히게 글자색에 섞은 color
+    static func inked(_ color: String) -> Color { blended(color, color.isEmpty ? 0.8 : 0.6, with: .ink) }
+
+    private static func blended(_ color: String, _ amount: CGFloat, with base: Color) -> Color {
+        let top = UIColor(Color(hex: color)), bottom = UIColor(base)
+        return Color(uiColor: UIColor { traits in
+            let mixed = zip(top.resolvedColor(with: traits).rgb, bottom.resolvedColor(with: traits).rgb).map { $0 * amount + $1 * (1 - amount) }
+            return UIColor(red: mixed[0], green: mixed[1], blue: mixed[2], alpha: 1)
+        })
+    }
 
     /// 서버가 주는 #rrggbb. 읽지 못하면 실 색을 쓴다
     init(hex text: String) {
@@ -32,6 +48,12 @@ extension Color {
 extension UIColor {
     convenience init(hex: UInt32) {
         self.init(red: CGFloat((hex >> 16) & 0xff) / 255, green: CGFloat((hex >> 8) & 0xff) / 255, blue: CGFloat(hex & 0xff) / 255, alpha: 1)
+    }
+
+    fileprivate var rgb: [CGFloat] {
+        var red: CGFloat = 0, green: CGFloat = 0, blue: CGFloat = 0
+        getRed(&red, green: &green, blue: &blue, alpha: nil)
+        return [red, green, blue]
     }
 }
 
@@ -52,6 +74,17 @@ enum WidgetAssets {
     static func image(_ name: String) -> UIImage? {
         guard let path = directory?.appendingPathComponent(name + ".png").path else { return nil }
         return UIImage(contentsOfFile: path)
+    }
+
+    /// 달력 꾸미기의 무늬 틀. 이름은 deco-tape-check-100 같은 꼴이고, 끝의 수는 불투명도에 곱할 비율(%)이다. 웹이 새 무늬를 보내면 앱을 고치지 않아도 찾는다
+    static func decoMasks(kind: String, pattern: String) -> [(image: UIImage, scale: Double)] {
+        guard let directory, let files = try? FileManager.default.contentsOfDirectory(atPath: directory.path) else { return [] }
+        let prefix = "deco-\(kind)-\(pattern)-"
+        return files.sorted().compactMap { file in
+            guard file.hasPrefix(prefix), file.hasSuffix(".png"), let scale = Double(file.dropFirst(prefix.count).dropLast(4)),
+                  let image = image(String(file.dropLast(4)))?.cgImage else { return nil }
+            return (UIImage(cgImage: image, scale: 3, orientation: .up), scale / 100)
+        }
     }
 }
 

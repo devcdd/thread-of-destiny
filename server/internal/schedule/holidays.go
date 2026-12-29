@@ -151,7 +151,8 @@ func parseSpecialDays(status int, body []byte, restOnly bool) ([]holiday, error)
 	return list, nil
 }
 
-func (a *Service) holidaysBetween(ctx context.Context, from, to core.Day) ([]holiday, error) {
+// HolidaysBetween은 from과 to 사이의 쉬는 날이다. 날짜순이다.
+func (a *Service) HolidaysBetween(ctx context.Context, from, to core.Day) ([]holiday, error) {
 	rows, err := a.DB.Query(ctx, `select day, name from holidays where day >= $1 and day <= $2 order by day, name`, from, to)
 	if err != nil {
 		return nil, err

@@ -194,6 +194,7 @@ type widgetSummary struct {
 	// 이 커플에서 내가 지금까지 찌른 횟수
 	PokeTotal int             `json:"pokeTotal"`
 	Schedule  *widgetSchedule `json:"schedule"`
+	Calendar  *widgetCalendar `json:"calendar"`
 	// mine은 상대가 돌보는 내 캐릭터, partner는 내가 돌보는 상대 캐릭터다.
 	Pets  map[string]widgetPet `json:"pets"`
 	Diary widgetDiary          `json:"diary"`
@@ -249,6 +250,7 @@ func (a *Service) HandleWidgetSummary(w http.ResponseWriter, r *http.Request) er
 			}
 			return err
 		},
+		func() (err error) { res.Calendar, err = a.widgetCalendarOf(ctx, u, core.DayOf(now)); return },
 		func() (err error) { res.Pets, err = a.widgetPetsOf(ctx, u, partner); return },
 		func() (err error) { res.Diary, err = a.widgetDiaryOf(ctx, u, partner, core.DayOf(now)); return },
 		func() (err error) { res.Map, err = a.widgetMapOf(ctx, u); return },

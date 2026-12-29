@@ -17,6 +17,38 @@ struct WidgetSummary: Codable, Sendable {
         let owner: String
     }
 
+    /// 캘린더 위젯이 그릴 것. 서버 calendar.go의 widgetCalendar와 맞춘다
+    struct CalendarInfo: Codable, Sendable {
+        let items: [CalendarItem]
+        let holidays: [String]
+        let decos: [Deco]
+    }
+
+    struct CalendarItem: Codable, Sendable {
+        let title: String
+        let startsOn: String
+        let endsOn: String
+        /// both, me, partner, anniversary
+        let owner: String
+        /// 종일 일정과 기념일에는 없다
+        var startTime: String?
+    }
+
+    struct Deco: Codable, Sendable {
+        /// tape, fill
+        let kind: String
+        let pattern: String
+        let color: String
+        /// 불투명도(%)
+        let opacity: Int
+        let startsOn: String
+        let endsOn: String
+
+        func looksSame(as other: Deco) -> Bool {
+            kind == other.kind && pattern == other.pattern && color == other.color && opacity == other.opacity
+        }
+    }
+
     struct Stats: Codable, Sendable {
         let fullness: Int
         let energy: Int
@@ -109,6 +141,8 @@ struct WidgetSummary: Codable, Sendable {
     let partner: Person?
     let pokeTotal: Int
     let schedule: Schedule?
+    /// 예전 서버는 주지 않는다
+    var calendar: CalendarInfo?
     /// mine은 상대가 돌보는 내 캐릭터, partner는 내가 돌보는 상대 캐릭터다
     let pets: [String: Pet]?
     let diary: Diary
@@ -180,6 +214,7 @@ extension WidgetSummary {
         partner: Person(id: "partner", nickname: "서연", color: "#c4697c"),
         pokeTotal: 12,
         schedule: Schedule(title: "제주도 여행", startsOn: Day.text(Date().addingTimeInterval(12 * 86400)), endsOn: Day.text(Date().addingTimeInterval(14 * 86400)), startTime: nil, owner: "both"),
+        calendar: sampleCalendar,
         pets: [
             "mine": Pet(name: "도윤", level: 11, stats: Stats(fullness: 54, energy: 63, happiness: 72), ready: true),
             "partner": Pet(name: "서연", level: 12, stats: Stats(fullness: 82, energy: 46, happiness: 91), ready: true),
@@ -193,6 +228,24 @@ extension WidgetSummary {
         ),
         foods: Foods(today: Food(no: 23, name: "마라탕", categories: ["chinese", "asian"]), todo: 37, done: 43)
     )
+
+    private static var sampleCalendar: CalendarInfo {
+        func day(_ offset: Int) -> String { Day.text(Date().addingTimeInterval(Double(offset) * 86400)) }
+        func item(_ title: String, _ from: Int, _ to: Int, _ owner: String) -> CalendarItem {
+            CalendarItem(title: title, startsOn: day(from), endsOn: day(to), owner: owner)
+        }
+        return CalendarInfo(
+            items: [
+                item("300일", 5, 5, "anniversary"), item("제주도 여행", 12, 14, "both"), item("저녁 약속", 0, 0, "both"), item("영화", 3, 3, "both"), item("전시", -6, -6, "both"),
+                item("치과", 0, 0, "me"), item("회식", 1, 1, "partner"), item("필라테스", -2, -2, "partner"), item("헬스", 6, 6, "me"),
+            ],
+            holidays: [],
+            decos: [
+                Deco(kind: "fill", pattern: "solid", color: "#f5cf4f", opacity: 17, startsOn: day(12), endsOn: day(14)),
+                Deco(kind: "tape", pattern: "check", color: "#e57aa5", opacity: 100, startsOn: day(0), endsOn: day(2)),
+            ]
+        )
+    }
 }
 
 /// 서버는 날짜를 한국 시간 기준 YYYY-MM-DD로 준다

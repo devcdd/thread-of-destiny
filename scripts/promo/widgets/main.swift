@@ -73,6 +73,12 @@ Task { @MainActor in
 
     draw("poke", .systemSmall, small, PokeWidgetView(entry: PokeEntry(date: now, content: content, hits: 0, total: summary.pokeTotal)))
     draw("schedule", .systemSmall, small, ScheduleWidgetView(entry: entry))
+    draw("calendar-week", .systemMedium, medium, CalendarWidgetView(entry: CalendarEntry(date: now, content: content, style: .labels), span: .week))
+    draw("calendar-week-dots", .systemMedium, medium, CalendarWidgetView(entry: CalendarEntry(date: now, content: content, style: .dots), span: .week))
+    draw("calendar-two-weeks", .systemMedium, medium, CalendarWidgetView(entry: CalendarEntry(date: now, content: content, style: .labels), span: .twoWeeks))
+    draw("calendar-two-weeks-dots", .systemMedium, medium, CalendarWidgetView(entry: CalendarEntry(date: now, content: content, style: .dots), span: .twoWeeks))
+    draw("calendar-month", .systemLarge, large, CalendarWidgetView(entry: CalendarEntry(date: now, content: content, style: .labels), span: .month))
+    draw("calendar-month-dots", .systemLarge, large, CalendarWidgetView(entry: CalendarEntry(date: now, content: content, style: .dots), span: .month))
     draw("write", .systemSmall, small, WriteWidgetView(entry: entry))
     draw("food", .systemSmall, small, FoodWidgetView(entry: FoodEntry(date: now, content: content, style: .bar)))
     draw("food-medium", .systemMedium, medium, FoodWidgetView(entry: FoodEntry(date: now, content: content, style: .bar)))

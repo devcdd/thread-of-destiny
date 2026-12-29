@@ -169,7 +169,7 @@ func (a *Service) HandleListSchedules(w http.ResponseWriter, r *http.Request) er
 	if err != nil {
 		return err
 	}
-	holidays, err := a.holidaysBetween(ctx, from, to)
+	holidays, err := a.HolidaysBetween(ctx, from, to)
 	if err != nil {
 		return err
 	}

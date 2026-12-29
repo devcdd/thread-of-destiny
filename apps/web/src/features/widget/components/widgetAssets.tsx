@@ -6,13 +6,14 @@ import { INK, type ICharacterSpec } from "@/features/pet/parts.js";
 import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
 import { PokeArt } from "@/features/poke/components/PokeArt";
 import { TRAVELER_ICONS } from "@/features/map/components/TravelIcons";
+import { DECO_MASKS } from "@/features/widget/decoMasks";
 import { nativeApp } from "@/shared/lib/nativeApp";
 
 // 캐릭터는 parts.js가 SVG로 그려서 위젯(SwiftUI)이 직접 그리지 못한다. 여기서 PNG로 만들어 앱에 넘기면 위젯이 그 파일을 읽는다.
 // 그림 이름과 크기는 apps/ios/ThreadWidgets의 WidgetAssets.image("…")를 부르는 쪽과 맞춘다.
 
 // 그리는 방법을 바꾸면 올린다. 캐릭터가 그대로여도 앱이 그림을 다시 받는다.
-const ASSETS_VERSION = 4;
+const ASSETS_VERSION = 5;
 
 type TWho = "mine" | "partner";
 
@@ -97,6 +98,7 @@ export const renderWidgetAssets = async (pet: IPet) => {
     ["icon-foodbook", iconOf(<FoodBookIcon />)],
   ];
   for (const [id, Icon] of Object.entries(TRAVELER_ICONS)) jobs.push([`traveler-${id}`, iconOf(<Icon />)]);
+  for (const { name, svg, width, height } of DECO_MASKS) jobs.push([name, rasterize(svg, width, height)]);
   for (const who of ["mine", "partner"] as const) {
     const spec = specs[who];
     if (!spec) continue;
