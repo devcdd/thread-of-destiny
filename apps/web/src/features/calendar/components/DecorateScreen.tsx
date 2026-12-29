@@ -9,6 +9,7 @@ import { haptic } from "@/shared/lib/haptics";
 import { newId } from "@/shared/lib/newId";
 import { useToast } from "@/shared/ui/Toast";
 import { Button, ChevronIcon, cx, Segmented, useScrollLock } from "@/shared/ui/ui";
+import { TapeRoll } from "./TapeRoll";
 
 /** 긋는 동안 미리 보여 주는 꾸미기의 id */
 export const GHOST_ID = "ghost";
@@ -232,16 +233,11 @@ export const DecorateScreen = ({ month, decos, onMoveMonth, renderMonth, onClose
           <div className="grid grid-cols-5 gap-y-1 pt-1 [@media(max-height:740px)]:-mx-3 [@media(max-height:740px)]:auto-cols-[4.5rem] [@media(max-height:740px)]:grid-flow-col [@media(max-height:740px)]:grid-cols-none [@media(max-height:740px)]:overflow-x-auto [@media(max-height:740px)]:px-3">
             {DECO_STYLES[kind].map(style => (
               <ToolButton key={style.id} name={style.name} isOn={tool === style.id} onPick={() => pickTool(style.id)}>
-                <span
-                  className={cx("flex size-12 items-center justify-center", kind === "tape" ? "rounded-full" : "rounded-2xl border border-line")}
-                  style={{ background: style.background }}
-                >
-                  {kind === "tape" && <span className="size-5 rounded-full border-[3px] border-[#d9c9ae] bg-paper" />}
-                </span>
+                {kind === "tape" ? <TapeRoll style={style} /> : <span className="block size-11 rounded-xl border border-line" style={{ background: style.background }} />}
               </ToolButton>
             ))}
             <ToolButton name="지우기" isOn={isErasing} onPick={() => pickTool(ERASER)}>
-              <span className="flex size-12 items-center justify-center rounded-full border border-line bg-card">
+              <span className="flex size-11 items-center justify-center rounded-xl border border-line bg-card">
                 <EraserIcon />
               </span>
             </ToolButton>
@@ -253,8 +249,16 @@ export const DecorateScreen = ({ month, decos, onMoveMonth, renderMonth, onClose
 };
 
 const ToolButton = ({ name, isOn, onPick, children }: { name: string; isOn: boolean; onPick: () => void; children: ReactNode }) => (
-  <button type="button" aria-pressed={isOn} onClick={onPick} className={cx("flex flex-col items-center gap-1 pt-1 pb-1.5 active:opacity-60", isOn ? "font-bold text-ink" : "text-muted")}>
-    <span className={cx("rounded-full p-0.5", isOn && "ring-2 ring-ink")}>{children}</span>
+  <button
+    type="button"
+    aria-pressed={isOn}
+    onClick={onPick}
+    className={cx(
+      "flex flex-col items-center gap-2 rounded-2xl border pt-2.5 pb-1.5 transition-colors active:opacity-60",
+      isOn ? "border-ink/60 bg-card font-bold text-ink shadow-sm" : "border-transparent text-muted",
+    )}
+  >
+    {children}
     <span className="text-[0.75rem] whitespace-nowrap">{name}</span>
   </button>
 );

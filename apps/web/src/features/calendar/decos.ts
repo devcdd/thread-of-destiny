@@ -5,6 +5,8 @@ export interface IDecoStyle {
   name: string;
   /** CSS background. 어두운 화면에서도 날짜와 일정이 읽히게 카드색에 섞은 색만 쓴다 */
   background: string;
+  /** 테이프 롤 윗면에 비치는 종이 색. 테이프에만 있다 */
+  color?: string;
 }
 
 const mix = (color: string, percent: number) => `color-mix(in srgb, ${color} ${percent}%, var(--color-card))`;
@@ -24,18 +26,19 @@ const check = (color: string) => {
 };
 
 const TAPES: IDecoStyle[] = [
-  { id: "pink-check", name: "분홍 체크", background: check(PINK) },
-  { id: "yellow-check", name: "노랑 체크", background: check(YELLOW) },
-  { id: "blue-stripe", name: "파랑 줄무늬", background: `repeating-linear-gradient(115deg, ${mix(BLUE, 45)} 0 5px, ${mix(BLUE, 16)} 5px 10px)` },
-  { id: "green-dot", name: "초록 물방울", background: `radial-gradient(circle, var(--color-card) 1.8px, transparent 2.2px) 0 0/8px 8px, ${mix(GREEN, 50)}` },
-  { id: "violet-stripe", name: "보라 줄무늬", background: `repeating-linear-gradient(90deg, ${mix(VIOLET, 45)} 0 3px, ${mix(VIOLET, 16)} 3px 8px)` },
+  { id: "pink-check", name: "분홍 체크", color: PINK, background: check(PINK) },
+  { id: "yellow-check", name: "노랑 체크", color: YELLOW, background: check(YELLOW) },
+  { id: "blue-stripe", name: "파랑 줄무늬", color: BLUE, background: `repeating-linear-gradient(115deg, ${mix(BLUE, 45)} 0 5px, ${mix(BLUE, 16)} 5px 10px)` },
+  { id: "green-dot", name: "초록 물방울", color: GREEN, background: `radial-gradient(circle, var(--color-card) 1.8px, transparent 2.2px) 0 0/8px 8px, ${mix(GREEN, 50)}` },
+  { id: "violet-stripe", name: "보라 줄무늬", color: VIOLET, background: `repeating-linear-gradient(90deg, ${mix(VIOLET, 45)} 0 3px, ${mix(VIOLET, 16)} 3px 8px)` },
   {
     id: "teal-grid",
     name: "청록 모눈",
+    color: TEAL,
     background: `linear-gradient(90deg, ${mix(TEAL, 65)} 1px, transparent 1px) 0 0/6px 6px, linear-gradient(${mix(TEAL, 65)} 1px, transparent 1px) 0 0/6px 6px, ${mix(TEAL, 16)}`,
   },
-  { id: "apricot", name: "살구 단색", background: mix(APRICOT, 50) },
-  { id: "thread", name: "붉은 실", background: `repeating-linear-gradient(90deg, ${THREAD} 0 7px, transparent 7px 11px) 0 50%/100% 2px no-repeat, ${mix(THREAD, 16)}` },
+  { id: "apricot", name: "살구 단색", color: APRICOT, background: mix(APRICOT, 50) },
+  { id: "thread", name: "붉은 실", color: THREAD, background: `repeating-linear-gradient(90deg, ${THREAD} 0 7px, transparent 7px 11px) 0 50%/100% 2px no-repeat, ${mix(THREAD, 16)}` },
 ];
 
 // 넓게 깔려서 테이프 색을 그대로 쓰면 탁해 보인다.
