@@ -103,5 +103,8 @@ export const useDayRangeDrag = (onPick: (range: TDayRange) => void) => {
   /** 방금 끝난 손짓이 기간을 고르던 것인지. touchend는 pointerup보다 늦게 와서, 달을 넘기는 스와이프와 가를 때 쓴다 */
   const wasDragging = () => wasHeldRef.current;
 
-  return { range, wasDragging, gridProps: { ref: gridRef, onPointerDown } };
+  /** 두 손가락으로 벌리기 시작하면 고르던 기간을 버린다 */
+  const cancel = () => stopRef.current?.();
+
+  return { range, wasDragging, cancel, gridProps: { ref: gridRef, onPointerDown } };
 };

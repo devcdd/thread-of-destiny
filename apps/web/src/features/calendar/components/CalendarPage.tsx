@@ -44,6 +44,7 @@ import { addPhoneSpans, byCellPriority, coversDay, fillCell, isMultiDay, layoutW
 import { dayTimeLabel, upcomingTimeLabel } from "@/features/calendar/scheduleTime";
 import { SubscribeDialog } from "./SubscribeDialog";
 import { useDayRangeDrag, type TDayRange } from "@/features/calendar/useDayRangeDrag";
+import { useWeekPinch } from "@/features/calendar/useWeekPinch";
 import { onCalendarFocus, rememberViewedDay, viewedDay } from "@/features/calendar/viewedDay";
 import { MonthPickerDialog } from "./MonthPickerDialog";
 import { PhoneCalendarPicker } from "./PhoneCalendarPicker";
@@ -322,7 +323,15 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
     haptic("selection");
     showMonth(addMonths(month, delta));
   };
-  const swipeMonth = useHorizontalSwipe(isPrev => !rangeDrag.wasDragging() && moveMonth(isPrev ? -1 : 1));
+  const weekLinesRef = useRef<number[]>([]);
+  const weekPinch = useWeekPinch({
+    areaRef: calendarRef,
+    gridRef: rangeDrag.gridProps.ref,
+    month,
+    linesOf: index => weekLinesRef.current[index] ?? 0,
+    onStart: rangeDrag.cancel,
+  });
+  const swipeMonth = useHorizontalSwipe(isPrev => !rangeDrag.wasDragging() && !weekPinch.wasPinching() && moveMonth(isPrev ? -1 : 1));
   /** 다가오는 기념일을 누르면 그날로 달력을 옮기고 달력이 보이게 올린다 */
   const focusDay = (day: string) => {
     haptic("selection");
@@ -382,11 +391,9 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
             const lanes = addPhoneSpans(week, layoutWeek(week, schedules), phoneEvents, day => ourLabels.get(day)?.length ?? 0, limit);
             const pieces = decoPiecesOf(week, shownDecos);
             const row = weekIndex + 1;
-            const cells = week.map((day, weekday) => {
-              const index = weekIndex * 7 + weekday;
-              if (!day) return <span key={`blank-${index}`} style={{ gridRow: row, gridColumn: weekday + 1 }} />;
+            const labelsOf = (day: string): ICellLabel[] => {
               const items = itemsOf(day);
-              const labels: ICellLabel[] = [
+              return [
                 ...(ourLabels.get(day) ?? []),
                 // 우리 일정이 +n으로 밀리지 않게 뒤에 둔다.
                 ...items.phoneEvents.filter(event => !isMultiDay(event)).map(event => ({ key: `phone:${event.id}`, text: event.title, ...phoneChipOf(event) })),
@@ -400,8 +407,17 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
                 })),
                 ...items.specialDays.map(h => ({ key: `special:${h.name}`, text: h.name, color: "var(--color-muted)", background: "transparent", optional: true })),
               ];
+            };
+            const fullCells = new Map(week.flatMap(day => (day ? [[day, fillCell(lanes.get(day) ?? [], labelsOf(day), Infinity)] as const] : [])));
+            if (!decorating) weekLinesRef.current[weekIndex] = Math.max(0, ...[...fullCells.values()].map(cell => cell.visible.length));
+            const stretch = decorating ? undefined : weekPinch.stretchOf(weekIndex, limit);
+            const cells = week.map((day, weekday) => {
+              const index = weekIndex * 7 + weekday;
+              if (!day) return <span key={`blank-${index}`} data-week={decorating ? undefined : weekIndex} style={{ gridRow: row, gridColumn: weekday + 1 }} />;
+              const items = itemsOf(day);
               const isSelected = decorating ? decorating.isMarked(day) : day === selected;
-              const cell = fillCell(lanes.get(day) ?? [], labels, limit);
+              const cell = fillCell(lanes.get(day) ?? [], labelsOf(day), limit);
+              const rows = (stretch && fullCells.get(day)?.visible) ?? cell.visible;
               const gift = items.gifts[0];
               return (
                 <button
@@ -421,7 +437,8 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
                   aria-current={day === today ? "date" : undefined}
                   aria-pressed={isSelected}
                   data-day={day}
-                  style={{ gridRow: row, gridColumn: weekday + 1 }}
+                  data-week={decorating ? undefined : weekIndex}
+                  style={{ gridRow: row, gridColumn: weekday + 1, height: stretch?.height }}
                   onClick={event => {
                     // 손가락과 마우스는 pointer 이벤트로 받는다. 키보드로 누른 클릭만 detail이 0이다.
                     if (decorating) return event.detail === 0 && decorating.onKeyPick(day);
@@ -432,7 +449,9 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
                   }}
                   className={cx(
                     "relative flex min-w-0 flex-col items-stretch gap-0.5 px-0.5 py-1 text-left",
-                    !decorating && "min-h-16 sm:min-h-20",
+                    !decorating && !stretch && "min-h-16 sm:min-h-20",
+                    // 줄이 칸보다 많은 동안 날짜 숫자가 눌리지 않게 한다.
+                    stretch && "*:shrink-0",
                     // 위와 왼쪽 경계선은 옆 칸의 것이라 1px 넓혀서, 테두리가 네 면의 경계선에 겹치게 한다.
                     isSelected
                       ? "bg-ink/[0.06] after:pointer-events-none after:absolute after:-top-px after:right-0 after:bottom-0 after:-left-px after:border after:border-ink/40"
@@ -463,8 +482,8 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
                       <GiftArt kind={gift.kind} still accent={gift.fromMe ? colors.mine : colors.partner} className="size-3.5 sm:size-5" />
                     </span>
                   )}
-                  {cell.visible.map((entry, lane) =>
-                    !entry ? (
+                  {rows.map((entry, lane) => {
+                    const line = !entry ? (
                       <span key={`lane-${lane}`} aria-hidden className={cx(LABEL_CLASS, "invisible")}>
                         {"\u00a0"}
                       </span>
@@ -479,9 +498,28 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
                           {entry.text}
                         </span>
                       </span>
-                    ),
+                    );
+                    if (!stretch || lane < limit) return line;
+                    const isSpanStart = entry !== null && "length" in entry && entry.index === 0;
+                    return (
+                      // 펼치는 동안 흐려져도 막대의 이름이 옆 칸 막대에 가리지 않게 첫 조각을 위에 둔다.
+                      <span
+                        key={`more-${lane}`}
+                        className={cx("pointer-events-none relative flex flex-col", isSpanStart && "z-[1]")}
+                        style={{ opacity: stretch.lineOpacity(lane) }}
+                      >
+                        {line}
+                      </span>
+                    );
+                  })}
+                  {!decorating && cell.hiddenCount > 0 && (
+                    <span
+                      className={cx("px-0.5 text-muted", LABEL_TEXT, stretch && "pointer-events-none absolute left-0.5")}
+                      style={stretch && { top: stretch.moreTop, opacity: stretch.moreOpacity }}
+                    >
+                      +{cell.hiddenCount}
+                    </span>
                   )}
-                  {!decorating && cell.hiddenCount > 0 && <span className={cx("px-0.5 text-muted", LABEL_TEXT)}>+{cell.hiddenCount}</span>}
                 </button>
               );
             });
@@ -515,7 +553,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
       {/* 달력을 좌우로 밀면 이전 달과 다음 달로 넘긴다. 좁은 화면에서는 페이지 여백과 카드 여백이 겹쳐 칸이 좁아져서, 카드를 화면 끝까지 펼친다. */}
       <section
         ref={calendarRef}
-        className="relative -mx-3 scroll-mt-[calc(env(safe-area-inset-top)+4.5rem)] border-y border-line bg-card px-1 py-3 sm:mx-0 sm:rounded-3xl sm:border sm:p-4"
+        className="relative -mx-3 touch-pan-x touch-pan-y scroll-mt-[calc(env(safe-area-inset-top)+4.5rem)] border-y border-line bg-card px-1 py-3 sm:mx-0 sm:rounded-3xl sm:border sm:p-4"
         {...swipeMonth}
       >
         <div className="mb-2 flex items-center gap-1">
