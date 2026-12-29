@@ -125,44 +125,83 @@ struct CalendarSlot {
     let from: Int
     let length: Int
     let lane: Int
+    /// 한 줄로 이을 수 없는 막대를 빈 줄이 있는 날에만 꺼내 보인 조각인지
+    var isExcerpt = false
+
+    var days: Range<Int> { from..<from + length }
 }
 
 struct CalendarWeekLayout {
+    private typealias Placed = (item: WidgetSummary.CalendarItem, days: ClosedRange<Int>)
+
     var slots: [CalendarSlot] = []
     /// 날마다 다 넣지 못한 일정 수
     var hidden = Array(repeating: 0, count: 7)
 
-    /// 이름표를 lanes줄까지 놓는다. 웹 spanLayout.ts처럼 여러 날 일정이 위 줄을 먼저 갖고, 남은 줄을 items 순서대로 채운다
+    /// 점으로 그릴 때 날짜 뒤에 까는 띠. 잇지 못한 막대는 점으로 찍어서 뺀다
+    var bands: [CalendarSlot] { slots.filter { !$0.isExcerpt } }
+
+    /// 이름표를 lanes줄까지 놓는다. 규칙은 웹 spanLayout.ts의 layoutWeek와 맞춘다.
+    /// 이 주에서 한 줄로 이을 수 있는 막대가 먼저 줄을 갖고, 남은 줄을 하루짜리로 채운 뒤에도 비면 잇지 못한 막대를 조각으로 꺼내 보인다
     init(week: [String], items: [WidgetSummary.CalendarItem], lanes: Int) {
-        var taken = Array(repeating: Set<Int>(), count: 7)
-        func place(_ item: WidgetSummary.CalendarItem, _ days: ClosedRange<Int>) {
-            var lane = 0
-            while days.contains(where: { taken[$0].contains(lane) }) { lane += 1 }
-            for day in days {
-                taken[day].insert(lane)
-                if lane >= lanes { hidden[day] += 1 }
-            }
-            if lane < lanes { slots.append(CalendarSlot(item: item, from: days.lowerBound, length: days.count, lane: lane)) }
-        }
-        let placed = items.compactMap { item in Self.covered(week, item.startsOn, item.endsOn).map { (item: item, days: $0) } }
-        func isAhead(_ a: (item: WidgetSummary.CalendarItem, days: ClosedRange<Int>), _ b: (item: WidgetSummary.CalendarItem, days: ClosedRange<Int>)) -> Bool {
+        let placed: [Placed] = items.compactMap { item in Self.covered(week, item.startsOn, item.endsOn).map { (item, $0) } }
+        let bars = placed.filter { $0.item.startsOn < $0.item.endsOn }.sorted { a, b in
+            if a.item.isPhone != b.item.isPhone { return b.item.isPhone }
             if a.days.lowerBound != b.days.lowerBound { return a.days.lowerBound < b.days.lowerBound }
             if a.days.count != b.days.count { return a.days.count > b.days.count }
             return a.item.startsOn < b.item.startsOn
         }
-        for span in placed.filter({ !$0.item.isPhone && $0.item.startsOn < $0.item.endsOn }).sorted(by: isAhead) { place(span.item, span.days) }
-        for single in placed where !single.item.isPhone && single.item.startsOn == single.item.endsOn { place(single.item, single.days) }
-        // 폰 일정은 우리 일정을 밀어내지 않게 남은 줄에 놓는다. 웹 addPhoneSpans처럼 lanes줄 안에서 이을 수 있는 날까지 잇고, 막히면 끊는다.
-        for span in placed.filter({ $0.item.isPhone && $0.item.startsOn < $0.item.endsOn }).sorted(by: isAhead) {
-            var start = span.days.lowerBound
-            while start <= span.days.upperBound {
-                let ends = (0..<lanes).map { lane in (start...span.days.upperBound).prefix { !taken[$0].contains(lane) }.last ?? start }
-                let end = ends.max() ?? start
-                place(span.item, start...end)
-                start = end + 1
+        let singles = placed.filter { $0.item.startsOn == $0.item.endsOn }
+        let ourSingles = singles.filter { !$0.item.isPhone }
+
+        var whole: [Placed] = [], folded: [Placed] = []
+        for bar in bars {
+            let fits = bar.days.allSatisfy { day in
+                let above = whole.filter { $0.days.contains(day) }
+                // 폰 일정의 막대는 그날 우리 일정이 한 줄은 보이게 남긴다.
+                let isReserved = bar.item.isPhone && !above.contains { !$0.item.isPhone } && ourSingles.contains { $0.days.contains(day) }
+                return above.count + (isReserved ? 1 : 0) < lanes
+            }
+            if fits { whole.append(bar) } else { folded.append(bar) }
+        }
+        // 우리 막대를 윗줄에 두되, 그러다 끊기는 막대가 생기면 시작하는 순서로 놓는다.
+        slots = Self.stacked(whole, lanes: lanes) ?? Self.stacked(whole.sorted { $0.days.lowerBound < $1.days.lowerBound }, lanes: lanes) ?? []
+
+        for single in ourSingles + singles.filter(\.item.isPhone) {
+            let day = single.days.lowerBound
+            if let lane = (0..<lanes).first(where: { isFree($0, on: day) }) {
+                slots.append(CalendarSlot(item: single.item, from: day, length: 1, lane: lane))
+            } else {
+                hidden[day] += 1
             }
         }
-        for single in placed where single.item.isPhone && single.item.startsOn == single.item.endsOn { place(single.item, single.days) }
+        for bar in folded {
+            var start = bar.days.lowerBound
+            while start <= bar.days.upperBound {
+                let runs = (0..<lanes).map { lane in
+                    CalendarSlot(item: bar.item, from: start, length: (start...bar.days.upperBound).prefix { isFree(lane, on: $0) }.count, lane: lane, isExcerpt: true)
+                }
+                if let longest = runs.max(by: { $0.length < $1.length }), longest.length > 0 {
+                    slots.append(longest)
+                    start += longest.length
+                } else {
+                    hidden[start] += 1
+                    start += 1
+                }
+            }
+        }
+    }
+
+    private func isFree(_ lane: Int, on day: Int) -> Bool { !slots.contains { $0.lane == lane && $0.days.contains(day) } }
+
+    /// 막대마다 처음부터 끝까지 비어 있는 가장 윗줄을 준다. lanes줄을 넘기는 막대가 있으면 nil이다
+    private static func stacked(_ bars: [Placed], lanes: Int) -> [CalendarSlot]? {
+        var slots: [CalendarSlot] = []
+        for bar in bars {
+            guard let lane = (0..<lanes).first(where: { lane in !slots.contains { $0.lane == lane && $0.days.overlaps(Range(bar.days)) } }) else { return nil }
+            slots.append(CalendarSlot(item: bar.item, from: bar.days.lowerBound, length: bar.days.count, lane: lane))
+        }
+        return slots
     }
 
     /// 이 주에서 start부터 end까지가 차지하는 칸
@@ -409,7 +448,7 @@ private struct CalendarWeekRow: View {
                     .offset(x: cell * CGFloat(days.lowerBound) + (isTape ? 1 : 0), y: isTape ? top + 7 : 0)
             }
             if isDots {
-                ForEach(layout.slots.indices, id: \.self) { index in band(layout.slots[index]).offset(y: top) }
+                ForEach(layout.bands.indices, id: \.self) { index in band(layout.bands[index]).offset(y: top) }
             } else {
                 Rectangle().fill(Color.line).frame(width: size.width, height: 1)
             }
@@ -424,7 +463,7 @@ private struct CalendarWeekRow: View {
                 let slot = layout.slots[index]
                 label(slot.item)
                     .frame(width: cell * CGFloat(slot.length) - 3, height: Self.labelHeight)
-                    .opacity((slot.from..<slot.from + slot.length).allSatisfy { isOutside(week[$0]) } ? 0.4 : 1)
+                    .opacity(slot.days.allSatisfy { isOutside(week[$0]) } ? 0.4 : 1)
                     .offset(x: cell * CGFloat(slot.from) + 1.5, y: Self.dateHeight + CGFloat(slot.lane) * Self.laneHeight)
             }
             HStack(spacing: 0) {
@@ -439,7 +478,7 @@ private struct CalendarWeekRow: View {
     }
 
     private func dots(_ day: String, _ index: Int, _ layout: CalendarWeekLayout) -> some View {
-        let isBanded = layout.slots.first { ($0.from..<$0.from + $0.length).contains(index) }
+        let isBanded = layout.bands.first { $0.days.contains(index) }
         let left = items.filter { item in
             guard item.startsOn <= day, day <= item.endsOn else { return false }
             return isBanded.map { $0.item.title != item.title || $0.item.startsOn != item.startsOn || $0.item.owner != item.owner } ?? true
@@ -460,7 +499,7 @@ private struct CalendarWeekRow: View {
             topLeadingRadius: starts ? 10.5 : 0, bottomLeadingRadius: starts ? 10.5 : 0, bottomTrailingRadius: ends ? 10.5 : 0, topTrailingRadius: ends ? 10.5 : 0)
             .fill(LinearGradient(colors: colors, startPoint: .leading, endPoint: .trailing))
             .frame(width: cell * CGFloat(slot.length) - (starts ? inset : 0) - (ends ? inset : 0), height: 21)
-            .opacity((slot.from..<slot.from + slot.length).allSatisfy { isOutside(week[$0]) } ? 0.4 : 1)
+            .opacity(slot.days.allSatisfy { isOutside(week[$0]) } ? 0.4 : 1)
             .offset(x: cell * CGFloat(slot.from) + (starts ? inset : 0))
     }
 

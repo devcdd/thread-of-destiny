@@ -1,7 +1,8 @@
 import { describe, expect, it } from "vitest";
 import type { IAnniversary, ISchedule } from "./api";
 import type { IPhoneEvent } from "./phoneEvents";
-import { addPhoneSpans, byCellPriority, dayTitlesOf, fillCell, layoutWeek, type ISpanSlot } from "./spanLayout";
+import { addDays } from "@/shared/lib/dates";
+import { byCellPriority, coversDay, dayTitlesOf, isMultiDay, layoutWeek } from "./spanLayout";
 
 const schedule = (id: string, startsOn: string, endsOn: string, startTime: string | null = null): ISchedule => ({
   id,
@@ -23,66 +24,155 @@ const schedule = (id: string, startsOn: string, endsOn: string, startTime: strin
 // 2026년 12월 첫 주. 11월 29일과 30일은 앞 달이라 비어 있다.
 const week = [null, null, "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04", "2026-12-05"];
 
+interface ILabel {
+  key: string;
+  optional?: boolean;
+}
+
+const phone = (id: string, startsOn: string, endsOn: string) => ({ id, title: id, startsOn, endsOn }) as IPhoneEvent;
+
+/** 하루짜리 일정은 이름표로, 여러 날 일정은 막대로 놓는다. holidays는 자리가 남을 때만 보이는 이름표다 */
+const layout = (ours: ISchedule[], events: IPhoneEvent[] = [], { limit = 2, holidays = {} }: { limit?: number; holidays?: Record<string, string> } = {}) => {
+  const singles = (items: readonly { id: string; startsOn: string; endsOn: string }[], day: string): ILabel[] =>
+    items.filter(each => !isMultiDay(each) && each.startsOn === day).map(each => ({ key: each.id }));
+  const labelsOf = (day: string) => ({ ours: singles(ours, day), others: [...singles(events, day), ...(holidays[day] ? [{ key: holidays[day], optional: true }] : [])] });
+  return layoutWeek(week, { schedules: ours, phoneEvents: events, labelsOf }, limit);
+};
+
+type TLayout = ReturnType<typeof layout>;
+type TRow = NonNullable<ReturnType<TLayout["get"]>>["rows"][number];
+
+/** 줄마다 "이름 조각의 몇 번째 칸/조각 길이"로 적는다. 열어 그리는 쪽에는 <와 >를 붙인다 */
+const rowsOf = (cells: TLayout, day: string) =>
+  (cells.get(day)?.rows ?? []).map(row => {
+    if (!row || !("length" in row)) return row && row.key;
+    const name = "event" in row ? row.event.id : row.schedule.id;
+    return `${row.continuesBefore || row.joinsPrev ? "<" : ""}${name} ${row.index + 1}/${row.length}${row.continuesAfter || row.joinsNext ? ">" : ""}`;
+  });
+const shownOf = (cells: TLayout, day: string, limit = 2) => rowsOf(cells, day).slice(0, limit);
+
 describe("layoutWeek", () => {
   it("밤 11시에 시작해 다음 날 새벽에 끝나는 일정을 두 칸에 이어 놓는다", () => {
-    const night = schedule("night", "2026-12-02", "2026-12-03", "23:00");
-    const lanes = layoutWeek(week, [night]);
-    expect(lanes.get("2026-12-02")?.[0]).toMatchObject({ index: 0, length: 2, joinsPrev: false, joinsNext: true });
-    expect(lanes.get("2026-12-03")?.[0]).toMatchObject({ index: 1, joinsPrev: true, joinsNext: false });
+    const cells = layout([schedule("night", "2026-12-02", "2026-12-03", "23:00")]);
+    expect(cells.get("2026-12-02")?.rows[0]).toMatchObject({ index: 0, length: 2, joinsPrev: false, joinsNext: true });
+    expect(cells.get("2026-12-03")?.rows[0]).toMatchObject({ index: 1, joinsPrev: true, joinsNext: false });
   });
 
-  it("하루짜리 일정은 막대로 놓지 않는다", () => {
-    const lanes = layoutWeek(week, [schedule("one", "2026-12-02", "2026-12-02")]);
-    expect(lanes.size).toBe(0);
-  });
-
-  it("앞 달에서 이어지는 일정은 이 주의 첫 날짜부터 그린다", () => {
-    const lanes = layoutWeek(week, [schedule("trip", "2026-11-28", "2026-12-02")]);
-    expect(lanes.get("2026-12-01")?.[0]).toMatchObject({ index: 0, length: 2 });
+  it("앞 달에서 이어지는 일정은 이 주의 첫 날짜부터 왼쪽을 열어 그린다", () => {
+    const cells = layout([schedule("trip", "2026-11-28", "2026-12-02")]);
+    expect(rowsOf(cells, "2026-12-01")).toEqual(["<trip 1/2>"]);
+    expect(rowsOf(cells, "2026-12-02")).toEqual(["<trip 2/2"]);
   });
 
   it("겹치는 일정은 다른 줄에 놓고, 겹치지 않으면 위 줄을 다시 쓴다", () => {
-    const long = schedule("long", "2026-12-01", "2026-12-04");
-    const overlap = schedule("overlap", "2026-12-03", "2026-12-05");
-    const after = schedule("after", "2026-12-05", "2026-12-06");
-    const lanes = layoutWeek(week, [overlap, after, long]);
-    expect(lanes.get("2026-12-03")?.map(slot => slot?.schedule.id)).toEqual(["long", "overlap"]);
-    expect(lanes.get("2026-12-05")?.map(slot => slot?.schedule.id)).toEqual(["after", "overlap"]);
+    const cells = layout([schedule("overlap", "2026-12-03", "2026-12-05"), schedule("after", "2026-12-05", "2026-12-06"), schedule("long", "2026-12-01", "2026-12-04")]);
+    expect(rowsOf(cells, "2026-12-03")).toEqual(["<long 3/4>", "overlap 1/3>"]);
+    expect(rowsOf(cells, "2026-12-05")).toEqual(["after 1/1>", "<overlap 3/3"]);
   });
-});
 
-describe("addPhoneSpans", () => {
-  const phone = (id: string, startsOn: string, endsOn: string) => ({ id, title: id, startsOn, endsOn }) as IPhoneEvent;
-  const place = (ours: ISchedule[], events: IPhoneEvent[], labels: Record<string, number> = {}) =>
-    addPhoneSpans(week, layoutWeek(week, ours), events, day => labels[day] ?? 0, 2);
-  const at = (lanes: ReturnType<typeof place>, day: string) =>
-    Array.from(lanes.get(day) ?? [], slot => (!slot ? null : "event" in slot ? `${slot.event.id} ${slot.index + 1}/${slot.length}` : slot.schedule.id));
+  it.each(["우리 일정", "폰 일정"])("하루짜리 일정이 양쪽 날에 많아도 여러 날 %s을 한 줄로 잇는다", kind => {
+    const day = (id: string, on: string) => schedule(id, on, on);
+    const singles = [day("a", "2026-12-01"), day("c", "2026-12-01"), day("d", "2026-12-01"), day("e", "2026-12-02"), day("f", "2026-12-02"), day("g", "2026-12-02")];
+    const cells = kind === "우리 일정" ? layout([...singles, schedule("b", "2026-12-01", "2026-12-02")]) : layout(singles, [phone("b", "2026-12-01", "2026-12-02")]);
+    expect(shownOf(cells, "2026-12-01")).toEqual(["b 1/2>", "a"]);
+    expect(shownOf(cells, "2026-12-02")).toEqual(["<b 2/2", "e"]);
+    expect([cells.get("2026-12-01")?.hiddenCount, cells.get("2026-12-02")?.hiddenCount]).toEqual([2, 2]);
+  });
 
-  it("여러 날 폰 일정을 한 막대로 잇고, 하루짜리는 놓지 않는다", () => {
-    const lanes = place([], [phone("trip", "2026-12-02", "2026-12-04"), phone("one", "2026-12-02", "2026-12-02")]);
-    expect(["2026-12-02", "2026-12-03", "2026-12-04"].map(day => at(lanes, day))).toEqual([["trip 1/3"], ["trip 2/3"], ["trip 3/3"]]);
+  it.each(["우리 일정", "폰 일정"])("이름이 같아도 따로 등록한 %s은 잇지 않고 끝을 닫는다", kind => {
+    const spans = [["2026-12-01", "2026-12-02"], ["2026-12-03", "2026-12-03"], ["2026-12-04", "2026-12-05"]] as const;
+    const cells =
+      kind === "우리 일정" ? layout(spans.map(([from, to]) => schedule("class", from, to))) : layout([], spans.map(([from, to]) => phone("class", from, to)));
+    expect(week.flatMap(day => (day ? rowsOf(cells, day) : []))).toEqual(["class 1/2>", "<class 2/2", "class", "class 1/2>", "<class 2/2"]);
   });
 
   it("먼저 시작한 폰 일정이 있어도 우리 막대가 윗줄을 지킨다", () => {
-    const lanes = place([schedule("ours", "2026-12-03", "2026-12-04")], [phone("trip", "2026-12-01", "2026-12-04")]);
-    expect(at(lanes, "2026-12-01")).toEqual([null, "trip 1/4"]);
-    expect(at(lanes, "2026-12-03")).toEqual(["ours", "trip 3/4"]);
+    const cells = layout([schedule("ours", "2026-12-03", "2026-12-04")], [phone("trip", "2026-12-01", "2026-12-04")]);
+    expect(rowsOf(cells, "2026-12-01")).toEqual([null, "trip 1/4>"]);
+    expect(rowsOf(cells, "2026-12-03")).toEqual(["ours 1/2>", "<trip 3/4>"]);
   });
 
-  it("하루짜리 우리 일정이 있는 날에 맞춰 막대 전체를 아랫줄로 내린다", () => {
-    const lanes = place([], [phone("trip", "2026-12-01", "2026-12-03")], { "2026-12-02": 1 });
-    expect(["2026-12-01", "2026-12-02", "2026-12-03"].map(day => at(lanes, day)[1])).toEqual(["trip 1/3", "trip 2/3", "trip 3/3"]);
+  it("우리 막대를 윗줄에 두면 폰 일정이 끊길 때는 시작하는 순서로 놓아 잇는다", () => {
+    const wide = ["2026-12-06", "2026-12-07", "2026-12-08", "2026-12-09", "2026-12-10", "2026-12-11", "2026-12-12"];
+    const ours = [schedule("a", "2026-12-06", "2026-12-07"), schedule("b", "2026-12-07", "2026-12-08"), schedule("c", "2026-12-10", "2026-12-11")];
+    const cells = layoutWeek(wide, { schedules: ours, phoneEvents: [phone("p", "2026-12-08", "2026-12-10")], labelsOf: () => ({ ours: [], others: [] as ILabel[] }) }, 2);
+    expect(rowsOf(cells, "2026-12-08")).toEqual(["p 1/3>", "<b 2/2"]);
+    expect(rowsOf(cells, "2026-12-10")).toEqual(["<p 3/3", "c 1/2>"]);
   });
 
-  it("우리 일정으로 꽉 찬 날만 +n으로 보내고 앞뒤는 따로 잇는다", () => {
-    const lanes = place([], [phone("trip", "2026-12-01", "2026-12-05")], { "2026-12-03": 2 });
-    expect(at(lanes, "2026-12-02")).toEqual(["trip 2/2"]);
-    expect(at(lanes, "2026-12-03")).toEqual([null, null, "trip 1/1"]);
-    expect(at(lanes, "2026-12-04")).toEqual(["trip 1/2"]);
-    const labels: { key: string; optional?: boolean }[] = [{ key: "dinner" }, { key: "lunch" }];
-    const full = fillCell(lanes.get("2026-12-03") ?? [], labels, 2);
-    expect(full).toEqual({ visible: labels, hiddenCount: 1 });
+  it("폰 일정의 막대는 우리 일정이 한 줄은 보이게 남긴다", () => {
+    const dinner = schedule("dinner", "2026-12-02", "2026-12-02");
+    const events = [phone("trip", "2026-12-01", "2026-12-03"), phone("fair", "2026-12-01", "2026-12-03")];
+    const cells = layout([dinner], events);
+    expect(shownOf(cells, "2026-12-02")).toEqual(["<trip 2/3>", "dinner"]);
+    // 꾸미기 화면처럼 한 줄만 보이면 우리 일정이 있는 날에는 우리 일정만 보인다.
+    const single = layout([dinner], events.slice(0, 1), { limit: 1 });
+    expect(["2026-12-01", "2026-12-02", "2026-12-03"].map(day => shownOf(single, day, 1))).toEqual([["trip 1/1"], ["dinner"], ["trip 1/1"]]);
   });
+
+  it("줄이 모자란 막대는 빈 줄이 있는 날에만 끝을 닫은 조각으로 보이고, 펼치면 아래에 통째로 이어진다", () => {
+    const cells = layout([schedule("a", "2026-12-01", "2026-12-03"), schedule("c", "2026-12-02", "2026-12-03"), schedule("b", "2026-12-03", "2026-12-05")]);
+    expect(rowsOf(cells, "2026-12-03")).toEqual(["<a 3/3", "<c 2/2", "b 1/3>"]);
+    expect(cells.get("2026-12-03")?.hiddenCount).toBe(1);
+    expect(rowsOf(cells, "2026-12-04")).toEqual(["b 1/2>", null, "<b 2/3>"]);
+    expect(cells.get("2026-12-04")?.rows[0]).toMatchObject({ isExcerpt: true, joinsPrev: false, continuesBefore: false });
+    expect(cells.get("2026-12-04")?.hiddenCount).toBe(0);
+  });
+
+  it("줄이 모자란 막대의 조각은 하루짜리 일정을 밀어내지 않고, 공휴일보다는 먼저 놓는다", () => {
+    const bars = [schedule("a", "2026-12-01", "2026-12-02"), schedule("c", "2026-12-01", "2026-12-02"), schedule("b", "2026-12-02", "2026-12-04")];
+    const cells = layout([...bars, schedule("lunch", "2026-12-03", "2026-12-03"), schedule("dinner", "2026-12-03", "2026-12-03"), schedule("walk", "2026-12-04", "2026-12-04")], [], {
+      holidays: { "2026-12-04": "holiday" },
+    });
+    expect(shownOf(cells, "2026-12-03")).toEqual(["lunch", "dinner"]);
+    expect(cells.get("2026-12-03")?.hiddenCount).toBe(1);
+    expect(shownOf(cells, "2026-12-04")).toEqual(["walk", "b 1/1"]);
+    expect(cells.get("2026-12-04")?.hiddenCount).toBe(0);
+  });
+
+  it("크리스마스에 여행 막대가 걸쳐도 저녁 약속을 공휴일보다 먼저 넣고, 밀려난 공휴일은 +n에 세지 않는다", () => {
+    const cells = layout([schedule("trip", "2026-12-01", "2026-12-03"), schedule("dinner", "2026-12-02", "2026-12-02")], [], { holidays: { "2026-12-02": "christmas" } });
+    expect(rowsOf(cells, "2026-12-02")).toEqual(["<trip 2/3>", "dinner", "christmas"]);
+    expect(cells.get("2026-12-02")?.hiddenCount).toBe(0);
+  });
+});
+
+/** 되풀이해도 같은 값이 나오는 난수. 실패한 배치를 다시 만들 수 있게 한다 */
+const randomOf = (seed: number) => () => {
+  seed = (seed * 1_103_515_245 + 12_345) % 2_147_483_648;
+  return seed / 2_147_483_648;
+};
+
+it("일정을 아무렇게나 놓아도 열린 쪽에는 이어진 조각이 있고, 일정은 빠짐없이 보이거나 +n에 센다", () => {
+  const days = week.filter(day => day !== null);
+  const span = (random: () => number) => {
+    const start = Math.floor(random() * 9) - 2;
+    const end = start + Math.floor(random() * 4);
+    return [addDays("2026-12-01", start), addDays("2026-12-01", end)] as const;
+  };
+  for (let seed = 1; seed <= 2000; seed += 1) {
+    const random = randomOf(seed);
+    const limit = seed % 3 ? 2 : 1;
+    const ours = Array.from({ length: Math.floor(random() * 7) }, (_, index) => schedule(`s${index}`, ...span(random)));
+    const events = Array.from({ length: Math.floor(random() * 5) }, (_, index) => phone(`p${index}`, ...span(random)));
+    const cells = layout(ours, events, { limit });
+    const idOf = (row: TRow | undefined) => row && ("schedule" in row ? row.schedule.id : "event" in row ? row.event.id : row.key);
+    days.forEach((day, index) => {
+      const { rows = [], hiddenCount } = cells.get(day) ?? {};
+      const shown = rows.slice(0, limit);
+      const expected = [...ours, ...events].filter(each => coversDay(each, day)).map(each => each.id);
+      const ids = shown.flatMap(row => (row ? [idOf(row)] : []));
+      expect(new Set(ids).size, `seed ${seed} ${day}`).toBe(ids.length);
+      expect(ids.length + (hiddenCount ?? 0), `seed ${seed} ${day}`).toBe(expected.length);
+      if (hiddenCount) expect(shown.filter(Boolean).length, `seed ${seed} ${day}`).toBe(limit);
+      rows.forEach((row, lane) => {
+        if (!row || !("length" in row)) return;
+        const isLinked = (step: number) => idOf(cells.get(days[index + step] ?? "")?.rows[lane]) === idOf(row);
+        if (row.joinsPrev || row.continuesBefore) expect(row.joinsPrev ? isLinked(-1) : index === 0, `seed ${seed} ${day}`).toBe(true);
+        if (row.joinsNext || row.continuesAfter) expect(row.joinsNext ? isLinked(1) : index === days.length - 1, `seed ${seed} ${day}`).toBe(true);
+      });
+    });
+  }
 });
 
 describe("byCellPriority", () => {
@@ -119,29 +209,5 @@ describe("dayTitlesOf", () => {
     ] as IAnniversary[];
     expect(dayTitlesOf({ schedules, anniversaries }, "2026-12-02")).toEqual(["100일", "dinner", "business-trip", "pilates"]);
     expect(dayTitlesOf({ schedules, anniversaries }, "2026-12-06")).toEqual([]);
-  });
-});
-
-describe("fillCell", () => {
-  const bar = (id: string): ISpanSlot => ({ schedule: schedule(id, "2026-12-01", "2026-12-03"), index: 0, length: 3, joinsPrev: false, joinsNext: true });
-  const label = (key: string, optional = false) => ({ key, optional });
-
-  it("크리스마스에 여행 막대가 걸쳐도 저녁 약속을 공휴일보다 먼저 넣고, 밀려난 공휴일은 +n에 세지 않는다", () => {
-    const trip = bar("trip");
-    const { visible, hiddenCount } = fillCell([trip], [label("dinner"), label("christmas", true)], 2);
-    expect(visible).toEqual([trip, label("dinner")]);
-    expect(hiddenCount).toBe(0);
-  });
-
-  it("막대가 없는 줄은 이름표로 채우고, 채울 것이 없으면 줄만 비워 둔다", () => {
-    const lower = bar("lower");
-    expect(fillCell([undefined, lower], [label("dinner")], 2).visible).toEqual([label("dinner"), lower]);
-    expect(fillCell([undefined, lower], [], 2).visible).toEqual([null, lower]);
-  });
-
-  it("넘친 막대와 일정만 +n으로 센다", () => {
-    const { visible, hiddenCount } = fillCell([bar("a"), bar("b")], [label("dinner"), label("lunch"), label("parents-day", true)], 1);
-    expect(visible).toHaveLength(1);
-    expect(hiddenCount).toBe(3);
   });
 });

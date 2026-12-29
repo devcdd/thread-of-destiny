@@ -1,39 +1,67 @@
 import type { IAnniversary, ISchedule } from "./api";
 import type { IPhoneEvent } from "./phoneEvents";
 
-/** 여러 날 막대가 한 칸에서 차지하는 자리 */
+/** 여러 날 막대가 한 칸에서 차지하는 자리. index와 length는 이 주에서 이어 그린 조각마다 센다 */
 export interface ISpanPiece {
-  /** 이 주에서 몇 번째 칸인지. 일정 이름은 첫 칸(0)에만 쓴다 */
+  /** 조각의 몇 번째 칸인지. 일정 이름은 첫 칸(0)에만 쓴다 */
   index: number;
-  /** 이 주에서 이어지는 칸 수 */
+  /** 조각이 이어지는 칸 수 */
   length: number;
   joinsPrev: boolean;
   joinsNext: boolean;
+  /** 앞뒤 주나 앞뒤 달로 이어지는지. 이 주 안에서 끊긴 쪽은 옆 칸에 이어진 조각이 없어서 false다 */
+  continuesBefore: boolean;
+  continuesAfter: boolean;
+  /** 줄이 모자라 limit 아래로 내려간 막대를 빈 줄이 있는 날에만 꺼내 보인 조각인지. 원래 막대도 limit 아래에 통째로 있다 */
+  isExcerpt: boolean;
 }
 
 export interface ISpanSlot extends ISpanPiece {
   schedule: ISchedule;
 }
 
-/** 여러 날 폰 일정의 자리. 한 주 안에서도 막대가 나뉘면 index와 length는 나뉜 막대마다 따로 센다 */
 export interface IPhoneSlot extends ISpanPiece {
   event: IPhoneEvent;
 }
 
 type TWeek = readonly (string | null)[];
 
+/** 여러 날 일정이 한 주에서 차지하는 칸 */
+interface ISpan {
+  item: Pick<ISchedule, "startsOn" | "endsOn">;
+  from: number;
+  to: number;
+  isOurs: boolean;
+  slotOf: (piece: ISpanPiece) => ISpanSlot | IPhoneSlot;
+}
+
 /** 이 주에 걸친 여러 날 일정과 그 칸. 일찍 시작하고 긴 것이 앞에 온다 */
-const spansIn = <T extends Pick<ISchedule, "startsOn" | "endsOn">>(week: TWeek, items: readonly T[]) =>
+const spansIn = <T extends ISpan["item"]>(week: TWeek, items: readonly T[], rest: (item: T) => Pick<ISpan, "isOurs" | "slotOf">): ISpan[] =>
   items
     .filter(isMultiDay)
     .map(item => {
       const covered = week.flatMap((day, index) => (day && coversDay(item, day) ? [index] : []));
-      return { item, from: covered[0] ?? -1, to: covered.at(-1) ?? -1 };
+      return { item, from: covered[0] ?? -1, to: covered.at(-1) ?? -1, ...rest(item) };
     })
     .filter(span => span.from >= 0)
     .sort((a, b) => a.from - b.from || b.to - b.from - (a.to - a.from) || a.item.startsOn.localeCompare(b.item.startsOn));
 
-const pieceOf = (index: number, from: number, to: number): ISpanPiece => ({ index: index - from, length: to - from + 1, joinsPrev: index > from, joinsNext: index < to });
+const daysOf = ({ from, to }: Pick<ISpan, "from" | "to">) => Array.from({ length: to - from + 1 }, (_, offset) => from + offset);
+
+/** 막대마다 처음부터 끝까지 비어 있는 가장 윗줄을 준다. limit줄을 넘기는 막대가 있으면 undefined다 */
+const lanesFor = (spans: readonly ISpan[], limit: number) => {
+  const taken: boolean[][] = [];
+  const lanes = new Map<ISpan, number>();
+  for (const span of spans) {
+    let lane = 0;
+    while (daysOf(span).some(index => taken[lane]?.[index])) lane += 1;
+    if (lane >= limit) return undefined;
+    const row = (taken[lane] ??= []);
+    for (const index of daysOf(span)) row[index] = true;
+    lanes.set(span, lane);
+  }
+  return lanes;
+};
 
 export const isMultiDay = (s: Pick<ISchedule, "startsOn" | "endsOn">) => s.startsOn < s.endsOn;
 
@@ -49,79 +77,89 @@ export const dayTitlesOf = ({ schedules, anniversaries }: { schedules: ISchedule
   ...schedules.filter(each => coversDay(each, day)).sort(byCellPriority).map(each => each.title),
 ];
 
-/** 달력 한 주에서 여러 날 일정이 날짜마다 어느 줄에 놓일지 정한다. 일찍 시작하고 긴 일정이 위 줄을 먼저 갖고, 비어 있는 줄은 undefined다 */
-export const layoutWeek = (week: TWeek, schedules: readonly ISchedule[]) => {
-  const taken: boolean[][] = [];
-  const lanes = new Map<string, (ISpanSlot | undefined)[]>();
-  for (const span of spansIn(week, schedules)) {
-    let lane = 0;
-    while (taken[lane]?.slice(span.from, span.to + 1).some(Boolean)) lane += 1;
-    const row = (taken[lane] ??= []);
-    for (let index = span.from; index <= span.to; index += 1) {
-      row[index] = true;
-      const day = week[index] as string;
-      const slots = lanes.get(day) ?? [];
-      slots[lane] = { schedule: span.item, ...pieceOf(index, span.from, span.to) };
-      lanes.set(day, slots);
-    }
-  }
-  return lanes;
-};
-
 /**
- * layoutWeek의 자리에 여러 날 폰 일정을 더한다. 우리 일정이 밀리지 않게 우리 막대와 그날 이름표 labelCountOf개가 채우고 남은 줄에만 놓는다.
- * limit줄 안에서 이어 놓을 수 없으면 이을 수 있는 날까지 끊어 놓고, 자리가 없는 날은 limit 아래 줄에 둬서 +n으로 세게 한다
+ * 달력 한 주의 칸마다 그릴 줄을 정한다. rows는 다 펼쳤을 때의 줄이고 접었을 때는 앞의 limit줄만 보인다. null은 이웃 칸 막대와 줄을 맞추려고 비워 둔 줄이다.
+ * 여러 날 막대는 이 주의 첫날부터 끝날까지 한 줄로 이을 수 있을 때만 limit줄 안에 놓고 하루짜리 이름표보다 먼저 줄을 준다. 폰 일정의 막대는 그날 우리 일정이 한 줄은 보이게 남긴다.
+ * 이을 수 없는 막대는 limit 아래에 두고, 이름표까지 넣고도 줄이 남는 날에만 조각으로 꺼내 보인다.
+ * optional인 이름표는 그러고도 자리가 남을 때만 보이고, 넘쳐도 hiddenCount에 세지 않는다
  */
-export const addPhoneSpans = (
+export const layoutWeek = <T extends { optional?: boolean }>(
   week: TWeek,
-  lanes: ReadonlyMap<string, readonly (ISpanSlot | undefined)[]>,
-  events: readonly IPhoneEvent[],
-  labelCountOf: (day: string) => number,
+  { schedules, phoneEvents, labelsOf }: { schedules: readonly ISchedule[]; phoneEvents: readonly IPhoneEvent[]; labelsOf: (day: string) => { ours: readonly T[]; others: readonly T[] } },
   limit: number,
 ) => {
-  const slots = week.map((day): (ISpanSlot | IPhoneSlot | undefined)[] => [...((day && lanes.get(day)) || [])]);
-  const taken = week.map((day, index) => {
-    const rows = Array.from(slots[index] ?? [], Boolean);
-    for (let left = day ? labelCountOf(day) : 0; left > 0; left -= 1) rows[firstFree(rows)] = true;
-    return rows;
+  const labels = week.map(day => (day ? labelsOf(day) : { ours: [], others: [] }));
+  const rows = week.map((): (ISpanSlot | IPhoneSlot | T | undefined)[] => []);
+  const shown = week.map(() => new Set<ISpan>());
+
+  const place = (span: ISpan, lane: number, from: number, to: number, isExcerpt: boolean) => {
+    for (const index of daysOf({ from, to })) {
+      (rows[index] ??= [])[lane] = span.slotOf({
+        index: index - from,
+        length: to - from + 1,
+        joinsPrev: index > from,
+        joinsNext: index < to,
+        continuesBefore: from === span.from && span.item.startsOn < (week[from] ?? ""),
+        continuesAfter: to === span.to && span.item.endsOn > (week[to] ?? ""),
+        isExcerpt,
+      });
+      if (lane < limit) shown[index]?.add(span);
+    }
+  };
+
+  const whole: ISpan[] = [];
+  const folded: ISpan[] = [];
+  for (const span of [
+    ...spansIn(week, schedules, schedule => ({ isOurs: true, slotOf: piece => ({ schedule, ...piece }) })),
+    ...spansIn(week, phoneEvents, event => ({ isOurs: false, slotOf: piece => ({ event, ...piece }) })),
+  ]) {
+    const fits = daysOf(span).every(index => {
+      const above = whole.filter(each => each.from <= index && index <= each.to);
+      const reserved = !span.isOurs && labels[index]?.ours.length && !above.some(each => each.isOurs) ? 1 : 0;
+      return above.length + reserved < limit;
+    });
+    (fits ? whole : folded).push(span);
+  }
+  // 우리 막대를 윗줄에 두되, 그러다 줄이 어긋나 끊기는 막대가 생기면 시작하는 순서로 놓는다. 하루에 겹친 막대가 limit개 이하라 이 순서로는 늘 들어간다.
+  const lanes = lanesFor(whole, limit) ?? lanesFor([...whole].sort((a, b) => a.from - b.from), limit);
+  for (const [span, lane] of lanes ?? []) place(span, lane, span.from, span.to, false);
+  for (const [span, lane] of lanesFor(folded, Infinity) ?? []) place(span, limit + lane, span.from, span.to, false);
+
+  const queues = labels.map(({ ours, others }) => [...ours, ...others].sort((a, b) => Number(Boolean(a.optional)) - Number(Boolean(b.optional))));
+  const freeRow = (index: number, from = 0) => {
+    let row = from;
+    while (rows[index]?.[row]) row += 1;
+    return row;
+  };
+  queues.forEach((queue, index) => {
+    while (queue[0] && !queue[0].optional && freeRow(index) < limit) (rows[index] ??= [])[freeRow(index)] = queue.shift();
   });
-  for (const { item, from, to } of spansIn(week, events)) {
-    let start = from;
-    while (start <= to) {
-      let end = start;
-      let lane = firstFree(taken[start] ?? []);
-      for (let row = lane; row < limit; row += 1) {
-        let last = start - 1;
-        while (last < to && !taken[last + 1]?.[row]) last += 1;
+
+  for (const span of folded) {
+    let start = span.from;
+    while (start <= span.to) {
+      let end = start - 1;
+      let lane = limit;
+      for (let row = freeRow(start); row < limit; row = freeRow(start, row + 1)) {
+        let last = start;
+        while (last < span.to && !rows[last + 1]?.[row]) last += 1;
         if (last > end) [end, lane] = [last, row];
       }
-      for (let index = start; index <= end; index += 1) {
-        (taken[index] ??= [])[lane] = true;
-        (slots[index] ??= [])[lane] = { event: item, ...pieceOf(index, start, end) };
-      }
-      start = end + 1;
+      if (lane < limit) place(span, lane, start, end, true);
+      start = Math.max(end, start) + 1;
     }
   }
-  return new Map(week.flatMap((day, index) => (day ? [[day, slots[index] ?? []] as const] : [])));
-};
 
-const firstFree = (rows: readonly (boolean | undefined)[]) => {
-  let row = 0;
-  while (rows[row]) row += 1;
-  return row;
-};
+  queues.forEach((queue, index) => {
+    for (const label of queue) (rows[index] ??= [])[freeRow(index)] = label;
+  });
 
-/**
- * 달력 칸에 그릴 줄을 limit줄까지 고른다. 여러 날 막대는 이웃 칸과 이어지게 제 줄에 두고, 막대가 없는 줄과 그 아래를 labels 순서대로 채운다.
- * optional인 이름표는 자리가 남을 때만 보이고, 넘쳐도 hiddenCount에 세지 않는다. visible의 null은 이웃 칸 막대와 줄을 맞추려고 비워 둔 줄이다
- */
-export const fillCell = <S extends ISpanPiece, T extends { optional?: boolean }>(lanes: readonly (S | undefined)[], labels: readonly T[], limit: number) => {
-  const queue = [...labels];
-  const rows: (S | T | null)[] = Array.from(lanes, slot => slot ?? queue.shift() ?? null);
-  rows.push(...queue);
-  const optional = new Set<unknown>(labels.filter(label => label.optional));
-  return {
-    visible: rows.slice(0, limit),
-    hiddenCount: rows.slice(limit).filter(row => row !== null && !optional.has(row)).length,
-  };
+  return new Map(
+    week.flatMap((day, index) => {
+      if (!day) return [];
+      const hiddenBars = folded.filter(span => span.from <= index && index <= span.to && !shown[index]?.has(span)).length;
+      const hiddenLabels = (rows[index] ?? []).slice(limit).filter(row => row && !("length" in row) && !row.optional).length;
+      return [[day, { rows: Array.from(rows[index] ?? [], row => row ?? null), hiddenCount: hiddenBars + hiddenLabels }] as const];
+    }),
+  );
 };
