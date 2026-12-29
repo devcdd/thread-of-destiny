@@ -156,7 +156,8 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
   const upcomingTo = addDays(today, UPCOMING_DAYS);
   const upcomingQuery = useSchedules(today, upcomingTo);
   const later = useLaterSchedules(upcomingTo).data ?? [];
-  const decos = useDecos(range.from, range.to).data ?? [];
+  // 달이 바뀌는 곳에서도 같은 무늬가 이어지는지 알 수 있게 앞뒤로 하루씩 더 받는다.
+  const decos = useDecos(addDays(range.from, -1), addDays(range.to, 1)).data ?? [];
   const [isDecorating, setIsDecorating] = useState(false);
   const schedules = monthQuery.data?.schedules ?? [];
   const anniversaries = monthQuery.data?.anniversaries ?? [];
@@ -330,8 +331,6 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
           {monthGrid(month).flatMap((week, weekIndex) => {
             const lanes = layoutWeek(week, schedules);
             const pieces = decoPiecesOf(week, shownDecos);
-            // 테이프가 있는 주만 날짜를 띠 아래로 내린다. 칸마다 내리면 같은 줄의 날짜 높이가 어긋난다.
-            const hasTape = pieces.some(piece => piece.deco.kind === "tape");
             const row = weekIndex + 1;
             const cells = week.map((day, weekday) => {
               const index = weekIndex * 7 + weekday;
@@ -369,7 +368,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
                     marks: [
                       ...items.anniversaries.map(a => a.title),
                       ...[...(marks.holidays ? items.holidays : []), ...items.specialDays].map(h => h.name),
-                      ...(decorating ? pieces.filter(piece => coversDay(piece.deco, day)).map(piece => decoLabel(piece.deco)) : []),
+                      ...(decorating ? pieces.filter(({ from, to }) => from <= weekday && weekday <= to).map(piece => decoLabel(piece.deco)) : []),
                     ],
                     schedules: items.schedules.map(s => ({ owner: ownerOf(s).label, title: s.title })),
                     foods: items.foods.map(f => f.name),
@@ -388,8 +387,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
                     setTappedDay(day);
                   }}
                   className={cx(
-                    "relative flex min-w-0 flex-col items-stretch gap-0.5 rounded-xl px-0.5 pb-1 text-left",
-                    hasTape ? "min-h-[4.875rem] pt-[1.125rem] sm:min-h-[5.875rem]" : "min-h-16 pt-1 sm:min-h-20",
+                    "relative flex min-h-16 min-w-0 flex-col items-stretch gap-0.5 rounded-xl px-0.5 py-1 text-left sm:min-h-20",
                     isSelected ? "bg-ink/[0.06] ring-1 ring-ink/30 ring-inset" : "hover:bg-ink/[0.03]",
                   )}
                 >
@@ -413,7 +411,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
                   )}
                   {/* 선물은 여럿이어도 그림 하나만 날짜 옆에 둔다. 줄을 차지하면 일정 이름이 그만큼 덜 보인다. */}
                   {gift && (
-                    <span className={cx("absolute right-0 sm:right-1", hasTape ? "top-4" : "top-0.5")}>
+                    <span className={"absolute top-2 right-0 sm:right-1"}>
                       <GiftArt kind={gift.kind} still accent={gift.fromMe ? colors.mine : colors.partner} className="size-3.5 sm:size-5" />
                     </span>
                   )}

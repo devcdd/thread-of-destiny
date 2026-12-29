@@ -41,22 +41,29 @@ export interface IDecorating {
 
 export const decoLabel = (deco: ICalendarDeco) => `${findDecoStyle(deco)?.name ?? ""} ${deco.kind === "tape" ? "테이프" : "배경"}`.trim();
 
-const TORN_LEFT = "3px 0, 0 17%, 3px 33%, 0 50%, 3px 67%, 0 83%, 3px 100%";
-const TORN_RIGHT =
-  "calc(100% - 3px) 100%, 100% 83%, calc(100% - 3px) 67%, 100% 50%, calc(100% - 3px) 33%, 100% 17%, calc(100% - 3px) 0";
+/** 테이프의 한쪽 끝을 위에서 아래로 따라가는 점. inward는 테이프 안쪽 방향이다 */
+const tapeEdge = (weekday: number, isTorn: boolean, inward: 1 | -1) => {
+  const at = (offset: number, y: number) => `calc(${(weekday / 7) * 100}% + ${offset * inward}px) ${y}%`;
+  // 이어지는 쪽은 칸 너비가 소수점 픽셀이라 틈이 비치지 않게 옆 조각과 조금 겹친다.
+  return isTorn ? [at(3.5, 0), at(1.5, 25), at(3.5, 50), at(1.5, 75), at(3.5, 100)] : [at(-0.5, 0), at(-0.5, 100)];
+};
 
-const tornEdges = (isStart: boolean, isEnd: boolean) => `polygon(${isStart ? TORN_LEFT : "0 0, 0 100%"}, ${isEnd ? TORN_RIGHT : "100% 100%, 100% 0"})`;
-
-/** 달력 한 주에 놓이는 꾸미기 한 조각. 날짜 칸과 같은 grid 안에서 칸 뒤에 깔린다 */
+/**
+ * 달력 한 주에 놓이는 꾸미기 한 조각. 날짜 칸과 같은 grid 안에서 칸 뒤에 깔린다.
+ * 나란히 붙은 같은 무늬가 어긋나지 않게, 조각마다 한 주 너비로 무늬를 그리고 제 칸만 남겨 자른다
+ */
 export const DecoPiece = ({ piece: { deco, from, to, isStart, isEnd }, row, isGhost }: { piece: IDecoPiece; row: number; isGhost: boolean }) => {
   const style = findDecoStyle(deco);
   if (!style) return null;
   const isTape = deco.kind === "tape";
+  const clipPath = isTape
+    ? `polygon(${[...tapeEdge(from, isStart, 1), ...tapeEdge(to + 1, isEnd, -1).reverse()].join(", ")})`
+    : `inset(0 ${((6 - to) / 7) * 100}% 0 ${(from / 7) * 100}%)`;
   return (
     <span
       aria-hidden
-      className={cx("pointer-events-none", isTape ? "mt-0.5 h-3 self-start" : "self-stretch", isTape && isStart && "ml-0.5", isTape && isEnd && "mr-0.5", isGhost && "opacity-75")}
-      style={{ gridRow: row, gridColumn: `${from + 1} / ${to + 2}`, background: style.background, clipPath: isTape ? tornEdges(isStart, isEnd) : undefined }}
+      className={cx("pointer-events-none col-span-full", isTape ? "mt-px h-1.5 self-start [--tape-scale:0.6]" : "self-stretch", isGhost && "opacity-75")}
+      style={{ gridRow: row, background: style.background, clipPath }}
     />
   );
 };
@@ -108,7 +115,7 @@ export const DecorateScreen = ({ month, decos, onMoveMonth, renderMonth, onClose
   const scrollRef = useRef<HTMLDivElement>(null);
   const [isScrollable, setIsScrollable] = useState(false);
   useEffect(() => panelRef.current?.focus({ preventScroll: true }), []);
-  // 달마다 주 수가 다르고 테이프가 붙으면 줄이 높아져서 그릴 때마다 잰다.
+  // 달마다 주 수가 달라서 그릴 때마다 잰다.
   useLayoutEffect(() => {
     const box = scrollRef.current;
     if (box) setIsScrollable(box.scrollHeight > box.clientHeight + 1);

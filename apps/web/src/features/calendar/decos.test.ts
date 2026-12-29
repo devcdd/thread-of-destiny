@@ -3,7 +3,7 @@ import type { ICalendarDeco, TDecoKind } from "./api";
 import { DECO_STYLES, decoPiecesOf, decosTouching, findDecoStyle, parseHex, strokeRange } from "./decos";
 import { monthGrid } from "@/shared/lib/dates";
 
-const deco = (id: string, kind: TDecoKind, startsOn: string, endsOn: string): ICalendarDeco => ({ id, kind, style: "pink", startsOn, endsOn, ownerId: null });
+const deco = (id: string, kind: TDecoKind, startsOn: string, endsOn: string, style = kind === "tape" ? "pink-check" : "pink"): ICalendarDeco => ({ id, kind, style, startsOn, endsOn, ownerId: null });
 
 describe("decoPiecesOf", () => {
   const weeks = monthGrid("2026-12");
@@ -18,6 +18,27 @@ describe("decoPiecesOf", () => {
 
   it("앞 달에서 이어진 것은 1일부터 그린다", () => {
     expect(decoPiecesOf(weeks[0]!, [deco("a", "fill", "2026-11-29", "2026-12-02")])).toMatchObject([{ from: 2, to: 3, isStart: false, isEnd: true }]);
+  });
+
+  it("같은 무늬가 나란히 붙으면 맞닿은 끝을 찢지 않는다", () => {
+    const pieces = decoPiecesOf(weeks[1]!, [deco("a", "tape", "2026-12-07", "2026-12-08"), deco("b", "tape", "2026-12-09", "2026-12-10"), deco("c", "tape", "2026-12-11", "2026-12-11", "apricot")]);
+    expect(pieces).toMatchObject([
+      { from: 1, to: 2, isStart: true, isEnd: false },
+      { from: 3, to: 4, isStart: false, isEnd: true },
+      { from: 5, to: 5, isStart: true, isEnd: true },
+    ]);
+  });
+
+  it("달이 바뀌어도 같은 무늬면 이어진다", () => {
+    const list = [deco("a", "tape", "2026-12-29", "2026-12-31"), deco("b", "tape", "2027-01-01", "2027-01-03")];
+    expect(decoPiecesOf(weeks[4]!, list)).toMatchObject([{ from: 2, to: 4, isStart: true, isEnd: false }]);
+    expect(decoPiecesOf(monthGrid("2027-01")[0]!, list)).toMatchObject([{ from: 5, to: 6, isStart: false, isEnd: false }]);
+  });
+
+  it("같은 배경이 겹친 날은 한 번만 깔고, 값이 같으면 직접 만든 배경도 같은 것으로 본다", () => {
+    const made: ICalendarDeco = { ...deco("made", "fill", "2026-12-08", "2026-12-09", "solid"), color: "#f0899d", opacity: 14 };
+    const pieces = decoPiecesOf(weeks[1]!, [deco("a", "fill", "2026-12-07", "2026-12-10"), made]);
+    expect(pieces.map(({ deco: { id }, from, to }) => [id, from, to])).toEqual([["a", 1, 1], ["a", 4, 4], ["made", 2, 3]]);
   });
 
   it("먼저 붙인 테이프도 배경보다 뒤에 온다", () => {

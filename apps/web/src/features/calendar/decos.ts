@@ -1,3 +1,4 @@
+import { addDays } from "@/shared/lib/dates";
 import type { ICalendarDeco, IDecoPreset, IFillPaint, TDecoKind, TFillPattern } from "./api";
 
 export interface IDecoStyle {
@@ -22,22 +23,26 @@ const TEAL = "#4f9c9c";
 const APRICOT = "#e0944f";
 const THREAD = "var(--color-thread)";
 
+/** 무늬 한 칸의 길이. 롤보다 얇은 달력의 테이프에서도 무늬가 잘리지 않게, 달력에서는 --tape-scale로 줄인다 */
+const px = (length: number) => `calc(${length}px * var(--tape-scale, 1))`;
+
 const check = (color: string) => {
   const line = `color-mix(in srgb, ${color} 40%, transparent)`;
-  return `linear-gradient(90deg, ${line} 50%, transparent 50%) 0 0/10px 10px, linear-gradient(${line} 50%, transparent 50%) 0 0/10px 10px, ${mix(color, 16)}`;
+  const size = `0 0/${px(10)} ${px(10)}`;
+  return `linear-gradient(90deg, ${line} 50%, transparent 50%) ${size}, linear-gradient(${line} 50%, transparent 50%) ${size}, ${mix(color, 16)}`;
 };
 
 const TAPES: IDecoStyle[] = [
   { id: "pink-check", name: "분홍 체크", color: PINK, background: check(PINK) },
   { id: "yellow-check", name: "노랑 체크", color: YELLOW, background: check(YELLOW) },
-  { id: "blue-stripe", name: "파랑 줄무늬", color: BLUE, background: `repeating-linear-gradient(115deg, ${mix(BLUE, 45)} 0 5px, ${mix(BLUE, 16)} 5px 10px)` },
-  { id: "green-dot", name: "초록 물방울", color: GREEN, background: `radial-gradient(circle, var(--color-card) 1.8px, transparent 2.2px) 0 0/8px 8px, ${mix(GREEN, 50)}` },
-  { id: "violet-stripe", name: "보라 줄무늬", color: VIOLET, background: `repeating-linear-gradient(90deg, ${mix(VIOLET, 45)} 0 3px, ${mix(VIOLET, 16)} 3px 8px)` },
+  { id: "blue-stripe", name: "파랑 줄무늬", color: BLUE, background: `repeating-linear-gradient(115deg, ${mix(BLUE, 45)} 0 ${px(5)}, ${mix(BLUE, 16)} ${px(5)} ${px(10)})` },
+  { id: "green-dot", name: "초록 물방울", color: GREEN, background: `radial-gradient(circle, var(--color-card) ${px(1.8)}, transparent ${px(2.2)}) 0 0/${px(8)} ${px(8)}, ${mix(GREEN, 50)}` },
+  { id: "violet-stripe", name: "보라 줄무늬", color: VIOLET, background: `repeating-linear-gradient(90deg, ${mix(VIOLET, 45)} 0 ${px(3)}, ${mix(VIOLET, 16)} ${px(3)} ${px(8)})` },
   {
     id: "teal-grid",
     name: "청록 모눈",
     color: TEAL,
-    background: `linear-gradient(90deg, ${mix(TEAL, 65)} 1px, transparent 1px) 0 0/6px 6px, linear-gradient(${mix(TEAL, 65)} 1px, transparent 1px) 0 0/6px 6px, ${mix(TEAL, 16)}`,
+    background: `linear-gradient(90deg, ${mix(TEAL, 65)} 1px, transparent 1px) 0 0/${px(6)} ${px(6)}, linear-gradient(${mix(TEAL, 65)} 1px, transparent 1px) 0 0/${px(6)} ${px(6)}, ${mix(TEAL, 16)}`,
   },
   { id: "apricot", name: "살구 단색", color: APRICOT, background: mix(APRICOT, 50) },
   { id: "thread", name: "붉은 실", color: THREAD, background: `repeating-linear-gradient(90deg, ${THREAD} 0 7px, transparent 7px 11px) 0 50%/100% 2px no-repeat, ${mix(THREAD, 16)}` },
@@ -108,20 +113,38 @@ export interface IDecoPiece {
   deco: ICalendarDeco;
   from: number;
   to: number;
-  /** 이 주에서 시작하고 끝나는지. 앞뒤 주로 이어지는 쪽은 찢긴 모양을 넣지 않는다 */
+  /** 여기서 시작하고 끝나는지. 앞뒤 주나 같은 무늬로 이어지는 쪽은 찢긴 모양을 넣지 않는다 */
   isStart: boolean;
   isEnd: boolean;
 }
 
-/** 배경이 테이프를 덮지 않게 앞에 두고, 같은 종류는 나중에 붙인 것이 위에 오게 받은 순서를 지킨다 */
-export const decoPiecesOf = (week: (string | null)[], decos: ICalendarDeco[]): IDecoPiece[] =>
-  [...decos.filter(deco => deco.kind === "fill"), ...decos.filter(deco => deco.kind === "tape")].flatMap(deco => {
-    const covered = week.flatMap((day, index) => (day && deco.startsOn <= day && day <= deco.endsOn ? [index] : []));
-    const from = covered[0];
-    const to = covered.at(-1);
-    if (from === undefined || to === undefined) return [];
-    return [{ deco, from, to, isStart: week[from] === deco.startsOn, isEnd: week[to] === deco.endsOn }];
+const covers = (deco: ICalendarDeco, day: string) => deco.startsOn <= day && day <= deco.endsOn;
+
+/** 같으면 붙여 뒀을 때 하나로 이어 보일 것. 기본 배경과 똑같이 만든 배경도 이어지게 이름이 아니라 그린 결과로 가른다 */
+const lookOf = (deco: ICalendarDeco) => `${deco.kind}:${findDecoStyle(deco)?.background ?? deco.style}`;
+
+/**
+ * 배경이 테이프를 덮지 않게 앞에 두고, 같은 종류는 나중에 붙인 것이 위에 오게 받은 순서를 지킨다.
+ * 같은 무늬끼리 겹친 날은 맨 위 것만 그린다. 배경은 투명해서 두 번 그리면 그날만 진해진다
+ */
+export const decoPiecesOf = (week: (string | null)[], decos: ICalendarDeco[]): IDecoPiece[] => {
+  const sorted = [...decos.filter(deco => deco.kind === "fill"), ...decos.filter(deco => deco.kind === "tape")];
+  const looks = sorted.map(lookOf);
+  return sorted.flatMap((deco, order) => {
+    const same = sorted.filter((_, index) => index !== order && looks[index] === looks[order]);
+    const above = sorted.filter((_, index) => index > order && looks[index] === looks[order]);
+    const joins = (day: string) => same.some(other => covers(other, day));
+    const pieces: IDecoPiece[] = [];
+    week.forEach((day, index) => {
+      if (!day || !covers(deco, day) || above.some(other => covers(other, day))) return;
+      const last = pieces.at(-1);
+      const isEnd = day === deco.endsOn && !joins(addDays(day, 1));
+      if (last?.to === index - 1) Object.assign(last, { to: index, isEnd });
+      else pieces.push({ deco, from: index, to: index, isStart: day === deco.startsOn && !joins(addDays(day, -1)), isEnd });
+    });
+    return pieces;
   });
+};
 
 /** 거꾸로 그어도 앞선 날이 시작이다 */
 export const strokeRange = (from: string, to: string) => (from <= to ? { startsOn: from, endsOn: to } : { startsOn: to, endsOn: from });
