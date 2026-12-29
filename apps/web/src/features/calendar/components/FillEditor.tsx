@@ -8,7 +8,7 @@ import { newId } from "@/shared/lib/newId";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { FIELD } from "@/shared/ui/form";
 import { Button, cx, Modal, Segmented } from "@/shared/ui/ui";
-import { ColorSwatches } from "./ColorSwatches";
+import { ColorPicker } from "./ColorPicker";
 
 /** id가 있으면 저장한 배경을 수정하고, 없으면 paint에서 시작해 새로 저장한다 */
 export interface IFillDraft {
@@ -17,7 +17,7 @@ export interface IFillDraft {
 }
 
 /** 배경의 무늬와 색, 투명도를 골라 저장하는 창 */
-export const FillEditor = ({ draft, onSaved, onClose }: { draft: IFillDraft; onSaved: (id: string) => void; onClose: () => void }) => {
+export const FillEditor = ({ draft, recent, onSaved, onClose }: { draft: IFillDraft; recent: string[]; onSaved: (id: string) => void; onClose: () => void }) => {
   const [paint, setPaint] = useState(draft.paint);
   const [hexText, setHexText] = useState(draft.paint.color);
   const [isAskingDelete, setIsAskingDelete] = useState(false);
@@ -63,14 +63,8 @@ export const FillEditor = ({ draft, onSaved, onClose }: { draft: IFillDraft; onS
         </div>
         <Segmented label="무늬" isWide options={FILL_PATTERNS} value={paint.style} onChange={style => setPaint({ ...paint, style })} />
         <div>
-          <ColorSwatches
-            colors={FILL_COLORS}
-            value={paint.color}
-            onPick={pickColor}
-            className="flex flex-wrap items-center gap-3"
-            swatchClassName="size-8 after:-inset-1.5"
-          />
-          <label className="mt-3 flex items-center gap-3 text-[0.95rem]">
+          <ColorPicker colors={FILL_COLORS.map(each => each.color)} recent={recent} value={paint.color} onPick={pickColor} />
+          <label className="mt-2 flex items-center gap-3 text-[0.95rem]">
             <span className="w-14 shrink-0">컬러값</span>
             <input
               value={hexText}

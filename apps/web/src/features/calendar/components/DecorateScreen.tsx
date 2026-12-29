@@ -1,6 +1,6 @@
 import { useEffect, useLayoutEffect, useRef, useState, type DOMAttributes, type PointerEvent, type ReactNode } from "react";
 import type { ICalendarDeco, TDecoKind } from "@/features/calendar/api";
-import { applySteps, changesOf, cutDecos, FILL_STYLES, findDecoStyle, parseHex, presetStyle, strokeRange, TAPE_COLORS, TAPE_PATTERNS, tapeStyle, type IDecoPiece, type TDecoStep } from "@/features/calendar/decos";
+import { applySteps, changesOf, cutDecos, FILL_STYLES, findDecoStyle, parseHex, presetStyle, strokeRange, TAPE_PATTERNS, tapeStyle, withRecentColor, type IDecoPiece, type TDecoStep } from "@/features/calendar/decos";
 import { useDecoPresets } from "@/features/calendar/queries";
 import { useSaveDecosMutation } from "@/features/calendar/mutations";
 import { useEscapeKey } from "@/shared/hooks/useEscapeKey";
@@ -13,8 +13,8 @@ import { useDecoPicks } from "@/shared/lib/settings";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { useToast } from "@/shared/ui/Toast";
 import { Button, ChevronIcon, CloseIcon, cx, Segmented, useScrollLock } from "@/shared/ui/ui";
-import { ColorSwatches } from "./ColorSwatches";
 import { FillEditor, type IFillDraft } from "./FillEditor";
+import { TapeColorDialog } from "./TapeColorDialog";
 import { TapeRoll } from "./TapeRoll";
 
 /** 긋는 동안 미리 보여 주는 꾸미기의 id */
@@ -133,19 +133,21 @@ export const DecorateScreen = ({ userId, month, saved, onMoveMonth, renderMonth,
 
   const presets = useDecoPresets().data ?? [];
   const [editing, setEditing] = useState<IFillDraft>();
+  const tapeColor = parseHex(picks.tapeColor ?? picks.tapeColors?.[picks.tape ?? ""] ?? "");
+  const recentColors = picks.recentColors ?? [];
   const styles =
     kind === "tape"
-      ? TAPE_PATTERNS.flatMap(({ id, color }) => tapeStyle(id, parseHex(picks.tapeColors?.[id] ?? "") ?? color) ?? [])
+      ? TAPE_PATTERNS.flatMap(({ id, color }) => tapeStyle(id, tapeColor ?? color) ?? [])
       : [...presets.map(presetStyle), ...FILL_STYLES];
   // 아직 고른 적이 없거나 고른 배경을 상대가 지웠으면 맨 앞의 것을 쓴다.
-  const picked = isErasing ? undefined : (styles.find(style => style.id === picks[kind]) ?? styles[0]!);
+  const lastPicked = styles.find(style => style.id === picks[kind]) ?? styles[0]!;
+  const picked = isErasing ? undefined : lastPicked;
   const isPreset = presets.some(preset => preset.id === picked?.id);
-  const tapeColor = picked?.color;
   /** 저장한 배경은 id 대신 값을 붙여서, 나중에 고치거나 지워도 깐 것이 그대로 남는다 */
   const newDeco = (id: string, days: { startsOn: string; endsOn: string }): ICalendarDeco => ({
     id,
     kind,
-    ...(isPreset && picked?.paint ? picked.paint : { style: picked?.id ?? "", color: tapeColor }),
+    ...(isPreset && picked?.paint ? picked.paint : { style: picked?.id ?? "", color: picked?.color }),
     ...days,
     ownerId: isShared ? null : userId,
   });
@@ -170,6 +172,8 @@ export const DecorateScreen = ({ userId, month, saved, onMoveMonth, renderMonth,
     const step: TDecoStep = isErasing ? { kind: "cut", cuts: cutDecos(decos, kind, days, newId) } : { kind: "add", deco: newDeco(newId(), days) };
     if (step.kind === "cut" && step.cuts.length === 0) return;
     haptic("light");
+    const usedColor = picked?.color ?? picked?.paint?.color;
+    if (usedColor) setPicks({ ...picks, recentColors: withRecentColor(recentColors, usedColor) });
     setSteps(list => [...list, step]);
   };
   const undo = () => {
@@ -180,26 +184,28 @@ export const DecorateScreen = ({ userId, month, saved, onMoveMonth, renderMonth,
   const pickKind = (next: TDecoKind) => {
     haptic("selection");
     setStroke(undefined);
-    setIsPickingColor(false);
     setKind(next);
   };
   const pickStyle = (next: string) => {
     haptic("selection");
     setStroke(undefined);
-    // 이미 고른 테이프를 한 번 더 누르면 색을 고른다.
-    setIsPickingColor(kind === "tape" && picked?.id === next && !isPickingColor);
     setIsErasing(false);
     setPicks({ ...picks, [kind]: next });
   };
   const pickColor = (color: string) => {
-    if (!picked) return;
-    setPicks({ ...picks, tape: picked.id, tapeColors: { ...picks.tapeColors, [picked.id]: color } });
+    setIsPickingColor(false);
+    setIsErasing(false);
+    setPicks({ ...picks, tape: lastPicked.id, tapeColor: color });
   };
   const pickEraser = () => {
     haptic("selection");
     setStroke(undefined);
-    setIsPickingColor(false);
     setIsErasing(true);
+  };
+  const openColors = () => {
+    setStroke(undefined);
+    if (kind === "tape") setIsPickingColor(true);
+    else if (lastPicked.paint) setEditing({ paint: lastPicked.paint });
   };
   const moveMonth = (delta: number) => {
     setStroke(undefined);
@@ -299,38 +305,16 @@ export const DecorateScreen = ({ userId, month, saved, onMoveMonth, renderMonth,
       <section aria-label={`${kindName} 고르기`} className="shrink-0 border-t border-line bg-paper pb-[max(0.75rem,env(safe-area-inset-bottom))]">
         <div className="mx-auto max-w-3xl px-3 pt-3 sm:px-6">
           <div className="mb-1 flex h-9 items-center gap-1.5 px-1">
-            {isPickingColor && tapeColor && !range ? (
-              <ColorSwatches
-                colors={TAPE_COLORS}
-                value={tapeColor}
-                onPick={pickColor}
-                className="flex min-w-0 flex-1 items-center justify-between sm:justify-start sm:gap-3"
-                swatchClassName="aspect-square w-7 min-w-0 after:-inset-x-0.5 after:-inset-y-2"
-              />
-            ) : (
-              <p aria-live="polite" className="min-w-0 flex-1 truncate text-[0.9rem]">
-                {hintOf()}
-              </p>
-            )}
-            {tapeColor && !range && !isPickingColor && (
-              <Button size="sm" onClick={() => setIsPickingColor(true)}>
-                색 바꾸기
+            <p aria-live="polite" className="min-w-0 flex-1 truncate text-[0.9rem]">
+              {hintOf()}
+            </p>
+            {isPreset && picked?.paint && !range && (
+              <Button size="sm" onClick={() => picked.paint && setEditing({ id: picked.id, paint: picked.paint })}>
+                수정하기
               </Button>
             )}
-            {picked?.paint && !range && (
-              <>
-                {isPreset && (
-                  <Button size="sm" onClick={() => picked.paint && setEditing({ id: picked.id, paint: picked.paint })}>
-                    수정하기
-                  </Button>
-                )}
-                <Button size="sm" onClick={() => picked.paint && setEditing({ paint: picked.paint })}>
-                  복제
-                </Button>
-              </>
-            )}
           </div>
-          {/* 여섯 주인 달도 스크롤 없이 다 보이게 한 줄로 두고 옆으로 민다. 지우기는 밀어도 늘 보이게 줄 밖에 둔다. */}
+          {/* 여섯 주인 달도 스크롤 없이 다 보이게 한 줄로 두고 옆으로 민다. 지우기와 +는 밀어도 늘 보이게 줄 밖에 둔다. */}
           <div className="flex pt-1">
             <div className="grid w-[4.25rem] shrink-0 border-r border-line pr-1.5 pb-0.5">
               <ToolButton name="지우기" isOn={isErasing} onPick={pickEraser}>
@@ -339,24 +323,28 @@ export const DecorateScreen = ({ userId, month, saved, onMoveMonth, renderMonth,
                 </span>
               </ToolButton>
             </div>
-            <div key={kind} ref={trayRef} className="-mr-3 grid min-w-0 flex-1 scroll-px-6 auto-cols-[4.5rem] grid-flow-col overflow-x-auto pr-3 pb-0.5 pl-1.5 sm:-mr-6 sm:pr-6">
-              {kind === "fill" && (
-                <ToolButton name="만들기" isOn={false} onPick={() => setEditing({ paint: FILL_STYLES[0]!.paint! })}>
-                  <span className="flex size-11 items-center justify-center rounded-xl border border-dashed border-ink/40 text-[1.4rem] leading-none">+</span>
-                </ToolButton>
-              )}
+            <div key={kind} ref={trayRef} className="grid min-w-0 flex-1 scroll-px-6 auto-cols-[4.5rem] grid-flow-col overflow-x-auto px-1.5 pb-0.5">
               {styles.map(style => (
                 <ToolButton key={style.id} name={style.label ?? style.name} label={style.name} isOn={picked?.id === style.id} onPick={() => pickStyle(style.id)}>
                   {kind === "tape" ? <TapeRoll style={style} /> : <span className="block size-11 rounded-xl border border-line" style={{ background: style.background }} />}
                 </ToolButton>
               ))}
             </div>
+            <div className="grid w-[4.25rem] shrink-0 border-l border-line pb-0.5 pl-1.5">
+              <ToolButton name={kind === "tape" ? "색 고르기" : "만들기"} onPick={openColors}>
+                <span className="flex size-11 items-center justify-center rounded-xl border border-dashed border-ink/40 text-[1.4rem] leading-none">+</span>
+              </ToolButton>
+            </div>
           </div>
         </div>
       </section>
+      {isPickingColor && lastPicked.color && (
+        <TapeColorDialog pattern={lastPicked.id} color={lastPicked.color} recent={recentColors} onPick={pickColor} onClose={() => setIsPickingColor(false)} />
+      )}
       {editing && (
         <FillEditor
           draft={editing}
+          recent={recentColors}
           onSaved={id => {
             setEditing(undefined);
             pickStyle(id);
@@ -377,8 +365,8 @@ export const DecorateScreen = ({ userId, month, saved, onMoveMonth, renderMonth,
   );
 };
 
-/** label은 보이는 이름만으로 모자랄 때 스크린 리더가 읽는 이름이다 */
-const ToolButton = ({ name, label, isOn, onPick, children }: { name: string; label?: string; isOn: boolean; onPick: () => void; children: ReactNode }) => (
+/** label은 보이는 이름만으로 모자랄 때 스크린 리더가 읽는 이름이다. isOn은 켜고 끄는 버튼에만 넘긴다 */
+const ToolButton = ({ name, label, isOn, onPick, children }: { name: string; label?: string; isOn?: boolean; onPick: () => void; children: ReactNode }) => (
   <button
     type="button"
     aria-label={label}

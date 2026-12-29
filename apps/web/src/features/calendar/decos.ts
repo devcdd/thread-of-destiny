@@ -149,6 +149,14 @@ export const parseHex = (text: string) => {
   return undefined;
 };
 
+const RECENT_COLOR_MAX = 10;
+
+/** 방금 쓴 색을 맨 앞에 둔다. 이미 있던 색이면 앞으로 옮긴다 */
+export const withRecentColor = (colors: string[], color: string) => [color, ...colors.filter(each => each !== color)].slice(0, RECENT_COLOR_MAX);
+
+/** 화면 읽기 프로그램이 읽을 색 이름. 직접 고른 색은 컬러값으로 읽는다 */
+export const colorNameOf = (color: string) => [...TAPE_COLORS, ...FILL_COLORS].find(each => each.color === color)?.name ?? PALETTE_NAMES[color] ?? color;
+
 const isFillPattern = (style: string): style is TFillPattern => FILL_PATTERNS.some(each => each.id === style);
 
 /** 새 화면에서 붙인 무늬를 아직 모르는 예전 화면이면 undefined다 */

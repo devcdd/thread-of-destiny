@@ -101,8 +101,12 @@ export const useCalendarMarks = () => {
 interface IDecoPicks {
   tape?: string;
   fill?: string;
-  /** 테이프 무늬마다 고른 색 */
+  /** 테이프에 마지막으로 고른 색. 고른 적이 없으면 무늬마다 정해진 색을 쓴다 */
+  tapeColor?: string;
+  /** 무늬마다 색을 따로 고르던 때 저장한 것. tapeColor가 없을 때만 본다 */
   tapeColors?: Record<string, string>;
+  /** 테이프와 배경에 쓴 색. 최근 것이 앞이다 */
+  recentColors?: string[];
 }
 
 /** 달력 꾸미기에서 마지막으로 고른 무늬와 색. 이 기기에서만 기억한다 */

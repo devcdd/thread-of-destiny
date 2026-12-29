@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ICalendarDeco, TDecoKind } from "./api";
-import { applySteps, changesOf, cutDecos, decoPiecesOf, FILL_STYLES, findDecoStyle, parseHex, strokeRange, TAPE_PATTERNS } from "./decos";
+import { applySteps, changesOf, cutDecos, decoPiecesOf, FILL_STYLES, findDecoStyle, parseHex, strokeRange, TAPE_PATTERNS, withRecentColor } from "./decos";
 import { monthGrid } from "@/shared/lib/dates";
 
 const deco = (id: string, kind: TDecoKind, startsOn: string, endsOn: string, style = kind === "tape" ? "pink-check" : "pink"): ICalendarDeco => ({ id, kind, style, startsOn, endsOn, ownerId: null });
@@ -143,4 +143,10 @@ it("직접 고른 색이 있으면 같은 이름의 기본 배경 대신 그 색
   expect(findDecoStyle(picked)).toMatchObject({ name: "모눈 60%", paint: { style: "grid", color: "#000000", opacity: 40 } });
   expect(findDecoStyle({ kind: "fill", style: "grid" })?.name).toBe("모눈");
   expect(findDecoStyle({ ...picked, style: "unknown" })).toBeUndefined();
+});
+
+it("최근에 쓴 색은 열 가지까지만 두고, 다시 쓴 색은 앞으로 옮긴다", () => {
+  const colors = Array.from({ length: 10 }, (_, index) => `#00000${index}`);
+  expect(withRecentColor(colors, "#ffffff")).toEqual(["#ffffff", ...colors.slice(0, 9)]);
+  expect(withRecentColor(colors, "#000003")).toEqual(["#000003", ...colors.filter(color => color !== "#000003")]);
 });
