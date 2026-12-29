@@ -56,6 +56,10 @@ export const formatDayLabel = (day: string, today = koreanToday()) => {
   return `${year}${date.getUTCMonth() + 1}월 ${date.getUTCDate()}일 (${WEEKDAYS[date.getUTCDay()]})`;
 };
 
+/** 11월 30일 (월)부터 12월 2일 (수)까지 3일. 하루면 그날만 쓴다 */
+export const formatDayRange = (startsOn: string, endsOn: string, today = koreanToday()) =>
+  startsOn === endsOn ? formatDayLabel(startsOn, today) : `${formatDayLabel(startsOn, today)}부터 ${formatDayLabel(endsOn, today)}까지 ${countDays(startsOn, endsOn)}일`;
+
 /** 2026년 11월 */
 export const formatMonthLabel = (month: string) => {
   const [y, m] = month.split("-").map(Number);

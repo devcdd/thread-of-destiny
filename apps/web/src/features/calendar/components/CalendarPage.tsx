@@ -4,7 +4,7 @@ import type { IAnniversary, ISchedule, TDecoKind } from "@/features/calendar/api
 import type { IGift } from "@/features/gifts/api";
 import type { IMe } from "@/shared/api/types";
 import { inkOf, tintOf } from "@/shared/lib/colors";
-import { addDays, addMonths, formatClock, formatDayLabel, formatMonthLabel, isAwayFromKorea, koreanClock, monthGrid, monthOf, monthRange, WEEKDAY_LABELS } from "@/shared/lib/dates";
+import { addDays, addMonths, formatClock, formatDayLabel, formatDayRange, formatMonthLabel, isAwayFromKorea, koreanClock, monthGrid, monthOf, monthRange, WEEKDAY_LABELS } from "@/shared/lib/dates";
 import { formatDDay, isOver, UPCOMING_DAYS } from "@/shared/lib/dday";
 import { haptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
@@ -43,6 +43,7 @@ import { foodRecordsOf } from "@/features/calendar/foodRecords";
 import { addPhoneSpans, byCellPriority, coversDay, fillCell, isMultiDay, layoutWeek, type ISpanPiece } from "@/features/calendar/spanLayout";
 import { dayTimeLabel, upcomingTimeLabel } from "@/features/calendar/scheduleTime";
 import { SubscribeDialog } from "./SubscribeDialog";
+import { useDayRangeDrag, type TDayRange } from "@/features/calendar/useDayRangeDrag";
 import { onCalendarFocus, rememberViewedDay, viewedDay } from "@/features/calendar/viewedDay";
 import { MonthPickerDialog } from "./MonthPickerDialog";
 import { PhoneCalendarPicker } from "./PhoneCalendarPicker";
@@ -103,7 +104,7 @@ type TDialog =
   | { kind: "view"; schedule: ISchedule }
   | { kind: "food"; id: string; eatenAt?: TEatenAt }
   | { kind: "play"; id: string }
-  | { kind: "new"; day: string } | { kind: "subscribe" } | { kind: "settings" }
+  | { kind: "new"; day: string; endsOn?: string } | { kind: "subscribe" } | { kind: "settings" }
   | { kind: "phone"; event: IPhoneEvent } | { kind: "phoneCalendars" } | { kind: "month" };
 
 const scheduleElementId = (id: string) => `schedule-${id}`;
@@ -152,6 +153,11 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
     navigate(pagePath);
   }, [pagePath]);
   const openNew = () => (isPhone ? navigate(`/calendar/new?day=${selected}`) : setDialog({ kind: "new", day: selected }));
+  const rangeDrag = useDayRangeDrag(({ startsOn, endsOn }) => {
+    moveTo(startsOn);
+    if (isPhone) navigate(`/calendar/new?day=${startsOn}&until=${endsOn}`);
+    else setDialog({ kind: "new", day: startsOn, endsOn });
+  });
   const editInPage = (schedule: ISchedule) => {
     // 고치기 화면이 다시 받아 오기 전에 바로 그릴 수 있게 넣어 둔다.
     queryClient.setQueryData(queryKeys.schedule(schedule.id), schedule);
@@ -316,7 +322,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
     haptic("selection");
     showMonth(addMonths(month, delta));
   };
-  const swipeMonth = useHorizontalSwipe(isPrev => moveMonth(isPrev ? -1 : 1));
+  const swipeMonth = useHorizontalSwipe(isPrev => !rangeDrag.wasDragging() && moveMonth(isPrev ? -1 : 1));
   /** 다가오는 기념일을 누르면 그날로 달력을 옮기고 달력이 보이게 올린다 */
   const focusDay = (day: string) => {
     haptic("selection");
@@ -366,8 +372,8 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
           ))}
         </div>
         <div
-          className={cx("grid grid-cols-7 border-t border-line", decorating && "auto-rows-[minmax(3.1rem,4rem)] sm:auto-rows-[minmax(3.1rem,5rem)]")}
-          {...decorating?.handlers}
+          className={cx("grid grid-cols-7 border-t border-line select-none [-webkit-touch-callout:none]", decorating && "auto-rows-[minmax(3.1rem,4rem)] sm:auto-rows-[minmax(3.1rem,5rem)]")}
+          {...(decorating ? decorating.handlers : rangeDrag.gridProps)}
           style={decorating && { ...decorating.handlers.style, minHeight: `${weeks.length * 3.1}rem` }}
         >
           {weeks.flatMap((week, weekIndex) => {
@@ -492,7 +498,8 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
                 style={{ gridRow: row, gridColumn: weekday + 1 }}
               />
             ));
-            return [...drawPieces("fill"), ...lines, ...drawPieces("tape"), ...cells];
+            const preview = !decorating && rangeDrag.range && <RangePreview key={`range-${weekIndex}`} week={week} range={rangeDrag.range} row={row} />;
+            return [...drawPieces("fill"), ...lines, ...drawPieces("tape"), ...cells, preview];
           })}
         </div>
       </>
@@ -508,7 +515,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
       {/* 달력을 좌우로 밀면 이전 달과 다음 달로 넘긴다. 좁은 화면에서는 페이지 여백과 카드 여백이 겹쳐 칸이 좁아져서, 카드를 화면 끝까지 펼친다. */}
       <section
         ref={calendarRef}
-        className="-mx-3 scroll-mt-[calc(env(safe-area-inset-top)+4.5rem)] border-y border-line bg-card px-1 py-3 sm:mx-0 sm:rounded-3xl sm:border sm:p-4"
+        className="relative -mx-3 scroll-mt-[calc(env(safe-area-inset-top)+4.5rem)] border-y border-line bg-card px-1 py-3 sm:mx-0 sm:rounded-3xl sm:border sm:p-4"
         {...swipeMonth}
       >
         <div className="mb-2 flex items-center gap-1">
@@ -555,6 +562,13 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
             <GearIcon />
           </button>
         </div>
+        {/* 끄는 손가락에 날짜가 가려져서 고른 기간을 달 이름 자리에 적는다. 달력이 밀리면 손가락 밑의 날이 바뀌므로 겹쳐 놓는다. */}
+        {rangeDrag.range && (
+          <p role="status" className="absolute inset-x-1 top-3 flex h-10 items-center justify-center bg-card text-[0.9rem] font-bold whitespace-nowrap sm:top-4">
+            {/* 한 줄에 들어가게 연도는 뺀다. */}
+            {formatDayRange(rangeDrag.range.startsOn, rangeDrag.range.endsOn, rangeDrag.range.startsOn)}
+          </p>
+        )}
         {monthCells()}
         {isAwayFromKorea() && <p className="mt-2 text-center text-[0.8rem] text-muted">날짜와 시각은 모두 한국 시간이에요</p>}
         {partner && <ScheduleLegend colors={colors} myName={user.nickname} partnerName={partner.nickname} />}
@@ -586,6 +600,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
           <p className="rounded-3xl border border-dashed border-line py-4 text-center text-[0.9rem] text-muted">
             이 날은 일정이 없어요
             <span className="mt-0.5 block text-[0.8rem]">{tappedDay === selected ? "달력에서 날짜를 한 번 더 누르면 추가할 수 있어요" : "달력에서 날짜를 두 번 누르면 추가할 수 있어요"}</span>
+            <span className="block text-[0.8rem]">꾹 누른 채 끌면 여러 날 일정을 추가할 수 있어요</span>
           </p>
         ) : (
           <ul className="flex flex-col gap-1.5">
@@ -722,7 +737,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
         />
       )}
       {dialog?.kind === "new" && (
-        <ScheduleDialog newDay={dialog.day} viewerId={user.id} togetherColor={togetherText} authorOf={authorOf} onClose={() => setDialog(undefined)} />
+        <ScheduleDialog newDay={dialog.day} newEndsOn={dialog.endsOn} viewerId={user.id} togetherColor={togetherText} authorOf={authorOf} onClose={() => setDialog(undefined)} />
       )}
       {dialog?.kind === "subscribe" && <SubscribeDialog partnerName={partner?.nickname} onClose={() => setDialog(undefined)} />}
       {dialog?.kind === "settings" && (
@@ -787,6 +802,25 @@ const mixWithCard = (color: string, percent: number) => `color-mix(in srgb, ${co
 
 // 달력 칸의 좌우 안쪽 여백(px-0.5)
 const CELL_PADDING = 2;
+
+/** 끌어서 고르는 중인 기간을 한 주에 띠 한 조각으로 미리 보여 준다. 앞뒤 주로 이어지는 쪽은 끝을 막지 않는다 */
+const RangePreview = ({ week, range, row }: { week: (string | null)[]; range: TDayRange; row: number }) => {
+  const days = week.filter(day => day !== null && range.startsOn <= day && day <= range.endsOn);
+  const first = days[0];
+  if (!first) return null;
+  const from = week.indexOf(first) + 1;
+  return (
+    <span
+      aria-hidden
+      className={cx(
+        "pointer-events-none z-[2] my-0.5 border-y-2 border-thread bg-thread/15",
+        days.includes(range.startsOn) && "ml-0.5 rounded-l-xl border-l-2",
+        days.includes(range.endsOn) && "mr-0.5 rounded-r-xl border-r-2",
+      )}
+      style={{ gridRow: row, gridColumn: `${from} / ${from + days.length}` }}
+    />
+  );
+};
 
 /**
  * 여러 날 일정을 칸끼리 이어진 막대 한 조각으로 그린다. 오른쪽 칸으로 이어지면 여백을 덮어 옆 조각에 붙인다.

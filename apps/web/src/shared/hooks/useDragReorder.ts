@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent as TReactPointerEvent } from "react";
 import { haptic } from "@/shared/lib/haptics";
+import { ignoreNextClick } from "@/shared/lib/ignoreNextClick";
 import { dropIndexOf, shiftOf } from "@/shared/lib/reorder";
 import { useLatestRef } from "./useLatestRef";
 
@@ -18,16 +19,6 @@ interface IDrag {
   offset: number;
   step: number;
 }
-
-/** 버튼 위에서 시작해 끌고 놓으면 브라우저가 그 버튼을 누른 것으로 보내는 클릭을 버린다 */
-const ignoreNextClick = () => {
-  const ignore = (event: MouseEvent) => {
-    event.preventDefault();
-    event.stopPropagation();
-  };
-  window.addEventListener("click", ignore, { capture: true, once: true });
-  setTimeout(() => window.removeEventListener("click", ignore, true), 50);
-};
 
 /**
  * 옆으로 늘어선 같은 폭의 칸을 끌어 순서를 바꾼다. 손가락은 길게 눌러서, 마우스는 바로 끌어서, 키보드는 좌우 방향키로 옮긴다.

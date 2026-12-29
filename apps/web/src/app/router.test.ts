@@ -353,6 +353,8 @@ describe("parseRoute", () => {
     expect(parseRoute("/calendar?day=2026-12-24")).toEqual({ name: "calendar", day: "2026-12-24" });
     expect(parseRoute("/calendar/new")).toEqual({ name: "calendar-new" });
     expect(parseRoute("/calendar/new?day=2026-12-24")).toEqual({ name: "calendar-new", day: "2026-12-24" });
+    expect(parseRoute("/calendar/new?day=2026-12-24&until=2026-12-26")).toEqual({ name: "calendar-new", day: "2026-12-24", until: "2026-12-26" });
+    expect(parseRoute("/calendar/new?day=2026-12-24&until=2026-12-23")).toEqual({ name: "calendar-new", day: "2026-12-24" });
     const question = "24450450-378a-47c6-b306-acc8e5479e03";
     expect(parseRoute(`/calendar/new?question=${question}`)).toEqual({ name: "calendar-new", question });
     expect(parseRoute(`/settings/map?play=${question}`)).toEqual({ name: "map", play: question });

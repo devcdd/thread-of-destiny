@@ -162,11 +162,11 @@ const EXTRA_FIELDS: { id: TExtraField; label: string }[] = [
 // 폰 캘린더에 저장할 때 쓸 수 있는 칸. 고칠 때는 메모를 읽어 오지 않아서 메모를 빼고 그대로 둔다.
 const PHONE_FIELDS: TExtraField[] = ["places", "memo"];
 
-/** newDay에 시작하는 빈 일정. 함께하는 일정인지는 지난번에 고른 대로 두고, 상대의 일정으로는 시작하지 않는다 */
-export const emptySchedule = (newDay: string): IScheduleInput => ({
+/** newDay에 시작해 endsOn에 끝나는 빈 일정. endsOn이 없으면 하루짜리다. 함께하는 일정인지는 지난번에 고른 대로 두고, 상대의 일정으로는 시작하지 않는다 */
+export const emptySchedule = (newDay: string, endsOn = newDay): IScheduleInput => ({
   title: "",
   startsOn: newDay,
-  endsOn: newDay,
+  endsOn,
   startTime: "",
   endTime: "",
   places: [],
@@ -1058,6 +1058,7 @@ const ScheduleView = ({
 export const ScheduleDialog = ({
   schedule,
   newDay,
+  newEndsOn,
   viewerId,
   togetherColor,
   authorOf,
@@ -1066,6 +1067,8 @@ export const ScheduleDialog = ({
 }: {
   schedule?: ISchedule;
   newDay?: string;
+  /** 여러 날을 골라 새로 만들면 끝나는 날 */
+  newEndsOn?: string;
   viewerId: string;
   togetherColor: string;
   authorOf: (userId: string) => { name: string; color: string };
@@ -1087,7 +1090,7 @@ export const ScheduleDialog = ({
         isDirty={isEditing && isDirty}
       >
         {!schedule ? (
-          <ScheduleForm initial={emptySchedule(newDay ?? "")} onSaved={onClose} onCancel={() => askDiscard(onClose)} onDirtyChange={setIsDirty} />
+          <ScheduleForm initial={emptySchedule(newDay ?? "", newEndsOn)} onSaved={onClose} onCancel={() => askDiscard(onClose)} onDirtyChange={setIsDirty} />
         ) : isEditing ? (
           <EditScheduleForm
             schedule={schedule}

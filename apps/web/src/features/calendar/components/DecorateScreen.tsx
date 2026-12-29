@@ -4,7 +4,7 @@ import { applySteps, changesOf, cutDecos, FILL_STYLES, findDecoStyle, parseHex, 
 import { useDecoPresets } from "@/features/calendar/queries";
 import { useSaveDecosMutation } from "@/features/calendar/mutations";
 import { useEscapeKey } from "@/shared/hooks/useEscapeKey";
-import { countDays, formatDayLabel, formatMonthLabel } from "@/shared/lib/dates";
+import { formatDayRange, formatMonthLabel } from "@/shared/lib/dates";
 import { errorText } from "@/shared/lib/errorText";
 import { haptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
@@ -251,10 +251,7 @@ export const DecorateScreen = ({ userId, month, saved, onMoveMonth, renderMonth,
       return `${kind === "tape" ? "테이프를 붙일" : "배경을 깔"} 날을 쭉 그어 보세요`;
     }
     if (isErasing && cutting.length === 0) return `여기에는 ${josa(kindName, "이", "가")} 없어요`;
-    const days =
-      range.startsOn === range.endsOn
-        ? formatDayLabel(range.startsOn)
-        : `${formatDayLabel(range.startsOn)}부터 ${formatDayLabel(range.endsOn)}까지 ${countDays(range.startsOn, range.endsOn)}일`;
+    const days = formatDayRange(range.startsOn, range.endsOn);
     return isErasing ? `${days}만 지워요` : days;
   };
 

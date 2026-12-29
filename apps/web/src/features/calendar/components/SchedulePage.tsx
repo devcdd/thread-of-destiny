@@ -70,9 +70,9 @@ const ScheduleFormPage = ({
   );
 };
 
-const NewScheduleForm = ({ day, prefill, isMoved }: { day: string; prefill?: Partial<IScheduleInput>; isMoved?: boolean }) => {
+const NewScheduleForm = ({ day, endsOn, prefill, isMoved }: { day: string; endsOn?: string; prefill?: Partial<IScheduleInput>; isMoved?: boolean }) => {
   // 폼이 처음 값과 견줘서 바뀌었는지 보므로, 다시 그려도 같은 객체를 넘긴다.
-  const [initial] = useState(() => ({ ...emptySchedule(day), ...prefill }));
+  const [initial] = useState(() => ({ ...emptySchedule(day, endsOn), ...prefill }));
   return <ScheduleFormPage title="새 일정" initial={initial} isMoved={isMoved} isOursOnly={prefill !== undefined} />;
 };
 
@@ -103,14 +103,14 @@ const NewScheduleFromQuestion = ({ day, questionId }: { day: string; questionId:
   );
 };
 
-/** questionId를 주면 정하자에서 정한 것을 제목에, 그 질문을 메모에 채운다. isPhoneEvent면 캘린더 화면이 넘긴 폰 일정을 옮기거나 고친다 */
-export const NewSchedulePage = ({ day, questionId, isPhoneEvent = false }: { day: string; questionId?: string; isPhoneEvent?: boolean }) =>
+/** questionId를 주면 정하자에서 정한 것을 제목에, 그 질문을 메모에 채운다. endsOn은 달력에서 여러 날을 골랐을 때 끝나는 날이다. isPhoneEvent면 캘린더 화면이 넘긴 폰 일정을 옮기거나 고친다 */
+export const NewSchedulePage = ({ day, endsOn, questionId, isPhoneEvent = false }: { day: string; endsOn?: string; questionId?: string; isPhoneEvent?: boolean }) =>
   isPhoneEvent ? (
     <HeldPhoneEventForm day={day} />
   ) : questionId ? (
     <NewScheduleFromQuestion day={day} questionId={questionId} />
   ) : (
-    <NewScheduleForm day={day} />
+    <NewScheduleForm day={day} endsOn={endsOn} />
   );
 
 /** 반복하는 일정은 어느 회차로 열어도 모든 회차를 함께 고친다. openedOn은 연 회차가 시작하는 날이다 */
