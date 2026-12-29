@@ -4,7 +4,7 @@ import WidgetKit
 /// 웹이 위젯에 넘기는 것을 받는다. 메시지 형식은 apps/web/src/features/widget/widget.ts와 맞춘다.
 @MainActor
 enum WidgetBridge {
-    static let messages = ["widgetState", "widgetSession", "widgetAssets"]
+    static let messages = ["widgetState", "widgetSession", "widgetAssets", "widgetCalendars"]
 
     static func handle(_ type: String, _ message: [String: Any]) throws -> Any? {
         switch type {
@@ -17,11 +17,23 @@ enum WidgetBridge {
             if let token, !token.isEmpty { WidgetShared.token = token }
         case "widgetAssets":
             try saveAssets(message)
+        case "widgetCalendars":
+            let ids = message["ids"] as? [String] ?? []
+            // 앱을 열 때마다 오는 값이라 바뀌었을 때만 다시 그린다.
+            guard ids != WidgetShared.phoneCalendarIds else { return nil }
+            WidgetShared.phoneCalendarIds = ids
+            reloadCalendars()
+            return nil
         default:
             break
         }
         WidgetCenter.shared.reloadAllTimelines()
         return nil
+    }
+
+    /// 폰 일정을 겹쳐 보는 위젯만 다시 그린다
+    static func reloadCalendars() {
+        for kind in WidgetShared.calendarKinds { WidgetCenter.shared.reloadTimelines(ofKind: kind) }
     }
 
     /// images는 이름과 PNG data URL의 짝이다. 보낸 것으로 통째로 바꿔서, 캐릭터를 지운 사람의 그림이 남지 않는다

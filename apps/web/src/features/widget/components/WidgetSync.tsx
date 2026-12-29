@@ -1,8 +1,10 @@
 import { useEffect, useRef, useState } from "react";
 import { usePet } from "@/features/pet/queries";
 import { syncWidgetSession } from "@/features/widget/widget";
+import { nativeApp } from "@/shared/lib/nativeApp";
+import { phoneCalendarPicks } from "@/shared/lib/settings";
 
-/** 앱 안에서 늘 떠 있으면서 홈 화면 위젯이 쓸 토큰과 캐릭터 그림을 앱에 넘긴다. 화면에는 아무것도 그리지 않는다 */
+/** 앱 안에서 늘 떠 있으면서 홈 화면 위젯이 쓸 토큰과 캐릭터 그림, 겹쳐 볼 폰 캘린더를 앱에 넘긴다. 화면에는 아무것도 그리지 않는다 */
 export const WidgetSync = ({ userId, isLinked }: { userId: string; isLinked: boolean }) => {
   // 앱이 가진 그림의 key. 위젯을 모르는 앱이면 undefined로 남아서 아래 일을 하지 않는다.
   const [nativeKey, setNativeKey] = useState<string>();
@@ -15,6 +17,8 @@ export const WidgetSync = ({ userId, isLinked }: { userId: string; isLinked: boo
         if (isStale) return;
         sentKeyRef.current = key;
         setNativeKey(key);
+        // 사람이 바뀌면 앱이 앞사람의 것을 지우므로 토큰을 맞춘 뒤에 보낸다. 고른 뒤에 앱을 업데이트한 사람도 여기서 넘어간다.
+        if (key !== undefined) return nativeApp.setWidgetCalendars(phoneCalendarPicks(userId));
       })
       .catch(() => undefined);
     return () => {

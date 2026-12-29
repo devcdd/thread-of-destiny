@@ -22,29 +22,43 @@ struct CalendarEntry: TimelineEntry {
     let date: Date
     let content: WidgetContent
     let style: CalendarStyle
+    /// 겹쳐 그릴 폰 일정
+    var phone: [WidgetSummary.CalendarItem] = []
 }
 
 struct CalendarProvider: AppIntentTimelineProvider {
+    let span: CalendarSpan
+
     func placeholder(in context: Context) -> CalendarEntry {
         CalendarEntry(date: Date(), content: .ready(.sample), style: .labels)
     }
 
     func snapshot(for configuration: CalendarWidgetIntent, in context: Context) async -> CalendarEntry {
-        CalendarEntry(date: Date(), content: await SummaryProvider.previewable(context.isPreview), style: configuration.style)
+        let now = Date()
+        let content = await SummaryProvider.previewable(context.isPreview)
+        return CalendarEntry(date: now, content: content, style: configuration.style, phone: await phone(content, at: [now]))
     }
 
     func timeline(for configuration: CalendarWidgetIntent, in context: Context) async -> Timeline<CalendarEntry> {
         let style = configuration.style
         let content = await WidgetAPI.content()
         let plan = SummaryProvider.plan(from: Date(), refresh: SummaryProvider.refreshSeconds(content))
-        return Timeline(entries: plan.dates.map { CalendarEntry(date: $0, content: content, style: style) }, policy: .after(plan.reload))
+        let phone = await phone(content, at: plan.dates)
+        return Timeline(entries: plan.dates.map { CalendarEntry(date: $0, content: content, style: style, phone: phone) }, policy: .after(plan.reload))
+    }
+
+    /// dates에 그릴 달력에 들어가는 폰 일정
+    private func phone(_ content: WidgetContent, at dates: [Date]) async -> [WidgetSummary.CalendarItem] {
+        let days = dates.flatMap { span.weeks(at: $0).joined() }
+        guard let summary = content.summary, let first = days.min(), let last = days.max() else { return [] }
+        return await PhoneItems.load(first...last, besides: summary.calendar?.items ?? [])
     }
 }
 
 /// 이번 주 달력
 struct CalendarWeekWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "CalendarWeekWidget", intent: CalendarWidgetIntent.self, provider: CalendarProvider()) { entry in
+        AppIntentConfiguration(kind: "CalendarWeekWidget", intent: CalendarWidgetIntent.self, provider: CalendarProvider(span: .week)) { entry in
             CalendarWidgetView(entry: entry, span: .week).widgetCard(opens: entry.content.link("calendar", "/calendar"))
         }
         .configurationDisplayName("캘린더 1주")
@@ -57,7 +71,7 @@ struct CalendarWeekWidget: Widget {
 /// 이번 주와 다음 주 달력
 struct CalendarTwoWeeksWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "CalendarTwoWeeksWidget", intent: CalendarWidgetIntent.self, provider: CalendarProvider()) { entry in
+        AppIntentConfiguration(kind: "CalendarTwoWeeksWidget", intent: CalendarWidgetIntent.self, provider: CalendarProvider(span: .twoWeeks)) { entry in
             CalendarWidgetView(entry: entry, span: .twoWeeks).widgetCard(opens: entry.content.link("calendar", "/calendar"))
         }
         .configurationDisplayName("캘린더 2주")
@@ -70,7 +84,7 @@ struct CalendarTwoWeeksWidget: Widget {
 /// 이번 달 달력
 struct CalendarMonthWidget: Widget {
     var body: some WidgetConfiguration {
-        AppIntentConfiguration(kind: "CalendarMonthWidget", intent: CalendarWidgetIntent.self, provider: CalendarProvider()) { entry in
+        AppIntentConfiguration(kind: "CalendarMonthWidget", intent: CalendarWidgetIntent.self, provider: CalendarProvider(span: .month)) { entry in
             CalendarWidgetView(entry: entry, span: .month).widgetCard(opens: entry.content.link("calendar", "/calendar"))
         }
         .configurationDisplayName("캘린더 한 달")
@@ -131,13 +145,17 @@ struct CalendarWeekLayout {
             if lane < lanes { slots.append(CalendarSlot(item: item, from: days.lowerBound, length: days.count, lane: lane)) }
         }
         let placed = items.compactMap { item in Self.covered(week, item.startsOn, item.endsOn).map { (item: item, days: $0) } }
-        let spans = placed.filter { $0.item.startsOn < $0.item.endsOn }.sorted { a, b in
+        let spans = placed.filter { !$0.item.isPhone && $0.item.startsOn < $0.item.endsOn }.sorted { a, b in
             if a.days.lowerBound != b.days.lowerBound { return a.days.lowerBound < b.days.lowerBound }
             if a.days.count != b.days.count { return a.days.count > b.days.count }
             return a.item.startsOn < b.item.startsOn
         }
         for span in spans { place(span.item, span.days) }
-        for single in placed where single.item.startsOn == single.item.endsOn { place(single.item, single.days) }
+        for single in placed where !single.item.isPhone && single.item.startsOn == single.item.endsOn { place(single.item, single.days) }
+        // 폰 일정이 우리 일정을 밀어내지 않게 맨 뒤에 놓고, 앱처럼 여러 날도 잇지 않고 날마다 쓴다.
+        for phone in placed where phone.item.isPhone {
+            for day in phone.days { place(phone.item, day...day) }
+        }
     }
 
     /// 이 주에서 start부터 end까지가 차지하는 칸
@@ -169,6 +187,8 @@ struct CalendarWeekLayout {
 struct CalendarWidgetView: View {
     let entry: CalendarEntry
     let span: CalendarSpan
+
+    fileprivate var items: [WidgetSummary.CalendarItem] { (entry.content.summary?.calendar?.items ?? []) + entry.phone }
 
     fileprivate static let weekdayHeight: CGFloat = 15
     fileprivate static let weekdays = ["일", "월", "화", "수", "목", "금", "토"]
@@ -203,7 +223,7 @@ struct CalendarWidgetView: View {
                 }
             } else {
                 GeometryReader { proxy in
-                    let items = agenda(today, summary, limit: listLimit(height: proxy.size.height, weeks: weeks.count))
+                    let items = agenda(today, limit: listLimit(height: proxy.size.height, weeks: weeks.count))
                     VStack(spacing: 0) {
                         grid(weeks, today, summary)
                         // 일정이 적은 날에도 달력 칸의 높이가 그대로이게 목록 자리는 비어도 남겨 둔다.
@@ -241,7 +261,7 @@ private extension CalendarWidgetView {
                 let size = CGSize(width: proxy.size.width, height: proxy.size.height / CGFloat(weeks.count))
                 VStack(spacing: 0) {
                     ForEach(weeks, id: \.first) { week in
-                        CalendarWeekRow(week: week, today: today, month: span == .month ? String(today.prefix(7)) : nil, style: entry.style, summary: summary, size: size)
+                        CalendarWeekRow(week: week, today: today, month: span == .month ? String(today.prefix(7)) : nil, style: entry.style, summary: summary, items: items, size: size)
                     }
                 }
             }
@@ -256,9 +276,9 @@ private extension CalendarWidgetView {
         return (2...most).last { (height - Self.weekdayHeight - listHeight($0)) / CGFloat(weeks) >= CalendarWeekRow.dotsHeight } ?? 2
     }
 
-    /// 오늘 일정을 이른 시각부터 적고, 자리가 남으면 다가오는 일정을 날짜순으로 잇는다
-    func agenda(_ today: String, _ summary: WidgetSummary, limit: Int) -> [WidgetSummary.CalendarItem] {
-        let left = (summary.calendar?.items ?? []).filter { $0.endsOn >= today }
+    /// 오늘 일정을 이른 시각부터 적고, 자리가 남으면 다가오는 일정을 날짜순으로 잇는다. 폰 일정은 오늘 것만 넣는다
+    func agenda(_ today: String, limit: Int) -> [WidgetSummary.CalendarItem] {
+        let left = items.filter { $0.endsOn >= today && (!$0.isPhone || $0.startsOn <= today) }
         func key(_ item: WidgetSummary.CalendarItem) -> String { "\(max(item.startsOn, today)) \(item.startsOn < today ? "" : item.startTime ?? "")" }
         return Array(left.enumerated().sorted { (key($0.element), $0.offset) < (key($1.element), $1.offset) }.map(\.element).prefix(limit))
     }
@@ -271,10 +291,10 @@ private extension CalendarWidgetView {
 
     /// 2주 위젯의 오른쪽. 오늘 날짜와 일정을 적는다
     func day(_ today: String, _ summary: WidgetSummary) -> some View {
-        let count = (summary.calendar?.items ?? []).filter { $0.startsOn <= today && today <= $0.endsOn }.count
+        let count = items.filter { $0.startsOn <= today && today <= $0.endsOn }.count
         return GeometryReader { proxy in
             let limit = max(1, Int((proxy.size.height - 34 - 15) / AgendaRow.height))
-            let items = agenda(today, summary, limit: limit)
+            let items = agenda(today, limit: limit)
             VStack(alignment: .leading, spacing: 0) {
                 HStack(alignment: .firstTextBaseline, spacing: 5) {
                     Text("\(Int(today.suffix(2)) ?? 0)").font(.hand(26)).foregroundStyle(Color.thread)
@@ -312,8 +332,8 @@ private struct AgendaRow: View {
 
     var body: some View {
         HStack(spacing: 7) {
-            OwnerDot(owner: item.owner, summary: summary)
-            Text(item.title).font(.hand(14)).foregroundStyle(Color.ink).lineLimit(1)
+            OwnerDot(item: item, summary: summary)
+            Text(item.title).font(.hand(14)).foregroundStyle(Color.ink).lineLimit(1).privacySensitive(item.isPhone)
             Spacer(minLength: 4)
             Text(when).font(.hand(12)).foregroundStyle(Color.muted).lineLimit(1).layoutPriority(1)
         }
@@ -324,14 +344,21 @@ private struct AgendaRow: View {
 
 /// 누구 일정인지 색으로 알리는 점. 함께하는 일정은 두 사람 색을 반씩 칠한다
 private struct OwnerDot: View {
-    let owner: String
+    let item: WidgetSummary.CalendarItem
     let summary: WidgetSummary
 
     var body: some View {
         let mine = Color(hex: summary.me?.color ?? ""), partner = Color(hex: summary.partner?.color ?? "")
+        let (left, right): (Color, Color) = switch item.owner {
+        case "both": (mine, partner)
+        case "me": (mine, mine)
+        case "partner": (partner, partner)
+        case PhoneItems.owner: (Color(hex: item.color ?? ""), Color(hex: item.color ?? ""))
+        default: (.thread, .thread)
+        }
         HStack(spacing: 0) {
-            Rectangle().fill(owner == "anniversary" ? .thread : owner == "partner" ? partner : mine)
-            Rectangle().fill(owner == "anniversary" ? .thread : owner == "me" ? mine : partner)
+            Rectangle().fill(left)
+            Rectangle().fill(right)
         }
         .frame(width: 5.5, height: 5.5)
         .clipShape(Circle())
@@ -345,6 +372,7 @@ private struct CalendarWeekRow: View {
     let month: String?
     let style: CalendarStyle
     let summary: WidgetSummary
+    let items: [WidgetSummary.CalendarItem]
     let size: CGSize
 
     /// 점으로 그릴 때 날짜와 점이 차지하는 높이
@@ -358,11 +386,10 @@ private struct CalendarWeekRow: View {
     private func isOutside(_ day: String) -> Bool { month.map { !day.hasPrefix($0) } ?? false }
 
     var body: some View {
-        let items = summary.calendar?.items ?? []
         let isDots = style == .dots
         // 점으로 그릴 때는 여러 날 일정 한 줄만 날짜 뒤의 띠로 잇고, 나머지는 점으로 찍는다.
         let layout = isDots
-            ? CalendarWeekLayout(week: week, items: items.filter { $0.startsOn < $0.endsOn }, lanes: 1)
+            ? CalendarWeekLayout(week: week, items: items.filter { !$0.isPhone && $0.startsOn < $0.endsOn }, lanes: 1)
             : CalendarWeekLayout(week: week, items: items, lanes: max(1, Int((size.height - Self.dateHeight) / Self.laneHeight)))
         let top = isDots ? max(0, (size.height - Self.dotsHeight) / 2) : 0
         let pieces = CalendarWeekLayout.decoPieces(week, summary.calendar?.decos ?? [])
@@ -406,12 +433,12 @@ private struct CalendarWeekRow: View {
 
     private func dots(_ day: String, _ index: Int, _ layout: CalendarWeekLayout) -> some View {
         let isBanded = layout.slots.first { ($0.from..<$0.from + $0.length).contains(index) }
-        let left = (summary.calendar?.items ?? []).filter { item in
+        let left = items.filter { item in
             guard item.startsOn <= day, day <= item.endsOn else { return false }
             return isBanded.map { $0.item.title != item.title || $0.item.startsOn != item.startsOn || $0.item.owner != item.owner } ?? true
         }
         return HStack(spacing: 2.5) {
-            ForEach(left.prefix(3).indices, id: \.self) { OwnerDot(owner: left[$0].owner, summary: summary) }
+            ForEach(left.prefix(3).indices, id: \.self) { OwnerDot(item: left[$0], summary: summary) }
         }
         .frame(height: 5.5)
     }
@@ -459,6 +486,7 @@ private struct CalendarWeekRow: View {
         case "both": (.ink, LinearGradient(colors: [.onCard(mine, 0.36), .onCard(partner, 0.36)], startPoint: .leading, endPoint: .trailing))
         case "me": (.inked(mine), .flat(.onCard(mine, 0.16)))
         case "partner": (.inked(partner), .flat(.onCard(partner, 0.16)))
+        case PhoneItems.owner: (.ink, .flat(.card))
         default: (.redInk, .flat(.onCard("", 0.14)))
         }
         return Text(item.title)
@@ -467,14 +495,17 @@ private struct CalendarWeekRow: View {
             .lineLimit(1)
             .fixedSize()
             .padding(.leading, 2.5)
-            .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            // minWidth가 없으면 긴 제목만큼 이름표가 넓어져 옆 칸으로 넘친다.
+            .frame(minWidth: 0, maxWidth: .infinity, maxHeight: .infinity, alignment: .leading)
+            .privacySensitive(item.isPhone)
             .background(shape.fill(fill))
             .clipShape(shape)
+            .overlay { if item.isPhone { shape.strokeBorder(Color(hex: item.color ?? ""), lineWidth: 1) } }
             .accessibilityHidden(true)
     }
 
     private func spoken(_ day: String) -> String {
-        let titles = (summary.calendar?.items ?? []).filter { $0.startsOn <= day && day <= $0.endsOn }.map(\.title)
+        let titles = items.filter { $0.startsOn <= day && day <= $0.endsOn }.map(\.title)
         return ([Day.label(day)] + titles).joined(separator: ", ")
     }
 }

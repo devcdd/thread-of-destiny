@@ -23,7 +23,7 @@ export const PhoneCalendarPicker = ({ picked, onChange, onClose }: { picked: str
     <Modal label="내 폰 캘린더 가져오기" title="내 폰 캘린더 가져오기" onClose={onClose}>
       <div className="flex flex-col gap-4">
         <p className="text-[0.9rem] break-keep text-muted">
-          고른 캘린더의 일정을 달력에 겹쳐 보여 주고, 새 일정을 그 캘린더에 추가할 수도 있어요. 서버에 저장하지 않아서 상대에게는 보이지 않아요.
+          고른 캘린더의 일정을 달력과 캘린더 위젯에 겹쳐 보여 주고, 새 일정을 그 캘린더에 추가할 수도 있어요. 서버에 저장하지 않아서 상대에게는 보이지 않아요.
         </p>
         {status === undefined ? (
           <LoadState query={statusQuery} className="py-4" />

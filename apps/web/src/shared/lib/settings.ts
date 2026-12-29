@@ -108,13 +108,17 @@ const readPhoneCalendars = (key: string): string[] => {
   }
 };
 
+const phoneCalendarsKey = (userId: string) => `${PHONE_CALENDARS_KEY}.${userId}`;
+
+export const phoneCalendarPicks = (userId: string) => readPhoneCalendars(phoneCalendarsKey(userId));
+
 /** 달력에 겹쳐 볼 휴대폰 캘린더의 id. 같은 휴대폰에서 다른 사람이 로그인하면 보이지 않게 사람마다 따로 둔다 */
 export const usePhoneCalendarPicks = (userId: string) => {
-  const key = `${PHONE_CALENDARS_KEY}.${userId}`;
-  const [ids, setIds] = useState(() => readPhoneCalendars(key));
+  const [ids, setIds] = useState(() => phoneCalendarPicks(userId));
   const pick = (next: string[]) => {
     setIds(next);
-    write(key, JSON.stringify(next));
+    write(phoneCalendarsKey(userId), JSON.stringify(next));
+    void nativeApp.setWidgetCalendars(next).catch(() => undefined);
   };
   return [ids, pick] as const;
 };

@@ -28,10 +28,14 @@ struct WidgetSummary: Codable, Sendable {
         let title: String
         let startsOn: String
         let endsOn: String
-        /// both, me, partner, anniversary
+        /// both, me, partner, anniversary. 폰 일정은 PhoneItems.owner다
         let owner: String
         /// 종일 일정과 기념일에는 없다
         var startTime: String?
+        /// 폰 일정에만 있는 원래 캘린더의 색
+        var color: String?
+
+        var isPhone: Bool { owner == PhoneItems.owner }
     }
 
     struct Deco: Codable, Sendable {
@@ -266,6 +270,12 @@ enum Day {
     static func text(_ date: Date) -> String {
         let parts = calendar.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
+    }
+
+    /// HH:MM
+    static func clock(_ date: Date) -> String {
+        let parts = calendar.dateComponents([.hour, .minute], from: date)
+        return String(format: "%02d:%02d", parts.hour ?? 0, parts.minute ?? 0)
     }
 
     /// at이 속한 날부터 day까지 남은 날. 지났으면 0이다

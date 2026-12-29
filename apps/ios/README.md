@@ -62,6 +62,7 @@ open apps/ios/ThreadOfDestiny.xcodeproj
 | `widgetState` | 없음 | 위젯에 넘겨 둔 것을 돌려준다. `hasToken`은 위젯 토큰이 있는지, `assetsKey`는 갖고 있는 그림의 key다 |
 | `widgetSession` | `token`: 위젯 토큰이나 `null` | 위젯이 서버를 부를 때 쓸 토큰을 App Group에 둔다. 앞의 토큰과 다르면 그림과 받아 둔 요약을 지우고, `null`이면 모두 지운다 |
 | `widgetAssets` | `key`, `images`: 이름과 PNG data URL의 짝 | 위젯에 그릴 그림을 App Group 폴더에 통째로 바꿔 넣는다 |
+| `widgetCalendars` | `ids`: 휴대폰 캘린더의 id 목록 | 캘린더 위젯에 겹쳐 보일 휴대폰 캘린더를 App Group에 둔다. 앞의 값과 다를 때만 위젯을 다시 그린다 |
 | `map` | `action`: `show` `hide` `head` `scene` `trips` `fit` `focus` `follow` `me` `flags` `markers` `camera` `gestures`와 그 값 | 지도 화면의 네이티브 카카오 지도를 다룬다. 아래 "네이티브 지도"를 본다 |
 | `setInAppHosts` | `hosts`: 도메인 목록 | 앱 안에서 열 외부 도메인을 바꾼다(하위 도메인 포함). 카카오 도메인은 기본으로 들어 있다. 앱에 박아 둔 후보(`kakao.com` `kakao.co.kr` `daum.net` `apple.com`와 그 하위 도메인) 밖의 도메인은 버린다 |
 
@@ -131,6 +132,7 @@ iPhone은 `Info.plist`의 `CADisableMinimumFrameDurationOnPhone`이 있어야 �
 - 캐릭터는 웹의 `parts.js`가 SVG로 그려서 위젯이 직접 그리지 못한다. 웹이 PNG로 만들어 `widgetAssets`로 넘기고(`apps/web/src/features/widget/components/widgetAssets.tsx`), 위젯은 그 파일을 읽는다. 캐릭터 모습이 바뀔 때만 다시 보낸다.
 - 그림 이름은 `mine-full-normal`, `partner-head`, `poke-idle`, `traveler-rabbit`, `icon-foodbook` 같은 꼴이다. `mine`은 상대가 돌보는 내 캐릭터, `partner`는 내가 돌보는 상대 캐릭터다. 웹에서 이름이나 크기를 바꾸면 위젯의 `WidgetAssets.image("…")` 쪽도 같이 고친다.
 - 캘린더 위젯(`CalendarWidget.swift`)의 꾸미기 무늬는 웹이 색 없는 틀(`apps/web/src/features/widget/decoMasks.ts`)을 `deco-tape-check-100` 같은 이름의 그림으로 넘기고, 위젯이 서버가 준 색을 입힌다. 끝의 수는 불투명도에 곱할 비율(%)이다. 무늬를 더할 때는 웹의 `decos.ts`와 `decoMasks.ts`만 고치고 `ASSETS_VERSION`을 올리면 되고, 앱은 다시 내지 않는다. 아직 받지 못한 무늬는 색만 칠한다.
+- 캘린더 위젯의 폰 일정은 위젯이 `Shared/PhoneCalendar.swift`로 직접 읽는다(`PhoneItems.swift`). 앱의 캘린더 권한을 같이 쓰고, 읽은 일정은 파일에 남기지 않는다. 날짜로 바꾸고 거르는 규칙은 웹의 `phoneEvents.ts`와 맞춘다.
 - 위젯마다 서버를 따로 부르지 않게, 20초 안에 받은 요약은 App Group의 파일에서 읽는다. 연결이 끊기면 마지막으로 받은 요약을 그린다.
 - 문구와 누르면 열 주소는 위젯 코드에 있고, 서버가 요약의 `texts`와 `links`에 같은 key로 보낸 것이 있으면 그것을 쓴다(`WidgetCopy.swift`, 서버 `widget.go`의 `widgetTexts`와 `widgetLinks`). 문구나 주소만 바꿀 때는 서버만 배포한다. key와 원래 값은 위젯 코드에서 `text("`와 `link("`로 찾는다. 문구의 `{count}` 같은 자리는 위젯이 채우고, `{partner:이/가}`는 값 뒤에 받침에 맞는 조사를 붙인다.
 - 화면에 음식 카테고리를 더하면 서버 `widgetTexts`에 `food.category.<id>`로 이름을 넣는다. 넣지 않으면 위젯에 id가 그대로 보인다.

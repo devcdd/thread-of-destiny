@@ -4,6 +4,8 @@
 <dict>
 	<key>TODBaseURL</key>
 	<string>$(TOD_BASE_URL)</string>
+	<key>NSCalendarsFullAccessUsageDescription</key>
+	<string>내가 고른 캘린더의 일정을 내 화면과 위젯에만 겹쳐 보여 드리고, 그 캘린더에 일정을 추가하거나 고칠 때 사용해요. 직접 우리 일정으로 옮긴 것 말고는 서버에 저장하지 않아요.</string>
 	<key>UIAppFonts</key>
 	<array>
 		<string>KyoboHand.otf</string>

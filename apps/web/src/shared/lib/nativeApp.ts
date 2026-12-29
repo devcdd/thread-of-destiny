@@ -87,6 +87,8 @@ export const nativeApp = {
   setWidgetSession: (token: string | null) => send({ type: "widgetSession", token }),
   /** 위젯에 그릴 그림. images는 이름(영문 소문자, 숫자, 하이픈)과 PNG data URL의 짝이고, 부를 때마다 통째로 바꾼다 */
   setWidgetAssets: (key: string, images: Record<string, string>) => send({ type: "widgetAssets", key, images }),
+  /** 캘린더 위젯에 겹쳐 보일 휴대폰 캘린더. 위젯이 일정을 직접 읽어서 id만 넘긴다 */
+  setWidgetCalendars: (ids: string[]) => send({ type: "widgetCalendars", ids }),
   /** 지도 화면의 네이티브 카카오 지도. action마다 받는 값은 components/NativeMapLayer.tsx가 보내는 것을 본다 */
   map: (message: { action: string; [key: string]: unknown }) => send({ type: "map", ...message }),
   /** 휴대폰 캘린더. 권한 창은 띄우지 않는다. 모르는 앱과 브라우저에서는 undefined다 */

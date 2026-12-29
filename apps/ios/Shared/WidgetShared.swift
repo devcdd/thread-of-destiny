@@ -5,6 +5,9 @@ import Foundation
 enum WidgetShared {
     static let appGroup = "group.kr.co.cdd.threadofdestiny"
 
+    /// 캘린더 위젯의 kind. ThreadWidgets/CalendarWidget.swift와 맞춘다
+    static let calendarKinds = ["CalendarWeekWidget", "CalendarTwoWeeksWidget", "CalendarMonthWidget"]
+
     private static var defaults: UserDefaults { UserDefaults(suiteName: appGroup) ?? .standard }
 
     /// 서버의 /api/widget을 부를 때 쓰는 토큰. 로그아웃하면 nil이다
@@ -17,6 +20,12 @@ enum WidgetShared {
     static var assetsKey: String? {
         get { defaults.string(forKey: "widget.assetsKey") }
         set { defaults.set(newValue, forKey: "widget.assetsKey") }
+    }
+
+    /// 캘린더 위젯에 겹쳐 보일 휴대폰 캘린더의 id. 일정은 여기 두지 않고 위젯이 그릴 때마다 읽는다
+    static var phoneCalendarIds: [String] {
+        get { defaults.stringArray(forKey: "widget.phoneCalendars") ?? [] }
+        set { defaults.set(newValue, forKey: "widget.phoneCalendars") }
     }
 
     private static var container: URL? {
@@ -37,6 +46,7 @@ enum WidgetShared {
     static func clear() {
         token = nil
         assetsKey = nil
+        phoneCalendarIds = []
         for url in [assetsDirectory, summaryURL].compactMap({ $0 }) {
             try? FileManager.default.removeItem(at: url)
         }
