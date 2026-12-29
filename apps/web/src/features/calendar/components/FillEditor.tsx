@@ -7,6 +7,7 @@ import { haptic } from "@/shared/lib/haptics";
 import { newId } from "@/shared/lib/newId";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { FIELD } from "@/shared/ui/form";
+import { Slider } from "@/shared/ui/Slider";
 import { Button, cx, Modal, Segmented } from "@/shared/ui/ui";
 import { ColorPicker } from "./ColorPicker";
 
@@ -65,7 +66,7 @@ export const FillEditor = ({ draft, recent, onSaved, onClose }: { draft: IFillDr
         <div>
           <ColorPicker colors={FILL_COLORS.map(each => each.color)} recent={recent} value={paint.color} onPick={pickColor} />
           <label className="mt-2 flex items-center gap-3 text-[0.95rem]">
-            <span className="w-14 shrink-0">컬러값</span>
+            <span className="w-16 shrink-0">컬러값</span>
             <input
               value={hexText}
               onChange={event => typeHex(event.target.value)}
@@ -81,21 +82,17 @@ export const FillEditor = ({ draft, recent, onSaved, onClose }: { draft: IFillDr
               className={cx(FIELD, "h-11 min-w-0 flex-1 font-sans")}
             />
           </label>
-          {!isHexValid && <p className="mt-1 pl-17 text-[0.8rem] text-thread">#f0899d처럼 여섯 자리로 적어 주세요</p>}
+          {!isHexValid && <p className="mt-1 pl-19 text-[0.8rem] text-thread">#f0899d처럼 여섯 자리로 적어 주세요</p>}
         </div>
-        <label className="flex items-center gap-3 text-[0.95rem]">
-          <span className="w-14 shrink-0">투명도</span>
-          <input
-            type="range"
-            min={100 - FILL_OPACITY.max}
-            max={100 - FILL_OPACITY.min}
-            value={100 - paint.opacity}
-            aria-valuetext={`${100 - paint.opacity}%`}
-            onChange={event => setPaint({ ...paint, opacity: 100 - Number(event.target.value) })}
-            className="h-11 min-w-0 flex-1 accent-ink"
-          />
-          <span className="w-11 shrink-0 text-right tabular-nums">{100 - paint.opacity}%</span>
-        </label>
+        <Slider
+          label="투명도"
+          min={100 - FILL_OPACITY.max}
+          max={100 - FILL_OPACITY.min}
+          step={1}
+          value={100 - paint.opacity}
+          valueText={`${100 - paint.opacity}%`}
+          onChange={transparency => setPaint({ ...paint, opacity: 100 - transparency })}
+        />
         {saveMutation.isError && <p className="text-[0.85rem] text-thread">{errorText(saveMutation.error)}</p>}
         <div className="flex items-center gap-2">
           {draft.id && (

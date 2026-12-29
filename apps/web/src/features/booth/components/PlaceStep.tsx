@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import type { IBoothPhoto } from "@/features/booth/photos";
 import { BLUR_UPSCALE, DEFAULT_PLACEMENT, ZOOM, type IPlacement } from "@/features/booth/placement";
 import { Button } from "@/shared/ui/ui";
-import { BottomPanel, ICONS, NextButton, Slider, ToolButton } from "./parts";
+import { Slider } from "@/shared/ui/Slider";
+import { BottomPanel, ICONS, NextButton, ToolButton } from "./parts";
 
 /**
  * 3단계. 칸을 눌러 고르고 끌어서 사진 자리를 맞춘다. 크기와 좌우 반전, 자리 바꾸기, 빼기를 칸마다 한다.

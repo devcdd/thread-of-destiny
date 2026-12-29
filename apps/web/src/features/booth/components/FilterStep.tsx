@@ -1,8 +1,9 @@
 import { gradeOf, isPlainGrade, LOOKS, type IFilterChoice, type ILook } from "@/features/booth/looks";
 import { useGradedPhotos, type IBoothPhoto } from "@/features/booth/photos";
 import { cx } from "@/shared/ui/ui";
+import { Slider } from "@/shared/ui/Slider";
 import { FilterPreview, type IPreviewPage } from "./FilterPreview";
-import { BottomPanel, ICONS, NextButton, ScrollRow, Slider } from "./parts";
+import { BottomPanel, ICONS, NextButton, ScrollRow } from "./parts";
 
 /** 룩 견본의 긴 변. 동그란 칸이 56px이라 3배 화면에서도 흐리지 않게 넉넉히 둔다 */
 const SAMPLE_SIDE = 200;

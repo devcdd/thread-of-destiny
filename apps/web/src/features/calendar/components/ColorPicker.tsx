@@ -2,6 +2,7 @@ import { useState } from "react";
 import { colorNameOf } from "@/features/calendar/decos";
 import { hexToHsl, hslToHex, type IHsl } from "@/features/calendar/hsl";
 import { haptic } from "@/shared/lib/haptics";
+import { Slider } from "@/shared/ui/Slider";
 import { cx } from "@/shared/ui/ui";
 
 interface IColorPickerProps {
@@ -49,9 +50,6 @@ const SwatchRow = ({ label, colors, value, onPick }: { label: string; colors: st
   </div>
 );
 
-const TRACK =
-  "h-3 min-w-0 flex-1 cursor-pointer appearance-none rounded-full border border-ink/10 bg-origin-border [&::-moz-range-thumb]:size-5 [&::-moz-range-thumb]:rounded-full [&::-moz-range-thumb]:border-2 [&::-moz-range-thumb]:border-white [&::-moz-range-thumb]:bg-(--thumb) [&::-moz-range-thumb]:shadow [&::-webkit-slider-thumb]:size-6 [&::-webkit-slider-thumb]:appearance-none [&::-webkit-slider-thumb]:rounded-full [&::-webkit-slider-thumb]:border-2 [&::-webkit-slider-thumb]:border-white [&::-webkit-slider-thumb]:bg-(--thumb) [&::-webkit-slider-thumb]:shadow-[0_0_3px_rgb(0_0_0/45%)]";
-
 const HUE_STOPS = [0, 60, 120, 180, 240, 300, 360];
 
 const ColorSliders = ({ value, onChange }: { value: string; onChange: (color: string) => void }) => {
@@ -69,23 +67,21 @@ const ColorSliders = ({ value, onChange }: { value: string; onChange: (color: st
   return (
     <div>
       {sliders.map(({ key, label, max, unit, stops }) => (
-        <label key={key} className="flex h-10 items-center gap-3 text-[0.95rem]">
-          <span className="w-14 shrink-0">{label}</span>
-          <input
-            type="range"
-            min={0}
-            max={max}
-            value={Math.round(hsl[key])}
-            aria-valuetext={`${Math.round(hsl[key])}${unit}`}
-            onChange={event => {
-              const next = { ...hsl, [key]: Number(event.target.value) };
-              setKept(next);
-              onChange(hslToHex(next));
-            }}
-            className={TRACK}
-            style={{ backgroundImage: `linear-gradient(90deg, ${stops.join(", ")})`, ["--thumb" as string]: value }}
-          />
-        </label>
+        <Slider
+          key={key}
+          label={label}
+          min={0}
+          max={max}
+          step={1}
+          value={Math.round(hsl[key])}
+          spokenValue={`${Math.round(hsl[key])}${unit}`}
+          paint={{ track: `linear-gradient(90deg, ${stops.join(", ")})`, thumb: value }}
+          onChange={amount => {
+            const next = { ...hsl, [key]: amount };
+            setKept(next);
+            onChange(hslToHex(next));
+          }}
+        />
       ))}
     </div>
   );
