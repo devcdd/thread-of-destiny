@@ -57,7 +57,7 @@ export const FillEditor = ({ draft, onSaved, onClose }: { draft: IFillDraft; onS
           {[24, 25, 26].map(day => (
             <span key={day} className="flex h-16 flex-col items-center gap-1 border-line pt-1.5 not-last:border-r">
               {day}
-              {day === 25 && <span className="font-sans text-[0.7rem]">우리 약속</span>}
+              {day === 25 && <span className="text-(length:--calendar-label-size)">우리 약속</span>}
             </span>
           ))}
         </div>

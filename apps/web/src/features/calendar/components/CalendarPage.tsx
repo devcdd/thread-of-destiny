@@ -53,8 +53,9 @@ const CELL_ITEMS = 2;
 // 꾸미기 화면은 여섯 주가 스크롤 없이 들어가야 세로로도 그을 수 있어서 한 줄만 넣는다.
 const DECORATING_CELL_ITEMS = 1;
 
-// 손글씨 글꼴은 같은 크기의 고딕보다 글자가 작아서, 가장 작은 글자인 달력 칸 안은 고른 글꼴과 상관없이 고딕으로 쓴다.
-const LABEL_CLASS = "rounded-[0.3rem] px-0.5 font-sans text-[max(0.65rem,11px)] leading-[1.35] whitespace-nowrap sm:text-[0.7rem]";
+// 글자 크기와 줄 높이는 고른 글꼴에 맞춰 index.css에서 정한다.
+const LABEL_TEXT = "text-(length:--calendar-label-size) leading-(--calendar-label-leading)";
+const LABEL_CLASS = `rounded-[0.3rem] px-0.5 whitespace-nowrap ${LABEL_TEXT}`;
 
 // 고른 날과 기념일 이름표처럼 배경이 깔린 곳에서도 작은 빨간 글자의 명암비가 4.5를 넘게 글자색을 섞는다.
 const RED_INK = "color-mix(in srgb, var(--color-thread) 80%, var(--color-ink))";
@@ -442,7 +443,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
                       </span>
                     ),
                   )}
-                  {!decorating && cell.hiddenCount > 0 && <span className="px-0.5 font-sans text-[max(0.65rem,11px)] text-muted">+{cell.hiddenCount}</span>}
+                  {!decorating && cell.hiddenCount > 0 && <span className={cx("px-0.5 text-muted", LABEL_TEXT)}>+{cell.hiddenCount}</span>}
                 </button>
               );
             });
