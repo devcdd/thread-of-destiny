@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "re
 import { flushSync } from "react-dom";
 import { useLatestRef } from "@/shared/hooks/useLatestRef";
 import { haptic } from "@/shared/lib/haptics";
+import { smoothScroll } from "@/shared/ui/ui";
 import { restingTop, springAt, stretchProgress, stretchTarget } from "./weekStretch";
 
 // 두 손가락이 이만큼 벌어지거나 좁아져야 어느 주를 움직일지 정한다.
@@ -30,9 +31,6 @@ interface IPinch {
   closing?: number;
   from: number;
   ratioAtStart: number;
-  /** 움직이는 주 안에서 손가락이 짚은 자리. 0이 위, 1이 아래다 */
-  grip: number;
-  y: number;
   velocity: number;
   at: number;
 }
@@ -42,6 +40,7 @@ export const weekVar = (index: number) => `--week-${index}`;
 /**
  * 달력에서 두 손가락으로 벌린 주를 펼치고 오므리면 접는다. 트랙패드로 벌려도 된다.
  * 손가락이 움직이는 동안은 다시 그리지 않고 grid의 CSS 변수(weekVar)만 바꿔서 높이가 끊기지 않고 따라온다.
+ * 그동안 스크롤은 옮기지 않는다. iOS는 옮긴 직후에 읽은 스크롤 자리가 옛값이라, 매번 맞추면 지나쳤다가 되돌아오면서 화면이 떨린다.
  * linesOf는 그 주에서 줄이 가장 많은 날의 줄 수다. month가 바뀌면 모두 접는다
  */
 export const useWeekPinch = ({
@@ -82,7 +81,8 @@ export const useWeekPinch = ({
     let frame = 0;
     let wheelTimer = 0;
     let wheelRatio = 1;
-    let steersScroll = false;
+    /** 다 펼쳐져서 문서가 길어진 뒤에 스크롤할 자리 */
+    let scrollGoal: number | undefined;
 
     const cellOf = (index: number) => grid.querySelector<HTMLElement>(`[data-week="${index}"]`);
     const put = (index: number, progress: number) => {
@@ -123,17 +123,27 @@ export const useWeekPinch = ({
       put(state.index, progress);
       if (state.closing !== undefined) put(state.closing, Math.max(0, 1 - progress));
     };
-    /** 주의 위쪽을 화면의 top에 맞춘다 */
-    const scrollWeekTo = (index: number, top: number) => {
+    /** target까지 다 움직인 주가 화면 안에 다 보이는 스크롤 자리 */
+    const goalOf = ({ index, closing }: IPinch & { index: number }, target: 0 | 1) => {
       const box = cellOf(index)?.getBoundingClientRect();
-      if (box) window.scrollBy({ top: box.top - top, behavior: "instant" });
+      const heights = heightsOf(index);
+      if (!box || !heights) return window.scrollY;
+      // 위에서 같이 접히는 주가 마저 줄어드는 만큼 이 주도 올라간다.
+      const closingBox = closing !== undefined && closing < index ? cellOf(closing)?.getBoundingClientRect() : undefined;
+      const closingHeights = closing === undefined ? undefined : heightsOf(closing);
+      const lift = closingBox && closingHeights ? closingBox.height - (target === 1 ? closingHeights.base : closingHeights.open) : 0;
+      const top = box.top - lift;
+      const header = document.querySelector(".page-header")?.getBoundingClientRect().bottom ?? 0;
+      const view = { top: header, bottom: window.innerHeight - BOTTOM_BAR_PX };
+      return window.scrollY + top - restingTop(top, target === 1 ? heights.open : heights.base, view);
     };
+    const scrollToGoal = (top: number) => window.scrollTo({ top, behavior: smoothScroll() });
 
     const stop = () => {
       cancelAnimationFrame(frame);
       clearTimeout(wheelTimer);
       pinch = undefined;
-      steersScroll = false;
+      scrollGoal = undefined;
     };
 
     const begin = (x: number, y: number) => {
@@ -146,7 +156,7 @@ export const useWeekPinch = ({
         return box.top <= y && y <= box.bottom && box.left <= x && x <= box.right;
       });
       const index = Number(hit?.dataset.week ?? -1);
-      pinch = index < 0 ? undefined : { hit: index, from: 0, ratioAtStart: 1, grip: 0, y, velocity: 0, at: performance.now() };
+      pinch = index < 0 ? undefined : { hit: index, from: 0, ratioAtStart: 1, velocity: 0, at: performance.now() };
       root.style.setProperty("overflow-anchor", "none");
     };
 
@@ -166,13 +176,10 @@ export const useWeekPinch = ({
       state.index = index;
       state.from = progressRef.current.get(index) ?? 0;
       state.ratioAtStart = ratio;
-      const box = cellOf(index)?.getBoundingClientRect();
-      if (box) state.grip = Math.min(1, Math.max(0, (state.y - box.top) / box.height));
     };
 
-    const move = (ratio: number, y: number) => {
+    const move = (ratio: number) => {
       if (!pinch) return;
-      pinch.y = y;
       if (pinch.index === undefined) decide(pinch, ratio);
       const { index } = pinch;
       const heights = index === undefined ? undefined : heightsOf(index);
@@ -184,8 +191,6 @@ export const useWeekPinch = ({
       pinch.velocity = pinch.velocity * 0.6 + ((progress - before) / elapsed) * 0.4;
       pinch.at = now;
       apply({ ...pinch, index }, progress);
-      const height = cellOf(index)?.getBoundingClientRect().height ?? 0;
-      scrollWeekTo(index, y - pinch.grip * height);
     };
 
     const end = () => {
@@ -193,32 +198,31 @@ export const useWeekPinch = ({
       pinch = undefined;
       cancelAnimationFrame(frame);
       const index = state?.index;
-      const heights = index === undefined ? undefined : heightsOf(index);
-      const box = index === undefined ? undefined : cellOf(index)?.getBoundingClientRect();
-      if (!state || index === undefined || !heights || !box) return tidy();
+      if (!state || index === undefined) return tidy();
       const held = { ...state, index };
       const start = progressRef.current.get(index) ?? 0;
       // 멈췄다가 뗀 손가락에는 앞서 움직이던 속도를 싣지 않는다.
       const velocity = performance.now() - state.at > 80 ? 0 : state.velocity;
       const target = stretchTarget(state.from, start, velocity);
       if (target !== Math.round(state.from)) haptic("light");
-      const height = target === 1 ? heights.open : heights.base;
-      const header = document.querySelector(".page-header")?.getBoundingClientRect().bottom ?? 0;
-      const top = restingTop(state.y - state.grip * height, height, { top: header, bottom: window.innerHeight - BOTTOM_BAR_PX });
+      const goal = goalOf(held, target);
+      // 벌리다 만 주는 원래 자리로 돌아갈 뿐이라 스크롤하지 않는다.
+      if ((target === 1 || state.from > 0.5) && Math.abs(goal - window.scrollY) >= 1) {
+        if (goal <= root.scrollHeight - window.innerHeight) scrollToGoal(goal);
+        else scrollGoal = goal;
+      }
       const finish = () => {
         apply(held, target);
-        if (steersScroll) scrollWeekTo(index, top);
-        steersScroll = false;
         tidy();
+        if (scrollGoal !== undefined) scrollToGoal(scrollGoal);
+        scrollGoal = undefined;
       };
-      steersScroll = true;
       if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) return finish();
       const startedAt = performance.now();
       const step = (now: number) => {
         const t = Math.max(0, now - startedAt);
         if (t >= SETTLE_MS) return finish();
         apply(held, Math.max(0, springAt(start, target, velocity, t)));
-        if (steersScroll) scrollWeekTo(index, top + (box.top - top) * springAt(1, 0, 0, t));
         frame = requestAnimationFrame(step);
       };
       frame = requestAnimationFrame(step);
@@ -227,7 +231,7 @@ export const useWeekPinch = ({
     const spreadOf = ([a, b]: TouchList | Touch[]) => ({ x: (a!.clientX + b!.clientX) / 2, y: (a!.clientY + b!.clientY) / 2, distance: Math.max(1, Math.hypot(a!.clientX - b!.clientX, a!.clientY - b!.clientY)) });
     const handleTouchStart = (event: TouchEvent) => {
       // 펼쳐지는 사이에 스크롤하기 시작하면 화면은 손가락에 맡긴다.
-      steersScroll = false;
+      scrollGoal = undefined;
       if (event.touches.length === 1) wasPinchingRef.current = false;
       if (event.touches.length !== 2) return;
       if (event.cancelable) event.preventDefault();
@@ -235,7 +239,7 @@ export const useWeekPinch = ({
       distance = spread.distance;
       begin(spread.x, spread.y);
     };
-    let latest: { ratio: number; y: number } | undefined;
+    let latest: number | undefined;
     const handleTouchMove = (event: TouchEvent) => {
       if (!pinch || event.touches.length !== 2) return;
       // 화면 가장자리에서 벌려도 뒤로 가기 넘기기로 올라가지 않게 막는다.
@@ -243,21 +247,22 @@ export const useWeekPinch = ({
       if (event.cancelable) event.preventDefault();
       const spread = spreadOf([...event.touches]);
       const isWaiting = latest !== undefined;
-      latest = { ratio: spread.distance / distance, y: spread.y };
+      latest = spread.distance / distance;
       if (isWaiting) return;
       frame = requestAnimationFrame(() => {
         const next = latest;
         latest = undefined;
-        if (next) move(next.ratio, next.y);
+        if (next !== undefined) move(next);
       });
     };
     const handleTouchEnd = () => {
       if (!pinch) return;
-      if (latest) move(latest.ratio, latest.y);
+      if (latest !== undefined) move(latest);
       latest = undefined;
       end();
     };
     const handleWheel = (event: WheelEvent) => {
+      scrollGoal = undefined;
       if (!event.ctrlKey) return;
       event.preventDefault();
       if (!wheelTimer) {
@@ -266,7 +271,7 @@ export const useWeekPinch = ({
       }
       clearTimeout(wheelTimer);
       wheelRatio *= Math.exp(-event.deltaY * WHEEL_SPEED);
-      move(wheelRatio, event.clientY);
+      move(wheelRatio);
       wheelTimer = window.setTimeout(() => {
         wheelTimer = 0;
         end();
