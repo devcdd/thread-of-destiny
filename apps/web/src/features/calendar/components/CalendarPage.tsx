@@ -9,7 +9,7 @@ import { formatDDay, isOver, UPCOMING_DAYS } from "@/shared/lib/dday";
 import { haptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
 import { queryKeys } from "@/shared/api/queryClient";
-import { useDecos, useFindSchedule, useLaterSchedules, useSchedules } from "@/features/calendar/queries";
+import { useDecos, useFindSchedule, useLaterSchedules, usePhoneCalendarStatus, usePhoneEvents, useSchedules } from "@/features/calendar/queries";
 import { useCalendar as useDiaryCalendar } from "@/features/diary/queries";
 import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
 import { useFoods } from "@/features/foods/queries";
@@ -23,7 +23,7 @@ import { usePlays } from "@/features/plays/queries";
 import { hasPremiumLevel } from "@/shared/lib/premium";
 import { useFocusItem } from "@/shared/hooks/useFocusItem";
 import { dropQueryParam, navigate } from "@/app/router";
-import { useCalendarMarks } from "@/shared/lib/settings";
+import { useCalendarMarks, usePhoneCalendarPicks } from "@/shared/lib/settings";
 import { GiftArt } from "@/features/gifts/components/GiftArt";
 import { PageFooter } from "@/shared/ui/PageFooter";
 import { PageHeader } from "@/shared/ui/PageHeader";
@@ -45,6 +45,11 @@ import { dayTimeLabel, upcomingTimeLabel } from "@/features/calendar/scheduleTim
 import { SubscribeDialog } from "./SubscribeDialog";
 import { onCalendarFocus, rememberViewedDay, viewedDay } from "@/features/calendar/viewedDay";
 import { MonthPickerDialog } from "./MonthPickerDialog";
+import { PhoneCalendarPicker } from "./PhoneCalendarPicker";
+import { PhoneEventDialog } from "./PhoneEventDialog";
+import { holdMovedInput, withoutMoved, type IPhoneEvent } from "@/features/calendar/phoneEvents";
+import { MOVED_DRAFT_KEY } from "@/features/calendar/scheduleForm";
+import { clearDraft } from "@/shared/lib/drafts";
 import { errorText } from "@/shared/lib/errorText";
 import { LoadState } from "@/shared/ui/LoadState";
 
@@ -83,6 +88,8 @@ interface ICellLabel extends IChipPaint {
   key: string;
   text: string;
   optional?: boolean;
+  /** 휴대폰 캘린더의 일정이면 우리 일정과 가려지게 두르는 테두리 색 */
+  border?: string;
   /** 먹도감이나 놀도감에서 온 것이면 이름 앞에 붙이는 그림 */
   Icon?: typeof FoodBookIcon;
 }
@@ -94,7 +101,8 @@ type TDialog =
   | { kind: "view"; schedule: ISchedule }
   | { kind: "food"; id: string; eatenAt?: TEatenAt }
   | { kind: "play"; id: string }
-  | { kind: "new"; day: string } | { kind: "subscribe" } | { kind: "settings" } | { kind: "month" };
+  | { kind: "new"; day: string } | { kind: "subscribe" } | { kind: "settings" }
+  | { kind: "phone"; event: IPhoneEvent } | { kind: "phoneCalendars" } | { kind: "month" };
 
 const scheduleElementId = (id: string) => `schedule-${id}`;
 
@@ -149,6 +157,13 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
     // 고치기 화면은 첫 회차의 날짜로 채워서, 반복하는 일정은 어느 회차에서 열었는지 같이 넘긴다.
     setPagePath(`/calendar/${schedule.id}/edit${schedule.repeat ? `?day=${schedule.startsOn}` : ""}`);
   };
+  const moveEvent = (event: IPhoneEvent) => {
+    // 앱이 꺼져서 남은 다른 일정의 초안이 이 일정을 가리지 않게 한다.
+    clearDraft(MOVED_DRAFT_KEY);
+    holdMovedInput(event);
+    setDialog(undefined);
+    setPagePath(`/calendar/new?day=${event.startsOn}&from=phone`);
+  };
   const [isDownloading, setIsDownloading] = useState(false);
   const [marks, setMarks] = useCalendarMarks();
   const calendarRef = useRef<HTMLElement>(null);
@@ -163,6 +178,9 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
   const decos = useDecos(addDays(range.from, -1), addDays(range.to, 1)).data ?? [];
   const [isDecorating, setIsDecorating] = useState(false);
   const schedules = monthQuery.data?.schedules ?? [];
+  const canReadPhone = Boolean(usePhoneCalendarStatus().data);
+  const [phoneCalendarIds, setPhoneCalendarIds] = usePhoneCalendarPicks(user.id);
+  const phoneEvents = withoutMoved(usePhoneEvents(range.from, range.to, phoneCalendarIds), schedules);
   const anniversaries = monthQuery.data?.anniversaries ?? [];
   const gifts = marks.gifts ? (monthQuery.data?.gifts ?? []) : [];
   const foodItems = useFoods().data?.items;
@@ -224,9 +242,10 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
     schedules: schedules.filter(s => coversDay(s, day)),
     foods: foods.filter(f => f.day === day),
     gifts: gifts.filter(g => g.day === day),
+    phoneEvents: phoneEvents.filter(event => coversDay(event, day)),
   });
   const selectedItems = itemsOf(selected);
-  const dayRows = dayRowsOf(selectedItems.schedules, selectedItems.foods);
+  const dayRows = dayRowsOf(selectedItems.schedules, selectedItems.foods, selectedItems.phoneEvents);
   const findSchedule = useFindSchedule();
   /** 알림이 가리킨 날에 그 일정이 없으면 옮긴 날로 간다 */
   const followMoved = async (id: string) => {
@@ -355,6 +374,14 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
                   return { key: keyOf(s), text: s.title, ...paintOf(s).chip, Icon: s.playId ? PlayBookIcon : undefined };
                 }),
                 ...items.foods.map(f => ({ key: `food:${f.id}`, text: f.name, color: "var(--color-ink)", background: "transparent", Icon: FoodBookIcon })),
+                // 우리 일정이 +n으로 밀리지 않게 뒤에 두고, 여러 날 일정도 줄을 먼저 차지하는 막대로 잇지 않고 날마다 쓴다.
+                ...(decorating ? [] : items.phoneEvents).map(event => ({
+                  key: `phone:${event.id}`,
+                  text: event.title,
+                  color: "var(--color-ink)",
+                  background: "transparent",
+                  border: event.color,
+                })),
                 // 공휴일과 챙기는 날은 일정과 헷갈리지 않게 배경 없이 글자로만 쓴다. 공휴일은 날짜 숫자가 이미 빨개서 이름은 자리가 남을 때만 넣는다.
                 ...(marks.holidays ? items.holidays : []).map(h => ({
                   key: `holiday:${h.name}`,
@@ -380,6 +407,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
                     ],
                     schedules: items.schedules.map(s => ({ owner: ownerOf(s).label, title: s.title })),
                     foods: items.foods.map(f => f.name),
+                    phoneEvents: decorating ? [] : items.phoneEvents.map(event => event.title),
                     giftCount: items.gifts.length,
                   })}
                   aria-current={day === today ? "date" : undefined}
@@ -435,7 +463,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
                     ) : "schedule" in entry ? (
                       <SpanLabel key={keyOf(entry.schedule)} slot={entry} day={day} paint={paintOf(entry.schedule).chip} />
                     ) : (
-                      <span key={entry.key} className={LABEL_CLASS} style={{ color: entry.color, background: entry.background }}>
+                      <span key={entry.key} className={LABEL_CLASS} style={{ color: entry.color, background: entry.background, boxShadow: entry.border && `inset 0 0 0 1px ${entry.border}` }}>
                         <span className={FADE_CLASS}>
                           {entry.Icon && <entry.Icon className={LABEL_ICON} />}
                           {entry.text}
@@ -572,6 +600,16 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
                   owner={ownerOf(row.schedule)}
                   onOpen={() => openSchedule(row.schedule)}
                 />
+              ) : row.kind === "phone" ? (
+                <ItemRow
+                  key={row.event.id}
+                  title={row.event.title}
+                  when={dayTimeLabel(row.event, selected)}
+                  detail={row.event.location}
+                  bar={row.event.color}
+                  owner={{ name: row.event.calendarTitle, label: `내 폰 캘린더 ${row.event.calendarTitle}`, ink: "var(--color-muted)", isTogether: false }}
+                  onOpen={() => setDialog({ kind: "phone", event: row.event })}
+                />
               ) : (
                 <ItemRow
                   key={row.food.id}
@@ -636,6 +674,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
           {isDownloading ? "준비하는 중" : "전체 일정을 내 캘린더에 추가"}
         </Button>
         <Button onClick={() => setDialog({ kind: "subscribe" })}>캘린더 구독</Button>
+        {canReadPhone && <Button onClick={() => setDialog({ kind: "phoneCalendars" })}>내 폰 캘린더 가져오기</Button>}
       </div>
       <p className="mt-2 px-1 text-center text-[0.8rem] break-keep text-muted">{DOWNLOAD_NOTE}</p>
 
@@ -689,9 +728,14 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
           isDownloading={isDownloading}
           onDownload={download}
           onSubscribe={() => setDialog({ kind: "subscribe" })}
+          onPickPhoneCalendars={canReadPhone ? () => setDialog({ kind: "phoneCalendars" }) : undefined}
           onClose={() => setDialog(undefined)}
         />
       )}
+      {dialog?.kind === "phoneCalendars" && (
+        <PhoneCalendarPicker picked={phoneCalendarIds} onChange={setPhoneCalendarIds} onClose={() => setDialog(undefined)} />
+      )}
+      {dialog?.kind === "phone" && <PhoneEventDialog event={dialog.event} onMove={() => moveEvent(dialog.event)} onClose={() => setDialog(undefined)} />}
       {dialog?.kind === "month" && (
         <MonthPickerDialog
           month={month}

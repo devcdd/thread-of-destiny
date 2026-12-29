@@ -30,7 +30,7 @@ export type TBalanceView = "results" | "waiting";
 export type TRoute =
   | { name: "diary"; day?: string; side?: TDiarySide; comment?: string; write?: true; answers?: true }
   | { name: "calendar"; day?: string; schedule?: string; subscribe?: true }
-  | { name: "calendar-new"; day?: string; question?: string }
+  | { name: "calendar-new"; day?: string; question?: string; fromPhone?: true }
   | { name: "calendar-edit"; id: string; day?: string }
   | { name: "chat"; message?: string; question?: string }
   | { name: "decide"; archived: boolean }
@@ -109,7 +109,7 @@ export const parseRoute = (url: string): TRoute => {
   }
   if (path === "/calendar/new") {
     const question = idOf("question");
-    return { name: "calendar-new", ...(validDay ? { day: validDay } : {}), ...(question ? { question } : {}) };
+    return { name: "calendar-new", ...(validDay ? { day: validDay } : {}), ...(question ? { question } : {}), ...(params.get("from") === "phone" ? { fromPhone: true as const } : {}) };
   }
   const schedule = /^\/calendar\/([0-9a-f-]{36})\/edit$/.exec(path);
   if (schedule) return { name: "calendar-edit", id: schedule[1]!, ...(validDay ? { day: validDay } : {}) };

@@ -2,6 +2,7 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/shared/api/client";
 import { createSchedule, deleteCalendarFeed, deleteDecoPreset, deleteSchedule, putDecoPreset, renewCalendarFeed, saveDecoChanges, showSchedulePlaceOnMap, updateSchedule, type ICalendarFeeds, type IFillPaint, type IScheduleInput } from "./api";
 import { queryKeys, useInvalidate } from "@/shared/api/queryClient";
+import { nativeApp } from "@/shared/lib/nativeApp";
 
 /** id가 있으면 고치고, 없으면 새로 등록한다 */
 export const useSaveScheduleMutation = () => {
@@ -69,4 +70,13 @@ export const useSaveDecoPresetMutation = () => {
 export const useDeleteDecoPresetMutation = () => {
   const client = useQueryClient();
   return useMutation({ mutationFn: deleteDecoPreset, onSettled: () => client.invalidateQueries({ queryKey: queryKeys.decoPresets }) });
+};
+
+/** 휴대폰 캘린더를 읽어도 되는지 묻는다. 거절해도 실패가 아니라 상태로 돌아온다 */
+export const useRequestPhoneCalendarMutation = () => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: nativeApp.requestPhoneCalendar,
+    onSuccess: status => client.setQueryData(queryKeys.phoneCalendarStatus, status ?? null),
+  });
 };

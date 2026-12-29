@@ -159,6 +159,9 @@ export const dayAfterSave = (initial: { id?: string; startsOn: string }, saved: 
 };
 
 /** 일정 폼 초안. 새 일정은 하나만 두고 고치는 일정은 일정마다 둔다 */
+/** 휴대폰 캘린더에서 옮기는 일정의 초안. 쓰다 만 새 일정이 옮길 일정을 가리지 않게 나눠 둔다 */
+export const MOVED_DRAFT_KEY = "schedule-moved";
+
 export const scheduleDraftKey = (id?: string) => (id ? `schedule-edit.${id}` : "schedule-new");
 
 export interface IScheduleDraft {

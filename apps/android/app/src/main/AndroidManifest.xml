@@ -10,6 +10,8 @@
     <uses-permission android:name="android.permission.MODIFY_AUDIO_SETTINGS" />
     <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION" />
     <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" />
+    <!-- 캘린더 설정의 "내 폰 캘린더 가져오기"에서만 묻는다(DeviceCalendar.kt). -->
+    <uses-permission android:name="android.permission.READ_CALENDAR" />
 
     <!-- 권한에서 저절로 필수로 잡히는 하드웨어를 선택으로 돌려서, 없는 기기에도 설치되게 한다. -->
     <uses-feature android:name="android.hardware.microphone" android:required="false" />

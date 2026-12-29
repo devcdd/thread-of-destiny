@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ApiError } from "@/shared/api/client";
 import type { IScheduleInput } from "@/features/calendar/api";
+import { heldMovedInput } from "@/features/calendar/phoneEvents";
 import { useEditedSchedule } from "@/features/calendar/queries";
 import { toScheduleInput } from "@/features/calendar/scheduleForm";
 import { useQuestion } from "@/features/questions/queries";
@@ -24,12 +25,14 @@ const ScheduleFormPage = ({
   initial,
   openedOn,
   isDeleted,
+  isMoved,
 }: {
   title: string;
   initial: IScheduleInput & { id?: string; updatedAt?: string };
   openedOn?: string;
   /** 고치는 동안 지워진 일정이면 true */
   isDeleted?: boolean;
+  isMoved?: boolean;
 }) => {
   const [isDirty, setIsDirty] = useState(false);
   const [askLeave, leaveDialog] = useLeaveConfirm(isDirty);
@@ -45,6 +48,7 @@ const ScheduleFormPage = ({
           initial={initial}
           openedOn={openedOn}
           isDeleted={isDeleted}
+          isMoved={isMoved}
           onSaved={() => {
             // 저장한 뒤에도 폼은 처음 값과 달라서, 나가기 전에 묻지 않게 먼저 푼다.
             setLeaveGuard(undefined);
@@ -59,10 +63,10 @@ const ScheduleFormPage = ({
   );
 };
 
-const NewScheduleForm = ({ day, prefill }: { day: string; prefill?: Partial<IScheduleInput> }) => {
+const NewScheduleForm = ({ day, prefill, isMoved }: { day: string; prefill?: Partial<IScheduleInput>; isMoved?: boolean }) => {
   // 폼이 처음 값과 견줘서 바뀌었는지 보므로, 다시 그려도 같은 객체를 넘긴다.
   const [initial] = useState(() => ({ ...emptySchedule(day), ...prefill }));
-  return <ScheduleFormPage title="새 일정" initial={initial} />;
+  return <ScheduleFormPage title="새 일정" initial={initial} isMoved={isMoved} />;
 };
 
 const NewScheduleFromQuestion = ({ day, questionId }: { day: string; questionId: string }) => {
@@ -81,9 +85,15 @@ const NewScheduleFromQuestion = ({ day, questionId }: { day: string; questionId:
   );
 };
 
-/** questionId를 주면 정하자에서 정한 것을 제목에, 그 질문을 메모에 채운다 */
-export const NewSchedulePage = ({ day, questionId }: { day: string; questionId?: string }) =>
-  questionId ? <NewScheduleFromQuestion day={day} questionId={questionId} /> : <NewScheduleForm day={day} />;
+/** questionId를 주면 정하자에서 정한 것을 제목에, 그 질문을 메모에 채운다. isMoved면 휴대폰 캘린더에서 옮길 일정으로 채운다 */
+export const NewSchedulePage = ({ day, questionId, isMoved = false }: { day: string; questionId?: string; isMoved?: boolean }) =>
+  isMoved ? (
+    <NewScheduleForm day={day} prefill={heldMovedInput()} isMoved />
+  ) : questionId ? (
+    <NewScheduleFromQuestion day={day} questionId={questionId} />
+  ) : (
+    <NewScheduleForm day={day} />
+  );
 
 /** 반복하는 일정은 어느 회차로 열어도 모든 회차를 함께 고친다. openedOn은 연 회차가 시작하는 날이다 */
 export const EditSchedulePage = ({ id, openedOn }: { id: string; openedOn?: string }) => {

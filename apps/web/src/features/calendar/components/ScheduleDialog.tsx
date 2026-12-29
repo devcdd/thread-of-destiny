@@ -16,6 +16,7 @@ import {
   moveStartsOn,
   moveStartTime,
   parseScheduleDraft,
+  MOVED_DRAFT_KEY,
   scheduleDraftKey,
   stoppedToday,
   toScheduleInput,
@@ -177,6 +178,7 @@ export const ScheduleForm = ({
   initial,
   openedOn,
   isDeleted = false,
+  isMoved = false,
   onSaved,
   onCancel,
   onDirtyChange,
@@ -186,12 +188,14 @@ export const ScheduleForm = ({
   openedOn?: string;
   /** 고치는 동안 지워진 일정이면 true. 쓰던 내용은 새 일정으로 등록한다 */
   isDeleted?: boolean;
+  /** 휴대폰 캘린더에서 옮기는 새 일정이면 true */
+  isMoved?: boolean;
   onSaved: () => void;
   onCancel: () => void;
   /** 처음 값에서 바뀌었는지. 바뀌었으면 창이 바깥 탭으로 닫히지 않는다 */
   onDirtyChange?: (isDirty: boolean) => void;
 }) => {
-  const draftKey = scheduleDraftKey(initial.id);
+  const draftKey = isMoved ? MOVED_DRAFT_KEY : scheduleDraftKey(initial.id);
   // 새 버전을 받거나 앱이 꺼져 화면을 새로 불러와도 쓰던 일정이 남게 초안을 둔다.
   const [draft] = useState(() => {
     const kept = parseScheduleDraft(pickDraft(draftKey));
@@ -334,8 +338,8 @@ export const ScheduleForm = ({
           // 휴대폰에서는 캘린더를 뒤에 쌓아 둔 채 등록해서, 다른 달에 등록하면 돌아가도 그 일정이 보이지 않는다.
           const day = dayAfterSave({ id, startsOn: base.startsOn }, saved);
           if (day) focusCalendarDay(day);
-          // 남의 일정을 고치다 바꾼 값이 내 기본값이 되지 않게 새로 등록할 때만 기억하고, 상대의 일정으로 등록한 것도 기억하지 않는다.
-          if (!id && owner !== "partner") rememberScheduleTogether(form.together);
+          // 남의 일정을 고치다 바꾼 값이 내 기본값이 되지 않게 새로 등록할 때만 기억하고, 상대의 일정으로 등록한 것도 기억하지 않는다. 옮긴 일정은 늘 내 일정으로 시작해서 기본값으로 보지 않는다.
+          if (!id && !isMoved && owner !== "partner") rememberScheduleTogether(form.together);
           const done = id ? "일정을 수정했어요" : "일정을 등록했어요";
           if (isRemindPast) toast(`${done}. 알림 시각이 이미 지나서 알림은 가지 않아요`, "warning");
           else toast(done);

@@ -50,6 +50,7 @@ class MainActivity : ComponentActivity(), WebShellHost {
             emit("location", payload)
         }
     }
+    private val calendar by lazy { DeviceCalendar(this) { emit("calendar", it) } }
     private val appleSignIn = AppleSignIn(this)
 
     private lateinit var root: FrameLayout
@@ -126,6 +127,7 @@ class MainActivity : ComponentActivity(), WebShellHost {
     }
 
     override fun onDestroy() {
+        calendar.stop()
         if (current === this) current = null
         location.stop()
         nativeMap.destroy()
@@ -179,6 +181,7 @@ class MainActivity : ComponentActivity(), WebShellHost {
             null
         }
         "location" -> handleLocation(message)
+        "calendar" -> calendar.handle(message, askOne::launch)
         "map" -> {
             nativeMap.handle(message)
             null

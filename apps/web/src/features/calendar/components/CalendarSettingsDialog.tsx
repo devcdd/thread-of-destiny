@@ -21,6 +21,7 @@ export const CalendarSettingsDialog = ({
   isDownloading,
   onDownload,
   onSubscribe,
+  onPickPhoneCalendars,
   onClose,
 }: {
   marks: ICalendarMarks;
@@ -28,6 +29,8 @@ export const CalendarSettingsDialog = ({
   isDownloading: boolean;
   onDownload: () => void;
   onSubscribe: () => void;
+  /** 휴대폰 캘린더를 읽을 수 있는 앱에서만 준다 */
+  onPickPhoneCalendars?: () => void;
   onClose: () => void;
 }) => (
   <Modal label="캘린더 설정" title="캘린더 설정" onClose={onClose}>
@@ -49,6 +52,15 @@ export const CalendarSettingsDialog = ({
           </span>
         </label>
       ))}
+      {onPickPhoneCalendars && (
+        <section className="border-t border-dashed border-line pt-4">
+          <h2 className="font-bold">내 폰 캘린더 겹쳐 보기</h2>
+          <p className="text-[0.85rem] break-keep text-muted">내 폰에 있는 일정을 이 달력에서 같이 봐요. 나에게만 보이고 서버에 저장하지 않아요.</p>
+          <Button className="mt-3" onClick={onPickPhoneCalendars}>
+            내 폰 캘린더 가져오기
+          </Button>
+        </section>
+      )}
       <section className="border-t border-dashed border-line pt-4">
         <h2 className="font-bold">휴대폰 캘린더에서도 보기</h2>
         <p className="text-[0.85rem] break-keep text-muted">{DOWNLOAD_NOTE}</p>

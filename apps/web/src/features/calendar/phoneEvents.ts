@@ -1,0 +1,93 @@
+import { addDays, koreanClock, koreanDayOf } from "@/shared/lib/dates";
+import type { INativeCalendarEvent, IPhoneCalendar } from "@/shared/lib/nativeApp";
+import type { ISchedule, IScheduleInput } from "./api";
+import { PLACE_LABEL_MAX } from "./scheduleForm";
+
+/** 휴대폰 캘린더에서 읽어 겹쳐 보이는 일정. 이 화면에만 있고 서버로 보내지 않는다. 반복하는 일정은 회차마다 한 건이다 */
+export interface IPhoneEvent {
+  id: string;
+  title: string;
+  location: string;
+  startsOn: string;
+  endsOn: string;
+  /** 종일이면 null이다. 한국 시간이다 */
+  startTime: string | null;
+  endTime: string | null;
+  calendarTitle: string;
+  color: string;
+}
+
+// 서버 schedules.go가 .ics와 구독에 넣는 UID의 끝. 우리 일정을 구독하는 휴대폰에서 같은 일정이 두 번 보이지 않게 거른다.
+const OWN_UID = "@thread-of-destiny";
+
+// 일정 폼의 제목 칸과 같다.
+const TITLE_MAX = 50;
+
+const spanOf = (event: INativeCalendarEvent): Pick<IPhoneEvent, "startsOn" | "endsOn" | "startTime" | "endTime"> => {
+  if (event.isAllDay) return { startsOn: event.startsOn, endsOn: event.endsOn, startTime: null, endTime: null };
+  const start = new Date(event.startAt);
+  const end = new Date(event.endAt);
+  const startsOn = koreanDayOf(start.toISOString());
+  const startTime = koreanClock(start);
+  if (end <= start) return { startsOn, endsOn: startsOn, startTime, endTime: null };
+  const endDay = koreanDayOf(end.toISOString());
+  const endTime = koreanClock(end);
+  // 자정에 끝나는 일정이 다음 날 칸에도 보이지 않게 전날까지로 본다.
+  return endTime === "00:00" ? { startsOn, endsOn: addDays(endDay, -1), startTime, endTime: null } : { startsOn, endsOn: endDay, startTime, endTime };
+};
+
+/** 앱이 준 일정을 한국 날짜로 바꾸고, 기간 밖의 것과 우리 앱에서 내보낸 일정을 뺀다 */
+export const phoneEventsOf = (
+  events: readonly INativeCalendarEvent[],
+  calendars: readonly IPhoneCalendar[],
+  { from, to }: { from: string; to: string },
+): IPhoneEvent[] => {
+  const calendarOf = new Map(calendars.map(calendar => [calendar.id, calendar]));
+  return events
+    .filter(event => !event.uid.endsWith(OWN_UID))
+    .map(event => {
+      const calendar = calendarOf.get(event.calendarId);
+      return {
+        id: event.id,
+        title: event.title.trim() || "제목 없는 일정",
+        location: event.location.replace(/\s+/g, " ").trim(),
+        calendarTitle: calendar?.title ?? "",
+        color: calendar?.color ?? "var(--color-muted)",
+        ...spanOf(event),
+      };
+    })
+    .filter(event => event.startsOn <= to && from <= event.endsOn)
+    .sort((a, b) => a.startsOn.localeCompare(b.startsOn) || (a.startTime ?? "").localeCompare(b.startTime ?? ""));
+};
+
+const titleOf = (title: string) => Array.from(title.trim()).slice(0, TITLE_MAX).join("").trim();
+
+/** 우리 일정으로 옮긴 것은 빼서 두 번 보이지 않게 한다. 어디에도 옮겼다고 적어 두지 않고 제목과 때가 같은 우리 일정이 있는지로 가린다 */
+export const withoutMoved = (events: readonly IPhoneEvent[], schedules: readonly ISchedule[]) => {
+  const keyOf = (s: Pick<ISchedule, "title" | "startsOn" | "startTime">) => `${s.startsOn} ${s.startTime ?? ""} ${titleOf(s.title)}`;
+  const ours = new Set(schedules.map(keyOf));
+  return events.filter(event => !ours.has(keyOf(event)));
+};
+
+/** 새 일정 폼에 채울 값. 상대에게도 보이게 되는 것이라 메모와 회의 링크는 옮기지 않고, 내 일정으로 시작한다 */
+export const toMovedInput = (event: IPhoneEvent): Partial<IScheduleInput> => ({
+  title: titleOf(event.title),
+  startsOn: event.startsOn,
+  endsOn: event.endsOn,
+  startTime: event.startTime ?? "",
+  endTime: event.endTime ?? "",
+  places:
+    event.location && !/https?:\/\//i.test(event.location)
+      ? [{ label: Array.from(event.location).slice(0, PLACE_LABEL_MAX).join(""), address: "", lat: null, lng: null }]
+      : [],
+  together: false,
+});
+
+let moving: Partial<IScheduleInput> | undefined;
+
+/** 옮길 일정을 새 일정 화면에 넘긴다. 제목과 장소가 주소나 저장소에 남지 않게 메모리에만 둔다 */
+export const holdMovedInput = (event: IPhoneEvent) => {
+  moving = toMovedInput(event);
+};
+
+export const heldMovedInput = () => moving;

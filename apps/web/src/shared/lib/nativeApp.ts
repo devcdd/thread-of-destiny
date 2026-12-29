@@ -26,6 +26,23 @@ export const supports = async (capability: string) => (await getAppInfo())?.capa
 const send = async <T = void>(message: { type: string; [key: string]: unknown }) =>
   (await supports(message.type)) ? callNative<T>(message) : undefined;
 
+export type TPhoneCalendarStatus = "granted" | "denied" | "undetermined";
+
+/** 휴대폰에 등록된 캘린더 하나. account는 iCloud나 Google 계정 이름이다 */
+export interface IPhoneCalendar {
+  id: string;
+  title: string;
+  account: string;
+  /** #rrggbb */
+  color: string;
+}
+
+/** 휴대폰 캘린더의 일정. 반복하는 일정은 회차마다 다른 id로 온다. startAt과 endAt은 밀리초 epoch고, 종일 일정의 endsOn은 마지막 날이다 */
+export type INativeCalendarEvent = { id: string; calendarId: string; uid: string; title: string; location: string } & (
+  | { isAllDay: false; startAt: number; endAt: number }
+  | { isAllDay: true; startsOn: string; endsOn: string }
+);
+
 export type TRepeat = "daily" | "weekly" | "monthly" | "yearly";
 
 export const nativeApp = {
@@ -70,6 +87,14 @@ export const nativeApp = {
   setWidgetAssets: (key: string, images: Record<string, string>) => send({ type: "widgetAssets", key, images }),
   /** 지도 화면의 네이티브 카카오 지도. action마다 받는 값은 components/NativeMapLayer.tsx가 보내는 것을 본다 */
   map: (message: { action: string; [key: string]: unknown }) => send({ type: "map", ...message }),
+  /** 휴대폰 캘린더 읽기. 권한 창은 띄우지 않는다. 모르는 앱과 브라우저에서는 undefined다 */
+  phoneCalendarStatus: () => send<TPhoneCalendarStatus>({ type: "calendar", action: "status" }),
+  /** 아직 묻지 않았으면 권한 창을 띄우고, 답한 뒤의 상태를 준다 */
+  requestPhoneCalendar: () => send<TPhoneCalendarStatus>({ type: "calendar", action: "request" }),
+  listPhoneCalendars: () => send<IPhoneCalendar[]>({ type: "calendar", action: "list" }),
+  /** from과 to(YYYY-MM-DD)를 모두 포함한다. 앞뒤로 하루쯤 넘치는 일정도 섞여 온다 */
+  listPhoneEvents: (from: string, to: string, calendarIds: string[]) =>
+    send<INativeCalendarEvent[]>({ type: "calendar", action: "events", from, to, calendarIds }),
 };
 
 /** 캘린더 구독 주소(webcal)를 캘린더 앱에 넘길 수 있는지. 브라우저는 주소를 바로 열고, 앱은 openExternal이 webcal을 받는 버전부터 된다 */
@@ -96,7 +121,8 @@ export const copyText = async (text: string) => {
  * - pushOpened: 사용자가 알림을 눌렀다. path가 있으면 앱이 그 화면도 연다
  * - map: 네이티브 지도가 준비됐거나(event: ready) 못 떴거나(error, message) 마커를 눌렀거나(tap, id) 빈 곳을 눌렀다(press, kind)
  * - location: 기기 위치나(update, lat, lng, accuracy) 바라보는 방향이 바뀌었거나(heading, heading) 위치 권한이 바뀌었다(status, status). Android는 기기의 위치 기능이 꺼져 있으면 status를 failed로 보낸다
+ * - calendar: 휴대폰 캘린더의 일정이 바뀌었다(event: changed)
  */
-export type TNativeEvent = "push" | "pushOpened" | "map" | "location";
+export type TNativeEvent = "push" | "pushOpened" | "map" | "location" | "calendar";
 
 export const onNativeEvent = (type: TNativeEvent, listener: (payload: Record<string, unknown>) => void) => onNative(type, listener);

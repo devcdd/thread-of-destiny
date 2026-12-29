@@ -11,7 +11,7 @@ export interface ISpanSlot {
   joinsNext: boolean;
 }
 
-export const isMultiDay = (s: ISchedule) => s.startsOn < s.endsOn;
+export const isMultiDay = (s: Pick<ISchedule, "startsOn" | "endsOn">) => s.startsOn < s.endsOn;
 
 export const coversDay = (s: Pick<ISchedule, "startsOn" | "endsOn">, day: string) => s.startsOn <= day && day <= s.endsOn;
 

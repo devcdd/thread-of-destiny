@@ -36,6 +36,7 @@ const OLD_FOOD_SORT_KEY = "tod.foodSort";
 const FOOD_SORT_KEY = "tod.foodDexSort";
 const PLAY_SORT_KEY = "tod.playSort";
 const CALENDAR_MARKS_KEY = "tod.calendarMarks";
+const PHONE_CALENDARS_KEY = "tod.phoneCalendars";
 const DECO_PICKS_KEY = "tod.decoPicks";
 const MAP_RECENT_SEARCHES_KEY = "tod.mapRecentSearches";
 const MAP_LAYERS_KEY = "tod.mapLayers";
@@ -96,6 +97,26 @@ export const useCalendarMarks = () => {
   const [marks, setMarks] = useState(readCalendarMarks);
   useEffect(() => write(CALENDAR_MARKS_KEY, JSON.stringify(marks)), [marks]);
   return [marks, setMarks] as const;
+};
+
+const readPhoneCalendars = (key: string): string[] => {
+  try {
+    const stored: unknown = JSON.parse(read(key) ?? "[]");
+    return Array.isArray(stored) ? stored.filter(id => typeof id === "string") : [];
+  } catch {
+    return [];
+  }
+};
+
+/** 달력에 겹쳐 볼 휴대폰 캘린더의 id. 같은 휴대폰에서 다른 사람이 로그인하면 보이지 않게 사람마다 따로 둔다 */
+export const usePhoneCalendarPicks = (userId: string) => {
+  const key = `${PHONE_CALENDARS_KEY}.${userId}`;
+  const [ids, setIds] = useState(() => readPhoneCalendars(key));
+  const pick = (next: string[]) => {
+    setIds(next);
+    write(key, JSON.stringify(next));
+  };
+  return [ids, pick] as const;
 };
 
 interface IDecoPicks {

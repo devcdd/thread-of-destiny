@@ -69,6 +69,7 @@ final class WebShell: NSObject {
     @ObservationIgnored private let appleSignIn = AppleSignIn()
     @ObservationIgnored private var nativeMap: NativeMap?
     @ObservationIgnored private var deviceLocation: DeviceLocation?
+    @ObservationIgnored private var deviceCalendar: DeviceCalendar?
 
     override init() {
         let configuration = WKWebViewConfiguration()
@@ -96,6 +97,7 @@ final class WebShell: NSObject {
             }
             self?.emit(type, payload)
         }
+        deviceCalendar = DeviceCalendar { [weak self] type, payload in self?.emit(type, payload) }
         webView.hideInputAccessoryBar()
 
         webView.configuration.userContentController.addScriptMessageHandler(
@@ -295,6 +297,8 @@ final class WebShell: NSObject {
             return try nativeMap?.handle(message)
         case "location":
             return deviceLocation?.handle(message)
+        case "calendar":
+            return try await deviceCalendar?.handle(message)
         default:
             return try await NativeFeatures.handle(type, message)
         }

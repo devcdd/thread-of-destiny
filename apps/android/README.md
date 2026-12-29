@@ -74,6 +74,7 @@ export ANDROID_HOME="$HOME/Library/Android/sdk"
 | `saveImage` | 권한 없이 갤러리의 `Pictures/운명의 실`에 저장한다 |
 | `map` | 같다 |
 | `location` | `accuracy`를 쓰지 않는다. 기기의 위치 기능이 꺼져 있으면 `status` 이벤트로 `failed`를 보낸다 |
+| `calendar` | 같다. 한 번 거절하면 `denied`로 보고 다시 묻지 않는다 |
 
 위젯, 기기 안 알림 예약, 앱 아이콘 숫자, 평가 창, 창 흔들기는 없다. 웹은 `capabilities`를 보고 이 기능들을 웹 방식으로 대신하거나 숨긴다.
 

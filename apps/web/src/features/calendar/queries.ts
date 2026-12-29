@@ -1,8 +1,10 @@
-import { useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { keepPreviousData, queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/shared/api/client";
 import { queryKeys } from "@/shared/api/queryClient";
+import { nativeApp, onNativeEvent } from "@/shared/lib/nativeApp";
 import { getCalendarFeed, getSchedule, listDecoPresets, listDecos, listLaterSchedules, listSchedulePlaces, listSchedules, type ISchedule } from "./api";
+import { phoneEventsOf } from "./phoneEvents";
 
 const scheduleOptions = (id: string) =>
   queryOptions({
@@ -48,3 +50,33 @@ export const useCalendarFeed = (enabled: boolean) => useQuery({ queryKey: queryK
 /** 지도에 띄울 장소가 붙은 일정 */
 export const useSchedulePlaces = (enabled: boolean) =>
   useQuery({ queryKey: queryKeys.schedulePlaces, queryFn: () => listSchedulePlaces().then(({ schedules }) => schedules), enabled });
+
+// 휴대폰 안에서 읽는 것이라 인터넷이 끊겨도 받는다.
+const PHONE_OPTIONS = { networkMode: "always" } as const;
+
+/** 휴대폰 캘린더를 읽을 수 있는지. 캘린더를 모르는 앱과 브라우저에서는 null이다. 권한은 휴대폰 설정에서도 바뀌어서 화면으로 돌아올 때마다 다시 묻는다 */
+export const usePhoneCalendarStatus = () =>
+  useQuery({
+    ...PHONE_OPTIONS,
+    queryKey: queryKeys.phoneCalendarStatus,
+    queryFn: async () => (await nativeApp.phoneCalendarStatus()) ?? null,
+    staleTime: 0,
+  });
+
+export const usePhoneCalendars = (enabled: boolean) =>
+  useQuery({ ...PHONE_OPTIONS, queryKey: queryKeys.phoneCalendars, queryFn: async () => (await nativeApp.listPhoneCalendars()) ?? [], enabled });
+
+/** 고른 휴대폰 캘린더의 일정. 고른 것이 없거나 권한이 없으면 비어 있다 */
+export const usePhoneEvents = (from: string, to: string, calendarIds: string[]) => {
+  const client = useQueryClient();
+  const isOn = usePhoneCalendarStatus().data === "granted" && calendarIds.length > 0;
+  useEffect(() => onNativeEvent("calendar", () => void client.invalidateQueries({ queryKey: queryKeys.phoneCalendar })), [client]);
+  const calendars = usePhoneCalendars(isOn).data;
+  const events = useQuery({
+    ...PHONE_OPTIONS,
+    queryKey: queryKeys.phoneEvents(from, to, calendarIds),
+    queryFn: async () => (await nativeApp.listPhoneEvents(from, to, calendarIds)) ?? [],
+    enabled: isOn,
+  }).data;
+  return useMemo(() => (isOn && calendars && events ? phoneEventsOf(events, calendars, { from, to }) : []), [isOn, calendars, events, from, to]);
+};

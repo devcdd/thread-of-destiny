@@ -56,6 +56,11 @@ export const queryKeys = {
   decos: ["calendar-decos"] as const,
   decoPresets: ["calendar-deco-presets"] as const,
   decosBetween: (from: string, to: string) => ["calendar-decos", from, to] as const,
+  /** 휴대폰 캘린더. 서버가 아니라 앱에서 읽는다 */
+  phoneCalendar: ["phone-calendar"] as const,
+  phoneCalendarStatus: ["phone-calendar", "status"] as const,
+  phoneCalendars: ["phone-calendar", "list"] as const,
+  phoneEvents: (from: string, to: string, calendarIds: string[]) => ["phone-calendar", "events", from, to, calendarIds] as const,
   bucket: ["bucket"] as const,
   foods: ["foods"] as const,
   plays: ["plays"] as const,

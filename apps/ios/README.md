@@ -58,6 +58,7 @@ open apps/ios/ThreadOfDestiny.xcodeproj
 | `setTheme` | `theme`: `system` `light` `dark`, `colors` | 상태 표시줄과 탭바 색을 맞추고 다음 실행을 위해 저장한다. `colors`는 앱이 직접 칠하는 색(`paper` `thread` `line`)마다 `light`와 `dark`의 `#rrggbb`를 담고, 앱은 저장해 두었다가 다음 실행부터 쓴다. 웹은 `colors.ts`의 `SHELL_COLORS`를 보낸다 |
 | `shake` | `durationMs`, `amplitude`, `frames`, `beatMs`, `intensity` | 탭바까지 창 전체를 흔들고 진동을 울린다. `frames`는 창이 고르게 지나갈 자리(`[x, y]` pt), `beatMs`는 진동 간격, `intensity`는 진동 세기(0~1)다. `frames`가 없으면 `amplitude` 폭으로 앱이 만든 모양대로 흔든다 |
 | `location` | `action`: `start`(`prompt`, `accuracy`, `distanceFilter`, `headingFilter`) `stop` | 기기 위치와 방향을 받기 시작하거나 멈춘다. `start`는 권한 상태(`granted` `pending` `denied` `undetermined`)를 돌려준다. `accuracy`와 `distanceFilter`는 m, `headingFilter`는 도이고, 보내지 않으면 10m, 10m, 1도다 |
+| `calendar` | `action`: `status` `request` `list` `events`(`from`, `to`, `calendarIds`) | 휴대폰 캘린더를 읽는다. `status`는 묻지 않고, `request`는 권한을 묻고 상태(`granted` `denied` `undetermined`)를 돌려준다. `list`는 캘린더의 `id` `title` `account` `color`를, `events`는 반복 일정을 회차로 푼 일정을 돌려준다. 시각이 있으면 `startAt`과 `endAt`(밀리초 epoch), 종일이면 마지막 날을 포함한 `startsOn`과 `endsOn`이 들어 있다. 앞뒤로 하루쯤 넘치는 일정도 섞여 와서 웹이 거른다. 캘린더가 바뀌면 `calendar` 이벤트로 `changed`를 보낸다 |
 | `widgetState` | 없음 | 위젯에 넘겨 둔 것을 돌려준다. `hasToken`은 위젯 토큰이 있는지, `assetsKey`는 갖고 있는 그림의 key다 |
 | `widgetSession` | `token`: 위젯 토큰이나 `null` | 위젯이 서버를 부를 때 쓸 토큰을 App Group에 둔다. 앞의 토큰과 다르면 그림과 받아 둔 요약을 지우고, `null`이면 모두 지운다 |
 | `widgetAssets` | `key`, `images`: 이름과 PNG data URL의 짝 | 위젯에 그릴 그림을 App Group 폴더에 통째로 바꿔 넣는다 |
