@@ -546,7 +546,7 @@ private struct CalendarWeekRow: View {
         case "both": (.ink, LinearGradient(colors: [.onCard(mine, 0.36), .onCard(partner, 0.36)], startPoint: .leading, endPoint: .trailing))
         case "me": (.inked(mine), .flat(.onCard(mine, 0.16)))
         case "partner": (.inked(partner), .flat(.onCard(partner, 0.16)))
-        case PhoneItems.owner: (.ink, .flat(.card))
+        case PhoneItems.owner: (.inked(item.color ?? ""), .flat(.onCard(item.color ?? "", 0.16)))
         default: (.redInk, .flat(.onCard("", 0.14)))
         }
         return Text(title(item.title))
@@ -559,7 +559,6 @@ private struct CalendarWeekRow: View {
             .privacySensitive(item.isPhone)
             .background(shape.fill(fill))
             .clipShape(shape)
-            .overlay { if item.isPhone { shape.strokeBorder(Color(hex: item.color ?? ""), lineWidth: 1) } }
             .accessibilityHidden(true)
     }
 

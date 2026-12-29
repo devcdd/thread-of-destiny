@@ -86,8 +86,6 @@ const HEADER_ICON_BUTTON = "relative rounded-full p-2.5 text-muted after:absolut
 interface IChipPaint {
   color: string;
   background: string;
-  /** 휴대폰 캘린더의 일정이면 우리 일정과 가려지게 두르는 테두리 색 */
-  border?: string;
 }
 
 /** 달력 칸의 하루짜리 이름표. optional이면 자리가 남을 때만 넣는다 */
@@ -102,7 +100,7 @@ interface ICellLabel extends IChipPaint {
 // 반복하는 일정은 회차마다 같은 id로 와서 시작하는 날을 붙여 가른다.
 const keyOf = (s: ISchedule) => `${s.id}:${s.startsOn}`;
 
-const phoneChipOf = (event: IPhoneEvent): IChipPaint => ({ color: "var(--color-ink)", background: "transparent", border: event.color });
+const chipOf = (color: string): IChipPaint => ({ color: inkOf(color), background: mixWithCard(color, 14) });
 
 type TDialog =
   | { kind: "view"; schedule: ISchedule }
@@ -215,8 +213,8 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
   // 함께하는 일정은 한 사람의 일정과 바로 가려지게 더 진하게 칠한다.
   const chips: Record<"together" | "mine" | "partner", IChipPaint> = {
     together: { color: "var(--color-ink)", background: `linear-gradient(90deg, ${mixWithCard(colors.mine, 36)}, ${mixWithCard(colors.partner, 36)})` },
-    mine: { color: inkOf(colors.mine), background: mixWithCard(colors.mine, 14) },
-    partner: { color: inkOf(colors.partner), background: mixWithCard(colors.partner, 14) },
+    mine: chipOf(colors.mine),
+    partner: chipOf(colors.partner),
   };
   /** 함께하는 일정은 두 사람 색을 잇고, 아니면 일정 주인의 색으로 칠한다 */
   const paintOf = (s: ISchedule): { bar: string; chip: IChipPaint } => {
@@ -372,7 +370,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
         ...items.foods.map(f => ({ key: `food:${f.id}`, text: f.name, color: "var(--color-ink)", background: "transparent", Icon: FoodBookIcon })),
       ],
       others: [
-        ...items.phoneEvents.filter(event => !isMultiDay(event)).map(event => ({ key: `phone:${event.id}`, text: event.title, ...phoneChipOf(event) })),
+        ...items.phoneEvents.filter(event => !isMultiDay(event)).map(event => ({ key: `phone:${event.id}`, text: event.title, ...chipOf(event.color) })),
         // 공휴일과 챙기는 날은 일정과 헷갈리지 않게 배경 없이 글자로만 쓴다. 공휴일은 날짜 숫자가 이미 빨개서 이름은 자리가 남을 때만 넣는다.
         ...(marks.holidays ? items.holidays : []).map(h => ({ key: `holiday:${h.name}`, text: h.name, color: RED_INK, background: "transparent", optional: true })),
         ...items.specialDays.map(h => ({ key: `special:${h.name}`, text: h.name, color: "var(--color-muted)", background: "transparent", optional: true })),
@@ -483,9 +481,9 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
                     ) : "schedule" in entry ? (
                       <SpanLabel key={keyOf(entry.schedule)} slot={entry} title={entry.schedule.title} paint={paintOf(entry.schedule).chip} Icon={entry.schedule.playId ? PlayBookIcon : undefined} />
                     ) : "event" in entry ? (
-                      <SpanLabel key={`phone:${entry.event.id}`} slot={entry} title={entry.event.title} paint={{ ...phoneChipOf(entry.event), background: "var(--color-card)" }} />
+                      <SpanLabel key={`phone:${entry.event.id}`} slot={entry} title={entry.event.title} paint={chipOf(entry.event.color)} />
                     ) : (
-                      <span key={entry.key} className={LABEL_CLASS} style={{ color: entry.color, background: entry.background, boxShadow: entry.border && `inset 0 0 0 1px ${entry.border}` }}>
+                      <span key={entry.key} className={LABEL_CLASS} style={{ color: entry.color, background: entry.background }}>
                         <span className={FADE_CLASS}>
                           {entry.Icon && <entry.Icon className={LABEL_ICON} />}
                           <LabelTitle text={entry.text} />
@@ -897,12 +895,6 @@ const SpanLabel = ({ slot, title, paint, Icon }: { slot: ISpanPiece; title: stri
         borderBottomRightRadius: isEnd ? undefined : 0,
       }}
     >
-      {paint.border && (
-        <span
-          className="pointer-events-none absolute inset-0 rounded-[inherit] border"
-          style={{ borderColor: paint.border, borderLeftWidth: isStart ? undefined : 0, borderRightWidth: isEnd ? undefined : 0 }}
-        />
-      )}
       {"\u00a0"}
       {slot.index === 0 && (
         // 넘친 글자를 누르면 첫 칸이 눌리지 않고 그 아래 칸이 눌리게 한다.
