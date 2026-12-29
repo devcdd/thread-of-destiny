@@ -1,5 +1,5 @@
 import { addDays, koreanClock, koreanDayOf } from "@/shared/lib/dates";
-import type { INativeCalendarEvent, IPhoneCalendar } from "@/shared/lib/nativeApp";
+import type { INativeCalendarEvent, IPhoneCalendar, TNativeEventWhen } from "@/shared/lib/nativeApp";
 import type { ISchedule, IScheduleInput } from "./api";
 import { PLACE_LABEL_MAX } from "./scheduleForm";
 
@@ -15,6 +15,11 @@ export interface IPhoneEvent {
   endTime: string | null;
   calendarTitle: string;
   color: string;
+  /** 여기서 고칠 수 있는지. 읽기 전용 캘린더와 초대받은 일정은 고치지 못한다 */
+  isEditable: boolean;
+  isRepeating: boolean;
+  /** 일정의 길이(밀리초). 종일이면 0이다 */
+  lengthMs: number;
 }
 
 // 서버 schedules.go가 .ics와 구독에 넣는 UID의 끝. 우리 일정을 구독하는 휴대폰에서 같은 일정이 두 번 보이지 않게 거른다.
@@ -53,6 +58,9 @@ export const phoneEventsOf = (
         location: event.location.replace(/\s+/g, " ").trim(),
         calendarTitle: calendar?.title ?? "",
         color: calendar?.color ?? "var(--color-muted)",
+        isEditable: event.isEditable ?? false,
+        isRepeating: event.isRepeating ?? false,
+        lengthMs: event.isAllDay ? 0 : Math.max(0, event.endAt - event.startAt),
         ...spanOf(event),
       };
     })
@@ -83,11 +91,57 @@ export const toMovedInput = (event: IPhoneEvent): Partial<IScheduleInput> => ({
   together: false,
 });
 
-let moving: Partial<IScheduleInput> | undefined;
+/** 폰 일정을 일정 폼에 채울 값. 장소는 폼이 글로 따로 적는다 */
+export const toPhoneInput = (event: IPhoneEvent): IScheduleInput => ({
+  title: event.title,
+  startsOn: event.startsOn,
+  endsOn: event.endsOn,
+  startTime: event.startTime ?? "",
+  endTime: event.endTime ?? "",
+  places: [],
+  memo: "",
+  together: false,
+  remindMinutes: null,
+  repeat: null,
+  playId: "",
+});
 
-/** 옮길 일정을 새 일정 화면에 넘긴다. 제목과 장소가 주소나 저장소에 남지 않게 메모리에만 둔다 */
-export const holdMovedInput = (event: IPhoneEvent) => {
-  moving = toMovedInput(event);
+const HOUR_MS = 3_600_000;
+
+const koreanTimeOf = (day: string, clock: string) => Date.parse(`${day}T${clock}:00+09:00`);
+
+type TFormWhen = Pick<IScheduleInput, "startsOn" | "endsOn" | "startTime" | "endTime">;
+
+/** 폼에 적은 때를 휴대폰 캘린더에 저장할 값으로 바꾼다. 하루 일정에서 끝 시각을 비우면 lengthMs만큼, 여러 날이면 마지막 날이 끝날 때까지로 본다 */
+export const toNativeWhen = (form: TFormWhen, isAllDay: boolean, lengthMs = HOUR_MS): TNativeEventWhen => {
+  const endsOn = form.endsOn || form.startsOn;
+  if (isAllDay) return { isAllDay, startsOn: form.startsOn, endsOn };
+  const startAt = koreanTimeOf(form.startsOn, form.startTime);
+  if (form.endTime) return { isAllDay, startAt, endAt: koreanTimeOf(endsOn, form.endTime) };
+  return { isAllDay, startAt, endAt: endsOn === form.startsOn ? startAt + lengthMs : koreanTimeOf(addDays(endsOn, 1), "00:00") };
 };
 
-export const heldMovedInput = () => moving;
+/** 고친 칸만 고른다. 손대지 않은 장소를 다시 저장하면 휴대폰 캘린더가 붙여 둔 지도 위치가 지워진다 */
+export const phoneEventPatch = (event: IPhoneEvent, form: TFormWhen & Pick<IScheduleInput, "title">, isAllDay: boolean, location: string) => {
+  const isWhenChanged =
+    isAllDay !== (event.startTime === null) ||
+    form.startsOn !== event.startsOn ||
+    (form.endsOn || form.startsOn) !== event.endsOn ||
+    (!isAllDay && (form.startTime !== event.startTime || form.endTime !== (event.endTime ?? "")));
+  return {
+    ...(form.title.trim() !== event.title && { title: form.title.trim() }),
+    ...(location.trim() !== event.location && { location: location.trim() }),
+    ...(isWhenChanged && toNativeWhen(form, isAllDay, event.startTime === null ? undefined : event.lengthMs)),
+  };
+};
+
+type THeldEvent = { kind: "move" | "edit"; event: IPhoneEvent };
+
+let held: THeldEvent | undefined;
+
+/** 옮기거나 고칠 폰 일정을 일정 화면에 넘긴다. 제목과 장소가 주소나 저장소에 남지 않게 메모리에만 둔다 */
+export const holdPhoneEvent = (next: THeldEvent) => {
+  held = next;
+};
+
+export const heldPhoneEvent = () => held;

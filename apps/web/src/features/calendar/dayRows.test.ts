@@ -30,6 +30,7 @@ describe("dayRowsOf", () => {
   it("휴대폰 캘린더의 일정은 같은 때의 우리 일정 뒤에 놓는다", () => {
     const event = (title: string, startTime: string | null, endsOn = "2026-12-24"): IPhoneEvent => ({
       id: title, title, location: "", startsOn: "2026-12-24", endsOn, startTime, endTime: null, calendarTitle: "회사", color: "#3366ff",
+      isEditable: true, isRepeating: false, lengthMs: 0,
     });
     const rows = dayRowsOf(
       [schedule("휴가"), schedule("저녁 약속", { startTime: "19:00" })],

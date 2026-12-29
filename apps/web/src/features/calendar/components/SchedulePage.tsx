@@ -1,7 +1,7 @@
 import { useState } from "react";
 import { ApiError } from "@/shared/api/client";
 import type { IScheduleInput } from "@/features/calendar/api";
-import { heldMovedInput } from "@/features/calendar/phoneEvents";
+import { heldPhoneEvent, toMovedInput, toPhoneInput, type IPhoneEvent } from "@/features/calendar/phoneEvents";
 import { useEditedSchedule } from "@/features/calendar/queries";
 import { toScheduleInput } from "@/features/calendar/scheduleForm";
 import { useQuestion } from "@/features/questions/queries";
@@ -26,6 +26,8 @@ const ScheduleFormPage = ({
   openedOn,
   isDeleted,
   isMoved,
+  isOursOnly,
+  phoneEvent,
 }: {
   title: string;
   initial: IScheduleInput & { id?: string; updatedAt?: string };
@@ -33,6 +35,9 @@ const ScheduleFormPage = ({
   /** 고치는 동안 지워진 일정이면 true */
   isDeleted?: boolean;
   isMoved?: boolean;
+  isOursOnly?: boolean;
+  /** 고칠 폰 일정 */
+  phoneEvent?: IPhoneEvent;
 }) => {
   const [isDirty, setIsDirty] = useState(false);
   const [askLeave, leaveDialog] = useLeaveConfirm(isDirty);
@@ -49,6 +54,8 @@ const ScheduleFormPage = ({
           openedOn={openedOn}
           isDeleted={isDeleted}
           isMoved={isMoved}
+          isOursOnly={isOursOnly}
+          phoneEvent={phoneEvent}
           onSaved={() => {
             // 저장한 뒤에도 폼은 처음 값과 달라서, 나가기 전에 묻지 않게 먼저 푼다.
             setLeaveGuard(undefined);
@@ -66,7 +73,18 @@ const ScheduleFormPage = ({
 const NewScheduleForm = ({ day, prefill, isMoved }: { day: string; prefill?: Partial<IScheduleInput>; isMoved?: boolean }) => {
   // 폼이 처음 값과 견줘서 바뀌었는지 보므로, 다시 그려도 같은 객체를 넘긴다.
   const [initial] = useState(() => ({ ...emptySchedule(day), ...prefill }));
-  return <ScheduleFormPage title="새 일정" initial={initial} isMoved={isMoved} />;
+  return <ScheduleFormPage title="새 일정" initial={initial} isMoved={isMoved} isOursOnly={prefill !== undefined} />;
+};
+
+const EditPhoneEventForm = ({ event }: { event: IPhoneEvent }) => {
+  const [initial] = useState(() => toPhoneInput(event));
+  return <ScheduleFormPage title="폰 일정 수정하기" initial={initial} phoneEvent={event} />;
+};
+
+const HeldPhoneEventForm = ({ day }: { day: string }) => {
+  const [held] = useState(heldPhoneEvent);
+  if (held?.kind === "edit") return <EditPhoneEventForm event={held.event} />;
+  return <NewScheduleForm day={day} prefill={held && toMovedInput(held.event)} isMoved />;
 };
 
 const NewScheduleFromQuestion = ({ day, questionId }: { day: string; questionId: string }) => {
@@ -85,10 +103,10 @@ const NewScheduleFromQuestion = ({ day, questionId }: { day: string; questionId:
   );
 };
 
-/** questionId를 주면 정하자에서 정한 것을 제목에, 그 질문을 메모에 채운다. isMoved면 휴대폰 캘린더에서 옮길 일정으로 채운다 */
-export const NewSchedulePage = ({ day, questionId, isMoved = false }: { day: string; questionId?: string; isMoved?: boolean }) =>
-  isMoved ? (
-    <NewScheduleForm day={day} prefill={heldMovedInput()} isMoved />
+/** questionId를 주면 정하자에서 정한 것을 제목에, 그 질문을 메모에 채운다. isPhoneEvent면 캘린더 화면이 넘긴 폰 일정을 옮기거나 고친다 */
+export const NewSchedulePage = ({ day, questionId, isPhoneEvent = false }: { day: string; questionId?: string; isPhoneEvent?: boolean }) =>
+  isPhoneEvent ? (
+    <HeldPhoneEventForm day={day} />
   ) : questionId ? (
     <NewScheduleFromQuestion day={day} questionId={questionId} />
   ) : (

@@ -119,6 +119,13 @@ export const usePhoneCalendarPicks = (userId: string) => {
   return [ids, pick] as const;
 };
 
+const NEW_SCHEDULE_CALENDAR_KEY = "tod.newScheduleCalendar";
+
+/** 새 일정을 마지막으로 등록한 휴대폰 캘린더의 id. 우리 캘린더면 빈 문자열이다 */
+export const lastScheduleCalendar = (userId: string) => read(`${NEW_SCHEDULE_CALENDAR_KEY}.${userId}`) ?? "";
+
+export const rememberScheduleCalendar = (userId: string, calendarId: string) => write(`${NEW_SCHEDULE_CALENDAR_KEY}.${userId}`, calendarId);
+
 interface IDecoPicks {
   tape?: string;
   fill?: string;

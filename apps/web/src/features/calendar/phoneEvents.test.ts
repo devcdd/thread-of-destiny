@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { INativeCalendarEvent } from "@/shared/lib/nativeApp";
 import type { ISchedule } from "./api";
-import { phoneEventsOf, toMovedInput, withoutMoved, type IPhoneEvent } from "./phoneEvents";
+import { phoneEventPatch, phoneEventsOf, toMovedInput, toNativeWhen, toPhoneInput, withoutMoved, type IPhoneEvent } from "./phoneEvents";
 
 const calendars = [{ id: "work", title: "회사", account: "Google", color: "#3366ff" }];
 const december = { from: "2026-12-01", to: "2026-12-31" };
@@ -44,7 +44,8 @@ describe("phoneEventsOf", () => {
 });
 
 const event = (patch: Partial<IPhoneEvent> = {}): IPhoneEvent => ({
-  id: "e1", title: "치과", location: "", startsOn: "2026-12-10", endsOn: "2026-12-10", startTime: "10:00", endTime: "11:00", calendarTitle: "개인", color: "#000000", ...patch,
+  id: "e1", title: "치과", location: "", startsOn: "2026-12-10", endsOn: "2026-12-10", startTime: "10:00", endTime: "11:00", calendarTitle: "개인", color: "#000000",
+  isEditable: true, isRepeating: false, lengthMs: 3_600_000, ...patch,
 });
 
 describe("withoutMoved", () => {
@@ -70,5 +71,42 @@ describe("toMovedInput", () => {
 
   it("장소에 적힌 회의 링크는 옮기지 않는다", () => {
     expect(toMovedInput(event({ location: "Zoom https://example.com/j/1" })).places).toEqual([]);
+  });
+});
+
+describe("toNativeWhen", () => {
+  const when = { startsOn: "2026-12-10", endsOn: "2026-12-10", startTime: "10:00", endTime: "11:30" };
+  const at = (text: string) => Date.parse(`${text}:00+09:00`);
+
+  it("한국 시각을 기기 시간대와 상관없는 때로 바꾼다", () => {
+    expect(toNativeWhen(when, false)).toEqual({ isAllDay: false, startAt: at("2026-12-10T10:00"), endAt: at("2026-12-10T11:30") });
+  });
+
+  it("끝 시각을 비우면 하루 일정은 한 시간, 여러 날은 마지막 날이 끝날 때까지다", () => {
+    expect(toNativeWhen({ ...when, endTime: "" }, false)).toMatchObject({ endAt: at("2026-12-10T11:00") });
+    expect(toNativeWhen({ ...when, endsOn: "2026-12-12", endTime: "" }, false)).toMatchObject({ endAt: at("2026-12-13T00:00") });
+  });
+
+  it("종일 일정은 날짜만 보낸다", () => {
+    expect(toNativeWhen(when, true)).toEqual({ isAllDay: true, startsOn: "2026-12-10", endsOn: "2026-12-10" });
+  });
+});
+
+describe("phoneEventPatch", () => {
+  it("손대지 않은 칸은 보내지 않는다", () => {
+    const before = event({ location: "강남역" });
+    expect(phoneEventPatch(before, toPhoneInput(before), false, "강남역")).toEqual({});
+    expect(phoneEventPatch(before, { ...toPhoneInput(before), title: "치과 검진" }, false, "")).toEqual({ title: "치과 검진", location: "" });
+  });
+
+  it("자정에 끝나는 일정의 시작을 옮기면 길이를 지킨다", () => {
+    const late = event({ startTime: "22:00", endTime: null, lengthMs: 7_200_000 });
+    const start = Date.parse("2026-12-10T20:00:00+09:00");
+    expect(phoneEventPatch(late, { ...toPhoneInput(late), startTime: "20:00" }, false, "")).toEqual({ isAllDay: false, startAt: start, endAt: start + 7_200_000 });
+  });
+
+  it("종일로 바꾸면 때를 보낸다", () => {
+    const before = event();
+    expect(phoneEventPatch(before, { ...toPhoneInput(before), startTime: "", endTime: "" }, true, "")).toEqual({ isAllDay: true, startsOn: "2026-12-10", endsOn: "2026-12-10" });
   });
 });

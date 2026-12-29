@@ -27,13 +27,14 @@ import {
 } from "@/features/calendar/scheduleForm";
 import { mergeSchedule, type TMergeField, type TMergePicks } from "@/features/calendar/scheduleMerge";
 import { clockLabel, lostStartsOf } from "@/features/calendar/scheduleTime";
-import { useEditedSchedule } from "@/features/calendar/queries";
+import { phoneEventPatch, toNativeWhen, type IPhoneEvent } from "@/features/calendar/phoneEvents";
+import { useEditedSchedule, useWritablePhoneCalendars } from "@/features/calendar/queries";
 import { clearDraft, pickDraft, saveDraft } from "@/shared/lib/drafts";
 import { focusCalendarDay } from "@/features/calendar/viewedDay";
 import { haptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
-import { useDeleteScheduleMutation, useSaveScheduleMutation, useShowSchedulePlaceOnMapMutation } from "@/features/calendar/mutations";
-import { lastScheduleTogether, rememberScheduleTogether } from "@/shared/lib/settings";
+import { useDeleteScheduleMutation, useSavePhoneEventMutation, useSaveScheduleMutation, useShowSchedulePlaceOnMapMutation } from "@/features/calendar/mutations";
+import { lastScheduleCalendar, lastScheduleTogether, rememberScheduleCalendar, rememberScheduleTogether, usePhoneCalendarPicks } from "@/shared/lib/settings";
 import { IS_NATIVE_SHELL } from "@/shared/lib/shell";
 import { useToast } from "@/shared/ui/Toast";
 import { AddFieldChips, FIELD, FORM_STACK, FormCard, FormField, FormRow, KoreanTimeNote, SelectRow } from "@/shared/ui/form";
@@ -158,6 +159,9 @@ const EXTRA_FIELDS: { id: TExtraField; label: string }[] = [
   { id: "memo", label: "메모" },
 ];
 
+// 폰 캘린더에 저장할 때 쓸 수 있는 칸. 고칠 때는 메모를 읽어 오지 않아서 메모를 빼고 그대로 둔다.
+const PHONE_FIELDS: TExtraField[] = ["places", "memo"];
+
 /** newDay에 시작하는 빈 일정. 함께하는 일정인지는 지난번에 고른 대로 두고, 상대의 일정으로는 시작하지 않는다 */
 export const emptySchedule = (newDay: string): IScheduleInput => ({
   title: "",
@@ -179,6 +183,8 @@ export const ScheduleForm = ({
   openedOn,
   isDeleted = false,
   isMoved = false,
+  isOursOnly = false,
+  phoneEvent,
   onSaved,
   onCancel,
   onDirtyChange,
@@ -190,6 +196,10 @@ export const ScheduleForm = ({
   isDeleted?: boolean;
   /** 휴대폰 캘린더에서 옮기는 새 일정이면 true */
   isMoved?: boolean;
+  /** 우리 일정으로만 등록하는 자리면 true. 어느 캘린더에 넣을지 묻지 않는다 */
+  isOursOnly?: boolean;
+  /** 휴대폰 캘린더의 일정을 고치는 것이면 그 일정 */
+  phoneEvent?: IPhoneEvent;
   onSaved: () => void;
   onCancel: () => void;
   /** 처음 값에서 바뀌었는지. 바뀌었으면 창이 바깥 탭으로 닫히지 않는다 */
@@ -198,6 +208,7 @@ export const ScheduleForm = ({
   const draftKey = isMoved ? MOVED_DRAFT_KEY : scheduleDraftKey(initial.id);
   // 새 버전을 받거나 앱이 꺼져 화면을 새로 불러와도 쓰던 일정이 남게 초안을 둔다.
   const [draft] = useState(() => {
+    if (phoneEvent) return undefined;
     const kept = parseScheduleDraft(pickDraft(draftKey));
     if (!initial.updatedAt || kept?.base) return kept;
     // 고치기 시작한 때의 값이 없는 예전 초안은 그 뒤에 바뀐 칸을 가릴 수 없어서, 초안을 남긴 뒤 누가 고쳤으면 버린다.
@@ -207,6 +218,20 @@ export const ScheduleForm = ({
   // 고치기 시작한 때의 값. 그 사이 상대가 고쳐 initial이 바뀌어도 이 값의 updatedAt을 보내야 서버가 덮어쓰지 않게 막고, 내가 손댄 칸도 이 값과 견줘서 가린다.
   const [base, setBase] = useState(draft?.base ?? initial);
   const [form, setForm] = useState<IScheduleInput>(draft?.form ?? initial);
+  const { data: me } = useMe();
+  const userId = me?.user.id ?? "";
+  const [phoneCalendarIds] = usePhoneCalendarPicks(userId);
+  const phoneCalendars = useWritablePhoneCalendars(phoneCalendarIds);
+  const canPickCalendar = !initial.id && !isMoved && !isOursOnly && !phoneEvent && phoneCalendars.length > 0;
+  // 쓰던 초안은 우리 일정이라 우리 캘린더로 연다.
+  const [pickedCalendar, setPickedCalendar] = useState(() => (draft ? "" : lastScheduleCalendar(userId)));
+  /** 저장할 휴대폰 캘린더. 우리 일정이면 undefined다 */
+  const phoneCalendar = canPickCalendar ? phoneCalendars.find(({ id }) => id === pickedCalendar) : undefined;
+  const isForPhone = Boolean(phoneEvent ?? phoneCalendar);
+  // 폰 일정의 장소는 서버에서 찾지 않고 글로만 적는다.
+  const [phonePlace, setPhonePlace] = useState(phoneEvent?.location ?? "");
+  const [phoneSpan, setPhoneSpan] = useState<"this" | "future">("this");
+  const savePhoneMutation = useSavePhoneEventMutation();
   const saveMutation = useSaveScheduleMutation();
   // 저장을 마치면 폼이 내려가기 전에 내가 고친 값을 다시 받아서, 그것을 상대가 고친 것으로 보지 않게 한다.
   const isChangedByOther = Boolean(initial.id) && !saveMutation.isSuccess && initial.updatedAt !== base.updatedAt;
@@ -217,13 +242,13 @@ export const ScheduleForm = ({
   const [pendingPlace, setPendingPlace] = useState("");
   // repeat는 객체라서 내용으로 견준다.
   const isDirty =
-    pendingPlace.trim() !== "" || (Object.keys(form) as (keyof IScheduleInput)[]).some(key => JSON.stringify(form[key]) !== JSON.stringify(base[key]));
+    pendingPlace.trim() !== "" || phonePlace !== (phoneEvent?.location ?? "") || (Object.keys(form) as (keyof IScheduleInput)[]).some(key => JSON.stringify(form[key]) !== JSON.stringify(base[key]));
   useEffect(() => onDirtyChange?.(isDirty), [isDirty, onDirtyChange]);
   const showOnMapMutation = useShowSchedulePlaceOnMapMutation();
-  const isSaving = saveMutation.isPending;
+  const isSaving = saveMutation.isPending || savePhoneMutation.isPending;
   // 저장이 409로 막힌 뒤에 바뀌거나 지워진 일정을 받으면 아래 안내가 할 일을 알려 줘서, 다시 수정하라는 문구를 겹쳐 쓰지 않는다.
   const isStaleConflict = (isGone || isChangedByOther) && saveMutation.error instanceof ApiError && saveMutation.error.status === 409;
-  const error = isStaleConflict ? undefined : (saveMutation.error ?? showOnMapMutation.error)?.message;
+  const error = isStaleConflict ? undefined : savePhoneMutation.error ? "폰 캘린더에 저장하지 못했어요. 다시 시도해 주세요." : (saveMutation.error ?? showOnMapMutation.error)?.message;
   const toast = useToast();
   // 시작 시각을 지웠다고 종일 일정이 되면 끝 시각과 알림이 숨은 채 남아 저장이 막혀서, 종일 여부는 따로 둔다.
   const [isAllDay, setIsAllDay] = useState(draft ? draft.isAllDay : !initial.startTime);
@@ -241,15 +266,17 @@ export const ScheduleForm = ({
   const isSavedRef = useRef(false);
   useEffect(() => {
     if (isSavedRef.current) return;
+    // 폰 일정은 제목과 장소를 기기 저장소에 남기지 않는다.
+    if (phoneEvent) return;
     // 검색칸에 남은 글은 보이지 않는 채로 되살아나지 않게 글로 적은 장소로 넣어 남긴다.
-    if (!isDirty) clearDraft(draftKey);
+    if (!isDirty || isForPhone) clearDraft(draftKey);
     else {
       const kept: IScheduleDraft = { form: { ...form, places: withPendingPlace(form.places, pendingPlace) }, isAllDay, ...(base.updatedAt && { base }) };
       saveDraft(draftKey, JSON.stringify(kept));
     }
-  }, [draftKey, isDirty, form, isAllDay, pendingPlace, base]);
+  }, [draftKey, isDirty, isForPhone, phoneEvent, form, isAllDay, pendingPlace, base]);
   // 등록하거나 버리면 폼이 내려가면서 초안을 지운다. 화면을 새로 불러올 때는 이 정리가 돌지 않아서 초안이 남는다.
-  useEffect(() => () => clearDraft(draftKey), [draftKey]);
+  useEffect(() => (phoneEvent ? undefined : () => clearDraft(draftKey)), [draftKey, phoneEvent]);
   /** 폼의 내용을 바꾸고, 지금 저장된 값을 고치기 시작한 값으로 삼는다 */
   const load = (next: IScheduleInput, isAllDayNext: boolean) => {
     setBase(initial);
@@ -271,7 +298,6 @@ export const ScheduleForm = ({
     setIsDraftNoteShown(false);
   };
   const set = (patch: Partial<IScheduleInput>) => setForm(current => ({ ...current, ...patch }));
-  const { data: me } = useMe();
   const today = me?.today ?? koreanToday();
   const partnerName = me?.partner?.nickname ?? "상대";
   // 새 일정은 ownerId를 비워 두면 내 일정이고, 고치던 예전 초안에 ownerId가 없으면 원래 주인의 일정이다.
@@ -293,7 +319,7 @@ export const ScheduleForm = ({
   const isFieldOpen: Record<TExtraField, boolean> = {
     repeat: form.repeat !== null,
     remind: form.remindMinutes !== null,
-    places: form.places.length > 0 || isSearchingPlace,
+    places: (isForPhone ? phonePlace !== "" : form.places.length > 0) || isSearchingPlace,
     play: Boolean(form.playId) || isPlayOpen,
     memo: isMemoOpen,
   };
@@ -320,6 +346,45 @@ export const ScheduleForm = ({
     });
   };
 
+  /** 적던 장소가 사라지지 않게 우리 일정의 장소와 폰 일정의 글을 서로 옮긴다 */
+  const pickCalendar = (next: string) => {
+    haptic("selection");
+    if (next && !phoneCalendar) {
+      setPhonePlace(withPendingPlace(form.places, pendingPlace).map(({ label }) => label).join(", "));
+      setPendingPlace("");
+      set({ places: [] });
+    }
+    if (!next && phoneCalendar) {
+      set({ places: withPendingPlace([], phonePlace) });
+      setPhonePlace("");
+    }
+    setIsSearchingPlace(false);
+    setPickedCalendar(next);
+  };
+
+  const saveToPhone = () => {
+    const done = {
+      onSuccess: () => {
+        haptic("success");
+        isSavedRef.current = true;
+        if (!phoneEvent) clearDraft(draftKey);
+        if (phoneCalendar) rememberScheduleCalendar(userId, phoneCalendar.id);
+        if (form.startsOn !== phoneEvent?.startsOn) focusCalendarDay(form.startsOn);
+        toast(phoneEvent ? "폰 캘린더의 일정을 수정했어요" : "폰 캘린더에 일정을 추가했어요");
+        onSaved();
+      },
+      onError: () => haptic("error"),
+    };
+    if (phoneEvent) {
+      const patch = phoneEventPatch(phoneEvent, form, isAllDay, phonePlace);
+      if (Object.keys(patch).length === 0) onSaved();
+      else savePhoneMutation.mutate({ kind: "update", event: { id: phoneEvent.id, span: phoneSpan, ...patch } }, done);
+    } else if (phoneCalendar) {
+      const event = { calendarId: phoneCalendar.id, title: form.title.trim(), location: phonePlace.trim(), memo: form.memo.trim(), ...toNativeWhen(form, isAllDay) };
+      savePhoneMutation.mutate({ kind: "create", event }, done);
+    }
+  };
+
   const save = () => {
     const id = isGone ? undefined : initial.id;
     const start = startOf(base);
@@ -340,6 +405,7 @@ export const ScheduleForm = ({
           if (day) focusCalendarDay(day);
           // 남의 일정을 고치다 바꾼 값이 내 기본값이 되지 않게 새로 등록할 때만 기억하고, 상대의 일정으로 등록한 것도 기억하지 않는다. 옮긴 일정은 늘 내 일정으로 시작해서 기본값으로 보지 않는다.
           if (!id && !isMoved && owner !== "partner") rememberScheduleTogether(form.together);
+          if (canPickCalendar) rememberScheduleCalendar(userId, "");
           const done = id ? "일정을 수정했어요" : "일정을 등록했어요";
           if (isRemindPast) toast(`${done}. 알림 시각이 이미 지나서 알림은 가지 않아요`, "warning");
           else toast(done);
@@ -389,7 +455,8 @@ export const ScheduleForm = ({
       className={FORM_STACK}
       onSubmit={event => {
         event.preventDefault();
-        askOrSave();
+        if (isForPhone) saveToPhone();
+        else askOrSave();
       }}
     >
       {initial.id && initial.repeat && (
@@ -409,8 +476,30 @@ export const ScheduleForm = ({
           </Button>
         </div>
       )}
+      {canPickCalendar && (
+        <FormCard>
+          <SelectRow
+            label="캘린더"
+            options={[{ id: "", label: "우리 캘린더" }, ...phoneCalendars.map(({ id, title, account }) => ({ id, label: account ? `${title} (${account})` : title }))]}
+            value={phoneCalendar?.id ?? ""}
+            onChange={pickCalendar}
+          />
+        </FormCard>
+      )}
+      {phoneEvent?.isRepeating && (
+        <Segmented
+          isWide
+          label="반복하는 일정에서 고칠 회차"
+          options={[
+            { id: "this", label: "이 회차만" },
+            { id: "future", label: "이 회차부터 모두" },
+          ]}
+          value={phoneSpan}
+          onChange={setPhoneSpan}
+        />
+      )}
       <input
-        autoFocus={!initial.id}
+        autoFocus={!initial.id && !phoneEvent}
         value={form.title}
         maxLength={50}
         placeholder="무엇을 하나요?"
@@ -419,7 +508,8 @@ export const ScheduleForm = ({
         onChange={event => set({ title: event.target.value })}
         className={cx(FIELD, "h-12 font-bold")}
       />
-      <div className="flex flex-col gap-1.5">
+      {isForPhone && <p className="text-[0.8rem] break-keep text-muted">내 폰 캘린더에 바로 저장해요. 서버에 저장하지 않아서 {partnerName}님에게는 보이지 않아요.</p>}
+      <div className={isForPhone ? "hidden" : "flex flex-col gap-1.5"}>
         <Segmented
           isWide
           label="누구의 일정인지"
@@ -506,7 +596,7 @@ export const ScheduleForm = ({
           </p>
         )}
       </div>
-      {form.repeat && (
+      {!isForPhone && form.repeat && (
         <FormField label="반복" takesFocus={touchedField === "repeat"} onRemove={() => removeField("repeat")}>
           <Segmented
             isWide
@@ -576,7 +666,7 @@ export const ScheduleForm = ({
           )}
         </FormField>
       )}
-      {form.remindMinutes !== null && (
+      {!isForPhone && form.remindMinutes !== null && (
         <FormField label="알림" takesFocus={touchedField === "remind"} onRemove={() => removeField("remind")}>
           <FormCard>
             {isAllDay ? (
@@ -632,7 +722,26 @@ export const ScheduleForm = ({
           )}
         </FormField>
       )}
-      {isFieldOpen.places && (
+      {isForPhone && isFieldOpen.places && (
+        <FormField label="장소">
+          <input
+            autoFocus={touchedField === "places"}
+            value={phonePlace}
+            maxLength={200}
+            aria-label="장소"
+            placeholder="어디서 하나요?"
+            enterKeyHint="next"
+            onKeyDown={focusNextOnEnter}
+            onChange={event => {
+              // 다 지워도 적던 칸이 사라지지 않게 펼친 채로 둔다.
+              setIsSearchingPlace(true);
+              setPhonePlace(event.target.value);
+            }}
+            className={cx(FIELD, "h-12")}
+          />
+        </FormField>
+      )}
+      {!isForPhone && isFieldOpen.places && (
         <SchedulePlacesField
           key={placesFieldKey}
           places={form.places}
@@ -653,7 +762,7 @@ export const ScheduleForm = ({
           }}
         />
       )}
-      {isFieldOpen.play && (
+      {!isForPhone && isFieldOpen.play && (
         <FormField label="놀도감" takesFocus={touchedField === "play"} onRemove={() => removeField("play")}>
           {plays?.length === 0 ? (
             <p className="text-[0.85rem] break-keep text-muted">놀도감에 추가한 것이 없어요. 볼 것을 먼저 추가해 주세요.</p>
@@ -672,7 +781,7 @@ export const ScheduleForm = ({
           )}
         </FormField>
       )}
-      {isFieldOpen.memo && (
+      {!phoneEvent && isFieldOpen.memo && (
         <FormField label="메모">
           <textarea
             autoFocus={touchedField === "memo"}
@@ -686,7 +795,7 @@ export const ScheduleForm = ({
           />
         </FormField>
       )}
-      <AddFieldChips fields={EXTRA_FIELDS.filter(({ id }) => !isFieldOpen[id])} focusId={touchedField} onAdd={openField} />
+      <AddFieldChips fields={EXTRA_FIELDS.filter(({ id }) => !isFieldOpen[id] && (!isForPhone || PHONE_FIELDS.includes(id)) && !(phoneEvent && id === "memo"))} focusId={touchedField} onAdd={openField} />
       {(isGone || isChangedByOther || takenFields) && (
         <div
           ref={noticeRef}
@@ -719,7 +828,7 @@ export const ScheduleForm = ({
           취소
         </Button>
         <Button type="submit" variant="primary" disabled={isSaving || needsMerge || !form.title.trim() || !form.startsOn || (!isAllDay && !form.startTime) || whenProblem !== undefined}>
-          {isSaving ? "저장하는 중" : isGone ? "새 일정으로 등록" : initial.id ? "수정하기" : "등록"}
+          {isSaving ? "저장하는 중" : isGone ? "새 일정으로 등록" : initial.id || phoneEvent ? "수정하기" : "등록"}
         </Button>
       </div>
       {lostStarts.length > 0 && <ConfirmDialog {...lossPromptOf(lostStarts, form, today)} confirmLabel="수정하기" onConfirm={save} onClose={() => setLostStarts([])} />}

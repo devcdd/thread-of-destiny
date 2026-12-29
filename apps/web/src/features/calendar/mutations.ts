@@ -72,6 +72,20 @@ export const useDeleteDecoPresetMutation = () => {
   return useMutation({ mutationFn: deleteDecoPreset, onSettled: () => client.invalidateQueries({ queryKey: queryKeys.decoPresets }) });
 };
 
+type TPhoneEventSave =
+  | { kind: "create"; event: Parameters<typeof nativeApp.createPhoneEvent>[0] }
+  | { kind: "update"; event: Parameters<typeof nativeApp.updatePhoneEvent>[0] };
+
+/** 휴대폰 캘린더에 일정을 추가하거나 고친다. 서버를 거치지 않아서 인터넷이 끊겨도 된다 */
+export const useSavePhoneEventMutation = () => {
+  const client = useQueryClient();
+  return useMutation({
+    networkMode: "always",
+    mutationFn: (save: TPhoneEventSave) => (save.kind === "create" ? nativeApp.createPhoneEvent(save.event) : nativeApp.updatePhoneEvent(save.event)),
+    onSettled: () => client.invalidateQueries({ queryKey: queryKeys.phoneCalendar }),
+  });
+};
+
 /** 휴대폰 캘린더를 읽어도 되는지 묻는다. 거절해도 실패가 아니라 상태로 돌아온다 */
 export const useRequestPhoneCalendarMutation = () => {
   const client = useQueryClient();

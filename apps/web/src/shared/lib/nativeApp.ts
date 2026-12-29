@@ -35,13 +35,15 @@ export interface IPhoneCalendar {
   account: string;
   /** #rrggbb */
   color: string;
+  /** 일정을 추가할 수 있는지. 읽기만 하는 앱은 주지 않는다 */
+  isWritable?: boolean;
 }
 
+/** 휴대폰 캘린더에 저장할 때. 종일 일정의 endsOn은 마지막 날이다 */
+export type TNativeEventWhen = { isAllDay: false; startAt: number; endAt: number } | { isAllDay: true; startsOn: string; endsOn: string };
+
 /** 휴대폰 캘린더의 일정. 반복하는 일정은 회차마다 다른 id로 온다. startAt과 endAt은 밀리초 epoch고, 종일 일정의 endsOn은 마지막 날이다 */
-export type INativeCalendarEvent = { id: string; calendarId: string; uid: string; title: string; location: string } & (
-  | { isAllDay: false; startAt: number; endAt: number }
-  | { isAllDay: true; startsOn: string; endsOn: string }
-);
+export type INativeCalendarEvent = { id: string; calendarId: string; uid: string; title: string; location: string; isEditable?: boolean; isRepeating?: boolean } & TNativeEventWhen;
 
 export type TRepeat = "daily" | "weekly" | "monthly" | "yearly";
 
@@ -87,7 +89,7 @@ export const nativeApp = {
   setWidgetAssets: (key: string, images: Record<string, string>) => send({ type: "widgetAssets", key, images }),
   /** 지도 화면의 네이티브 카카오 지도. action마다 받는 값은 components/NativeMapLayer.tsx가 보내는 것을 본다 */
   map: (message: { action: string; [key: string]: unknown }) => send({ type: "map", ...message }),
-  /** 휴대폰 캘린더 읽기. 권한 창은 띄우지 않는다. 모르는 앱과 브라우저에서는 undefined다 */
+  /** 휴대폰 캘린더. 권한 창은 띄우지 않는다. 모르는 앱과 브라우저에서는 undefined다 */
   phoneCalendarStatus: () => send<TPhoneCalendarStatus>({ type: "calendar", action: "status" }),
   /** 아직 묻지 않았으면 권한 창을 띄우고, 답한 뒤의 상태를 준다 */
   requestPhoneCalendar: () => send<TPhoneCalendarStatus>({ type: "calendar", action: "request" }),
@@ -95,6 +97,11 @@ export const nativeApp = {
   /** from과 to(YYYY-MM-DD)를 모두 포함한다. 앞뒤로 하루쯤 넘치는 일정도 섞여 온다 */
   listPhoneEvents: (from: string, to: string, calendarIds: string[]) =>
     send<INativeCalendarEvent[]>({ type: "calendar", action: "events", from, to, calendarIds }),
+  /** isWritable인 캘린더에만 추가한다 */
+  createPhoneEvent: (event: { calendarId: string; title: string; location: string; memo: string } & TNativeEventWhen) => send({ type: "calendar", action: "create", ...event }),
+  /** 보낸 값만 바꾼다. 반복하는 일정은 span이 this면 그 회차만, future면 그 회차부터 모두 바꾼다 */
+  updatePhoneEvent: (event: { id: string; span: "this" | "future"; title?: string; location?: string } & Partial<TNativeEventWhen>) =>
+    send({ type: "calendar", action: "update", ...event }),
 };
 
 /** 캘린더 구독 주소(webcal)를 캘린더 앱에 넘길 수 있는지. 브라우저는 주소를 바로 열고, 앱은 openExternal이 webcal을 받는 버전부터 된다 */

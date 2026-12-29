@@ -40,7 +40,7 @@ enum NativeFeatures {
             "camera",
             // openExternal이 캘린더 구독 주소(webcal)도 연다. 웹은 이 값이 있을 때만 "애플 캘린더로 구독"을 보이고, 없으면 주소를 복사해 설정 앱에서 넣는 방법을 안내한다.
             "openExternalWebcal",
-            // 휴대폰 캘린더의 일정을 읽어 준다(DeviceCalendar.swift). 웹은 이 값이 있을 때만 "내 폰 캘린더 가져오기"를 보인다.
+            // 휴대폰 캘린더의 일정을 읽고 고친다(DeviceCalendar.swift). 웹은 이 값이 있을 때만 "내 폰 캘린더 가져오기"를 보인다.
             "calendar",
         ]
         // 상태 표시줄 밑 가장자리 효과는 iOS 26부터 있다. 웹은 이 값이 있을 때만 state의 edge로 효과를 켤 수 있고, 지금은 켜지 않는다.

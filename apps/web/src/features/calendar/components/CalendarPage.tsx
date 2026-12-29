@@ -47,7 +47,7 @@ import { onCalendarFocus, rememberViewedDay, viewedDay } from "@/features/calend
 import { MonthPickerDialog } from "./MonthPickerDialog";
 import { PhoneCalendarPicker } from "./PhoneCalendarPicker";
 import { PhoneEventDialog } from "./PhoneEventDialog";
-import { holdMovedInput, withoutMoved, type IPhoneEvent } from "@/features/calendar/phoneEvents";
+import { holdPhoneEvent, withoutMoved, type IPhoneEvent } from "@/features/calendar/phoneEvents";
 import { MOVED_DRAFT_KEY } from "@/features/calendar/scheduleForm";
 import { clearDraft } from "@/shared/lib/drafts";
 import { errorText } from "@/shared/lib/errorText";
@@ -157,10 +157,10 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
     // 고치기 화면은 첫 회차의 날짜로 채워서, 반복하는 일정은 어느 회차에서 열었는지 같이 넘긴다.
     setPagePath(`/calendar/${schedule.id}/edit${schedule.repeat ? `?day=${schedule.startsOn}` : ""}`);
   };
-  const moveEvent = (event: IPhoneEvent) => {
+  const openPhoneEvent = (kind: "move" | "edit", event: IPhoneEvent) => {
     // 앱이 꺼져서 남은 다른 일정의 초안이 이 일정을 가리지 않게 한다.
     clearDraft(MOVED_DRAFT_KEY);
-    holdMovedInput(event);
+    holdPhoneEvent({ kind, event });
     setDialog(undefined);
     setPagePath(`/calendar/new?day=${event.startsOn}&from=phone`);
   };
@@ -735,7 +735,14 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
       {dialog?.kind === "phoneCalendars" && (
         <PhoneCalendarPicker picked={phoneCalendarIds} onChange={setPhoneCalendarIds} onClose={() => setDialog(undefined)} />
       )}
-      {dialog?.kind === "phone" && <PhoneEventDialog event={dialog.event} onMove={() => moveEvent(dialog.event)} onClose={() => setDialog(undefined)} />}
+      {dialog?.kind === "phone" && (
+        <PhoneEventDialog
+          event={dialog.event}
+          onEdit={() => openPhoneEvent("edit", dialog.event)}
+          onMove={() => openPhoneEvent("move", dialog.event)}
+          onClose={() => setDialog(undefined)}
+        />
+      )}
       {dialog?.kind === "month" && (
         <MonthPickerDialog
           month={month}

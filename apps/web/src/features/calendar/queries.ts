@@ -66,6 +66,13 @@ export const usePhoneCalendarStatus = () =>
 export const usePhoneCalendars = (enabled: boolean) =>
   useQuery({ ...PHONE_OPTIONS, queryKey: queryKeys.phoneCalendars, queryFn: async () => (await nativeApp.listPhoneCalendars()) ?? [], enabled });
 
+/** 새 일정을 추가할 수 있는 휴대폰 캘린더. 달력에 겹쳐 보기로 고른 것 가운데 쓸 수 있는 것만이다 */
+export const useWritablePhoneCalendars = (calendarIds: string[]) => {
+  const isOn = usePhoneCalendarStatus().data === "granted" && calendarIds.length > 0;
+  const calendars = usePhoneCalendars(isOn).data;
+  return isOn && calendars ? calendars.filter(({ id, isWritable }) => isWritable && calendarIds.includes(id)) : [];
+};
+
 /** 고른 휴대폰 캘린더의 일정. 고른 것이 없거나 권한이 없으면 비어 있다 */
 export const usePhoneEvents = (from: string, to: string, calendarIds: string[]) => {
   const client = useQueryClient();

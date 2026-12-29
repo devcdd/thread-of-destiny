@@ -1,7 +1,7 @@
 import EventKit
 import UIKit
 
-/// 휴대폰 캘린더의 일정을 읽어 웹에 넘긴다. 읽기만 하고 고치지 않으며, 앱도 웹도 서버로 보내지 않는다.
+/// 휴대폰 캘린더의 일정을 읽어 웹에 넘기고, 웹의 일정 폼에서 적은 것을 휴대폰 캘린더에 저장한다. 앱도 웹도 서버로 보내지 않는다.
 /// 메시지 형식은 apps/web/src/shared/lib/nativeApp.ts의 phoneCalendar와 맞춘다.
 @MainActor
 final class DeviceCalendar {
@@ -35,6 +35,7 @@ final class DeviceCalendar {
                     "title": calendar.title,
                     "account": calendar.source?.title ?? "",
                     "color": Self.hex(calendar.cgColor),
+                    "isWritable": calendar.allowsContentModifications,
                 ]
             }
         case "events":
@@ -45,9 +46,69 @@ final class DeviceCalendar {
             let ids = Set(message["calendarIds"] as? [String] ?? [])
             let events = await Self.events(from: from, to: to, calendarIds: ids)
             return events.map(\.payload)
+        case "create":
+            try requireAccess()
+            guard let calendar = (message["calendarId"] as? String).flatMap(store.calendar(withIdentifier:)), calendar.allowsContentModifications else {
+                throw BridgeError("일정을 추가할 수 없는 캘린더입니다")
+            }
+            let event = EKEvent(eventStore: store)
+            event.calendar = calendar
+            event.notes = (message["memo"] as? String).flatMap { $0.isEmpty ? nil : $0 }
+            guard try Self.fill(event, from: message) else { throw BridgeError("일정의 날짜가 필요합니다") }
+            try store.save(event, span: .thisEvent, commit: true)
+            return nil
+        case "update":
+            try requireAccess()
+            guard let event = (message["id"] as? String).flatMap(find) else { throw BridgeError("일정을 찾지 못했습니다") }
+            guard Self.isEditable(event) else { throw BridgeError("고칠 수 없는 일정입니다") }
+            _ = try Self.fill(event, from: message)
+            do {
+                try store.save(event, span: message["span"] as? String == "future" ? .futureEvents : .thisEvent, commit: true)
+            } catch {
+                // 저장하지 못한 값이 저장소에 남아 다음 저장에 섞이지 않게 되돌린다.
+                store.reset()
+                throw error
+            }
+            return nil
         default:
             throw BridgeError("모르는 캘린더 동작입니다")
         }
+    }
+
+    /// 웹이 보낸 값만 바꾼다. 날짜를 채웠으면 true다
+    private static func fill(_ event: EKEvent, from message: [String: Any]) throws -> Bool {
+        if let title = message["title"] as? String { event.title = title }
+        if let location = message["location"] as? String { event.location = location.isEmpty ? nil : location }
+        guard let isAllDay = message["isAllDay"] as? Bool else { return false }
+        if isAllDay {
+            guard let start = day(message["startsOn"], in: .current), let end = day(message["endsOn"], in: .current), start <= end else {
+                throw BridgeError("startsOn, endsOn이 필요합니다")
+            }
+            (event.isAllDay, event.startDate, event.endDate) = (true, start, end)
+        } else {
+            guard let start = message["startAt"] as? Double, let end = message["endAt"] as? Double, start <= end else {
+                throw BridgeError("startAt, endAt이 필요합니다")
+            }
+            event.isAllDay = false
+            event.startDate = Date(timeIntervalSince1970: start / 1000)
+            event.endDate = Date(timeIntervalSince1970: end / 1000)
+        }
+        return true
+    }
+
+    /// events가 준 id로 그 회차를 찾는다
+    private func find(_ id: String) -> EKEvent? {
+        guard let colon = id.lastIndex(of: ":"), let seconds = TimeInterval(id[id.index(after: colon)...]) else { return nil }
+        let start = Date(timeIntervalSince1970: seconds)
+        let predicate = store.predicateForEvents(withStart: start.addingTimeInterval(-1), end: start.addingTimeInterval(86_400), calendars: nil)
+        return store.events(matching: predicate).first {
+            $0.calendarItemIdentifier == id[..<colon] && Int($0.startDate.timeIntervalSince1970) == Int(seconds)
+        }
+    }
+
+    /// 다른 사람이 초대한 일정은 고쳐도 주최자의 것과 어긋나서 고치지 못하게 한다
+    private nonisolated static func isEditable(_ event: EKEvent) -> Bool {
+        event.calendar.allowsContentModifications && (event.organizer?.isCurrentUser ?? true)
     }
 
     private static var status: String {
@@ -71,12 +132,15 @@ final class DeviceCalendar {
         let location: String
         let start: Date
         let end: Date
+        let isEditable: Bool
+        let isRepeating: Bool
         /// 종일 일정일 때만 있다. 마지막 날을 포함한다
         let days: (startsOn: String, endsOn: String)?
 
         var payload: [String: Any] {
             var payload: [String: Any] = [
                 "id": id, "calendarId": calendarId, "uid": uid, "title": title, "location": location, "isAllDay": days != nil,
+                "isEditable": isEditable, "isRepeating": isRepeating,
             ]
             if let days {
                 payload["startsOn"] = days.startsOn
@@ -110,6 +174,8 @@ final class DeviceCalendar {
                 location: event.location ?? "",
                 start: start,
                 end: end,
+                isEditable: isEditable(event),
+                isRepeating: event.hasRecurrenceRules || event.isDetached,
                 days: event.isAllDay ? allDayRange(start, end) : nil)
         }
     }
@@ -131,12 +197,12 @@ final class DeviceCalendar {
         return String(format: "%04d-%02d-%02d", parts.year ?? 0, parts.month ?? 0, parts.day ?? 0)
     }
 
-    /// YYYY-MM-DD를 한국 시간 0시로 읽는다
-    private static func day(_ value: Any?) -> Date? {
+    /// YYYY-MM-DD를 그 시간대의 0시로 읽는다. 종일 일정은 기기 시간대로 저장한다
+    private static func day(_ value: Any?, in timeZone: TimeZone? = TimeZone(identifier: "Asia/Seoul")) -> Date? {
         guard let value = value as? String else { return nil }
         let formatter = DateFormatter()
         formatter.locale = Locale(identifier: "en_US_POSIX")
-        formatter.timeZone = TimeZone(identifier: "Asia/Seoul")
+        formatter.timeZone = timeZone
         formatter.dateFormat = "yyyy-MM-dd"
         return formatter.date(from: value)
     }
