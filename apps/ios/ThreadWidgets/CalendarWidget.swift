@@ -529,6 +529,16 @@ private struct CalendarWeekRow: View {
             .accessibilityHidden(true)
     }
 
+    /// 이모지는 손글씨보다 키가 커서 이름표 밖으로 잘린다. 이모지만 작게 그린다
+    private func title(_ text: String) -> AttributedString {
+        let size = 10.5 * labelScale
+        return text.reduce(into: AttributedString()) { result, character in
+            var piece = AttributedString(String(character))
+            piece.font = character.isPicture ? .system(size: size * 0.78) : .hand(size)
+            result += piece
+        }
+    }
+
     private func label(_ item: WidgetSummary.CalendarItem) -> some View {
         let mine = summary.me?.color ?? "", partner = summary.partner?.color ?? ""
         let shape = RoundedRectangle(cornerRadius: 3.5, style: .continuous)
@@ -539,8 +549,7 @@ private struct CalendarWeekRow: View {
         case PhoneItems.owner: (.ink, .flat(.card))
         default: (.redInk, .flat(.onCard("", 0.14)))
         }
-        return Text(item.title)
-            .font(.hand(10.5 * labelScale))
+        return Text(title(item.title))
             .foregroundStyle(ink)
             .lineLimit(1)
             .fixedSize()
@@ -597,6 +606,13 @@ private struct DecoFill: View {
         }
         .opacity(deco.kind == "tape" ? Self.tapeOpacity : 1)
         .accessibilityHidden(true)
+    }
+}
+
+private extension Character {
+    /// 그림으로 그려지는 이모지인지. 숫자나 ©처럼 글자로도 쓰는 것은 그림으로 바꾸는 표시(FE0F)가 붙었을 때만이다
+    var isPicture: Bool {
+        unicodeScalars.contains { $0.properties.isEmojiPresentation || $0.value == 0xFE0F }
     }
 }
 

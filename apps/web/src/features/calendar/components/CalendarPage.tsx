@@ -53,6 +53,7 @@ import { PhoneEventDialog } from "./PhoneEventDialog";
 import { holdPhoneEvent, withoutMoved, type IPhoneEvent } from "@/features/calendar/phoneEvents";
 import { MOVED_DRAFT_KEY } from "@/features/calendar/scheduleForm";
 import { clearDraft } from "@/shared/lib/drafts";
+import { splitEmoji } from "@/shared/lib/emoji";
 import { errorText } from "@/shared/lib/errorText";
 import { LoadState } from "@/shared/ui/LoadState";
 
@@ -487,7 +488,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
                       <span key={entry.key} className={LABEL_CLASS} style={{ color: entry.color, background: entry.background, boxShadow: entry.border && `inset 0 0 0 1px ${entry.border}` }}>
                         <span className={FADE_CLASS}>
                           {entry.Icon && <entry.Icon className={LABEL_ICON} />}
-                          {entry.text}
+                          <LabelTitle text={entry.text} />
                         </span>
                       </span>
                     );
@@ -833,6 +834,18 @@ const HandHeart = ({ isToday }: { isToday: boolean }) => (
 
 const mixWithCard = (color: string, percent: number) => `color-mix(in srgb, ${color} ${percent}%, var(--color-card))`;
 
+/** 이름표의 글. 손글씨 글꼴에서는 이모지가 글자보다 키가 커서 이름표 위로 잘려 조금 작게 그린다 */
+const LabelTitle = ({ text }: { text: string }) =>
+  splitEmoji(text).map((part, index) =>
+    part.isEmoji ? (
+      <span key={index} className="text-(length:--calendar-label-emoji) leading-[0]">
+        {part.text}
+      </span>
+    ) : (
+      part.text
+    ),
+  );
+
 // 달력 칸의 좌우 안쪽 여백(px-0.5)
 const CELL_PADDING = 2;
 
@@ -895,7 +908,7 @@ const SpanLabel = ({ slot, title, paint, Icon }: { slot: ISpanPiece; title: stri
         // 넘친 글자를 누르면 첫 칸이 눌리지 않고 그 아래 칸이 눌리게 한다.
         <span className={cx("pointer-events-none absolute top-0 left-0.5 z-[1]", FADE_CLASS)} style={{ width: textWidth, color: paint.color }}>
           {Icon && <Icon className={LABEL_ICON} />}
-          {title}
+          <LabelTitle text={title} />
         </span>
       )}
     </span>

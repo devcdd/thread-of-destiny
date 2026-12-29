@@ -1,4 +1,4 @@
-import { EMOJI_PATTERN } from "./soloEmoji";
+import { EMOJI_PATTERN } from "@/shared/lib/emoji";
 
 // 업무 메모로 보이게 하는 것이 목적이라 표정을 자세히 나누지 않고, 뽀뽀나 반한 얼굴도 하트로 적는다.
 const EMOJI_BY_NAME: Record<string, string> = {
