@@ -373,7 +373,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
           {weeks.flatMap((week, weekIndex) => {
             const limit = decorating ? DECORATING_CELL_ITEMS : CELL_ITEMS;
             const ourLabels = new Map(week.flatMap(day => (day ? [[day, ourLabelsOf(day)] as const] : [])));
-            const lanes = addPhoneSpans(week, layoutWeek(week, schedules), decorating ? [] : phoneEvents, day => ourLabels.get(day)?.length ?? 0, limit);
+            const lanes = addPhoneSpans(week, layoutWeek(week, schedules), phoneEvents, day => ourLabels.get(day)?.length ?? 0, limit);
             const pieces = decoPiecesOf(week, shownDecos);
             const row = weekIndex + 1;
             const cells = week.map((day, weekday) => {
@@ -383,7 +383,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
               const labels: ICellLabel[] = [
                 ...(ourLabels.get(day) ?? []),
                 // 우리 일정이 +n으로 밀리지 않게 뒤에 둔다.
-                ...(decorating ? [] : items.phoneEvents.filter(event => !isMultiDay(event))).map(event => ({ key: `phone:${event.id}`, text: event.title, ...phoneChipOf(event) })),
+                ...items.phoneEvents.filter(event => !isMultiDay(event)).map(event => ({ key: `phone:${event.id}`, text: event.title, ...phoneChipOf(event) })),
                 // 공휴일과 챙기는 날은 일정과 헷갈리지 않게 배경 없이 글자로만 쓴다. 공휴일은 날짜 숫자가 이미 빨개서 이름은 자리가 남을 때만 넣는다.
                 ...(marks.holidays ? items.holidays : []).map(h => ({
                   key: `holiday:${h.name}`,
@@ -409,7 +409,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
                     ],
                     schedules: items.schedules.map(s => ({ owner: ownerOf(s).label, title: s.title })),
                     foods: items.foods.map(f => f.name),
-                    phoneEvents: decorating ? [] : items.phoneEvents.map(event => event.title),
+                    phoneEvents: items.phoneEvents.map(event => event.title),
                     giftCount: items.gifts.length,
                   })}
                   aria-current={day === today ? "date" : undefined}
