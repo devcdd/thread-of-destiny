@@ -42,6 +42,8 @@ enum NativeFeatures {
             "openExternalWebcal",
             // 휴대폰 캘린더의 일정을 읽고 고친다(DeviceCalendar.swift). 웹은 이 값이 있을 때만 "내 폰 캘린더 가져오기"를 보인다.
             "calendar",
+            // calendar가 일정의 메모와 URL도 읽고 고친다. 웹은 이 값이 있을 때만 폰 캘린더에 넣는 새 일정에 URL 칸을 보인다.
+            "calendarDetails",
         ]
         // 상태 표시줄 밑 가장자리 효과는 iOS 26부터 있다. 웹은 이 값이 있을 때만 state의 edge로 효과를 켤 수 있고, 지금은 켜지 않는다.
         if #available(iOS 26, *) { list.append("topEdge") }

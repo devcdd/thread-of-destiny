@@ -8,6 +8,9 @@ export interface IPhoneEvent {
   id: string;
   title: string;
   location: string;
+  /** 메모와 URL을 읽지 못하는 예전 앱에서는 undefined다 */
+  memo?: string;
+  url?: string;
   startsOn: string;
   endsOn: string;
   /** 종일이면 null이다. 한국 시간이다 */
@@ -56,6 +59,9 @@ export const phoneEventsOf = (
         id: event.id,
         title: event.title.trim() || "제목 없는 일정",
         location: event.location.replace(/\s+/g, " ").trim(),
+        // 입력칸이 줄바꿈을 \n으로 맞춰서, 다른 앱이 넣은 \r\n을 고친 것으로 보지 않게 먼저 맞춘다.
+        memo: event.memo?.replace(/\r\n?/g, "\n").trim(),
+        url: event.url?.trim(),
         calendarTitle: calendar?.title ?? "",
         color: calendar?.color ?? "var(--color-muted)",
         isEditable: event.isEditable ?? false,
@@ -77,7 +83,7 @@ export const withoutMoved = (events: readonly IPhoneEvent[], schedules: readonly
   return events.filter(event => !ours.has(keyOf(event)));
 };
 
-/** 새 일정 폼에 채울 값. 상대에게도 보이게 되는 것이라 메모와 회의 링크는 옮기지 않고, 내 일정으로 시작한다 */
+/** 새 일정 폼에 채울 값. 상대에게도 보이게 되는 것이라 메모와 URL, 장소에 적힌 회의 링크는 옮기지 않고, 내 일정으로 시작한다 */
 export const toMovedInput = (event: IPhoneEvent): Partial<IScheduleInput> => ({
   title: titleOf(event.title),
   startsOn: event.startsOn,
@@ -91,7 +97,7 @@ export const toMovedInput = (event: IPhoneEvent): Partial<IScheduleInput> => ({
   together: false,
 });
 
-/** 폰 일정을 일정 폼에 채울 값. 장소는 폼이 글로 따로 적는다 */
+/** 폰 일정을 일정 폼에 채울 값. 장소와 URL은 폼이 글로 따로 적는다 */
 export const toPhoneInput = (event: IPhoneEvent): IScheduleInput => ({
   title: event.title,
   startsOn: event.startsOn,
@@ -99,7 +105,7 @@ export const toPhoneInput = (event: IPhoneEvent): IScheduleInput => ({
   startTime: event.startTime ?? "",
   endTime: event.endTime ?? "",
   places: [],
-  memo: "",
+  memo: event.memo ?? "",
   together: false,
   remindMinutes: null,
   repeat: null,
@@ -121,8 +127,16 @@ export const toNativeWhen = (form: TFormWhen, isAllDay: boolean, lengthMs = HOUR
   return { isAllDay, startAt, endAt: endsOn === form.startsOn ? startAt + lengthMs : koreanTimeOf(addDays(endsOn, 1), "00:00") };
 };
 
+/** 적은 주소를 저장할 URL로 바꾼다. 앞의 https://는 빼고 적어도 되고, 주소가 아니면 undefined다 */
+export const toEventUrl = (text: string) => {
+  const typed = text.trim();
+  if (!typed) return "";
+  const url = /^([a-z][a-z\d+.-]*:\/\/|mailto:|tel:)/i.test(typed) ? typed : `https://${typed}`;
+  return !/\s/.test(url) && URL.canParse(url) ? url : undefined;
+};
+
 /** 고친 칸만 고른다. 손대지 않은 장소를 다시 저장하면 휴대폰 캘린더가 붙여 둔 지도 위치가 지워진다 */
-export const phoneEventPatch = (event: IPhoneEvent, form: TFormWhen & Pick<IScheduleInput, "title">, isAllDay: boolean, location: string) => {
+export const phoneEventPatch = (event: IPhoneEvent, form: TFormWhen & Pick<IScheduleInput, "title" | "memo">, isAllDay: boolean, { location, url }: { location: string; url: string }) => {
   const isWhenChanged =
     isAllDay !== (event.startTime === null) ||
     form.startsOn !== event.startsOn ||
@@ -131,6 +145,8 @@ export const phoneEventPatch = (event: IPhoneEvent, form: TFormWhen & Pick<ISche
   return {
     ...(form.title.trim() !== event.title && { title: form.title.trim() }),
     ...(location.trim() !== event.location && { location: location.trim() }),
+    ...(event.memo !== undefined && form.memo.trim() !== event.memo && { memo: form.memo.trim() }),
+    ...(event.url !== undefined && url.trim() !== event.url && { url: toEventUrl(url) }),
     ...(isWhenChanged && toNativeWhen(form, isAllDay, event.startTime === null ? undefined : event.lengthMs)),
   };
 };
@@ -139,7 +155,7 @@ type THeldEvent = { kind: "move" | "edit"; event: IPhoneEvent };
 
 let held: THeldEvent | undefined;
 
-/** 옮기거나 고칠 폰 일정을 일정 화면에 넘긴다. 제목과 장소가 주소나 저장소에 남지 않게 메모리에만 둔다 */
+/** 옮기거나 고칠 폰 일정을 일정 화면에 넘긴다. 일정의 내용이 주소나 저장소에 남지 않게 메모리에만 둔다 */
 export const holdPhoneEvent = (next: THeldEvent) => {
   held = next;
 };

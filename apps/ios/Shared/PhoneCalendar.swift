@@ -9,6 +9,8 @@ enum PhoneCalendar {
         let uid: String
         let title: String
         let location: String
+        let memo: String
+        let url: String
         /// #rrggbb
         let color: String
         let start: Date
@@ -38,6 +40,8 @@ enum PhoneCalendar {
                 uid: event.calendarItemExternalIdentifier ?? "",
                 title: event.title ?? "",
                 location: event.location ?? "",
+                memo: event.notes ?? "",
+                url: event.url?.absoluteString ?? "",
                 color: hex(event.calendar.cgColor),
                 start: start,
                 end: end,

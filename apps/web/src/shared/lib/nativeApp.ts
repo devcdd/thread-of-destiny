@@ -42,8 +42,8 @@ export interface IPhoneCalendar {
 /** 휴대폰 캘린더에 저장할 때. 종일 일정의 endsOn은 마지막 날이다 */
 export type TNativeEventWhen = { isAllDay: false; startAt: number; endAt: number } | { isAllDay: true; startsOn: string; endsOn: string };
 
-/** 휴대폰 캘린더의 일정. 반복하는 일정은 회차마다 다른 id로 온다. startAt과 endAt은 밀리초 epoch고, 종일 일정의 endsOn은 마지막 날이다 */
-export type INativeCalendarEvent = { id: string; calendarId: string; uid: string; title: string; location: string; isEditable?: boolean; isRepeating?: boolean } & TNativeEventWhen;
+/** 휴대폰 캘린더의 일정. 반복하는 일정은 회차마다 다른 id로 온다. startAt과 endAt은 밀리초 epoch고, 종일 일정의 endsOn은 마지막 날이다. memo와 url은 calendarDetails가 있는 앱만 준다 */
+export type INativeCalendarEvent = { id: string; calendarId: string; uid: string; title: string; location: string; memo?: string; url?: string; isEditable?: boolean; isRepeating?: boolean } & TNativeEventWhen;
 
 export type TRepeat = "daily" | "weekly" | "monthly" | "yearly";
 
@@ -104,9 +104,9 @@ export const nativeApp = {
   listPhoneEvents: (from: string, to: string, calendarIds: string[]) =>
     send<INativeCalendarEvent[]>({ type: "calendar", action: "events", from, to, calendarIds }),
   /** isWritable인 캘린더에만 추가한다 */
-  createPhoneEvent: (event: { calendarId: string; title: string; location: string; memo: string } & TNativeEventWhen) => send({ type: "calendar", action: "create", ...event }),
+  createPhoneEvent: (event: { calendarId: string; title: string; location: string; memo: string; url?: string } & TNativeEventWhen) => send({ type: "calendar", action: "create", ...event }),
   /** 보낸 값만 바꾼다. 반복하는 일정은 span이 this면 그 회차만, future면 그 회차부터 모두 바꾼다 */
-  updatePhoneEvent: (event: { id: string; span: "this" | "future"; title?: string; location?: string } & Partial<TNativeEventWhen>) =>
+  updatePhoneEvent: (event: { id: string; span: "this" | "future"; title?: string; location?: string; memo?: string; url?: string } & Partial<TNativeEventWhen>) =>
     send({ type: "calendar", action: "update", ...event }),
 };
 

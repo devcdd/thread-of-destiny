@@ -27,7 +27,7 @@ import {
 } from "@/features/calendar/scheduleForm";
 import { mergeSchedule, type TMergeField, type TMergePicks } from "@/features/calendar/scheduleMerge";
 import { clockLabel, lostStartsOf } from "@/features/calendar/scheduleTime";
-import { phoneEventPatch, toNativeWhen, type IPhoneEvent } from "@/features/calendar/phoneEvents";
+import { phoneEventPatch, toEventUrl, toNativeWhen, type IPhoneEvent } from "@/features/calendar/phoneEvents";
 import { useEditedSchedule, useWritablePhoneCalendars } from "@/features/calendar/queries";
 import { clearDraft, pickDraft, saveDraft } from "@/shared/lib/drafts";
 import { focusCalendarDay } from "@/features/calendar/viewedDay";
@@ -150,19 +150,18 @@ const mergeValueOf = (field: TMergeField, s: IScheduleInput, ownerLabel: string,
   return s.memo || "메모 없음";
 };
 
-type TExtraField = "repeat" | "remind" | "places" | "play" | "memo";
+type TExtraField = "repeat" | "remind" | "places" | "url" | "play" | "memo";
 
 // 펼쳤을 때 보이는 순서와 같게 둔다.
 const EXTRA_FIELDS: { id: TExtraField; label: string }[] = [
   { id: "repeat", label: "반복" },
   { id: "remind", label: "알림" },
   { id: "places", label: "장소" },
+  { id: "url", label: "URL" },
   { id: "play", label: "놀도감" },
   { id: "memo", label: "메모" },
 ];
 
-// 폰 캘린더에 저장할 때 쓸 수 있는 칸. 고칠 때는 메모를 읽어 오지 않아서 메모를 빼고 그대로 둔다.
-const PHONE_FIELDS: TExtraField[] = ["places", "memo"];
 
 /** newDay에 시작해 endsOn에 끝나는 빈 일정. endsOn이 없으면 하루짜리다. 함께하는 일정인지는 지난번에 고른 대로 두고, 상대의 일정으로는 시작하지 않는다 */
 export const emptySchedule = (newDay: string, endsOn = newDay): IScheduleInput => ({
@@ -235,6 +234,8 @@ export const ScheduleForm = ({
   const ourColor = !colors ? "var(--color-muted)" : me.partner ? `linear-gradient(90deg, ${colors.mine} 50%, ${colors.partner} 50%)` : colors.mine;
   // 폰 일정의 장소는 서버에서 찾지 않고 글로만 적는다.
   const [phonePlace, setPhonePlace] = useState(phoneEvent?.location ?? "");
+  const [phoneUrl, setPhoneUrl] = useState(phoneEvent?.url ?? "");
+  const [isUrlOpen, setIsUrlOpen] = useState(phoneUrl !== "");
   const [phoneSpan, setPhoneSpan] = useState<"this" | "future">("this");
   const savePhoneMutation = useSavePhoneEventMutation();
   const saveMutation = useSaveScheduleMutation();
@@ -247,7 +248,7 @@ export const ScheduleForm = ({
   const [pendingPlace, setPendingPlace] = useState("");
   // repeat는 객체라서 내용으로 견준다.
   const isDirty =
-    pendingPlace.trim() !== "" || phonePlace !== (phoneEvent?.location ?? "") || (Object.keys(form) as (keyof IScheduleInput)[]).some(key => JSON.stringify(form[key]) !== JSON.stringify(base[key]));
+    pendingPlace.trim() !== "" || phonePlace !== (phoneEvent?.location ?? "") || phoneUrl !== (phoneEvent?.url ?? "") || (Object.keys(form) as (keyof IScheduleInput)[]).some(key => JSON.stringify(form[key]) !== JSON.stringify(base[key]));
   useEffect(() => onDirtyChange?.(isDirty), [isDirty, onDirtyChange]);
   const showOnMapMutation = useShowSchedulePlaceOnMapMutation();
   const isSaving = saveMutation.isPending || savePhoneMutation.isPending;
@@ -271,7 +272,7 @@ export const ScheduleForm = ({
   const isSavedRef = useRef(false);
   useEffect(() => {
     if (isSavedRef.current) return;
-    // 폰 일정은 제목과 장소를 기기 저장소에 남기지 않는다.
+    // 폰 일정의 내용은 기기 저장소에 남기지 않는다.
     if (phoneEvent) return;
     // 검색칸에 남은 글은 보이지 않는 채로 되살아나지 않게 글로 적은 장소로 넣어 남긴다.
     if (!isDirty || isForPhone) clearDraft(draftKey);
@@ -317,7 +318,17 @@ export const ScheduleForm = ({
     });
   const isReminderMuted = me?.pushMuted?.includes("reminder") ?? false;
   const isPartnerMuted = owner !== "mine" && (me?.partnerReminderMuted ?? false);
-  const pushPermission = useAppInfo().info?.pushPermission;
+  const appInfo = useAppInfo().info;
+  const pushPermission = appInfo?.pushPermission;
+  // 손대지 않은 URL은 다른 앱이 넣은 꼴 그대로 둬서 따지지 않는다.
+  const isUrlWrong = isForPhone && phoneUrl.trim() !== (phoneEvent?.url ?? "") && toEventUrl(phoneUrl) === undefined;
+  /** 지금 고른 캘린더의 일정에 적을 수 있는 칸인지. 예전 앱은 폰 일정의 메모를 읽지 못하고 URL은 저장하지도 못한다 */
+  const canUseField = (id: TExtraField) => {
+    if (!isForPhone) return id !== "url";
+    if (id === "memo") return !phoneEvent || phoneEvent.memo !== undefined;
+    if (id === "url") return phoneEvent ? phoneEvent.url !== undefined : (appInfo?.capabilities.includes("calendarDetails") ?? false);
+    return id === "places";
+  };
   const setRepeat = (patch: Partial<IScheduleRepeat>) => form.repeat && set({ repeat: { ...form.repeat, ...patch } });
   const whenProblem = whenProblemOf(form, isAllDay);
   const allDayRemind = allDayRemindOf(form.remindMinutes ?? ALL_DAY_REMIND_DEFAULT);
@@ -325,6 +336,7 @@ export const ScheduleForm = ({
     repeat: form.repeat !== null,
     remind: form.remindMinutes !== null,
     places: (isForPhone ? phonePlace !== "" : form.places.length > 0) || isSearchingPlace,
+    url: isUrlOpen,
     play: Boolean(form.playId) || isPlayOpen,
     memo: isMemoOpen,
   };
@@ -333,6 +345,7 @@ export const ScheduleForm = ({
     if (id === "repeat") set({ repeat: { unit: "week", weekdays: weekdaysWith([], form.startsOn), until: null } });
     if (id === "remind") set({ remindMinutes: defaultRemindOf(form, isAllDay) });
     if (id === "places") setIsSearchingPlace(true);
+    if (id === "url") setIsUrlOpen(true);
     if (id === "play") setIsPlayOpen(true);
     if (id === "memo") setIsMemoOpen(true);
   };
@@ -351,7 +364,7 @@ export const ScheduleForm = ({
     });
   };
 
-  /** 적던 장소가 사라지지 않게 우리 일정의 장소와 폰 일정의 글을 서로 옮긴다 */
+  /** 적던 장소가 사라지지 않게 우리 일정의 장소와 폰 일정의 글을 서로 옮긴다. 우리 일정에는 URL 칸이 없어서 적던 URL은 메모 끝에 붙인다 */
   const pickCalendar = (next: string) => {
     haptic("selection");
     if (next && !phoneCalendar) {
@@ -360,8 +373,12 @@ export const ScheduleForm = ({
       set({ places: [] });
     }
     if (!next && phoneCalendar) {
-      set({ places: withPendingPlace([], phonePlace) });
+      const url = phoneUrl.trim();
+      set({ places: withPendingPlace([], phonePlace), ...(url && { memo: [form.memo.trimEnd(), url].filter(Boolean).join("\n") }) });
+      if (url) setIsMemoOpen(true);
       setPhonePlace("");
+      setPhoneUrl("");
+      setIsUrlOpen(false);
     }
     setIsSearchingPlace(false);
     setPickedCalendar(next);
@@ -381,11 +398,11 @@ export const ScheduleForm = ({
       onError: () => haptic("error"),
     };
     if (phoneEvent) {
-      const patch = phoneEventPatch(phoneEvent, form, isAllDay, phonePlace);
+      const patch = phoneEventPatch(phoneEvent, form, isAllDay, { location: phonePlace, url: phoneUrl });
       if (Object.keys(patch).length === 0) onSaved();
       else savePhoneMutation.mutate({ kind: "update", event: { id: phoneEvent.id, span: phoneSpan, ...patch } }, done);
     } else if (phoneCalendar) {
-      const event = { calendarId: phoneCalendar.id, title: form.title.trim(), location: phonePlace.trim(), memo: form.memo.trim(), ...toNativeWhen(form, isAllDay) };
+      const event = { calendarId: phoneCalendar.id, title: form.title.trim(), location: phonePlace.trim(), memo: form.memo.trim(), url: toEventUrl(phoneUrl), ...toNativeWhen(form, isAllDay) };
       savePhoneMutation.mutate({ kind: "create", event }, done);
     }
   };
@@ -738,6 +755,30 @@ export const ScheduleForm = ({
           />
         </FormField>
       )}
+      {canUseField("url") && isFieldOpen.url && (
+        <FormField label="URL">
+          <input
+            type="text"
+            inputMode="url"
+            autoCapitalize="none"
+            autoCorrect="off"
+            autoFocus={touchedField === "url"}
+            value={phoneUrl}
+            aria-label="URL"
+            aria-invalid={isUrlWrong}
+            placeholder="https://"
+            enterKeyHint="next"
+            onKeyDown={focusNextOnEnter}
+            onChange={event => setPhoneUrl(event.target.value)}
+            className={cx(FIELD, "h-12")}
+          />
+          {isUrlWrong && (
+            <p role="alert" className="text-[0.8rem] break-keep text-thread">
+              주소를 다시 확인해 주세요. 빈칸 없이 적어야 해요.
+            </p>
+          )}
+        </FormField>
+      )}
       {!isForPhone && isFieldOpen.places && (
         <SchedulePlacesField
           key={placesFieldKey}
@@ -778,13 +819,14 @@ export const ScheduleForm = ({
           )}
         </FormField>
       )}
-      {!phoneEvent && isFieldOpen.memo && (
+      {canUseField("memo") && isFieldOpen.memo && (
         <FormField label="메모">
           <textarea
             autoFocus={touchedField === "memo"}
             value={form.memo}
-            maxLength={1000}
-            rows={3}
+            // 폰 일정에는 회의 초대문처럼 긴 메모가 들어 있기도 하고, 서버에 저장하지 않아 길이를 막을 까닭도 없다.
+            maxLength={isForPhone ? undefined : 1000}
+            rows={phoneEvent?.memo ? 6 : 3}
             aria-label="메모"
             placeholder="예약 번호나 준비물을 적어 둬요"
             onChange={event => set({ memo: event.target.value })}
@@ -792,7 +834,7 @@ export const ScheduleForm = ({
           />
         </FormField>
       )}
-      <AddFieldChips fields={EXTRA_FIELDS.filter(({ id }) => !isFieldOpen[id] && (!isForPhone || PHONE_FIELDS.includes(id)) && !(phoneEvent && id === "memo"))} focusId={touchedField} onAdd={openField} />
+      <AddFieldChips fields={EXTRA_FIELDS.filter(({ id }) => !isFieldOpen[id] && canUseField(id))} focusId={touchedField} onAdd={openField} />
       {(isGone || isChangedByOther || takenFields) && (
         <div
           ref={noticeRef}
@@ -824,7 +866,7 @@ export const ScheduleForm = ({
         <Button variant="ghost" onClick={onCancel}>
           취소
         </Button>
-        <Button type="submit" variant="primary" disabled={isSaving || needsMerge || !form.title.trim() || !form.startsOn || (!isAllDay && !form.startTime) || whenProblem !== undefined}>
+        <Button type="submit" variant="primary" disabled={isSaving || needsMerge || !form.title.trim() || !form.startsOn || (!isAllDay && !form.startTime) || whenProblem !== undefined || isUrlWrong}>
           {isSaving ? "저장하는 중" : isGone ? "새 일정으로 등록" : initial.id || phoneEvent ? "수정하기" : "등록"}
         </Button>
       </div>

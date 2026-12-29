@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { INativeCalendarEvent } from "@/shared/lib/nativeApp";
 import type { ISchedule } from "./api";
-import { phoneEventPatch, phoneEventsOf, toMovedInput, toNativeWhen, toPhoneInput, withoutMoved, type IPhoneEvent } from "./phoneEvents";
+import { phoneEventPatch, phoneEventsOf, toEventUrl, toMovedInput, toNativeWhen, toPhoneInput, withoutMoved, type IPhoneEvent } from "./phoneEvents";
 
 const calendars = [{ id: "work", title: "회사", account: "Google", color: "#3366ff" }];
 const december = { from: "2026-12-01", to: "2026-12-31" };
@@ -48,6 +48,15 @@ const event = (patch: Partial<IPhoneEvent> = {}): IPhoneEvent => ({
   isEditable: true, isRepeating: false, lengthMs: 3_600_000, ...patch,
 });
 
+describe("toEventUrl", () => {
+  it("앞을 빼고 적은 주소에 https를 붙이고, 주소가 아니면 undefined다", () => {
+    expect(toEventUrl(" example.com:8080/회의 ")).toBe("https://example.com:8080/회의");
+    expect(toEventUrl("http://example.com")).toBe("http://example.com");
+    expect(toEventUrl("")).toBe("");
+    expect(toEventUrl("두 시 회의실")).toBeUndefined();
+  });
+});
+
 describe("withoutMoved", () => {
   it("제목과 때가 같은 우리 일정이 있을 때만 뺀다", () => {
     const ours = [{ title: "치과", startsOn: "2026-12-10", startTime: "10:00" }] as ISchedule[];
@@ -67,6 +76,10 @@ describe("toMovedInput", () => {
     expect(toMovedInput(event({ location: "강남역 2번 출구" }))).toMatchObject({
       title: "치과", together: false, startTime: "10:00", places: [{ label: "강남역 2번 출구", lat: null, lng: null }],
     });
+  });
+
+  it("상대에게 보이지 않게 메모와 URL은 옮기지 않는다", () => {
+    expect(JSON.stringify(toMovedInput(event({ memo: "비밀", url: "https://example.com" })))).not.toMatch(/비밀|example/);
   });
 
   it("장소에 적힌 회의 링크는 옮기지 않는다", () => {
@@ -95,18 +108,29 @@ describe("toNativeWhen", () => {
 describe("phoneEventPatch", () => {
   it("손대지 않은 칸은 보내지 않는다", () => {
     const before = event({ location: "강남역" });
-    expect(phoneEventPatch(before, toPhoneInput(before), false, "강남역")).toEqual({});
-    expect(phoneEventPatch(before, { ...toPhoneInput(before), title: "치과 검진" }, false, "")).toEqual({ title: "치과 검진", location: "" });
+    expect(phoneEventPatch(before, toPhoneInput(before), false, { location: "강남역", url: "" })).toEqual({});
+    expect(phoneEventPatch(before, { ...toPhoneInput(before), title: "치과 검진" }, false, { location: "", url: "" })).toEqual({ title: "치과 검진", location: "" });
+  });
+
+  it("메모와 URL은 고쳤을 때만 보내고 지우면 빈 글로 보낸다", () => {
+    const before = event({ memo: "예약 번호 12", url: "zoommtg://join?id=1" });
+    const kept = { location: "", url: "zoommtg://join?id=1" };
+    expect(phoneEventPatch(before, toPhoneInput(before), false, kept)).toEqual({});
+    expect(phoneEventPatch(before, { ...toPhoneInput(before), memo: "" }, false, { location: "", url: "example.com/a" })).toEqual({ memo: "", url: "https://example.com/a" });
+  });
+
+  it("메모와 URL을 읽지 못하는 앱에는 보내지 않는다", () => {
+    expect(phoneEventPatch(event(), { ...toPhoneInput(event()), memo: "메모" }, false, { location: "", url: "example.com" })).toEqual({});
   });
 
   it("자정에 끝나는 일정의 시작을 옮기면 길이를 지킨다", () => {
     const late = event({ startTime: "22:00", endTime: null, lengthMs: 7_200_000 });
     const start = Date.parse("2026-12-10T20:00:00+09:00");
-    expect(phoneEventPatch(late, { ...toPhoneInput(late), startTime: "20:00" }, false, "")).toEqual({ isAllDay: false, startAt: start, endAt: start + 7_200_000 });
+    expect(phoneEventPatch(late, { ...toPhoneInput(late), startTime: "20:00" }, false, { location: "", url: "" })).toEqual({ isAllDay: false, startAt: start, endAt: start + 7_200_000 });
   });
 
   it("종일로 바꾸면 때를 보낸다", () => {
     const before = event();
-    expect(phoneEventPatch(before, { ...toPhoneInput(before), startTime: "", endTime: "" }, true, "")).toEqual({ isAllDay: true, startsOn: "2026-12-10", endsOn: "2026-12-10" });
+    expect(phoneEventPatch(before, { ...toPhoneInput(before), startTime: "", endTime: "" }, true, { location: "", url: "" })).toEqual({ isAllDay: true, startsOn: "2026-12-10", endsOn: "2026-12-10" });
   });
 });

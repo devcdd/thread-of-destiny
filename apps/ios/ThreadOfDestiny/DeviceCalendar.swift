@@ -56,7 +56,6 @@ final class DeviceCalendar {
             }
             let event = EKEvent(eventStore: store)
             event.calendar = calendar
-            event.notes = (message["memo"] as? String).flatMap { $0.isEmpty ? nil : $0 }
             guard try Self.fill(event, from: message) else { throw BridgeError("일정의 날짜가 필요합니다") }
             try store.save(event, span: .thisEvent, commit: true)
             return nil
@@ -82,6 +81,12 @@ final class DeviceCalendar {
     private static func fill(_ event: EKEvent, from message: [String: Any]) throws -> Bool {
         if let title = message["title"] as? String { event.title = title }
         if let location = message["location"] as? String { event.location = location.isEmpty ? nil : location }
+        if let memo = message["memo"] as? String { event.notes = memo.isEmpty ? nil : memo }
+        if let text = message["url"] as? String {
+            let url = URL(string: text)
+            guard text.isEmpty || url != nil else { throw BridgeError("URL의 형식이 올바르지 않습니다") }
+            event.url = url
+        }
         guard let isAllDay = message["isAllDay"] as? Bool else { return false }
         if isAllDay {
             guard let start = day(message["startsOn"], in: .current), let end = day(message["endsOn"], in: .current), start <= end else {
@@ -136,7 +141,7 @@ final class DeviceCalendar {
 private extension PhoneCalendar.Event {
     var payload: [String: Any] {
         var payload: [String: Any] = [
-            "id": id, "calendarId": calendarId, "uid": uid, "title": title, "location": location, "isAllDay": days != nil,
+            "id": id, "calendarId": calendarId, "uid": uid, "title": title, "location": location, "memo": memo, "url": url, "isAllDay": days != nil,
             "isEditable": isEditable, "isRepeating": isRepeating,
         ]
         if let days {
