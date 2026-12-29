@@ -456,7 +456,7 @@ private struct CalendarWeekRow: View {
     /// 오늘을 알리는 동그라미의 아래 끝. 이름표는 여기부터 쌓는다
     private static let labelsTop: CGFloat = 19.5
     private static let laneGap: CGFloat = 1
-    /// 칸 맨 아래에 +n을 적는 높이
+    /// 이름표 아래에 +n을 적는 높이
     private static let moreHeight: CGFloat = 6.5
 
     /// 글자 크기 10.5에서 받침과 획이 실제로 차지하는 높이다. 줄여서 일정을 한 줄이라도 더 넣는다
@@ -465,6 +465,13 @@ private struct CalendarWeekRow: View {
     private var cell: CGFloat { size.width / 7 }
 
     private func lanes(above bottom: CGFloat) -> Int { max(1, Int((size.height - Self.labelsTop - bottom + Self.laneGap) / laneHeight)) }
+
+    /// 이름표를 다 쌓고 남은 높이의 가운데에 +n을 둔다. 칸 끝에 붙이면 다음 주의 날짜에 딸린 것처럼 보인다
+    private var moreTop: CGFloat {
+        let labelsBottom = Self.labelsTop + CGFloat(lanes(above: Self.moreHeight)) * laneHeight - Self.laneGap
+        let lowest = size.height - Self.moreHeight
+        return min(lowest, (labelsBottom + lowest) / 2)
+    }
 
     private func isOutside(_ day: String) -> Bool { month.map { !day.hasPrefix($0) } ?? false }
 
@@ -511,7 +518,7 @@ private struct CalendarWeekRow: View {
                     .fixedSize()
                     .frame(width: cell, height: Self.moreHeight)
                     .opacity(isOutside(week[index]) ? 0.4 : 1)
-                    .offset(x: cell * CGFloat(index), y: size.height - Self.moreHeight)
+                    .offset(x: cell * CGFloat(index), y: moreTop)
                     .accessibilityHidden(true)
             }
             HStack(spacing: 0) {
