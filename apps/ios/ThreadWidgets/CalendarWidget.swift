@@ -24,6 +24,8 @@ struct CalendarEntry: TimelineEntry {
     let style: CalendarStyle
     /// 겹쳐 그릴 폰 일정
     var phone: [WidgetSummary.CalendarItem] = []
+    /// 일정 이름의 글자와 줄 높이에 곱할 배율
+    var labelScale: CGFloat = 1
 }
 
 struct CalendarProvider: AppIntentTimelineProvider {
@@ -36,7 +38,7 @@ struct CalendarProvider: AppIntentTimelineProvider {
     func snapshot(for configuration: CalendarWidgetIntent, in context: Context) async -> CalendarEntry {
         let now = Date()
         let content = await SummaryProvider.previewable(context.isPreview)
-        return CalendarEntry(date: now, content: content, style: configuration.style, phone: await phone(content, at: [now]))
+        return CalendarEntry(date: now, content: content, style: configuration.style, phone: await phone(content, at: [now]), labelScale: WidgetShared.calendarLabelScale)
     }
 
     func timeline(for configuration: CalendarWidgetIntent, in context: Context) async -> Timeline<CalendarEntry> {
@@ -44,7 +46,8 @@ struct CalendarProvider: AppIntentTimelineProvider {
         let content = await WidgetAPI.content()
         let plan = SummaryProvider.plan(from: Date(), refresh: SummaryProvider.refreshSeconds(content))
         let phone = await phone(content, at: plan.dates)
-        return Timeline(entries: plan.dates.map { CalendarEntry(date: $0, content: content, style: style, phone: phone) }, policy: .after(plan.reload))
+        let labelScale = WidgetShared.calendarLabelScale
+        return Timeline(entries: plan.dates.map { CalendarEntry(date: $0, content: content, style: style, phone: phone, labelScale: labelScale) }, policy: .after(plan.reload))
     }
 
     /// dates에 그릴 달력에 들어가는 폰 일정
@@ -307,7 +310,7 @@ private extension CalendarWidgetView {
                 let size = CGSize(width: proxy.size.width, height: proxy.size.height / CGFloat(weeks.count))
                 VStack(spacing: 0) {
                     ForEach(weeks, id: \.first) { week in
-                        CalendarWeekRow(week: week, today: today, month: span == .month ? String(today.prefix(7)) : nil, style: entry.style, summary: summary, items: items, size: size)
+                        CalendarWeekRow(week: week, today: today, month: span == .month ? String(today.prefix(7)) : nil, style: entry.style, labelScale: entry.labelScale, summary: summary, items: items, size: size)
                     }
                 }
             }
@@ -417,6 +420,7 @@ private struct CalendarWeekRow: View {
     /// 한 달 위젯이 보여 주는 달(YYYY-MM). 이 달이 아닌 날은 흐리게 그린다
     let month: String?
     let style: CalendarStyle
+    let labelScale: CGFloat
     let summary: WidgetSummary
     let items: [WidgetSummary.CalendarItem]
     let size: CGSize
@@ -424,9 +428,9 @@ private struct CalendarWeekRow: View {
     /// 점으로 그릴 때 날짜와 점이 차지하는 높이
     static let dotsHeight: CGFloat = 28
     private static let dateHeight: CGFloat = 21
-    private static let laneHeight: CGFloat = 14
-    private static let labelHeight: CGFloat = 13
 
+    private var labelHeight: CGFloat { 13 * labelScale }
+    private var laneHeight: CGFloat { labelHeight + 1 }
     private var cell: CGFloat { size.width / 7 }
 
     private func isOutside(_ day: String) -> Bool { month.map { !day.hasPrefix($0) } ?? false }
@@ -436,7 +440,7 @@ private struct CalendarWeekRow: View {
         // 점으로 그릴 때는 여러 날 일정 한 줄만 날짜 뒤의 띠로 잇고, 나머지는 점으로 찍는다.
         let layout = isDots
             ? CalendarWeekLayout(week: week, items: items.filter { !$0.isPhone && $0.startsOn < $0.endsOn }, lanes: 1)
-            : CalendarWeekLayout(week: week, items: items, lanes: max(1, Int((size.height - Self.dateHeight) / Self.laneHeight)))
+            : CalendarWeekLayout(week: week, items: items, lanes: max(1, Int((size.height - Self.dateHeight) / laneHeight)))
         let top = isDots ? max(0, (size.height - Self.dotsHeight) / 2) : 0
         let pieces = CalendarWeekLayout.decoPieces(week, summary.calendar?.decos ?? [])
         ZStack(alignment: .topLeading) {
@@ -462,9 +466,9 @@ private struct CalendarWeekRow: View {
             ForEach(isDots ? 0..<0 : layout.slots.indices, id: \.self) { index in
                 let slot = layout.slots[index]
                 label(slot.item)
-                    .frame(width: cell * CGFloat(slot.length) - 3, height: Self.labelHeight)
+                    .frame(width: cell * CGFloat(slot.length) - 3, height: labelHeight)
                     .opacity(slot.days.allSatisfy { isOutside(week[$0]) } ? 0.4 : 1)
-                    .offset(x: cell * CGFloat(slot.from) + 1.5, y: Self.dateHeight + CGFloat(slot.lane) * Self.laneHeight)
+                    .offset(x: cell * CGFloat(slot.from) + 1.5, y: Self.dateHeight + CGFloat(slot.lane) * laneHeight)
             }
             HStack(spacing: 0) {
                 ForEach(week, id: \.self) { day in
@@ -536,7 +540,7 @@ private struct CalendarWeekRow: View {
         default: (.redInk, .flat(.onCard("", 0.14)))
         }
         return Text(item.title)
-            .font(.hand(10.5))
+            .font(.hand(10.5 * labelScale))
             .foregroundStyle(ink)
             .lineLimit(1)
             .fixedSize()

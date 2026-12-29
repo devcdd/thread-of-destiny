@@ -63,6 +63,7 @@ open apps/ios/ThreadOfDestiny.xcodeproj
 | `widgetSession` | `token`: 위젯 토큰이나 `null` | 위젯이 서버를 부를 때 쓸 토큰을 App Group에 둔다. 앞의 토큰과 다르면 그림과 받아 둔 요약을 지우고, `null`이면 모두 지운다 |
 | `widgetAssets` | `key`, `images`: 이름과 PNG data URL의 짝 | 위젯에 그릴 그림을 App Group 폴더에 통째로 바꿔 넣는다 |
 | `widgetCalendars` | `ids`: 휴대폰 캘린더의 id 목록 | 캘린더 위젯에 겹쳐 보일 휴대폰 캘린더를 App Group에 둔다. 앞의 값과 다를 때만 위젯을 다시 그린다 |
+| `widgetLabelScale` | `scale`: 0.5에서 1.5 사이의 수 | 캘린더 위젯의 일정 이름에 곱할 배율을 App Group에 둔다. 앞의 값과 다를 때만 위젯을 다시 그린다 |
 | `map` | `action`: `show` `hide` `head` `scene` `trips` `fit` `focus` `follow` `me` `flags` `markers` `camera` `gestures`와 그 값 | 지도 화면의 네이티브 카카오 지도를 다룬다. 아래 "네이티브 지도"를 본다 |
 | `setInAppHosts` | `hosts`: 도메인 목록 | 앱 안에서 열 외부 도메인을 바꾼다(하위 도메인 포함). 카카오 도메인은 기본으로 들어 있다. 앱에 박아 둔 후보(`kakao.com` `kakao.co.kr` `daum.net` `apple.com`와 그 하위 도메인) 밖의 도메인은 버린다 |
 

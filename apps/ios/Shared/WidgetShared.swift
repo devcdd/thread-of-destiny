@@ -28,6 +28,13 @@ enum WidgetShared {
         set { defaults.set(newValue, forKey: "widget.phoneCalendars") }
     }
 
+    /// 캘린더 위젯의 일정 이름에 곱할 배율. 웹의 캘린더 설정에서 고른 단계이고, 받은 적이 없으면 1이다.
+    /// 사람이 아니라 기기의 취향이라 로그아웃해도 지우지 않는다
+    static var calendarLabelScale: Double {
+        get { defaults.object(forKey: "widget.calendarLabelScale") as? Double ?? 1 }
+        set { defaults.set(newValue, forKey: "widget.calendarLabelScale") }
+    }
+
     private static var container: URL? {
         FileManager.default.containerURL(forSecurityApplicationGroupIdentifier: appGroup)
     }
