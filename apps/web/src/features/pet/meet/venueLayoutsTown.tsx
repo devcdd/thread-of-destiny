@@ -170,6 +170,7 @@ export const MARKET: ILayout = {
     stand(<StallTable />, 620, 736, 60),
     stand(<StallTable cloth="#8fb4e3" />, 1380, 744, 60),
     stand(<Sign icon="fair" isLeft />, 110, 640, 10),
+    stand(<Sign icon="harbor" />, 1890, 640, 10),
   ],
   fronts: () => [stand(<Planter k={1.7} />, 150, FRONT_EDGE), stand(<Planter k={1.5} leaf="#9ccf9a" />, 1040, FRONT_EDGE), stand(<Planter k={1.7} />, 1880, FRONT_EDGE)],
   lamps: [],

@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import type { TOutdoorId } from "./venueIds";
 
 /**
  * 만나기 바깥 장소에 놓는 그림 조각. 방 가구처럼 손그림 선으로 읽어 canvas에 그린다(ink.ts).
@@ -46,7 +47,7 @@ export const Bench = () => (
 );
 
 /** 표지판과 샛길 문에 그리는 가는 곳의 그림. 장소 이름과 같다 */
-export type TSignIcon = "park" | "beach" | "village" | "market" | "fair" | "blossom" | "farm" | "forest" | "camp" | "lake" | "lookout" | "snow" | "spa";
+export type TSignIcon = TOutdoorId;
 
 /** 표지판에 그리는 장소 그림. 팻말 가운데인 (-4, -127) 둘레에 그린다 */
 export const SIGN_ICONS: Record<TSignIcon, ReactNode> = {
@@ -129,6 +130,25 @@ export const SIGN_ICONS: Record<TSignIcon, ReactNode> = {
     <>
       <path d="M-22 -124 c0 16 32 16 32 0 Z" fill={CREAM} strokeWidth={2.2} />
       <path d="M-14 -130 c-3 -4 3 -7 0 -12 M-6 -130 c-3 -4 3 -7 0 -12 M2 -130 c-3 -4 3 -7 0 -12" stroke={CORAL} strokeWidth={2.4} />
+    </>
+  ),
+  harbor: (
+    <>
+      <path d="M-4 -110 v-28 M-13 -132 h18 M-19 -122 c2 13 28 13 30 0" stroke="#5f6f95" strokeWidth={3.4} />
+      <circle cx="-4" cy="-143" r="4.4" fill={CREAM} stroke="#5f6f95" strokeWidth={3} />
+    </>
+  ),
+  river: (
+    <>
+      <path d="M-24 -132 h40 M-18 -132 c4 11 12 11 16 0 M-2 -132 c4 11 12 11 16 0" strokeWidth={2.6} />
+      <path d="M-24 -114 c5 -5 10 -5 14 0 c5 5 10 5 14 0 c5 -5 10 -5 14 0" stroke="#5b9fd0" strokeWidth={3} />
+    </>
+  ),
+  falls: (
+    <>
+      <path d="M-24 -146 h14 v32 h-14 Z M2 -146 h14 v32 h-14 Z" fill="#b9c2b0" strokeWidth={2.2} />
+      <path d="M-7 -146 v30 M-1 -146 v30" stroke="#5b9fd0" strokeWidth={3} />
+      <path d="M-18 -110 c5 -5 10 -5 14 0 c5 5 10 5 14 0" stroke="#5b9fd0" strokeWidth={2.6} />
     </>
   ),
 };

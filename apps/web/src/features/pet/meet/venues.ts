@@ -291,6 +291,9 @@ const OUTDOOR_LABELS: Record<TOutdoorId, string> = {
   lookout: "전망대",
   snow: "눈밭",
   spa: "온천",
+  harbor: "항구",
+  river: "강변",
+  falls: "폭포",
 };
 
 /** 화면에 보일 장소 이름. 집은 사는 사람 이름을 붙인다 */

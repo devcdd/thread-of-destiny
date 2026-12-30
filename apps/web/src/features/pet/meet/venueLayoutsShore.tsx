@@ -1,0 +1,213 @@
+import { Basket, Bench, BigTree, Bush, Island, Lamp, PicnicMat, Rock, Sailboat, Sign } from "./venueArt";
+import { Pier, Reeds, RodStand, StoneLantern, Willow } from "./venueArtField";
+import { Fern, MossLog, Pine, Tent } from "./venueArtHill";
+import {
+  Anchor,
+  Berries,
+  Bollard,
+  Bridge,
+  BubbleKit,
+  Buoy,
+  Cairn,
+  CitySkyline,
+  CliffWall,
+  FALLS_POOL,
+  FallsPool,
+  FallsWater,
+  FishCrates,
+  FishingBoat,
+  FishStall,
+  FlatRock,
+  Frog,
+  KiteStand,
+  Lighthouse,
+  LIGHTHOUSE_LAMP,
+  NetPile,
+  QUAY,
+  RamenStand,
+  Seagull,
+  SquidLine,
+} from "./venueArtShore";
+import { Paver, StallTable } from "./venueArtTown";
+import { FRONT_EDGE, hills, road, specks, tufts, wildBlooms, type ILayout } from "./venueLayout";
+import { flat, pieceOf, scatter, stand } from "./venuePieces";
+import { burst, butterflies, crab, ducks, fireflies, lanterns, pet, pickups, staged } from "./venueProps";
+import { fishing, glitter } from "./venuePropsField";
+import { bathWater } from "./venuePropsHill";
+import { beacon, bubbles, cascade, gulls, kite, tandem } from "./venuePropsShore";
+import { fireworks } from "./venuePropsTown";
+
+/** 물가에 있는 항구, 강변, 폭포의 그림 배치 */
+
+const FIELD = { left: 20, right: 2180, top: 622, bottom: 1040 };
+
+export const HARBOR: ILayout = {
+  horizon: 470,
+  ground: ["#ece6da", "#dfd7c8"],
+  water: "sea",
+  far: ({ sky }) => [flat(<Island isLit={!!sky?.night} />, 1240, 472), flat(<Sailboat />, 300, 498), flat(<Sailboat />, 1800, 506)],
+  flats: () => [flat(QUAY, 0, 0), ...scatter(64, 71, { ...FIELD, bottom: 1050 }).map(({ x, y, roll }) => flat(<Paver k={0.8 + roll * 0.7} color={roll > 0.5 ? "#d3c9b8" : "#f6f0e4"} />, x, y))],
+  stands: ({ sky }) => [
+    pieceOf(<FishingBoat isLit={!!sky?.night} />, 520, 560, { y: 584 }),
+    pieceOf(<Pier />, 1620, 541, { y: 606 }),
+    stand(<Sign icon="market" isLeft />, 112, 640, 10),
+    stand(<Bollard />, 240, 624, 14),
+    stand(<FishCrates />, 330, 640, 50),
+    stand(<Buoy />, 404, 648, 16),
+    stand(<Buoy color="#f6cf5f" />, 432, 658, 16),
+    stand(<Seagull />, 640, 694, 20, "gull"),
+    stand(<NetPile />, 706, 634, 46),
+    stand(<Anchor />, 790, 636, 30),
+    stand(<Lamp isLit={!!sky?.night} />, 850, 630, 16),
+    stand(<SquidLine />, 1020, 628),
+    stand(<FishStall isLit={!!sky?.night} />, 1290, 632, 110),
+    stand(<RodStand />, 1492, 622, 30),
+    stand(<Bench />, 1792, 646, 66),
+    stand(<Lighthouse isLit={!!sky?.night} />, 1990, 626, 90),
+    stand(<Sign icon="river" />, 2088, 640, 10),
+  ],
+  fronts: () => [stand(<Rock k={1.8} />, 180, FRONT_EDGE), stand(<Buoy />, 1040, 1010), stand(<Rock k={1.7} />, 2010, FRONT_EDGE)],
+  lamps: [{ x: 850, ground: 630 }],
+  windows: [
+    [1290, 512, 80],
+    [490, 510, 44],
+    [1990, 462, 30],
+  ],
+  props: [
+    gulls(),
+    fishing("fish"),
+    pet("gull"),
+    beacon("light", LIGHTHOUSE_LAMP, "등대 불 끄기"),
+    burst("stall", (toy, _, world) => {
+      for (const side of [-1, 1]) world.emit("crumb", toy.x + side * 14, toy.ground - 64, { vx: side * 36, color: "#f4d9a8" });
+      world.emit("heart", toy.x + 30, toy.ground - 96);
+    }),
+    crab(1160, 1660, 806),
+  ],
+};
+
+const RIVER_ROAD = "M-80 704 C120 704 220 672 420 668 L1780 668 C1980 672 2080 704 2280 704";
+const riverRoadAt = (x: number) => (x < 420 ? 704 - (Math.max(0, x - 100) / 320) * 36 : x > 1780 ? 668 + (Math.min(320, x - 1780) / 320) * 36 : 668);
+const onRiverMat = (x: number, y: number) => Math.abs(x - 960) < 140 && Math.abs(y - 780) < 44;
+const isRiverGrass = (x: number, y: number) => Math.abs(y - riverRoadAt(x)) > 40 && !onRiverMat(x, y);
+
+export const RIVER: ILayout = {
+  horizon: 470,
+  ground: ["#cdeab6", "#badfa4"],
+  water: "lake",
+  far: ({ sky }) => [flat(<CitySkyline isLit={!!sky?.night} />, 0, 0), flat(<Bridge isLit={!!sky?.night} />, 0, 0)],
+  flats: () => [
+    flat(road([RIVER_ROAD], ["#b9c6d8", "#dde5ee"]), 0, 0),
+    flat(<PicnicMat color="#f7b2c4" />, 960, 780),
+    ...specks(40, 87, { left: 20, right: 2180, top: 606, bottom: 628 }, () => true, ["#c5cad6", "#e6e0d2"], [3, 4]),
+    ...tufts(56, 89, FIELD, isRiverGrass),
+  ],
+  stands: ({ sky }) => [
+    ...wildBlooms(20, 91, FIELD, isRiverGrass),
+    stand(<Sign icon="harbor" isLeft />, 112, 640, 10),
+    stand(<BigTree leaf="#a8d89a" />, 150, 622, 56),
+    stand(<Reeds k={0.9} />, 250, 606),
+    stand(<Tent isLit={!!sky?.night} />, 340, 690, 150),
+    stand(<Reeds />, 500, 608),
+    stand(<Lamp isLit={!!sky?.night} />, 600, 636, 16),
+    stand(<KiteStand />, 640, 770, 14, "kite"),
+    stand(<Willow />, 860, 630, 64),
+    stand(<Basket />, 1070, 776, 22),
+    stand(<BubbleKit />, 1240, 730, 20),
+    stand(<Reeds k={1.1} />, 1400, 606),
+    stand(<StallTable cloth="#f6cf5f" />, 1500, 742, 60),
+    stand(<Lamp isLit={!!sky?.night} />, 1560, 636, 16),
+    stand(<RamenStand isLit={!!sky?.night} />, 1740, 630, 110),
+    stand(<Bench />, 1980, 646, 66),
+    stand(<Sign icon="farm" />, 2088, 640, 10),
+    stand(<Bush k={0.9} />, 2150, 620, 34),
+  ],
+  fronts: () => [stand(<Bush k={1.5} />, 180, FRONT_EDGE), stand(<Reeds k={1.7} />, 1180, FRONT_EDGE + 10), stand(<Bush leaf="#9ccf9a" k={1.6} />, 2000, FRONT_EDGE)],
+  lamps: [
+    { x: 600, ground: 636 },
+    { x: 1560, ground: 636 },
+  ],
+  windows: [
+    [1718, 538, 76],
+    [340, 634, 96],
+  ],
+  props: [
+    glitter(520, 590),
+    ducks({ x: 1180, ground: 566 }, ["#ffffff", "#f6e3a0", "#ffffff"], [150, 10]),
+    tandem("bike", 380),
+    kite("kite", "연 내리기"),
+    bubbles("bubbles"),
+    burst("ramen", (toy, _, world) => {
+      for (const side of [-1, 1]) world.emit("crumb", toy.x + side * 14, toy.ground - 64, { vx: side * 36, color: "#f6c56b" });
+      world.emit("sweat", toy.x - 30, toy.ground - 100);
+      world.emit("heart", toy.x + 30, toy.ground - 96);
+    }),
+    fireworks(),
+    lanterns([[1740, 520, 110]]),
+  ],
+};
+
+const POOL = { x: 1100, ground: 664 };
+const POOL_RX = 330;
+const POOL_RY = 58;
+const fallsTrailAt = (x: number) => (x > 1560 ? 704 + ((2280 - x) / 720) * 78 : x > 640 ? 784 : 700 + ((x - 300) / 340) * 84);
+const inFallsPool = (x: number, y: number) => ((x - POOL.x) / (POOL_RX + 30)) ** 2 + ((y - POOL.ground) / (POOL_RY + 18)) ** 2 < 1;
+const isFallsGrass = (x: number, y: number) => !inFallsPool(x, y) && (x < 280 || Math.abs(y - fallsTrailAt(x)) > 44);
+
+export const FALLS: ILayout = {
+  horizon: 520,
+  ground: ["#c4e2b0", "#b0d79c"],
+  far: () => [flat(hills("#c4e2b6", "#a9d6a0"), 0, 0)],
+  flats: () => [
+    flat(CliffWall, 0, 0),
+    flat(FallsWater, 0, 0),
+    flat(<FallsPool rx={POOL_RX} ry={POOL_RY} />, POOL.x, POOL.ground),
+    flat(road(["M2280 704 C2000 706 1800 770 1560 782 C1300 794 900 794 640 784 C480 776 380 730 300 700"], ["#c9b08c", "#dcc6a4"]), 0, 0),
+    ...tufts(56, 93, FIELD, isFallsGrass, "#4f8a55"),
+    ...specks(26, 95, FIELD, isFallsGrass, ["#c5cad6", "#e6e0d2"], [4, 4]),
+  ],
+  stands: ({ sky }) => [
+    stand(<Pine k={0.62} />, 140, 350),
+    stand(<Pine k={0.56} leaf="#6aae80" />, 430, 318),
+    stand(<Pine k={0.6} />, 720, 292),
+    stand(<Pine k={0.56} leaf="#6aae80" />, 1480, 296),
+    stand(<Pine k={0.62} />, 1790, 318),
+    stand(<Pine k={0.56} leaf="#6aae80" />, 2080, 342),
+    ...wildBlooms(16, 97, FIELD, isFallsGrass, ["#fff6ec", "#b9a4e6", "#f6cf5f"]),
+    stand(<Bush k={0.8} leaf="#7fbf8f" />, 300, 630, 30),
+    stand(<Bush k={0.7} />, 1890, 630, 26),
+    stand(<Bush k={0.8} leaf="#7fbf8f" />, 1380, 626, 30),
+    stand(<Fern k={1.2} />, 130, 632),
+    stand(<Fern />, 700, 630),
+    stand(<Fern k={1.1} />, 1490, 628),
+    stand(<Fern k={1.3} />, 2050, 634),
+    stand(<Rock k={0.9} />, 744, 652, 30),
+    stand(<Rock k={0.7} />, 1458, 654, 24),
+    stand(<MossLog />, 560, 672, 90),
+    stand(<StoneLantern isLit={!!sky?.night} />, 1560, 644, 22),
+    stand(<FlatRock />, 1700, 706, 70),
+    stand(<Rock k={0.6} />, 880, 726, 20),
+    stand(<Rock k={0.5} />, 1330, 728, 18),
+    stand(<Frog />, 420, 760, 20, "frog"),
+    stand(<Berries />, 250, 690, 8, "berryA"),
+    stand(<Berries />, 1960, 664, 8, "berryB"),
+    stand(<Sign icon="lake" />, 2088, 640, 10),
+  ],
+  fronts: () => [stand(<Fern k={2.6} />, 160, FRONT_EDGE), stand(<Rock k={1.8} />, 1080, FRONT_EDGE), stand(<Fern k={2.4} />, 2040, FRONT_EDGE)],
+  lamps: [],
+  windows: [[1560, 571, 54]],
+  props: [
+    cascade(1004, 1196, 284, 640),
+    bathWater(POOL, POOL_RX, POOL_RY, 678, FALLS_POOL),
+    staged(
+      "cairn",
+      [0, 1, 2, 3].map(stage => <Cairn key={stage} stage={stage} />),
+      "다시 쌓기",
+      [26, 28],
+    ),
+    pet("frog"),
+    pickups(["berryA", "berryB"]),
+    butterflies({ x: 1760, y: 650 }, ["#fff6ec", "#f6cf5f"]),
+    fireflies({ left: 100, right: 2100, top: 560, bottom: 820 }, 18),
+  ],
+};
