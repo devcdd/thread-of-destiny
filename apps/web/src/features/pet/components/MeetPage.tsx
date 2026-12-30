@@ -26,6 +26,7 @@ import { goBackOr } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
 import { cx, TAP_AREA } from "@/shared/ui/ui";
 import { sanitizeCharacter, withGender } from "./Character";
+import { LevelUpSplash, type ILevelUp } from "./LevelUpSplash";
 import { MeetDock } from "./MeetDock";
 import { BellIcon, MapIcon } from "./MeetIcons";
 import { MinigameChip, MinigameInvite, MinigameSheet } from "./MinigameInvite";
@@ -98,7 +99,13 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
   const toast = useToast();
   const partnerName = me.partner?.nickname ?? "상대";
   const colors = useMemo(() => colorsOf(me.user, me.partner), [me.user, me.partner]);
-  const care = useCarePetMutation({ onLevelUp: level => toast(`애정 레벨이 올랐어요. 이제 Lv.${level}이에요`) });
+  const [levelUp, setLevelUp] = useState<ILevelUp>();
+  const care = useCarePetMutation({
+    onLevelUp: level => {
+      haptic("success");
+      setLevelUp({ level, key: Date.now() });
+    },
+  });
   const call = useCallMeetMutation();
   const weather = useMapWeather(undefined, undefined);
   const mine = pet.mine;
@@ -403,6 +410,8 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
           onClose={() => setIsTalking(false)}
         />
       )}
+
+      {levelUp && <LevelUpSplash key={levelUp.key} level={levelUp.level} onClose={() => setLevelUp(undefined)} />}
 
       {isChoosing && (
         <MinigameSheet

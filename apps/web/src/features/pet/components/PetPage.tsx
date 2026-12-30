@@ -21,6 +21,7 @@ import {
   useThankPetMakeoverMutation,
 } from "@/features/pet/mutations";
 import { usePet } from "@/features/pet/queries";
+import { GiftStage } from "@/features/gifts/components/GiftStage";
 import { WalletDialog } from "@/features/gifts/components/WalletDialog";
 import { useGifts } from "@/features/gifts/queries";
 import { goBackOr } from "@/shared/ui/PageHeader";
@@ -40,6 +41,7 @@ import { ACTIONS, CarePanel, type IActionInfo } from "./CarePanel";
 import { Gauges } from "./Gauges";
 import { GENDER_LABELS, GenderSetup } from "./GenderSetup";
 import { HomeEditor } from "./HomeEditor";
+import { LevelUpSplash, type ILevelUp } from "./LevelUpSplash";
 import { MoodReplyModal } from "./MoodReplyModal";
 import { UnlockColorsModal } from "./UnlockColorsModal";
 import { IconTab } from "./IconTab";
@@ -165,6 +167,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
   };
 
   const [isLevelOpen, setIsLevelOpen] = useState(false);
+  const [levelUp, setLevelUp] = useState<ILevelUp>();
   const [isGuideOpen, setIsGuideOpen] = useState(false);
   const [isWalletOpen, setIsWalletOpen] = useState(false);
   // 성별을 막 골랐으면 처음 한 번 무료인 이름 짓기를 바로 연다. 그러지 않으면 상점의 기타 칸에 숨어 있다.
@@ -312,6 +315,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
           asksName={asksName}
           points={points}
           onOpenLevel={openLevel}
+          onLevelUp={level => setLevelUp({ level, key: Date.now() })}
           startTab={startTab}
           startItems={startItems}
         />
@@ -321,6 +325,17 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
           <div className="flex items-center justify-between">{topBar}</div>
           <LoadState query={petQuery} className="my-auto py-16" />
         </section>
+      )}
+      {levelUp && (
+        <LevelUpSplash
+          key={levelUp.key}
+          level={levelUp.level}
+          onClaim={() => {
+            setLevelUp(undefined);
+            openLevel();
+          }}
+          onClose={() => setLevelUp(undefined)}
+        />
       )}
       {isLevelOpen && affection && (
         <AffectionModal
@@ -376,6 +391,7 @@ const PetGame = ({
   asksName,
   points,
   onOpenLevel,
+  onLevelUp,
   startTab,
   startItems = [],
 }: {
@@ -396,6 +412,7 @@ const PetGame = ({
   /** 내 실타래 수 */
   points: number;
   onOpenLevel: () => void;
+  onLevelUp: (level: number) => void;
   /** 주소의 ?tab=. 받은 선물을 꾸미러 가거나 상점으로 바로 올 때 그 탭을 펼친다 */
   startTab?: TPetTab;
   /** 주소의 ?item=. 꾸미러 온 받은 선물의 상품 id다 */
@@ -478,7 +495,7 @@ const PetGame = ({
   const carePetMutation = useCarePetMutation({
     onLevelUp: level => {
       haptic("success");
-      toast(`애정 레벨 Lv.${level} 달성! 레벨을 눌러 실타래를 받아 보세요`, "success");
+      onLevelUp(level);
     },
   });
   const sendCare = (action: TPetAction, count = 1) => carePetMutation.mutateAsync({ action, count });
@@ -1505,7 +1522,9 @@ const RewardTile = ({ level, points, bonus, claimed, isReached, disabled, onClai
 const LevelRewardReceived = ({ points, levels, onClose }: { points: number; levels: number[]; onClose: () => void }) => (
   <Modal label="받은 실타래" onClose={onClose}>
     <div className="flex animate-[gift-open_320ms_ease-out] flex-col items-center pt-2 text-center">
-      <YarnBallIcon className="my-4 size-24" />
+      <GiftStage className="my-6 [--rays:16rem]">
+        <YarnBallIcon className="size-28 motion-safe:gift-sway" />
+      </GiftStage>
       <p className="mt-3 flex items-center justify-center gap-1.5 text-[1.05rem] font-bold break-keep">
         <span>실타래 {points.toLocaleString("ko-KR")}개를 받았어요</span>
         <HeartIcon filled className="size-5 shrink-0 text-thread" />

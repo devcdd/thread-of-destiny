@@ -650,6 +650,78 @@ html:has([data-screen="active"] main[data-game-paper]) {
   }
 }
 
+/* 애정 레벨이 올랐을 때의 축하. 다 보여 주고 나면 옅어지며 사라진다 */
+@keyframes level-out {
+  0%,
+  88% {
+    opacity: 1;
+  }
+  100% {
+    opacity: 0;
+  }
+}
+@utility level-up {
+  animation: level-out var(--show) linear forwards;
+  &::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0;
+    background: radial-gradient(ellipse 96% 48% at 50% 30%, rgb(58 20 52 / 0.74), rgb(58 20 52 / 0.3) 68%, transparent);
+  }
+}
+@keyframes level-pop {
+  0% {
+    opacity: 0;
+    transform: translateY(18px) scale(0.3);
+  }
+  55% {
+    opacity: 1;
+    transform: translateY(-9px) scale(1.18);
+  }
+  78% {
+    transform: translateY(2px) scale(0.95);
+  }
+}
+@utility level-letter {
+  color: #ffd45c;
+  background: linear-gradient(180deg, #fffbe0 12%, #ffd45c 52%, #ff9a3c 88%);
+  background-clip: text;
+  -webkit-text-fill-color: transparent;
+  filter: drop-shadow(0 1.5px 0 #7a3a1f) drop-shadow(0 -1.5px 0 #7a3a1f) drop-shadow(1.5px 0 0 #7a3a1f) drop-shadow(-1.5px 0 0 #7a3a1f) drop-shadow(0 4px 3px rgb(60 20 20 / 0.4));
+  @media (prefers-reduced-motion: no-preference) {
+    animation: level-pop 520ms cubic-bezier(0.3, 0.7, 0.4, 1) backwards;
+  }
+}
+@utility level-medal {
+  @media (prefers-reduced-motion: no-preference) {
+    animation: level-pop 560ms cubic-bezier(0.3, 0.7, 0.4, 1) 420ms backwards;
+  }
+}
+@keyframes level-confetti {
+  0% {
+    opacity: 1;
+    transform: translate(-50%, -50%) scale(0.4);
+  }
+  45% {
+    opacity: 1;
+    transform: translate(calc(-50% + var(--dx)), calc(-50% + var(--dy))) rotate(calc(var(--turn) * 0.6)) scale(1);
+  }
+  100% {
+    opacity: 0;
+    transform: translate(calc(-50% + var(--dx) * 1.12), calc(-50% + var(--dy) + 11rem)) rotate(var(--turn)) scale(0.9);
+  }
+}
+@utility level-confetti {
+  width: 0.55rem;
+  height: 0.8rem;
+  opacity: 0;
+  box-shadow: inset 0 -2px 2px rgb(80 30 40 / 0.18);
+  @media (prefers-reduced-motion: no-preference) {
+    animation: level-confetti 2.1s cubic-bezier(0.16, 0.7, 0.5, 1);
+  }
+}
+
 /* 만나기의 지도를 두르는 나무 액자 */
 @utility map-frame {
   padding: 5px;
