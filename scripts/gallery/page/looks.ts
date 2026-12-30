@@ -24,8 +24,8 @@ export const PLAIN: Record<TWho, ICharacterSpec> = {
   female: { ...FIRST.female, hair: ["fringe", "#7a5238"], top: ["tee", "#f7b2c4", "#e8695a"] },
 };
 
-/** 동작을 볼 때의 차림. 머리와 치마가 흔들리는 것까지 보이고, 물건을 들면 팔을 덜 움직여서 빈손이다 */
+/** 동작을 볼 때의 차림. 머리와 치마가 흔들리는 것까지 보이고, 물건을 들면 팔을 덜 움직여서 빈손이다. 웃는 눈은 깜빡이지 않아서 뺀다 */
 export const MOVING: Record<TWho, ICharacterSpec> = {
-  male: { ...DRESSED.male, hat: undefined, top: ["stripe", "#8fb4e3", "#ffffff"] },
+  male: { ...DRESSED.male, hat: undefined, eyes: undefined, top: ["stripe", "#8fb4e3", "#ffffff"] },
   female: { ...DRESSED.female, right: undefined, mouth: "smile" },
 };
