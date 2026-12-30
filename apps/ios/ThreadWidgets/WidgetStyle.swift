@@ -76,7 +76,7 @@ enum WidgetAssets {
         return UIImage(contentsOfFile: path)
     }
 
-    /// 달력 꾸미기의 무늬 틀. 이름은 deco-tape-check-100 같은 꼴이고, 끝의 수는 불투명도에 곱할 비율(%)이다. 웹이 새 무늬를 보내면 앱을 고치지 않아도 찾는다
+    /// 달력 꾸미기의 무늬 틀. 이름은 deco-tape2-check-100 같은 꼴이고, 끝의 수는 불투명도에 곱할 비율(%)이다. 웹이 새 무늬를 보내면 앱을 고치지 않아도 찾는다
     static func decoMasks(kind: String, pattern: String) -> [(image: UIImage, scale: Double)] {
         guard let directory, let files = try? FileManager.default.contentsOfDirectory(atPath: directory.path) else { return [] }
         let prefix = "deco-\(kind)-\(pattern)-"

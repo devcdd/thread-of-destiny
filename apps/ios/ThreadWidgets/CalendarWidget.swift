@@ -484,18 +484,14 @@ private struct CalendarWeekRow: View {
         let top = isDots ? max(0, (size.height - Self.dotsHeight) / 2) : 0
         let pieces = CalendarWeekLayout.decoPieces(week, summary.calendar?.decos ?? [])
         ZStack(alignment: .topLeading) {
-            ForEach(pieces.indices, id: \.self) { index in
-                let (deco, days) = pieces[index]
-                let isTape = deco.kind == "tape"
-                DecoFill(deco: deco)
-                    .frame(width: cell * CGFloat(days.count) - (isTape ? 2 : 0), height: isTape ? DecoFill.tapeHeight : size.height)
-                    .offset(x: cell * CGFloat(days.lowerBound) + (isTape ? 1 : 0), y: isTape ? top + 7 : 0)
-            }
+            decos(pieces.filter { $0.deco.kind != "tape" }, top)
             if isDots {
                 ForEach(layout.bands.indices, id: \.self) { index in band(layout.bands[index]).offset(y: top) }
             } else {
                 Rectangle().fill(Color.line).frame(width: size.width, height: 1)
             }
+            // 웹 달력처럼 테이프가 칸 경계선에 끊기지 않게 그 위에 붙인다. 여러 날 일정의 띠는 불투명해서 밑에 두면 테이프가 가려진다.
+            decos(pieces.filter { $0.deco.kind == "tape" }, top)
             ForEach(0..<7, id: \.self) { index in
                 date(week[index], isSunday: index == sundayIndex)
                     .frame(width: cell, height: Self.dateHeight)
@@ -530,6 +526,17 @@ private struct CalendarWeekRow: View {
         }
         .frame(width: size.width, height: size.height, alignment: .topLeading)
         .clipped()
+    }
+
+    /// 테이프는 날짜 숫자 위쪽인 칸 맨 위에 붙이고, 배경은 칸 전체에 깐다
+    private func decos(_ pieces: [(deco: WidgetSummary.Deco, days: ClosedRange<Int>)], _ top: CGFloat) -> some View {
+        ForEach(pieces.indices, id: \.self) { index in
+            let (deco, days) = pieces[index]
+            let isTape = deco.kind == "tape"
+            DecoFill(deco: deco)
+                .frame(width: cell * CGFloat(days.count) - (isTape ? 2 : 0), height: isTape ? DecoFill.tapeHeight : size.height)
+                .offset(x: cell * CGFloat(days.lowerBound) + (isTape ? 1 : 0), y: isTape ? top : 0)
+        }
     }
 
     private func dots(_ day: String, _ index: Int, _ layout: CalendarWeekLayout) -> some View {
@@ -626,14 +633,13 @@ private struct Halo: ViewModifier {
 /// 달력 꾸미기 한 조각. 웹이 넘긴 무늬 틀에 색을 입혀 이어 붙인다
 private struct DecoFill: View {
     /// 웹 decoMasks.ts의 테이프 그림 높이와 같다
-    static let tapeHeight: CGFloat = 9
-    /// 숫자 뒤로 지나가는 테이프가 글자를 가리지 않게 앱보다 옅게 깐다
-    private static let tapeOpacity = 0.75
+    static let tapeHeight: CGFloat = 6
 
     let deco: WidgetSummary.Deco
 
     var body: some View {
-        let masks = WidgetAssets.decoMasks(kind: deco.kind, pattern: deco.pattern)
+        // deco-tape-…는 테이프를 숫자 뒤에 높이 9pt로 깔던 앱에 맞춘 틀이라, 지금 테이프는 deco-tape2-…를 찾는다.
+        let masks = WidgetAssets.decoMasks(kind: deco.kind == "tape" ? "tape2" : deco.kind, pattern: deco.pattern)
         let color = Color(hex: deco.color)
         ZStack {
             if masks.isEmpty {
@@ -648,7 +654,6 @@ private struct DecoFill: View {
                     .opacity(min(1, Double(deco.opacity) * masks[index].scale / 100))
             }
         }
-        .opacity(deco.kind == "tape" ? Self.tapeOpacity : 1)
         .accessibilityHidden(true)
     }
 }

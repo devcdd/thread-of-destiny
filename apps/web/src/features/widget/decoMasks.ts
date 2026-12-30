@@ -9,33 +9,48 @@ export interface IDecoMask {
   svg: string;
 }
 
-// 3배 화면에 맞춘 px이다. 테이프는 높이 9pt를 채우고 가로로만 이어 붙인다.
-const TAPE_HEIGHT = 27;
+// 3배 화면에 맞춘 px이다. 테이프는 칸 맨 위의 높이 6pt를 채우고 가로로만 이어 붙인다.
+const TAPE_HEIGHT = 18;
 
 const rect = (x: number, y: number, width: number, height: number, alpha: number) => `<rect x="${x}" y="${y}" width="${width}" height="${height}" fill-opacity="${alpha}"/>`;
 
 /** 바탕 16% 위에 겹쳐서 alpha만큼 진해 보이게 하는 투명도 */
 const over16 = (alpha: number) => 1 - (1 - alpha) / (1 - 0.16);
 
-const tape = (id: string, width: number, draw: string, base = 0.16) => ({ name: `deco-tape-${id}-100`, width, height: TAPE_HEIGHT, body: rect(0, 0, width, TAPE_HEIGHT, base) + draw });
+const tape = (id: string, width: number, draw: string, base = 0.16) => ({ name: `deco-tape2-${id}-100`, width, height: TAPE_HEIGHT, body: rect(0, 0, width, TAPE_HEIGHT, base) + draw });
 
 const fill = (id: string, scale: number, size: number, body: string) => ({ name: `deco-fill-${id}-${scale}`, width: size, height: size, body });
 
-const slashAt = (x: number) => `<path d="M${x} 27h10l12.6 -27h-10z" fill-opacity="${over16(0.45)}"/>`;
+const slashAt = (x: number) => `<path d="M${x} 18h7l8.4 -18h-7z" fill-opacity="${over16(0.45)}"/>`;
 
 const hatchAt = (x: number, width: number) => `<path d="M${x} 38h${width}l38 -38h${-width}z"/>`;
 
-const DOT_HOLES = [-0.5, 13.5, 27.5].map(y => `<circle cx="7" cy="${y}" r="3.6" fill="#000"/>`).join("");
+const DOT_HOLES = [0, 9, 18].map(y => `<circle cx="5" cy="${y}" r="2.4" fill="#000"/>`).join("");
+
+// 폭은 짝수로 잡는다. 홀수면 OLD_TAPES의 1.5배 그림이 정수 px로 떨어지지 않아 이은 자리가 벌어진다.
+const TAPES = [
+  tape("check", 12, rect(0, 0, 6, TAPE_HEIGHT, 0.4) + rect(0, 0, 12, 6, 0.4) + rect(0, 12, 12, 6, 0.4)),
+  tape("slash", 14, [-14, 0, 14].map(slashAt).join("")),
+  { ...tape("dot", 10, ""), body: `<mask id="m"><rect width="10" height="18" fill="#fff"/>${DOT_HOLES}</mask><rect width="10" height="18" fill-opacity="0.5" mask="url(#m)"/>` },
+  tape("stripe", 8, rect(0, 0, 3, TAPE_HEIGHT, over16(0.45))),
+  tape("grid", 8, rect(0, 0, 2, TAPE_HEIGHT, over16(0.65)) + [0, 8, 16].map(y => rect(2, y, 6, 2, over16(0.65))).join("")),
+  tape("solid", 6, "", 0.5),
+  // 실은 OLD_TAPES에서 따로 그려서 폭이 홀수여도 된다.
+  tape("thread", 33, rect(0, 6, 21, 6, 1)),
+];
+
+// 테이프를 숫자 뒤에 높이 9pt로 깔던 앱은 deco-tape-…를 찾는다. 같은 틀을 1.5배로 키워 그 이름으로도 넘긴다.
+// 그 앱에서는 실이 가운데 있으면 취소선처럼 보여서 실만 아랫변에 둔다.
+const OLD_THREAD = tape("thread", 22, rect(0, 14, 14, 4, 1));
+
+const OLD_TAPES = TAPES.map(mask => {
+  const { name, width, height, body } = mask.name === OLD_THREAD.name ? OLD_THREAD : mask;
+  return { name: name.replace("deco-tape2-", "deco-tape-"), width: width * 1.5, height: height * 1.5, body: `<g transform="scale(1.5)">${body}</g>` };
+});
 
 const MASKS = [
-  tape("check", 18, rect(0, 0, 9, TAPE_HEIGHT, 0.4) + rect(0, 0, 18, 9, 0.4) + rect(0, 18, 18, 9, 0.4)),
-  tape("slash", 20, [-20, 0, 20].map(slashAt).join("")),
-  { ...tape("dot", 14, ""), body: `<mask id="m"><rect width="14" height="27" fill="#fff"/>${DOT_HOLES}</mask><rect width="14" height="27" fill-opacity="0.5" mask="url(#m)"/>` },
-  tape("stripe", 14, rect(0, 0, 5, TAPE_HEIGHT, over16(0.45))),
-  tape("grid", 11, rect(0, 0, 3, TAPE_HEIGHT, over16(0.65)) + [0, 11, 22].map(y => rect(3, y, 8, 3, over16(0.65))).join("")),
-  tape("solid", 9, "", 0.5),
-  // 위젯에서는 테이프가 숫자 뒤로 지나가서, 실이 가운데 있으면 취소선처럼 보인다.
-  tape("thread", 33, rect(0, 21, 21, 6, 1)),
+  ...TAPES,
+  ...OLD_TAPES,
   fill("solid", 100, 9, rect(0, 0, 9, 9, 1)),
   fill("grid", 200, 27, rect(0, 0, 3, 27, 1) + rect(3, 0, 24, 3, 1)),
   fill("dot", 40, 33, rect(0, 0, 33, 33, 1)),
