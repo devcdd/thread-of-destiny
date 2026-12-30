@@ -111,6 +111,8 @@ export interface IWeather {
   tempC: number;
   /** 해가 진 뒤인지 */
   night: boolean;
+  /** 해가 뜨고 지는 무렵인지. 밤이면 아니다 */
+  golden?: boolean;
 }
 
 /** 위치가 없거나 해외이거나 기상청에서 받지 못하면 null이다 */

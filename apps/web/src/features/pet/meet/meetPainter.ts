@@ -9,7 +9,7 @@ import { contactShadow } from "./venuePieces";
 import type { TFootsteps } from "./footsteps";
 import type { IDrawable, IScene, ISceneView } from "./venueScene";
 import { venueLabelOf, type ISpotAt } from "./venues";
-import { dimWeather, drawWeather } from "./weatherPainter";
+import { dimWeather, drawWeather, warmGolden } from "./weatherPainter";
 
 /**
  * 만나기 한 장면을 canvas 2D로 그린다. 장소와 캐릭터를 깊이 순서로 겹치고, 이름과 말풍선은 어두운 밤에도 읽히게 맨 위에 쓴다.
@@ -368,6 +368,8 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
         if (!scene.isNight) {
           dimWeather(under, view, scene.weather, false);
           if (isLayered) dimWeather(front, view, scene.weather, true);
+          const sun = scene.when === "golden" ? scene.orbAt?.(view) : undefined;
+          if (sun) for (const ctx of isLayered ? [under, front] : [under]) warmGolden(ctx, view, sun, ctx === front);
         }
         if (!isStill) drawWeather(front, view, scene.weather, time, scene.isNight);
       }

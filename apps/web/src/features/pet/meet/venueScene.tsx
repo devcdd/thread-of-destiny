@@ -2,9 +2,9 @@ import { type IWorld, type ISpot } from "@/features/pet/actor";
 import type { IHome } from "@/features/pet/home";
 import type { IStageExtra, IStagePlaced } from "@/features/pet/painter";
 import type { IRoom } from "@/features/pet/room/roomPlan";
-import { createRoom, FLOOR_END, type TRoom, type TSky } from "@/features/pet/stageRoom";
+import { createRoom, FLOOR_END, whenOf, type TRoom, type TSky, type TWhen } from "@/features/pet/stageRoom";
 import { isGreen, shiftOf } from "@/features/pet/gpu/tint";
-import { createGround, daylightOf, paintCloud, paintHaze, paintMoon, paintSky, paintSun, type TSurface } from "./skyPainter";
+import { createGround, daylightOf, paintCloud, paintHaze, paintLowSun, paintMoon, paintSky, paintSun, type TSurface } from "./skyPainter";
 import { paintWater } from "./waterPainter";
 import { createStillKiln } from "./stillKiln";
 import { createOurHome } from "@/features/pet/room/roomScene";
@@ -36,6 +36,9 @@ export interface IBall extends ISpotAt {
 export interface IScene {
   venue: IVenue;
   isNight: boolean;
+  when: TWhen;
+  /** 화면에서 해나 달이 떠 있는 자리. 집에는 없다 */
+  orbAt?: (view: ISceneView) => { x: number; y: number };
   weather: TSky["kind"];
   /** 바깥 장소의 바닥 */
   surface?: TSurface;
@@ -122,10 +125,14 @@ const LAKE_FOAM = [[-6, 12, "rgba(206, 246, 232, 0.4)"], [0, 3.4, "rgba(255, 255
 /** 물결이 물가를 밀고 당기는 정도 */
 const SWELLS = { sea: 1, lake: 0.3 } as const;
 
+/** 노을이 질 때 불빛이 보이는 만큼의 어둠 */
+const GOLDEN_DIM = 0.12;
+
 const createOutdoor = (venue: IVenue, look: ILook): IScene => {
   const layout = LAYOUTS[venue.id as TOutdoorId];
   const kiln = createStillKiln();
   const isNight = !!look.sky?.night;
+  const when = whenOf(look.sky);
   /** 구름이 하늘을 덮어 달과 별이 흐린 날 */
   const isOvercast = look.sky?.kind === "cloudy" || look.sky?.kind === "rain" || look.sky?.kind === "snow";
   const far = layout.far(look);
@@ -168,6 +175,8 @@ const createOutdoor = (venue: IVenue, look: ILook): IScene => {
   /** 해와 달이 떠 있는 자리 */
   const orbXOf = (view: ISceneView) => view.left + (view.right - view.left) * 0.78;
 
+  const orbYOf = () => layout.horizon - (when === "golden" ? 74 : 330);
+
   const drawSky = (ctx: CanvasRenderingContext2D, view: ISceneView) => {
     paintSky(ctx, view, layout.horizon, light);
     const width = view.right - view.left;
@@ -182,12 +191,13 @@ const createOutdoor = (venue: IVenue, look: ILook): IScene => {
       ctx.globalAlpha = 1;
     }
     const orbX = orbXOf(view);
-    const orbY = layout.horizon - 330;
+    const orbY = orbYOf();
     if (isNight) {
       ctx.globalAlpha = isOvercast ? 0.3 : 1;
       paintMoon(ctx, orbX, orbY, moonPath(orbX, orbY));
       ctx.globalAlpha = 1;
     }
+    else if (when === "golden") paintLowSun(ctx, orbX, orbY, time);
     else paintSun(ctx, orbX, orbY, time, light === "cloudy");
     for (const prop of props) prop.sky?.(ctx, view);
     const span = venue.span[1] - venue.span[0] + 600;
@@ -278,8 +288,9 @@ const createOutdoor = (venue: IVenue, look: ILook): IScene => {
 
   const glowsAt = (darkness: number) => {
     const glows: IGlow[] = [];
-    if (darkness >= 0.05) {
-      const strength = 0.2 + darkness * 0.9;
+    const dim = when === "golden" ? Math.max(darkness, GOLDEN_DIM) : darkness;
+    if (dim >= 0.05) {
+      const strength = 0.2 + dim * 0.9;
       for (const lamp of layout.lamps) glows.push({ x: lamp.x, y: lamp.ground + LAMP_GLASS_Y, r: 170, tint: "255, 226, 150", strength });
       for (const [x, y, r] of layout.windows) glows.push({ x, y, r, tint: "255, 214, 126", strength: strength * 0.8 });
     }
@@ -290,6 +301,8 @@ const createOutdoor = (venue: IVenue, look: ILook): IScene => {
   return {
     venue,
     isNight,
+    when,
+    orbAt: view => ({ x: orbXOf(view), y: orbYOf() }),
     weather: look.sky?.kind ?? "clear",
     surface: layout.surface ?? "grass",
     frame: { top: 0, bottom: 1070 },
@@ -412,6 +425,7 @@ const createHome = (venue: IVenue, home: IHome, sky: TSky | null | undefined): I
     get isNight() {
       return room.isNight;
     },
+    when: whenOf(sky),
     weather: sky?.kind ?? "clear",
     room,
     inside: { home, extras: shell.extras, drawOutside: shell.drawOutside },

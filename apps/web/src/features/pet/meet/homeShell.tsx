@@ -1,5 +1,5 @@
 import type { IStageExtra } from "@/features/pet/painter";
-import type { TSky } from "@/features/pet/stageRoom";
+import { isLampTime, whenOf, type TSky } from "@/features/pet/stageRoom";
 import { createGround, daylightOf, paintCloud, paintSky } from "./skyPainter";
 import { createStillKiln } from "./stillKiln";
 import { BigTree, Bush, DoorMat, HomeDoor } from "./venueArt";
@@ -33,7 +33,7 @@ export const createHomeShell = ({ span: [left, right], doorX, floorEdge, roof: r
       <path d={`M${middle + 150} -318 L${middle + 150} -420 L${middle + 206} -420 L${middle + 206} -262 Z`} fill="#e3b9a0" />
       <path d={`M${middle + 142} -420 h72 v-16 h-72 Z`} fill="#c98f76" />
       <path d={`M${left - 70} ${CEILING + 4} L${middle} ${CEILING - 372} L${right + 70} ${CEILING + 4} Z`} fill={roofColor} data-mat="roof" />
-      <circle cx={middle} cy="-262" r="30" fill={sky?.night ? "#ffe08a" : "#cfe6f7"} />
+      <circle cx={middle} cy="-262" r="30" fill={isLampTime(sky) ? "#ffe08a" : "#cfe6f7"} />
       <path d={`M${middle} -292 v60 M${middle - 30} -262 h60`} strokeWidth={2.6} />
     </>,
     0,
@@ -92,6 +92,20 @@ export const createHomeShell = ({ span: [left, right], doorX, floorEdge, roof: r
     ctx.restore();
   };
 
+  /** 집 둘레의 노을. 하늘은 이미 물든 색이라 옅게만 입힌다 */
+  const paintGolden = (ctx: CanvasRenderingContext2D, view: ISceneView) => {
+    ctx.save();
+    clipOutside(ctx, view, 0.7);
+    const wash = ctx.createLinearGradient(0, CEILING - 300, 0, ground + 60);
+    wash.addColorStop(0, "#ffdcc4");
+    wash.addColorStop(0.7, "#ffd2a8");
+    wash.addColorStop(1, "#f2bd9c");
+    ctx.globalCompositeOperation = "multiply";
+    ctx.fillStyle = wash;
+    ctx.fillRect(view.left - 2, view.top - 2, view.right - view.left + 4, view.bottom - view.top + 4);
+    ctx.restore();
+  };
+
   const paintOutside = (ctx: CanvasRenderingContext2D, view: ISceneView) => {
     const x = view.left - 2;
     const width = view.right - view.left + 4;
@@ -129,6 +143,7 @@ export const createHomeShell = ({ span: [left, right], doorX, floorEdge, roof: r
       for (const cut of cuts) drawPiece(ctx, kiln, cut, 0);
       drawPiece(ctx, kiln, roof, 0);
       if (sky?.night) paintNight(ctx, view);
+      else if (whenOf(sky) === "golden") paintGolden(ctx, view);
     },
   };
 };

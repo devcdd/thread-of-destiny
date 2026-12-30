@@ -1,4 +1,4 @@
-import type { TSky } from "@/features/pet/stageRoom";
+import { whenOf, type TSky } from "@/features/pet/stageRoom";
 import { createHomeShell } from "@/features/pet/meet/homeShell";
 import { houseLookOf } from "@/features/pet/meet/venueLayout";
 import { BAKE_RATIO } from "@/features/pet/meet/venuePieces";
@@ -26,6 +26,7 @@ export const createOurHome = (first: IVenue, room: IRoom, sky: TSky | null | und
     get isNight() {
       return painter.isNight;
     },
+    when: whenOf(sky),
     weather: sky?.kind ?? "clear",
     room: painter.shell,
     get inside() {

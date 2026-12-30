@@ -101,6 +101,25 @@ func TestSunAltitudeNight(t *testing.T) {
 	}
 }
 
+func TestDaylightAt(t *testing.T) {
+	cases := []struct {
+		at            string
+		night, golden bool
+	}{
+		{"2026-12-17T07:10:00+09:00", true, false},
+		{"2026-12-17T08:00:00+09:00", false, true},
+		{"2026-12-17T12:30:00+09:00", false, false},
+		{"2026-12-17T16:50:00+09:00", false, true},
+		{"2026-12-17T19:00:00+09:00", true, false},
+	}
+	for _, c := range cases {
+		at, _ := time.Parse(time.RFC3339, c.at)
+		if night, golden := daylightAt(at, 37.5665, 126.978); night != c.night || golden != c.golden {
+			t.Errorf("%s: night %v golden %v, want %v %v", c.at, night, golden, c.night, c.golden)
+		}
+	}
+}
+
 func TestForecastAtCachesPerIssue(t *testing.T) {
 	calls, fail := 0, false
 	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {

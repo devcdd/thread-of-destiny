@@ -22,6 +22,35 @@ export const dimWeather = (ctx: TPen, view: ISceneView, kind: TKind, isOver: boo
   ctx.restore();
 };
 
+/** 노을빛을 장면에 입힌다. 해에 가까운 쪽은 불그스름하게 달아오르고 먼 쪽은 보랏빛으로 가라앉는다 */
+export const warmGolden = (ctx: TPen, view: ISceneView, sun: { x: number; y: number }, isOver: boolean) => {
+  const [width, height] = [view.right - view.left, view.bottom - view.top];
+  const reach = Math.hypot(width, height);
+  const wash = ctx.createRadialGradient(sun.x, sun.y, 0, sun.x, sun.y, reach);
+  ctx.save();
+  if (isOver) {
+    wash.addColorStop(0, "rgba(255, 150, 70, 0.2)");
+    wash.addColorStop(1, "rgba(120, 70, 130, 0.2)");
+    ctx.globalCompositeOperation = "source-atop";
+  } else {
+    wash.addColorStop(0, "#fff0dc");
+    wash.addColorStop(0.45, "#ffd6b4");
+    wash.addColorStop(1, "#d9b4c4");
+    ctx.globalCompositeOperation = "multiply";
+  }
+  ctx.fillStyle = wash;
+  ctx.fillRect(view.left, view.top, width, height);
+  if (!isOver) {
+    const flare = ctx.createRadialGradient(sun.x, sun.y, 0, sun.x, sun.y, reach * 0.7);
+    flare.addColorStop(0, "rgba(255, 170, 90, 0.34)");
+    flare.addColorStop(1, "rgba(255, 130, 90, 0)");
+    ctx.globalCompositeOperation = "screen";
+    ctx.fillStyle = flare;
+    ctx.fillRect(view.left, view.top, width, height);
+  }
+  ctx.restore();
+};
+
 /** 겹마다 가까울수록 크고 빠르며, 화면을 움직이면 더 많이 밀린다 */
 const LAYERS = [
   { count: 72, k: 0.55, drag: 0.5, alpha: 0.34 },

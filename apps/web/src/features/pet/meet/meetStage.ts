@@ -205,7 +205,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     const sky = skyOf(id);
     // 동네의 집들은 그 집 방의 벽지와 커튼 색으로 칠한다.
     const look = id === "myHome" ? homes.mine : id === "partnerHome" ? homes.partner : id === "village" ? [homes.mine.wall, homes.mine.curtain, homes.partner.wall, homes.partner.curtain, homes.ours.look.wall, homes.ours.look.curtain] : 0;
-    const key = JSON.stringify([sky?.kind, sky?.night, look]);
+    const key = JSON.stringify([sky?.kind, sky?.night, sky?.golden, look]);
     const kept = scenes.get(id);
     if (kept?.key === key) {
       if (id === "ourRoom") kept.scene.setRoom?.(homes.ours);

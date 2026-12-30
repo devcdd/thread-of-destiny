@@ -1,4 +1,4 @@
-import type { TSky } from "@/features/pet/stageRoom";
+import { whenOf, type TSky } from "@/features/pet/stageRoom";
 import { seeded } from "./random";
 import type { ISceneView } from "./venuePieces";
 
@@ -22,12 +22,16 @@ const fillWith = (gradient: CanvasGradient, stops: TStops) => {
   return gradient;
 };
 
-export const daylightOf = (sky: TSky | null | undefined): TDaylight => (sky?.night ? "night" : sky?.kind === "clear" || !sky ? "day" : "cloudy");
+export const daylightOf = (sky: TSky | null | undefined): TDaylight => {
+  const when = whenOf(sky);
+  return when === "day" && sky && sky.kind !== "clear" ? "cloudy" : when;
+};
 
-export type TDaylight = "day" | "cloudy" | "night";
+export type TDaylight = "day" | "golden" | "cloudy" | "night";
 
 const SKIES: Record<TDaylight, TStops> = {
   day: [[0, "#4fa8ec"], [0.38, "#7cc4f5"], [0.72, "#b9e4fb"], [0.9, "#e6f6fb"], [1, "#fdf6e2"]],
+  golden: [[0, "#5f6cb8"], [0.3, "#9a86c8"], [0.55, "#e79aa8"], [0.78, "#ffb27a"], [0.93, "#ffd58c"], [1, "#fff0c4"]],
   cloudy: [[0, "#8fa5b8"], [0.45, "#b4c5d2"], [0.8, "#d9e3e8"], [1, "#eef0ec"]],
   night: [[0, "#141a45"], [0.4, "#283170"], [0.75, "#4b4f97"], [0.93, "#7a6fae"], [1, "#a487b4"]],
 };
@@ -35,6 +39,27 @@ const SKIES: Record<TDaylight, TStops> = {
 export const paintSky = (ctx: TPen, view: ISceneView, horizon: number, light: TDaylight) => {
   ctx.fillStyle = fillWith(ctx.createLinearGradient(0, Math.min(view.top, horizon - 620), 0, horizon + 40), SKIES[light]);
   ctx.fillRect(view.left, view.top, view.right - view.left, horizon + 60 - view.top);
+};
+
+/** 지평선에 걸린 해. 낮의 해보다 크고 붉고, 빛이 옆으로 길게 번진다 */
+export const paintLowSun = (ctx: TPen, x: number, y: number, time: number) => {
+  const breath = 1 + Math.sin(time * 0.7) * 0.02;
+  ctx.save();
+  ctx.translate(x, y);
+  ctx.save();
+  ctx.scale(1.7 * breath, 1);
+  const halo = ctx.createRadialGradient(0, 0, 0, 0, 0, 380);
+  fillWith(halo, [[0, "rgba(255, 236, 170, 0.95)"], [0.16, "rgba(255, 196, 112, 0.62)"], [0.42, "rgba(255, 142, 96, 0.26)"], [1, "rgba(255, 130, 110, 0)"]]);
+  ctx.fillStyle = halo;
+  ctx.fillRect(-380, -380, 760, 760);
+  ctx.restore();
+  const disc = ctx.createRadialGradient(0, -8, 4, 0, 0, 58);
+  fillWith(disc, [[0, "#fffbe6"], [0.5, "#ffe9a4"], [0.86, "#ffb45c"], [1, "rgba(255, 158, 84, 0)"]]);
+  ctx.fillStyle = disc;
+  ctx.beginPath();
+  ctx.arc(0, 0, 58, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.restore();
 };
 
 /** 해. 테두리 없이 가운데가 하얗게 타고 둘레로 빛이 번진다 */
@@ -95,7 +120,7 @@ const cloudOf = (kind: number, light: TDaylight) => {
   ctx.scale(CLOUD.ratio, CLOUD.ratio);
   const random = seeded(kind * 97 + 5);
   const base = CLOUD.height * 0.76;
-  const [lit, body, under] = light === "night" ? ["176, 184, 232", "120, 128, 194", "82, 88, 156"] : light === "cloudy" ? ["252, 253, 254", "224, 231, 237", "184, 197, 210"] : ["255, 255, 255", "240, 247, 255", "188, 214, 243"];
+  const [lit, body, under] = light === "night" ? ["176, 184, 232", "120, 128, 194", "82, 88, 156"] : light === "golden" ? ["255, 232, 196", "250, 190, 176", "168, 122, 186"] : light === "cloudy" ? ["252, 253, 254", "224, 231, 237", "184, 197, 210"] : ["255, 255, 255", "240, 247, 255", "188, 214, 243"];
   const puffs = Array.from({ length: 30 }, (_, index) => {
     const across = (index / 29) * 2 - 1 + (random() - 0.5) * 0.16;
     const dome = Math.sqrt(Math.max(0, 1 - across * across));
@@ -324,7 +349,7 @@ export const createGround = (surface: TSurface, [far, near]: readonly [string, s
 
 /** 지평선에 깔린 옅은 안개. 먼 언덕과 땅이 만나는 줄을 푼다 */
 export const paintHaze = (ctx: TPen, view: ISceneView, y: number, light: TDaylight) => {
-  const color = light === "night" ? "126, 122, 190" : light === "cloudy" ? "226, 233, 236" : "240, 248, 236";
+  const color = light === "night" ? "126, 122, 190" : light === "golden" ? "255, 206, 150" : light === "cloudy" ? "226, 233, 236" : "240, 248, 236";
   ctx.fillStyle = fillWith(ctx.createLinearGradient(0, y - 90, 0, y + 70), [[0, `rgba(${color}, 0)`], [0.55, `rgba(${color}, 0.5)`], [1, `rgba(${color}, 0)`]]);
   ctx.fillRect(view.left, y - 90, view.right - view.left, 160);
 };

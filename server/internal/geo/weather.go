@@ -45,6 +45,8 @@ type weather struct {
 	TempC int         `json:"tempC"`
 	// 해가 진 뒤면 맑음과 구름많음을 달로 그린다.
 	Night bool `json:"night"`
+	// 해가 뜨고 지는 무렵이라 하늘이 물드는 때다. 연인 키우기와 만나기가 노을로 그린다.
+	Golden bool `json:"golden"`
 }
 
 type coupleWeather struct {
@@ -121,7 +123,7 @@ func (a *Service) weatherAt(ctx context.Context, spot *weatherSpot, now time.Tim
 		return nil
 	}
 	res := *forecast
-	res.Night = sunAltitude(now, spot.lat, spot.lng) < -0.833
+	res.Night, res.Golden = daylightAt(now, spot.lat, spot.lng)
 	return &res
 }
 
@@ -287,6 +289,20 @@ func toWeatherGrid(lat, lng float64) (weatherGrid, bool) {
 		return weatherGrid{}, false
 	}
 	return weatherGrid{nx, ny}, true
+}
+
+const (
+	// 해의 윗변이 지평선에 닿는 높이(도).
+	sunsetAltitude = -0.833
+	// 우리나라에서 해 지기 50분쯤 전의 높이(도).
+	goldenAltitude = 8.0
+)
+
+// daylightAt은 그 시각 그 자리가 밤인지, 노을이 지는 때인지다.
+func daylightAt(t time.Time, lat, lng float64) (night, golden bool) {
+	altitude := sunAltitude(t, lat, lng)
+	night = altitude < sunsetAltitude
+	return night, !night && altitude < goldenAltitude
 }
 
 // sunAltitude는 그 시각 그 자리에서 본 해의 높이(도)다. 해 뜨고 지는 때를 1분 안팎으로 맞히는 근사식이라 밤낮 구분에는 충분하다.

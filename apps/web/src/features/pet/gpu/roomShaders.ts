@@ -212,6 +212,7 @@ uniform vec3 u_top;
 uniform vec3 u_low;
 uniform vec3 u_cloud;
 uniform float u_night;
+uniform float u_golden;
 /** 해나 달이 보이는 정도, 구름 양, 비, 눈 */
 uniform vec4 u_weather;
 ${COMMON}
@@ -241,12 +242,13 @@ void main() {
   float shown = u_weather.x;
 
   if (u_night < 0.5) {
-    vec2 d = p - vec2(104.0, 90.0);
+    vec2 d = p - vec2(104.0, mix(90.0, 114.0, u_golden));
     float r = length(d);
     float a = atan(d.y, d.x);
     float rays = pow(0.5 + 0.5 * sin(a * 8.0 + u_time * 0.5), 3.0) * exp(-max(r - 12.0, 0.0) / 9.0);
-    color = mix(color, vec3(1.0, 0.9, 0.62), shown * (exp(-max(r - 10.0, 0.0) / 11.0) * 0.62 + rays * 0.3));
-    color = mix(color, mix(vec3(1.5, 1.12, 0.5), vec3(1.16, 0.7, 0.2), smoothstep(3.0, 11.5, length(d + vec2(2.0, 3.0)))), shown * smoothstep(11.6, 10.8, r));
+    color = mix(color, mix(vec3(1.0, 0.9, 0.62), vec3(1.25, 0.52, 0.22), u_golden), shown * (exp(-max(r - 10.0, 0.0) / mix(11.0, 24.0, u_golden)) * 0.62 + rays * 0.3));
+    vec3 disc = mix(vec3(1.5, 1.12, 0.5), vec3(1.16, 0.7, 0.2), smoothstep(3.0, 11.5, length(d + vec2(2.0, 3.0))));
+    color = mix(color, disc * mix(vec3(1.0), vec3(1.15, 0.72, 0.5), u_golden), shown * smoothstep(11.6, 10.8, r));
   } else {
     vec2 cell = floor(p / 9.0);
     vec2 star = (cell + 0.2 + 0.6 * vec2(hash(cell + 3.0), hash(cell + 71.0))) * 9.0;
@@ -270,6 +272,7 @@ void main() {
     float f = float(i);
     float line = 141.0 + f * 5.0 - 5.0 * sin(p.x * (0.055 - f * 0.012) + f * 2.4 + 0.6) - 1.6 * noise(vec2(p.x * 0.35 + f * 30.0, f));
     vec3 hill = mix(mix(vec3(0.34, 0.62, 0.42), vec3(0.24, 0.5, 0.3), f), vec3(0.055, 0.075, 0.15), u_night);
+    hill = mix(hill, vec3(0.3, 0.2, 0.26), u_golden * 0.72);
     color = mix(color, mix(hill, u_low, 0.42 - f * 0.18), smoothstep(-0.9, 0.9, p.y - line));
   }
 

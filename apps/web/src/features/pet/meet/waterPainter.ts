@@ -18,11 +18,13 @@ const BAND = { width: 900, height: 150, ratio: 1.4 };
 const COLORS: Record<TWaterKind, Record<TDaylight, TStops>> = {
   sea: {
     day: [[0, "#9ed8f2"], [0.07, "#4fa9e0"], [0.4, "#3fa4de"], [0.72, "#5cc3e2"], [1, "#a8ece2"]],
+    golden: [[0, "#ffce96"], [0.08, "#e79a8c"], [0.38, "#a77fb4"], [0.72, "#7f8cc4"], [1, "#c3bcd2"]],
     cloudy: [[0, "#b4c8d4"], [0.08, "#7f9fb4"], [0.5, "#7fa6b8"], [1, "#b4d2d2"]],
     night: [[0, "#5d679f"], [0.08, "#2c3b78"], [0.5, "#2f4b86"], [1, "#5a86a4"]],
   },
   lake: {
     day: [[0, "#a9dcc8"], [0.12, "#6fc0c8"], [0.45, "#56b4d2"], [0.78, "#74cbd8"], [1, "#b4ebdd"]],
+    golden: [[0, "#f3c492"], [0.12, "#d99a94"], [0.45, "#a084b0"], [0.78, "#8a92be"], [1, "#c2bfce"]],
     cloudy: [[0, "#a9bfbc"], [0.15, "#86a7ae"], [0.6, "#8fb2ba"], [1, "#b8d2cc"]],
     night: [[0, "#4a5a80"], [0.12, "#2b4470"], [0.55, "#2f5480"], [1, "#58889c"]],
   },
@@ -45,7 +47,7 @@ const bandOf = (kind: TWaterKind, light: TDaylight, layer: number) => {
   const ctx = canvas.getContext("2d")!;
   ctx.scale(BAND.ratio, BAND.ratio);
   const random = seeded(layer * 41 + (kind === "sea" ? 7 : 19));
-  const [bright, dark] = light === "night" ? ["176, 200, 255", "18, 26, 74"] : light === "cloudy" ? ["244, 250, 252", "76, 104, 126"] : ["255, 255, 255", "22, 98, 172"];
+  const [bright, dark] = light === "night" ? ["176, 200, 255", "18, 26, 74"] : light === "golden" ? ["255, 226, 178", "92, 66, 132"] : light === "cloudy" ? ["244, 250, 252", "76, 104, 126"] : ["255, 255, 255", "22, 98, 172"];
   const isSea = kind === "sea";
   for (let i = 0; i < (isSea ? 420 : 300); i++) {
     const near = random() ** 1.5;
@@ -85,13 +87,13 @@ export const paintWater = (ctx: TPen, view: ISceneView, { kind, light, horizon, 
   // 해와 달 아래에 부서지는 빛. 물가로 올수록 넓게 퍼진다.
   if (light !== "cloudy") {
     const path = ctx.createLinearGradient(orbX - 150, 0, orbX + 150, 0);
-    const glow = light === "night" ? "210, 220, 255" : "255, 250, 222";
+    const glow = light === "night" ? "210, 220, 255" : light === "golden" ? "255, 206, 120" : "255, 250, 222";
     path.addColorStop(0, `rgba(${glow}, 0)`);
-    path.addColorStop(0.5, `rgba(${glow}, ${light === "night" ? 0.2 : 0.34})`);
+    path.addColorStop(0.5, `rgba(${glow}, ${light === "night" ? 0.2 : light === "golden" ? 0.72 : 0.34})`);
     path.addColorStop(1, `rgba(${glow}, 0)`);
     ctx.fillStyle = path;
     ctx.fillRect(orbX - 150, horizon, 300, depth + 20);
-    ctx.fillStyle = light === "night" ? "#e6ebff" : "#fffdf0";
+    ctx.fillStyle = light === "night" ? "#e6ebff" : light === "golden" ? "#ffe9b0" : "#fffdf0";
     for (const { side, near, beat, speed } of GLINTS) {
       const shine = Math.sin(time * speed + beat);
       if (shine < 0.05) continue;
@@ -104,7 +106,7 @@ export const paintWater = (ctx: TPen, view: ISceneView, { kind, light, horizon, 
   }
   // 수평선은 하늘과 섞여 흐려진다.
   const mist = ctx.createLinearGradient(0, horizon - 5, 0, horizon + 9);
-  const pale = light === "night" ? "150, 150, 206" : "244, 250, 246";
+  const pale = light === "night" ? "150, 150, 206" : light === "golden" ? "255, 220, 164" : "244, 250, 246";
   mist.addColorStop(0, `rgba(${pale}, 0)`);
   mist.addColorStop(0.4, `rgba(${pale}, 0.7)`);
   mist.addColorStop(1, `rgba(${pale}, 0)`);

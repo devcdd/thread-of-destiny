@@ -136,7 +136,7 @@ const WeatherPicker = () => {
         value={weather?.kind ?? "real"}
         onChange={next => {
           const picked = WEATHER_KINDS.find(each => each.kind === next);
-          setDevWeather(picked && { kind: picked.kind, tempC: weather?.tempC ?? picked.tempC, night: weather?.night ?? false });
+          setDevWeather(picked && { kind: picked.kind, tempC: weather?.tempC ?? picked.tempC, night: weather?.night ?? false, golden: weather?.golden ?? false });
         }}
       >
         <option value="real">실제 날씨</option>
@@ -149,10 +149,13 @@ const WeatherPicker = () => {
       {weather && (
         <>
           <div className="flex gap-1 px-1.5 pb-1">
-            <button type="button" onClick={() => update({ night: false })} className={chipClass(!weather.night)}>
+            <button type="button" onClick={() => update({ night: false, golden: false })} className={chipClass(!weather.night && !weather.golden)}>
               낮
             </button>
-            <button type="button" onClick={() => update({ night: true })} className={chipClass(weather.night)}>
+            <button type="button" onClick={() => update({ night: false, golden: true })} className={chipClass(!weather.night && !!weather.golden)}>
+              노을
+            </button>
+            <button type="button" onClick={() => update({ night: true, golden: false })} className={chipClass(weather.night)}>
               밤
             </button>
           </div>

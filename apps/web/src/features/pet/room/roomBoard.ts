@@ -398,7 +398,7 @@ export const createRoomBoard = (canvas: HTMLCanvasElement, trayOf: () => HTMLEle
       const isFirst = !room;
       room = next;
       sky = nextSky;
-      const key = JSON.stringify([next.look.curtain, sky?.kind, sky?.night]);
+      const key = JSON.stringify([next.look.curtain, sky?.kind, sky?.night, sky?.golden]);
       if (key !== shellKey) {
         shellKey = key;
         shell?.release();

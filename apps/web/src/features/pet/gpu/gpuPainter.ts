@@ -367,7 +367,7 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
     const { room, time, home } = frame;
     const { kind, curtain } = room.state;
     const [left, top, width, height] = GLASS_AREA;
-    gpu.draw(programs.sky, canvasTarget, { ...place, u_area: [left + dx, top, width, height], u_glass: glass, u_time: time, ...skyUniforms(kind, room.isNight) }, { blend: "over", mesh: gpu.quad });
+    gpu.draw(programs.sky, canvasTarget, { ...place, u_area: [left + dx, top, width, height], u_glass: glass, u_time: time, ...skyUniforms(kind, room.when) }, { blend: "over", mesh: gpu.quad });
     stamp(spriteOf("window", () => WINDOW_FRAME, { roundness: 6 }), { gloss: 0.14, cast: [2.4, 4, 0.5] });
     const { color } = CURTAINS[home.curtain];
     const cloth = props.get(`curtain/${color}`, () => createSprite(gpu, bakeInks(curtainInks(color), { ratio, roundness: 9, line: PROP_LINE })));
@@ -550,14 +550,14 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
 
   const drawPark = () => {
     const { actor, spec, mate, mateSpec, strolled, time, room } = frame;
-    const { isNight } = room;
+    const { isNight, when } = room;
     const { kind } = room.state;
-    const { tint, figure } = parkLight(kind, isNight);
+    const { tint, figure } = parkLight(kind, when);
     const treesWalked = strolled * 0.6;
     const left = -view.originX;
     const lamps = isNight ? PARK_LAMPS.map(({ x, y }) => parkLamp(left - 200 + ((((x - treesWalked - left + 200) % PARK_TILE) + PARK_TILE) % PARK_TILE), y)) : [];
     light = { ...figure, ...lampUniforms(lamps) };
-    const sky = { ...skyUniforms(kind, isNight), u_time: time, u_walked: strolled };
+    const sky = { ...skyUniforms(kind, when), u_time: time, u_walked: strolled };
     if (mateSpec) paintFigure(1, mate, mateSpec);
     if (spec) paintFigure(0, actor, spec);
     gpu.draw(programs.park, scene, { ...place, ...sky, u_topY: -view.originY });

@@ -107,7 +107,7 @@ export const RoomEditor = ({
 
   useLayoutEffect(() => {
     if (isReady) boardRef.current?.set(room, sky);
-  }, [isReady, room, sky?.kind, sky?.night]);
+  }, [isReady, room, sky?.kind, sky?.night, sky?.golden]);
 
   useEffect(() => boardRef.current?.setPaused(!isOn), [isOn]);
 

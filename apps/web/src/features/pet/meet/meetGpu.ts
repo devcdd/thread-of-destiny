@@ -61,7 +61,7 @@ const LAMP_REACH = 3.2;
  */
 const lightOf = ({ scene, darkness }: IMeetFrame) => {
   const { room } = scene;
-  const base = room ? roomLight({ room, darkness: 0 }).uniforms : outdoorLight(scene.weather);
+  const base = room ? roomLight({ room, darkness: 0 }).uniforms : outdoorLight(scene.weather, scene.when);
   const lamps = [...(room ? lampsIn({ room, time: room.state.time, darkness }) : []), ...scene.glows(darkness).map(lampOf)];
   return (at: { x: number; y: number }): TUniforms => ({
     ...base,

@@ -13,6 +13,7 @@ uniform vec3 u_top;
 uniform vec3 u_low;
 uniform vec3 u_cloud;
 uniform float u_night;
+uniform float u_golden;
 /** 해나 달이 보이는 정도, 구름 양, 비, 눈 */
 uniform vec4 u_weather;
 ${COMMON}
@@ -32,14 +33,17 @@ void main() {
   vec2 p = v_at;
   float up = clamp((222.0 - p.y) / (222.0 - min(u_topY, -20.0)), 0.0, 1.0);
   vec3 color = mix(u_low, u_top, pow(up, 0.85));
+  // 보라와 주황 사이를 분홍으로 잇는다. 둘을 바로 섞으면 잿빛이 낀다.
+  color = mix(color, vec3(0.94, 0.34, 0.36), u_golden * 0.62 * smoothstep(0.0, 0.26, up) * smoothstep(0.7, 0.26, up));
   float shown = u_weather.x;
-  vec2 d = p - vec2(300.0, 58.0);
+  vec2 d = p - vec2(300.0, mix(58.0, 104.0, u_golden));
   float r = length(d);
   if (u_night < 0.5) {
     float rays = pow(0.5 + 0.5 * sin(atan(d.y, d.x) * 9.0 + u_time * 0.5), 3.0);
     float outside = max(r - 18.0, 0.0);
-    color = mix(color, vec3(1.0, 0.92, 0.68), shown * (exp(-outside / 26.0) * 0.6 + rays * exp(-outside / 20.0) * 0.3));
-    color = mix(color, mix(vec3(1.6, 1.22, 0.56), vec3(1.2, 0.74, 0.22), smoothstep(4.0, 19.0, length(d + vec2(3.0, 5.0)))), shown * smoothstep(19.6, 18.4, r));
+    color = mix(color, mix(vec3(1.0, 0.92, 0.68), vec3(1.3, 0.55, 0.24), u_golden), shown * (exp(-outside / mix(26.0, 62.0, u_golden)) * 0.6 + rays * exp(-outside / 20.0) * 0.3));
+    vec3 disc = mix(vec3(1.6, 1.22, 0.56), vec3(1.2, 0.74, 0.22), smoothstep(4.0, 19.0, length(d + vec2(3.0, 5.0))));
+    color = mix(color, disc * mix(vec3(1.0), vec3(1.15, 0.72, 0.5), u_golden), shown * smoothstep(19.6, 18.4, r));
   } else {
     for (int i = 0; i < 2; i++) {
       float size = 17.0 + float(i) * 15.0;
@@ -59,7 +63,7 @@ void main() {
     vec2 cloud = cloudAt(p, vec2(x, 64.0 - 34.0 * mod(f, 5.0) * 0.8 + 46.0 * hash(vec2(f, 8.0))), (0.75 + 0.75 * depth) * (1.0 + 0.7 * smoothstep(0.6, 1.0, u_weather.y)), f * 13.0);
     // 맑은 날에도 몇 점은 떠 있고, 흐린 날에는 넷이 더 낀다.
     float amount = (i < 5 ? 1.0 : smoothstep(0.6, 1.0, u_weather.y)) * mix(1.0, 0.42, u_night * shown);
-    color = mix(color, u_cloud * mix(vec3(0.74, 0.84, 0.97), vec3(1.08), cloud.y), cloud.x * (0.55 + 0.4 * depth) * amount);
+    color = mix(color, u_cloud * mix(mix(vec3(0.74, 0.84, 0.97), vec3(0.74, 0.56, 0.86), u_golden), vec3(1.08), cloud.y), cloud.x * (0.55 + 0.4 * depth) * amount);
   }
   o_color = vec4(color, 1.0);
 }`;

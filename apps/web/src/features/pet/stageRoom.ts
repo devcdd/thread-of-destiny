@@ -9,7 +9,12 @@ import { sculpt } from "./meet/sculpt";
 import { drawSunPatch, drawWindow, windowArtOf, type IWindowArt } from "./windowArt";
 
 /** 창밖에 보일 하늘 */
-export type TSky = Pick<IWeather, "kind" | "night">;
+export type TSky = Pick<IWeather, "kind" | "night" | "golden">;
+/** 하늘의 빛깔을 가르는 때. golden은 노을이고 해가 보이는 날에만 진다 */
+export type TWhen = "day" | "golden" | "night";
+export const whenOf = (sky: TSky | null | undefined): TWhen => (sky?.night ? "night" : sky?.golden && (sky.kind === "clear" || sky.kind === "partly") ? "golden" : "day");
+/** 가로등과 창문의 불은 노을이 질 때부터 켜 둔다 */
+export const isLampTime = (sky: TSky | null | undefined) => whenOf(sky) !== "day";
 
 /** 벽과 바닥을 그려 둘 범위와 화소 배율. 범위는 방 그림(360 x 330) 좌표다 */
 export interface IBackdrop {
@@ -464,6 +469,7 @@ export const createRoom = () => {
   let home: IHome | undefined;
   let weather: TSky | null | undefined;
   let isNight = false;
+  let when: TWhen = "day";
   let items: IItem[] = [];
   let wall: ISprite | undefined;
   let floor: ISprite | undefined;
@@ -492,7 +498,7 @@ export const createRoom = () => {
   const spread = (ctx: CanvasRenderingContext2D, box: IBox, top: number, bottom: number, from: { x: number; y: number }, shade: number) => {
     const reach = Math.max(420, (box.right - box.left) * 0.8);
     const light = ctx.createRadialGradient(from.x, from.y, 0, from.x, from.y, reach * 0.62);
-    const color = isNight ? "150, 170, 255" : "255, 243, 206";
+    const color = isNight ? "150, 170, 255" : when === "golden" ? "255, 186, 122" : "255, 243, 206";
     for (const [stop, alpha] of [[0, 1], [0.25, 0.72], [0.5, 0.36], [0.75, 0.11], [1, 0]] as const) light.addColorStop(stop, `rgba(${color}, ${alpha * (isNight ? 0.1 : 0.34)})`);
     const dusk = ctx.createRadialGradient(from.x, from.y, reach * 0.3, from.x, from.y, reach);
     dusk.addColorStop(0, "rgba(92, 58, 96, 0)");
@@ -561,6 +567,9 @@ export const createRoom = () => {
     get isNight() {
       return isNight;
     },
+    get when() {
+      return when;
+    },
     get isBusy() {
       return (
         !!fading ||
@@ -593,7 +602,7 @@ export const createRoom = () => {
     /** 방이나 날씨, 화면 크기가 바뀌면 다시 그려 둔다. 새로 놓은 가구는 위에서 떨어진다 */
     set(next: IBackdrop, nextHome: IHome, nextWeather: TSky | null | undefined, isAnimated: boolean) {
       const isSameView = !!backdrop && backdrop.ratio === next.ratio && (["left", "top", "right", "bottom"] as const).every(side => backdrop!.box[side] === next.box[side]);
-      const isSameWeather = weather?.kind === nextWeather?.kind && isNight === !!nextWeather?.night;
+      const isSameWeather = weather?.kind === nextWeather?.kind && when === whenOf(nextWeather);
       const isSameRoom = !!home && isSameHome(home, nextHome);
       if (isSameView && isSameWeather && isSameRoom) return;
       const before = home;
@@ -604,6 +613,7 @@ export const createRoom = () => {
       }
       weather = nextWeather;
       isNight = !!nextWeather?.night;
+      when = whenOf(nextWeather);
       if (isBaked && (!isSameWeather || hasNewWalls)) readWalls(nextHome);
       if (isBaked && (!isSameView || !isSameWeather || hasNewWalls)) paintWalls(next);
       const kept = new Map(items.map(item => [item.name, item]));

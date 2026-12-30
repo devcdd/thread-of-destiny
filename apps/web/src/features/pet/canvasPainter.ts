@@ -50,8 +50,8 @@ export const createCanvasPainter = (canvas: HTMLCanvasElement): IPainter => {
   const parkSheets: TParkSheets = new Map();
   /** 매 프레임 색을 곱하지 않게 날씨와 시각에 맞춘 색으로 구워 둔다 */
   const tileOf = (layer: TParkLayer) => {
-    const { isNight, state } = frame.room;
-    const key = `${layer} ${state.kind} ${isNight}`;
+    const { when, state } = frame.room;
+    const key = `${layer} ${state.kind} ${when}`;
     const cached = tiles.get(key);
     if (cached) return cached;
     if ([...tiles.keys()].some(each => each.startsWith(`${layer} `))) tiles.clear();
@@ -59,7 +59,7 @@ export const createCanvasPainter = (canvas: HTMLCanvasElement): IPainter => {
     let step = bake.next();
     while (!step.done) step = bake.next();
     const image = step.value;
-    tintPicture(image, parkLight(state.kind, isNight).tint);
+    tintPicture(image, parkLight(state.kind, when).tint);
     tiles.set(key, image);
     return image;
   };
@@ -77,7 +77,7 @@ export const createCanvasPainter = (canvas: HTMLCanvasElement): IPainter => {
     const { isNight } = room;
     const { kind } = room.state;
     const isOvercast = kind !== "clear" && kind !== "partly";
-    const { top, low } = skyColors(kind, isNight);
+    const { top, low } = skyColors(kind, room.when);
     const skyFill = ctx.createLinearGradient(0, -view.originY, 0, 230);
     skyFill.addColorStop(0, top);
     skyFill.addColorStop(1, low);
