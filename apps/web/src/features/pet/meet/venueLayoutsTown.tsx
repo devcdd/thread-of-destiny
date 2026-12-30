@@ -145,6 +145,12 @@ export const BEACH: ILayout = {
     stand(<Rock k={1.5} />, 1720, FRONT_EDGE),
     stand(<Rock k={1.7} />, 2060, FRONT_EDGE),
   ],
+  lanterns: [
+    { x: 150, ground: 852 },
+    { x: 390, ground: 866 },
+    { x: 1050, ground: 850 },
+    { x: 1880, ground: 856 },
+  ],
   lamps: [],
   windows: [],
   ball: { node: <BeachBall />, radius: 20 },

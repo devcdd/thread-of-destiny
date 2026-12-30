@@ -430,13 +430,15 @@ export const Cabin = ({ isLit }: { isLit: boolean }) => (
 );
 
 /** 이글루. 문 앞에 둘이 앉는다 */
-export const Igloo = () => (
+export const Igloo = ({ isLit }: { isLit: boolean }) => (
   <>
     <path d="M-120 0 C-120 -154 120 -154 120 0 Z" fill="#eef5fc" />
     <path d="M-114 -36 C-60 -46 60 -46 114 -36 M-98 -74 C-50 -84 50 -84 98 -74 M-64 -103 C-30 -110 30 -110 64 -103" strokeWidth={2} strokeOpacity={0.35} />
     <path d="M-84 -42 v-36 M84 -42 v-36 M-36 -82 v-26 M36 -82 v-26 M-96 0 v-38 M96 0 v-38 M0 -108 v-8" strokeWidth={2} strokeOpacity={0.35} />
     <path d="M-66 0 C-66 -108 66 -108 66 0 Z" fill="#dfeaf6" />
-    <path d="M-50 0 C-50 -86 50 -86 50 0 Z" fill="#5b6a86" />
+    <path d="M-50 0 C-50 -86 50 -86 50 0 Z" fill={isLit ? "#e8a45c" : "#5b6a86"} />
+    <path d="M-50 0 C-50 -8 -48 -16 -44 -24 C-16 -14 16 -14 44 -24 C48 -16 50 -8 50 0 Z" fill={isLit ? "#ffd58a" : "#7c8cab"} stroke="none" />
+    {isLit && <path d="M-9 -58 C-9 -68 9 -68 9 -58 L7 -44 L-7 -44 Z" fill="#fff1b8" strokeWidth={2} />}
   </>
 );
 

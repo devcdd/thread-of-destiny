@@ -117,6 +117,12 @@ export const FOREST: ILayout = {
     grow(<Bush leaf="#7fbf8f" k={1.6} />, 1760, FRONT_EDGE),
     grow(<Fern k={2.5} />, 2080, FRONT_EDGE),
   ],
+  lanterns: [
+    { x: 980, ground: 852 },
+    { x: 1230, ground: 866 },
+    { x: 1720, ground: 850 },
+    { x: 420, ground: 856 },
+  ],
   lamps: [],
   windows: [],
   props: [
@@ -230,6 +236,12 @@ export const LOOKOUT: ILayout = {
     ...posy(1760, ["#f6cf5f", "#f7b2c4", "#ffffff"]),
     grow(<Bush leaf="#9ccf9a" k={1.5} />, 2080, FRONT_EDGE),
   ],
+  lanterns: [
+    { x: 880, ground: 850 },
+    { x: 1130, ground: 866 },
+    { x: 1700, ground: 852 },
+    { x: 300, ground: 856 },
+  ],
   lamps: [
     { x: 560, ground: 602 },
     { x: 1560, ground: 602 },
@@ -271,7 +283,7 @@ export const SNOW: ILayout = {
     grow(<Pine hasSnow leaf="#8fc0a8" />, 1330, 570, 46),
     grow(<Pine hasSnow k={1.1} leaf="#a2ceb6" />, 1900, 576, 50),
     grow(<Pine hasSnow leaf="#8fc0a8" />, 2120, 582, 46),
-    stand(<Igloo />, 380, 598, 124),
+    stand(<Igloo isLit={isLampTime(sky)} />, 380, 598, 124),
     stand(<Cabin isLit={isLampTime(sky)} />, 1610, 604, 160),
     stand(<Lamp isLit={isLampTime(sky)} />, 1180, 602, 16),
     stand(<SnowDrift />, 700, 612, 0),
@@ -289,8 +301,15 @@ export const SNOW: ILayout = {
     stand(<SnowDrift k={1.7} />, 1540, FRONT_EDGE),
     stand(<SnowDrift k={2.1} />, 1980, FRONT_EDGE),
   ],
+  lanterns: [
+    { x: 210, ground: 850 },
+    { x: 470, ground: 864 },
+    { x: 1050, ground: 852 },
+    { x: 1560, ground: 858 },
+  ],
   lamps: [{ x: 1180, ground: 602 }],
   windows: [
+    [380, 556, 110],
     [1640, 510, 90],
     [1610, 426, 36],
   ],
@@ -349,6 +368,12 @@ export const SPA: ILayout = {
     stand(<Rock k={1.7} />, 1260, FRONT_EDGE),
     grow(<Bush leaf="#f0a070" k={1.5} />, 1560, FRONT_EDGE),
     grow(<Bush leaf="#f6c56b" k={1.5} />, 1880, FRONT_EDGE),
+  ],
+  lanterns: [
+    { x: 190, ground: 850 },
+    { x: 430, ground: 864 },
+    { x: 1160, ground: 852 },
+    { x: 1720, ground: 858 },
   ],
   lamps: [],
   windows: [

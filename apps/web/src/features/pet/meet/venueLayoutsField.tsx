@@ -29,7 +29,8 @@ import {
   WISH_SPOTS,
   WishTree,
 } from "./venueArtField";
-import { branches, bloomColorOf, farBushes, FAR_TREES, FRONT_EDGE, hills, HILLS, posy, road, ROAD, ROAD_EDGE, specks, tufts, wildBlooms, type ILayout } from "./venueLayout";
+import { Fern } from "./venueArtHill";
+import { bloomColorOf, branches, farBushes, FAR_TREES, FRONT_EDGE, hills, HILLS, posy, road, ROAD, ROAD_EDGE, specks, tufts, wildBlooms, type ILayout } from "./venueLayout";
 import { flat, grow, pieceOf, scatter, stand } from "./venuePieces";
 import { burst, butterflies, ducks, falling, fireflies, lanterns, pacer, pet, pond, staged, swing } from "./venueProps";
 import { appleTree, fishing, glitter, shaker, skipping, swanBoat, windmill, wishes } from "./venuePropsField";
@@ -93,6 +94,12 @@ export const PARK: ILayout = {
     grow(<Bush k={1.4} />, 1520, FRONT_EDGE),
     ...posy(1760, ["#b9a4e6", "#f7b2c4", "#ffffff"]),
     grow(<Bush leaf="#9ccf9a" k={1.5} />, 2080, FRONT_EDGE),
+  ],
+  lanterns: [
+    { x: 1762, ground: 846 },
+    { x: 2010, ground: 862 },
+    { x: 1160, ground: 850 },
+    { x: 520, ground: 858 },
   ],
   lamps: [
     { x: 1340, ground: 578 },
@@ -162,6 +169,11 @@ export const BLOSSOM: ILayout = {
     ...posy(1760, ["#f7b2c4", "#ffffff"]),
     grow(<Bush k={1.5} />, 2060, FRONT_EDGE),
   ],
+  lanterns: [
+    { x: 1810, ground: 852 },
+    { x: 1180, ground: 858 },
+    { x: 420, ground: 850 },
+  ],
   lamps: [],
   windows: [
     [940, 533, 54],
@@ -226,6 +238,12 @@ export const FARM: ILayout = {
     ...posy(1290, ["#f6cf5f", "#e8695a", "#ffffff"]),
     grow(<Sunflower k={1.8} />, 1600, FRONT_EDGE),
     grow(<Bush k={1.4} />, 1960, FRONT_EDGE),
+  ],
+  lanterns: [
+    { x: 1840, ground: 850 },
+    { x: 2080, ground: 866 },
+    { x: 1240, ground: 854 },
+    { x: 560, ground: 850 },
   ],
   lamps: [],
   windows: [
@@ -309,12 +327,19 @@ export const LAKE: ILayout = {
   ],
   fronts: () => [
     grow(<Bush k={1.5} />, 180, FRONT_EDGE),
-    grow(<Reeds k={1.9} />, 520, FRONT_EDGE + 10),
+    grow(<Fern k={2.5} />, 520, FRONT_EDGE),
     ...posy(820, ["#ffffff", "#b9a4e6"]),
-    grow(<Reeds k={1.7} />, 1130, FRONT_EDGE + 10),
+    grow(<Fern k={2.3} />, 1130, FRONT_EDGE),
     grow(<Bush leaf="#9ccf9a" k={1.6} />, 1430, FRONT_EDGE),
     ...posy(1700, ["#b9a4e6", "#ffffff", "#f7b2c4"]),
-    grow(<Reeds k={1.8} />, 2050, FRONT_EDGE + 10),
+    grow(<Fern k={2.4} />, 2050, FRONT_EDGE),
+  ],
+  lanterns: [
+    { x: 1830, ground: 850 },
+    { x: 2060, ground: 866 },
+    { x: 1480, ground: 848 },
+    { x: 840, ground: 858 },
+    { x: 380, ground: 850 },
   ],
   lamps: [{ x: 1300, ground: 636 }],
   windows: [],

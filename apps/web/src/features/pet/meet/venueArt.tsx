@@ -37,6 +37,21 @@ export const Lamp = ({ isLit }: { isLit: boolean }) => (
   </>
 );
 
+/** 땅에 내려놓은 손잡이 등불의 불꽃 높이 */
+export const LANTERN_FLAME_Y = -24;
+
+export const GroundLantern = ({ isLit }: { isLit: boolean }) => (
+  <>
+    <path d="M-15 -46 C-17 -76 17 -76 15 -46" strokeWidth={3} />
+    <path d="M-17 0 C-18 -5 -16 -8 -12 -8 L12 -8 C16 -8 18 -5 17 0 Z" fill="#7a5a4a" />
+    <path d="M-12 -8 C-17 -18 -17 -32 -11 -40 L11 -40 C17 -32 17 -18 12 -8 Z" fill={isLit ? "#ffe39a" : "#e6eef4"} />
+    <path d="M-4 -8 h8 v-9 h-8 Z" fill="#fff6e8" strokeWidth={2} />
+    {isLit && <path d="M0 -36 C8 -27 6 -18 0 -17 C-6 -18 -8 -27 0 -36 Z" fill="#ff9d4a" strokeWidth={1.8} />}
+    <path d="M-15 -40 C-12 -52 12 -52 15 -40 Z" fill="#8a6654" />
+    <path d="M-16 -8 L-13 -40 M16 -8 L13 -40" strokeWidth={2.2} />
+  </>
+);
+
 export const Bench = () => (
   <>
     <path d="M-62 0 L-60 -34 M62 0 L60 -34" strokeWidth={5} />

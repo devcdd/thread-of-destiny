@@ -2,7 +2,7 @@ import { type IWorld, type ISpot } from "@/features/pet/actor";
 import type { IHome } from "@/features/pet/home";
 import type { IStageExtra, IStagePlaced } from "@/features/pet/painter";
 import type { IRoom } from "@/features/pet/room/roomPlan";
-import { createRoom, FLOOR_END, whenOf, type TRoom, type TSky, type TWhen } from "@/features/pet/stageRoom";
+import { createRoom, FLOOR_END, isLampTime, whenOf, type TRoom, type TSky, type TWhen } from "@/features/pet/stageRoom";
 import { isGreen, shiftOf } from "@/features/pet/gpu/tint";
 import { createGround, settledOf, type TSurface } from "./groundPainter";
 import { daylightOf, paintCloud, paintHaze, paintLowSun, paintMoon, paintSky, paintSun, SKY_TOP } from "./skyPainter";
@@ -11,10 +11,10 @@ import { createStillKiln, type TStillKiln } from "./stillKiln";
 import { createOurHome } from "@/features/pet/room/roomScene";
 import { CEILING, createHomeShell } from "./homeShell";
 import { seeded } from "./random";
-import { Ball, LAMP_GLASS_Y } from "./venueArt";
+import { Ball, GroundLantern, LAMP_GLASS_Y, LANTERN_FLAME_Y } from "./venueArt";
 import { FRONT_EDGE, houseLookOf } from "./venueLayout";
 import { LAYOUTS } from "./venueLayouts";
-import { BAKE_RATIO, drawCast, drawNear, drawPiece, glow, isSeen, runsOf, type IDrawable, type IGlow, type ILook, type ISceneView } from "./venuePieces";
+import { BAKE_RATIO, drawCast, drawNear, drawPiece, glow, isSeen, runsOf, stand, type IDrawable, type IGlow, type ILook, type ISceneView } from "./venuePieces";
 import type { IToyPlay } from "./venueProps";
 import { DEPTH, fitTo, HOME_DOOR, type ISpotAt, type IToy, type IVenue, type TOutdoorId } from "./venues";
 
@@ -147,7 +147,9 @@ const createOutdoor = (venue: IVenue, look: ILook, isStill: boolean): IScene => 
   const isOvercast = look.sky?.kind === "cloudy" || look.sky?.kind === "rain" || look.sky?.kind === "snow";
   const far = layout.far(look);
   const flats = layout.flats(look);
-  const stands = layout.stands(look);
+  const lanterns = layout.lanterns ?? [];
+  const isLampOn = isLampTime(look.sky);
+  const stands = [...layout.stands(look), ...lanterns.map(({ x, ground }) => stand(<GroundLantern isLit={isLampOn} />, x, ground, 20))];
   const fronts = layout.fronts();
   const hangs = layout.hangs?.() ?? [];
   const still = [...stands, ...flats, ...fronts, ...hangs];
@@ -307,6 +309,10 @@ const createOutdoor = (venue: IVenue, look: ILook, isStill: boolean): IScene => 
       const strength = 0.2 + dim * 0.9;
       for (const lamp of layout.lamps) glows.push({ x: lamp.x, y: lamp.ground + LAMP_GLASS_Y, r: 170, tint: "255, 226, 150", strength });
       for (const [x, y, r] of layout.windows) glows.push({ x, y, r, tint: "255, 214, 126", strength: strength * 0.8 });
+      for (const { x, ground } of lanterns) {
+        const flicker = strength * (0.94 + Math.sin(air * 5.3 + x) * 0.04 + Math.sin(air * 8.9 + x * 2) * 0.03);
+        glows.push({ x, y: ground + LANTERN_FLAME_Y, r: 78, tint: "255, 176, 92", strength: flicker * 0.8 }, { x, y: ground + LANTERN_FLAME_Y, r: 30, tint: "255, 214, 140", strength: flicker * 2 });
+      }
     }
     for (const prop of props) if (prop.glows) glows.push(...prop.glows(darkness));
     return glows;

@@ -447,7 +447,7 @@ const landmarks = (isLit: boolean): IStand[] => {
   return [
     at("spa", <Bathhouse isLit={isLit} />, 2, -4, 0.19, 34),
     at("spa", <Capybara />, 30, 8, 0.2, 7),
-    at("snow", <Igloo />, -10, 0, 0.27, 26),
+    at("snow", <Igloo isLit={false} />, -10, 0, 0.27, 26),
     at("snow", <Cabin isLit={isLit} />, 28, -16, 0.13, 20),
     at("snow", <Snowman stage={3} />, 22, 6, 0.22, 8),
     at("lookout", <Pavilion />, 0, -2, 0.24, 30),

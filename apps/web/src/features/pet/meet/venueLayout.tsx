@@ -24,6 +24,8 @@ export interface ILayout {
   /** 카메라 앞에서 화면 위 끝으로 드리운 나뭇가지 */
   hangs?: () => IPiece[];
   lamps: readonly ISpotAt[];
+  /** 땅에 내려놓은 등불. 그림과 빛을 장면이 같이 놓는다 */
+  lanterns?: readonly ISpotAt[];
   /** 밤에 불이 켜지는 창과 등. 가운데와 번지는 반지름이다 */
   windows: readonly (readonly [x: number, y: number, r: number])[];
   /** 굴러다니는 공의 그림과 반지름. 없으면 축구공이다 */

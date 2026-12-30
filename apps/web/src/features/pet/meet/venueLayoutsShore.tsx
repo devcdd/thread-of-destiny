@@ -80,6 +80,12 @@ export const HARBOR: ILayout = {
     stand(<Rock k={1.6} />, 1420, FRONT_EDGE),
     stand(<Rock k={1.7} />, 2010, FRONT_EDGE),
   ],
+  lanterns: [
+    { x: 190, ground: 852 },
+    { x: 430, ground: 866 },
+    { x: 1090, ground: 852 },
+    { x: 1680, ground: 858 },
+  ],
   lamps: [{ x: 850, ground: 630 }],
   windows: [
     [1290, 512, 80],
@@ -138,11 +144,16 @@ export const RIVER: ILayout = {
   fronts: () => [
     grow(<Bush k={1.5} />, 180, FRONT_EDGE),
     ...posy(480, ["#ffffff", "#f7b2c4"]),
-    grow(<Reeds k={1.8} />, 840, FRONT_EDGE + 10),
+    grow(<Fern k={2.4} />, 840, FRONT_EDGE),
     grow(<Bush leaf="#9ccf9a" k={1.5} />, 1180, FRONT_EDGE),
     ...posy(1460, ["#f6cf5f", "#ffffff", "#f7b2c4"]),
-    grow(<Reeds k={1.7} />, 1800, FRONT_EDGE + 10),
+    grow(<Fern k={2.3} />, 1800, FRONT_EDGE),
     grow(<Bush leaf="#9ccf9a" k={1.6} />, 2060, FRONT_EDGE),
+  ],
+  lanterns: [
+    { x: 1780, ground: 852 },
+    { x: 2030, ground: 866 },
+    { x: 1000, ground: 854 },
   ],
   lamps: [
     { x: 600, ground: 636 },
@@ -221,6 +232,12 @@ export const FALLS: ILayout = {
     stand(<Rock k={1.8} />, 1240, FRONT_EDGE),
     grow(<Fern k={2.5} />, 1580, FRONT_EDGE),
     grow(<Fern k={2.4} />, 2040, FRONT_EDGE),
+  ],
+  lanterns: [
+    { x: 1790, ground: 852 },
+    { x: 2020, ground: 866 },
+    { x: 1330, ground: 854 },
+    { x: 520, ground: 850 },
   ],
   lamps: [],
   windows: [[1560, 571, 54]],
