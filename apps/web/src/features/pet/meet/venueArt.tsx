@@ -274,6 +274,16 @@ export const Bloom = ({ color, k = 1 }: { color: string; k?: number }) => (
   </g>
 );
 
+/** 줄기 없이 꽃송이만. 화분과 양동이에 모아 꽂는다 */
+export const BloomHead = ({ x, y, r, color, turn = 0 }: { x: number; y: number; r: number; color: string; turn?: number }) => (
+  <g transform={`translate(${x} ${y}) rotate(${turn})`} strokeWidth={r * 0.2}>
+    {[0, 72, 144, 216, 288].map(angle => (
+      <ellipse key={angle} cx="0" cy={-r * 0.58} rx={r * 0.44} ry={r * 0.54} fill={color} transform={`rotate(${angle})`} />
+    ))}
+    <circle cx="0" cy="0" r={r * 0.34} fill={color === YELLOW ? "#e8935a" : YELLOW} />
+  </g>
+);
+
 export const Tuft = ({ k = 1, color = STEM }: { k?: number; color?: string }) => (
   <g transform={`scale(${k})`} stroke="none" fill={color}>
     <path d="M-3 1 C-6 -6 -10 -11 -15 -13 C-11 -7 -9 -3 -7 1 Z M2 1 C2 -8 0 -16 -5 -21 C-5 -12 -4 -5 -2 1 Z M5 1 C6 -7 8 -13 12 -18 C6 -14 1 -7 0 1 Z M8 1 C10 -5 14 -9 18 -10 C13 -11 6 -5 4 1 Z" />

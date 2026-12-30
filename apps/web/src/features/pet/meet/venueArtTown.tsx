@@ -3,6 +3,8 @@
  * 조각마다 바닥에 닿는 가운데가 (0, 0)이고 위쪽이 음수다. 따로 움직이는 부분은 data-part에 이름과 축을 단다
  */
 
+import { BloomHead } from "./venueArt";
+
 const WOOD = "#c9966b";
 const WOOD_LIGHT = "#dcae86";
 const TRUNK = "#b98a62";
@@ -64,8 +66,9 @@ const BUCKET_BLOOMS = [PINK, YELLOW, CORAL, LAVENDER, CREAM] as const;
 const FlowerBucket = ({ x, y, tint }: { x: number; y: number; tint: number }) => (
   <g transform={`translate(${x} ${y})`}>
     <path d="M-10 -22 l-4 -18 M0 -22 v-22 M10 -22 l4 -18" stroke="#5f9a5c" strokeWidth={2.6} />
-    {[-15, 0, 15].map((dx, index) => (
-      <circle key={dx} cx={dx} cy={dx === 0 ? -50 : -44} r="9" fill={BUCKET_BLOOMS[(tint + index) % BUCKET_BLOOMS.length]} strokeWidth={2.2} />
+    <path d="M-12 -22 C-24 -26 -26 -36 -22 -42 C-14 -38 -8 -32 -6 -24 Z M12 -22 C24 -26 26 -36 22 -42 C14 -38 8 -32 6 -24 Z" fill={LEAF} strokeWidth={1.8} />
+    {[-15, 15, 0].map((dx, index) => (
+      <BloomHead key={dx} x={dx} y={dx === 0 ? -52 : -44} r={12} turn={dx * 2} color={BUCKET_BLOOMS[(tint + index) % BUCKET_BLOOMS.length]!} />
     ))}
     <path d="M-14 -24 L-11 0 L11 0 L14 -24 Z" fill={STONE_LIGHT} strokeWidth={2.4} />
   </g>
@@ -182,9 +185,10 @@ export const Crates = () => (
 export const Planter = ({ k = 1, leaf = LEAF_DARK }: { k?: number; leaf?: string }) => (
   <g transform={`scale(${k})`} strokeWidth={3 / k}>
     <path d="M-46 -36 C-58 -62 -38 -84 -14 -76 C-6 -98 32 -96 38 -72 C60 -72 64 -46 48 -36 Z" fill={leaf} data-mat="leaf" />
-    <circle cx="-22" cy="-58" r="7" fill={PINK} strokeWidth={2.2 / k} />
-    <circle cx="8" cy="-70" r="7" fill={CREAM} strokeWidth={2.2 / k} />
-    <circle cx="30" cy="-54" r="7" fill={YELLOW} strokeWidth={2.2 / k} />
+    <BloomHead x={-25} y={-56} r={11} color={PINK} turn={-12} />
+    <BloomHead x={6} y={-72} r={11} color={CREAM} turn={8} />
+    <BloomHead x={33} y={-54} r={11} color={YELLOW} turn={20} />
+    <BloomHead x={4} y={-47} r={9} color={CORAL} turn={30} />
     <path d="M-52 -38 L-46 0 L46 0 L52 -38 Z" fill={WOOD} />
     <path d="M-50 -24 h100" strokeWidth={2.2 / k} strokeOpacity={0.45} />
   </g>

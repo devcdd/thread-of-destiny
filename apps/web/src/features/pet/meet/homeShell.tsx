@@ -1,14 +1,23 @@
 import type { IStageExtra } from "@/features/pet/painter";
 import type { TSky } from "@/features/pet/stageRoom";
-import { createGround, daylightOf, paintSky } from "./skyPainter";
+import { createGround, daylightOf, paintCloud, paintSky } from "./skyPainter";
 import { createStillKiln } from "./stillKiln";
 import { BigTree, Bush, DoorMat, HomeDoor } from "./venueArt";
+import { tufts, wildBlooms } from "./venueLayout";
 import { drawPiece, isSeen, pieceOf, stand, type ISceneView } from "./venuePieces";
 
 const WALL_CUT = "#fff6ec";
 /** 벽과 바닥이 만나는 높이 */
 const WALL_FOOT = 206;
 export const CEILING = -150;
+/** 집 뒤로 흘러가는 구름. x는 집 가운데에서, y는 천장에서 잰다 */
+const CLOUDS = [
+  { x: -560, y: -190, k: 0.9, speed: 5 },
+  { x: -300, y: 60, k: 0.6, speed: 3.4 },
+  { x: 250, y: -250, k: 0.72, speed: 4.2 },
+  { x: 520, y: 10, k: 1, speed: 5.6 },
+] as const;
+const CLOUD_SPAN = 1500;
 /** 방바닥이 끝나는 높이에서 마당까지. 그 사이는 집을 잘라 본 단면이다 */
 const FOOTING = 48;
 
@@ -42,11 +51,14 @@ export const createHomeShell = ({ span: [left, right], doorX, floorEdge, roof: r
     </>,
   ].map(node => pieceOf(node, 0, 0, { isFlat: true }));
   const lawn = createGround("grass", ["#b3dc92", "#93cb7c"], ground);
+  const garden = { left: left - 420, right: right + 420, top: ground + 22, bottom: ground + 190 };
   const yard = [
     stand(<Bush k={1.1} />, left - 86, ground + 6),
     stand(<Bush leaf="#9ccf9a" k={1.2} />, right + 92, ground + 6),
     stand(<BigTree />, left - 230, ground + 2),
     stand(<BigTree leaf="#8cc68f" />, right + 240, ground + 2),
+    ...tufts(34, 23, garden, () => true),
+    ...wildBlooms(16, 31, garden, () => true),
   ];
   let time = 0;
 
@@ -84,6 +96,10 @@ export const createHomeShell = ({ span: [left, right], doorX, floorEdge, roof: r
     const x = view.left - 2;
     const width = view.right - view.left + 4;
     paintSky(ctx, { ...view, left: x, right: x + width, top: Math.min(view.top - 2, ground - 620) }, ground - 40, daylightOf(sky));
+    ctx.save();
+    ctx.globalAlpha = sky?.night ? 0.6 : 0.96;
+    for (const [index, cloud] of CLOUDS.entries()) paintCloud(ctx, middle - CLOUD_SPAN / 2 + ((cloud.x + CLOUD_SPAN / 2 + time * cloud.speed) % CLOUD_SPAN), CEILING + cloud.y, cloud.k * 0.86, index, daylightOf(sky));
+    ctx.restore();
     lawn.draw(ctx, view);
   };
 
