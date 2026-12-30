@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { useEscapeKey } from "@/shared/hooks/useEscapeKey";
 import { isTextField } from "@/shared/lib/keyboard";
 import { cx, useScrollLock } from "./ui";
@@ -28,8 +28,8 @@ export const BottomSheet = ({
   // 입력칸으로 초점을 돌려보내면 키보드가 다시 올라와서, 입력칸에서 열었으면 기억하지 않는다.
   const [opener] = useState(() => (isTextField(document.activeElement) ? null : (document.activeElement as HTMLElement | null)));
   const [isUp, setIsUp] = useState(false);
-  const [drag, setDrag] = useState<number>();
-  const dragFromRef = useRef(0);
+  // 끄는 동안 상태를 바꾸면 손가락이 움직일 때마다 시트 안을 다 다시 그려서, 시트를 바로 옮긴다. from은 시트가 제자리에 있을 때의 손가락 자리다.
+  const dragRef = useRef<{ id: number; from: number; by: number }>(undefined);
   // 길게 눌러 연 시트는 손을 뗄 때 오는 클릭이 바깥에 떨어진다. 바깥에서 누르기 시작했을 때만 닫는다.
   const isPressedOutsideRef = useRef(false);
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
@@ -47,15 +47,35 @@ export const BottomSheet = ({
   }, [opener]);
   const close = () => {
     if (timerRef.current !== undefined) return;
-    setDrag(undefined);
     setIsUp(false);
     timerRef.current = setTimeout(onClose, SLIDE_MS);
   };
   useEscapeKey(onBack ?? close, true, overlay);
-  const endDrag = () => {
-    if (drag === undefined) return;
-    if (drag > CLOSE_DRAG_PX) close();
-    else setDrag(undefined);
+  const startDrag = (event: PointerEvent<HTMLElement>) => {
+    const panel = panelRef.current;
+    if (!panel) return;
+    event.currentTarget.setPointerCapture(event.pointerId);
+    // 놓은 시트가 돌아가는 중에 다시 잡으면 그 자리에서 이어 끈다.
+    const by = parseFloat(getComputedStyle(panel).translate.split(" ")[1] ?? "0");
+    dragRef.current = { id: event.pointerId, from: event.clientY - by, by };
+    // 올라오는 중에 잡아도 끊기지 않게 transform의 움직임은 남긴다. translate까지 남기면 시트가 손가락을 뒤늦게 쫓아온다.
+    panel.style.transitionProperty = "transform";
+    panel.style.translate = `0 ${by}px`;
+  };
+  const moveDrag = (event: PointerEvent<HTMLElement>) => {
+    const drag = dragRef.current;
+    if (drag?.id !== event.pointerId) return;
+    drag.by = Math.max(0, event.clientY - drag.from);
+    panelRef.current!.style.translate = `0 ${drag.by}px`;
+  };
+  const endDrag = (event: PointerEvent<HTMLElement>) => {
+    const drag = dragRef.current;
+    if (drag?.id !== event.pointerId) return;
+    dragRef.current = undefined;
+    const { style } = panelRef.current!;
+    style.transitionProperty = "";
+    style.translate = "";
+    if (drag.by > CLOSE_DRAG_PX) close();
   };
   return (
     <div className="fixed inset-0 z-[45] flex items-end justify-center overflow-hidden overscroll-contain">
@@ -76,23 +96,14 @@ export const BottomSheet = ({
         aria-modal
         aria-label={label}
         tabIndex={-1}
-        className={cx(
-          "relative flex max-h-[80dvh] w-full max-w-3xl flex-col rounded-t-3xl bg-card shadow-lg outline-none select-none",
-          drag === undefined && "transition-transform ease-[cubic-bezier(0.32,0.72,0,1)] motion-reduce:transition-none",
-        )}
-        style={{ transform: isUp ? `translateY(${drag ?? 0}px)` : "translateY(100%)", transitionDuration: `${SLIDE_MS}ms` }}
+        className="relative flex max-h-[80dvh] w-full max-w-3xl flex-col rounded-t-3xl bg-card shadow-lg outline-none select-none transition-transform ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform motion-reduce:transition-none"
+        style={{ transform: isUp ? "translateY(0)" : "translateY(100%)", transitionDuration: `${SLIDE_MS}ms` }}
       >
         <div
           aria-hidden
           className="flex h-7 shrink-0 cursor-grab touch-none items-center justify-center"
-          onPointerDown={event => {
-            event.currentTarget.setPointerCapture(event.pointerId);
-            dragFromRef.current = event.clientY;
-            setDrag(0);
-          }}
-          onPointerMove={event => {
-            if (drag !== undefined) setDrag(Math.max(0, event.clientY - dragFromRef.current));
-          }}
+          onPointerDown={startDrag}
+          onPointerMove={moveDrag}
           onPointerUp={endDrag}
           onPointerCancel={endDrag}
         >
