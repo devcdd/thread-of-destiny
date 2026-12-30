@@ -10,12 +10,13 @@ export const useMeetGpu = (stageRef: RefObject<TMeetStage | undefined>, isOn: bo
   const hostRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!isOn) return;
-    return keepGpu(async onLost => {
+    return keepGpu(async (onLost, isStale) => {
       const canvas = document.createElement("canvas");
       const top = document.createElement("canvas");
       for (const each of [canvas, top]) each.className = "absolute inset-0 size-full";
       const { createMeetGpu } = await import("./meetGpu");
       const gpu = await createMeetGpu(canvas, top, onLost);
+      if (isStale()) return () => gpu.destroy();
       hostRef.current?.append(canvas, top);
       stageRef.current?.setGpu(gpu);
       return () => {

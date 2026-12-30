@@ -4,9 +4,10 @@ const RETRY_MS = 800;
 
 /**
  * GPU로 그리는 것을 켜 두고, GPU를 잃으면 화면이 보일 때 다시 켠다. start는 켠 것을 끄는 함수를 돌려주고, 쓸 수 없는 기기면 던진다.
- * onLost는 켠 것이 그리다가 GPU를 잃었을 때 부르게 넘긴다. 돌려주는 함수는 다 끄고 다시 켜지 않는다
+ * onLost는 켠 것이 그리다가 GPU를 잃었을 때 부르게 넘긴다. 돌려주는 함수는 다 끄고 다시 켜지 않는다.
+ * 셰이더를 만드는 사이에 꺼졌으면 isStale이 true다. 그때 무대에 붙이면 뒤에 켠 것을 떼어 내게 된다
  */
-export const keepGpu = (start: (onLost: () => void) => Promise<() => void>) => {
+export const keepGpu = (start: (onLost: () => void, isStale: () => boolean) => Promise<() => void>) => {
   let isGone = false;
   let losses = 0;
   let retry: ReturnType<typeof setTimeout> | undefined;
@@ -23,7 +24,7 @@ export const keepGpu = (start: (onLost: () => void) => Promise<() => void>) => {
         stopNow();
         losses += 1;
         if (!isGone && losses < MAX_LOSSES) retry = setTimeout(runWhenSeen, RETRY_MS);
-      });
+      }, () => isGone);
     } catch (reason) {
       console.warn("GPU로 그리지 못해 canvas 2D로 그려요", reason);
       return;
