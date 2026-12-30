@@ -108,6 +108,8 @@ export const nativeApp = {
   /** 보낸 값만 바꾼다. 반복하는 일정은 span이 this면 그 회차만, future면 그 회차부터 모두 바꾼다 */
   updatePhoneEvent: (event: { id: string; span: "this" | "future"; title?: string; location?: string; memo?: string; url?: string } & Partial<TNativeEventWhen>) =>
     send({ type: "calendar", action: "update", ...event }),
+  /** calendarDelete가 있는 앱만 받는다. span은 updatePhoneEvent와 같고, 이미 없는 일정이면 "gone"이다 */
+  deletePhoneEvent: (event: { id: string; span: "this" | "future" }) => send<"deleted" | "gone">({ type: "calendar", action: "delete", ...event }),
 };
 
 /** 캘린더 구독 주소(webcal)를 캘린더 앱에 넘길 수 있는지. 브라우저는 주소를 바로 열고, 앱은 openExternal이 webcal을 받는 버전부터 된다 */

@@ -1,7 +1,7 @@
 import EventKit
 import UIKit
 
-/// 휴대폰 캘린더의 일정을 읽어 웹에 넘기고, 웹의 일정 폼에서 적은 것을 휴대폰 캘린더에 저장한다. 앱도 웹도 서버로 보내지 않는다.
+/// 휴대폰 캘린더의 일정을 읽어 웹에 넘기고, 웹에서 적거나 지운 것을 휴대폰 캘린더에 반영한다. 앱도 웹도 서버로 보내지 않는다.
 /// 메시지 형식은 apps/web/src/shared/lib/nativeApp.ts의 phoneCalendar와 맞춘다.
 @MainActor
 final class DeviceCalendar {
@@ -72,6 +72,18 @@ final class DeviceCalendar {
                 throw error
             }
             return nil
+        case "delete":
+            try requireAccess()
+            // 다른 앱에서 먼저 지운 일정은 실패로 보지 않고 웹이 따로 알린다.
+            guard let event = (message["id"] as? String).flatMap(find) else { return "gone" }
+            guard PhoneCalendar.isEditable(event) else { throw BridgeError("지울 수 없는 일정입니다") }
+            do {
+                try store.remove(event, span: message["span"] as? String == "future" ? .futureEvents : .thisEvent, commit: true)
+            } catch {
+                store.reset()
+                throw error
+            }
+            return "deleted"
         default:
             throw BridgeError("모르는 캘린더 동작입니다")
         }

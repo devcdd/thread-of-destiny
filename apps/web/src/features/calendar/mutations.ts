@@ -110,6 +110,16 @@ export const useSavePhoneEventMutation = () => {
   });
 };
 
+/** 휴대폰 캘린더에서 일정을 지운다 */
+export const useDeletePhoneEventMutation = () => {
+  const client = useQueryClient();
+  return useMutation({
+    networkMode: "always",
+    mutationFn: nativeApp.deletePhoneEvent,
+    onSettled: () => client.invalidateQueries({ queryKey: queryKeys.phoneCalendar }),
+  });
+};
+
 /**
  * 휴대폰 캘린더에 일정 여러 개를 차례로 추가하고 추가한 수를 돌려준다. 하나가 실패하면 거기서 멈춘다.
  * 앞의 것은 이미 들어가서 되돌릴 수 없으니, 실패로 끝내지 않고 몇 개까지 들어갔는지 알려 화면이 남은 것만 다시 보내게 한다

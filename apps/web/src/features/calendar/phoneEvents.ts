@@ -18,7 +18,7 @@ export interface IPhoneEvent {
   endTime: string | null;
   calendarTitle: string;
   color: string;
-  /** 여기서 고칠 수 있는지. 읽기 전용 캘린더와 초대받은 일정은 고치지 못한다 */
+  /** 여기서 고치고 지울 수 있는지. 읽기 전용 캘린더와 초대받은 일정은 false다 */
   isEditable: boolean;
   isRepeating: boolean;
   /** 일정의 길이(밀리초). 종일이면 0이다 */
