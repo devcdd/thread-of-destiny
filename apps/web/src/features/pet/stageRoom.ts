@@ -13,8 +13,8 @@ export type TSky = Pick<IWeather, "kind" | "night" | "golden">;
 /** 하늘의 빛깔을 가르는 때. golden은 노을이고 해가 보이는 날에만 진다 */
 export type TWhen = "day" | "golden" | "night";
 export const whenOf = (sky: TSky | null | undefined): TWhen => (sky?.night ? "night" : sky?.golden && (sky.kind === "clear" || sky.kind === "partly") ? "golden" : "day");
-/** 가로등과 창문의 불은 노을이 질 때부터 켜 두고, 비가 와서 어둑한 낮에도 켠다 */
-export const isLampTime = (sky: TSky | null | undefined) => whenOf(sky) !== "day" || sky?.kind === "rain";
+/** 가로등과 창문의 불은 노을이 질 때부터 켜 두고, 비나 눈이 와서 어둑한 낮에도 켠다 */
+export const isLampTime = (sky: TSky | null | undefined) => whenOf(sky) !== "day" || sky?.kind === "rain" || sky?.kind === "snow";
 
 /** 벽과 바닥을 그려 둘 범위와 화소 배율. 범위는 방 그림(360 x 330) 좌표다 */
 export interface IBackdrop {

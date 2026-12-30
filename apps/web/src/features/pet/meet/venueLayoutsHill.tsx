@@ -53,7 +53,7 @@ import {
   ValleyTown,
 } from "./venueArtHill";
 import { LanternLine } from "./venueArtTown";
-import { branches, farBushes, FRONT_EDGE, hills, mapleLeaves, posy, road, specks, tufts, wildBlooms, type ILayout } from "./venueLayout";
+import { branches, farBushes, FRONT_EDGE, hills, MAPLE_LEAF, mapleLeaves, posy, road, specks, tufts, wildBlooms, type ILayout } from "./venueLayout";
 import { flat, grow, pieceOf, scatter, stand } from "./venuePieces";
 import { burst, butterflies, campfire, falling, fireflies, lanterns, pet, pickups, staged } from "./venueProps";
 import { aurora, bathWater, bell, bouncer, hammock, hangingLantern, locks, puffs, stamp, stargazer, strummer, sunbeams } from "./venuePropsHill";
@@ -263,6 +263,7 @@ const isFreshSnow = (x: number, y: number) => !onIce(x, y) && !onSnowTrail(x, y)
 export const SNOW: ILayout = {
   horizon: 520,
   ground: ["#f6f9fd", "#e4edf8"],
+  hasFlurry: true,
   surface: "snow",
   far: () => [flat(SNOW_PEAKS, 0, 0), flat(SNOW_HILLS, 0, 0), flat(pineWall("#b2d0d2", "#7fb09f", "#92c2ab", true), 0, 0)],
   flats: () => [
@@ -316,7 +317,6 @@ export const SNOW: ILayout = {
   ball: { node: <Snowball />, radius: 18 },
   props: [
     aurora(),
-    falling({ count: 60, colors: ["#ffffff", "#f1f6fc"], size: [2.4, 5], fall: 62, drift: 24, wind: -8, isRound: true }),
     staged(
       "snowman",
       [0, 1, 2, 3].map(stage => <Snowman key={stage} stage={stage} />),
@@ -394,7 +394,7 @@ export const SPA: ILayout = {
       for (const side of [-1, 1]) world.emit("crumb", toy.x + side * 12, toy.ground - 60, { vx: side * 36, color: "#fff6ec" });
       world.emit("heart", toy.x + 26, toy.ground - 90);
     }),
-    falling({ count: 22, colors: MAPLE_LEAVES, size: [5, 8], fall: 40, drift: 40, wind: 10 }),
+    falling({ shape: MAPLE_LEAF, count: 22, colors: MAPLE_LEAVES, size: [5, 8], fall: 40, drift: 40, wind: 10 }),
     puffs(
       [
         [1040, 696],

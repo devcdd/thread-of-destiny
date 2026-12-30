@@ -32,7 +32,7 @@ import {
 import { Fern } from "./venueArtHill";
 import { bloomColorOf, branches, farBushes, FAR_TREES, FRONT_EDGE, hills, HILLS, posy, road, ROAD, ROAD_EDGE, specks, tufts, wildBlooms, type ILayout } from "./venueLayout";
 import { flat, grow, pieceOf, scatter, stand } from "./venuePieces";
-import { burst, butterflies, ducks, falling, fireflies, lanterns, pacer, pet, pond, staged, swing } from "./venueProps";
+import { burst, butterflies, ducks, falling, fireflies, lanterns, pacer, pet, PETAL, pond, staged, swing } from "./venueProps";
 import { appleTree, fishing, glitter, shaker, skipping, swanBoat, windmill, wishes } from "./venuePropsField";
 
 /** 동네 서쪽으로 이어지는 공원, 벚꽃길, 목장과 호숫가의 그림 배치 */
@@ -180,7 +180,7 @@ export const BLOSSOM: ILayout = {
     [1710, 537, 54],
   ],
   props: [
-    falling({ count: 44, colors: PETALS, size: [4, 7], fall: 46, drift: 36, wind: 14 }),
+    falling({ shape: PETAL, count: 44, colors: PETALS, size: [4, 7], fall: 46, drift: 36, wind: 14 }),
     lanterns(
       BLOSSOM_LINES.flatMap(x => [-90, -30, 30, 90].map(dx => [x + dx, 366, 62] as const)),
       "255, 196, 176",

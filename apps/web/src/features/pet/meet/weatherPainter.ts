@@ -1,3 +1,4 @@
+import { canvasOf } from "@/features/pet/gpu/lightOnce";
 import type { TSky } from "@/features/pet/stageRoom";
 import { seeded } from "./random";
 import type { ISceneView } from "./venuePieces";
@@ -12,7 +13,8 @@ const GLOOMS: Partial<Record<TKind, string>> = { cloudy: "#e4e8f0", rain: "#a6b4
 /** 곱할 수 없는 위 canvas에는 비슷하게 어두워지는 막을 그림 위에만 덮는다 */
 const VEILS: Partial<Record<TKind, string>> = { cloudy: "rgba(70, 84, 120, 0.08)", rain: "rgba(46, 60, 98, 0.24)", snow: "rgba(90, 104, 150, 0.1)" };
 
-export const RAIN_GLOOM = GLOOMS.rain!;
+/** 불을 켜 두는 궂은 날에 곱하는 색 */
+export const GLOOM_WITH_LAMPS: Partial<Record<TKind, string>> = { rain: GLOOMS.rain, snow: GLOOMS.snow };
 
 export const dimWeather = (ctx: TPen, view: ISceneView, kind: TKind, isOver: boolean) => {
   const color = (isOver ? VEILS : GLOOMS)[kind];
@@ -72,7 +74,7 @@ const drawRain = (ctx: TPen, view: ISceneView, time: number, isNight: boolean) =
   const [width, height] = [view.right - view.left + 120, view.bottom - view.top + 160];
   ctx.lineCap = "round";
   for (const [index, { k, drag, alpha }] of LAYERS.entries()) {
-    ctx.strokeStyle = isNight ? `rgba(176, 200, 255, ${alpha * 0.8})` : `rgba(232, 244, 255, ${alpha})`;
+    ctx.strokeStyle = isNight ? `rgba(150, 176, 240, ${alpha * 0.72})` : `rgba(232, 244, 255, ${alpha})`;
     ctx.lineWidth = 1.1 + k * 1.1;
     ctx.beginPath();
     for (const { x, y, pace } of DROPS[index]!) {
@@ -88,7 +90,7 @@ const drawRain = (ctx: TPen, view: ISceneView, time: number, isNight: boolean) =
 /** 땅에 떨어진 빗방울이 튀는 자리. 장소에 붙어 있어서 화면을 움직여도 밀리지 않는다 */
 const drawSplashes = (ctx: TPen, view: ISceneView, time: number, isNight: boolean) => {
   const CELL = 84;
-  ctx.strokeStyle = isNight ? "#b8ccff" : "#f4faff";
+  ctx.strokeStyle = isNight ? "#8fa6e0" : "#f4faff";
   ctx.lineWidth = 1.6;
   for (let column = Math.floor(view.left / CELL); column * CELL < view.right; column++)
     for (let row = 0; row < 5; row++) {
@@ -115,28 +117,60 @@ const drawSplashes = (ctx: TPen, view: ISceneView, time: number, isNight: boolea
   ctx.globalAlpha = 1;
 };
 
-const drawSnow = (ctx: TPen, view: ISceneView, time: number) => {
+/** 눈송이의 크기와 흐린 정도. 카메라에 가까운 것은 크고 초점이 맞지 않는다 */
+const FLAKES = [
+  { size: 1.5, alpha: 0.6, isSoft: false },
+  { size: 2.7, alpha: 0.88, isSoft: false },
+  { size: 8.5, alpha: 0.62, isSoft: true },
+] as const;
+const SOFT_FLAKE = 40;
+const softFlakes = new Map<string, HTMLCanvasElement>();
+
+const softFlakeOf = (tint: string) => {
+  const made = softFlakes.get(tint);
+  if (made) return made;
+  const canvas = canvasOf(SOFT_FLAKE, SOFT_FLAKE);
+  const pen = canvas.getContext("2d")!;
+  const middle = SOFT_FLAKE / 2;
+  const light = pen.createRadialGradient(middle, middle, 0, middle, middle, middle);
+  for (const [at, alpha] of [[0, 0.95], [0.4, 0.8], [0.72, 0.3], [1, 0]] as const) light.addColorStop(at, `rgba(${tint}, ${alpha})`);
+  pen.fillStyle = light;
+  pen.fillRect(0, 0, SOFT_FLAKE, SOFT_FLAKE);
+  softFlakes.set(tint, canvas);
+  return canvas;
+};
+
+const drawSnow = (ctx: TPen, view: ISceneView, time: number, isNight: boolean, share: number) => {
   const [width, height] = [view.right - view.left + 120, view.bottom - view.top + 60];
-  for (const [index, { k, drag, alpha }] of LAYERS.entries()) {
-    ctx.fillStyle = `rgba(255, 255, 255, ${Math.min(1, alpha + 0.3)})`;
+  const tint = isNight ? "212, 222, 255" : "255, 255, 255";
+  for (const [index, { k, drag }] of LAYERS.entries()) {
+    const { size, alpha, isSoft } = FLAKES[index]!;
+    ctx.fillStyle = `rgba(${tint}, ${alpha})`;
+    ctx.globalAlpha = isSoft ? alpha : 1;
     ctx.beginPath();
-    for (const { x, y, pace, turn } of DROPS[index]!) {
+    const drops = DROPS[index]!;
+    for (const { x, y, pace, turn } of drops.slice(0, drops.length * share)) {
       const top = view.top - 30 + wrap(y * height + time * 62 * (0.6 + k * 0.6) * pace, height);
       const left = view.left - 60 + wrap(x * width - view.left * drag + Math.sin(time * 0.9 * pace + turn) * 22 * k, width);
-      const r = (1.6 + pace * 1.7) * (0.6 + k);
-      ctx.moveTo(left + r, top);
-      ctx.arc(left, top, r, 0, Math.PI * 2);
+      const r = size * (0.2 + pace * 0.8);
+      if (isSoft) ctx.drawImage(softFlakeOf(tint), left - r, top - r, r * 2, r * 2);
+      else {
+        ctx.moveTo(left + r, top);
+        ctx.arc(left, top, r, 0, Math.PI * 2);
+      }
     }
     ctx.fill();
   }
+  ctx.globalAlpha = 1;
 };
 
-export const drawWeather = (ctx: TPen, view: ISceneView, kind: TKind, time: number, isNight: boolean) => {
+/** share는 내리는 눈의 양이다. 1이면 펑펑 온다 */
+export const drawWeather = (ctx: TPen, view: ISceneView, kind: TKind, time: number, isNight: boolean, share = 1) => {
   if (kind !== "rain" && kind !== "snow") return;
   ctx.save();
   if (kind === "rain") {
     drawSplashes(ctx, view, time, isNight);
     drawRain(ctx, view, time, isNight);
-  } else drawSnow(ctx, view, time);
+  } else drawSnow(ctx, view, time, isNight, share);
   ctx.restore();
 };

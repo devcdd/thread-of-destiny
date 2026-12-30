@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { canvasOf } from "@/features/pet/gpu/lightOnce";
+import { drawSoftly } from "@/features/pet/gpu/soften";
 import { springTo, type ISpring, type IWorld } from "@/features/pet/actor";
 import type { TStillKiln } from "./stillKiln";
 import { Butterfly, Campfire, Crab, Duck, SWING_ROPE, SwingFrame, SwingSeat } from "./venueArt";
@@ -38,6 +40,8 @@ export interface IProp {
   back?: (ctx: CanvasRenderingContext2D, view: ISceneView) => void;
   drawables?: (view: ISceneView) => IDrawable[];
   front?: (ctx: CanvasRenderingContext2D, view: ISceneView) => void;
+  /** 카메라 앞에 떠다니는 것. 밤의 어둠을 씌운 뒤에 그려서 밤의 색은 스스로 정한다 */
+  air?: (ctx: CanvasRenderingContext2D, view: ISceneView) => void;
   /** 번지는 불빛. GPU로 그리는 캐릭터는 이 빛을 조명으로 받는다 */
   glows?: (darkness: number) => IGlow[];
   /** 빛줄기나 반딧불처럼 번지는 불빛으로 나타낼 수 없는 빛을 그린다 */
@@ -350,6 +354,8 @@ const FALL_TILE = 1300;
 const FALL_TALL = 1110;
 
 export interface IFalling {
+  /** 한 장의 모양. 가운데가 (0, 0)이고 반지름 12 안에 들어간다 */
+  shape: string;
   count: number;
   colors: readonly string[];
   size: readonly [min: number, max: number];
@@ -359,40 +365,87 @@ export interface IFalling {
   drift?: number;
   /** 1초에 옆으로 밀리는 거리 */
   wind?: number;
-  /** 눈처럼 둥근 것. 아니면 꽃잎처럼 길쭉하고 돌면서 떨어진다 */
-  isRound?: boolean;
 }
 
-/** 화면 가득 떨어지는 꽃잎과 눈과 단풍. 폭 1300짜리 한 장을 옆으로 이어 붙여서 화면이 넓어도 수가 같다 */
+/** 끝이 살짝 갈라진 벚꽃잎 */
+export const PETAL = "M0 11 C-8 6 -11 -3 -6 -9 C-4 -11 -1 -10 0 -7 C1 -10 4 -11 6 -9 C11 -3 8 6 0 11 Z";
+
+const LEAF_SPRITE = 64;
+/** 이만큼에 하나는 카메라 바로 앞을 지나간다 */
+const NEAR_EVERY = 8;
+
+const leafSpriteOf = (shape: string, tint: string, isNight: boolean, isNear: boolean) => {
+  const canvas = canvasOf(LEAF_SPRITE, LEAF_SPRITE);
+  const pen = canvas.getContext("2d")!;
+  const path = new Path2D(shape);
+  pen.translate(LEAF_SPRITE / 2, LEAF_SPRITE / 2);
+  pen.scale(2, 2);
+  pen.fillStyle = tint;
+  pen.fill(path);
+  const shine = pen.createLinearGradient(-6, -10, 6, 12);
+  shine.addColorStop(0, "rgba(255, 255, 255, 0.5)");
+  shine.addColorStop(0.5, "rgba(255, 255, 255, 0)");
+  shine.addColorStop(1, "rgba(120, 40, 80, 0.2)");
+  pen.fillStyle = shine;
+  pen.fill(path);
+  pen.strokeStyle = "rgba(110, 50, 70, 0.32)";
+  pen.lineWidth = 0.8;
+  pen.stroke(path);
+  if (isNight) {
+    pen.globalCompositeOperation = "source-atop";
+    pen.fillStyle = "rgba(52, 60, 150, 0.42)";
+    pen.fillRect(-LEAF_SPRITE, -LEAF_SPRITE, LEAF_SPRITE * 2, LEAF_SPRITE * 2);
+  }
+  if (!isNear) return canvas;
+  const soft = canvasOf(LEAF_SPRITE, LEAF_SPRITE);
+  const ctx = soft.getContext("2d")!;
+  drawSoftly(ctx, 4.4, (x, y) => ctx.drawImage(canvas, x, y));
+  return soft;
+};
+
+/** 화면 가득 떨어지는 꽃잎과 단풍. 폭 1300짜리 한 장을 옆으로 이어 붙여서 화면이 넓어도 수가 같다 */
 export const falling =
-  ({ count, colors, size, fall, drift = 30, wind = 0, isRound = false }: IFalling): TPropMaker =>
+  ({ shape, count, colors, size, fall, drift = 30, wind = 0 }: IFalling): TPropMaker =>
   kit => {
     const random = seeded(97);
-    const bits = Array.from({ length: count }, () => ({
-      x: random() * FALL_TILE,
-      y: random() * FALL_TALL,
-      phase: random() * TURN,
-      speed: 0.7 + random() * 0.6,
-      size: size[0] + random() * (size[1] - size[0]),
-      tint: colors[Math.floor(random() * colors.length)]!,
-    }));
+    let sprites: HTMLCanvasElement[][] | undefined;
+    const bits = Array.from({ length: count }, (_, index) => {
+      const isNear = index % NEAR_EVERY === 0;
+      return {
+        x: random() * FALL_TILE,
+        y: random() * FALL_TALL,
+        phase: random() * TURN,
+        speed: (0.7 + random() * 0.6) * (isNear ? 1.7 : 1),
+        size: (size[0] + random() * (size[1] - size[0])) * (isNear ? 2.6 : 1.15),
+        /** 걸을 때 땅보다 빨리 지나가는 정도 */
+        slip: isNear ? 0.5 : 0,
+        row: isNear ? 1 : 0,
+        tint: Math.floor(random() * colors.length),
+      };
+    });
     return {
-      front(ctx, view) {
+      air(ctx, view) {
         const time = kit.now();
-        ctx.strokeStyle = "rgba(45, 43, 40, 0.3)";
-        ctx.lineWidth = 1.2;
-        for (const bit of bits) {
-          const y = ((bit.y + time * fall * bit.speed) % FALL_TALL) - 20;
-          const at = bit.x + Math.sin(time * 0.8 + bit.phase) * drift + time * wind * bit.speed;
-          for (let x = at + Math.ceil((view.left - 20 - at) / FALL_TILE) * FALL_TILE; x < view.right + 20; x += FALL_TILE) {
-            ctx.fillStyle = bit.tint;
-            ctx.beginPath();
-            if (isRound) ctx.arc(x, y, bit.size, 0, TURN);
-            else ctx.ellipse(x, y, bit.size, bit.size * 0.55, time * 1.6 * bit.speed + bit.phase, 0, TURN);
-            ctx.fill();
-            if (!isRound) ctx.stroke();
+        sprites ??= [false, true].map(isNear => colors.map(tint => leafSpriteOf(shape, tint, kit.isNight, isNear)));
+        ctx.save();
+        for (const { x: from, y: high, phase, speed, size: reach, slip, row, tint } of bits) {
+          const y = ((high + time * fall * speed) % FALL_TALL) - 20;
+          const at = from + Math.sin(time * 0.8 + phase) * drift + time * wind * speed - view.left * slip;
+          const angle = time * 0.9 * speed + phase;
+          // 얇은 잎이 팔랑이며 뒤집힌다.
+          const flip = 0.3 + 0.7 * Math.abs(Math.sin(time * 1.7 * speed + phase * 2));
+          const span = (reach / 12) * (LEAF_SPRITE / 4);
+          for (let x = at + Math.ceil((view.left - 30 - at) / FALL_TILE) * FALL_TILE; x < view.right + 30; x += FALL_TILE) {
+            ctx.save();
+            ctx.translate(x, y);
+            ctx.rotate(angle);
+            ctx.scale(1, flip);
+            ctx.globalAlpha = slip ? 0.72 : 1;
+            ctx.drawImage(sprites[row]![tint]!, -span, -span, span * 2, span * 2);
+            ctx.restore();
           }
         }
+        ctx.restore();
       },
     };
   };

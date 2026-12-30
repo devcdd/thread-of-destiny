@@ -12,7 +12,7 @@ import type { TFootsteps } from "./footsteps";
 import type { TUmbrellas } from "./umbrellas";
 import type { IDrawable, IScene, ISceneView } from "./venueScene";
 import { venueLabelOf, type ISpotAt } from "./venues";
-import { dimWeather, drawWeather, RAIN_GLOOM, warmGolden } from "./weatherPainter";
+import { dimWeather, drawWeather, GLOOM_WITH_LAMPS, warmGolden } from "./weatherPainter";
 
 /**
  * 만나기 한 장면을 canvas 2D로 그린다. 장소와 캐릭터를 깊이 순서로 겹치고, 이름과 말풍선은 어두운 밤에도 읽히게 맨 위에 쓴다.
@@ -439,17 +439,12 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
         // 밤에는 이미 어두워서 더 누르지 않는다.
         if (!scene.isNight) {
           paintVignette(front, view, scene.when === "golden" ? "120, 40, 70" : "40, 60, 130", 0.15);
-          if (scene.weather === "rain") night.soak(under, view, RAIN_GLOOM, scene.glows(0));
+          const gloom = GLOOM_WITH_LAMPS[scene.weather];
+          if (gloom) night.soak(under, view, gloom, scene.glows(0));
           else dimWeather(under, view, scene.weather, false);
           if (isLayered) dimWeather(front, view, scene.weather, true);
           const sun = scene.when === "golden" ? scene.orbAt?.(view) : undefined;
           if (sun) for (const ctx of isLayered ? [under, front] : [under]) warmGolden(ctx, view, sun, scene.surface === "snow", ctx === front);
-        }
-        if (!isStill) {
-          front.save();
-          umbrellas.keepDry(front, view, time);
-          drawWeather(front, view, scene.weather, time, scene.isNight);
-          front.restore();
         }
       }
 
@@ -470,6 +465,15 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
           ctx.fillRect(view.left, view.top, view.right - view.left, view.bottom - view.top);
           ctx.globalCompositeOperation = "source-over";
         }
+      }
+      // 어둠을 씌운 뒤에 그려야 밤의 눈송이와 꽃잎이 잿빛으로 가라앉지 않는다.
+      if (isOutside) scene.drawAir?.(front, view);
+      if (isOutside && !isStill) {
+        front.save();
+        umbrellas.keepDry(front, view, time);
+        const isFlurry = !!scene.hasFlurry && scene.weather !== "rain" && scene.weather !== "snow";
+        drawWeather(front, view, isFlurry ? "snow" : scene.weather, time, scene.isNight, isFlurry ? 0.5 : 1);
+        front.restore();
       }
       if (!inside) scene.drawLights(under, darkness);
       if (isLayered) scene.drawLights(front, darkness, "source-atop");

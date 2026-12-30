@@ -70,6 +70,10 @@ export interface IScene {
   drawables: (view: ISceneView) => IDrawable[];
   drawFront: (ctx: CanvasRenderingContext2D, view: ISceneView) => void;
   /** 불빛이 번진 자리를 밝힌다. 그림이 있는 데만 밝힐 때는 blend를 source-atop으로 넘긴다 */
+  /** 맑은 날에도 눈이 조금씩 날린다 */
+  hasFlurry?: boolean;
+  /** 카메라 앞에 떠다니는 것. 어둠을 씌운 뒤에 그린다 */
+  drawAir?: (ctx: CanvasRenderingContext2D, view: ISceneView) => void;
   drawLights: (ctx: CanvasRenderingContext2D, darkness: number, blend?: GlobalCompositeOperation) => void;
   /** 바깥 장소와 우리 방에 켜진 불빛. 두 사람의 집에 켠 조명은 room에서 읽는다 */
   glows: (darkness: number) => IGlow[];
@@ -328,6 +332,7 @@ const createOutdoor = (venue: IVenue, look: ILook, isStill: boolean): IScene => 
     when,
     orbAt: view => ({ x: orbXOf(view), y: orbYOf() }),
     weather: look.sky?.kind ?? "clear",
+    hasFlurry: layout.hasFlurry,
     surface: settled === "snowy" ? "snow" : (layout.surface ?? "grass"),
     frame: { top: 0, bottom: 1070 },
     kiln,
@@ -388,13 +393,16 @@ const createOutdoor = (venue: IVenue, look: ILook, isStill: boolean): IScene => 
         else if (isSeen(piece, view)) drawPiece(ctx, kiln, piece, air);
       }
       for (const piece of hangs) drawNear(ctx, kiln, piece, view, air, true);
-      motes?.draw(ctx, view, air);
       // 걸어가면 곧 보일 것. 화면 끝에서 납작한 그림이 입체로 바뀌는 것이 보이지 않게 한다.
       const ahead = { ...view, left: view.left - AHEAD, right: view.right + AHEAD };
       for (const piece of still) {
         if (!isSeen(piece, ahead)) continue;
         for (const run of piece.runs) if (!kiln.warm(run.inks, piece.isFlat, piece.catchesSnow)) return;
       }
+    },
+    drawAir(ctx, view) {
+      for (const prop of props) prop.air?.(ctx, view);
+      motes?.draw(ctx, view, air);
     },
     drawLights(ctx, darkness, blend = "screen") {
       ctx.save();

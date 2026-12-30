@@ -30,6 +30,8 @@ export interface ILayout {
   windows: readonly (readonly [x: number, y: number, r: number])[];
   /** 굴러다니는 공의 그림과 반지름. 없으면 축구공이다 */
   ball?: { node: ReactNode; radius: number };
+  /** 맑은 날에도 눈이 조금씩 날리는 곳 */
+  hasFlurry?: boolean;
   props?: readonly TPropMaker[];
 }
 
@@ -99,7 +101,7 @@ export const posy = (x: number, colors: readonly string[], ground = FRONT_EDGE, 
 export const branches = (leaves: readonly string[]) => () =>
   [60, 640, 1010, 1560, 2140].map((x, index) => grow(<Overhang leaf={leaves[index % leaves.length]!} k={1.1 + (index % 3) * 0.18} isFlipped={index % 2 === 1} />, x, 0));
 
-const MAPLE_LEAF = "M0 -12 L3 -6 L9 -8 L7 -2 L12 2 L6 4 L6 8 L1 6 L0 13 L-1 6 L-6 8 L-6 4 L-12 2 L-7 -2 L-9 -8 L-3 -6 Z";
+export const MAPLE_LEAF = "M0 -12 L3 -6 L9 -8 L7 -2 L12 2 L6 4 L6 8 L1 6 L0 13 L-1 6 L-6 8 L-6 4 L-12 2 L-7 -2 L-9 -8 L-3 -6 Z";
 
 /** 바닥에 떨어진 단풍잎 */
 export const mapleLeaves = (count: number, seed: number, area: ISceneView, isFree: TIsFree, colors: readonly string[]) =>
