@@ -1,7 +1,7 @@
 import { BED_BACK, BED_FOOT, BED_FRONT, CHAIR, PAT_HAND } from "@/features/pet/components/stageArt";
 import { furnitureArtOf } from "@/features/pet/components/Scenery";
 import { INK } from "@/features/pet/parts.js";
-import { inkOfNode, inkOfSvg, type IInk } from "@/features/pet/ink";
+import { inkOfNode, inkOfSvg, isSameShape, type IInk } from "@/features/pet/ink";
 import { LIGHTS, MOTIONS } from "@/features/pet/stageRoom";
 import { surfaceUnder, type IBakeOptions } from "./bake";
 import { isDarker, rgbOf } from "./tint";
@@ -32,9 +32,9 @@ export const furnitureInks = (name: string) => {
   const drawn = inkOfNode(furnitureArtOf(name), { width: 3, wobble: 0 });
   const filled = drawn.filter(ink => ink.fill);
   // 조명에 그려 둔 빛살과 노란 후광은 뺀다. 진짜 빛을 비추니 겹치면 노란 막대와 동그라미로 보인다.
-  const isRay = (ink: IInk) => !ink.fill && !!ink.stroke && isDarker("#c8b060", ink.stroke) && !surfaceUnder(ink, filled);
+  const isRay = (ink: IInk, index: number) => !ink.fill && !!ink.stroke && isDarker("#c8b060", ink.stroke) && !surfaceUnder(ink, filled) && !(index > 0 && isSameShape(drawn[index - 1]!, ink));
   const isHalo = (ink: IInk) => !!ink.fill && !ink.stroke && ink.fillOpacity < 0.7 && rgbOf(ink.fill)[2] < 0.8;
-  const inks = LIGHTS[name] ? drawn.filter(ink => !isRay(ink) && !isHalo(ink)) : drawn;
+  const inks = LIGHTS[name] ? drawn.filter((ink, index) => !isRay(ink, index) && !isHalo(ink)) : drawn;
   return { still: inks.filter(ink => !MOTIONS[ink.part] && ink.part !== "glow"), partOf: (part: string) => inks.filter(ink => ink.part === part) };
 };
 

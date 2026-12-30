@@ -1,5 +1,40 @@
 import type { ReactNode } from "react";
 
+/** 테두리를 두른 색 막대나 줄 */
+const Rod = ({ d, color, width }: { d: string; color: string; width: number }) => (
+  <>
+    <path d={d} strokeWidth={width + 2.8} />
+    <path d={d} stroke={color} strokeWidth={width} />
+  </>
+);
+const HEART = "M0 10 c-8-5-13-9-13-15 0-4 3-7 6-7 3 0 5 2 7 5 2-3 4-5 7-5 3 0 6 3 6 7 0 6-5 10-13 15Z";
+
+/** 가랜드 깃발. [x, y, 기울기, 색] */
+const PENNANTS = [
+  [30, 20.4, 25, "#f7b2c4"],
+  [61, 29.5, 10, "#f6cf5f"],
+  [92, 32, 0, "#8fd0b4"],
+  [127, 28.8, -8, "#8fb4e3"],
+  [155, 22.3, -18, "#b9a4e6"],
+  [205, 22.3, 18, "#f7b2c4"],
+  [233, 28.8, 8, "#f6cf5f"],
+  [268, 32, 0, "#8fd0b4"],
+  [299, 29.5, -10, "#8fb4e3"],
+  [330, 20.4, -25, "#b9a4e6"],
+] as const;
+/** 줄 전구. [x, y, 색] */
+const BULBS = [
+  [31.2, 20.5, "#ffd36b"],
+  [61, 25, "#ffc48a"],
+  [90.9, 22.1, "#ffe39a"],
+  [149.6, 22.1, "#ffc48a"],
+  [180, 25.5, "#ffd36b"],
+  [210.7, 22.1, "#ffe39a"],
+  [269.1, 22.1, "#ffd36b"],
+  [299, 25, "#ffc48a"],
+  [328.8, 20.5, "#ffe39a"],
+] as const;
+
 /**
  * 자리가 정해진 가구 그림. 방 그림(360 x 330) 좌표로 자리 기준점에 옮겨 둔다.
  * 바닥 가구는 밑변 가운데, 벽 가구는 가운데가 기준점이라 같은 자리 가구끼리 바꿔 놓아도 위치가 맞는다
@@ -7,7 +42,17 @@ import type { ReactNode } from "react";
 export const ZONE_FURNITURE_ART: Record<string, ReactNode> = {
   clock: (
     <g transform="translate(202 90)">
-      <circle cx="0" cy="0" r="25" fill="#f7b2c4"/><circle cx="0" cy="0" r="18.5" fill="#fff6ec" strokeWidth="2.4"/><path d="M0 -14.5 v2.5 M0 14.5 v-2.5 M-14.5 0 h2.5 M14.5 0 h-2.5" strokeWidth="2"/><path data-part="hands" d="M0 0 L0 -10 M0 0 L7 4" strokeWidth="2.6"/><circle cx="0" cy="0" r="1.8" fill="#e8695a" strokeWidth="1.6"/>
+      <path d="M-21 -15 L-20 -31 C-19.6 -33.4 -17 -33.6 -15.4 -31.8 L-6 -23 Z M21 -15 L20 -31 C19.6 -33.4 17 -33.6 15.4 -31.8 L6 -23 Z" fill="#f7b2c4" />
+      <path d="M-17.6 -20 L-17 -27.6 L-11 -22.4 Z M17.6 -20 L17 -27.6 L11 -22.4 Z" fill="#fbd3dd" strokeWidth={1.4} />
+      <circle cx="0" cy="0" r="26" fill="#f7b2c4" />
+      <path d="M-20 -9 C-17 -16 -11 -20.5 -4 -22" stroke="#ffffff" strokeWidth={2.6} strokeOpacity={0.85} />
+      <circle cx="0" cy="0" r="19" fill="#fff6ec" strokeWidth={2.2} />
+      <path d="M0 -15.5 v3 M0 15.5 v-3 M-15.5 0 h3 M15.5 0 h-3" stroke="#e8695a" strokeWidth={2.4} />
+      <path d="M8 -13.6 v.1 M13.6 -8 v.1 M13.6 8 v.1 M8 13.6 v.1 M-8 13.6 v.1 M-13.6 8 v.1 M-13.6 -8 v.1 M-8 -13.6 v.1" stroke="#c9a9b4" strokeWidth={1.9} />
+      <path data-part="hands" d="M0 0 L0 -10 M0 0 L7 4" strokeWidth={2.6} />
+      <circle cx="0" cy="0" r="2.2" fill="#e8695a" strokeWidth={1.5} />
+      <path d="M-10 22.6 L-1.4 26 L-9 32.4 C-12 31 -12.6 25.6 -10 22.6 Z M10 22.6 L1.4 26 L9 32.4 C12 31 12.6 25.6 10 22.6 Z" fill="#e8695a" strokeWidth={1.8} />
+      <circle cx="0" cy="26.4" r="3" fill="#f2c14e" strokeWidth={1.6} />
     </g>
   ),
   mirror: (
@@ -17,7 +62,20 @@ export const ZONE_FURNITURE_ART: Record<string, ReactNode> = {
   ),
   calendar: (
     <g transform="translate(202 90)">
-      <path d="M-22 -24 C-8 -26 8 -26 22 -24 C24 -8 24 12 22 28 C8 30 -8 30 -22 28 C-24 12 -24 -8 -22 -24 Z" fill="#fff6ec"/><path d="M-22 -24 C-8 -26 8 -26 22 -24 L22.8 -10 C8 -11.5 -8 -11.5 -22.8 -10 Z" fill="#e8695a"/><path d="M-10 -30 v10 M10 -30 v10" strokeWidth="3.6"/><path d="M0 10 c-8-5-13-9-13-15 0-4 3-7 6-7 3 0 5 2 7 5 2-3 4-5 7-5 3 0 6 3 6 7 0 6-5 10-13 15Z" transform="translate(0 12) scale(0.95)" fill="#f7b2c4" strokeWidth="2.53"/>
+      <path d="M-19 -22 C-7 -24 9 -24 25 -22 C27 -6 27 14 25 30 C9 32 -7 32 -19 30 Z" fill="#e6d8c8" strokeWidth={2} />
+      <path d="M-24 -24 C-8 -26 8 -26 22 -24 C24 -8 24 12 22 25 L15 31 C2 31 -10 30 -24 28 C-26 12 -26 -8 -24 -24 Z" fill="#fffaf0" />
+      <path d="M22 25 L15 31 C15 28 15 26 14 24 C17 25 20 25 22 25 Z" fill="#e6d8c8" strokeWidth={1.6} />
+      <path d="M-24 -24 C-8 -26 8 -26 22 -24 L23 -10 C8 -11.6 -8 -11.6 -25.2 -10 Z" fill="#e8695a" />
+      <path d="M-19 -20 C-10 -21 -2 -21.4 6 -21.3" stroke="#ffb7a8" strokeWidth={2} />
+      {[-13, 11].map(x => (
+        <g key={x}>
+          <path d={`M${x} -30 v11`} strokeWidth={6} />
+          <path d={`M${x} -30 v11`} stroke="#dfe4ee" strokeWidth={3} />
+        </g>
+      ))}
+      <path d="M-17 -4 h.1 M-9 -4 h.1 M-1 -4 h.1 M7 -4 h.1 M15 -4 h.1 M-17 4 h.1 M15 4 h.1 M-17 12 h.1 M15 12 h.1 M-17 20 h.1 M-9 22 h.1 M-1 22 h.1 M7 22 h.1" stroke="#d8c5b4" strokeWidth={3.6} />
+      <path d={HEART} transform="translate(-1 9) scale(0.82)" fill="#f7879f" strokeWidth={2.6} />
+      <path d="M-7.6 5 C-7 2.6 -5.6 1.6 -4 1.4" stroke="#ffffff" strokeWidth={2} />
     </g>
   ),
   photos: (
@@ -27,17 +85,51 @@ export const ZONE_FURNITURE_ART: Record<string, ReactNode> = {
   ),
   garland: (
     <g transform="translate(0 0)">
-      <path d="M2 6 C34 26 62 32 92 32 C124 32 152 24 180 14 C208 24 236 32 268 32 C298 32 326 26 358 6" strokeWidth="2.2"/><path d="M-9 0 L9 0 L0 20 Z" transform="translate(30 20.4) rotate(25)" fill="#f7b2c4" strokeWidth="2.4"/><path d="M-9 0 L9 0 L0 20 Z" transform="translate(61 29.5) rotate(10)" fill="#f6cf5f" strokeWidth="2.4"/><path d="M-9 0 L9 0 L0 20 Z" transform="translate(92 32) rotate(0)" fill="#9ccf9a" strokeWidth="2.4"/><path d="M-9 0 L9 0 L0 20 Z" transform="translate(127 28.8) rotate(-8)" fill="#8fb4e3" strokeWidth="2.4"/><path d="M-9 0 L9 0 L0 20 Z" transform="translate(155 22.3) rotate(-18)" fill="#b9a4e6" strokeWidth="2.4"/><path d="M-9 0 L9 0 L0 20 Z" transform="translate(205 22.3) rotate(18)" fill="#f7b2c4" strokeWidth="2.4"/><path d="M-9 0 L9 0 L0 20 Z" transform="translate(233 28.8) rotate(8)" fill="#f6cf5f" strokeWidth="2.4"/><path d="M-9 0 L9 0 L0 20 Z" transform="translate(268 32) rotate(0)" fill="#9ccf9a" strokeWidth="2.4"/><path d="M-9 0 L9 0 L0 20 Z" transform="translate(299 29.5) rotate(-10)" fill="#8fb4e3" strokeWidth="2.4"/><path d="M-9 0 L9 0 L0 20 Z" transform="translate(330 20.4) rotate(-25)" fill="#b9a4e6" strokeWidth="2.4"/><circle cx="2" cy="6" r="2.4" fill="#e8695a" strokeWidth="1.6"/><circle cx="180" cy="14" r="2.4" fill="#e8695a" strokeWidth="1.6"/><circle cx="358" cy="6" r="2.4" fill="#e8695a" strokeWidth="1.6"/>
+      <Rod d="M2 6 C34 26 62 32 92 32 C124 32 152 24 180 14 C208 24 236 32 268 32 C298 32 326 26 358 6" color="#fff6ec" width={1.6} />
+      {PENNANTS.map(([x, y, turn, fill], index) => (
+        <g key={x} transform={`translate(${x} ${y}) rotate(${turn})`}>
+          <path d="M-10.5 -1 C-4 .6 4 .6 10.5 -1 L1.6 21 C.8 22.8 -.8 22.8 -1.6 21 Z" fill={fill} strokeWidth={2.2} />
+          <path d="M-10.5 -1 C-4 .6 4 .6 10.5 -1 L9 3 C4 4.4 -4 4.4 -9 3 Z" fill="#fff6ec" strokeWidth={1.6} />
+          {index % 2 ? (
+            <path d="M-3 9.4 h.1 M3 9.4 h.1 M0 14.6 h.1" stroke="#ffffff" strokeWidth={2.8} />
+          ) : (
+            <path d={HEART} transform="translate(0 9.6) scale(0.3)" fill="#ffffff" stroke="none" />
+          )}
+        </g>
+      ))}
+      {[[2, 6], [180, 14], [358, 6]].map(([x, y]) => (
+        <circle key={x} cx={x} cy={y} r="3.4" fill="#e8695a" strokeWidth={1.8} />
+      ))}
     </g>
   ),
   lights: (
     <g transform="translate(0 0)">
-      <circle cx="31.2" cy="31.5" r="11.5" fill="#fff0a8" opacity="0.6" stroke="none"/><circle cx="61" cy="36" r="11.5" fill="#fff0a8" opacity="0.6" stroke="none"/><circle cx="90.9" cy="33.1" r="11.5" fill="#fff0a8" opacity="0.6" stroke="none"/><circle cx="149.6" cy="33.1" r="11.5" fill="#fff0a8" opacity="0.6" stroke="none"/><circle cx="180" cy="36.5" r="11.5" fill="#fff0a8" opacity="0.6" stroke="none"/><circle cx="210.7" cy="33.1" r="11.5" fill="#fff0a8" opacity="0.6" stroke="none"/><circle cx="269.1" cy="33.1" r="11.5" fill="#fff0a8" opacity="0.6" stroke="none"/><circle cx="299" cy="36" r="11.5" fill="#fff0a8" opacity="0.6" stroke="none"/><circle cx="328.8" cy="31.5" r="11.5" fill="#fff0a8" opacity="0.6" stroke="none"/><path d="M2 8 C40 30 82 30 120 12 C158 30 202 30 240 12 C278 30 320 30 358 8" strokeWidth="2.2"/><g transform="translate(31.2 20.5)"><path d="M0 4 C-6 6 -7 14 0 17 C7 14 6 6 0 4 Z" fill="#ffd36b" strokeWidth="2"/><path d="M-2.6 0 h5.2 v4 h-5.2 Z" fill="#2d2b28" strokeWidth="1.4"/></g><g transform="translate(61 25)"><path d="M0 4 C-6 6 -7 14 0 17 C7 14 6 6 0 4 Z" fill="#ffd36b" strokeWidth="2"/><path d="M-2.6 0 h5.2 v4 h-5.2 Z" fill="#2d2b28" strokeWidth="1.4"/></g><g transform="translate(90.9 22.1)"><path d="M0 4 C-6 6 -7 14 0 17 C7 14 6 6 0 4 Z" fill="#ffd36b" strokeWidth="2"/><path d="M-2.6 0 h5.2 v4 h-5.2 Z" fill="#2d2b28" strokeWidth="1.4"/></g><g transform="translate(149.6 22.1)"><path d="M0 4 C-6 6 -7 14 0 17 C7 14 6 6 0 4 Z" fill="#ffd36b" strokeWidth="2"/><path d="M-2.6 0 h5.2 v4 h-5.2 Z" fill="#2d2b28" strokeWidth="1.4"/></g><g transform="translate(180 25.5)"><path d="M0 4 C-6 6 -7 14 0 17 C7 14 6 6 0 4 Z" fill="#ffd36b" strokeWidth="2"/><path d="M-2.6 0 h5.2 v4 h-5.2 Z" fill="#2d2b28" strokeWidth="1.4"/></g><g transform="translate(210.7 22.1)"><path d="M0 4 C-6 6 -7 14 0 17 C7 14 6 6 0 4 Z" fill="#ffd36b" strokeWidth="2"/><path d="M-2.6 0 h5.2 v4 h-5.2 Z" fill="#2d2b28" strokeWidth="1.4"/></g><g transform="translate(269.1 22.1)"><path d="M0 4 C-6 6 -7 14 0 17 C7 14 6 6 0 4 Z" fill="#ffd36b" strokeWidth="2"/><path d="M-2.6 0 h5.2 v4 h-5.2 Z" fill="#2d2b28" strokeWidth="1.4"/></g><g transform="translate(299 25)"><path d="M0 4 C-6 6 -7 14 0 17 C7 14 6 6 0 4 Z" fill="#ffd36b" strokeWidth="2"/><path d="M-2.6 0 h5.2 v4 h-5.2 Z" fill="#2d2b28" strokeWidth="1.4"/></g><g transform="translate(328.8 20.5)"><path d="M0 4 C-6 6 -7 14 0 17 C7 14 6 6 0 4 Z" fill="#ffd36b" strokeWidth="2"/><path d="M-2.6 0 h5.2 v4 h-5.2 Z" fill="#2d2b28" strokeWidth="1.4"/></g><circle cx="2" cy="8" r="2.2" fill="#fff6ec" strokeWidth="1.6"/><circle cx="120" cy="12" r="2.2" fill="#fff6ec" strokeWidth="1.6"/><circle cx="240" cy="12" r="2.2" fill="#fff6ec" strokeWidth="1.6"/><circle cx="358" cy="8" r="2.2" fill="#fff6ec" strokeWidth="1.6"/>
+      {BULBS.map(([x, y, fill]) => (
+        <circle key={x} cx={x} cy={y + 11} r="12.5" fill={fill} opacity="0.35" stroke="none" />
+      ))}
+      <path d="M2 8 C40 30 82 30 120 12 C158 30 202 30 240 12 C278 30 320 30 358 8" strokeWidth={3} />
+      <path d="M2 8 C40 30 82 30 120 12 C158 30 202 30 240 12 C278 30 320 30 358 8" stroke="#b98a62" strokeWidth={1.4} />
+      {BULBS.map(([x, y, fill]) => (
+        <g key={x} transform={`translate(${x} ${y})`}>
+          <path d="M0 3 C-7.4 5 -8 14.4 0 19.6 C8 14.4 7.4 5 0 3 Z" fill={fill} strokeWidth={1.9} />
+          <path d="M-3 8.4 C-3.6 10 -3.4 12 -2.4 13.6" stroke="#ffffff" strokeWidth={2} />
+          <path d="M-3.4 -1.4 C-1 -2.2 1 -2.2 3.4 -1.4 V4.4 C1 5.2 -1 5.2 -3.4 4.4 Z" fill="#c9966b" strokeWidth={1.6} />
+        </g>
+      ))}
+      {[[2, 8], [120, 12], [240, 12], [358, 8]].map(([x, y]) => (
+        <circle key={x} cx={x} cy={y} r="2.8" fill="#f2c14e" strokeWidth={1.6} />
+      ))}
     </g>
   ),
   pendant: (
     <g transform="translate(204 0)">
-      <path d="M0 -170 C1 -100 -1 -40 0 12" strokeWidth="2.2"/><path d="M-5 11 h10 l1.5 5 h-13 Z" fill="#736f68" strokeWidth="2"/><path d="M-7 16 C-17 19 -23 27 -24 36 C-8 39 8 39 24 36 C23 27 17 19 7 16 Z" fill="#f6cf5f"/><path d="M-7 37.5 c1 7 13 7 14 0" fill="#fff6c8" strokeWidth="2.2"/><path d="M-13 45 l-3 5 M0 48 v4 M13 45 l3 5" stroke="#f6cf5f" strokeWidth="2.2"/>
+      <path d="M0 -170 C1 -100 -1 -40 0 12" strokeWidth={2.2} />
+      <path d="M-5 8 h10 l2 8 h-14 Z" fill="#f2c14e" strokeWidth={2} />
+      <path d="M-10 37 C-10 48 10 48 10 37 Z" fill="#fff6c8" strokeWidth={2.2} />
+      <path d="M-7 15 C-18 18 -26 27 -28 38 C-9 42 9 42 28 38 C26 27 18 18 7 15 C2 13.6 -2 13.6 -7 15 Z" fill="#f28b72" />
+      <path d="M-21 32 C-19 26 -15 21.6 -10 19.6" stroke="#ffffff" strokeWidth={2.8} strokeOpacity={0.850} />
+      <path d="M-28 38 C-9 42 9 42 28 38" stroke="#fff6ec" strokeWidth={3} />
+      <path d="M-15 49 l-3 5 M0 52 v5 M15 49 l3 5" stroke="#f6cf5f" strokeWidth={2.4} />
     </g>
   ),
   hanging: (
@@ -60,7 +152,31 @@ export const ZONE_FURNITURE_ART: Record<string, ReactNode> = {
   ),
   turntable: (
     <g transform="translate(56 300)">
-      <path d="M-28 0 l3 -12 M28 0 l-3 -12" strokeWidth="3.6"/><path d="M-36 -12 C-37 -24 -37 -36 -35 -46 L35 -46 C37 -36 37 -24 36 -12 Z" fill="#c9966b"/><path d="M-28 -15 v-24" stroke="#e8695a" strokeWidth="4"/><path d="M-22 -15 v-27" stroke="#f6cf5f" strokeWidth="4"/><path d="M-16 -15 v-23" stroke="#8fb4e3" strokeWidth="4"/><path d="M-10 -15 v-26" stroke="#9ccf9a" strokeWidth="4"/><path d="M-3 -46 V-12" strokeWidth="2.4"/><circle cx="17" cy="-29" r="10" fill="#fff6ec" strokeWidth="2.2"/><circle cx="17" cy="-29" r="3.6" fill="#2d2b28" stroke="none"/><path d="M-27 -58 C-28 -68 -28 -76 -26 -84 L26 -84 C28 -76 28 -68 27 -58 Z" fill="#f7b2c4"/><path d="M-30 -46 L-28 -58 L28 -58 L30 -46 Z" fill="#fff6ec"/><ellipse cx="-6" cy="-58.5" rx="17" ry="4.6" fill="#2d2b28" strokeWidth="2"/><ellipse cx="-6" cy="-58.5" rx="5" ry="1.5" fill="#e8695a" stroke="none"/><path d="M21 -63 L9 -58" strokeWidth="2.4"/><circle cx="21.5" cy="-63" r="2.6" fill="#f6cf5f" strokeWidth="1.6"/><path d="M38 -80 v-13 l9 -3 v13" strokeWidth="2"/><ellipse cx="35.4" cy="-80" rx="3" ry="2.3" fill="#2d2b28" stroke="none"/><ellipse cx="44.4" cy="-83" rx="3" ry="2.3" fill="#2d2b28" stroke="none"/><path d="M-37 -90 v-11 l5 2" strokeWidth="2"/><ellipse cx="-39.6" cy="-90" rx="3" ry="2.3" fill="#2d2b28" stroke="none"/>
+      <Rod d="M-29 1 l3 -13 M29 1 l-3 -13" color="#b98055" width={3} />
+      <path d="M-38 -11 C-39 -24 -39 -37 -37 -48 L37 -48 C39 -37 39 -24 38 -11 C13 -9 -13 -9 -38 -11 Z" fill="#c9966b" />
+      <path d="M-33 -15 V-43 H-5 V-15 Z" fill="#6f4630" strokeWidth={2} />
+      {([[-30, 24, "#e8695a"], [-25.4, 26, "#f6cf5f"], [-20.8, 23, "#8fb4e3"], [-16.2, 25.5, "#8fd0b4"], [-11.6, 24, "#f7b2c4"]] as const).map(([x, tall, fill]) => (
+        <path key={x} d={`M${x - 1.9} -15.6 V${-15.6 - tall} H${x + 1.9} V-15.6 Z`} fill={fill} strokeWidth={1.4} />
+      ))}
+      <path d="M0 -15 V-43 H33 V-15 Z" fill="#b98055" strokeWidth={2} />
+      <circle cx="16.5" cy="-29" r="11.6" fill="#fff6ec" strokeWidth={2} />
+      <circle cx="16.5" cy="-29" r="7.6" fill="#6b5a68" strokeWidth={1.7} />
+      <circle cx="16.5" cy="-29" r="2.8" fill="#f2c14e" strokeWidth={1.3} />
+      <path d="M11.5 -31 C12.2 -33 13.6 -34.2 15.4 -34.6" stroke="#c9bccb" strokeWidth={1.7} />
+      <path d="M-30 -58 C-32 -68 -31 -80 -28 -88 L28 -88 C31 -80 32 -68 30 -58 Z" fill="#f7b2c4" />
+      <path d="M-24 -62 C-25 -70 -24.6 -77 -23 -83 L23 -83 C24.6 -77 25 -70 24 -62 Z" fill="#fbd3dd" strokeWidth={1.7} />
+      <path d={HEART} transform="translate(0 -72) scale(0.5)" fill="#ffffff" stroke="none" />
+      <path d="M-33 -48 L-31 -59 L31 -59 L33 -48 Z" fill="#fff6ec" />
+      <ellipse cx="-6" cy="-57" rx="20" ry="6" fill="#4a4152" strokeWidth={2} />
+      <path d="M-20 -58 C-16 -60.6 -11 -61.4 -6 -61.4 M8 -56 C4 -53.6 -1 -52.8 -6 -52.8" stroke="#9a8ea6" strokeWidth={1.2} />
+      <ellipse cx="-6" cy="-57" rx="6.4" ry="2" fill="#e8695a" strokeWidth={1.2} />
+      <Rod d="M23 -62 L22 -55 L9 -55.6" color="#dfe4ee" width={1.7} />
+      <circle cx="23" cy="-63" r="3.2" fill="#f2c14e" strokeWidth={1.6} />
+      <path d="M38 -80 v-14 l9 -3 v14" strokeWidth={2.4} />
+      <ellipse cx="35.4" cy="-80" rx="3.6" ry="2.8" fill="#b9a4e6" strokeWidth={1.5} />
+      <ellipse cx="44.4" cy="-83" rx="3.6" ry="2.8" fill="#b9a4e6" strokeWidth={1.5} />
+      <path d="M-37 -90 v-12 l6 2.4" strokeWidth={2.4} />
+      <ellipse cx="-39.6" cy="-90" rx="3.6" ry="2.8" fill="#f7b2c4" strokeWidth={1.5} />
     </g>
   ),
   fishbowl: (
@@ -70,7 +186,29 @@ export const ZONE_FURNITURE_ART: Record<string, ReactNode> = {
   ),
   easel: (
     <g transform="translate(56 300)">
-      <path d="M-24 0 L-7 -98 M24 0 L7 -98 M0 -12 L0 -98" strokeWidth="7.800000000000001"/><path d="M-24 0 L-7 -98 M24 0 L7 -98 M0 -12 L0 -98" stroke="#c9966b" strokeWidth="3.6"/><path d="M-26 -92 C-10 -94 10 -94 26 -92 C27 -72 27 -54 26 -36 C10 -34 -10 -34 -26 -36 C-27 -54 -27 -72 -26 -92 Z" fill="#eaf4fb"/><circle cx="12" cy="-76" r="6" fill="#ffd36b" strokeWidth="2"/><path d="M-26.4 -52 C-17 -65 -7 -65 2 -54 C8 -62 17 -62 26.4 -52 L26 -36 C10 -34 -10 -34 -26 -36 Z" fill="#9ccf9a" strokeWidth="2"/><path d="M-31 -32 H31" strokeWidth="8.2"/><path d="M-31 -32 H31" stroke="#c9966b" strokeWidth="4"/><path d="M-9 -99 H9" strokeWidth="7.2"/><path d="M-9 -99 H9" stroke="#c9966b" strokeWidth="3"/><ellipse cx="33" cy="-5" rx="12" ry="6" fill="#e8b97a" strokeWidth="2.4"/><circle cx="27" cy="-6" r="2" fill="#e8695a" stroke="none"/><circle cx="33" cy="-7.4" r="2" fill="#8fb4e3" stroke="none"/><circle cx="39" cy="-5.4" r="2" fill="#f6cf5f" stroke="none"/>
+      <Rod d="M0 -12 L0 -100" color="#a9714a" width={4} />
+      <Rod d="M-25 0 L-7 -99 M25 0 L7 -99" color="#c9966b" width={4.6} />
+      <path d="M-29 -95 C-11 -97 11 -97 29 -95 C30 -74 30 -54 29 -35 C11 -33 -11 -33 -29 -35 C-30 -54 -30 -74 -29 -95 Z" fill="#fffaf0" />
+      <path d="M-25 -91 C-9 -92.6 9 -92.6 25 -91 C26 -73 26 -56 25 -39 C9 -37.4 -9 -37.4 -25 -39 C-26 -56 -26 -73 -25 -91 Z" fill="#bfe2f7" strokeWidth={1.7} />
+      <circle cx="12" cy="-79" r="6" fill="#ffd36b" strokeWidth={1.7} />
+      <path d="M-20 -77 c-2 -5 5 -7 6 -3 c4 -2 7 3 3 5 h-8 c-1 0 -1 -1 -1 -2 Z" fill="#ffffff" strokeWidth={1.3} />
+      <path d="M-25.6 -54 C-17 -68 -8 -68 1 -57 C7 -66 17 -66 25.6 -55 L25 -39 C9 -37.4 -9 -37.4 -25 -39 Z" fill="#a9dba0" strokeWidth={1.7} />
+      <path d="M-25.4 -46 C-14 -53 6 -53 25.4 -45 L25 -39 C9 -37.4 -9 -37.4 -25 -39 Z" fill="#7fc48a" strokeWidth={1.5} />
+      <path d="M-6 -50 v-5 M4 -47 v-5 M14 -48 v-5" stroke="#4f9a62" strokeWidth={1.7} />
+      <circle cx="-6" cy="-57" r="2.8" fill="#f7879f" strokeWidth={1.3} />
+      <circle cx="4" cy="-54" r="2.8" fill="#f6cf5f" strokeWidth={1.3} />
+      <circle cx="14" cy="-55" r="2.8" fill="#e8695a" strokeWidth={1.3} />
+      <Rod d="M-33 -31 H33" color="#c9966b" width={5} />
+      <path d="M-29 -32.4 H6" stroke="#f0d2a8" strokeWidth={1.5} />
+      <Rod d="M-9 -100 H9" color="#c9966b" width={5} />
+      <path d="M-24 -34 v-6 M-19 -34 v-8" strokeWidth={4.6} />
+      <path d="M-24 -34 v-6" stroke="#8fb4e3" strokeWidth={2.2} />
+      <path d="M-19 -34 v-8" stroke="#f7b2c4" strokeWidth={2.2} />
+      <path d="M22 -2 C18 -9 26 -14 36 -13 C48 -12 51 -4 44 -1 C40 1 38 -2 35 -.6 C31 2 25 2 22 -2 Z" fill="#e8b97a" strokeWidth={2.2} />
+      <circle cx="27" cy="-6" r="2.4" fill="#e8695a" strokeWidth={1.2} />
+      <circle cx="33" cy="-9" r="2.4" fill="#f6cf5f" strokeWidth={1.2} />
+      <circle cx="39.6" cy="-8.6" r="2.4" fill="#8fb4e3" strokeWidth={1.2} />
+      <circle cx="43.6" cy="-4.6" r="2.2" fill="#8fd0b4" strokeWidth={1.2} />
     </g>
   ),
   tree: (
@@ -87,7 +225,19 @@ export const ZONE_FURNITURE_ART: Record<string, ReactNode> = {
   ),
   moon: (
     <g transform="translate(56 300)">
-      <circle cx="0" cy="-63" r="27" fill="#fff3b8" opacity="0.6" stroke="none"/><path d="M-13 -31 L-16 0 M13 -31 L16 0 M0 -30 V-5" strokeWidth="3"/><path d="M-22 -34 C-8 -38 8 -38 22 -34 C8 -30 -8 -30 -22 -34 Z" fill="#fff6ec"/><path d="M-7 -36 h14 l-2 -5 h-10 Z" fill="#c9966b" strokeWidth="2.2"/><path d="M100 84 c-9 2-14 10-12 19 2 8 10 13 19 11-6 5-17 4-23-3-6-8-4-20 4-26 4-2 8-3 12-1Z" transform="translate(0 -63) scale(1.25) translate(-93.5 -100)" fill="#f6e7a8" strokeWidth="2"/><path d="M0 -5 L1.4 -1.4 L5 0 L1.4 1.4 L0 5 L-1.4 1.4 L-5 0 L-1.4 -1.4 Z" transform="translate(-23 -82) scale(0.9)" fill="#f6cf5f" strokeWidth="1.67"/><path d="M0 -5 L1.4 -1.4 L5 0 L1.4 1.4 L0 5 L-1.4 1.4 L-5 0 L-1.4 -1.4 Z" transform="translate(24 -52) scale(0.7)" fill="#f6cf5f" strokeWidth="2.14"/><path d="M0 -5 L1.4 -1.4 L5 0 L1.4 1.4 L0 5 L-1.4 1.4 L-5 0 L-1.4 -1.4 Z" transform="translate(19 -86) scale(0.6)" fill="#fff6ec" strokeWidth="2.50"/>
+      <circle cx="0" cy="-64" r="29" fill="#fff3b8" opacity="0.6" stroke="none" />
+      <Rod d="M-15 -31 L-18 0 M15 -31 L18 0 M0 -29 V-3" color="#e8b97a" width={3} />
+      <path d="M-25 -34 C-9 -39 9 -39 25 -34 C26 -31 25 -29 24 -28 C8 -24 -8 -24 -24 -28 C-25 -29 -26 -31 -25 -34 Z" fill="#e8b97a" strokeWidth={2.4} />
+      <path d="M-25 -34 C-9 -39 9 -39 25 -34 C9 -29.6 -9 -29.6 -25 -34 Z" fill="#fff6ec" strokeWidth={2} />
+      <path d="M-10 -35 C-9 -40 -6 -42 0 -42 C6 -42 9 -40 10 -35 C4 -33.4 -4 -33.4 -10 -35 Z" fill="#c9966b" strokeWidth={2.2} />
+      <path d="M11 -88 C-2 -92 -19 -83 -19 -65 C-19 -48 -3 -38 12 -43 C17 -44.6 20 -48 18.6 -49 C6 -46 -4 -54 -4 -66 C-4 -77 3 -83 11 -85 C13.6 -86 13 -87.4 11 -88 Z" fill="#ffe9a0" strokeWidth={2.4} />
+      <path d="M-14.6 -66 C-14 -74 -10 -80 -4 -83" stroke="#ffffff" strokeWidth={2.6} />
+      <path d="M-12.6 -61 C-11.4 -59.4 -9.4 -59.4 -8.2 -61" strokeWidth={1.7} />
+      <path d="M-14.6 -56.6 h.1" stroke="#ffab9c" strokeWidth={3.4} />
+      <path d="M-7.6 -54.6 C-6.4 -53.6 -5.2 -53.8 -4.4 -54.8" strokeWidth={1.4} />
+      {([[-25, -84, 0.62], [24, -54, 0.5], [20, -90, 0.44]] as const).map(([x, y, k]) => (
+        <path key={x} d="M0 -10 l3 6.4 7 .8 -5.2 4.7 1.5 6.9 -6.3 -3.6 -6.3 3.6 1.5 -6.9 -5.2 -4.7 7 -.8 Z" transform={`translate(${x} ${y}) scale(${k})`} fill="#f6cf5f" strokeWidth={1.7 / k} />
+      ))}
     </g>
   ),
   sofa: (
@@ -110,7 +260,34 @@ export const ZONE_FURNITURE_ART: Record<string, ReactNode> = {
   ),
   tea: (
     <g transform="translate(300 300)">
-      <ellipse cx="-41" cy="-4" rx="12" ry="4.6" fill="#f7b2c4" strokeWidth="2.4"/><ellipse cx="41" cy="-4" rx="12" ry="4.6" fill="#8fb4e3" strokeWidth="2.4"/><path d="M-25 -22 L-28 0 M25 -22 L28 0 M0 -20 V-3" strokeWidth="3.4"/><path d="M-38 -30 C-20 -23 20 -23 38 -30 L38 -25.5 C20 -18.5 -20 -18.5 -38 -25.5 Z" fill="#c9966b"/><path d="M-38 -30 C-20 -37 20 -37 38 -30 C20 -23 -20 -23 -38 -30 Z" fill="#fff6ec"/><path d="M-7 -33 C-10 -40 -7 -47 0 -47 C7 -47 10 -40 7 -33 Z" fill="#ffffff" strokeWidth="2.2"/><circle cx="0" cy="-49" r="1.7" fill="#e8695a" strokeWidth="1.4"/><path d="M7.6 -41 c4 -1 5 -4 7 -6 M-7.6 -44 c-5 0 -5 8 0 8" strokeWidth="2"/><path d="M-30 -42 h12 c0 6 -2 10 -6 10 c-4 0 -6 -4 -6 -10 Z" fill="#f7b2c4" strokeWidth="2.2"/><path d="M-30 -40 c-4 0 -4 5 1 5" strokeWidth="1.8"/><path d="M18 -42 h12 c0 6 -2 10 -6 10 c-4 0 -6 -4 -6 -10 Z" fill="#8fb4e3" strokeWidth="2.2"/><path d="M30 -40 c4 0 4 5 -1 5" strokeWidth="1.8"/><path data-part="steam" d="M-24 -46 c-2 -3 2 -5 0 -8 M24 -46 c-2 -3 2 -5 0 -8" strokeWidth="1.6"/>
+      {([[-42, "#f7b2c4", "#fbd3dd"], [42, "#8fb4e3", "#c3d8f2"]] as const).map(([x, fill, light]) => (
+        <g key={x}>
+          <path d={`M${x - 14} -5 C${x - 15} -11 ${x + 15} -11 ${x + 14} -5 C${x + 15} 2 ${x - 15} 2 ${x - 14} -5 Z`} fill={fill} strokeWidth={2.2} />
+          <path d={`M${x - 9} -7 C${x - 5} -8.4 ${x + 2} -8.6 ${x + 6} -8`} stroke={light} strokeWidth={2.2} />
+          <circle cx={x} cy="-4.4" r="1.4" fill={light} stroke="none" />
+        </g>
+      ))}
+      <Rod d="M-25 -22 L-28 0 M25 -22 L28 0" color="#b98055" width={3.4} />
+      <path d="M-40 -31 C-40 -25 -40 -24 -39 -23 C-20 -15 20 -15 39 -23 C40 -24 40 -25 40 -31 Z" fill="#c9966b" />
+      <path d="M-40 -31 C-22 -40 22 -40 40 -31 C22 -22.6 -22 -22.6 -40 -31 Z" fill="#fff6ec" />
+      <path d="M-20 -31 C-10 -35 10 -35 20 -31 C10 -27 -10 -27 -20 -31 Z" fill="#fbd3dd" strokeWidth={1.5} />
+      <path d="M8 -40 C15 -40 14 -46 19 -48 L20.6 -45 C18 -42 15 -36 8 -35 Z" fill="#ffffff" strokeWidth={1.9} />
+      <path d="M-8.6 -45 C-17 -46 -17 -34 -8 -35" strokeWidth={4.6} />
+      <path d="M-8.6 -45 C-17 -46 -17 -34 -8 -35" stroke="#ffffff" strokeWidth={2} />
+      <path d="M-9 -31 C-13 -39 -9 -48 0 -48 C9 -48 13 -39 9 -31 C4 -29.4 -4 -29.4 -9 -31 Z" fill="#ffffff" strokeWidth={2.2} />
+      <path d="M-7 -46.4 C-6 -51 6 -51 7 -46.4 C3 -45 -3 -45 -7 -46.4 Z" fill="#f7b2c4" strokeWidth={1.8} />
+      <circle cx="0" cy="-51.6" r="2.2" fill="#e8695a" strokeWidth={1.4} />
+      <path d={HEART} transform="translate(0 -38) scale(0.32)" fill="#f7879f" stroke="none" />
+      {([[-25, "#f7b2c4", 1], [25, "#8fb4e3", -1]] as const).map(([x, fill, side]) => (
+        <g key={x}>
+          <ellipse cx={x} cy="-30" rx="9" ry="2.8" fill="#ffffff" strokeWidth={1.7} />
+          <path d={`M${x - side * 6} -40 c${-side * 6} 0 ${-side * 6} 7 ${side * 1.5} 6.6`} strokeWidth={2.2} />
+          <path d={`M${x - 7} -42 C${x - 7} -35 ${x - 4.5} -31 ${x} -31 C${x + 4.5} -31 ${x + 7} -35 ${x + 7} -42 Z`} fill={fill} strokeWidth={2} />
+          <ellipse cx={x} cy="-42" rx="7" ry="1.9" fill="#b9774a" strokeWidth={1.6} />
+          <path d={`M${x - 4} -37.6 c.4 1.6 1 2.8 2 3.6`} stroke="#ffffff" strokeWidth={1.6} />
+        </g>
+      ))}
+      <path data-part="steam" d="M-25 -47 c-2.4 -3.4 2.4 -5.4 0 -9 M25 -47 c-2.4 -3.4 2.4 -5.4 0 -9" strokeWidth={1.7} strokeOpacity={0.6} />
     </g>
   ),
   teddy: (
@@ -140,7 +317,25 @@ export const ZONE_FURNITURE_ART: Record<string, ReactNode> = {
   ),
   guitar: (
     <g transform="translate(300 300)">
-      <g transform="rotate(8)"><path d="M0 -52 C-12 -52 -15 -42 -11 -34 C-22 -28 -24 -8 -14 -2 C-6 2 6 2 14 -2 C24 -8 22 -28 11 -34 C15 -42 12 -52 0 -52 Z" fill="#e8b97a"/><path d="M0 -30 L0 -96" strokeWidth="8.8"/><path d="M0 -30 L0 -96" stroke="#b98a62" strokeWidth="4.6"/><path d="M-5.4 -96 h10.8 l1 -13 h-12.8 Z" fill="#b98a62" strokeWidth="2.4"/><path d="M-6.4 -100 h-3 M-6.8 -105 h-3 M6.4 -100 h3 M6.8 -105 h3" strokeWidth="2"/><circle cx="0" cy="-27" r="5.6" fill="#2d2b28" stroke="none"/><path d="M-6.5 -10 h13" strokeWidth="3.2"/><path d="M-1.4 -94 V-10 M1.4 -94 V-10" stroke="#fff6ec" strokeWidth="0.9"/></g>
+      <g transform="rotate(8)">
+        <path d="M0 -55 C-14 -55 -18 -44 -13 -35 C-26 -28 -28 -7 -17 -1 C-8 3 8 3 17 -1 C28 -7 26 -28 13 -35 C18 -44 14 -55 0 -55 Z" fill="#b9693c" />
+        <path d="M0 -51 C-10 -51 -13.6 -43 -9 -34 C-21 -27 -23 -9 -14 -4.4 C-6 -1 6 -1 14 -4.4 C23 -9 21 -27 9 -34 C13.6 -43 10 -51 0 -51 Z" fill="#f0b35f" strokeWidth={1.6} />
+        <path d="M-15.6 -10 C-17 -16 -14.6 -23 -10 -26.6 M-8.6 -40 C-9.4 -44 -7 -47 -4 -47.6" stroke="#ffe3ac" strokeWidth={2.6} />
+        <Rod d="M0 -30 L0 -98" color="#8a5a3c" width={6} />
+        <path d="M-2.6 -90 h5.2 M-2.6 -81 h5.2 M-2.6 -72 h5.2 M-2.6 -63 h5.2 M-2.6 -54 h5.2" stroke="#f2c14e" strokeWidth={1.3} />
+        <path d="M-6 -97 L-8 -112 C-3 -115 3 -115 8 -112 L6 -97 Z" fill="#b9693c" strokeWidth={2.2} />
+        {[-101, -108].map(y => (
+          <g key={y}>
+            <circle cx="-10.5" cy={y} r="2.2" fill="#fff6ec" strokeWidth={1.5} />
+            <circle cx="10.5" cy={y} r="2.2" fill="#fff6ec" strokeWidth={1.5} />
+          </g>
+        ))}
+        <circle cx="0" cy="-26" r="7.6" fill="#fff0d0" strokeWidth={1.6} />
+        <circle cx="0" cy="-26" r="5.4" fill="#5b3a2a" strokeWidth={1.4} />
+        <Rod d="M-7 -9 h14" color="#8a5a3c" width={2.6} />
+        <path d="M-1.8 -96 V-9 M1.8 -96 V-9" stroke="#fff6ec" strokeWidth={0.9} />
+        <path d={HEART} transform="translate(12 -14) rotate(12) scale(0.34)" fill="#e8695a" strokeWidth={4} />
+      </g>
     </g>
   ),
   balloons: (
