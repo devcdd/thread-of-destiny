@@ -151,7 +151,7 @@ export const CarePanel = ({
   const suggested = playing ? undefined : suggestCare(stats, waitOf);
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-[env(safe-area-inset-bottom)]">
-      <ul className="grid max-h-[19.5rem] min-h-[11.5rem] flex-1 grid-cols-4 grid-rows-2 gap-x-2 gap-y-3.5 px-3 pt-2 pb-3 sm:max-h-[24rem]">
+      <ul className="grid max-h-[19.5rem] min-h-[15rem] flex-1 grid-cols-4 grid-rows-2 gap-x-2 gap-y-3.5 px-3 pt-2 pb-3 sm:max-h-[24rem]">
         {ACTIONS.map(info => (
           <li key={info.action} className="min-h-0">
             <CareButton
@@ -212,7 +212,7 @@ const CareButton = ({
           ×{count}
         </span>
       )}
-      <span className={cx("relative flex max-h-14 min-h-0 w-14 flex-1 items-center justify-center transition-transform sm:max-h-16 sm:w-16", wait > 0 ? "[button:active_&]:-rotate-6" : "[button:active_&]:scale-90")}>
+      <span className={cx("relative flex max-h-14 min-h-9 w-14 flex-1 items-center justify-center transition-transform sm:max-h-16 sm:w-16", wait > 0 ? "[button:active_&]:-rotate-6" : "[button:active_&]:scale-90")}>
         {wait > 0 && <WaitRing done={1 - wait / cooldown} color={color} />}
         <span className={cx("flex h-full", wait > 0 && "scale-75 opacity-40")}>{info.icon}</span>
       </span>

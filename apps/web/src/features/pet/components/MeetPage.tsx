@@ -425,6 +425,8 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
           mateAt={hud.mateAt ?? "partnerHome"}
           mateName={input.names.mate}
           partnerName={partnerName}
+          homes={input.homes}
+          isNight={!!weather?.mine?.night}
           onPick={id => stageRef.current?.travel(id)}
           onClose={() => setIsPicking(false)}
         />

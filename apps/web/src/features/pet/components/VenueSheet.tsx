@@ -1,44 +1,41 @@
-import type { ReactNode } from "react";
-import { SIGN_ICONS } from "@/features/pet/meet/venueArt";
-import { VENUE_IDS, venueLabelOf, type TOutdoorId, type TVenueId } from "@/features/pet/meet/venues";
+import { useEffect, useRef } from "react";
+import { FURNITURE_ZONES, type IHome } from "@/features/pet/home";
+import { VENUE_IDS, venueLabelOf, type IHomes, type TVenueId } from "@/features/pet/meet/venues";
 import { haptic } from "@/shared/lib/haptics";
 import { BottomSheet } from "@/shared/ui/BottomSheet";
 import { cx } from "@/shared/ui/ui";
-import { Doodle } from "./PetIcons";
 
-const HOUSE = "M-18 -112 v-18 l14 -13 l14 13 v18 Z";
-const ROOF = "M-23 -128 l19 -18 l19 18";
+/** 바깥 장소의 풍경. pnpm venues로 다시 뽑는다 */
+const VIEWS = import.meta.glob<string>("../meet/views/*.webp", { eager: true, query: "?url", import: "default" });
 
-const HOME_ICONS: Record<Exclude<TVenueId, TOutdoorId>, ReactNode> = {
-  myHome: (
-    <>
-      <path d={HOUSE} fill="#fff6ec" />
-      <path d={ROOF} stroke="#e8695a" strokeWidth={3.4} />
-      <path d="M-8 -112 v-11 h8 v11" fill="#f6cf5f" strokeWidth={2} />
-    </>
-  ),
-  partnerHome: (
-    <>
-      <path d={HOUSE} fill="#fff6ec" />
-      <path d={ROOF} stroke="#f39ab3" strokeWidth={3.4} />
-      <path d="M-4 -115 c-5 -3 -7 -6 -7 -9 c0 -2.4 1.8 -3.6 3.6 -3.6 c1.6 0 2.8 1 3.4 2.2 c0.6 -1.2 1.8 -2.2 3.4 -2.2 c1.8 0 3.6 1.2 3.6 3.6 c0 3 -2 6 -7 9 Z" fill="#e8695a" strokeWidth={1.8} />
-    </>
-  ),
-  ourRoom: (
-    <>
-      <path d="M-20 -124 c0 -12 32 -12 32 0 v8 h-32 Z" fill="#f7b2c4" />
-      <path d="M-26 -122 c0 -4 7 -4 7 0 v5 h30 v-5 c0 -4 7 -4 7 0 v13 h-44 Z" fill="#fbd0da" />
-      <path d="M-20 -109 v4 M12 -109 v4 M-4 -117 v-14" strokeWidth={2.2} />
-      <path d="M-4 -138 c-4 -2.6 -6 -5 -6 -7.4 c0 -2 1.4 -3 3 -3 c1.3 0 2.4 0.8 3 1.9 c0.6 -1.1 1.7 -1.9 3 -1.9 c1.6 0 3 1 3 3 c0 2.4 -2 4.8 -6 7.4 Z" fill="#e8695a" strokeWidth={1.8} />
-    </>
-  ),
+/** 방 그림에서 칸에 보일 자리. 가로세로 비율은 풍경 그림과 같다 */
+const ROOM_VIEW = [8, 26, 330, 230.6] as const;
+
+const RoomView = ({ home }: { home: IHome }) => {
+  const ref = useRef<HTMLCanvasElement>(null);
+  const look = JSON.stringify(home);
+  useEffect(() => {
+    let stop: (() => void) | undefined;
+    let isGone = false;
+    void import("@/features/pet/homeArt").then(({ mountHomeArt }) => {
+      if (!isGone && ref.current) stop = mountHomeArt(ref.current, JSON.parse(look) as IHome, ROOM_VIEW);
+    });
+    return () => {
+      isGone = true;
+      stop?.();
+    };
+  }, [look]);
+  return <canvas ref={ref} aria-hidden className="size-full object-cover" />;
 };
 
-const VenueIcon = ({ id }: { id: TVenueId }) => (
-  <Doodle className="size-12">
-    <g transform="scale(0.89) translate(31 154)">{id === "myHome" || id === "partnerHome" || id === "ourRoom" ? HOME_ICONS[id] : SIGN_ICONS[id]}</g>
-  </Doodle>
-);
+const roomOf = (id: TVenueId, { mine, partner, ours }: IHomes): IHome | undefined => {
+  if (id === "myHome") return mine;
+  if (id === "partnerHome") return partner;
+  if (id !== "ourRoom") return undefined;
+  // 우리 방은 아무 데나 놓는 방이라 이 그림에는 자리마다 하나씩만 옮겨 놓는다.
+  const byZone = new Map(ours.items.map(({ name }) => [FURNITURE_ZONES[name], name]));
+  return { ...ours.look, furniture: [...byZone.values()] };
+};
 
 /** 만나기에서 갈 곳을 고르는 시트. mateAt은 상대 캐릭터가 있는 장소고, 상대 이름을 그 칸에 붙인다 */
 export const VenueSheet = ({
@@ -46,6 +43,8 @@ export const VenueSheet = ({
   mateAt,
   mateName,
   partnerName,
+  homes,
+  isNight,
   onPick,
   onClose,
 }: {
@@ -53,16 +52,19 @@ export const VenueSheet = ({
   mateAt: TVenueId;
   mateName: string;
   partnerName: string;
+  homes: IHomes;
+  isNight: boolean;
   onPick: (id: TVenueId) => void;
   onClose: () => void;
 }) => (
   <BottomSheet label="어디로 갈까요" onClose={onClose}>
     {close => (
-      <div className="px-4 pt-1 pb-[max(1rem,env(safe-area-inset-bottom))]">
-        <h2 className="px-1 pb-2 text-[1.05rem] font-bold">어디로 갈까요</h2>
-        <div className="grid max-h-[64dvh] grid-cols-3 gap-2.5 overflow-y-auto overscroll-contain px-1 pt-1 pb-3">
+      <div className="px-3 pt-1 pb-[max(1rem,env(safe-area-inset-bottom))]">
+        <h2 className="px-2 pb-2 text-[1.05rem] font-bold">어디로 갈까요</h2>
+        <div className="grid max-h-[64dvh] grid-cols-2 gap-x-3 gap-y-3.5 overflow-y-auto overscroll-contain px-1 pt-1 pb-3 min-[24rem]:grid-cols-3 min-[24rem]:gap-x-2.5 sm:grid-cols-4">
           {VENUE_IDS.map(id => {
             const isHere = id === here;
+            const room = roomOf(id, homes);
             return (
               <button
                 key={id}
@@ -73,13 +75,16 @@ export const VenueSheet = ({
                   onPick(id);
                   close();
                 }}
-                className={cx("flex min-w-0 flex-col items-center rounded-2xl px-1 pt-2 pb-1.5", isHere ? "bg-ink/10" : "game-tile active:translate-y-0.5")}
+                className={cx("game-tile relative aspect-[372/300] min-w-0 rounded-2xl p-1 pb-6.5 transition-transform", isHere ? "ring-3 ring-[#ff9d3c]" : "active:translate-y-0.5")}
               >
-                <VenueIcon id={id} />
-                <span className="mt-0.5 w-full truncate text-center text-[0.9rem] font-bold">{venueLabelOf(id, partnerName)}</span>
-                <span className="flex h-5 max-w-full items-center gap-1 text-[0.7rem]">
-                  {id === mateAt && <span className="min-w-0 truncate rounded-full bg-[#ffe1e8] px-1.5 font-bold text-[#2d2b28]">{mateName}</span>}
-                  {isHere && <span className="shrink-0 text-muted">지금 여기</span>}
+                <span className="relative block size-full overflow-hidden rounded-xl bg-ink/10">
+                  {room ? <RoomView home={room} /> : <img src={VIEWS[`../meet/views/${id}.webp`]} alt="" draggable={false} className="size-full object-cover" />}
+                  {isNight && !room && <span className="absolute inset-0 bg-[#7484d6] mix-blend-multiply" />}
+                </span>
+                <span className="absolute inset-x-1 bottom-1 truncate text-center text-[0.9rem] leading-5 font-bold">{venueLabelOf(id, partnerName)}</span>
+                <span className="absolute inset-x-0 -top-1 flex justify-center gap-1 px-1 text-[0.7rem] leading-4 font-bold">
+                  {isHere && <span className="shrink-0 rounded-full bg-[#ff9d3c] px-1.5 py-0.5 text-[#3b2214] shadow-sm">지금 여기</span>}
+                  {id === mateAt && <span className="min-w-0 truncate rounded-full bg-[#ff8fab] px-1.5 py-0.5 text-[#3b1420] shadow-sm">{mateName}</span>}
                 </span>
               </button>
             );
