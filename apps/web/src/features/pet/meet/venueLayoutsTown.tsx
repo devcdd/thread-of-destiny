@@ -4,7 +4,7 @@ import { BalloonCart, BunStall, Bunting, CandyCart, ClawMachine, Crates, FairSky
 import { FAR_TREES, FRONT_EDGE, HILLS, houseLookOf, ROAD, ROAD_EDGE, specks, tufts, wildBlooms, type ILayout } from "./venueLayout";
 import { flat, grow, pieceOf, scatter, stand } from "./venuePieces";
 import { burst, campfire, crab, lanterns, pet, pickups, staged } from "./venueProps";
-import { balloons, carousel, clawGame, fireworks, photoFlash, striker, wheel } from "./venuePropsTown";
+import { balloons, carousel, clawGame, fireworks, fountainJets, photoFlash, striker, wheel } from "./venuePropsTown";
 
 /** 동네와 그 동쪽으로 이어지는 바닷가, 놀이공원, 시장의 그림 배치 */
 
@@ -73,6 +73,7 @@ export const VILLAGE: ILayout = {
   ],
   props: [
     pet("cat"),
+    fountainJets(1000, 668, 692),
     burst(
       "fountain",
       (toy, value, world) => {

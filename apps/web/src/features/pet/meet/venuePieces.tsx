@@ -133,7 +133,6 @@ const stretch = (ctx: CanvasRenderingContext2D, y: number, sx: number, sy: numbe
 
 /** 따로 움직이는 부분을 그릴 때 좌표를 옮긴다. t는 조각마다 엇갈리게 한 시간이고 x, y는 그 부분에 적어 둔 축이다 */
 const SWAYS: Record<string, (ctx: CanvasRenderingContext2D, t: number, x: number, y: number) => void> = {
-  spray: (ctx, t) => stretch(ctx, -84, 1 + Math.sin(t * 7) * 0.05, 1 + Math.sin(t * 9.4) * 0.09),
   wag: (ctx, t) => turn(ctx, 16, -6, Math.sin(t * 2.6) * 0.22),
   frond: (ctx, t) => turn(ctx, 50, -262, Math.sin(t * 1.1) * 0.035),
   flame: (ctx, t) => stretch(ctx, -10, 1 + Math.sin(t * 13) * 0.08, 1 + Math.sin(t * 9) * 0.14),

@@ -28,6 +28,15 @@ export const createHomeShell = ({ span: [left, right], doorX, floorEdge, roof: r
   const kiln = createStillKiln({ isSnowy: settled === "snowy" });
   const door = pieceOf(<HomeDoor />, doorX, WALL_FOOT + 2, { isFlat: true });
   const mat = pieceOf(<DoorMat />, doorX, WALL_FOOT + 6, { isFlat: true });
+  const cornice = pieceOf(
+    <>
+      <rect x={left + 1} y={CEILING + 11} width={right - left - 2} height="8" fill="#ecd9c2" />
+      <rect x={left + 1} y={CEILING + 1} width={right - left - 2} height="11" fill="#fff6e8" />
+    </>,
+    0,
+    0,
+    { isFlat: true },
+  );
   const middle = (left + right) / 2;
   const ground = floorEdge + FOOTING;
   const roof = pieceOf(
@@ -35,8 +44,10 @@ export const createHomeShell = ({ span: [left, right], doorX, floorEdge, roof: r
       <path d={`M${middle + 150} -318 L${middle + 150} -420 L${middle + 206} -420 L${middle + 206} -262 Z`} fill="#e3b9a0" />
       <path d={`M${middle + 142} -420 h72 v-16 h-72 Z`} fill="#c98f76" />
       <path d={`M${left - 70} ${CEILING + 4} L${middle} ${CEILING - 372} L${right + 70} ${CEILING + 4} Z`} fill={roofColor} data-mat="roof" />
-      <circle cx={middle} cy="-262" r="30" fill={isLampTime(sky) ? "#ffe08a" : "#cfe6f7"} />
-      <path d={`M${middle} -292 v60 M${middle - 30} -262 h60`} strokeWidth={2.6} />
+      <circle cx={middle} cy="-262" r="35" fill="#fff6e8" />
+      <circle cx={middle} cy="-262" r="26" fill={isLampTime(sky) ? "#ffe08a" : "#cfe6f7"} />
+      <path d={`M${middle - 2.5} -286 h5 v21.500 h21.500 v5 h-21.500 v21.500 h-5 v-21.500 h-21.500 v-5 h21.500 Z`} fill="#fff6e8" stroke="none" />
+      <path d={`M${middle - 40} -231 h80 v9 h-80 Z`} fill="#fff6e8" />
     </>,
     0,
     0,
@@ -129,9 +140,10 @@ export const createHomeShell = ({ span: [left, right], doorX, floorEdge, roof: r
     update(dt: number) {
       time += dt;
     },
-    /** 방을 GPU로 그릴 때 벽에 얹을 문과 발판 */
-    extras: [door, mat].map((piece, index): IStageExtra => ({ key: index === 0 ? "homeDoor" : "doorMat", inks: () => piece.runs.flatMap(run => run.inks), place: pen => pen.translate(piece.x, piece.y) })),
+    /** 방을 GPU로 그릴 때 벽에 얹을 문과 발판, 천장 몰딩. 몰딩은 집마다 폭이 달라서 이름에 폭을 넣는다 */
+    extras: ([["homeDoor", door], ["doorMat", mat], [`cornice${left},${right},${CEILING}`, cornice]] as const).map(([key, piece]): IStageExtra => ({ key, inks: () => piece.runs.flatMap(run => run.inks), place: pen => pen.translate(piece.x, piece.y) })),
     drawDoor(ctx: CanvasRenderingContext2D) {
+      drawPiece(ctx, kiln, cornice, 0);
       drawPiece(ctx, kiln, door, 0);
       drawPiece(ctx, kiln, mat, 0);
     },

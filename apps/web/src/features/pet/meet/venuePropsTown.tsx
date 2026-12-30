@@ -8,6 +8,81 @@ import type { TPropMaker } from "./venueProps";
 const INK = "#2d2b28";
 const TURN = Math.PI * 2;
 
+/** 분수 윗접시에서 물이 뜨는 높이와 아래 못의 수면. 분수 그림(Fountain)의 좌표다 */
+const [JET_TOP, POOL] = [-84, -23];
+const DROPS = (() => {
+  const random = seeded(17);
+  return Array.from({ length: 26 }, (_, index) => ({ side: index % 2 ? 1 : -1, reach: 38 + random() * 26, rise: 26 + random() * 26, pace: 0.72 + random() * 0.3, delay: random(), size: 1.5 + random() * 1.7 }));
+})();
+
+/** 분수의 솟는 물과 넘쳐 떨어지는 물, 못에 퍼지는 물결. x와 ground는 분수가 선 자리고 y는 분수 그림의 원점이다 */
+export const fountainJets =
+  (x: number, ground: number, y: number): TPropMaker =>
+  kit => {
+    const draw = (ctx: CanvasRenderingContext2D) => {
+      const t = kit.now();
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.lineCap = "round";
+      for (let index = 0; index < 4; index++) {
+        const grown = (t * 0.7 + index / 4) % 1;
+        ctx.beginPath();
+        ctx.ellipse(index % 2 ? 48 : -48, POOL + 2, 6 + grown * 24, 2 + grown * 6, 0, 0, TURN);
+        ctx.lineWidth = 2;
+        ctx.strokeStyle = `rgba(255, 255, 255, ${0.7 * (1 - grown)})`;
+        ctx.stroke();
+      }
+      const fall = ctx.createLinearGradient(0, -80, 0, POOL);
+      fall.addColorStop(0, "rgba(255, 255, 255, 0.92)");
+      fall.addColorStop(0.45, "rgba(196, 233, 250, 0.72)");
+      fall.addColorStop(1, "rgba(150, 212, 240, 0.4)");
+      for (const side of [-1, 1]) {
+        const sway = Math.sin(t * 5 + side) * 1.6;
+        ctx.beginPath();
+        ctx.moveTo(side * 22, -80);
+        ctx.quadraticCurveTo(side * (50 + sway), -76, side * (57 + sway), POOL + 1);
+        ctx.quadraticCurveTo(side * 48, POOL + 5, side * (39 + sway * 0.6), POOL + 1);
+        ctx.quadraticCurveTo(side * 37, -62, side * 22, -74);
+        ctx.closePath();
+        ctx.fillStyle = fall;
+        ctx.fill();
+        ctx.setLineDash([11, 9]);
+        ctx.lineDashOffset = -t * 62;
+        ctx.lineWidth = 1.8;
+        ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
+        for (const inset of [0, 8]) {
+          ctx.beginPath();
+          ctx.moveTo(side * (30 - inset * 0.4), -78);
+          ctx.quadraticCurveTo(side * (49 - inset + sway), -72, side * (53 - inset + sway), POOL);
+          ctx.stroke();
+        }
+        ctx.setLineDash([]);
+      }
+      const tall = 44 + Math.sin(t * 7) * 3 + Math.sin(t * 3.1) * 3;
+      const jet = ctx.createLinearGradient(0, JET_TOP - tall, 0, JET_TOP);
+      jet.addColorStop(0, "rgba(255, 255, 255, 0.95)");
+      jet.addColorStop(1, "rgba(164, 219, 245, 0.75)");
+      ctx.beginPath();
+      ctx.moveTo(-7, JET_TOP + 2);
+      ctx.quadraticCurveTo(-3, JET_TOP - tall * 0.6, -4.5, JET_TOP - tall);
+      ctx.quadraticCurveTo(0, JET_TOP - tall - 7, 4.5, JET_TOP - tall);
+      ctx.quadraticCurveTo(3, JET_TOP - tall * 0.6, 7, JET_TOP + 2);
+      ctx.closePath();
+      ctx.fillStyle = jet;
+      ctx.fill();
+      for (const { side, reach, rise, pace, delay, size } of DROPS) {
+        const p = (t * pace + delay) % 1;
+        const top = JET_TOP - tall * 0.8;
+        ctx.beginPath();
+        ctx.arc(side * reach * p, top + (POOL - top) * p * p - rise * 2.2 * p * (1 - p), size * (1 - p * 0.3), 0, TURN);
+        ctx.fillStyle = `rgba(${p < 0.5 ? "255, 255, 255" : "214, 240, 252"}, ${0.95 - p * 0.35})`;
+        ctx.fill();
+      }
+      ctx.restore();
+    };
+    return { drawables: () => [{ ground: ground + 0.1, draw }] };
+  };
+
 /** 천천히 도는 관람차. x와 ground는 다리가 선 자리다 */
 export const wheel =
   (x: number, ground: number): TPropMaker =>

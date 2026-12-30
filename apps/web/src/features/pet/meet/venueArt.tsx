@@ -214,10 +214,16 @@ export const House = ({ wall, roof, isLit }: IHouseLook) => {
       <path d="M92 -300 L92 -372 L132 -372 L132 -268 Z" fill="#e3b9a0" />
       <path d="M86 -372 h52 v-12 h-52 Z" fill="#c98f76" />
       <path d="M-172 0 C-174 -70 -174 -140 -172 -214 L172 -214 C174 -140 174 -70 172 0 Z" fill={wall} />
-      <path d="M-172 -16 C-60 -20 60 -20 172 -16 L172 0 L-172 0 Z" fill="#ffffff" fillOpacity={0.6} strokeWidth={2.2} strokeOpacity={0.5} />
+      <path d="M-172 -16 C-60 -20 60 -20 172 -16 L172 0 L-172 0 Z" fill={STONE_LIGHT} />
+      {[-158, -128, -96, -70, 72, 100, 130, 158].map((x, i) => (
+        <path key={x} d={`M${x} -17 v16`} strokeWidth={2} strokeOpacity={i % 2 ? 0.3 : 0.4} />
+      ))}
       <path d="M-212 -200 C-150 -262 -70 -326 0 -368 C70 -326 150 -262 212 -200 C150 -214 -150 -214 -212 -200 Z" fill={roof} data-mat="roof" />
-      <circle cx="0" cy="-262" r="22" fill={glass} />
-      <path d="M0 -284 v44 M-22 -262 h44" strokeWidth={2.4} />
+      <path d="M-206 -203 C-150 -215 150 -215 206 -203 L206 -193 C150 -205 -150 -205 -206 -193 Z" fill={CREAM} />
+      <circle cx="0" cy="-262" r="28" fill={CREAM} />
+      <circle cx="0" cy="-262" r="20" fill={glass} />
+      <path d="M-2 -281 h4 v17 h17 v4 h-17 v17 h-4 v-17 h-17 v-4 h17 Z" fill={CREAM} stroke="none" />
+      <path d="M-32 -238 h64 v7 h-64 Z" fill={CREAM} />
       <path d="M-44 0 L-44 -122 C-44 -152 44 -152 44 -122 L44 0 Z" fill={TRUNK} />
       <path d="M-36 0 L-36 -120 C-36 -144 36 -144 36 -120 L36 0 Z" fill={WOOD_LIGHT} />
       <circle cx="0" cy="-100" r="14" fill={glass} strokeWidth={2.4} />
@@ -225,8 +231,16 @@ export const House = ({ wall, roof, isLit }: IHouseLook) => {
       <path d="M0 -172 c-8 -5 -12 -9 -12 -14 c0 -4 3 -6 6 -6 c3 0 5 2 6 4 c1 -2 3 -4 6 -4 c3 0 6 2 6 6 c0 5 -4 9 -12 14 Z" fill={CORAL} strokeWidth={2.2} />
       {[-106, 106].map(x => (
         <g key={x} transform={`translate(${x} 0)`}>
+          {[-51, 51].map(at => (
+            <g key={at}>
+              <path d={`M${at - 11} -152 h22 v70 h-22 Z`} fill={roof} />
+              <path d={`M${at - 6} -142 h12 M${at - 6} -132 h12 M${at - 6} -122 h12 M${at - 6} -112 h12`} strokeWidth={2} strokeOpacity={0.35} />
+            </g>
+          ))}
+          <path d="M-41 -156 C-14 -159 14 -159 41 -156 L41 -80 L-41 -80 Z" fill={CREAM} />
           <path d="M-36 -150 C-12 -153 12 -153 36 -150 C38 -128 38 -106 36 -84 C12 -81 -12 -81 -36 -84 C-38 -106 -38 -128 -36 -150 Z" fill={glass} />
-          <path d="M0 -151 v68 M-37 -117 h74" strokeWidth={2.6} />
+          <path d="M-28 -138 L-16 -148 M-27 -127 L-7 -145" stroke="#ffffff" strokeWidth={3.4} strokeOpacity={0.75} />
+          <path d="M-2.500 -152 h5 v68 h-5 Z M-36 -119.500 h72 v5 h-72 Z" fill={CREAM} stroke="none" />
           <path d="M-44 -84 h88 l-6 20 h-76 Z" fill={WOOD} />
           <path d="M-38 -84 C-44 -98 -30 -102 -24 -96 C-18 -106 -6 -104 0 -98 C6 -106 20 -104 24 -96 C32 -102 44 -96 38 -84 Z" fill={LEAF_DARK} strokeWidth={2} data-mat="leaf" />
           <BloomHead x={-23} y={-93} r={10} color={PINK} turn={-14} />
@@ -299,7 +313,7 @@ export const Rock = ({ k = 1 }: { k?: number }) => (
   </g>
 );
 
-/** 분수. 물줄기(spray)는 따로 일렁인다 */
+/** 분수. 솟고 떨어지는 물은 venuePropsTown의 fountainJets가 그린다 */
 export const Fountain = () => (
   <>
     <path d="M-98 -22 C-96 14 96 14 98 -22 C60 -2 -60 -2 -98 -22 Z" fill={STONE} />
@@ -308,10 +322,6 @@ export const Fountain = () => (
     <path d="M-50 -24 c14 -5 28 -5 40 0 M16 -18 c12 -4 24 -4 34 0" stroke="#ffffff" strokeWidth={2.4} strokeOpacity={0.8} />
     <path d="M-13 -24 L-9 -78 L9 -78 L13 -24 Z" fill={STONE_LIGHT} />
     <path d="M-38 -80 C-32 -62 32 -62 38 -80 C22 -88 -22 -88 -38 -80 Z" fill={STONE} />
-    <g data-part="spray" stroke="#6fbfe6" strokeWidth={3.4}>
-      <path d="M0 -84 L0 -128 M-4 -86 C-8 -118 -30 -120 -40 -92 M4 -86 C8 -118 30 -120 40 -92" />
-      <path d="M-46 -84 v8 M46 -84 v8 M0 -136 v-6" strokeWidth={2.6} />
-    </g>
   </>
 );
 
