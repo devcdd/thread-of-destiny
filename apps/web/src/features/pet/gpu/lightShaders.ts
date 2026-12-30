@@ -147,15 +147,17 @@ uniform vec2 u_size;
 uniform vec3 u_iris;
 uniform float u_time;
 ${COMMON}
+const float KNEE = 0.8;
+vec3 eased(vec3 c) { return min(c, KNEE) + (1.0 - KNEE) * (1.0 - exp(-max(c - KNEE, 0.0) / (1.0 - KNEE))); }
 void main() {
   vec2 pixel = v_uv * u_size;
   float out_ = u_iris.z >= 0.0 ? smoothstep(-1.0, 1.0, length(pixel - u_iris.xy) - u_iris.z) : 0.0;
   vec3 c = texture(u_scene, v_uv).rgb;
   // 1을 넘지 않게 더해서 하얀 등갓에 그린 무늬가 빛에 묻히지 않는다.
   c += texture(u_halo, v_uv).rgb * max(1.0 - c, 0.0) + texture(u_bloom, v_uv).rgb;
-  // 밝은 데만 부드럽게 눌러서 벽지와 옷 색은 고른 그대로 보인다.
-  const float KNEE = 0.8;
-  c = min(c, KNEE) + (1.0 - KNEE) * (1.0 - exp(-max(c - KNEE, 0.0) / (1.0 - KNEE)));
+  // 밝은 데만 부드럽게 눌러서 벽지와 옷 색은 고른 그대로 보인다. 색마다 따로 누른 값만 쓰면 불빛 옆이 모두 하얘져서, 색을 지킨 값과 섞는다.
+  float peak = max(c.r, max(c.g, c.b));
+  c = mix(eased(c), c * eased(vec3(peak)).r / max(peak, 0.001), 0.55);
   vec2 q = v_uv - 0.5;
   c *= 1.0 - dot(q, q) * 0.16;
   c = toGamma(c);

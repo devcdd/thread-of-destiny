@@ -80,18 +80,27 @@ export const skyUniforms = (kind: TKind, when: TWhen): TUniforms => {
 const WARM: TRgb = [1, 0.7, 0.34];
 const TINTS: Record<string, TRgb> = { "255, 140, 178": [1, 0.3, 0.5], "140, 190, 255": [0.35, 0.58, 1] };
 
+/** 불빛이 겹친 자리가 하얗게 타지 않게, 가까이에 다른 불이 많을수록 하나하나를 약하게 켠다 */
+const shareLight = (lamps: ILamp[]): ILamp[] =>
+  lamps.map(lamp => {
+    const crowd = lamps.reduce((sum, other) => (other === lamp ? sum : sum + Math.max(0, 1 - Math.hypot(other.x - lamp.x, other.y - lamp.y) / other.r)), 0);
+    return { ...lamp, strength: lamp.strength / (1 + crowd * 0.45) };
+  });
+
 /** 켜 둔 조명. 어두울수록 세게 빛난다 */
 export const lampsIn = ({ room, time, darkness }: Pick<IStageFrame, "room" | "time" | "darkness">): ILamp[] =>
-  room.state.items.flatMap(item =>
-    room.isLit(item)
-      ? LIGHTS[item.name]!.map(({ x, y, r, tint }, i) => ({
+  shareLight(
+    room.state.items
+      .filter(item => room.isLit(item))
+      .flatMap(item =>
+        LIGHTS[item.name]!.map(({ x, y, r, tint }, i) => ({
           x,
           y: y - item.drop.p,
           r: r * (1 + nightOf(darkness) * 0.85),
           color: tint ? (TINTS[tint] ?? WARM) : WARM,
           strength: (0.3 + nightOf(darkness) * 1.05 + deepOf(darkness) * 0.1) * (TWINKLING.has(item.name) ? 0.72 + Math.sin(time * 3 + i * 1.9) * 0.28 : 0.95 + Math.sin(time * 1.7) * 0.05),
-        }))
-      : [],
+        })),
+      ),
   );
 
 /** 셰이더가 한 번에 셀 수 있는 만큼만 큰 조명부터 넘긴다 */
