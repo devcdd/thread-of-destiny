@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { cx, smoothScroll, TAP_AREA, TAP_AREA_ROW } from "@/shared/ui/ui";
 import type { ILookColor } from "@/features/pet/lookTabs";
 import { LockIcon } from "./PetIcons";
@@ -77,8 +77,8 @@ const Swatches = ({ color, isLocked, onPick }: { color: ILookColor; isLocked: (n
             aria-label={locked ? `${color.names[name]}, 실타래로 열어야 해요` : color.names[name]}
             aria-pressed={isOn}
             onClick={() => onPick(name)}
-            className={cx("flex size-8 shrink-0 items-center justify-center rounded-full border border-ink/20 active:opacity-60", TAP_AREA, isOn && "ring-2 ring-ink ring-offset-2 ring-offset-paper")}
-            style={{ background: hex }}
+            className={cx("flex size-8 shrink-0 items-center justify-center rounded-full active:scale-90", TAP_AREA, "game-paint", isOn && "outline-3 outline-offset-2 outline-[#ee7d20]")}
+            style={{ "--paint": hex } as CSSProperties}
           >
             {locked && <LockIcon className="size-3.5 opacity-70" />}
           </button>

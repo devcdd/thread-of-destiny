@@ -31,12 +31,6 @@ export interface ILook {
   sky: TSky | null | undefined;
 }
 
-export const SKIES = {
-  day: ["#a9d6f5", "#eaf6fb"],
-  cloudy: ["#c6d2dc", "#eef1f4"],
-  night: ["#232a55", "#56598f"],
-} as const;
-
 /** 그림을 구워 두는 화소 배율의 상한. 넓은 방과 큰 나무를 기기 배율대로 구우면 메모리를 너무 쓴다 */
 export const BAKE_RATIO = 2.6;
 

@@ -28,15 +28,14 @@ export const PickTile = ({
     aria-pressed={isOn}
     onClick={onClick}
     className={cx(
-      "game-tile relative flex min-w-0 flex-col overflow-hidden rounded-2xl border active:scale-95",
-      // 어두운 화면에서는 밝은 테두리가 크림색 그림에 섞여서 사이를 띄운다.
-      isOn ? "border-ink ring-2 ring-ink dark:border-paper dark:ring-offset-2 dark:ring-offset-paper" : "border-line hover:border-ink/30",
+      "game-tile relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-line active:scale-95",
+      isOn ? "game-picked" : "hover:border-ink/30",
     )}
   >
     {children}
     {isGifted && !isOn && <span className="absolute top-1 left-1 rounded-full bg-thread px-1.5 text-[0.65rem] leading-4 font-bold text-paper">선물</span>}
     {isOn ? (
-      <span className="absolute top-1 right-1 flex size-5 items-center justify-center rounded-full bg-ink text-paper ring-2 ring-paper">
+      <span className="game-badge absolute top-1 right-1 flex size-5 items-center justify-center rounded-full">
         <CheckIcon className="size-3.5" />
       </span>
     ) : (

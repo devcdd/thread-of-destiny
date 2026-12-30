@@ -257,7 +257,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
                 TAP_AREA_Y,
                 // "나"는 한 글자라 좁아서 화면 끝까지 누르는 자리를 넓힌다.
                 value === "partner" ? "min-w-0" : "shrink-0 after:-right-3.5",
-                view === value ? "bg-[#6b4839] font-bold text-white shadow-[inset_0_2px_3px_rgb(40_20_12/0.5)]" : "text-[#4a332b]/75",
+                view === value ? "bg-linear-to-b from-[#ffcf8c] to-[#ffb052] font-bold text-[#4a332b] shadow-[inset_0_1.5px_0_rgb(255_255_255/0.75),inset_0_-2px_2px_rgb(140_82_50/0.22),0_1px_2px_rgb(58_34_24/0.3)]" : "text-[#4a332b]/75",
               )}
             >
               {/* 고른 탭만 굵게 바뀌어도 폭이 그대로이게 굵은 글씨 폭을 늘 잡아 둔다. */}
@@ -934,16 +934,16 @@ const NameTag = ({ name }: { name: string }) => (
 const HistoryList = ({ history, doneOnly = false }: { history?: IPetHistory[]; doneOnly?: boolean }) => {
   const byAction = new Map((history ?? []).map(item => [item.action, item]));
   return (
-    <ul className="divide-y divide-line">
+    <ul className="grid grid-cols-2 gap-2.5 pb-1">
       {ACTIONS.filter(({ action }) => !doneOnly || byAction.has(action)).map(({ action, label, icon }) => {
         const item = byAction.get(action);
         return (
-          <li key={action} className="flex items-center gap-3 py-2.5">
-            <span className="flex size-9 shrink-0 items-center justify-center [&>svg]:size-9">{icon}</span>
-            <span className="min-w-0 flex-1 font-bold">{label}</span>
-            <span className="text-right tabular-nums">
-              <span className="block font-bold">{item?.count ?? 0}번</span>
-              <span className="block text-[0.78rem] text-muted">{item ? agoOf(item.lastAt) : "아직 안 했어요"}</span>
+          <li key={action} className={cx("game-tile flex items-center gap-2 rounded-2xl py-2.5 pr-2 pl-2.5", !item && "opacity-60")}>
+            <span className="flex size-11 shrink-0 items-center justify-center [&>svg]:size-11">{icon}</span>
+            <span className="min-w-0 flex-1 leading-tight">
+              <span className="block text-[0.82rem] font-bold">{label}</span>
+              <span className="block text-[1.1rem] font-bold tabular-nums">{item?.count ?? 0}번</span>
+              <span className="block text-[0.74rem] text-muted tabular-nums">{item ? agoOf(item.lastAt) : "아직 안 했어요"}</span>
             </span>
           </li>
         );
@@ -1034,8 +1034,8 @@ const GenderSetup = ({ partnerName, swapPrice, topBar, onPicked }: { partnerName
                 setGender(choice.gender);
               }}
               className={cx(
-                "flex flex-col items-center rounded-3xl border-2 bg-card pt-3 pb-4 transition-transform active:scale-95",
-                gender === choice.gender ? "border-ink" : "border-line",
+                "game-tile flex flex-col items-center rounded-3xl pt-3 pb-4 transition-transform active:scale-95",
+                gender === choice.gender && "game-picked",
               )}
             >
               <Character spec={choice.spec} label={`${GENDER_LABELS[choice.gender]} 캐릭터`} size={130} />
@@ -1352,8 +1352,8 @@ const MoodPicker = ({
               setSelected(info.mood);
             }}
             className={cx(
-              "flex flex-col items-center rounded-2xl border-2 pt-1 pb-1.5 transition-transform active:scale-95 disabled:opacity-60",
-              selected === info.mood ? "border-ink bg-paper" : "border-line bg-card",
+              "game-tile flex flex-col items-center rounded-2xl pt-1 pb-1.5 transition-transform active:scale-95 disabled:opacity-60",
+              selected === info.mood && "game-picked",
             )}
           >
             <Character spec={{ ...character, ...info.face }} label={`${info.label} 표정`} size={64} plain crop={MOOD_CROP} />

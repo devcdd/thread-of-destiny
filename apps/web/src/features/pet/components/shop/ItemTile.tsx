@@ -34,8 +34,8 @@ export const ItemTile = memo(({
       aria-pressed={isPicked}
       onClick={() => onToggle(id)}
       className={cx(
-        "relative flex h-full w-full flex-col items-center rounded-2xl border bg-card p-1 pb-1.5 text-center active:scale-95",
-        isPicked ? "border-ink ring-2 ring-ink" : "border-line hover:border-ink/30",
+        "game-tile relative flex h-full w-full flex-col items-center rounded-2xl border border-line p-1 pb-1.5 text-center active:scale-95",
+        isPicked ? "game-picked" : "hover:border-ink/30",
       )}
     >
       <ItemThumb id={id} spec={spec} home={home} className="w-full" />
@@ -49,8 +49,7 @@ export const ItemTile = memo(({
       </span>
       {isNew && <span className="absolute top-2 left-2 rounded-full bg-thread px-1.5 text-[0.65rem] leading-5 font-bold text-paper">새로 나옴</span>}
       {isPicked && (
-        // 그림 바탕이 늘 밝아서 어두운 화면에서도 색을 뒤집지 않는다.
-        <span className="absolute top-2 right-2 flex size-5 items-center justify-center rounded-full bg-[#2d2b28] text-white">
+        <span className="game-badge absolute top-2 right-2 flex size-5 items-center justify-center rounded-full">
           <CheckIcon className="size-3.5" />
         </span>
       )}

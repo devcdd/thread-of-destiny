@@ -485,6 +485,37 @@ body {
   }
 }
 
+/* 고른 칸에 두르는 테두리. 칸의 그림자와 겹치지 않게 outline으로 그린다 */
+@utility game-picked {
+  outline: 3px solid #ee7d20;
+  outline-offset: -1px;
+  @variant dark {
+    outline-color: #ffb65c;
+  }
+}
+
+/* 고른 칸의 귀퉁이에 붙는 표시 */
+@utility game-badge {
+  color: #fff;
+  background: linear-gradient(180deg, #ffab4d, #ec7517);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.6),
+    0 0 0 2px var(--color-paper),
+    0 2px 4px rgb(58 34 24 / 0.35);
+}
+
+/* 색을 고르는 동그라미. 물감 방울처럼 위에는 빛이 맺히고 아래는 그늘진다. 색은 --paint로 준다 */
+@utility game-paint {
+  background:
+    radial-gradient(ellipse 46% 30% at 38% 22%, rgb(255 255 255 / 0.75), rgb(255 255 255 / 0) 100%),
+    radial-gradient(circle at 50% 28%, rgb(255 255 255 / 0.22), rgb(255 255 255 / 0) 52%),
+    var(--paint);
+  box-shadow:
+    inset 0 -4px 6px -1px rgb(40 18 10 / 0.3),
+    inset 0 1px 1px rgb(255 255 255 / 0.5),
+    0 2px 3px rgb(58 34 24 / 0.32);
+}
+
 /* 게이지. 홈을 파고(track) 그 안을 윤기 나는 색(fill)으로 채운다. 색은 --fill로 준다 */
 @utility game-track {
   border-radius: 999px;
