@@ -551,8 +551,7 @@ const createHome = (venue: IVenue, home: IHome, sky: TSky | null | undefined, is
       shell.drawOutside(ctx, view);
     },
     drawLights(ctx, darkness, blend) {
-      room.drawLights(ctx, darkness, blend);
-      shell.drawLights(ctx, darkness, blend);
+      shell.drawLights(ctx, darkness, blend, () => room.drawLights(ctx, darkness, blend));
     },
     glows: shell.glows,
     toyAt: toy => toy,

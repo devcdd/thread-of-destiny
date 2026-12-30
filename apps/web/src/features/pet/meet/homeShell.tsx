@@ -20,6 +20,8 @@ const CLOUDS = [
   { x: 520, y: 10, k: 1, speed: 5.6 },
 ] as const;
 const CLOUD_SPAN = 1500;
+/** 처마가 방 안으로 내려온 깊이 */
+const EAVES = 5;
 /** 방바닥이 끝나는 높이에서 마당까지. 그 사이는 집을 잘라 본 단면이다 */
 const FOOTING = 48;
 /** 화면 맨 아래에 걸치는 꽃과 덤불의 밑동 높이. 마당에서 잰다 */
@@ -68,7 +70,7 @@ export const createHomeShell = ({ span: [left, right], doorX, floorEdge, roof: r
     <>
       <path d={`M${middle + 150} -318 L${middle + 150} -420 L${middle + 206} -420 L${middle + 206} -262 Z`} fill="#e3b9a0" />
       <path d={`M${middle + 142} -420 h72 v-16 h-72 Z`} fill="#c98f76" />
-      <path d={`M${left - 70} ${CEILING + 4} L${middle} ${CEILING - 372} L${right + 70} ${CEILING + 4} Z`} fill={roofColor} data-mat="roof" />
+      <path d={`M${left - 70} ${CEILING + EAVES - 1} L${middle} ${CEILING - 372} L${right + 70} ${CEILING + EAVES - 1} Z`} fill={roofColor} data-mat="roof" />
       <circle cx={middle} cy="-262" r="35" fill="#fff6e8" />
       <circle cx={middle} cy="-262" r="26" fill={isLampTime(sky) ? "#ffe08a" : "#cfe6f7"} />
       <path d={`M${middle - 2.5} -286 h5 v21.500 h21.500 v5 h-21.500 v21.500 h-5 v-21.500 h-21.500 v-5 h21.500 Z`} fill="#fff6e8" stroke="none" />
@@ -107,10 +109,10 @@ export const createHomeShell = ({ span: [left, right], doorX, floorEdge, roof: r
   ];
   let time = 0;
 
-  const clipOutside = (ctx: CanvasRenderingContext2D, view: ISceneView, over = 0) => {
+  const clipOutside = (ctx: CanvasRenderingContext2D, view: ISceneView, over = 0, eaves = over) => {
     ctx.beginPath();
     ctx.rect(view.left - 2, view.top - 2, view.right - view.left + 4, view.bottom - view.top + 4);
-    ctx.rect(left + over, CEILING + over, right - left - over * 2, floorEdge - CEILING - over * 2);
+    ctx.rect(left + over, CEILING + eaves, right - left - over * 2, floorEdge - CEILING - over - eaves);
     ctx.clip("evenodd");
   };
 
@@ -121,8 +123,8 @@ export const createHomeShell = ({ span: [left, right], doorX, floorEdge, roof: r
   const paintMood = (ctx: CanvasRenderingContext2D, view: ISceneView) => {
     if (!mood) return;
     ctx.save();
-    // 벽 단면의 테두리가 방 안으로 조금 넘어와 있다.
-    clipOutside(ctx, view, 0.7);
+    // 벽 단면의 테두리와 처마가 방 안으로 조금 넘어와 있다.
+    clipOutside(ctx, view, 0.7, EAVES);
     const cover = (blend: GlobalCompositeOperation, colors: readonly string[]) => {
       const wash = ctx.createLinearGradient(0, CEILING - 300, 0, ground + 60);
       for (const [index, color] of colors.entries()) wash.addColorStop(index / (colors.length - 1), color);
@@ -172,8 +174,13 @@ export const createHomeShell = ({ span: [left, right], doorX, floorEdge, roof: r
       ([key, piece]): IStageExtra => ({ key, inks: () => piece.runs.flatMap(run => run.inks), place: pen => pen.translate(piece.x, piece.y), glow: piece === shade && isLampOn ? 0.8 : undefined }),
     ),
     glows,
-    drawLights(ctx: CanvasRenderingContext2D, darkness: number, blend: GlobalCompositeOperation = "screen") {
+    /** 벽등과 lightRoom이 그리는 방의 불빛. 벽을 넘어 집 밖으로 새지 않는다 */
+    drawLights(ctx: CanvasRenderingContext2D, darkness: number, blend: GlobalCompositeOperation = "screen", lightRoom?: () => void) {
       ctx.save();
+      ctx.beginPath();
+      ctx.rect(left, CEILING + EAVES, right - left, floorEdge - CEILING - EAVES);
+      ctx.clip();
+      lightRoom?.();
       ctx.globalCompositeOperation = blend;
       for (const { x, y, r, tint, strength } of glows(darkness)) glow(ctx, x, y, r * 0.7, tint, strength * 0.42);
       ctx.restore();

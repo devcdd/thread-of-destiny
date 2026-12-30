@@ -68,8 +68,7 @@ export const createOurHome = (first: IVenue, room: IRoom, sky: TSky | null | und
       shell.drawOutside(ctx, view);
     },
     drawLights(ctx, darkness, blend) {
-      painter.drawLights(ctx, darkness, blend);
-      shell.drawLights(ctx, darkness, blend);
+      shell.drawLights(ctx, darkness, blend, () => painter.drawLights(ctx, darkness, blend));
     },
     glows: darkness => [...painter.glows(darkness), ...shell.glows(darkness)],
     toyAt: toy => toy,
