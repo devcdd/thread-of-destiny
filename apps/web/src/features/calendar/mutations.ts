@@ -10,6 +10,7 @@ import {
   renewCalendarFeed,
   saveDecoChanges,
   scanSchedules,
+  setSchedulePriority,
   showSchedulePlaceOnMap,
   updateSchedule,
   type ICalendarFeeds,
@@ -55,6 +56,15 @@ export const useDeleteScheduleMutation = () => {
         },
       ),
     onSuccess: () => void invalidate.schedules(),
+  });
+};
+
+/** 일정을 우선순위로 올리거나 내린다. 상대가 먼저 지웠어도 목록을 다시 받아 지워진 것이 보이게 한다 */
+export const useSetSchedulePriorityMutation = () => {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ id, priority }: { id: string; priority: boolean }) => setSchedulePriority(id, priority),
+    onSettled: () => void invalidate.schedules(),
   });
 };
 

@@ -28,14 +28,19 @@ interface ILabel {
   key: string;
   rank?: number;
   optional?: boolean;
+  isPriority?: boolean;
 }
+
+const raised = (s: ISchedule): ISchedule => ({ ...s, priority: true });
 
 const phone = (id: string, startsOn: string, endsOn: string) => ({ id, title: id, startsOn, endsOn }) as IPhoneEvent;
 
 /** 하루짜리 일정은 이름표로, 여러 날 일정은 막대로 놓는다. holidays는 자리가 남을 때만 보이는 이름표다 */
 const layout = (ours: ISchedule[], events: IPhoneEvent[] = [], { limit = 2, holidays = {} }: { limit?: number; holidays?: Record<string, string> } = {}) => {
   const singles = (items: readonly { id: string; startsOn: string; endsOn: string }[], day: string): ILabel[] =>
-    items.filter(each => !isMultiDay(each) && each.startsOn === day).map(each => ({ key: each.id, rank: "together" in each ? cellRank(each as ISchedule) : undefined }));
+    items
+      .filter(each => !isMultiDay(each) && each.startsOn === day)
+      .map(each => ({ key: each.id, ...("together" in each ? { rank: cellRank(each as ISchedule), isPriority: (each as ISchedule).priority } : {}) }));
   const labelsOf = (day: string) => ({ ours: singles(ours, day), others: [...singles(events, day), ...(holidays[day] ? [{ key: holidays[day], optional: true }] : [])] });
   return layoutWeek(week, { schedules: ours, phoneEvents: events, labelsOf }, limit);
 };
@@ -136,6 +141,39 @@ describe("layoutWeek", () => {
     expect(rowsOf(cells, "2026-12-02")).toEqual(["<trip 2/3>", "dinner", "christmas"]);
     expect(cells.get("2026-12-02")?.hiddenCount).toBe(0);
   });
+
+  it("우선순위로 올린 하루짜리 일정은 여러 날 막대보다 윗줄에 놓고, 막대는 그 주 내내 아랫줄로 내린다", () => {
+    const cells = layout([schedule("trip", "2026-12-01", "2026-12-03"), schedule("lunch", "2026-12-02", "2026-12-02"), raised(schedule("clinic", "2026-12-02", "2026-12-02"))]);
+    expect(rowsOf(cells, "2026-12-01")).toEqual([null, "trip 1/3>"]);
+    expect(rowsOf(cells, "2026-12-02")).toEqual(["clinic", "<trip 2/3>", "lunch"]);
+    expect(cells.get("2026-12-02")?.hiddenCount).toBe(1);
+  });
+
+  it("우선순위로 올린 막대는 먼저 시작한 막대와 폰 일정보다 윗줄에 놓는다", () => {
+    const cells = layout([schedule("early", "2026-12-01", "2026-12-04"), raised(schedule("late", "2026-12-03", "2026-12-05"))], [phone("fair", "2026-12-01", "2026-12-03")], { limit: 3 });
+    expect(rowsOf(cells, "2026-12-01")).toEqual([null, "early 1/4>", "fair 1/3>"]);
+    expect(rowsOf(cells, "2026-12-03")).toEqual(["late 1/3>", "<early 3/4>", "<fair 3/3"]);
+  });
+
+  it("우선순위 이름표가 줄보다 많으면 넘치는 것은 +n에 세고, 그날에 걸친 막대는 접는다", () => {
+    const day = "2026-12-02";
+    const cells = layout([schedule("trip", "2026-12-01", "2026-12-03"), ...["a", "b", "c"].map(id => raised(schedule(id, day, day)))]);
+    expect(shownOf(cells, day)).toEqual(["a", "b"]);
+    expect(cells.get(day)?.hiddenCount).toBe(2);
+    expect(shownOf(cells, "2026-12-01")).toEqual(["trip 1/1", null]);
+  });
+
+  it("우선순위 이름표를 윗줄에 두면 막대가 끊길 때는 시작하는 순서로 놓아 잇는다", () => {
+    const cells = layout([
+      raised(schedule("first", "2026-12-01", "2026-12-01")),
+      raised(schedule("last", "2026-12-03", "2026-12-03")),
+      schedule("a", "2026-12-01", "2026-12-02"),
+      schedule("b", "2026-12-02", "2026-12-03"),
+    ]);
+    expect(rowsOf(cells, "2026-12-01")).toEqual(["first", "a 1/2>"]);
+    expect(rowsOf(cells, "2026-12-02")).toEqual(["b 1/2>", "<a 2/2"]);
+    expect(rowsOf(cells, "2026-12-03")).toEqual(["<b 2/2", "last"]);
+  });
 });
 
 /** 되풀이해도 같은 값이 나오는 난수. 실패한 배치를 다시 만들 수 있게 한다 */
@@ -154,7 +192,7 @@ it("일정을 아무렇게나 놓아도 열린 쪽에는 이어진 조각이 있
   for (let seed = 1; seed <= 2000; seed += 1) {
     const random = randomOf(seed);
     const limit = seed % 3 ? 2 : 1;
-    const ours = Array.from({ length: Math.floor(random() * 7) }, (_, index) => schedule(`s${index}`, ...span(random)));
+    const ours = Array.from({ length: Math.floor(random() * 7) }, (_, index) => ({ ...schedule(`s${index}`, ...span(random)), priority: random() < 0.3 }));
     const events = Array.from({ length: Math.floor(random() * 5) }, (_, index) => phone(`p${index}`, ...span(random)));
     const cells = layout(ours, events, { limit });
     const idOf = (row: TRow | undefined) => row && ("schedule" in row ? row.schedule.id : "event" in row ? row.event.id : row.key);
@@ -188,6 +226,11 @@ describe("cellRank", () => {
       { ...schedule("dinner", day, day, "19:00"), together: true },
     ];
     expect(list.sort((a, b) => cellRank(a) - cellRank(b)).map(s => s.id)).toEqual(["dinner", "dentist", "date-night", "pilates"]);
+  });
+
+  it("우선순위로 올린 일정은 반복하는 혼자 일정이어도 맨 앞에 둔다", () => {
+    const list = [{ ...schedule("dinner", day, day, "19:00"), together: true }, raised({ ...schedule("pilates", day, day, "07:00"), repeat }), raised(schedule("clinic", day, day, "10:00"))];
+    expect(list.sort((a, b) => cellRank(a) - cellRank(b)).map(s => s.id)).toEqual(["clinic", "pilates", "dinner"]);
   });
 
   it("줄이 모자라면 순위가 앞선 일정을 남기고, 남긴 일정은 받은 시각순으로 놓는다", () => {

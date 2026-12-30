@@ -42,7 +42,9 @@ func TestWidgetCalendar(t *testing.T) {
 	exec(add, *me.CoupleID, partner.ID, "필라테스", "2026-12-15", false, "day")
 	exec(add, *me.CoupleID, me.ID, "치과", "2026-12-15", false, nil)
 	exec(add, *me.CoupleID, partner.ID, "저녁 약속", "2026-12-15", true, nil)
+	exec(add, *me.CoupleID, partner.ID, "병원", "2026-12-15", false, "day")
 	exec(`update schedules set start_time = '10:30' where couple_id = $1 and title = '치과'`, *me.CoupleID)
+	exec(`update schedules set priority = true where couple_id = $1 and title = '병원'`, *me.CoupleID)
 	exec(`insert into holidays (day, name) values ('2026-12-25', '크리스마스')`)
 	deco := `insert into calendar_decos (id, couple_id, created_by, owner_id, kind, style, starts_on, ends_on, color, opacity) values (gen_random_uuid(), $1, $2, $3, $4, $5, '2026-12-14', '2026-12-16', $6, $7)`
 	exec(deco, *me.CoupleID, me.ID, me.ID, "tape", "check", "#e57aa5", nil)
@@ -60,7 +62,7 @@ func TestWidgetCalendar(t *testing.T) {
 			day = append(day, item.Owner+":"+item.Title)
 		}
 	}
-	if want := []string{"both:저녁 약속", "me:치과", "partner:필라테스"}; !slices.Equal(day, want) {
+	if want := []string{"partner:병원", "both:저녁 약속", "me:치과", "partner:필라테스"}; !slices.Equal(day, want) {
 		t.Errorf("칸에 넣을 순서: %v", day)
 	}
 	for _, item := range got.Items {

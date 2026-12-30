@@ -44,6 +44,8 @@ type scheduleInput struct {
 	Repeat *repeatInput `json:"repeat"`
 	// 이을 놀도감 작품. 빈 글자면 이은 것을 풀고, 예전 화면처럼 안 보내면 고칠 때 이은 것을 그대로 둔다.
 	PlayID *string `json:"playId"`
+	// 우선순위로 올릴지. 안 보내면 등록할 때는 올리지 않고, 고칠 때는 그대로 둔다.
+	Priority *bool `json:"priority"`
 	// 고칠 때 읽어 둔 updatedAt. 그 사이 상대가 고쳤으면 모르고 덮어쓰지 않게 막는다. 없으면 따지지 않는다.
 	BaseUpdatedAt *time.Time `json:"baseUpdatedAt"`
 }
@@ -69,6 +71,8 @@ type scheduleFields struct {
 	Repeat *repeatRule
 	// nil이면 고칠 때 이어 둔 놀도감 작품을 그대로 두고, 빈 글자면 푼다.
 	PlayID *string
+	// nil이면 등록할 때는 올리지 않고, 고칠 때는 그대로 둔다.
+	Priority *bool
 }
 
 // 시간 일정의 알림 선택지(분). 정각, 10분 전, 30분 전, 1시간 전, 하루 전이다. 화면의 REMIND_OPTIONS와 맞춘다.
@@ -124,6 +128,7 @@ func cleanSchedule(in scheduleInput) (scheduleFields, error) {
 	f.Title = title
 	f.Together = in.Together
 	f.PlayID = in.PlayID
+	f.Priority = in.Priority
 	if !in.Together {
 		f.OwnerID = in.OwnerID
 	}

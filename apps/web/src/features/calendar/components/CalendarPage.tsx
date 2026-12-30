@@ -40,7 +40,7 @@ import { ScheduleScanDialog } from "./ScheduleScanDialog";
 import { ScheduleLegend } from "./ScheduleLegend";
 import { dayCellLabel } from "@/features/calendar/dayCellLabel";
 import { decoPiecesOf } from "@/features/calendar/decos";
-import { byDayOrder, dayRowsOf } from "@/features/calendar/dayRows";
+import { byCellOrder, dayRowsOf } from "@/features/calendar/dayRows";
 import { foodRecordsOf } from "@/features/calendar/foodRecords";
 import { useLabelSize } from "@/features/calendar/useLabelSize";
 import { cellRank, coversDay, isMultiDay, layoutWeek, type ISpanPiece } from "@/features/calendar/spanLayout";
@@ -95,6 +95,8 @@ interface ICellLabel extends IChipPaint {
   text: string;
   optional?: boolean;
   rank?: number;
+  /** 우선순위로 올린 일정이면 막대보다도 윗줄에 놓는다 */
+  isPriority?: boolean;
   /** 먹도감이나 놀도감에서 온 것이면 이름 앞에 붙이는 그림 */
   Icon?: typeof FoodBookIcon;
 }
@@ -342,7 +344,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
       .finally(() => setIsDownloading(false));
   };
 
-  /** 그날 칸에 넣을 하루짜리 이름표. 줄이 모자라면 기념일, 일정, 먹은 음식 순으로 남긴다. 우리 일정이 +n으로 밀리지 않게 ours가 폰 일정보다 먼저 줄을 차지한다 */
+  /** 그날 칸에 넣을 하루짜리 이름표. 줄이 모자라면 기념일, 일정, 먹은 음식 순으로 남긴다. 우리 일정이 +n으로 밀리지 않게 ours가 폰 일정보다 먼저 줄을 차지한다. 우선순위로 올린 일정은 기념일보다도 위에 놓인다 */
   const labelsOf = (day: string): { ours: ICellLabel[]; others: ICellLabel[] } => {
     const items = itemsOf(day);
     return {
@@ -350,8 +352,8 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
         ...items.anniversaries.map(a => ({ key: a.key, text: a.title, color: RED_INK, background: mixWithCard("var(--color-thread)", 14) })),
         ...items.schedules
           .filter(s => !isMultiDay(s))
-          .sort(byDayOrder)
-          .map(s => ({ key: keyOf(s), text: s.title, rank: 1 + cellRank(s), ...paintOf(s).chip, Icon: s.playId ? PlayBookIcon : undefined })),
+          .sort(byCellOrder)
+          .map(s => ({ key: keyOf(s), text: s.title, rank: 1 + cellRank(s), isPriority: s.priority, ...paintOf(s).chip, Icon: s.playId ? PlayBookIcon : undefined })),
         ...items.foods.map(f => ({ key: `food:${f.id}`, text: f.name, color: "var(--color-ink)", background: "transparent", rank: Number.MAX_SAFE_INTEGER, Icon: FoodBookIcon })),
       ],
       others: [

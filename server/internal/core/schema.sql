@@ -162,6 +162,8 @@ create index if not exists idx_schedules_remind_at on schedules (remind_at) wher
 alter table schedules add column if not exists repeat_unit text check (repeat_unit in ('day', 'week', 'month', 'year'));
 alter table schedules add column if not exists repeat_weekdays smallint[] not null default '{}';
 alter table schedules add column if not exists repeat_until date;
+-- 우선순위로 올린 일정이면 true다. 달력 칸에서 다른 일정보다 윗줄에 놓는다. 두 사람이 같이 보는 값이고, 반복하는 일정은 모든 회차가 함께 올라간다.
+alter table schedules add column if not exists priority boolean not null default false;
 -- 일정의 장소들. 장소 칸에 적은 순서(position)대로 둔다. lat이 없으면 검색으로 찾지 못해 글로만 적은 곳이라 지도에 띄우지 않는다.
 -- map_hidden은 지도에서 뽑은 장소다. 먹도감의 map_hidden과 같다. schedules.location은 이 이름들을 이어 쓴 글이라 ics와 위젯이 그대로 읽는다.
 create table if not exists schedule_places (

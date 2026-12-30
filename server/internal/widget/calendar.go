@@ -133,7 +133,7 @@ func (a *Service) widgetCalendarOf(ctx context.Context, u core.User, today core.
 }
 
 // calendarItems는 웹 달력의 칸(spanLayout.ts의 cellRank)이 일정을 남기는 순서로 놓는다.
-// 기념일, 한 번뿐인 일정, 반복 일정 순이고 그 안에서 함께하는 일정이 앞이다.
+// 기념일, 우선순위로 올린 일정, 한 번뿐인 일정, 반복 일정 순이고 그 안에서 함께하는 일정이 앞이다.
 func calendarItems(schedules []schedule.Schedule, anniversaries []core.Anniversary, me string) []widgetCalendarItem {
 	items := []widgetCalendarItem{}
 	for _, an := range anniversaries {
@@ -141,6 +141,9 @@ func calendarItems(schedules []schedule.Schedule, anniversaries []core.Anniversa
 	}
 	rank := func(s schedule.Schedule) int {
 		n := 0
+		if !s.Priority {
+			n += 4
+		}
 		if s.Repeat != nil {
 			n += 2
 		}

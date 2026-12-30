@@ -18,6 +18,7 @@ import { usePhoneCalendarPicks } from "@/shared/lib/settings";
 import { CountedTextarea } from "@/shared/ui/CountedTextarea";
 import { AddBox, FIELD } from "@/shared/ui/form";
 import { useToast } from "@/shared/ui/Toast";
+import { Toggle } from "@/shared/ui/Toggle";
 import { Button, CheckIcon, cx, Modal } from "@/shared/ui/ui";
 import { CalendarSelect } from "./CalendarSelect";
 import { ScanScripts } from "./ScanScripts";
@@ -49,7 +50,7 @@ const whenLinesOf = (draft: TScanDraft, today: string) => upcomingTimeLines({ ..
 
 /**
  * 사진으로 일정 등록. 슈퍼 프리미엄이 사진과 요청 글을 올리면 AI가 일정을 읽고, 확실하지 않은 것은 선택지를 붙여 되묻는다.
- * 읽은 일정은 미리 보여 주고, 넣을 캘린더를 고른 뒤에 한꺼번에 등록한다. 서버가 묻고 답한 것을 기억하지 않아서 사진과 답을 이 창이 들고 있다
+ * 읽은 일정은 미리 보여 주고, 넣을 캘린더와 우선순위로 올릴지를 고른 뒤에 한꺼번에 등록한다. 서버가 묻고 답한 것을 기억하지 않아서 사진과 답을 이 창이 들고 있다
  */
 export const ScheduleScanDialog = ({ me, onClose }: { me: IMe; onClose: () => void }) => {
   const toast = useToast();
@@ -69,6 +70,8 @@ export const ScheduleScanDialog = ({ me, onClose }: { me: IMe; onClose: () => vo
   /** 읽은 일정마다 등록할지 */
   const [checked, setChecked] = useState<boolean[]>([]);
   const [calendarId, setCalendarId] = useState(ourCalendarId("mine"));
+  /** 고른 일정을 모두 우선순위로 올려서 등록할지. 폰 캘린더에 넣을 때는 보지 않는다 */
+  const [isPriority, setIsPriority] = useState(false);
   /** 휴대폰 캘린더에 넣다가 멈췄을 때 그때까지 넣은 수 */
   const [phoneSaved, setPhoneSaved] = useState<number>();
   const scanMutation = useScanSchedulesMutation();
@@ -116,6 +119,7 @@ export const ScheduleScanDialog = ({ me, onClose }: { me: IMe; onClose: () => vo
           setResult(next);
           setPicks(next.questions.map(() => ""));
           setChecked(next.drafts.map(() => true));
+          setIsPriority(false);
           setPhoneSaved(undefined);
           if (next.kind === "drafts") setCalendarId(ourCalendarId(next.owner === "partner" && !me.partner ? "mine" : next.owner));
         },
@@ -162,7 +166,14 @@ export const ScheduleScanDialog = ({ me, onClose }: { me: IMe; onClose: () => vo
       return;
     }
     const inputs = selected.map(
-      (draft): IScheduleInput => ({ ...draft, places: [], together: owner === "together", ownerId: owner === "partner" ? me.partner?.id : undefined, remindMinutes: null }),
+      (draft): IScheduleInput => ({
+        ...draft,
+        places: [],
+        together: owner === "together",
+        ownerId: owner === "partner" ? me.partner?.id : undefined,
+        remindMinutes: null,
+        priority: isPriority,
+      }),
     );
     createMutation.mutate(inputs, {
       onSuccess: saved => {
@@ -371,6 +382,15 @@ export const ScheduleScanDialog = ({ me, onClose }: { me: IMe; onClose: () => vo
               )}
               {isRepeatBlocked && <p className={WARNING}>반복하는 일정은 폰 캘린더에 넣을 수 없어요. 반복하는 일정을 빼거나 다른 캘린더를 골라 주세요.</p>}
             </div>
+            {!phoneCalendar && (
+              <Toggle
+                label="우선순위로 등록하기"
+                hint="달력 칸에서 다른 일정보다 윗줄에 보여요. 등록한 뒤에도 그날 일정 창에서 일정을 꾹 눌러 바꿀 수 있어요"
+                checked={isPriority}
+                disabled={isSaving}
+                onChange={() => setIsPriority(!isPriority)}
+              />
+            )}
             {phoneSaved !== undefined && (
               <p role="alert" className={WARNING}>
                 {phoneSaved > 0 ? `${phoneSaved}개만 넣고 멈췄어요. 남은 일정을 다시 넣어 주세요.` : "폰 캘린더에 넣지 못했어요. 다시 해 주세요."}

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ISchedule } from "./api";
-import { dayRowsOf, type TDayRow } from "./dayRows";
+import { byCellOrder, dayRowsOf, type TDayRow } from "./dayRows";
 import type { IFoodRecord } from "./foodRecords";
 import type { IPhoneEvent } from "./phoneEvents";
 
@@ -61,5 +61,17 @@ describe("dayRowsOf", () => {
       "시각을 안 적은 영화",
       "붕어빵",
     ]);
+  });
+});
+
+describe("byCellOrder", () => {
+  it("우선순위로 올린 일정을 앞에 두고, 그 안에서는 종일 일정부터 이른 시각순으로 놓는다", () => {
+    const list = [
+      schedule("저녁", { startTime: "19:00" }),
+      schedule("병원", { startTime: "14:00", priority: true }),
+      schedule("휴무"),
+      schedule("면접", { startTime: "09:00", priority: true }),
+    ];
+    expect(list.sort(byCellOrder).map(s => s.title)).toEqual(["면접", "병원", "휴무", "저녁"]);
   });
 });

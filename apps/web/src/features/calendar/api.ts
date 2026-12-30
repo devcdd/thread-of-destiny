@@ -51,6 +51,8 @@ export interface IScheduleInput {
   repeat: IScheduleRepeat | null;
   /** 보러 갈 놀도감 작품. 빈 문자열이면 이은 것을 풀고, 안 보내면 고칠 때 이은 것을 그대로 둔다 */
   playId?: string;
+  /** 우선순위로 올릴지. 안 보내면 새 일정은 올리지 않고, 고칠 때는 그대로 둔다 */
+  priority?: boolean;
 }
 
 export interface ISchedule {
@@ -79,6 +81,8 @@ export interface ISchedule {
   playId?: string | null;
   /** 놀도감에 본 날을 적어서 저절로 생긴 일정. 앞으로 할 일이 아니라 이미 본 기록이다. 예전 서버는 보내지 않는다 */
   fromSeen?: boolean;
+  /** 우선순위로 올린 일정. 달력 칸에서 다른 일정보다 윗줄에 놓는다. 두 사람이 같이 보는 값이고, 예전 서버는 보내지 않는다 */
+  priority?: boolean;
   createdAt: string;
   updatedAt: string;
 }
@@ -116,6 +120,9 @@ export const updateSchedule = (id: string, input: IScheduleInput, baseUpdatedAt?
 
 /** 지도에서 뽑은 일정 장소를 다시 띄운다. id는 일정이 아니라 장소의 id다 */
 export const showSchedulePlaceOnMap = (placeId: string) => request<void>(`/api/schedule-places/${placeId}/shown`, { method: "PUT" });
+
+/** 일정을 우선순위로 올리거나 내린다. 반복하는 일정은 모든 회차가 함께 바뀐다 */
+export const setSchedulePriority = (id: string, priority: boolean) => request<void>(`/api/schedules/${id}/priority`, { method: "PUT", body: JSON.stringify({ priority }) });
 
 export const deleteSchedule = (id: string) => request<void>(`/api/schedules/${id}`, { method: "DELETE" });
 

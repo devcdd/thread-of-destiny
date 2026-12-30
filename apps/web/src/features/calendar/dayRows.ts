@@ -20,8 +20,8 @@ const orderOf = (row: TDayRow) => {
   return scheduleOrderOf(row.schedule);
 };
 
-/** 달력 칸의 하루짜리 일정을 그날 목록과 같은 순서로 놓는다 */
-export const byDayOrder = (a: ISchedule, b: ISchedule) => scheduleOrderOf(a).localeCompare(scheduleOrderOf(b));
+/** 달력 칸의 하루짜리 일정을 놓는 순서. 우선순위로 올린 일정을 앞에 두고, 그 안에서는 그날 목록과 같은 순서로 놓는다 */
+export const byCellOrder = (a: ISchedule, b: ISchedule) => Number(Boolean(b.priority)) - Number(Boolean(a.priority)) || scheduleOrderOf(a).localeCompare(scheduleOrderOf(b));
 
 /** 종일과 여러 날 일정을 앞에 두고, 나머지는 이른 시각부터 놓는다. 시각을 안 적은 먹은 음식과 본 작품은 언제인지 몰라서 맨 뒤에 둔다 */
 export const dayRowsOf = (schedules: readonly ISchedule[], foods: readonly IFoodRecord[], events: readonly IPhoneEvent[] = []): TDayRow[] =>

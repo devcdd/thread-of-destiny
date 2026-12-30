@@ -1,12 +1,11 @@
 import { useRef, type MouseEvent, type PointerEvent, type ReactNode } from "react";
 import { SWIPE_BACK_EDGE } from "@/app/screenStack";
 import { REPLY_PULL_PX, replyPullOf } from "@/features/chat/reply";
+import { HOLD_MS, HOLD_SLOP_PX } from "@/shared/hooks/useLongPress";
 import { haptic } from "@/shared/lib/haptics";
 import { cx } from "@/shared/ui/ui";
 import { ReplyIcon } from "./ChatIcons";
 
-const HOLD_MS = 420;
-const HOLD_SLOP_PX = 10;
 const DOUBLE_TAP_MS = 300;
 
 /**

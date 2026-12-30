@@ -42,14 +42,16 @@ type Schedule struct {
 	// 이 일정에서 볼 놀도감 작품. 잇지 않았으면 null이다.
 	PlayID *string `json:"playId"`
 	// 놀도감에 본 날을 적어서 저절로 생긴 일정이면 true. 앞으로 할 일이 아니라 이미 본 기록이다. 사람이 고치면 false가 된다.
-	FromSeen  bool      `json:"fromSeen"`
+	FromSeen bool `json:"fromSeen"`
+	// 우선순위로 올린 일정이면 true. 달력 칸에서 다른 일정보다 윗줄에 놓는다.
+	Priority  bool      `json:"priority"`
 	CreatedAt time.Time `json:"createdAt"`
 	UpdatedAt time.Time `json:"updatedAt"`
 }
 
 const scheduleCols = `id::text, author_id::text, title, starts_on, ends_on,
 	to_char(start_time, 'HH24:MI'), to_char(end_time, 'HH24:MI'), location, memo, together, remind_minutes, created_at, updated_at,
-	repeat_unit, repeat_weekdays, repeat_until, registered_by::text, play_id::text, from_dex`
+	repeat_unit, repeat_weekdays, repeat_until, registered_by::text, play_id::text, from_dex, priority`
 
 // scheduleRow는 scheduleCols 한 줄을 받는 자리다. 앞에 다른 열을 붙여 읽는 쿼리도 dest를 이어 붙여 쓴다.
 type scheduleRow struct {
@@ -62,7 +64,7 @@ type scheduleRow struct {
 
 func (r *scheduleRow) dest() []any {
 	return []any{&r.s.ID, &r.s.AuthorID, &r.s.Title, &r.start, &r.end, &r.s.StartTime, &r.s.EndTime, &r.s.Location, &r.s.Memo,
-		&r.s.Together, &r.s.RemindMinutes, &r.s.CreatedAt, &r.s.UpdatedAt, &r.unit, &r.weekdays, &r.until, &r.s.RegisteredBy, &r.s.PlayID, &r.s.FromSeen}
+		&r.s.Together, &r.s.RemindMinutes, &r.s.CreatedAt, &r.s.UpdatedAt, &r.unit, &r.weekdays, &r.until, &r.s.RegisteredBy, &r.s.PlayID, &r.s.FromSeen, &r.s.Priority}
 }
 
 func (r *scheduleRow) schedule() Schedule {
@@ -278,11 +280,11 @@ func insertSchedule(ctx context.Context, tx pgx.Tx, u, owner core.User, f schedu
 	unit, weekdays, until := f.repeatArgs()
 	s, err := scanSchedule(tx.QueryRow(ctx, `
 		insert into schedules (couple_id, author_id, title, starts_on, ends_on, start_time, end_time, location, memo, together,
-			remind_minutes, remind_at, reminded_at, repeat_unit, repeat_weekdays, repeat_until, registered_by, play_id)
+			remind_minutes, remind_at, reminded_at, repeat_unit, repeat_weekdays, repeat_until, registered_by, play_id, priority)
 		values ($1, $2, $3, $4, $5, $6::time, $7::time, $8, $9, $10, $11, $12, `+remindedAtExpr+`, $13, $14, $15, nullif($16::uuid, $2::uuid),
-			(select id from play_items where id::text = $17::text and couple_id = $1)) returning `+scheduleCols,
+			(select id from play_items where id::text = $17::text and couple_id = $1), coalesce($18::boolean, false)) returning `+scheduleCols,
 		u.CoupleID, owner.ID, f.Title, f.StartsOn, f.EndsOn, f.StartTime, f.EndTime, schedulePlacesLabel(f.Places), f.Memo, f.Together, f.RemindMinutes,
-		f.nextRemindAt(now), unit, weekdays, until, u.ID, f.PlayID))
+		f.nextRemindAt(now), unit, weekdays, until, u.ID, f.PlayID, f.Priority))
 	if err != nil {
 		return s, err
 	}
@@ -383,10 +385,11 @@ func (a *Service) HandleUpdateSchedule(w http.ResponseWriter, r *http.Request) e
 			location = case when $17 then $8 else location end, memo = $9, together = $10, remind_minutes = $11, remind_at = $12, reminded_at = `+remindedAtExpr+`,
 			repeat_unit = $14, repeat_weekdays = $15, repeat_until = $16, updated_at = now(),
 			author_id = coalesce($18::uuid, author_id), registered_by = nullif(coalesce(registered_by, author_id), coalesce($18::uuid, author_id)), from_dex = false,
-			play_id = case when $19::text is null then play_id else (select id from play_items where id::text = $19::text and couple_id = $2) end
+			play_id = case when $19::text is null then play_id else (select id from play_items where id::text = $19::text and couple_id = $2) end,
+			priority = coalesce($20::boolean, priority)
 		where id::text = $1 and couple_id = $2 and ($13::timestamptz is null or updated_at = $13) returning `+scheduleCols,
 		before.ID, u.CoupleID, f.Title, f.StartsOn, f.EndsOn, f.StartTime, f.EndTime, schedulePlacesLabel(f.Places), f.Memo, f.Together,
-		f.RemindMinutes, f.nextRemindAt(a.Now()), in.BaseUpdatedAt, unit, weekdays, until, f.PlacesSent, f.OwnerID, f.PlayID))
+		f.RemindMinutes, f.nextRemindAt(a.Now()), in.BaseUpdatedAt, unit, weekdays, until, f.PlacesSent, f.OwnerID, f.PlayID, f.Priority))
 	if errors.Is(err, pgx.ErrNoRows) {
 		return httpx.Error(http.StatusConflict, "그 사이 이 일정이 수정됐어요. 바뀐 내용을 보고 다시 수정해 주세요")
 	}
@@ -408,6 +411,23 @@ func (a *Service) HandleUpdateSchedule(w http.ResponseWriter, r *http.Request) e
 	}
 	a.edits.Add(s.ID, scheduleEdit{from: u, before: before, quiet: a.IsQuiet(ctx, u)}, a.Now(), a.sendScheduleEdit)
 	return httpx.WriteJSON(w, http.StatusOK, s)
+}
+
+// PUT /api/schedules/{id}/priority — 둘 중 누구나 일정을 우선순위로 올리거나 내린다.
+// 달력에 놓는 순서만 바뀌는 것이라 상대에게 알리지 않는다. 상대가 고치던 일정이 409로 막히지 않게 updated_at도 그대로 둔다.
+func (a *Service) HandleSetSchedulePriority(w http.ResponseWriter, r *http.Request) error {
+	var body struct {
+		Priority bool `json:"priority"`
+	}
+	if err := httpx.ReadJSON(r, &body, 1<<10); err != nil {
+		return err
+	}
+	tag, err := a.DB.Exec(r.Context(), `update schedules set priority = $3 where id::text = $1 and couple_id = $2`,
+		r.PathValue("id"), core.CurrentUser(r).CoupleID, body.Priority)
+	if err := httpx.Affected(tag, err, "일정을 찾지 못했어요"); err != nil {
+		return err
+	}
+	return httpx.NoContent(w)
 }
 
 // DELETE /api/schedules/{id} — 둘 중 누구나 지우고 상대에게 알린다.
