@@ -5,7 +5,7 @@ import { createMarks } from "@/features/pet/stageMarks";
 import type { TSky } from "@/features/pet/stageRoom";
 import { createMeetPainter, type IMeetFrame, type IShownActor } from "./meetPainter";
 import { createScene, type IScene } from "./venueScene";
-import { arrivalOf, DEPTH, distanceOf, fitTo, freeSlotOf, nearbyOf, scaleAt, venueOf, type IHomes, type ISeat, type ISpotAt, type IVenue, type TNearby, type TVenueId } from "./venues";
+import { arrivalOf, besideOf, DEPTH, distanceOf, fitTo, freeSlotOf, nearbyOf, scaleAt, venueOf, type IHomes, type ISeat, type ISpotAt, type IVenue, type TNearby, type TVenueId } from "./venues";
 
 /**
  * 만나기 화면을 움직인다. 내 캐릭터는 조이스틱과 손가락으로 몰고, 상대 캐릭터는 상대가 들어와 있으면 받은 자리를 따라가고 없으면 제집에서 혼자 논다.
@@ -79,9 +79,16 @@ const CARE_GAP = 4;
 
 /** 상대와 이만큼 가까우면 둘이 하는 버튼이 나온다 */
 const NEAR = 150;
-/** 둘이 하는 동작을 할 때 서는 간격. 캐릭터 배율을 곱해 쓴다 */
-const DUO_GAP = 74;
-const LINK_GAP = 70;
+/** 나온 버튼은 이만큼 멀어져야 들어간다. 나오는 거리와 같으면 경계에 섰을 때 깜빡인다 */
+const FAR = 205;
+/** 둘이 이보다 가깝게 서 있으면 한쪽이 비켜선다. 캐릭터 배율을 곱해 쓴다 */
+const CROWDED = 60;
+const ASIDE_GAP = 104;
+/** 둘이 하는 동작을 할 때 서는 간격. 캐릭터 배율을 곱해 쓴다. 팔을 뻗는 동작은 손끝이 닿는 데까지 벌려야 머리가 겹치지 않는다 */
+const DUO_GAP: Record<TDuo, number> = { embrace: 80, kiss: 92, stroke: 98, five: 108 };
+const LINK_GAP = 94;
+/** 손을 잡고 앞서 걷던 쪽이 멈춰서 상대를 기다리는 시간(초) */
+const LEAD_SECONDS = 2.5;
 /** 손을 잡은 채 이보다 멀어지면 손을 놓는다 */
 const LINK_BREAK = 520;
 const SAY_SECONDS = 3.6;
@@ -123,6 +130,11 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   let mateSeat: { seat: ISeat; slot: number; isDown: boolean } | undefined;
   let isLinked = false;
   let steerAt = -10;
+  /** 조이스틱이 지금 미는 방향. 장소를 옮기는 동안에는 걷지 않다가, 도착하면 쥐고 있던 대로 이어서 걷는다 */
+  let push = { dx: 0, dy: 0 };
+  let isMateNear = false;
+  /** 혼자 노는 상대가 내 곁에서 다음 몸짓을 할 때 */
+  let fidgetAt = 0;
   /** 손을 잡은 상대가 다른 장소에 가 있은 시간(초) */
   let awayFor = 0;
   let caredAt: Partial<Record<TDuo, number>> = {};
@@ -229,7 +241,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       venue: venueId,
       verb,
       isSeated: !!mySeat,
-      isMateNear: isMateHere() && distanceOf(spotOf(me), spotOf(mate)) < NEAR,
+      isMateNear,
       isLinked,
       mateAt: isMateLive ? mateAt : undefined,
     };
@@ -251,8 +263,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     // moveTo로 옮긴 자리는 다음 프레임에야 place에 담겨서, 방금 옮긴 상대는 받은 자리로 잰다.
     const mateSpot = joined ?? (isMateHere() ? spotOf(mate) : undefined);
     // 장소 목록이나 "에게 가기"로 왔으면 상대 옆에 서고, 문으로 왔으면 문 앞에 서되 상대와 겹치지 않게 비킨다.
-    let at = mateSpot && isMateLive && !portal ? fitTo(venue, mateSpot.x - 70, mateSpot.ground) : arrivalOf(venue, portal);
-    if (mateSpot && distanceOf(at, mateSpot) < 50) at = fitTo(venue, at.x + 70, at.ground);
+    let at = mateSpot && isMateLive && !portal ? fitTo(venue, mateSpot.x - ASIDE_GAP, mateSpot.ground) : arrivalOf(venue, portal);
+    if (mateSpot && distanceOf(at, mateSpot) < CROWDED) at = fitTo(venue, at.x + ASIDE_GAP, at.ground);
     mySeat = undefined;
     me.settle(myWorld);
     me.moveTo(at.x, at.ground);
@@ -263,7 +275,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       if (isLinked && wasHere) {
         mateAt = to;
         settleMate();
-        const beside = fitTo(venue, at.x - 60, at.ground);
+        const beside = fitTo(venue, at.x - LINK_GAP, at.ground);
         mate.moveTo(beside.x, beside.ground);
       } else if (to === "partnerHome" && venue.rest && mateAt === "partnerHome") {
         mate.settle(mateWorld);
@@ -307,14 +319,11 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     events.onSend({ k: "ball", x: Math.round(ball.x), g: Math.round(ball.ground), vx: Math.round(ball.vx), vg: Math.round(ball.vg), vz: Math.round(ball.vz) });
   };
 
-  /** 가까이 있는 것에 할 일을 한다. 화면의 큰 버튼과 Enter가 부른다 */
-  const act = () => {
-    if (iris || !input?.me) return;
-    if (mySeat) return standUp();
-    if (!nearby) return;
-    if (nearby.kind === "portal") return travel(nearby.portal.to, nearby.portal.at);
-    if (nearby.kind === "seat") return sit(nearby.seat);
-    const { toy } = nearby;
+  const useThing = (thing: TNearby) => {
+    if (iris) return;
+    if (thing.kind === "portal") return travel(thing.portal.to, thing.portal.at);
+    if (thing.kind === "seat") return sit(thing.seat);
+    const { toy } = thing;
     if (!scene.verbOf(toy)) return;
     const at = scene.toyAt(toy);
     me.lookAt(at.x, at.ground - 40, 2);
@@ -323,6 +332,19 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     const value = scene.use(toy, myWorld);
     events.onHaptic("soft");
     events.onSend({ k: "toy", id: toy.id, v: value });
+  };
+
+  /** 가까이 있는 것에 할 일을 한다. 화면의 큰 버튼과 스페이스가 부른다 */
+  const act = () => {
+    if (iris || !input?.me) return;
+    if (mySeat) return standUp();
+    if (nearby) useThing(nearby);
+  };
+
+  const leaveSeat = () => {
+    if (!mySeat) return;
+    mySeat = undefined;
+    events.onFlush();
   };
 
   /** 상대 옆자리. 내가 지금 있는 쪽에 선다 */
@@ -343,7 +365,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     standUp();
     if (!isMateLive) settleMate();
     me.walkTo(
-      besideMate(DUO_GAP),
+      besideMate(DUO_GAP[name]),
       () => {
         if (!isMateHere()) return;
         playDuo(name, me, mate);
@@ -383,11 +405,19 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         mate.settle(mateWorld);
         mate.begin(event.a);
         break;
-      case "duo":
+      case "duo": {
         if (mySeat) standUp();
-        playDuo(event.a, mate, me);
-        events.onHaptic("soft");
+        const start = () => {
+          playDuo(event.a, mate, me);
+          events.onHaptic("soft");
+        };
+        // 상대 캐릭터는 받은 자리를 조금 늦게 따라와서, 다 온 뒤에 시작해야 떨어진 채로 안지 않는다.
+        const to = mateLast && { x: mateLast.x, ground: mateLast.g };
+        const gap = to ? distanceOf(spotOf(mate), to) : 0;
+        if (to && gap > 10 && gap < 700) mate.walkTo(to, start, true, clamp(gap / 0.25, 140, 460));
+        else start();
         break;
+      }
       case "say":
         say("mate", event.t);
         break;
@@ -433,9 +463,14 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         arrive(iris.to.venue, iris.to.portal);
         iris = { ...iris, to: undefined, x: me.place.x, y: me.place.y - 60 };
       }
-      if (iris.t >= 1) iris = undefined;
+      if (iris.t >= 1) {
+        iris = undefined;
+        if (push.dx || push.dy) me.steer(push.dx, push.dy, venue.pace);
+      }
     }
     myWorld.hasMusic = mateWorld.hasMusic = scene.hasMusic;
+    // 조이스틱은 방향이 바뀔 때만 steer를 부른다. 한 방향으로 밀고 있는 동안에도 내가 모는 중이다.
+    if (!iris && (push.dx || push.dy)) steerAt = time;
 
     if (mySeat && !followSeat(me, mySeat)) {
       mySeat = undefined;
@@ -452,6 +487,31 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
 
     const here = isMateHere();
     const apart = here ? distanceOf(spotOf(me), spotOf(mate)) : Infinity;
+    const isFree = (actor: TActor) => actor.mode === "free" && !actor.act;
+    const wasNear = isMateNear;
+    isMateNear = apart < (wasNear ? FAR : NEAR);
+    if (!isMateLive && here) {
+      // 혼자 노는 상대는 내가 곁에 있거나 손을 잡은 동안 딴 데로 가지 않고 나를 본다. 버튼을 누르려는 사이에 가 버리지 않게 한다.
+      const isKept = isMateNear || isLinked;
+      mate.setDriven(isKept);
+      if (isMateNear && !wasNear) {
+        if (mate.isWalking) mate.settle(mateWorld);
+        fidgetAt = time + 5;
+      }
+      if (isKept && !mate.act && !mate.isWalking) {
+        mate.lookAt(me.place.x, me.place.y - 90 * scaleAt(venue, me.ground), 0.4);
+        if (!isStill && !isLinked && time > fidgetAt) {
+          fidgetAt = time + 5 + Math.random() * 4;
+          mate.begin(Math.random() < 0.5 ? "hop" : "wave", undefined, sideTo(mate, me));
+        }
+      }
+    }
+    if (here && !mySeat && !mateSeat && !iris && apart < gapOf(CROWDED) && time - steerAt > 0.35 && !me.isWalking && !mate.isWalking && !me.isSeated && !mate.isSeated) {
+      // 혼자 노는 상대는 상대가 비키고, 들어와 있는 상대와는 두 화면이 저마다 자기 캐릭터를 반씩 비킨다.
+      const [mover, other] = isMateLive ? [me, mate] : [mate, me];
+      const gap = gapOf(isLinked ? LINK_GAP : ASIDE_GAP);
+      if (isFree(mover)) mover.walkTo(besideOf(venue, spotOf(mover), spotOf(other), isMateLive ? (gap + apart) / 2 : gap, Math.random() < 0.5 ? -1 : 1), undefined, true, venue.pace * 0.6);
+    }
     if (isLinked) {
       // 손을 잡은 상대가 다른 장소로 가면 조이스틱을 놓고 있을 때 따라간다. 한동안 못 따라가면 손을 놓는다.
       awayFor = here ? 0 : awayFor + dt;
@@ -464,15 +524,14 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       } else if (!here && !iris && time - steerAt > 0.5) travel(mateAt);
     }
     if (isLinked && here) {
-      const isClose = apart < LINK_GAP * 1.9;
+      const isClose = apart < gapOf(LINK_GAP) * 1.4;
       me.setLink(isClose && !mySeat ? sideTo(me, mate) : 0);
       mate.setLink(isClose && !mateSeat ? sideTo(mate, me) : 0);
-      const isFree = (actor: TActor) => actor.mode === "free" && !actor.act;
-      // 혼자 노는 캐릭터는 늘 나를 따라오고, 들어와 있는 상대와는 조이스틱을 놓은 쪽이 따라간다.
+      // 혼자 노는 캐릭터는 늘 나를 따라오고, 들어와 있는 상대와는 조이스틱을 놓은 쪽이 따라간다. 방금까지 걸은 쪽은 상대가 올 때까지 기다려야 둘이 엇갈리지 않는다.
       if (!isMateLive && isFree(mate) && !mySeat && apart > gapOf(LINK_GAP) + 26) {
         const side = mate.place.x <= me.place.x ? -1 : 1;
         mate.walkTo(fitTo(venue, me.place.x + side * gapOf(LINK_GAP), me.ground), undefined, false, venue.pace * 1.04);
-      } else if (isMateLive && isFree(me) && !mySeat && !mateSeat && time - steerAt > 0.5 && apart > gapOf(LINK_GAP) + 40 && !iris) {
+      } else if (isMateLive && isFree(me) && !mySeat && !mateSeat && time - steerAt > LEAD_SECONDS && apart > gapOf(LINK_GAP) + 40 && !iris) {
         me.walkTo(besideMate(LINK_GAP), undefined, false, venue.pace);
       }
     }
@@ -588,6 +647,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       if (next) {
         isRunning = false;
         cancelAnimationFrame(frameId);
+        push = { dx: 0, dy: 0 };
         me.steer(0, 0, 0);
       } else wake();
     },
@@ -599,13 +659,11 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     },
     /** 조이스틱이 미는 방향. 크기는 0부터 1이다 */
     steer(dx: number, dy: number) {
+      push = { dx, dy };
       if (!input?.me || iris) return;
       if (Math.hypot(dx, dy) > 0.01) {
         steerAt = time;
-        if (mySeat) {
-          mySeat = undefined;
-          events.onFlush();
-        }
+        leaveSeat();
         wake();
       }
       me.steer(dx, dy, venue.pace);

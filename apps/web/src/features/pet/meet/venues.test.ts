@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_HOME } from "@/features/pet/home";
-import { arrivalOf, distanceOf, fitTo, freeSlotOf, nearbyOf, scaleAt, VENUE_IDS, venueLabelOf, venueOf, type IHomes } from "./venues";
+import { arrivalOf, besideOf, distanceOf, fitTo, freeSlotOf, nearbyOf, scaleAt, VENUE_IDS, venueLabelOf, venueOf, type IHomes } from "./venues";
 
 const homes: IHomes = { mine: { ...DEFAULT_HOME, furniture: ["sofa", "rug"] }, partner: DEFAULT_HOME };
 const venues = VENUE_IDS.map(id => venueOf(id, homes));
@@ -97,6 +97,21 @@ describe("freeSlotOf", () => {
 
   it("한 칸짜리 자리에 상대가 앉아 있으면 앉지 못한다", () => {
     expect(freeSlotOf({ ...bench, slots: [0] }, bench.x, 0)).toBeUndefined();
+  });
+});
+
+describe("besideOf", () => {
+  const village = venueOf("village", homes);
+  const middle = { x: 1000, ground: 800 };
+
+  it("지금 있는 쪽으로 비키고, 똑같은 자리면 fallback 쪽으로 비킨다", () => {
+    expect(besideOf(village, { x: 990, ground: 800 }, middle, 80, 1)).toEqual({ x: 920, ground: 800 });
+    expect(besideOf(village, middle, middle, 80, 1)).toEqual({ x: 1080, ground: 800 });
+  });
+
+  it("벽에 막히면 반대쪽으로 비킨다", () => {
+    const corner = { x: village.floor.left + 5, ground: 800 };
+    expect(besideOf(village, { x: village.floor.left, ground: 800 }, corner, 80, -1)).toEqual({ x: corner.x + 80, ground: 800 });
   });
 });
 

@@ -256,6 +256,13 @@ export const nearbyOf = (venue: IVenue, at: ISpotAt, toyAt: (toy: IToy) => ISpot
   return found.sort((a, b) => a.distance - b.distance)[0]?.thing;
 };
 
+/** 둘이 포개져 섰을 때 비켜설 자리. 지금 있는 쪽으로 비키고, 벽이나 연못에 막히면 반대쪽으로 비킨다. fallback은 똑같은 자리에 섰을 때 비킬 쪽이다 */
+export const besideOf = (venue: IVenue, at: ISpotAt, other: ISpotAt, gap: number, fallback: -1 | 1): ISpotAt => {
+  const side = Math.abs(at.x - other.x) < 1 ? fallback : at.x < other.x ? -1 : 1;
+  const near = fitTo(venue, other.x + side * gap, other.ground);
+  return distanceOf(near, other) >= gap * 0.8 ? near : fitTo(venue, other.x - side * gap, other.ground);
+};
+
 /** 앉을 자리의 빈 칸 가운데 가까운 쪽. taken은 상대가 앉은 칸이다 */
 export const freeSlotOf = (seat: ISeat, fromX: number, taken: number | undefined) => {
   const free = seat.slots.map((_, index) => index).filter(index => index !== taken);
