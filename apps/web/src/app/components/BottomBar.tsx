@@ -1,3 +1,4 @@
+import { setBarMinimized } from "@/app/barMinimize";
 import { haptic } from "@/shared/lib/haptics";
 import { openTab, type TRoute } from "@/app/router";
 import { activeTabOf, type TTabPath } from "@/app/tabs";
@@ -57,5 +58,30 @@ export const BottomBar = ({ route, waiting, unopened }: { route: TRoute; waiting
         })}
       </div>
     </nav>
+  );
+};
+
+/** 캘린더를 만지는 동안 하단 앱바 대신 왼쪽 아래에 뜨는 버튼. 누르면 앱바가 다시 펴진다 */
+export const MiniBar = ({ route, waiting, unopened }: { route: TRoute; waiting: number; unopened: number }) => {
+  const active = activeTabOf(route);
+  const badge = APP_TABS.reduce((sum, { path }) => sum + tabBadgeOf(path, { waiting, unopened }), 0);
+  return (
+    <button
+      type="button"
+      aria-label={badge > 0 ? `메뉴 펴기, 새 소식 ${badge}개` : "메뉴 펴기"}
+      aria-expanded={false}
+      onClick={() => {
+        haptic("light");
+        setBarMinimized(false);
+      }}
+      className="mini-bar fixed bottom-(--mini-bar-bottom) left-[max(0.75rem,calc(50%-22.5rem))] z-30 flex size-12 items-center justify-center rounded-full border border-line bg-card/95 shadow-md backdrop-blur select-none [-webkit-touch-callout:none] active:opacity-60"
+    >
+      <TabIcon path={active ?? "/calendar"} />
+      {badge > 0 && (
+        <span aria-hidden className="absolute -top-1 -right-1 min-w-4.5 rounded-full bg-thread px-1 text-center font-sans text-[11px] leading-[18px] font-semibold text-paper">
+          {badge}
+        </span>
+      )}
+    </button>
   );
 };

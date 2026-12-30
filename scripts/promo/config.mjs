@@ -95,7 +95,7 @@ export const POSTERS = [
     file: "03-calendar",
     title: "둘의 하루를<br><em>한 캘린더</em>에",
     sub: "함께하는 일정과 다가오는 날을 같이 챙겨요",
-    shot: { viewer: "female", path: ctx => `/calendar?day=${ctx.addDays(12)}`, clickText: "하루 종일" },
+    shot: { viewer: "female", path: ctx => `/calendar?day=${ctx.addDays(12)}` },
   },
   {
     file: "04-decide",

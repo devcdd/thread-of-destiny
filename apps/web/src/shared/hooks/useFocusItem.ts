@@ -37,6 +37,7 @@ export const useFocusItem = ({
   query,
   reveal,
   onMissing,
+  onShown,
   elementId,
 }: {
   /** 주소에서 받은 항목 id */
@@ -50,6 +51,8 @@ export const useFocusItem = ({
   reveal?: (id: string) => void;
   /** 다시 받은 목록에도 항목이 없을 때. 주지 않으면 조용히 그만둔다 */
   onMissing?: (id: string) => void;
+  /** 항목이 화면이 아니라 창 안에 있을 때 준다. 내려가는 대신 이것을 불러 창을 열게 한다 */
+  onShown?: (id: string) => void;
   elementId: (id: string) => string;
 }) => {
   const isActive = useIsScreenActive();
@@ -87,6 +90,7 @@ export const useFocusItem = ({
         return;
       }
       setPending(undefined);
+      if (onShown) return onShown(pending.id);
       const element = shownElementOf(elementId(pending.id));
       if (element) flashIntoView(element);
     });

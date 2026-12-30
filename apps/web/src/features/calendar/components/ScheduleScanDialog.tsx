@@ -31,10 +31,11 @@ const ANSWER_MAX = 200;
 const NOTE = "text-[0.8rem] break-keep text-muted";
 const WARNING = "text-[0.85rem] break-keep text-thread";
 
-export const CameraIcon = () => (
-  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" className="size-5" aria-hidden>
-    <path d="M4.5 8h2.8l1.5-2.3h6.4L16.7 8h2.8a1.2 1.2 0 0 1 1.2 1.2v8.6a1.2 1.2 0 0 1-1.2 1.2h-15a1.2 1.2 0 0 1-1.2-1.2V9.2A1.2 1.2 0 0 1 4.5 8z" />
-    <circle cx="12" cy="13.2" r="3.3" />
+/** AI가 읽어 주는 기능임을 알리는 반짝이 */
+export const AiIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.7} strokeLinecap="round" strokeLinejoin="round" className="size-6" aria-hidden>
+    <path d="M10 5.2c.8 4.6 2.4 6.2 7 7-4.6.8-6.2 2.4-7 7-.8-4.6-2.4-6.2-7-7 4.6-.8 6.2-2.4 7-7z" />
+    <path d="M18.3 2.8c.3 1.9 1 2.6 2.9 2.9-1.9.3-2.6 1-2.9 2.9-.3-1.9-1-2.6-2.9-2.9 1.9-.3 2.6-1 2.9-2.9zM18.6 16.4c.2 1.4.8 2 2.2 2.2-1.4.2-2 .8-2.2 2.2-.2-1.4-.8-2-2.2-2.2 1.4-.2 2-.8 2.2-2.2z" fill="currentColor" strokeWidth={0.8} />
   </svg>
 );
 

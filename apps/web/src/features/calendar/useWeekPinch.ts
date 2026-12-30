@@ -3,6 +3,7 @@ import { flushSync } from "react-dom";
 import { useLatestRef } from "@/shared/hooks/useLatestRef";
 import { haptic } from "@/shared/lib/haptics";
 import { smoothScroll } from "@/shared/ui/ui";
+import type { ICellMetrics } from "./monthRows";
 import { restingTop, springAt, stretchProgress, stretchTarget } from "./weekStretch";
 
 // 두 손가락이 이만큼 벌어지거나 좁아져야 어느 주를 움직일지 정한다.
@@ -14,13 +15,6 @@ const SETTLE_MS = 700;
 const BOTTOM_BAR_PX = 96;
 // 일정이 적은 주도 펼친 것이 보이게 하는 높이
 const MIN_OPEN_REM = 13;
-
-/** 펼치는 중이거나 펼친 주. 나머지 주는 원래대로 그린다 */
-export interface IStretchedWeek {
-  index: number;
-  /** 접혀 있을 때의 높이(px) */
-  base: number;
-}
 
 interface IPinch {
   /** 손가락 밑의 주 */
@@ -41,13 +35,16 @@ export const weekVar = (index: number) => `--week-${index}`;
  * 달력에서 두 손가락으로 벌린 주를 펼치고 오므리면 접는다. 트랙패드로 벌려도 된다.
  * 손가락이 움직이는 동안은 다시 그리지 않고 grid의 CSS 변수(weekVar)만 바꿔서 높이가 끊기지 않고 따라온다.
  * 그동안 스크롤은 옮기지 않는다. iOS는 옮긴 직후에 읽은 스크롤 자리가 옛값이라, 매번 맞추면 지나쳤다가 되돌아오면서 화면이 떨린다.
- * linesOf는 그 주에서 줄이 가장 많은 날의 줄 수다. month가 바뀌거나, 펼칠 때 잰 줄 높이가 달라지게 labelSize가 바뀌면 모두 접는다
+ * base는 접혀 있을 때 한 주의 높이고, linesOf는 그 주에서 줄이 가장 많은 날의 줄 수다. month나 labelSize가 바뀌면 모두 접는다
  */
 export const useWeekPinch = ({
   areaRef,
   gridRef,
   month,
   labelSize,
+  base,
+  metrics,
+  heightOf,
   linesOf,
   onStart,
 }: {
@@ -55,20 +52,21 @@ export const useWeekPinch = ({
   gridRef: RefObject<HTMLElement | null>;
   month: string;
   labelSize: string;
+  base: number;
+  metrics: ICellMetrics;
+  heightOf: (lines: number) => number;
   linesOf: (index: number) => number;
   onStart: () => void;
 }) => {
-  const [weeks, setWeeks] = useState<IStretchedWeek[]>([]);
-  const [metrics, setMetrics] = useState({ rem: 16, line: 15 });
+  /** 펼치는 중이거나 펼친 주. 나머지 주는 원래대로 그린다 */
+  const [weeks, setWeeks] = useState<number[]>([]);
   const weeksRef = useLatestRef(weeks);
   const progressRef = useRef(new Map<number, number>());
   const wasPinchingRef = useRef(false);
   const resetRef = useRef<() => void>(undefined);
 
-  /** 날짜 숫자와 lines줄이 들어가는 칸 높이. 칸의 py-1, size-6, gap-0.5와 같아야 한다 */
-  const heightOf = (lines: number) => 2 * metrics.rem + lines * (metrics.line + metrics.rem / 8);
-  const openHeightOf = ({ index, base }: IStretchedWeek) => Math.max(heightOf(linesOf(index)) + metrics.rem / 2, base + 4 * metrics.rem, MIN_OPEN_REM * metrics.rem);
-  const openHeightRef = useLatestRef(openHeightOf);
+  const openHeightOf = (index: number) => Math.max(heightOf(linesOf(index)) + metrics.rem / 2, base + 4 * metrics.rem, MIN_OPEN_REM * metrics.rem);
+  const heightsRef = useLatestRef((index: number) => ({ base, open: openHeightOf(index) }));
   const onStartRef = useLatestRef(onStart);
 
   useLayoutEffect(() => () => resetRef.current?.(), [month, labelSize]);
@@ -93,34 +91,21 @@ export const useWeekPinch = ({
     };
     /** 다 접힌 주는 원래대로 그리게 돌려놓는다 */
     const tidy = () => {
-      const kept = weeksRef.current.filter(({ index }) => (progressRef.current.get(index) ?? 0) > 0);
+      const kept = weeksRef.current.filter(index => (progressRef.current.get(index) ?? 0) > 0);
       flushSync(() => setWeeks(kept));
       for (const index of [...progressRef.current.keys()]) {
-        if (kept.some(week => week.index === index)) continue;
+        if (kept.includes(index)) continue;
         progressRef.current.delete(index);
         grid.style.removeProperty(weekVar(index));
       }
       root.style.removeProperty("overflow-anchor");
     };
     const activate = (index: number) => {
-      const cell = cellOf(index);
-      if (!cell || weeksRef.current.some(week => week.index === index)) return;
-      const base = cell.getBoundingClientRect().height;
-      const probe = document.createElement("span");
-      probe.style.cssText = "position:absolute;visibility:hidden;height:var(--calendar-label-leading)";
-      grid.append(probe);
-      const line = probe.getBoundingClientRect().height;
-      probe.remove();
+      if (weeksRef.current.includes(index)) return;
       put(index, 0);
-      flushSync(() => {
-        setMetrics({ rem: parseFloat(getComputedStyle(root).fontSize), line });
-        setWeeks([...weeksRef.current, { index, base }]);
-      });
+      flushSync(() => setWeeks([...weeksRef.current, index]));
     };
-    const heightsOf = (index: number) => {
-      const week = weeksRef.current.find(each => each.index === index);
-      return week && { base: week.base, open: openHeightRef.current(week) };
-    };
+    const heightsOf = (index: number) => (weeksRef.current.includes(index) ? heightsRef.current(index) : undefined);
     const apply = (state: IPinch & { index: number }, progress: number) => {
       put(state.index, progress);
       if (state.closing !== undefined) put(state.closing, Math.max(0, 1 - progress));
@@ -307,16 +292,15 @@ export const useWeekPinch = ({
 
   /** 펼치는 주의 칸을 그릴 때 쓰는 값. 펼치지 않은 주면 undefined다 */
   const stretchOf = (index: number, limit: number) => {
-    const week = weeks.find(each => each.index === index);
-    if (!week) return undefined;
+    if (!weeks.includes(index)) return undefined;
     const progress = `var(${weekVar(index)}, 0)`;
     // 다 펼치면 마지막 줄 아래에 남는 자리. 이만큼 늘어나는 동안 줄 하나가 다 나타나서, 펼친 뒤에는 흐린 줄이 없다.
     const openGap = metrics.rem / 2;
-    const growth = openHeightOf(week) - week.base;
+    const growth = openHeightOf(index) - base;
     return {
-      height: `calc(${week.base}px + ${growth}px * ${progress})`,
+      height: `calc(${base}px + ${growth}px * ${progress})`,
       /** 접혀 있을 때 +n에 묻히던 줄. 칸이 그 줄까지 늘어나는 만큼 나타난다 */
-      lineOpacity: (line: number) => `min(${progress} * 5, ${progress} * ${growth / openGap} + ${(week.base - heightOf(line + 1)) / openGap})`,
+      lineOpacity: (line: number) => `min(${progress} * 5, ${progress} * ${growth / openGap} + ${(base - heightOf(line + 1)) / openGap})`,
       moreTop: heightOf(limit) - metrics.rem / 8,
       moreOpacity: `calc(1 - ${progress} * 5)`,
     };

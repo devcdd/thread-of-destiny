@@ -15,7 +15,7 @@ const Yarn = ({ strands }: { strands: { path: string; color: string }[] }) => (
  * 화면 읽기 프로그램은 칸마다 누구의 일정인지 따로 읽어서 범례는 숨긴다
  */
 export const ScheduleLegend = ({ colors, myName, partnerName }: { colors: { mine: string; partner: string }; myName: string; partnerName: string }) => (
-  <p aria-hidden className="mt-2.5 flex justify-center gap-5 px-2 text-[0.85rem] leading-tight">
+  <p aria-hidden className="flex justify-center gap-5 px-2 text-[0.85rem] leading-tight">
     <span className="flex shrink-0 items-center gap-1.5">
       <Yarn
         strands={[

@@ -52,7 +52,7 @@
 - 입력칸이 있는 `Modal`은 쓰던 내용이 있는 동안 `isDirty`를 넘긴다. 그러면 바깥 탭과 Esc로 닫히지 않고, 제목 줄의 닫기 버튼이 버릴지 묻는다.
 - 폼 안 한 줄 입력칸은 Enter로 폼을 보내지 않는다. `@/shared/lib/keyboard`의 `focusNextOnEnter`를 `onKeyDown`에 달고 `enterKeyHint="next"`를 같이 준다.
 - 첫 불러오기를 기다리거나 실패한 자리는 `@/shared/ui/LoadState`의 `LoadState`로 그린다. 실패하면 다시 시도 버튼이 나온다.
-- 하위 화면의 `PageHeader`에는 `hasActions`를 켜지 않는다. 탭 첫 화면만 켠다. 채팅은 켜지 않고 검색과 콕 찌르기만 둔다.
+- 하위 화면의 `PageHeader`에는 `hasActions`를 켜지 않는다. 탭 첫 화면만 켠다. 채팅은 켜지 않고 검색과 콕 찌르기만 두고, 캘린더도 켜지 않고 달력 꾸미기와 설정만 둔다.
 - 되돌릴 수 없는 일을 묻는 `ConfirmDialog`는 기본 `tone`을 쓰고, 위험하지 않은 확인은 `tone="neutral"`을 넘긴다.
 - 44px보다 작은 버튼은 `@/shared/ui/ui`의 `TAP_AREA`, `TAP_AREA_Y`, `TAP_AREA_ROW` 가운데 하나로 누르는 자리를 넓힌다.
 - 사용자에게 보이는 서버 오류 문구(`httpx.Error`와 그리로 넘기는 `errors.New`)는 해요체로 쓴다.

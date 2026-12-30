@@ -42,10 +42,10 @@ const useHeaderCollapse = () => {
 
 /**
  * 페이지 머리. 탭 화면은 hasActions로 오른쪽 위에 상대의 소식, 콕 찌르기, 내 실타래 수를 둔다. 설정은 이것저것 탭에서 연다.
- * 그 화면에만 있는 오른쪽 버튼은 end로 넘긴다. 앱에서는 스크롤을 내리면 조금 줄고, 위로 올리거나 머리를 누르면 다시 커진다.
+ * 그 화면에만 있는 오른쪽 버튼은 end로, 화면 한가운데에 둘 것은 center로 넘긴다. 앱에서는 스크롤을 내리면 조금 줄고, 위로 올리거나 머리를 누르면 다시 커진다.
  * 상대가 탈퇴를 신청했으면 그 아래 띠(CoupleNotice)로 언제 지워지는지 알린다
  */
-export const PageHeader = ({ children, end, hasActions = false }: { children: ReactNode; end?: ReactNode; hasActions?: boolean }) => {
+export const PageHeader = ({ children, center, end, hasActions = false }: { children?: ReactNode; center?: ReactNode; end?: ReactNode; hasActions?: boolean }) => {
   const [isCompact, expand] = useHeaderCollapse();
   return (
     <>
@@ -63,11 +63,12 @@ export const PageHeader = ({ children, end, hasActions = false }: { children: Re
         {/* 위쪽 여백(main의 pt)까지 덮어서, 스크롤한 내용이 머리 위 틈으로 비치지 않는다. */}
         <div aria-hidden className="page-header-bg pointer-events-auto absolute inset-0 -z-10 bg-paper" />
         {/* 높이를 내용에 맡기면 화면마다 오른쪽 버튼의 세로 위치가 달라진다. 가장 큰 내용인 끄적끄적 날짜 버튼(40px)에 맞춘다. */}
-        <div className="mx-auto flex h-14 max-w-3xl items-center gap-1 px-3 sm:px-6">
+        <div className="relative mx-auto flex h-14 max-w-3xl items-center gap-1 px-3 sm:px-6">
+          {center && <div className="page-header-side absolute inset-0 flex origin-center items-center justify-center *:pointer-events-auto">{center}</div>}
           {/* 줄어들 때 왼쪽 묶음은 왼쪽 끝에, 오른쪽 묶음은 오른쪽 끝에 붙어 있게 따로 줄인다. */}
-          <div className="page-header-side flex min-w-0 flex-1 origin-left items-center gap-1 *:pointer-events-auto">{children}</div>
+          <div className="page-header-side relative flex min-w-0 flex-1 origin-left items-center gap-1 *:pointer-events-auto">{children}</div>
           {(end !== undefined || hasActions) && (
-            <div className="page-header-side flex shrink-0 origin-right items-center gap-1.5 *:pointer-events-auto">
+            <div className="page-header-side relative flex shrink-0 origin-right items-center gap-1.5 *:pointer-events-auto">
               {end}
               {hasActions && (
                 <>

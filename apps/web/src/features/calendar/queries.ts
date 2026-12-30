@@ -2,8 +2,10 @@ import { useEffect, useMemo, useState } from "react";
 import { keepPreviousData, queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/shared/api/client";
 import { queryKeys } from "@/shared/api/queryClient";
+import { addDays } from "@/shared/lib/dates";
+import { UPCOMING_DAYS } from "@/shared/lib/dday";
 import { nativeApp, onNativeEvent } from "@/shared/lib/nativeApp";
-import { getCalendarFeed, getSchedule, listDecoPresets, listDecos, listLaterSchedules, listSchedulePlaces, listSchedules, type ISchedule } from "./api";
+import { getCalendarFeed, getSchedule, listDecoPresets, listDecos, listSchedulePlaces, listSchedules, type ISchedule } from "./api";
 import { phoneEventsOf } from "./phoneEvents";
 
 const scheduleOptions = (id: string) =>
@@ -20,7 +22,7 @@ const scheduleOptions = (id: string) =>
 export const useSchedule = (id: string) => useQuery(scheduleOptions(id));
 
 /**
- * 고치는 동안 따라가는 최신 일정. 목록에는 보이는 달과 앞으로 100일만 있어서, 상대가 더 먼 날로 옮긴 것도 알 수 있게 id로 받는다.
+ * 고치는 동안 따라가는 최신 일정. 목록에는 보이는 달만 있어서, 상대가 더 먼 날로 옮긴 것도 알 수 있게 id로 받는다.
  * 상대가 지우면 폼이 내려가 쓰던 내용이 사라지지 않게 마지막으로 받은 일정을 남기고 isDeleted를 켠다. opened는 아직 받기 전에 쓸 일정이다
  */
 export const useEditedSchedule = (id: string, opened?: ISchedule) => {
@@ -36,14 +38,22 @@ export const useFindSchedule = () => {
   return (id: string) => client.fetchQuery({ ...scheduleOptions(id), staleTime: 0 });
 };
 
+/** 반복하는 일정에서 from부터 except를 뺀 가장 가까운 회차를 찾는 함수를 준다. 서버가 날짜순으로 줘서 처음 나온 것이 가장 가깝다 */
+export const useFindNextSchedule = () => {
+  const client = useQueryClient();
+  return async (id: string, from: string, except?: string) => {
+    const to = addDays(from, UPCOMING_DAYS);
+    const { schedules } = await client.fetchQuery({ queryKey: queryKeys.schedules(from, to), queryFn: () => listSchedules(from, to) });
+    return schedules.find(each => each.id === id && each.startsOn !== except);
+  };
+};
+
 export const useSchedules = (from: string, to: string, enabled = true) =>
   useQuery({ queryKey: queryKeys.schedules(from, to), queryFn: () => listSchedules(from, to), placeholderData: keepPreviousData, enabled });
 
 export const useDecos = (from: string, to: string) => useQuery({ queryKey: queryKeys.decosBetween(from, to), queryFn: () => listDecos(from, to) });
 
 export const useDecoPresets = () => useQuery({ queryKey: queryKeys.decoPresets, queryFn: listDecoPresets });
-
-export const useLaterSchedules = (after: string) => useQuery({ queryKey: queryKeys.laterSchedules(after), queryFn: () => listLaterSchedules(after) });
 
 export const useCalendarFeed = (enabled: boolean) => useQuery({ queryKey: queryKeys.calendarFeed, queryFn: getCalendarFeed, enabled });
 

@@ -367,6 +367,20 @@ body {
   }
 }
 
+/* 줄어든 하단 앱바의 자리. 캘린더의 범례도 같은 높이에 놓는다. iOS 앱은 탭바가 다 내려갈 때까지 safe area에 탭바 높이가 들어 있어서, 버튼이 위에서 떨어지지 않게 홈 막대 높이(34px)까지만 센다. */
+:root {
+  --mini-bar-bottom: max(0.75rem, calc(min(env(safe-area-inset-bottom), 34px) - 0.5rem));
+}
+.mini-bar {
+  animation: mini-bar-in 200ms ease-out;
+}
+@keyframes mini-bar-in {
+  from {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+}
+
 /* 스크롤을 내리면 페이지 머리가 3.5rem에서 2.75rem으로 준다. 높이를 바꾸면 긴 화면 전체를 다시 배치해서 transform으로만 줄인다. */
 .page-header-bg,
 .page-header-side {

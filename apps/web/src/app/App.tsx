@@ -10,7 +10,8 @@ import { ChangeWatcher } from "./changes";
 import { colorsOf } from "@/shared/lib/colors";
 import { clearAllDrafts, setDraftOwner } from "@/shared/lib/drafts";
 import { handleBackButton } from "@/app/backButton";
-import { APP_TABS, BottomBar, tabBadgeOf } from "@/app/components/BottomBar";
+import { isBarMinimized, setBarMinimized, useIsBarMinimized } from "@/app/barMinimize";
+import { APP_TABS, BottomBar, MiniBar, tabBadgeOf } from "@/app/components/BottomBar";
 import { activeTabOf, appTabPathOf } from "./tabs";
 import { CalendarPage } from "@/features/calendar/components/CalendarPage";
 import { EditSchedulePage, NewSchedulePage } from "@/features/calendar/components/SchedulePage";
@@ -344,16 +345,30 @@ const AppBody = () => {
   const showTabs = me === undefined ? undefined : !hidesTabBar && !isOverlayOpen;
   // 1.1.2부터 앱은 웹 위에 뜬 iOS 탭바를 쓰고 bar만 본다. 탭 첫 화면에서만 보이고 한 단계 들어가거나 팝업이 열리면 내린다.
   const isNativeBarScreen = !hidesTabBar && isTabRoot(route);
-  const nativeBar = isNativeBarScreen && !isOverlayOpen ? "shown" : "hidden";
+  // 자체 탭바를 웹 위에 띄우지 않는 1.1.1 이하 앱은 탭바를 내릴 수 없어서 줄이지 않는다. swipeBack은 그 뒤에 나온 앱만 안다.
+  const canMinimizeBar = !HAS_NATIVE_TAB_BAR || appMoves.swipes;
+  const isMinimized = useIsBarMinimized();
+  const isBarMini = isMinimized && canMinimizeBar && route.name === "calendar" && !hidesTabBar;
+  const activeTab = activeTabOf(route);
+  // 채팅은 캘린더 위에 쌓였다가 돌아와서 줄여 둔 채로 두고, 다른 탭으로 가면 편다.
+  useEffect(() => {
+    if (activeTab !== "/calendar" && activeTab !== "/decide") setBarMinimized(false);
+  }, [activeTab]);
+  const nativeBar = isNativeBarScreen && !isOverlayOpen && !isBarMini ? "shown" : "hidden";
   // 1.1.2 앱은 웹뷰가 떠 있는 탭바 밑까지 깔리고, 탭바 높이가 safe area 아래 여백에 들어온다.
   // 그만큼 내용 끝을 비우고, 화면 높이를 채우는 main은 맨 아래 푸터가 탭바 위에 오게 그만큼 줄인다.
   // 1.1.1 이하 앱은 웹뷰가 탭바 위에서 끝나서 이 값이 0이다.
-  const tabSpace = HAS_NATIVE_TAB_BAR && isNativeBarScreen ? "pb-[env(safe-area-inset-bottom)] [&_main]:min-h-[calc(100dvh-env(safe-area-inset-bottom))]" : undefined;
+  // 캘린더는 달력이 화면을 꽉 채우게 탭바 자리까지 스스로 나눈다.
+  const tabSpace = HAS_NATIVE_TAB_BAR && isNativeBarScreen && route.name !== "calendar" ? "pb-[env(safe-area-inset-bottom)] [&_main]:min-h-[calc(100dvh-env(safe-area-inset-bottom))]" : undefined;
   // 채팅을 보고 있으면 읽었다고 알리기까지의 잠깐 동안 배지가 번쩍이지 않게 새 메시지는 세지 않는다.
   const waiting = (me?.waitingQuestions ?? 0) + (route.name === "chat" ? 0 : (me?.unreadChats ?? 0));
   // 선물 탭 배지. 머리줄 선물 버튼, 받은 선물 팝업과 같은 쿼리를 쓴다.
   const unopenedData = useUnseenGifts(Boolean(me?.partner && me.couple)).data;
   const unopened = (unopenedData?.gifts.length ?? 0) + (unopenedData?.grants?.length ?? 0) + (unopenedData?.petGifts?.length ?? 0);
+  const renderBar = (shown: TRoute) => {
+    const Bar = isMinimized && shown.name === "calendar" ? MiniBar : BottomBar;
+    return <Bar route={shown} waiting={waiting} unopened={unopened} />;
+  };
   // 화면을 다시 그릴 때마다 같은 내용을 보내면 앱 탭바도 매번 다시 그려져서 바뀐 때만 보낸다.
   const lastStateRef = useRef("");
   const nativeBarRef = useLatestRef(nativeBar);
@@ -362,6 +377,7 @@ const AppBody = () => {
   // 소곤소곤에서 나갈 때는 고른 탭도 바뀌어서 path를 같이 보낸다. 뒤로 가지 못하면 지금 화면의 탭바 상태로 되돌린다.
   const raiseTabBarEarly = useCallback((path: string) => {
     if (!HAS_NATIVE_BRIDGE || nativeBarRef.current === "shown" || !isTabRoot(parseRoute(path))) return undefined;
+    if (isBarMinimized() && parseRoute(path).name === "calendar") return undefined;
     const tabPathOf = (url: string) => appTabPathOf(parseRoute(url), url.split("?")[0]!);
     notifyNative({ type: "state", path: tabPathOf(path), bar: "shown" });
     return () => notifyNative({ type: "state", path: tabPathOf(location.pathname + location.search), bar: nativeBarRef.current });
@@ -628,7 +644,7 @@ const AppBody = () => {
                     {needsStatusBarCover(screenRoute) && <StatusBarCover />}
                     {renderPage(me, screenRoute)}
                     {/* 앱바를 숨기는 화면이 옆으로 들어오고 나가는 동안, 밑에 깔린 앞 화면에는 앱바가 그대로 보이게 한다. */}
-                    {IS_ANDROID_SHELL && hidesTabBarOn(route) && !hidesTabBarOn(screenRoute) && <BottomBar route={screenRoute} waiting={waiting} unopened={unopened} />}
+                    {IS_ANDROID_SHELL && hidesTabBarOn(route) && !hidesTabBarOn(screenRoute) && renderBar(screenRoute)}
                   </>
                 );
               }}
@@ -653,7 +669,8 @@ const AppBody = () => {
           {me.partner && me.couple && !me.user.leavingOn && <AttendanceWatcher isHeld={isWorking} />}
           {me.partner && me.couple && !me.user.leavingOn && me.quietMode && !isWorking && <QuietVignette />}
           {HAS_NATIVE_BRIDGE && <WidgetSync userId={me.user.id} isLinked={Boolean(me.partner && me.couple) && !me.user.leavingOn} />}
-          {!HAS_NATIVE_TAB_BAR && !hidesTabBar && !isOverlayOpen && <BottomBar route={route} waiting={waiting} unopened={unopened} />}
+          {!HAS_NATIVE_TAB_BAR && !hidesTabBar && !isOverlayOpen && renderBar(route)}
+          {HAS_NATIVE_TAB_BAR && isBarMini && !isOverlayOpen && <MiniBar route={route} waiting={waiting} unopened={unopened} />}
         </div>
       )}
       {providers?.dev && (
