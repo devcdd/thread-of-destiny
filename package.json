@@ -13,7 +13,8 @@
     "check": "pnpm --filter web check && cd server && go vet ./... && go test ./...",
     "build": "pnpm --filter web build && cd server && go build -o bin/server .",
     "promo": "node scripts/promo/run.mjs",
-    "venues": "node scripts/venues/run.mjs"
+    "venues": "node scripts/venues/run.mjs",
+    "gallery": "node scripts/gallery/run.mjs"
   },
   "devDependencies": {
     "playwright": "^1.65.2"

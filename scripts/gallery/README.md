@@ -1,0 +1,51 @@
+# 연인 키우기 그림 갤러리
+
+캐릭터, 옷, 가구, 동작을 판으로 모아 보고 PNG로 찍는다. 서버와 DB는 필요 없고, Chrome이 깔려 있어야 한다.
+앱과 같은 painter로 그려서 앱에서 보이는 그림이 그대로 나온다. 시각과 난수를 붙들어 두어 코드가 같으면 몇 번을 찍어도 그림이 같다.
+
+## 명령
+
+```sh
+pnpm gallery                        # 브라우저로 본다. 그림 코드를 고치면 화면이 새로 고쳐진다
+pnpm gallery shoot before           # 모든 판을 찍는다
+pnpm gallery diff before after      # 바뀐 칸만 전, 후, 바뀐 곳을 나란히 붙인다
+```
+
+찍은 것은 main 체크아웃의 `dist/gallery/<이름>/`에 판마다 PNG와 JSON으로 남는다. 워크트리에서 찍어도 같은 곳에 모이고 git에는 들어가지 않는다.
+이름 대신 `/`가 든 경로를 주면 그 폴더에 둔다. 비교한 그림은 `dist/gallery/<앞>-<뒤>/`에 남는다.
+
+`shoot`의 옵션:
+
+- `--only character-top,act-walk`: 그 판만 찍는다. 판의 이름은 `page/main.ts`의 `SHEETS`에 있다.
+- `--painter 2d`: GPU 모드를 끈 화면처럼 canvas 2D로 찍는다. 기본은 GPU다.
+- `--draft <이름>`: 시안을 지금 그림 옆에 나란히 그린다.
+- `--who male`: 동작 판에 남자 캐릭터를 세운다. 기본은 여자다.
+- `--scale 1`: PNG의 폭을 1580px로 줄인다. 기본은 2배다. 비교할 두 벌은 배율이 같아야 한다.
+
+`diff`에 `--all`을 붙이면 그대로인 칸도 넣고, `--out <이름>`으로 남길 폴더를 정한다.
+
+## 판
+
+| 이름 | 내용 |
+| --- | --- |
+| `character-*` | 남녀 캐릭터의 기본 모습과 표정, 그리고 머리, 모자, 안경, 상의, 하의, 소품을 하나씩 입힌 모습 |
+| `furniture-home`, `furniture-home-objet` | 각자의 집에 놓이는 크기의 가구와 오브제. 모든 칸의 배율이 같고 옆에 캐릭터가 선다 |
+| `furniture-ours`, `furniture-ours-objet` | 우리 방에 놓이는 크기의 가구와 오브제 |
+| `act-*` | 동작마다 8장을 시간 순서로 늘어놓은 것. 돌보기는 앱의 `petStage`를 그대로 돌린다 |
+
+옷과 가구는 `options.ts`와 `home.ts`의 목록에서 읽어서 새로 더한 것도 저절로 나온다. 동작(`TAct`)을 더하면 `page/acts.ts`에 넣을 때까지 타입 검사가 막는다.
+
+## 시안 나란히 보기
+
+`drafts/<이름>/`에 `apps/web/src/features/pet` 아래와 같은 경로로 고친 파일을 둔다. 고칠 파일만 있으면 되고 나머지는 지금 것을 쓴다.
+
+```sh
+mkdir -p scripts/gallery/drafts/round
+cp apps/web/src/features/pet/clothes.js scripts/gallery/drafts/round/   # 복사한 것을 고친다
+pnpm gallery shoot round --draft round --only character-top
+```
+
+- `clothes.js`, `hair.js`, `parts.js`, `rig.ts`, `actor.ts`, `components/furnitureArt.tsx`, `gpu/` 아래의 셰이더까지 무엇이든 바꿔 끼운다. import는 제자리에 있을 때와 똑같이 쓴다.
+- 분홍 테두리가 시안이다. `--draft a,b`로 여러 개를 같이 볼 수 있다.
+- 칸은 지금 코드의 목록으로 만든다. 시안에만 있는 새 옷은 `options.ts`에 이름을 넣어야 칸이 생긴다.
+- 시안은 타입 검사를 받지 않는다. 고른 것은 제자리로 옮기고 시안 폴더는 지운다.
