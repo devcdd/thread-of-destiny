@@ -92,6 +92,25 @@ describe("rig", () => {
     expect(liftsOf(figureOf({ ...SPEC, both: [Object.keys(parts.FRONT)[0]!, "#e8695a"] }), { ...restPose(), armL: 1.4, armR: 1.4 }).size).toBe(0);
   });
 
+  it("팔꿈치를 굽혀 손을 흔들면 팔을 얼굴 뒤에 그리고, 손이 제 크기로 머리 옆에 나온다", () => {
+    const fist = { x: 57.5, y: 163.5 };
+    for (const name of Object.keys(parts.TOP)) {
+      const spec: ICharacterSpec = { ...SPEC, top: [name, "#a9c8ef", "#ffffff"] };
+      const figure = figureOf(spec);
+      for (const fold of [0.68, 0.98, 1.28]) {
+        const pose = { armR: 0.84, reachR: 2, foldR: fold };
+        const lifts = liftsOf(figure, { ...restPose(), ...pose });
+        expect([...lifts].map(([part, { isInFront }]) => [part, isInFront]), name).toEqual([["arm-r", false]]);
+        const hand = moved("lift-r", spec, pose, 200 - fist.x, fist.y);
+        const tip = moved("lift-r", spec, pose, 200 - fist.x + 3, fist.y + 4);
+        const cheek = Math.max(...Array.from({ length: figure.head!.points.length / 2 }, (_, i) => (Math.abs(figure.head!.points[i * 2 + 1]! - hand.y) < 6 ? figure.head!.points[i * 2]! : 0)));
+        expect(hand.x, `${name} ${fold} 볼 바깥`).toBeGreaterThan(cheek + 6);
+        expect(hand.y, `${name} ${fold} 어깨 위`).toBeLessThan(135);
+        expect(Math.hypot(tip.x - hand.x, tip.y - hand.y), `${name} ${fold} 손 크기`).toBeCloseTo(5, 1);
+      }
+    }
+  });
+
   it("두 손으로 든 물건은 손을 흔들어도 소매 끝, 주먹과 같이 움직인다", () => {
     const [handX, handY] = parts.FRONT_HAND as [number, number];
     for (const name of Object.keys(parts.FRONT)) {

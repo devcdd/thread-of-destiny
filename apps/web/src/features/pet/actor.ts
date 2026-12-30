@@ -234,6 +234,8 @@ const CHANNELS = {
   armR: [3.6, 0.45],
   reachL: [4, 0.7],
   reachR: [4, 0.7],
+  foldL: [3.6, 0.5],
+  foldR: [3.6, 0.5],
   legLx: [7, 0.7],
   legLy: [7, 0.7],
   legRx: [7, 0.7],
@@ -265,6 +267,8 @@ const REST: Record<TChannel, number> = {
   armR: 0,
   reachL: 1,
   reachR: 1,
+  foldL: 0,
+  foldR: 0,
   legLx: 0,
   legLy: 0,
   legRx: 0,
@@ -462,10 +466,11 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         }
         const isLeft = holding === "right" || shelter > 0;
         const lean = isLeft ? -1 : 1;
-        // 팔이 볼 앞뒤를 오가며 깜빡이지 않게 ARM_FRONT보다 늘 높이 들고 흔든다.
-        target[isLeft ? "armL" : "armR"] = (1.38 + swing * 0.2) * fade;
-        target[isLeft ? "reachL" : "reachR"] = 1 + 0.56 * fade;
-        target.tilt = 0.09 * lean * fade;
+        // 위팔은 옆으로 뻗어 두고 팔꿈치 위만 흔든다. 어깨에서 통째로 들면 머리가 커서 팔이 볼을 덮는다.
+        target[isLeft ? "armL" : "armR"] = (0.84 + swing * 0.05) * fade;
+        target[isLeft ? "reachL" : "reachR"] = 1 + fade;
+        target[isLeft ? "foldL" : "foldR"] = (0.98 + swing * 0.3) * fade;
+        target.tilt = -0.05 * lean * fade;
         target.bend = -3 * lean * fade;
         break;
       }
@@ -477,10 +482,11 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         if (isCrouching) target.stretch = -0.17;
         if (passed(0.18, dt)) jumpTo({ x, ground, lift: 0 }, name === "show" ? 15 : 24, 0.44, () => (channels.stretch.v -= 1.8));
         const up = clamp((t - 0.14) / 0.12, 0, 1) * clamp(left / 0.2, 0, 1);
-        // 만세는 손이 볼 옆으로 나오게 높이 든다. 새 옷을 보여 줄 때는 옷이 가리지 않게 옆으로만 벌린다.
-        const [height, reach] = name === "cheer" ? [1.46, 0.6] : [0.92, 0.3];
+        // 만세는 팔꿈치를 굽혀 손을 머리 옆으로 올린다. 새 옷을 보여 줄 때는 옷이 가리지 않게 옆으로만 벌린다.
+        const [height, reach, fold] = name === "cheer" ? [0.92, 1, 0.86] : [0.92, 0.3, 0];
         target.armL = target.armR = t < 0.16 ? -0.16 : height * up;
         target.reachL = target.reachR = 1 + reach * up;
+        target.foldL = target.foldR = fold * up;
         if (name === "show" && passed(0.45, dt)) for (const dx of [-46, 44]) world.emit("sparkle", at.x + dx * place.scale, at.y + 26 * place.scale);
         if (name === "cheer" && passed(0.76, dt)) jumpTo({ x, ground, lift: 0 }, 24, 0.44, () => (channels.stretch.v -= 1.8));
         break;
@@ -502,8 +508,9 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         // 숨을 들이쉬며 천천히 기지개를 켰다가 내쉬면서 툭 내려온다.
         const up = ease(t / 0.75) * (1 - ease((t - 1.4) / 0.3));
         const after = ease((t - 1.45) / 0.2) * clamp(left / 0.3, 0, 1);
-        target.armL = target.armR = 1.32 * up + Math.sin(t * 24) * 0.03 * up;
-        target.reachL = target.reachR = 1 + 0.42 * up;
+        target.armL = target.armR = 0.86 * up + Math.sin(t * 24) * 0.03 * up;
+        target.reachL = target.reachR = 1 + 0.85 * up;
+        target.foldL = target.foldR = 0.95 * up;
         target.stretch = 0.09 * up - 0.05 * after;
         target.pitch = -0.6 * up + 0.35 * after;
         target.tilt = 0.07 * up;
@@ -1184,14 +1191,15 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
 
   /** 물건을 든 팔은 조금만 들고 옆으로 뺀다. 빈손처럼 높이 들면 물건이 얼굴을 덮는다 */
   const steadyHands = () => {
-    const steady = (arm: "armL" | "armR", reach: "reachL" | "reachR") => {
+    const steady = (arm: "armL" | "armR", reach: "reachL" | "reachR", fold: "foldL" | "foldR") => {
       target[reach] = 1 + Math.max(0, target[arm]) * 0.25;
       target[arm] = clamp(target[arm] * 0.45, -0.12, 0.6);
+      target[fold] = 0;
     };
     // 둘이 하는 동작은 물건을 든 팔도 상대에게 뻗는다.
     if (act?.duet) return;
-    if (holding === "left" || holding === "each") steady("armL", "reachL");
-    if (holding === "right" || holding === "each") steady("armR", "reachR");
+    if (holding === "left" || holding === "each") steady("armL", "reachL", "foldL");
+    if (holding === "right" || holding === "each") steady("armR", "reachR", "foldR");
   };
 
   const updatePulls = (dt: number) => {
@@ -1314,6 +1322,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       const grip = armTo(shelter > 0, shelter > 0 ? GRIP.x : 200 - GRIP.x, GRIP.y, channels.bend.p);
       target[shelter > 0 ? "armR" : "armL"] = grip.angle;
       target[shelter > 0 ? "reachR" : "reachL"] = grip.reach;
+      target[shelter > 0 ? "foldR" : "foldL"] = 0;
     }
 
     for (const key of Object.keys(CHANNELS) as TChannel[]) {
@@ -1343,6 +1352,8 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       armR: channels.armR.p,
       reachL: channels.reachL.p,
       reachR: channels.reachR.p,
+      foldL: Math.max(0, channels.foldL.p),
+      foldR: Math.max(0, channels.foldR.p),
       legL: { x: channels.legLx.p, y: channels.legLy.p },
       legR: { x: channels.legRx.p, y: channels.legRy.p },
       sit: clamp(channels.sit.p, 0, 1),

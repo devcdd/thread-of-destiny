@@ -39,6 +39,9 @@ export interface IPose {
   armR: number;
   reachL: number;
   reachR: number;
+  /** 팔꿈치 위를 더 꺾어 올리는 각(rad) */
+  foldL: number;
+  foldR: number;
   /** 발을 옮기는 거리 */
   legL: IPoint;
   legR: IPoint;
@@ -76,6 +79,8 @@ export const restPose = (): IPose => ({
   armR: 0,
   reachL: 1,
   reachR: 1,
+  foldL: 0,
+  foldR: 0,
   legL: { x: 0, y: 0 },
   legR: { x: 0, y: 0 },
   sit: 0,
@@ -260,6 +265,14 @@ const SLEEVE_TOP: IPoint = { x: 82, y: 128 };
 const ARM_FRONT = 1.15;
 /** 팔을 이보다 들면 휘지 않고 통째로 돌린다. 어깨를 붙들어 둔 채 휘면 소매가 접혀서 찢어진 것처럼 보인다 */
 const ARM_LIFT = 0.8;
+/** 팔꿈치를 이보다 굽혀도 통째로 그리는 팔로 바꾼다. 굽힌 팔은 손이 머리 옆으로 나와서 얼굴 뒤에 그린다 */
+const ARM_FOLD = 0.25;
+/** 팔꿈치가 놓이는 자리와 둥글게 굽는 폭의 반. 자리는 어깨에서 손까지의 길이에 곱한다 */
+const ELBOW = 0.44;
+const ELBOW_ROUND = 9;
+/** 팔을 늘여도 그대로인 손과 소매 윗부분의 길이 */
+const PALM = 8;
+const CUFF = 4;
 /** 팔을 이보다 들면 얼굴을 가로지르고 소매가 뒤집힌다 */
 const ARM_LIMIT = 2;
 /** 팔을 들 때 손에 든 물건이 따라 기우는 비율. 팔과 똑같이 돌리면 물건이 누워서 얼굴을 덮는다 */
@@ -320,6 +333,34 @@ const DEPTH: Record<string, number> = {
 };
 const HEAD_PARTS = new Set(["hair-back", "hood-back", "ear", ...Object.keys(DEPTH).filter(part => part !== "food")]);
 
+/**
+ * 높이 든 팔의 한 점. 굵기와 손의 크기는 그대로 두고 소매만 늘인 뒤, 팔꿈치에서 fold만큼 위로 꺾는다.
+ * fold가 0이면 손은 어깨에서 angle만큼 돌려 reach배 늘인 자리(armTo)에 놓인다
+ */
+const liftedAt = (x: number, y: number, hand: IPoint, angle: number, reach: number, fold: number): IPoint => {
+  const long = Math.hypot(hand.x - SHOULDER.x, hand.y - SHOULDER.y);
+  const [ax, ay] = [(hand.x - SHOULDER.x) / long, (hand.y - SHOULDER.y) / long];
+  const [dx, dy] = [x - SHOULDER.x, y - SHOULDER.y];
+  const along = dx * ax + dy * ay;
+  const across = dy * ax - dx * ay;
+  const full = long * reach;
+  const wrist = long - PALM;
+  const at = along <= CUFF ? along : along < wrist ? CUFF + ((along - CUFF) * (full - PALM - CUFF)) / (wrist - CUFF) : along + full - long;
+  const from = full * ELBOW - ELBOW_ROUND;
+  const turned = clamp((at - from) / (ELBOW_ROUND * 2), 0, 1) * fold;
+  let [cx, cy] = [at, 0];
+  if (fold > 0.001 && at > from) {
+    const round = (ELBOW_ROUND * 2) / fold;
+    const rest = Math.max(0, at - from - ELBOW_ROUND * 2);
+    cx = from + round * Math.sin(turned) + rest * Math.cos(fold);
+    cy = round * (1 - Math.cos(turned)) + rest * Math.sin(fold);
+  }
+  cx -= across * Math.sin(turned);
+  cy += across * Math.cos(turned);
+  const turn = Math.atan2(ay, ax) + angle;
+  return { x: SHOULDER.x + cx * Math.cos(turn) - cy * Math.sin(turn), y: SHOULDER.y + cx * Math.sin(turn) + cy * Math.cos(turn) };
+};
+
 /** 두 손으로 든 물건에는 주먹이 붙어 있어서, 팔을 돌리지 않고 팔과 주먹과 물건을 같이 옮긴다 */
 const liftOfBoth = (pose: IPose): IPoint => ({
   x: clamp((pose.armR - pose.armL) * 6, -7, 7),
@@ -349,8 +390,8 @@ export const armTo = (isRight: boolean, x: number, y: number, bend = 0, max = 1.
 export const liftsOf = (figure: IFigure, pose: IPose) => {
   const lifts = new Map<string, { arm: IFigure["lifted"][number]; isInFront: boolean }>();
   for (const arm of figure.lifted) {
-    const angle = arm.part === "lift-r" ? pose.armR : pose.armL;
-    if (angle > ARM_LIFT) lifts.set(arm.part === "lift-r" ? "arm-r" : "arm-l", { arm, isInFront: angle > ARM_FRONT });
+    const [angle, fold] = arm.part === "lift-r" ? [pose.armR, pose.foldR] : [pose.armL, pose.foldL];
+    if (angle > ARM_LIFT || fold > ARM_FOLD) lifts.set(arm.part === "lift-r" ? "arm-r" : "arm-l", { arm, isInFront: angle > ARM_FRONT && fold <= ARM_FOLD });
   }
   return lifts;
 };
@@ -374,6 +415,7 @@ export const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace
   const both = figure.arms[0] === "front" ? liftOfBoth(pose) : undefined;
   const armAngle = both ? 0 : Math.min(ARM_LIMIT, isRight ? pose.armR : pose.armL);
   const reach = both ? 1 : isRight ? pose.reachR : pose.reachL;
+  const fold = both ? 0 : isRight ? pose.foldR : pose.foldL;
   const pit = figure.pits[isRight ? 1 : 0];
   const itemAngle = (isRight ? pose.itemR : pose.itemL) + armAngle * ITEM_FOLLOW;
   const itemCos = Math.cos(itemAngle);
@@ -391,12 +433,17 @@ export const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace
         const iy = isHeld ? (y - hand.y) * pose.itemScale : 0;
         if (isHeld) ({ x, y } = hand);
         const w = isHeld ? 1 : armWeight(x, y, hand, pit);
-        const angle = isLifted ? armAngle : armAngle * w;
-        const long = 1 + (reach - 1) * w;
-        const dx = (x - SHOULDER.x) * long;
-        const dy = (y - SHOULDER.y) * long;
-        x = SHOULDER.x + dx * Math.cos(angle) - dy * Math.sin(angle) + ix * itemCos - iy * itemSin;
-        y = SHOULDER.y + dx * Math.sin(angle) + dy * Math.cos(angle) + ix * itemSin + iy * itemCos;
+        if (isLifted || isHeld) ({ x, y } = liftedAt(x, y, hand, armAngle, reach, fold));
+        else {
+          const angle = armAngle * w;
+          const long = 1 + (reach - 1) * w;
+          const dx = (x - SHOULDER.x) * long;
+          const dy = (y - SHOULDER.y) * long;
+          x = SHOULDER.x + dx * Math.cos(angle) - dy * Math.sin(angle);
+          y = SHOULDER.y + dx * Math.sin(angle) + dy * Math.cos(angle);
+        }
+        x += ix * itemCos - iy * itemSin;
+        y += ix * itemSin + iy * itemCos;
         if (figure.isNibbling) {
           x += NIBBLE_SHIFT.x * w;
           y += NIBBLE_SHIFT.y * w;

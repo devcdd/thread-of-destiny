@@ -195,8 +195,9 @@ describe("actor", () => {
       actor.begin(name);
       const high = { left: 0, right: 0 };
       run(actor, world, 1.4, () => {
-        high.left = Math.max(high.left, actor.pose.armL);
-        high.right = Math.max(high.right, actor.pose.armR);
+        // 팔꿈치를 굽혀 올린 만큼도 손이 높아진다.
+        high.left = Math.max(high.left, actor.pose.armL + actor.pose.foldL);
+        high.right = Math.max(high.right, actor.pose.armR + actor.pose.foldR);
       });
       return high;
     };
