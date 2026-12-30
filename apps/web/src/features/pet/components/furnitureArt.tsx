@@ -77,7 +77,20 @@ export const ZONE_FURNITURE_ART: Record<string, ReactNode> = {
   ),
   sofa: (
     <g transform="translate(294 300)">
-      <path d="M-44 -8 v7 M44 -8 v7" strokeWidth="4"/><path d="M-44 -30 C-47 -48 -43 -62 -30 -65 C-10 -68 10 -68 30 -65 C43 -62 47 -48 44 -30 Z" fill="#f7b2c4"/><path d="M0 -66 C1 -56 -1 -46 0 -38" strokeWidth="2"/><path d="M0 10 c-8-5-13-9-13-15 0-4 3-7 6-7 3 0 5 2 7 5 2-3 4-5 7-5 3 0 6 3 6 7 0 6-5 10-13 15Z" transform="translate(-22 -43) scale(0.95)" fill="#e8695a" strokeWidth="2.53"/><path d="M-9 -8 C-3 -10 3 -10 9 -8 C10 -3 10 3 9 8 C3 10 -3 10 -9 8 C-10 3 -10 -3 -9 -8 Z" transform="translate(22 -46) rotate(12)" fill="#f6cf5f" strokeWidth="2.4"/><path d="M-45 -36 C-20 -39 20 -39 45 -36 C47 -27 47 -17 45 -9 C20 -7 -20 -7 -45 -9 C-47 -17 -47 -27 -45 -36 Z" fill="#fbd3dd"/><path d="M0 -37 V-9" strokeWidth="2"/><path d="M-57 -8 C-59 -24 -59 -38 -54 -45 C-49 -50 -41 -47 -40 -39 C-39 -28 -39 -18 -40 -8 Z" fill="#f7b2c4"/><path d="M-57 -8 C-59 -24 -59 -38 -54 -45 C-49 -50 -41 -47 -40 -39 C-39 -28 -39 -18 -40 -8 Z" transform="scale(-1 1)" fill="#f7b2c4"/>
+      <path d="M-42 -9 L-45 0 L-38 0 L-35 -9 Z M42 -9 L45 0 L38 0 L35 -9 Z" fill="#c9966b" strokeWidth="2.4"/>
+      <path d="M-41 -28 C-46 -50 -42 -66 -30 -69 C-20 -72 -8 -71 0 -68 C8 -71 20 -72 30 -69 C42 -66 46 -50 41 -28 Z" fill="#f2a3b8"/>
+      <path d="M-36 -32 C-40 -48 -37 -62 -28 -64.5 C-18 -67 -6 -66 -1.5 -62 C-0.5 -52 -0.5 -42 -1.5 -32 Z" fill="#f7b2c4" strokeWidth="2.4"/>
+      <path d="M36 -32 C40 -48 37 -62 28 -64.5 C18 -67 6 -66 1.5 -62 C0.5 -52 0.5 -42 1.5 -32 Z" fill="#f7b2c4" strokeWidth="2.4"/>
+      <path d="M0 10 c-8-5-13-9-13-15 0-4 3-7 6-7 3 0 5 2 7 5 2-3 4-5 7-5 3 0 6 3 6 7 0 6-5 10-13 15Z" transform="translate(-22 -42) rotate(-8) scale(0.92)" fill="#e8695a" strokeWidth="2.6"/>
+      <path d="M11 -52 C17 -55 25 -56 31 -54 C33 -47 32 -40 30 -34 C23 -32 16 -32 10 -34 C9 -40 9 -46 11 -52 Z" transform="rotate(7 20 -43)" fill="#f6cf5f" strokeWidth="2.4"/>
+      <path d="M13 -49 C18 -51 25 -52 29 -50.5" transform="rotate(7 20 -43)" stroke="#fff3c4" strokeWidth="2"/>
+      <path d="M-38 -8 C-40 -18 -39 -27 -35 -32 C-24 -35.5 -8 -35 -0.5 -31.5 C0.8 -24 0.8 -15 -0.5 -8 C-12 -5.5 -28 -5.5 -38 -8 Z" fill="#fcd0dc"/>
+      <path d="M38 -8 C40 -18 39 -27 35 -32 C24 -35.5 8 -35 0.5 -31.5 C-0.8 -24 -0.8 -15 0.5 -8 C12 -5.5 28 -5.5 38 -8 Z" fill="#fcd0dc"/>
+      <path d="M-34 -19 C-24 -16.5 -10 -16.5 -1 -19 M34 -19 C24 -16.5 10 -16.5 1 -19" strokeWidth="1.8" strokeOpacity="0.45"/>
+      <path d="M-56 -8 C-60 -24 -60 -38 -55 -45 C-50 -51 -39 -50 -36 -42 C-34 -31 -34 -18 -36 -7 C-42 -4.5 -51 -5 -56 -8 Z" fill="#f2a3b8"/>
+      <path d="M56 -8 C60 -24 60 -38 55 -45 C50 -51 39 -50 36 -42 C34 -31 34 -18 36 -7 C42 -4.5 51 -5 56 -8 Z" fill="#f2a3b8"/>
+      <circle cx="-46" cy="-38" r="6.5" fill="#f7b2c4" strokeWidth="2.2"/><circle cx="46" cy="-38" r="6.5" fill="#f7b2c4" strokeWidth="2.2"/>
+      <circle cx="-46" cy="-38" r="1.9" fill="#e8695a" strokeWidth="1.4"/><circle cx="46" cy="-38" r="1.9" fill="#e8695a" strokeWidth="1.4"/>
     </g>
   ),
   tea: (
