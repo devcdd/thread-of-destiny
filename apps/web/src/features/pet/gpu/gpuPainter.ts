@@ -542,14 +542,14 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
   };
 
   /** 되풀이되는 산책길 한 층을 화면에 보이는 만큼 이어 그린다 */
-  const drawTiled = (layer: TParkLayer, shift: number, tint: readonly number[]) => {
+  const drawTiled = (layer: TParkLayer, shift: number, tint: readonly number[], from = 0) => {
     const tile = tileOf(layer);
     if (!tile) return;
     const { top, bottom } = PARK_AREAS[layer];
     const left = -view.originX;
     const offset = ((shift % PARK_TILE) + PARK_TILE) % PARK_TILE;
     for (let i = Math.floor((left + offset) / PARK_TILE); i <= Math.floor((left + view.width + offset) / PARK_TILE); i++)
-      gpu.draw(programs.painted, scene, { ...place, ...light, u_area: [i * PARK_TILE - offset, top, PARK_TILE, bottom - top], u_from: tile, u_tint: tint }, { blend: "over", mesh: gpu.quad });
+      gpu.draw(programs.painted, scene, { ...place, ...light, u_area: [i * PARK_TILE - offset, from + top, PARK_TILE, bottom - top], u_from: tile, u_tint: tint }, { blend: "over", mesh: gpu.quad });
   };
 
   /** 그려 둔 캐릭터의 모습대로 해를 등진 바닥에 그림자를 눕힌다 */
@@ -586,8 +586,9 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
     }
     if (mateSpec) placeActor(1, mate);
     if (spec) placeActor(0, actor);
-    drawTiled("front", strolled * 1.1, tint);
-    if (view.height - view.originY > ART_HEIGHT + 10) drawTiled("near", strolled * 1.2, tint);
+    drawTiled("front", strolled * 1.25, tint);
+    if (view.height - view.originY > ART_HEIGHT + 10) drawTiled("near", strolled * 1.5, tint);
+    drawTiled("canopy", strolled * 1.4, tint, -view.originY);
     if (isNight && (kind === "clear" || kind === "partly"))
       for (let i = 0; i < FIREFLIES; i++) {
         const span = view.width + 60;

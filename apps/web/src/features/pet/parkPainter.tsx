@@ -1,12 +1,13 @@
 import type { ReactElement } from "react";
 import { canvasOf } from "./gpu/lightOnce";
+import { drawSoftly } from "./gpu/soften";
 import { lineOf, shiftOf } from "./gpu/tint";
 import type { IInk } from "./ink";
 import { growTree, type ISheet } from "./meet/landPainter";
 import { seeded } from "./meet/random";
 import { sculpt } from "./meet/sculpt";
 import { createGround, type TSettled } from "./meet/groundPainter";
-import { Bench, BigTree, Bloom, Bush, Fence, Lamp, LAMP_GLASS_Y, Rock, Tuft } from "./meet/venueArt";
+import { Bench, BigTree, Bloom, Bush, Fence, Lamp, LAMP_GLASS_Y, Overhang, Rock, Tuft } from "./meet/venueArt";
 import { contactShadow, runsOf } from "./meet/venuePieces";
 
 /**
@@ -15,18 +16,21 @@ import { contactShadow, runsOf } from "./meet/venuePieces";
  */
 
 type TPen = CanvasRenderingContext2D;
-export type TParkLayer = "hills" | "trees" | "path" | "front" | "near";
+export type TParkLayer = "hills" | "trees" | "path" | "front" | "near" | "canopy";
 
 /** 배경이 되풀이되는 폭. skyPainter가 이어 찍는 잔디 한 장의 폭과 같아야 잔디가 이어진다 */
 export const PARK_TILE = 1040;
-/** 층마다 그림이 있는 높이. near는 방 그림판 아래라서 크게 보기에서만 보인다 */
+/** 층마다 그림이 있는 높이. near는 방 그림판 아래라서 크게 보기에서만 보이고, canopy는 화면 위 끝에서부터 잰다 */
 export const PARK_AREAS: Record<TParkLayer, { top: number; bottom: number }> = {
   hills: { top: 138, bottom: 250 },
   trees: { top: 50, bottom: 290 },
   path: { top: 236, bottom: 524 },
   front: { top: 306, bottom: 372 },
   near: { top: 366, bottom: 470 },
+  canopy: { top: 0, bottom: 64 },
 };
+/** 카메라 앞에 있는 층이 초점이 맞지 않아 번지는 폭 */
+const BLURS: Partial<Record<TParkLayer, number>> = { front: 1, near: 2.6, canopy: 2.6 };
 /** 이보다 촘촘하게 구워도 흐르는 배경이라 티가 나지 않는다 */
 const RATIO = 2.6;
 const SHIFTS = [-PARK_TILE, 0, PARK_TILE];
@@ -75,7 +79,7 @@ const stain = (pen: TPen, x: number, y: number, r: number, color: string, alpha:
 const LAMP_SIZE = 0.6;
 
 /** 나무와 덤불은 줄여서만 쓴다. 쓰는 것 가운데 가장 큰 크기로 굽는다 */
-const SHEET_SCALES = new Map<unknown, number>([[BigTree, 0.5], [Bush, 0.8], [Bench, 0.52], [Fence, 0.5], [Lamp, LAMP_SIZE], [Rock, 0.5]]);
+const SHEET_SCALES = new Map<unknown, number>([[BigTree, 0.5], [Bush, 0.8], [Bench, 0.52], [Fence, 0.5], [Lamp, LAMP_SIZE], [Rock, 0.5], [Overhang, 0.72]]);
 
 interface IStanding {
   node: ReactElement;
@@ -291,6 +295,13 @@ const NEAR: readonly IStanding[] = [
   ...flowerBed(960, 432, 1.24, 3, 22),
 ];
 
+const CANOPY: readonly IStanding[] = [
+  { node: <Overhang />, x: 150, ground: 0, k: 0.66 },
+  { node: <Overhang leaf="#8cc68f" />, x: 268, ground: -10, k: 0.56 },
+  { node: <Overhang leaf="#f3b6cb" />, x: 640, ground: 0, k: 0.7 },
+  { node: <Overhang leaf="#8cc68f" />, x: 930, ground: -6, k: 0.62 },
+];
+
 const LAYERS: Record<TParkLayer, (work: IWork) => Iterable<void>> = {
   *hills(work) {
     paintHills(work);
@@ -304,6 +315,7 @@ const LAYERS: Record<TParkLayer, (work: IWork) => Iterable<void>> = {
   path: paintPath,
   front: work => plant(work, FRONT),
   near: work => plant(work, NEAR),
+  canopy: work => plant(work, CANOPY),
 };
 
 /** 산책길 한 층을 굽는다. 폭은 PARK_TILE이고 높이는 PARK_AREAS를 따른다. 한 번에 다 구우면 화면이 멈춰서, next를 부를 때마다 조금씩 굽는다 */
@@ -315,7 +327,15 @@ export function* bakePark(layer: TParkLayer, ratio: number, sheets: TParkSheets,
   pen.setTransform(image.width / PARK_TILE, 0, 0, image.height / (bottom - top), 0, 0);
   pen.translate(0, -top);
   yield* LAYERS[layer]({ pen, ratio: baked, sheets, settled });
-  return image;
+  const blur = BLURS[layer];
+  if (!blur) return image;
+  yield;
+  const soft = canvasOf(image.width, image.height);
+  drawSoftly(soft.getContext("2d")!, blur * baked, (x, y) => {
+    for (const shift of [-image.width, 0, image.width]) if (Math.abs(x + shift) < image.width) soft.getContext("2d")!.drawImage(image, x + shift, y);
+  });
+  image.width = image.height = 0;
+  return soft;
 }
 
 export const releaseSheets = (sheets: TParkSheets) => {

@@ -1,3 +1,4 @@
+import { drawSoftly } from "@/features/pet/gpu/soften";
 import { boxOf, type IBox, type IInk } from "@/features/pet/ink";
 import { sculpt, sketch } from "./sculpt";
 
@@ -56,9 +57,6 @@ const shadowOf = ({ box, image }: ISheet): ISheet => {
   return { box: grown, image: canvas };
 };
 
-/** 흐리게 겹쳐 찍는 자리. 가운데 한 번과 두 겹의 고리다 */
-const SOFT_TAPS = [[0, 0], ...[0.5, 1].flatMap((far, ring) => Array.from({ length: 6 + ring * 6 }, (_, i) => [Math.cos((i / (6 + ring * 6)) * Math.PI * 2) * far, Math.sin((i / (6 + ring * 6)) * Math.PI * 2) * far] as const))] as const;
-
 /** 초점이 맞지 않은 듯 흐린 그림 한 장. 카메라 바로 앞에 있는 것이라 아래로 갈수록 shade만큼 그늘을 입힌다 */
 const softOf = ({ box, image }: ISheet, shade: number): ISheet => {
   const pad = SOFT_BLUR + 1;
@@ -69,12 +67,8 @@ const softOf = ({ box, image }: ISheet, shade: number): ISheet => {
   const ctx = canvas.getContext("2d")!;
   ctx.imageSmoothingQuality = "high";
   ctx.setTransform(SOFT_RATIO, 0, 0, SOFT_RATIO, -grown.left * SOFT_RATIO, -grown.top * SOFT_RATIO);
-  // 더하기로 겹쳐야 비치는 가장자리까지 고르게 평균이 난다.
-  ctx.globalCompositeOperation = "lighter";
-  ctx.globalAlpha = 1 / SOFT_TAPS.length;
-  for (const [x, y] of SOFT_TAPS) ctx.drawImage(image, box.left + x * SOFT_BLUR, box.top + y * SOFT_BLUR, box.right - box.left, box.bottom - box.top);
+  drawSoftly(ctx, SOFT_BLUR, (x, y) => ctx.drawImage(image, box.left + x, box.top + y, box.right - box.left, box.bottom - box.top));
   ctx.globalCompositeOperation = "source-atop";
-  ctx.globalAlpha = 1;
   const dim = ctx.createLinearGradient(0, box.top, 0, box.bottom);
   dim.addColorStop(0.2, "rgba(30, 44, 86, 0)");
   dim.addColorStop(1, `rgba(30, 44, 86, ${shade})`);

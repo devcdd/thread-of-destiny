@@ -68,12 +68,12 @@ export const createCanvasPainter = (canvas: HTMLCanvasElement): IPainter => {
     return image;
   };
 
-  const drawTiled = (layer: TParkLayer, shift: number) => {
+  const drawTiled = (layer: TParkLayer, shift: number, from = 0) => {
     const tile = tileOf(layer);
     const { top, bottom } = PARK_AREAS[layer];
     const left = -view.originX;
     const offset = ((shift % PARK_TILE) + PARK_TILE) % PARK_TILE;
-    for (let i = Math.floor((left + offset) / PARK_TILE); i <= Math.floor((left + view.width + offset) / PARK_TILE); i++) ctx.drawImage(tile, i * PARK_TILE - offset, top, PARK_TILE, bottom - top);
+    for (let i = Math.floor((left + offset) / PARK_TILE); i <= Math.floor((left + view.width + offset) / PARK_TILE); i++) ctx.drawImage(tile, i * PARK_TILE - offset, from + top, PARK_TILE, bottom - top);
   };
 
   const drawPark = () => {
@@ -111,8 +111,9 @@ export const createCanvasPainter = (canvas: HTMLCanvasElement): IPainter => {
     drawTiled("path", strolled);
     if (mateSpec) drawActor(mate, mateSpec);
     if (spec) drawActor(actor, spec);
-    drawTiled("front", strolled * 1.1);
-    if (view.height - view.originY > ART_HEIGHT + 10) drawTiled("near", strolled * 1.2);
+    drawTiled("front", strolled * 1.25);
+    if (view.height - view.originY > ART_HEIGHT + 10) drawTiled("near", strolled * 1.5);
+    drawTiled("canopy", strolled * 1.4, -view.originY);
     releaseSheets(parkSheets);
     drawWeather(ctx, { left: -view.originX, right: view.width - view.originX, top: -view.originY, bottom: view.height - view.originY }, kind, time, isNight);
   };
