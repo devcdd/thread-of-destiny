@@ -11,6 +11,7 @@ import type { TRoom } from "@/features/pet/stageRoom";
 import type { IGpuShot, IMeetFrame, IMeetGpu, IShownActor } from "./meetPainter";
 import type { IScene } from "./venueScene";
 import type { IGlow } from "./venuePieces";
+import { VEIL } from "./nightPainter";
 
 /**
  * 만나기를 WebGL2로 그린다. 바깥 장소에서는 캐릭터만 그려서 canvas 2D가 그린 장소 사이에 끼이고,
@@ -26,8 +27,8 @@ in vec2 v_uv;
 in vec2 v_at;
 out vec4 o_color;
 uniform sampler2D u_from;
-/** 어둠이 가장 옅은 자리와 어둠의 세기 */
-uniform vec3 u_dusk;
+/** 어둠이 가장 옅은 자리, 그 자리와 먼 자리의 어둠 */
+uniform vec4 u_dusk;
 ${COMMON}
 void main() {
   vec4 from = texture(u_from, v_uv);
@@ -36,12 +37,15 @@ void main() {
   const float KNEE = 0.8;
   c = min(c, KNEE) + (1.0 - KNEE) * (1.0 - exp(-max(c - KNEE, 0.0) / (1.0 - KNEE)));
   float far = clamp((length(v_at - u_dusk.xy) - 40.0) / 380.0, 0.0, 1.0);
-  c = mix(toGamma(c), vec3(10.0, 16.0, 82.0) / 255.0, u_dusk.z * mix(0.26, 1.0, far));
+  c = mix(toGamma(c), vec3(10.0, 16.0, 82.0) / 255.0, mix(u_dusk.z, u_dusk.w, far));
   o_color = vec4(c * from.a, from.a);
 }`;
 
 /** 나무와 집의 그림자(stillKiln)와 같은 색 */
 const CAST_TINT = [38, 44, 84].map(v => v / 255);
+
+/** 집 안의 어둠은 고르게 옅어서 먼 자리도 덜 어둡다 */
+const HOME_VEIL = [0.26, 1] as const;
 
 /** 캐릭터 한 장이 덮는 반지름(인형 좌표). 팔을 벌리고 뛰어도 들어간다 */
 const REACH = 215;
@@ -208,7 +212,7 @@ export const createMeetGpu = async (canvas: HTMLCanvasElement, top: HTMLCanvasEl
       const lightAt = lightOf(frame);
       const mine = frame.actors.find(shown => shown.isMine) ?? frame.actors[0]!;
       const face = toStage(mine.actor.place, 100, 90);
-      const dusk = [face.x, face.y, frame.darkness];
+      const dusk = [face.x, face.y, ...(scene.venue.isHome ? HOME_VEIL : VEIL).map(strength => frame.darkness * strength)];
       const { weather } = scene;
       const hasCast = weather === "clear" || weather === "partly";
       // 장소에서 가장 크게 보일 때에 맞춰 두면 걸어 다니는 동안 장을 다시 만들지 않는다.

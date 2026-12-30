@@ -13,13 +13,13 @@ const SHRINK = 9;
 /** 이 어둠에서 밤이 다 든 것으로 본다. meetStage가 바깥 장소에 주는 값이다 */
 const FULL_DARK = 0.46;
 /** 위에서부터 하늘, 먼 산과 나무 꼭대기, 발밑이 받는 달빛 */
-const MOONLIGHT = [[0, 206, 210, 246], [0.5, 148, 160, 224], [1, 98, 130, 202]] as const;
+const MOONLIGHT = [[0, 214, 216, 255], [0.5, 134, 146, 228], [1, 62, 88, 178]] as const;
 
 export const createNight = () => {
   let sheet: HTMLCanvasElement | undefined;
   return {
-    /** face는 내 캐릭터의 얼굴 자리고, 그 둘레는 조금 밝다 */
-    cover(ctx: TPen, view: ISceneView, darkness: number, face: { x: number; y: number }, glows: readonly IGlow[]) {
+    /** face는 내 캐릭터의 얼굴 자리고, 그 둘레는 조금 밝다. moon은 구름에 가리지 않은 달의 자리다 */
+    cover(ctx: TPen, view: ISceneView, darkness: number, face: { x: number; y: number }, glows: readonly IGlow[], moon?: { x: number; y: number }) {
       const [width, height] = [view.right - view.left, view.bottom - view.top];
       const [columns, rows] = [Math.ceil(width / SHRINK), Math.ceil(height / SHRINK)];
       sheet ??= canvasOf(columns, rows);
@@ -42,7 +42,8 @@ export const createNight = () => {
         pen.fillStyle = light;
         pen.fillRect(x - r, y - r, r * 2, r * 2);
       };
-      shine(face.x, face.y + 20, 330, "150, 132, 96", 0.62 * night);
+      shine(face.x, face.y + 40, 380, "206, 164, 84", 0.74 * night);
+      if (moon) shine(moon.x, moon.y, 170, "120, 112, 72", night);
       // 등은 아래를 비춘다. 빛의 가운데를 조금 내려야 뒤의 먼 산보다 발밑이 밝다.
       for (const { x, y, r, tint, strength } of glows) if (r > 40) shine(x, y + r * 0.4, r * 2.2, tint, Math.min(0.9, strength));
       ctx.save();
@@ -54,11 +55,14 @@ export const createNight = () => {
   };
 };
 
+/** 곱한 어둠과 비슷해 보이도록 덮는 막의 세기. 얼굴 둘레와 먼 자리다 */
+export const VEIL = [0.2, 1.36] as const;
+
 /** 캐릭터 앞에 따로 그린 그림을 어둡게 한다. 비어 있는 자리가 있는 canvas에는 곱할 수 없어서, 곱한 것과 비슷한 짙은 남색을 그림 위에만 덮는다 */
 export const veilNight = (ctx: TPen, view: ISceneView, darkness: number, face: { x: number; y: number }) => {
   const dusk = ctx.createRadialGradient(face.x, face.y, 40, face.x, face.y, 420);
-  dusk.addColorStop(0, `rgba(10, 16, 82, ${darkness * 0.26})`);
-  dusk.addColorStop(1, `rgba(10, 16, 82, ${darkness})`);
+  dusk.addColorStop(0, `rgba(10, 16, 82, ${darkness * VEIL[0]})`);
+  dusk.addColorStop(1, `rgba(10, 16, 82, ${darkness * VEIL[1]})`);
   ctx.save();
   ctx.globalCompositeOperation = "source-atop";
   ctx.fillStyle = dusk;

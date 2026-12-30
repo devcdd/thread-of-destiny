@@ -454,7 +454,8 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
         const mine = actors.find(shown => shown.isMine) ?? actors[0];
         const face = mine ? toStage(mine.actor.place, 100, 90) : { x: (view.left + view.right) / 2, y: (view.top + view.bottom) / 2 };
         if (isOutside) {
-          night.cover(under, view, darkness, face, scene.glows(darkness));
+          const hasMoon = scene.isNight && (scene.weather === "clear" || scene.weather === "partly");
+          night.cover(under, view, darkness, face, scene.glows(darkness), hasMoon ? scene.orbAt?.(view) : undefined);
           if (isLayered) veilNight(front, view, darkness, face);
         } else for (const ctx of inside ? [front] : isLayered ? [under, front] : [under]) {
           const dusk = ctx.createRadialGradient(face.x, face.y, 40, face.x, face.y, 420);
