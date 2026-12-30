@@ -1,4 +1,4 @@
-import { isValidElement, useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { isValidElement, useId, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from "react";
 import { cx } from "@/shared/ui/ui";
 
 export const INK = "#2d2b28";
@@ -11,8 +11,13 @@ const markOf = (node: ReactNode): string => {
   return `${typeof node.type === "string" ? node.type : ""}${JSON.stringify(props)}${markOf(children as ReactNode)}`;
 };
 
+/** 이만큼(ms) 기다려도 구운 그림이 나오지 않으면 SVG를 보인다 */
+const BAKE_WAIT_MS = 600;
+/** 한 번 받은 뒤로는 이미 구운 아이콘을 첫 화면부터 바로 놓는다 */
+let baker: typeof import("@/features/pet/doodleBaker") | undefined;
+
 /**
- * 앱에서 쓰는 손그림 아이콘. 처음에는 SVG로 두고, 볼록하게 구운 그림이 나오면 바꾼다.
+ * 앱에서 쓰는 손그림 아이콘. SVG로 자리를 잡아 두고, 볼록하게 구운 그림이 나오면 바꾼다. 납작한 그림이 번쩍이지 않게 굽는 동안에는 SVG를 숨긴다.
  * 위젯과 네이티브 지도는 HTML 문자열로 떠서 쓰기 때문에 SVG 그대로 나간다
  */
 export const Doodle = ({ children, className = "size-10" }: { children: ReactNode; className?: string }) => {
@@ -22,23 +27,39 @@ export const Doodle = ({ children, className = "size-10" }: { children: ReactNod
   const [baked, setBaked] = useState<{ mark: string; icon: HTMLCanvasElement }>();
   const mark = markOf(children);
   const childrenRef = useRef(children);
-  useEffect(() => {
+  useLayoutEffect(() => {
     childrenRef.current = children;
   });
-  useEffect(() => {
+  useLayoutEffect(() => {
     let isGone = false;
     let stop: (() => void) | void;
-    const width = (svgRef.current ?? canvasRef.current)?.clientWidth ?? 0;
-    void import("@/features/pet/doodleBaker").then(({ bakeDoodle }) => {
-      if (!isGone) stop = bakeDoodle(childrenRef.current, width, icon => !isGone && setBaked({ mark, icon }));
-    });
+    const svg = svgRef.current;
+    const width = (svg ?? canvasRef.current)?.clientWidth ?? 0;
+    const show = () => void (svg && (svg.style.opacity = ""));
+    const begin = () => {
+      stop = baker?.bakeDoodle(childrenRef.current, width, icon => {
+        if (isGone) return;
+        if (icon) setBaked({ mark, icon });
+        else show();
+      });
+    };
+    if (svg) svg.style.opacity = "0";
+    const giveUp = setTimeout(show, BAKE_WAIT_MS);
+    if (baker) begin();
+    else
+      import("@/features/pet/doodleBaker").then(loaded => {
+        baker = loaded;
+        if (!isGone) begin();
+      }, show);
     return () => {
       isGone = true;
+      clearTimeout(giveUp);
       stop?.();
+      show();
     };
   }, [mark]);
   const icon = baked?.mark === mark ? baked.icon : undefined;
-  useEffect(() => {
+  useLayoutEffect(() => {
     if (icon) canvasRef.current?.getContext("2d")?.drawImage(icon, 0, 0);
   }, [icon]);
   if (icon) return <canvas ref={canvasRef} width={icon.width} height={icon.height} className={className} aria-hidden />;

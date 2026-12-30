@@ -27,9 +27,10 @@ const bake = (inks: IInk[], pixels: number) => {
   return icon;
 };
 
-export const bakeDoodle = (node: ReactNode, width: number, onReady: (icon: HTMLCanvasElement) => void) => {
+/** 구울 수 없는 그림이면 onReady에 undefined를 넘긴다 */
+export const bakeDoodle = (node: ReactNode, width: number, onReady: (icon: HTMLCanvasElement | undefined) => void) => {
   const inks = inkOfNode(node, { width: 2.6, wobble: 0.7, seed: 4 });
-  if (!canBake(inks)) return undefined;
+  if (!canBake(inks)) return onReady(undefined);
   const pixels = Math.round((width || 32) * Math.min(3, window.devicePixelRatio || 1));
   const key = keyOf(String(pixels), inks);
   const done = icons.get(key);
