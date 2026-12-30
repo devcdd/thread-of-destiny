@@ -340,21 +340,26 @@ const soak = (strip: IStrip, surface: TSurface) => {
     const tall = reach * 0.3;
     const turn = random();
     wrapped(x, reach * 1.4, px => {
-      pen.fillStyle = "rgba(40, 44, 70, 0.3)";
-      pen.fill(blobPath(px, y - 1.6 * k, reach * 1.05, tall * 1.1, turn));
+      // 물이 스민 둘레. 여러 겹을 옅게 겹쳐서 가장자리가 선으로 보이지 않게 한다.
+      pen.fillStyle = "rgba(40, 44, 70, 0.09)";
+      for (const spread of [1.16, 1.11, 1.07, 1.03]) pen.fill(blobPath(px, y - 0.6 * k, reach * spread, tall * (spread + 0.04), turn));
       const pool = blobPath(px, y, reach, tall, turn);
-      pen.fillStyle = fillWith(pen.createLinearGradient(0, y - tall * 1.2, 0, y + tall * 1.2), [[0, "#8799b3"], [0.5, "#adbdd2"], [1, "#e4ecf5"]]);
+      pen.fillStyle = fillWith(pen.createLinearGradient(0, y - tall * 1.2, 0, y + tall * 1.2), [[0, "#6f83a3"], [0.45, "#a3b6d0"], [1, "#eaf1f9"]]);
       pen.fill(pool);
       pen.save();
       pen.clip(pool);
-      for (const [at, wide, alpha] of [[-0.42, 0.14, 0.32], [0.1, 0.24, 0.22], [0.52, 0.1, 0.34]] as const) {
-        pen.fillStyle = `rgba(255, 255, 255, ${alpha})`;
-        pen.beginPath();
-        pen.ellipse(px + reach * at, y - tall * 0.1, reach * wide, tall * 0.2, 0, 0, Math.PI * 2);
-        pen.fill();
+      // 물에 비친 구름
+      for (const [at, high, wide, alpha] of [[-0.5 + turn * 0.5, -0.1, 0.46, 0.5], [0.1 + turn * 0.5, 0.3, 0.38, 0.36]] as const) {
+        pen.save();
+        pen.translate(px + reach * at, y + tall * high);
+        pen.scale(1, 0.24);
+        const cloud = reach * wide;
+        pen.fillStyle = fillWith(pen.createRadialGradient(0, 0, 0, 0, 0, cloud), [[0, `rgba(255, 255, 255, ${alpha})`], [0.5, `rgba(255, 255, 255, ${alpha * 0.5})`], [1, "rgba(255, 255, 255, 0)"]]);
+        pen.fillRect(-cloud, -cloud, cloud * 2, cloud * 2);
+        pen.restore();
       }
-      pen.lineWidth = 3 * k;
-      pen.strokeStyle = "rgba(255, 255, 255, 0.7)";
+      pen.lineWidth = 2.6 * k;
+      pen.strokeStyle = "rgba(255, 255, 255, 0.62)";
       pen.translate(0, -0.6 * k);
       pen.stroke(pool);
       pen.restore();
@@ -362,8 +367,8 @@ const soak = (strip: IStrip, surface: TSurface) => {
       pen.beginPath();
       pen.rect(px - reach * 1.4, y - tall * 1.5, reach * 2.8, tall * 1.5);
       pen.clip();
-      pen.lineWidth = 1.8 * k;
-      pen.strokeStyle = "rgba(52, 58, 92, 0.4)";
+      pen.lineWidth = 1.3 * k;
+      pen.strokeStyle = "rgba(52, 58, 92, 0.3)";
       pen.stroke(pool);
       pen.restore();
     });
