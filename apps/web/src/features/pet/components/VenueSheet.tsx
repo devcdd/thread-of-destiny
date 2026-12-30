@@ -57,7 +57,7 @@ export const VenueSheet = ({
         <div className="-mx-1 pb-1">
           <h2 className="px-2 pb-2.5 text-[1.05rem] font-bold">어디로 갈까요</h2>
           <div className="map-frame mx-auto max-w-120">
-            <div ref={frameRef} className="max-h-[min(64dvh,44rem)] overflow-y-auto overscroll-contain rounded-[1.1rem]">
+            <div ref={frameRef} className="max-h-[min(64dvh,44rem)] overflow-y-auto overscroll-none rounded-[1.1rem]">
               <div className="relative [container-type:inline-size]" style={{ aspectRatio: `${MAP.width} / ${MAP.height}` }}>
                 <img src={isNight ? nightMap : dayMap} alt="" draggable={false} className="absolute inset-0 size-full" />
                 {looks.map(([id, home], index) => (
