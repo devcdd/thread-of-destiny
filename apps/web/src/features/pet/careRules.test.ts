@@ -1,8 +1,8 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import type { TPetAction } from "./api";
-import { gainOf, isAllFilled, suggestCare, waitTextOf } from "./careRules";
-import { ACTIONS } from "./components/CarePanel";
+import { gainOf, isAllFilled, suggestCare, waitLeftOf, waitTextOf } from "./careRules";
+import { ACTIONS } from "./careActions";
 
 const noWait = () => 0;
 const waiting =
@@ -18,6 +18,25 @@ describe("gainOf", () => {
     expect(gainOf("sleep", stats)).toBe(0);
     expect(gainOf("walk", stats)).toBe(10);
     expect(gainOf("pat", stats)).toBe(1);
+  });
+});
+
+describe("waitLeftOf", () => {
+  const loadedAt = 1_000_000;
+  it("받은 뒤로 흐른 초만큼 줄어든다", () => {
+    expect(waitLeftOf(600, loadedAt, loadedAt)).toBe(600);
+    expect(waitLeftOf(600, loadedAt, loadedAt + 59_999)).toBe(541);
+    expect(waitLeftOf(600, loadedAt, loadedAt + 60_000)).toBe(540);
+  });
+
+  it("다 기다렸으면 0에서 멈춘다", () => {
+    expect(waitLeftOf(30, loadedAt, loadedAt + 30_000)).toBe(0);
+    expect(waitLeftOf(30, loadedAt, loadedAt + 3_600_000)).toBe(0);
+  });
+
+  it("시계가 받은 시각보다 이르면 흐른 시간을 0으로 본다", () => {
+    expect(waitLeftOf(0, loadedAt, loadedAt - 900)).toBe(0);
+    expect(waitLeftOf(120, loadedAt, loadedAt - 900)).toBe(120);
   });
 });
 

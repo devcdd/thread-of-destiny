@@ -1,7 +1,7 @@
 import type { IPetHistory } from "@/features/pet/api";
 import { agoOf } from "@/features/pet/ago";
 import { cx } from "@/shared/ui/ui";
-import { ACTIONS } from "./CarePanel";
+import { ACTIONS } from "@/features/pet/careActions";
 
 /** 행동마다 지금까지 한 횟수와 마지막으로 한 때. 한 번도 안 한 행동은 0번으로 보여 주고, doneOnly면 뺀다 */
 export const HistoryList = ({ history, doneOnly = false }: { history?: IPetHistory[]; doneOnly?: boolean }) => {

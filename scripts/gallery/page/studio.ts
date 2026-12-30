@@ -27,7 +27,7 @@ const loadPet = async (draft: string | undefined) => {
     from<typeof import("@/features/pet/home")>("home.ts"),
     from<typeof import("@/features/pet/options")>("options.ts"),
     from<typeof import("@/features/pet/wardrobe")>("wardrobe.ts"),
-    from<typeof import("@/features/pet/components/CarePanel")>("components/CarePanel.tsx"),
+    from<typeof import("@/features/pet/careActions")>("careActions.tsx"),
     from<typeof import("@/features/pet/room/roomPainter")>("room/roomPainter.ts"),
     from<typeof import("@/features/pet/room/roomPlan")>("room/roomPlan.ts"),
     from<typeof import("@/features/pet/mood")>("mood.ts"),

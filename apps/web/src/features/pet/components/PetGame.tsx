@@ -1,20 +1,20 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { ApiError } from "@/shared/api/client";
-import type { IPet, TPetAction, TPetMood, TPetMoodReply } from "@/features/pet/api";
+import type { IPet, TPetMood, TPetMoodReply } from "@/features/pet/api";
 import { haptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
-import { useCarePetMutation, usePetCheckoutMutation, usePutPartnerCharacterMutation, usePutPartnerHomeMutation, useRenamePetMutation, useReplyPetMoodMutation, useSwapPetGenderMutation } from "@/features/pet/mutations";
+import { usePetCheckoutMutation, usePutPartnerCharacterMutation, usePutPartnerHomeMutation, useRenamePetMutation, useReplyPetMoodMutation, useSwapPetGenderMutation } from "@/features/pet/mutations";
 import { dropQueryParam, navigate, type TPetTab } from "@/app/router";
 import { useToast } from "@/shared/ui/Toast";
 import { Modal } from "@/shared/ui/ui";
 import { agoOf } from "@/features/pet/ago";
 import { sanitizeCharacter, withGender } from "./Character";
-import { gainOf, isAllFilled } from "@/features/pet/careRules";
+import { ACTIONS } from "@/features/pet/careActions";
+import { isAllFilled } from "@/features/pet/careRules";
 import type { TGaugeKey } from "@/features/pet/gauges";
 import { CharacterEditor } from "./CharacterEditor";
-import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { CareIcon, HouseIcon, ShirtIcon, ChartIcon, DoodleButton, ShopIcon } from "./PetIcons";
-import { ACTIONS, CarePanel, type IActionInfo } from "./CarePanel";
+import { CarePanel } from "./CarePanel";
 import { Gauges } from "./Gauges";
 import { GENDER_LABELS } from "./GenderSetup";
 import { HistoryList } from "./HistoryList";
@@ -39,8 +39,7 @@ import { DraftBar } from "./DraftBar";
 import { RenameModal } from "./RenameModal";
 import { ShopPanel, type IShopStart } from "./ShopPanel";
 import { applyItem, isHomeSlot, isSameLook, splitItem, wornColorsOf, wornItemsOf } from "@/features/pet/wardrobe";
-import { useNow } from "@/shared/hooks/useNow";
-import { useDebouncedFlush } from "@/shared/hooks/useDebouncedFlush";
+import { pick, useCare } from "@/features/pet/useCare";
 import { AffectionBar } from "./XpTrack";
 
 type TMode = "care" | "dress" | "home" | "shop";
@@ -61,34 +60,10 @@ const MODES: {
 
 const modeOfTab = (tab: TPetTab | undefined): TMode => (tab === "look" ? "dress" : (tab ?? "care"));
 
-const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)]!;
-
-// 같은 음식이 두 번 연달아 나오지 않게 행동마다 직전 것을 빼고 고른다.
-const lastPoses = new Map<TPetAction, Partial<ICharacterSpec>>();
-const pickPose = (info: IActionInfo) => {
-  const pose = pick(info.poses.length > 1 ? info.poses.filter(item => item !== lastPoses.get(info.action)) : info.poses);
-  lastPoses.set(info.action, pose);
-  return pose;
-};
-
 /** 상점에서 사 준 것을 입거나 방에 놓았을 때 하는 말 */
 const BOUGHT_LINES = ["우와, 마음에 쏙 들어!", "나 주는 거야? 고마워!", "아껴서 잘 쓸게!"];
 // 손짓을 알려 주는 말은 처음 보는 말이라 조금 더 둔다.
 const HINT_BUBBLE_MS = 4500;
-
-const RAPID_ACTIONS = new Set<TPetAction>(["hug", "pat", "love"]);
-const RAPID_DEBOUNCE_MS = 700;
-// 서버 maxCareCount와 같다. 다 차면 기다리지 않고 바로 보낸다.
-const RAPID_MAX = 30;
-
-interface IReaction {
-  info: IActionInfo;
-  pose: Partial<ICharacterSpec>;
-  line: string;
-  key: number;
-  /** 반응이 끝나기 전에 이어서 누른 횟수 */
-  count: number;
-}
 
 /** loadedAt은 pet을 받은 시각이다. 서버가 준 남은 초를 이 시각부터 화면에서 센다 */
 export const PetGame = ({
@@ -146,13 +121,7 @@ export const PetGame = ({
   const look = useDraftHistory(saved, isSameLook);
   const savedHome = sanitizeHome(pet.home);
   const room = useDraftHistory(savedHome, isSameHome);
-  const [reaction, setReaction] = useState<IReaction>();
-  const [busyLine, setBusyLine] = useState<string>();
-  const now = useNow();
-  const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
-  const pendingRef = useRef<{ action: TPetAction; count: number }>(undefined);
-
-  useEffect(() => () => clearTimeout(timerRef.current), []);
+  const { reaction, busyLine, waitOf, say, react, care, clear: clearCare } = useCare({ pet, loadedAt, onLevelUp });
 
   const draftKind: TDraftKind | undefined =
     mode === "dress" && look.isDirty
@@ -192,9 +161,7 @@ export const PetGame = ({
     room.reset(savedHome);
     setPicks([]);
     setShopStart(undefined);
-    clearTimeout(timerRef.current);
-    setReaction(undefined);
-    setBusyLine(undefined);
+    clearCare();
   };
 
   /** 꾸미다가 상점의 같은 분류로 바로 간다 */
@@ -203,86 +170,6 @@ export const PetGame = ({
       changeMode("shop");
       setShopStart(start);
     });
-
-  const carePetMutation = useCarePetMutation({
-    onLevelUp: level => {
-      haptic("success");
-      onLevelUp(level);
-    },
-  });
-  const sendCare = (action: TPetAction, count = 1) => carePetMutation.mutateAsync({ action, count });
-
-  // 연타를 모으는 중에 화면을 떠나도 센 만큼은 보낸다.
-  const { schedule: scheduleRapid, flushNow: flushRapid } = useDebouncedFlush(() => {
-    const pending = pendingRef.current;
-    pendingRef.current = undefined;
-    if (!pending) return;
-    sendCare(pending.action, pending.count).catch((error: unknown) => toast(error instanceof Error ? error.message : "돌보지 못했어요", "error"));
-  }, RAPID_DEBOUNCE_MS);
-
-  // now는 1초마다 바뀌어서, 돌본 직후에는 방금 받은 loadedAt보다 이르다. 음수로 두면 기다릴 것이 없는 칸까지 1초 남은 것으로 나온다.
-  const elapsed = Math.max(0, Math.floor((now - loadedAt) / 1000));
-  const waitOf = (action: TPetAction) => Math.max(0, pet.waitSeconds[action] - elapsed);
-
-  const say = (line: string, ms = 1800) => {
-    setBusyLine(line);
-    clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => setBusyLine(undefined), ms);
-  };
-
-  const react = (info: IActionInfo) => {
-    haptic("light");
-    setBusyLine(undefined);
-    setReaction({
-      info,
-      pose: pickPose(info),
-      line: pick(info.lines),
-      key: Date.now(),
-      count: 1,
-    });
-    clearTimeout(timerRef.current);
-    timerRef.current = setTimeout(() => setReaction(undefined), info.ms);
-  };
-
-  const care = async (info: IActionInfo) => {
-    // 반응이 재생되는 동안에는 다른 돌보기를 받지 않는다. 연타하는 돌보기는 같은 버튼만 계속 누를 수 있다.
-    if (reaction && reaction.info.action !== info.action) return;
-    if (RAPID_ACTIONS.has(info.action)) {
-      // 기다림 없는 돌보기는 누를 때마다 바로 반응하고, 서버에는 손을 멈춘 뒤 모아서 한 번만 보낸다.
-      haptic("light");
-      setBusyLine(undefined);
-      const pose = pickPose(info);
-      const line = pick(info.lines);
-      setReaction(prev => ({ info, pose, line, key: Date.now(), count: (prev?.info.action === info.action ? prev.count : 0) + 1 }));
-      clearTimeout(timerRef.current);
-      timerRef.current = setTimeout(() => setReaction(undefined), info.ms);
-      if (pendingRef.current && pendingRef.current.action !== info.action) flushRapid();
-      pendingRef.current = {
-        action: info.action,
-        count: (pendingRef.current?.count ?? 0) + 1,
-      };
-      if (pendingRef.current.count >= RAPID_MAX) flushRapid();
-      else scheduleRapid();
-      return;
-    }
-    if (reaction) return;
-    // 개발 모드에서는 남은 시간이 보이거나 게이지가 가득 차도 바로 다시 돌볼 수 있다.
-    const refusal = waitOf(info.action) > 0 ? info.busy : gainOf(info.action, pet.stats) === 0 ? info.full : undefined;
-    if (refusal && !pet.devMode) {
-      haptic("warning");
-      say(refusal);
-      return;
-    }
-    react(info);
-    try {
-      await sendCare(info.action);
-    } catch (error) {
-      clearTimeout(timerRef.current);
-      setReaction(undefined);
-      if (error instanceof ApiError && error.status === 409) say(error.message);
-      else toast(error instanceof Error ? error.message : "돌보지 못했어요", "error");
-    }
-  };
 
   const isFilled = isAllFilled(pet.stats);
   const wasFilledRef = useRef(isFilled);

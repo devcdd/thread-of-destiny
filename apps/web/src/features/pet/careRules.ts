@@ -27,6 +27,12 @@ export const gainOf = (action: TPetAction, stats: IPet["stats"]) => {
   return Math.max(0, Math.min(gain, 100 - stats[gauge]));
 };
 
+/**
+ * 서버가 준 남은 초(seconds)를 받은 시각(loadedAt)부터 세어 지금 남은 초를 돌려준다.
+ * now는 1초마다 바뀌어서 돌본 직후에는 방금 받은 loadedAt보다 이르다. 그때 흐른 시간을 음수로 두면 기다릴 것이 없는 칸까지 1초 남은 것으로 나온다
+ */
+export const waitLeftOf = (seconds: number, loadedAt: number, now: number) => Math.max(0, seconds - Math.max(0, Math.floor((now - loadedAt) / 1000)));
+
 /** 다시 돌볼 수 있을 때까지 남은 시간. 1분이 안 남아도 1분으로 올려 적는다 */
 export const waitTextOf = (seconds: number) => {
   const minutes = Math.max(1, Math.ceil(seconds / 60));
