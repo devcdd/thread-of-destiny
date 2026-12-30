@@ -8,3 +8,6 @@ export const BOTTOM_SPACE = "max(0px, calc(env(safe-area-inset-bottom) - 0.625re
 
 /** 목록 끝에서 이만큼 안이면 맨 아래를 보는 것으로 친다 */
 export const END_SLOP_PX = 24;
+
+/** 목록 끝에서 이보다 멀리 올라가면 맨 아래로 가는 버튼을 띄운다 */
+export const FAR_FROM_END_PX = 240;

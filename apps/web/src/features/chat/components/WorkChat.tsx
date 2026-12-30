@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState } from "react";
 import { useIsScreenActive } from "@/app/screenStack";
 import { useSchedules } from "@/features/calendar/queries";
 import { CHAT_MAX_LENGTH } from "@/features/chat/api";
-import { BOTTOM_SPACE, END_SLOP_PX, PINNED_MAIN } from "@/features/chat/chatFrame";
+import { BOTTOM_SPACE, END_SLOP_PX, FAR_FROM_END_PX, PINNED_MAIN } from "@/features/chat/chatFrame";
 import type { IOutgoing } from "@/features/chat/chatState";
 import { newId } from "@/shared/lib/newId";
 import { useDropOutgoing, useSendChatMutation } from "@/features/chat/mutations";
@@ -25,6 +25,7 @@ import { LoadState } from "@/shared/ui/LoadState";
 import { goBackOr } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
 import { Button, ChevronIcon, cx, smoothScroll, useIsOverlayOpen, usePinnedScreen } from "@/shared/ui/ui";
+import { EndButton } from "./EndButton";
 
 const goBack = goBackOr("/");
 
@@ -66,6 +67,7 @@ export const WorkChat = ({
   const [isPulling, setIsPulling] = useState(false);
   const [openKey, setOpenKey] = useState<string>();
   const [hasNewBelow, setHasNewBelow] = useState(false);
+  const [isFarFromEnd, setIsFarFromEnd] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
   const latestRef = useRef<HTMLElement>(null);
   const isAtEndRef = useRef(true);
@@ -77,7 +79,9 @@ export const WorkChat = ({
   const readEnd = () => {
     const list = listRef.current;
     if (!list || list.clientHeight === 0) return;
-    isAtEndRef.current = list.scrollHeight - list.clientHeight - list.scrollTop < END_SLOP_PX;
+    const distance = list.scrollHeight - list.clientHeight - list.scrollTop;
+    isAtEndRef.current = distance < END_SLOP_PX;
+    setIsFarFromEnd(distance > FAR_FROM_END_PX);
     if (isAtEndRef.current) setHasNewBelow(false);
   };
   const scrollToEnd = (behavior: ScrollBehavior) => {
@@ -225,13 +229,7 @@ export const WorkChat = ({
             {chat ? <ol style={{ fontSize }}>{latest.map(row => renderRow(row, 0))}</ol> : <LoadState query={chatQuery} />}
           </section>
         </div>
-        {hasNewBelow && (
-          <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">
-            <Button variant="primary" className="pointer-events-auto shadow-lg" onClick={() => scrollToEnd(smoothScroll())}>
-              새 메모 보기
-            </Button>
-          </div>
-        )}
+        <EndButton isFar={isFarFromEnd} hasNew={hasNewBelow} newLabel="새 메모 보기" onClick={() => scrollToEnd(smoothScroll())} />
       </div>
 
       <form

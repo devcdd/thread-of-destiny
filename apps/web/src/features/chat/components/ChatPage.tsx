@@ -6,7 +6,7 @@ import { readBalanceSeen } from "@/features/balance/deviceMemory";
 import { useBalanceGames } from "@/features/balance/queries";
 import { CHAT_MAX_LENGTH, type IChatMessage } from "@/features/chat/api";
 import { attachedQuestionOf, outgoingQuestionOf } from "@/features/chat/attachedQuestion";
-import { BOTTOM_SPACE, END_SLOP_PX, PINNED_MAIN } from "@/features/chat/chatFrame";
+import { BOTTOM_SPACE, END_SLOP_PX, FAR_FROM_END_PX, PINNED_MAIN } from "@/features/chat/chatFrame";
 import type { CHAT_SIZES } from "@/features/chat/chatSize";
 import { unseenEffectOf, type IOutgoing } from "@/features/chat/chatState";
 import { newId } from "@/shared/lib/newId";
@@ -45,6 +45,7 @@ import { EffectIcon, PaperPlaneIcon, PlusIcon, SearchIcon } from "./ChatIcons";
 import { OutgoingPhoto, OutgoingVoice, PhotoBubble, VoiceBubble } from "./ChatMedia";
 import { ChatSearch } from "./ChatSearch";
 import { ChatSheet } from "./ChatSheet";
+import { EndButton } from "./EndButton";
 import { MessageMenu } from "./MessageMenu";
 import { MessageRow } from "./MessageRow";
 import { NoticeBar, NoticeDialog } from "./NoticeDialog";
@@ -121,6 +122,7 @@ export const ChatPage = ({
   const [isAutoOff, setIsAutoOff] = useState(false);
   const [playing, setPlaying] = useState<IPlaying>();
   const [hasNewBelow, setHasNewBelow] = useState(false);
+  const [isFarFromEnd, setIsFarFromEnd] = useState(false);
   const listRef = useRef<HTMLDivElement>(null);
   const contentRef = useRef<HTMLDivElement>(null);
   const isAtEndRef = useRef(true);
@@ -195,10 +197,12 @@ export const ChatPage = ({
   };
   const handleScroll = (list: HTMLDivElement) => {
     if (list.clientHeight === 0) return;
-    const isNearEnd = list.scrollHeight - list.clientHeight - list.scrollTop < END_SLOP_PX;
+    const distance = list.scrollHeight - list.clientHeight - list.scrollTop;
+    const isNearEnd = distance < END_SLOP_PX;
     // 부드럽게 내려가는 동안은 아직 끝이 아니어도 끝을 보는 것으로 두고, 손으로 위로 올렸을 때만 푼다.
     isAtEndRef.current = isNearEnd || (isAtEndRef.current && (!isScrolledByHandRef.current || list.scrollTop >= scrollTopRef.current));
     scrollTopRef.current = list.scrollTop;
+    setIsFarFromEnd(!isAtEndRef.current && distance > FAR_FROM_END_PX);
     clearTimeout(restTimerRef.current);
     if (isAtEndRef.current && !isNearEnd && !isScrolledByHandRef.current) {
       restTimerRef.current = setTimeout(() => {
@@ -478,13 +482,7 @@ export const ChatPage = ({
             </ul>
           </div>
         </div>
-        {hasNewBelow && (
-          <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">
-            <Button variant="primary" className="pointer-events-auto shadow-lg" onClick={() => scrollToEnd(smoothScroll())}>
-              새 메시지 보기
-            </Button>
-          </div>
-        )}
+        <EndButton isFar={isFarFromEnd} hasNew={hasNewBelow} newLabel="새 메시지 보기" onClick={() => scrollToEnd(smoothScroll())} />
       </div>
 
       <form
