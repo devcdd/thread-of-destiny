@@ -12,9 +12,9 @@ import { createOurHome } from "@/features/pet/room/roomScene";
 import { CEILING, createHomeShell } from "./homeShell";
 import { seeded } from "./random";
 import { Ball, LAMP_GLASS_Y } from "./venueArt";
-import { houseLookOf } from "./venueLayout";
+import { FRONT_EDGE, houseLookOf } from "./venueLayout";
 import { LAYOUTS } from "./venueLayouts";
-import { BAKE_RATIO, drawCast, drawPiece, glow, isSeen, runsOf, type IDrawable, type IGlow, type ILook, type ISceneView } from "./venuePieces";
+import { BAKE_RATIO, drawCast, drawNear, drawPiece, glow, isSeen, runsOf, type IDrawable, type IGlow, type ILook, type ISceneView } from "./venuePieces";
 import type { IToyPlay } from "./venueProps";
 import { DEPTH, fitTo, HOME_DOOR, type ISpotAt, type IToy, type IVenue, type TOutdoorId } from "./venues";
 
@@ -149,7 +149,8 @@ const createOutdoor = (venue: IVenue, look: ILook, isStill: boolean): IScene => 
   const flats = layout.flats(look);
   const stands = layout.stands(look);
   const fronts = layout.fronts();
-  const still = [...stands, ...flats, ...fronts];
+  const hangs = layout.hangs?.() ?? [];
+  const still = [...stands, ...flats, ...fronts, ...hangs];
   const { water } = layout;
   const light = daylightOf(look.sky);
   const clouds = [0.95, 1.35, 0.7, 1.15, 0.82].map((k, index) => ({ k, x: 140 + index * 330, y: 150 + ((index * 67) % 150), speed: 5 + index * 1.7 }));
@@ -372,7 +373,11 @@ const createOutdoor = (venue: IVenue, look: ILook, isStill: boolean): IScene => 
     },
     drawFront(ctx, view) {
       for (const prop of props) prop.front?.(ctx, view);
-      for (const piece of fronts) if (isSeen(piece, view)) drawPiece(ctx, kiln, piece, air);
+      for (const piece of fronts) {
+        if (piece.ground >= FRONT_EDGE) drawNear(ctx, kiln, piece, view, air);
+        else if (isSeen(piece, view)) drawPiece(ctx, kiln, piece, air);
+      }
+      for (const piece of hangs) drawNear(ctx, kiln, piece, view, air, true);
       // 걸어가면 곧 보일 것. 화면 끝에서 납작한 그림이 입체로 바뀌는 것이 보이지 않게 한다.
       const ahead = { ...view, left: view.left - AHEAD, right: view.right + AHEAD };
       for (const piece of still) {

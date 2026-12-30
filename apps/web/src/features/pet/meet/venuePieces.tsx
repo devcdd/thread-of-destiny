@@ -203,6 +203,22 @@ export const drawPiece = (ctx: CanvasRenderingContext2D, kiln: TStillKiln, piece
   ctx.restore();
 };
 
+/** 카메라 앞에 놓인 것이 땅보다 빨리 지나가는 정도와 커 보이는 배율 */
+const NEAR_DRAG = 0.4;
+const NEAR_SCALE = 1.3;
+
+/** 카메라 바로 앞의 풀숲과 바위. 걸으면 땅보다 빨리 지나가고 초점이 맞지 않아서 화면에 깊이가 생긴다 */
+export const drawNear = (ctx: CanvasRenderingContext2D, kiln: TStillKiln, piece: IPiece, view: ISceneView, time: number, isHanging = false) => {
+  const x = piece.x + (piece.x - (view.left + view.right) / 2) * NEAR_DRAG;
+  if (x + (piece.right - piece.x) * NEAR_SCALE < view.left - 8 || x + (piece.left - piece.x) * NEAR_SCALE > view.right + 8) return;
+  ctx.save();
+  ctx.translate(x, isHanging ? view.top : piece.y);
+  ctx.scale(NEAR_SCALE, NEAR_SCALE);
+  if (piece.sway) ctx.transform(1, 0, windAt(time, piece.x) * piece.sway, 1, 0, 0);
+  for (const run of piece.runs) kiln.drawSoft(ctx, run.inks, piece.catchesSnow, isHanging ? 0 : 0.34);
+  ctx.restore();
+};
+
 export const isSeen = (piece: IPiece, view: ISceneView) => !piece.isHidden && piece.right > view.left - 8 && piece.left < view.right + 8;
 
 export const scatter = (count: number, seed: number, area: ISceneView, isFree: (x: number, y: number) => boolean = () => true) => {

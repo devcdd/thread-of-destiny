@@ -31,7 +31,7 @@ import {
   SquidLine,
 } from "./venueArtShore";
 import { StallTable } from "./venueArtTown";
-import { FRONT_EDGE, hills, road, specks, tufts, wildBlooms, type ILayout } from "./venueLayout";
+import { FRONT_EDGE, hills, posy, road, specks, tufts, wildBlooms, type ILayout } from "./venueLayout";
 import { flat, grow, pieceOf, stand } from "./venuePieces";
 import { burst, butterflies, crab, ducks, fireflies, lanterns, pet, pickups, staged } from "./venueProps";
 import { fishing, glitter } from "./venuePropsField";
@@ -73,7 +73,13 @@ export const HARBOR: ILayout = {
     stand(<Lighthouse isLit={isLampTime(sky)} />, 1990, 626, 90),
     stand(<Sign icon="river" />, 2088, 640, 10),
   ],
-  fronts: () => [stand(<Rock k={1.8} />, 180, FRONT_EDGE), stand(<Buoy />, 1040, 1010), stand(<Rock k={1.7} />, 2010, FRONT_EDGE)],
+  fronts: () => [
+    stand(<Rock k={1.8} />, 180, FRONT_EDGE),
+    stand(<Rock k={1.4} />, 640, FRONT_EDGE),
+    stand(<Buoy />, 1040, 1010),
+    stand(<Rock k={1.6} />, 1420, FRONT_EDGE),
+    stand(<Rock k={1.7} />, 2010, FRONT_EDGE),
+  ],
   lamps: [{ x: 850, ground: 630 }],
   windows: [
     [1290, 512, 80],
@@ -129,7 +135,15 @@ export const RIVER: ILayout = {
     stand(<Sign icon="farm" />, 2088, 640, 10),
     grow(<Bush k={0.9} />, 2150, 620, 34),
   ],
-  fronts: () => [grow(<Bush k={1.5} />, 180, FRONT_EDGE), grow(<Reeds k={1.7} />, 1180, FRONT_EDGE + 10), grow(<Bush leaf="#9ccf9a" k={1.6} />, 2000, FRONT_EDGE)],
+  fronts: () => [
+    grow(<Bush k={1.5} />, 180, FRONT_EDGE),
+    ...posy(480, ["#ffffff", "#f7b2c4"]),
+    grow(<Reeds k={1.8} />, 840, FRONT_EDGE + 10),
+    grow(<Bush leaf="#9ccf9a" k={1.5} />, 1180, FRONT_EDGE),
+    ...posy(1460, ["#f6cf5f", "#ffffff", "#f7b2c4"]),
+    grow(<Reeds k={1.7} />, 1800, FRONT_EDGE + 10),
+    grow(<Bush leaf="#9ccf9a" k={1.6} />, 2060, FRONT_EDGE),
+  ],
   lamps: [
     { x: 600, ground: 636 },
     { x: 1560, ground: 636 },
@@ -200,7 +214,14 @@ export const FALLS: ILayout = {
     stand(<Berries />, 1960, 664, 8, "berryB"),
     stand(<Sign icon="lake" />, 2088, 640, 10),
   ],
-  fronts: () => [grow(<Fern k={2.6} />, 160, FRONT_EDGE), stand(<Rock k={1.8} />, 1080, FRONT_EDGE), grow(<Fern k={2.4} />, 2040, FRONT_EDGE)],
+  fronts: () => [
+    grow(<Fern k={2.6} />, 160, FRONT_EDGE),
+    stand(<Rock k={1.6} />, 560, FRONT_EDGE),
+    grow(<Fern k={2.4} />, 880, FRONT_EDGE),
+    stand(<Rock k={1.8} />, 1240, FRONT_EDGE),
+    grow(<Fern k={2.5} />, 1580, FRONT_EDGE),
+    grow(<Fern k={2.4} />, 2040, FRONT_EDGE),
+  ],
   lamps: [],
   windows: [[1560, 571, 54]],
   props: [

@@ -267,6 +267,13 @@ export const Bush = ({ leaf = LEAF_DARK, k = 1 }: { leaf?: string; k?: number })
   </g>
 );
 
+/** 화면 위로 드리운 나뭇가지의 잎. (0, 0)이 화면 위 끝이고 아래로 늘어진다 */
+export const Overhang = ({ leaf = LEAF, k = 1, isFlipped = false }: { leaf?: string; k?: number; isFlipped?: boolean }) => (
+  <g transform={`scale(${isFlipped ? -k : k} ${k})`} strokeWidth={3 / k}>
+    <path d="M-132 -46 L128 -46 C138 -14 124 14 98 8 C92 38 54 44 38 22 C26 58 -22 62 -34 30 C-52 50 -88 42 -90 14 C-118 18 -140 -10 -132 -46 Z" fill={leaf} data-mat="leaf" />
+  </g>
+);
+
 /** 길이 120짜리 울타리 한 칸 */
 export const Fence = () => (
   <>

@@ -53,7 +53,7 @@ import {
   ValleyTown,
 } from "./venueArtHill";
 import { LanternLine } from "./venueArtTown";
-import { farBushes, FRONT_EDGE, hills, mapleLeaves, road, specks, tufts, wildBlooms, type ILayout } from "./venueLayout";
+import { branches, farBushes, FRONT_EDGE, hills, mapleLeaves, posy, road, specks, tufts, wildBlooms, type ILayout } from "./venueLayout";
 import { flat, grow, pieceOf, scatter, stand } from "./venuePieces";
 import { burst, butterflies, campfire, falling, fireflies, lanterns, pet, pickups, staged } from "./venueProps";
 import { aurora, bathWater, bell, bouncer, hammock, hangingLantern, locks, puffs, stamp, stargazer, strummer, sunbeams } from "./venuePropsHill";
@@ -107,7 +107,16 @@ export const FOREST: ILayout = {
     stand(<Sign icon="camp" isLeft />, 112, 640, 10),
     stand(<Sign icon="lookout" />, 2088, 640, 10),
   ],
-  fronts: () => [grow(<Fern k={2.6} />, 150, FRONT_EDGE), grow(<Bush k={1.5} leaf="#7fbf8f" />, 760, FRONT_EDGE), grow(<Fern k={2.4} />, 1380, FRONT_EDGE), grow(<Bush k={1.6} leaf="#7fbf8f" />, 2040, FRONT_EDGE)],
+  hangs: branches(["#7fbf8f", "#8cc68f"]),
+  fronts: () => [
+    grow(<Fern k={2.6} />, 150, FRONT_EDGE),
+    grow(<Bush leaf="#7fbf8f" k={1.5} />, 520, FRONT_EDGE),
+    grow(<Fern k={2.3} />, 860, FRONT_EDGE),
+    ...posy(1080, ["#ffffff", "#b9a4e6"]),
+    grow(<Fern k={2.5} />, 1420, FRONT_EDGE),
+    grow(<Bush leaf="#7fbf8f" k={1.6} />, 1760, FRONT_EDGE),
+    grow(<Fern k={2.5} />, 2080, FRONT_EDGE),
+  ],
   lamps: [],
   windows: [],
   props: [
@@ -164,7 +173,16 @@ export const CAMP: ILayout = {
     stand(<Sign icon="lake" isLeft />, 112, 640, 10),
     stand(<Sign icon="forest" />, 2088, 640, 10),
   ],
-  fronts: () => [grow(<Bush k={1.5} leaf="#7fbf8f" />, 180, FRONT_EDGE), grow(<Fern k={2.4} />, 820, FRONT_EDGE), grow(<Bush k={1.5} />, 1960, FRONT_EDGE)],
+  hangs: branches(["#8cc68f", "#7fbf8f"]),
+  fronts: () => [
+    grow(<Bush leaf="#7fbf8f" k={1.5} />, 180, FRONT_EDGE),
+    grow(<Fern k={2.4} />, 520, FRONT_EDGE),
+    ...posy(800, ["#f6cf5f", "#ffffff"]),
+    grow(<Fern k={2.5} />, 1130, FRONT_EDGE),
+    grow(<Bush k={1.5} />, 1480, FRONT_EDGE),
+    grow(<Fern k={2.3} />, 1780, FRONT_EDGE),
+    grow(<Bush leaf="#7fbf8f" k={1.5} />, 2060, FRONT_EDGE),
+  ],
   lamps: [],
   windows: [
     [640, 540, 96],
@@ -203,7 +221,15 @@ export const LOOKOUT: ILayout = {
     stand(<Sign icon="forest" isLeft />, 108, 640, 10),
     stand(<Sign icon="snow" />, 1892, 640, 10),
   ],
-  fronts: () => [grow(<Bush k={1.5} />, 160, FRONT_EDGE), grow(<Bush leaf="#9ccf9a" k={1.6} />, 980, FRONT_EDGE), grow(<Bush k={1.5} />, 1840, FRONT_EDGE)],
+  fronts: () => [
+    grow(<Bush k={1.5} />, 160, FRONT_EDGE),
+    ...posy(460, ["#f7b2c4", "#ffffff", "#f6cf5f"]),
+    grow(<Bush leaf="#9ccf9a" k={1.6} />, 880, FRONT_EDGE),
+    ...posy(1180, ["#ffffff", "#b9a4e6"]),
+    grow(<Bush k={1.5} />, 1500, FRONT_EDGE),
+    ...posy(1760, ["#f6cf5f", "#f7b2c4", "#ffffff"]),
+    grow(<Bush leaf="#9ccf9a" k={1.5} />, 2080, FRONT_EDGE),
+  ],
   lamps: [
     { x: 560, ground: 602 },
     { x: 1560, ground: 602 },
@@ -256,7 +282,13 @@ export const SNOW: ILayout = {
     stand(<Sign icon="lookout" isLeft />, 112, 640, 10),
     stand(<Sign icon="spa" />, 2088, 640, 10),
   ],
-  fronts: () => [stand(<SnowDrift k={2} />, 200, FRONT_EDGE), stand(<SnowDrift k={1.8} />, 1080, FRONT_EDGE), stand(<SnowDrift k={2.1} />, 1980, FRONT_EDGE)],
+  fronts: () => [
+    stand(<SnowDrift k={2} />, 200, FRONT_EDGE),
+    stand(<SnowDrift k={1.6} />, 620, FRONT_EDGE),
+    stand(<SnowDrift k={1.8} />, 1080, FRONT_EDGE),
+    stand(<SnowDrift k={1.7} />, 1540, FRONT_EDGE),
+    stand(<SnowDrift k={2.1} />, 1980, FRONT_EDGE),
+  ],
   lamps: [{ x: 1180, ground: 602 }],
   windows: [
     [1640, 510, 90],
@@ -309,7 +341,15 @@ export const SPA: ILayout = {
     stand(<Rock k={0.7} />, 1500, 790, 24),
     stand(<Sign icon="snow" isLeft />, 108, 640, 10),
   ],
-  fronts: () => [grow(<Bush k={1.5} leaf="#f0a070" />, 170, FRONT_EDGE), stand(<Rock k={1.7} />, 1000, FRONT_EDGE), grow(<Bush k={1.5} leaf="#f6c56b" />, 1840, FRONT_EDGE)],
+  hangs: branches(["#f0a070", "#f6c56b"]),
+  fronts: () => [
+    grow(<Bush leaf="#f0a070" k={1.5} />, 170, FRONT_EDGE),
+    stand(<Rock k={1.6} />, 580, FRONT_EDGE),
+    grow(<Bush leaf="#f6c56b" k={1.4} />, 900, FRONT_EDGE),
+    stand(<Rock k={1.7} />, 1260, FRONT_EDGE),
+    grow(<Bush leaf="#f0a070" k={1.5} />, 1560, FRONT_EDGE),
+    grow(<Bush leaf="#f6c56b" k={1.5} />, 1880, FRONT_EDGE),
+  ],
   lamps: [],
   windows: [
     [264, 503, 56],

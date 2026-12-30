@@ -1,7 +1,8 @@
 import { isLampTime } from "@/features/pet/stageRoom";
 import { BeachBall, BigTree, Bench, Boat, Bush, Castle, Cat, Fence, Fountain, Gate, House, Island, Lamp, Log, Mailbox, Palm, Parasol, PicnicMat, Rock, Sailboat, Shell, Sign, Starfish } from "./venueArt";
+import { Fern } from "./venueArtHill";
 import { BalloonCart, BunStall, Bunting, CandyCart, ClawMachine, Crates, FairSkyline, FlowerStall, LanternLine, PhotoBooth, Planter, StallTable, Striker, TicketBooth, TownRow } from "./venueArtTown";
-import { FAR_TREES, FRONT_EDGE, HILLS, houseLookOf, ROAD, ROAD_EDGE, specks, tufts, wildBlooms, type ILayout } from "./venueLayout";
+import { FAR_TREES, FRONT_EDGE, HILLS, houseLookOf, posy, ROAD, ROAD_EDGE, specks, tufts, wildBlooms, type ILayout } from "./venueLayout";
 import { flat, grow, pieceOf, scatter, stand } from "./venuePieces";
 import { burst, campfire, crab, lanterns, pet, pickups, staged } from "./venueProps";
 import { balloons, carousel, clawGame, fireworks, fountainJets, photoFlash, striker, wheel } from "./venuePropsTown";
@@ -50,9 +51,12 @@ export const VILLAGE: ILayout = {
   ],
   fronts: () => [
     grow(<Bush k={1.6} />, 110, FRONT_EDGE),
-    grow(<Bush leaf="#9ccf9a" k={1.4} />, 760, FRONT_EDGE),
-    grow(<Bush k={1.5} />, 1320, FRONT_EDGE),
-    grow(<Bush leaf="#9ccf9a" k={1.6} />, 1910, FRONT_EDGE),
+    ...posy(400, ["#f7b2c4", "#ffffff", "#e8695a"]),
+    grow(<Bush leaf="#9ccf9a" k={1.4} />, 780, FRONT_EDGE),
+    ...posy(1060, ["#f6cf5f", "#ffffff"]),
+    grow(<Bush k={1.5} />, 1370, FRONT_EDGE),
+    ...posy(1620, ["#ffffff", "#f7b2c4", "#f6cf5f"]),
+    grow(<Bush leaf="#9ccf9a" k={1.6} />, 1930, FRONT_EDGE),
   ],
   lamps: [
     { x: 236, ground: 600 },
@@ -131,7 +135,16 @@ export const BEACH: ILayout = {
     stand(<Shell color="#fff6ec" />, 1060, 796, 0, "shellB"),
     stand(<Shell color="#b9a4e6" />, 1720, 806, 0, "shellC"),
   ],
-  fronts: () => [stand(<Rock k={1.9} />, 170, FRONT_EDGE), stand(<Rock k={1.7} />, 2010, FRONT_EDGE), stand(<Shell />, 1180, 960), stand(<Starfish />, 620, 990)],
+  fronts: () => [
+    stand(<Rock k={1.9} />, 170, FRONT_EDGE),
+    grow(<Fern k={2.1} />, 560, FRONT_EDGE),
+    stand(<Starfish />, 620, 990),
+    stand(<Rock k={1.4} />, 980, FRONT_EDGE),
+    stand(<Shell />, 1180, 960),
+    grow(<Fern k={2.3} />, 1420, FRONT_EDGE),
+    stand(<Rock k={1.5} />, 1720, FRONT_EDGE),
+    stand(<Rock k={1.7} />, 2060, FRONT_EDGE),
+  ],
   lamps: [],
   windows: [],
   ball: { node: <BeachBall />, radius: 20 },
@@ -172,7 +185,14 @@ export const MARKET: ILayout = {
     stand(<Sign icon="fair" isLeft />, 110, 640, 10),
     stand(<Sign icon="harbor" />, 1890, 640, 10),
   ],
-  fronts: () => [stand(<Planter k={1.7} />, 150, FRONT_EDGE), stand(<Planter k={1.5} leaf="#9ccf9a" />, 1040, FRONT_EDGE), stand(<Planter k={1.7} />, 1880, FRONT_EDGE)],
+  fronts: () => [
+    stand(<Planter k={1.7} />, 150, FRONT_EDGE),
+    ...posy(480, ["#e8695a", "#ffffff", "#f6cf5f"]),
+    stand(<Planter k={1.5} leaf="#9ccf9a" />, 940, FRONT_EDGE),
+    ...posy(1260, ["#f7b2c4", "#ffffff"]),
+    stand(<Planter k={1.6} />, 1560, FRONT_EDGE),
+    stand(<Planter k={1.7} leaf="#9ccf9a" />, 1900, FRONT_EDGE),
+  ],
   lamps: [],
   windows: [
     [966, 506, 40],
@@ -218,7 +238,14 @@ export const FAIR: ILayout = {
     stand(<Sign icon="beach" isLeft />, 112, 640, 10),
     stand(<Sign icon="market" />, 2088, 640, 10),
   ],
-  fronts: () => [stand(<Planter k={1.6} />, 200, FRONT_EDGE), stand(<Planter k={1.5} leaf="#9ccf9a" />, 1150, FRONT_EDGE), stand(<Planter k={1.7} />, 2020, FRONT_EDGE)],
+  fronts: () => [
+    stand(<Planter k={1.6} />, 200, FRONT_EDGE),
+    ...posy(560, ["#f6cf5f", "#f7b2c4", "#ffffff"]),
+    stand(<Planter k={1.5} leaf="#9ccf9a" />, 1000, FRONT_EDGE),
+    ...posy(1340, ["#b9a4e6", "#ffffff"]),
+    stand(<Planter k={1.7} />, 1660, FRONT_EDGE),
+    stand(<Planter k={1.6} leaf="#9ccf9a" />, 2040, FRONT_EDGE),
+  ],
   lamps: [
     { x: 780, ground: 596 },
     { x: 1440, ground: 596 },

@@ -29,7 +29,7 @@ import {
   WISH_SPOTS,
   WishTree,
 } from "./venueArtField";
-import { bloomColorOf, farBushes, FAR_TREES, FRONT_EDGE, hills, HILLS, road, ROAD, ROAD_EDGE, specks, tufts, wildBlooms, type ILayout } from "./venueLayout";
+import { branches, bloomColorOf, farBushes, FAR_TREES, FRONT_EDGE, hills, HILLS, posy, road, ROAD, ROAD_EDGE, specks, tufts, wildBlooms, type ILayout } from "./venueLayout";
 import { flat, grow, pieceOf, scatter, stand } from "./venuePieces";
 import { burst, butterflies, ducks, falling, fireflies, lanterns, pacer, pet, pond, staged, swing } from "./venueProps";
 import { appleTree, fishing, glitter, shaker, skipping, swanBoat, windmill, wishes } from "./venuePropsField";
@@ -84,11 +84,15 @@ export const PARK: ILayout = {
     stand(<Sign icon="blossom" isLeft />, 136, 710, 10),
     ...FLOWER_BED.map(({ x, y, roll }) => stand(<Bloom color={bloomColorOf(roll)} k={0.85 + roll * 0.4} />, x, y)),
   ],
+  hangs: branches(["#a9dc8f", "#8cc68f"]),
   fronts: () => [
     grow(<Bush k={1.5} />, 190, FRONT_EDGE),
+    ...posy(470, ["#f7b2c4", "#ffffff", "#f7b2c4"]),
     grow(<Bush leaf="#9ccf9a" k={1.6} />, 900, FRONT_EDGE),
+    ...posy(1180, ["#f6cf5f", "#ffffff"]),
     grow(<Bush k={1.4} />, 1520, FRONT_EDGE),
-    grow(<Bush leaf="#9ccf9a" k={1.5} />, 2060, FRONT_EDGE),
+    ...posy(1760, ["#b9a4e6", "#f7b2c4", "#ffffff"]),
+    grow(<Bush leaf="#9ccf9a" k={1.5} />, 2080, FRONT_EDGE),
   ],
   lamps: [
     { x: 1340, ground: 578 },
@@ -148,11 +152,15 @@ export const BLOSSOM: ILayout = {
     stand(<Sign icon="farm" isLeft />, 112, 640, 10),
     stand(<Sign icon="park" />, 2088, 640, 10),
   ],
+  hangs: branches(["#f9c6d4", "#f6b8c8"]),
   fronts: () => [
     grow(<Bush leaf="#f6b8c8" k={1.5} />, 210, FRONT_EDGE),
+    ...posy(520, ["#f7b2c4", "#ffffff"]),
     grow(<Bush leaf="#9ccf9a" k={1.5} />, 860, FRONT_EDGE),
+    ...posy(1150, ["#ffffff", "#f7b2c4", "#f7b2c4"]),
     grow(<Bush leaf="#f9c6d4" k={1.6} />, 1480, FRONT_EDGE),
-    grow(<Bush k={1.5} />, 2040, FRONT_EDGE),
+    ...posy(1760, ["#f7b2c4", "#ffffff"]),
+    grow(<Bush k={1.5} />, 2060, FRONT_EDGE),
   ],
   lamps: [],
   windows: [
@@ -210,7 +218,15 @@ export const FARM: ILayout = {
     stand(<Sign icon="blossom" />, 2088, 640, 10),
     stand(<Sign icon="river" isLeft />, 112, 640, 10),
   ],
-  fronts: () => [grow(<Bush k={1.5} />, 200, FRONT_EDGE), grow(<Bush leaf="#9ccf9a" k={1.6} />, 1000, FRONT_EDGE), grow(<Bush k={1.4} />, 1960, FRONT_EDGE)],
+  fronts: () => [
+    grow(<Bush k={1.5} />, 200, FRONT_EDGE),
+    grow(<Sunflower k={1.9} />, 560, FRONT_EDGE),
+    grow(<Sunflower k={1.6} />, 640, FRONT_EDGE),
+    grow(<Bush leaf="#9ccf9a" k={1.6} />, 1000, FRONT_EDGE),
+    ...posy(1290, ["#f6cf5f", "#e8695a", "#ffffff"]),
+    grow(<Sunflower k={1.8} />, 1600, FRONT_EDGE),
+    grow(<Bush k={1.4} />, 1960, FRONT_EDGE),
+  ],
   lamps: [],
   windows: [
     [320, 400, 70],
@@ -291,7 +307,15 @@ export const LAKE: ILayout = {
     stand(<Sign icon="camp" />, 2088, 664, 10),
     stand(<Sign icon="falls" isLeft />, 112, 664, 10),
   ],
-  fronts: () => [grow(<Bush k={1.5} />, 180, FRONT_EDGE), grow(<Reeds k={1.8} />, 760, FRONT_EDGE + 10), grow(<Bush leaf="#9ccf9a" k={1.6} />, 1400, FRONT_EDGE), grow(<Reeds k={1.7} />, 2060, FRONT_EDGE + 10)],
+  fronts: () => [
+    grow(<Bush k={1.5} />, 180, FRONT_EDGE),
+    grow(<Reeds k={1.9} />, 520, FRONT_EDGE + 10),
+    ...posy(820, ["#ffffff", "#b9a4e6"]),
+    grow(<Reeds k={1.7} />, 1130, FRONT_EDGE + 10),
+    grow(<Bush leaf="#9ccf9a" k={1.6} />, 1430, FRONT_EDGE),
+    ...posy(1700, ["#b9a4e6", "#ffffff", "#f7b2c4"]),
+    grow(<Reeds k={1.8} />, 2050, FRONT_EDGE + 10),
+  ],
   lamps: [{ x: 1300, ground: 636 }],
   windows: [],
   props: [

@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { CURTAINS, WALLS, type IHome } from "@/features/pet/home";
-import { Bloom, Bush, Tuft } from "./venueArt";
-import { flat, scatter, sprout, type ILook, type IPiece, type ISceneView } from "./venuePieces";
+import { Bloom, Bush, Overhang, Tuft } from "./venueArt";
+import { flat, grow, scatter, sprout, type ILook, type IPiece, type ISceneView } from "./venuePieces";
 import type { TPropMaker } from "./venueProps";
 import type { TSurface } from "./groundPainter";
 import type { ISpotAt } from "./venues";
@@ -21,6 +21,8 @@ export interface ILayout {
   flats: (look: ILook) => IPiece[];
   stands: (look: ILook) => IPiece[];
   fronts: () => IPiece[];
+  /** 카메라 앞에서 화면 위 끝으로 드리운 나뭇가지 */
+  hangs?: () => IPiece[];
   lamps: readonly ISpotAt[];
   /** 밤에 불이 켜지는 창과 등. 가운데와 번지는 반지름이다 */
   windows: readonly (readonly [x: number, y: number, r: number])[];
@@ -83,6 +85,17 @@ export const wildBlooms = (count: number, seed: number, area: ISceneView, isFree
 
 export const tufts = (count: number, seed: number, area: ISceneView, isFree: TIsFree, color?: string) =>
   scatter(count, seed, area, isFree).map(({ x, y, roll }) => sprout(<Tuft k={0.9 + roll * 0.5} color={color} />, x, y));
+
+/** 카메라 앞을 스치는 꽃 무리. 가까이 있어서 크게 그린다 */
+export const posy = (x: number, colors: readonly string[]): IPiece[] => [
+  grow(<Tuft k={3.6} />, x + 20, FRONT_EDGE),
+  ...colors.map((color, index) => grow(<Bloom color={color} k={index % 2 ? 2.1 : 2.8} />, x + index * 52, FRONT_EDGE + 6)),
+  grow(<Tuft k={2.9} />, x + colors.length * 52, FRONT_EDGE + 4),
+];
+
+/** 화면 위로 드리운 나뭇가지들. 키가 큰 나무 아래에 서 있는 것처럼 보인다 */
+export const branches = (leaves: readonly string[]) => () =>
+  [60, 640, 1010, 1560, 2140].map((x, index) => grow(<Overhang leaf={leaves[index % leaves.length]!} k={1.1 + (index % 3) * 0.18} isFlipped={index % 2 === 1} />, x, 0));
 
 const MAPLE_LEAF = "M0 -12 L3 -6 L9 -8 L7 -2 L12 2 L6 4 L6 8 L1 6 L0 13 L-1 6 L-6 8 L-6 4 L-12 2 L-7 -2 L-9 -8 L-3 -6 Z";
 
