@@ -40,6 +40,8 @@ export interface IMeetInput {
   me?: ICharacterSpec;
   mate?: ICharacterSpec;
   names: { me: string; mate: string };
+  /** 상대와 겹쳐 섰을 때 내가 비켜서는지. 두 화면 가운데 한쪽만 켠다 */
+  givesWay: boolean;
   homes: IHomes;
   weather: { mine?: TSky | null; partner?: TSky | null };
 }
@@ -83,7 +85,8 @@ const NEAR = 150;
 const FAR = 205;
 /** 둘이 이보다 가깝게 서 있으면 한쪽이 비켜선다. 캐릭터 배율을 곱해 쓴다 */
 const CROWDED = 60;
-const ASIDE_GAP = 104;
+/** 나란히 설 때의 간격. 머리가 큰 캐릭터끼리도 얼굴을 덮지 않는 거리다. 캐릭터 배율을 곱해 쓴다 */
+const ASIDE_GAP = 142;
 /** 둘이 하는 동작을 할 때 서는 간격. 캐릭터 배율을 곱해 쓴다. 팔을 뻗는 동작은 손끝이 닿는 데까지 벌려야 머리가 겹치지 않는다 */
 const DUO_GAP: Record<TDuo, number> = { embrace: 80, kiss: 92, stroke: 98, five: 108 };
 const LINK_GAP = 94;
@@ -263,8 +266,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     // moveTo로 옮긴 자리는 다음 프레임에야 place에 담겨서, 방금 옮긴 상대는 받은 자리로 잰다.
     const mateSpot = joined ?? (isMateHere() ? spotOf(mate) : undefined);
     // 장소 목록이나 "에게 가기"로 왔으면 상대 옆에 서고, 문으로 왔으면 문 앞에 서되 상대와 겹치지 않게 비킨다.
-    let at = mateSpot && isMateLive && !portal ? fitTo(venue, mateSpot.x - ASIDE_GAP, mateSpot.ground) : arrivalOf(venue, portal);
-    if (mateSpot && distanceOf(at, mateSpot) < CROWDED) at = fitTo(venue, at.x + ASIDE_GAP, at.ground);
+    let at = mateSpot && isMateLive && !portal ? fitTo(venue, mateSpot.x - ASIDE_GAP * scaleAt(venue, mateSpot.ground), mateSpot.ground) : arrivalOf(venue, portal);
+    if (mateSpot && distanceOf(at, mateSpot) < CROWDED) at = fitTo(venue, at.x + ASIDE_GAP * scaleAt(venue, at.ground), at.ground);
     mySeat = undefined;
     me.settle(myWorld);
     me.moveTo(at.x, at.ground);
@@ -521,11 +524,10 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         }
       }
     }
-    if (here && !mySeat && !mateSeat && !iris && apart < gapOf(CROWDED) && time - steerAt > 0.35 && !me.isWalking && !mate.isWalking && !me.isSeated && !mate.isSeated) {
-      // 혼자 노는 상대는 상대가 비키고, 들어와 있는 상대와는 두 화면이 저마다 자기 캐릭터를 반씩 비킨다.
+    if (here && !mySeat && !mateSeat && !iris && apart < gapOf(CROWDED) && time - steerAt > 0.35 && !me.isWalking && !mate.isWalking && !me.isSeated && !mate.isSeated && (!isMateLive || input?.givesWay)) {
+      // 혼자 노는 상대는 상대가 비킨다. 들어와 있는 상대와는 한 사람만 비켜야 둘이 같은 쪽으로 흘러가지 않는다.
       const [mover, other] = isMateLive ? [me, mate] : [mate, me];
-      const gap = gapOf(isLinked ? LINK_GAP : ASIDE_GAP);
-      if (isFree(mover)) mover.walkTo(besideOf(venue, spotOf(mover), spotOf(other), isMateLive ? (gap + apart) / 2 : gap, Math.random() < 0.5 ? -1 : 1), undefined, true, venue.pace * 0.6);
+      if (isFree(mover)) mover.walkTo(besideOf(venue, spotOf(mover), spotOf(other), gapOf(isLinked ? LINK_GAP : ASIDE_GAP), Math.random() < 0.5 ? -1 : 1), undefined, true, venue.pace * 0.6);
     }
     if (isLinked) {
       // 손을 잡은 상대가 다른 장소로 가면 조이스틱을 놓고 있을 때 따라간다. 한동안 못 따라가면 손을 놓는다.
