@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
 import { queryKeys, useInvalidate } from "@/shared/api/queryClient";
 import { errorText } from "@/shared/lib/errorText";
 import { haptic } from "@/shared/lib/haptics";
@@ -53,8 +54,8 @@ export const useSendChatMutation = () => {
 
 /** 보내지 못한 메시지를 화면에서 뺀다 */
 export const useDropOutgoing = () => {
-  const { outbox } = useChatCache();
-  return (id: string) => void outbox(items => items.filter(item => item.id !== id));
+  const client = useQueryClient();
+  return useCallback((id: string) => void client.setQueryData<IOutgoing[]>(queryKeys.chatOutbox, items => items?.filter(item => item.id !== id)), [client]);
 };
 
 export const useUpdateChatMutation = () => {

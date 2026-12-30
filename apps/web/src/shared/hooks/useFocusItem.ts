@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { dropQueryParam } from "@/app/router";
 import { isScreenHeld, useIsScreenActive } from "@/app/screenStack";
 import { focusStepOf, type TFocusState } from "@/shared/lib/focusItem";
@@ -93,5 +93,5 @@ export const useFocusItem = ({
     return () => cancelAnimationFrame(frame);
   }, [pending, step, isActive]);
 
-  return (added: string) => setPending({ id: added, since: Date.now() });
+  return useCallback((added: string) => setPending({ id: added, since: Date.now() }), []);
 };

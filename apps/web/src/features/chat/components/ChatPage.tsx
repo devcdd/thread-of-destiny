@@ -1,11 +1,10 @@
-import { Fragment, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { dropQueryParam, navigate } from "@/app/router";
 import { useIsScreenActive } from "@/app/screenStack";
 import { hasBalanceNews } from "@/features/balance/balance";
 import { readBalanceSeen } from "@/features/balance/deviceMemory";
 import { useBalanceGames } from "@/features/balance/queries";
 import { CHAT_MAX_LENGTH, type IChatHit, type IChatMessage } from "@/features/chat/api";
-import { attachedQuestionOf, outgoingQuestionOf } from "@/features/chat/attachedQuestion";
 import { BOTTOM_SPACE, END_SLOP_PX, FAR_FROM_END_PX, PINNED_MAIN } from "@/features/chat/chatFrame";
 import type { CHAT_SIZES } from "@/features/chat/chatSize";
 import { unseenEffectOf, type IOutgoing } from "@/features/chat/chatState";
@@ -15,22 +14,17 @@ import { EffectStage, type IPlaying } from "@/features/chat/effects/EffectStage"
 import { useDeleteChatMutation, useDropOutgoing, useLikeChatMutation, useLoadOlderMutation, useSendChatMutation, useUpdateChatMutation } from "@/features/chat/mutations";
 import { useChat, useOutbox } from "@/features/chat/queries";
 import { replyToOf } from "@/features/chat/reply";
-import { isSoloEmoji } from "@/features/chat/soloEmoji";
 import { useMarkChatRead } from "@/features/chat/useMarkChatRead";
 import { useSendPhotos } from "@/features/chat/useSendPhotos";
 import { PHOTO_ACCEPT } from "@/features/diary/components/Photos";
 import { VoiceComposer } from "@/features/diary/components/VoiceComment";
 import { unsentVoiceKey, useUnsentVoice } from "@/features/diary/voiceDrafts";
 import { DoodleButton, DoorIcon } from "@/features/pet/components/PetIcons";
-import { chatLayoutOf, messageMetaOf } from "@/features/questions/chatLayout";
 import { MessageEditDialog } from "@/features/questions/components/MessageEditDialog";
-import { MessageText } from "@/features/questions/components/MessageText";
 import { isSubmitEnter } from "@/features/questions/submitEnter";
 import type { IMe, IUser } from "@/shared/api/types";
 import { useFocusItem } from "@/shared/hooks/useFocusItem";
 import { usePageVisible } from "@/shared/hooks/usePageVisible";
-import { fillOf } from "@/shared/lib/colors";
-import { formatDayLabel } from "@/shared/lib/dates";
 import { useDraft } from "@/shared/lib/drafts";
 import { haptic } from "@/shared/lib/haptics";
 import { AutoGrowTextarea } from "@/shared/ui/AutoGrowTextarea";
@@ -38,19 +32,17 @@ import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { ImageViewer } from "@/shared/ui/ImageViewer";
 import { LoadState } from "@/shared/ui/LoadState";
 import { goBackOr, PageHeader, PokeButton } from "@/shared/ui/PageHeader";
-import { Button, ChevronIcon, CloseIcon, cx, GearIcon, HeartIcon, smoothScroll, TAP_AREA, TAP_AREA_Y, useIsOverlayOpen, usePinnedScreen } from "@/shared/ui/ui";
-import { AttachedQuestionChip, AttachedQuestionLabel } from "./AttachedQuestion";
-import { GameCard, GiftCard, GoneCard, NoticeCard, QuestionCard } from "./ChatCards";
+import { Button, ChevronIcon, CloseIcon, cx, GearIcon, smoothScroll, TAP_AREA, TAP_AREA_Y, useIsOverlayOpen, usePinnedScreen } from "@/shared/ui/ui";
+import { AttachedQuestionChip } from "./AttachedQuestion";
 import { EffectIcon, PaperPlaneIcon, PlusIcon, SearchIcon } from "./ChatIcons";
-import { OutgoingPhoto, OutgoingVoice, PhotoBubble, VoiceBubble } from "./ChatMedia";
 import { ChatSearch } from "./ChatSearch";
 import { ChatSearchBar } from "./ChatSearchBar";
 import { ChatSheet } from "./ChatSheet";
 import { EndButton } from "./EndButton";
 import { MessageMenu } from "./MessageMenu";
-import { MessageRow } from "./MessageRow";
+import { MessageList, messageElementId } from "./MessageList";
 import { NoticeBar, NoticeDialog } from "./NoticeDialog";
-import { ReplyBar, ReplyQuote } from "./ReplyQuote";
+import { ReplyBar } from "./ReplyQuote";
 
 const goBack = goBackOr("/");
 
@@ -58,7 +50,8 @@ const goBack = goBackOr("/");
 const SCROLL_REST_MS = 150;
 // 맨 위에 닿기 전에 미리 받아서 올리는 손이 멈추지 않게 한다.
 const OLDER_AHEAD_PX = 600;
-const messageElementId = (id: string) => `chat-${id}`;
+// 그릴 때마다 새 배열이면 MessageList가 매번 다시 그려진다.
+const NO_MESSAGES: IChatMessage[] = [];
 
 /** 채팅 위에 열려 있는 것. 한 번에 하나만 연다 */
 type TOpened = { name: "sheet" } | { name: "notice" } | { name: "search" } | { name: "photo"; photoId: string } | { name: "menu" | "edit" | "delete"; id: string };
@@ -145,9 +138,9 @@ export const ChatPage = ({
     list.scrollTo({ top: list.scrollHeight, behavior });
   };
 
-  const messages = chat?.messages ?? [];
+  const messages = chat?.messages ?? NO_MESSAGES;
   // 보냈는데 답만 못 받은 것은 변경을 받을 때 먼저 들어와서 두 번 보이지 않게 뺀다.
-  const outbox = (outgoing ?? []).filter(({ id }) => !messages.some(message => message.id === id));
+  const outbox = useMemo(() => (outgoing ?? []).filter(({ id }) => !messages.some(message => message.id === id)), [outgoing, messages]);
   const hasOlder = chat?.hasOlder ?? false;
   const firstSeq = messages[0]?.seq;
   const loadOlder = (throughId?: string) => {
@@ -263,10 +256,10 @@ export const ChatPage = ({
   // 답장을 쓰는 사이 상대가 지운 메시지면 답장이 풀린다.
   const replyTarget = messages.find(message => message.id === replyToId && !message.deletedAt);
   const replyInput = replyTarget && { replyToId: replyTarget.id };
-  const startReply = (id: string) => {
+  const startReply = useCallback((id: string) => {
     setReplyToId(id);
     formRef.current?.querySelector("textarea")?.focus({ preventScroll: true });
-  };
+  }, []);
   const send = () => {
     if (!text.trim()) return;
     haptic("light");
@@ -277,7 +270,8 @@ export const ChatPage = ({
     setIsAutoOff(false);
     setText("");
   };
-  const resend = ({ createdAt: _createdAt, status: _status, ...input }: IOutgoing) => sendMutation.mutate(input);
+  const { mutate: sendAgain } = sendMutation;
+  const resend = useCallback(({ createdAt: _createdAt, status: _status, ...input }: IOutgoing) => sendAgain(input), [sendAgain]);
   const pickEffect = (next: TChatEffect) => {
     haptic("selection");
     setPicked(next);
@@ -288,50 +282,27 @@ export const ChatPage = ({
     setIsAutoOff(true);
   };
 
-  const people = { mine: { name: user.nickname, color: colors.mine }, partner: { name: partner.nickname, color: colors.partner } };
-  const entries = [
-    ...messages.map(message => ({ message, outgoing: undefined, id: message.id, authorId: message.authorId, createdAt: message.createdAt, questionId: attachedQuestionOf(message) })),
-    ...outbox.map(outgoing => ({ message: undefined, outgoing, id: outgoing.id, authorId: user.id, createdAt: outgoing.createdAt, questionId: outgoingQuestionOf(outgoing) })),
-  ];
-  const layout = chatLayoutOf(entries);
+  const people = useMemo(
+    () => ({ mine: { name: user.nickname, color: colors.mine }, partner: { name: partner.nickname, color: colors.partner } }),
+    [user.nickname, partner.nickname, colors.mine, colors.partner],
+  );
   const targetId = opened && "id" in opened ? opened.id : undefined;
   const target = messages.find(message => message.id === targetId && !message.deletedAt);
   const photos = messages.flatMap(({ photo }) => photo ?? []);
   const notice = chat?.notice ?? null;
   const personOf = (authorId: string) => (authorId === user.id ? people.mine : people.partner);
-  const goToMessage = (id: string) => {
-    olderMutation.reset();
-    setWantedId(id);
-    focusMessage(id);
-  };
+  const { reset: resetOlder } = olderMutation;
+  const goToMessage = useCallback(
+    (id: string) => {
+      resetOlder();
+      setWantedId(id);
+      focusMessage(id);
+    },
+    [resetOlder, focusMessage],
+  );
   const goToHit = ({ id, seq }: IChatHit, q: string) => {
     setFound({ q, seq });
     goToMessage(id);
-  };
-
-  const contentOf = (message: IChatMessage) => {
-    if (message.kind === "question") return message.questionId && !message.deletedAt ? <QuestionCard id={message.questionId} partnerName={partner.nickname} /> : <GoneCard text="지운 질문이에요" />;
-    if (message.deletedAt) return <GoneCard text="삭제된 메시지입니다" />;
-    if (message.kind === "game") return message.gameId && <GameCard id={message.gameId} me={people.mine} partner={people.partner} />;
-    if (message.kind === "gift") {
-      const isMine = message.authorId === user.id;
-      const [from, to] = isMine ? [people.mine, people.partner] : [people.partner, people.mine];
-      return <GiftCard items={message.giftItems ?? []} note={message.body} from={from.name} to={to.name} isMine={isMine} />;
-    }
-    if (message.kind === "notice") return <NoticeCard body={message.body} onOpen={() => setOpened({ name: "notice" })} />;
-    const { photo, voice } = message;
-    if (photo) return <PhotoBubble photo={photo} scale={size.scale} onOpen={() => setOpened({ name: "photo", photoId: photo.id })} />;
-    if (voice) return <VoiceBubble {...voice} color={personOf(message.authorId).color} />;
-    return <Bubble body={message.body} color={personOf(message.authorId).color} />;
-  };
-  const outgoingContentOf = (outgoing: IOutgoing) => {
-    const { gameId, questionId, photo, voice, body, status } = outgoing;
-    const isDim = status === "sending";
-    if (gameId) return <GameCard id={gameId} me={people.mine} partner={people.partner} />;
-    if (questionId && !outgoingQuestionOf(outgoing)) return <QuestionCard id={questionId} partnerName={partner.nickname} />;
-    if (photo) return <OutgoingPhoto file={photo} isDim={isDim} />;
-    if (voice) return <OutgoingVoice recording={voice} color={colors.mine} isDim={isDim} />;
-    return <Bubble body={body ?? ""} color={colors.mine} isDim={isDim} />;
   };
 
   return (
@@ -405,93 +376,22 @@ export const ChatPage = ({
                 </Button>
               </div>
             )}
-            {chat && entries.length === 0 && <p className="py-16 text-center break-keep text-muted">{partner.nickname}에게 먼저 말을 걸어 봐요.</p>}
-            <ul className={cx("mt-2 flex flex-col", size.id === "small" ? "gap-1" : "gap-1.5")} style={{ fontSize: `${size.scale}rem` }}>
-              {entries.map(({ id, authorId, message, outgoing, questionId: attachedId }, index) => {
-                const isMine = authorId === user.id;
-                const { day, showTime } = layout[index]!;
-                const meta = message && messageMetaOf(message, showTime);
-                // 같은 질문을 두고 이어 말하면 첫 말풍선에만 적는다.
-                const labelId = day || entries[index - 1]?.questionId !== attachedId ? attachedId : undefined;
-                const isUnread = isMine && message && !message.deletedAt && message.seq > (chat?.partnerReadSeq ?? 0);
-                const shownEffect = message && !message.deletedAt ? message.effect : undefined;
-                const canAct = message && !message.deletedAt;
-                const openMenu = () => setOpened({ name: "menu", id });
-                const like = (liked: boolean) => {
-                  if (message && message.liked !== liked) setLike({ id, liked });
-                };
-                const originalId = message ? message.replyTo?.id : outgoing.replyToId;
-                // 받아 둔 메시지면 그것을 보여 준다. 방금 수정하거나 지운 것이 답장 위에도 바로 바뀐다.
-                const original = originalId ? messages.find(item => item.id === originalId) : undefined;
-                const replyTo = original ? replyToOf(original) : message?.replyTo;
-                return (
-                  <Fragment key={id}>
-                    {day && (
-                      <li className="my-2 flex items-center gap-2 text-[0.8em] text-muted">
-                        <span aria-hidden className="h-px flex-1 bg-line" />
-                        {formatDayLabel(day)}
-                        <span aria-hidden className="h-px flex-1 bg-line" />
-                      </li>
-                    )}
-                    <li id={messageElementId(id)} className={cx("flex flex-col", isMine ? "items-end" : "items-start")}>
-                      {labelId && <AttachedQuestionLabel id={labelId} />}
-                      {replyTo && <ReplyQuote replyTo={replyTo} person={personOf(replyTo.authorId)} onOpen={() => goToMessage(replyTo.id)} />}
-                      <MessageRow
-                        isMine={isMine}
-                        onHold={canAct ? openMenu : undefined}
-                        onReply={canAct ? () => startReply(id) : undefined}
-                        onDoubleTap={canAct && !isMine ? () => like(true) : undefined}
-                        side={
-                          <>
-                            {canAct && message.liked && <Heart onDrop={isMine ? undefined : () => like(false)} />}
-                            {isUnread && (
-                              <span className="shrink-0 px-0.5 font-sans text-[0.75em] font-bold text-thread">
-                                <span aria-hidden>1</span>
-                                <span className="sr-only">아직 읽지 않았어요</span>
-                              </span>
-                            )}
-                            {/* 키보드와 스크린 리더로는 길게 누를 수 없어서, 초점이 왔을 때만 보이는 버튼을 둔다. */}
-                            {canAct && (
-                              <button
-                                type="button"
-                                onClick={openMenu}
-                                className="sr-only focus-visible:not-sr-only focus-visible:shrink-0 focus-visible:rounded-full focus-visible:border focus-visible:border-line focus-visible:px-2 focus-visible:text-[0.75em] focus-visible:text-muted"
-                              >
-                                메시지 메뉴
-                              </button>
-                            )}
-                          </>
-                        }
-                      >
-                        {message ? contentOf(message) : outgoingContentOf(outgoing)}
-                      </MessageRow>
-                      {shownEffect && (
-                        <button
-                          type="button"
-                          onClick={() => play(shownEffect)}
-                          className={cx("mt-1 flex h-7 items-center gap-1 rounded-full border border-line bg-card pr-2.5 pl-1.5 text-[0.75em] text-muted active:opacity-60", TAP_AREA_Y)}
-                        >
-                          <EffectIcon effect={shownEffect} className="size-4" />
-                          다시 보기
-                        </button>
-                      )}
-                      {meta && <span className="mt-0.5 px-1 text-[0.75em] text-muted">{meta}</span>}
-                      {outgoing?.status === "failed" && (
-                        <span role="alert" className="mt-1 flex items-center gap-1 text-[0.8rem] text-thread">
-                          보내지 못했어요
-                          <Button size="sm" onClick={() => resend(outgoing)}>
-                            다시 보내기
-                          </Button>
-                          <Button size="sm" variant="ghost" onClick={() => dropOutgoing(id)}>
-                            지우기
-                          </Button>
-                        </span>
-                      )}
-                    </li>
-                  </Fragment>
-                );
-              })}
-            </ul>
+            {chat && messages.length + outbox.length === 0 && <p className="py-16 text-center break-keep text-muted">{partner.nickname}에게 먼저 말을 걸어 봐요.</p>}
+            <MessageList
+              messages={messages}
+              outbox={outbox}
+              people={people}
+              myId={user.id}
+              partnerReadSeq={chat?.partnerReadSeq ?? 0}
+              size={size}
+              onOpen={setOpened}
+              onReply={startReply}
+              onLike={setLike}
+              onPlay={play}
+              onGoTo={goToMessage}
+              onResend={resend}
+              onDrop={dropOutgoing}
+            />
           </div>
         </div>
         <EndButton isFar={isFarFromEnd} hasNew={hasNewBelow} newLabel="새 메시지 보기" onClick={() => scrollToEnd(smoothScroll())} />
@@ -653,35 +553,6 @@ export const ChatPage = ({
         />
       )}
     </main>
-  );
-};
-
-const Bubble = ({ body, color, isDim = false }: { body: string; color: string; isDim?: boolean }) =>
-  isSoloEmoji(body) ? (
-    <p className={cx("text-[2.75em] leading-tight transition-opacity select-text", isDim && "opacity-60")}>{body}</p>
-  ) : (
-    <p
-      className={cx("max-w-[80%] min-w-0 rounded-2xl px-[0.875em] py-[0.5em] leading-snug break-keep wrap-break-word whitespace-pre-wrap transition-opacity select-text", isDim && "opacity-60")}
-      style={fillOf(color)}
-    >
-      <MessageText body={body} />
-    </p>
-  );
-
-/** 말풍선 옆의 하트. 내가 누른 하트면 onDrop으로 뺀다 */
-const Heart = ({ onDrop }: { onDrop?: () => void }) => {
-  const icon = <HeartIcon filled className="size-[1.1em] animate-[like-pop_220ms_ease-out]" />;
-  if (!onDrop)
-    return (
-      <span className="shrink-0 py-0.5 text-thread">
-        {icon}
-        <span className="sr-only">상대가 하트를 눌렀어요</span>
-      </span>
-    );
-  return (
-    <button type="button" aria-label="하트 빼기" onClick={onDrop} className={cx("shrink-0 px-1 py-0.5 text-thread active:opacity-60", TAP_AREA)}>
-      {icon}
-    </button>
   );
 };
 
