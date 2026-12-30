@@ -51,6 +51,10 @@ const MARGIN = 26;
 /** 칸에서 꺼낸 가구가 손가락에 가리지 않게 띄우는 거리. 화면의 px이다 */
 const FINGER_LIFT = 40;
 const MAX_ZOOM = 2;
+/** 손대지 않는 동안 그리는 간격. 가구가 살랑이는 것만 남아서 연인 키우기의 방처럼 초당 서른 장쯤이면 된다 */
+const IDLE_FRAME_MS = 31;
+/** 손을 뗀 뒤에도 이만큼은 매 프레임 그려서, 밀거나 벌리던 방이 끊겨 보이지 않게 한다 */
+const BRISK_MS = 400;
 
 const clamp = (v: number, min: number, max: number) => Math.min(Math.max(v, min), max);
 
@@ -89,6 +93,7 @@ export const createRoomBoard = (canvas: HTMLCanvasElement, trayOf: () => HTMLEle
   let press: { pointerId: number; x: number; y: number; id?: string; isMoved: boolean } | undefined;
   let frameId = 0;
   let lastAt = 0;
+  let briskUntil = 0;
   let isPaused = false;
 
   const ratioOf = () => Math.min(window.devicePixelRatio || 1, 3);
@@ -352,6 +357,8 @@ export const createRoomBoard = (canvas: HTMLCanvasElement, trayOf: () => HTMLEle
 
   const tick = (now: number) => {
     frameId = 0;
+    const isBrisk = !!drag || pointers.size > 0 || marks.isBusy || now < briskUntil;
+    if (!isBrisk && now - lastAt < IDLE_FRAME_MS) return loop();
     const dt = Math.min(0.05, (now - lastAt) / 1000);
     lastAt = now;
     if (drag && !drag.isOut) {
@@ -369,13 +376,19 @@ export const createRoomBoard = (canvas: HTMLCanvasElement, trayOf: () => HTMLEle
     shell?.update(isStill ? 0 : dt);
     marks.update(dt);
     draw();
-    if (!isStill || drag || marks.isBusy) wake();
+    if (!isStill || drag || marks.isBusy) loop();
+  };
+
+  const loop = () => {
+    if (frameId || isPaused) return;
+    frameId = requestAnimationFrame(tick);
   };
 
   const wake = () => {
+    briskUntil = performance.now() + BRISK_MS;
     if (frameId || isPaused) return;
     if (performance.now() - lastAt > 100) lastAt = performance.now();
-    frameId = requestAnimationFrame(tick);
+    loop();
   };
 
   /** 화면 밖에 있으면 보이는 데까지 방을 민다 */
