@@ -97,6 +97,8 @@ const LINK_BREAK = 520;
 const SAY_SECONDS = 3.6;
 /** 말풍선이 나오고 들어가는 움직임이 이어지는 시간(초) */
 const SAY_EASE = 0.3;
+/** 가까이 비출 때 화면 높이에 담는 그림의 높이. 캐릭터 키에 이름표와 말풍선 자리를 더한 만큼이다 */
+const CLOSE_HEIGHT = 300;
 const SIT_SECONDS = 3600;
 const IDLE_FRAME_MS = 31;
 const IRIS_SECONDS = 0.28;
@@ -121,6 +123,10 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   const css = { width: 0, height: 0, ratio: 1 };
   let zoom = 1;
   const cam: ISpring = { p: 0, v: 0 };
+  /** 화면 아래 끝이 비추는 자리 */
+  const foot: ISpring = { p: 0, v: 0 };
+  /** 미니게임을 하느라 화면이 낮아진 동안 두 캐릭터를 당겨 비춘다 */
+  let isClose = false;
   let time = 0;
   let frameId = 0;
   let lastAt = 0;
@@ -185,6 +191,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   const zoomOf = ({ venue: { isHome, span } }: IScene) => {
     const width = span[1] - span[0];
     if (css.height === 0) return 1;
+    if (isClose) return Math.max(clamp(css.height / CLOSE_HEIGHT, 0.55, 1.25), isHome ? 0 : css.width / width);
     // 집은 방이 화면보다 좁아도 마당을 보여 주면 되지만, 바깥 장소는 그림이 끝나는 데가 보이지 않게 폭에 맞춰 당긴다.
     return isHome ? clamp(css.height / 950, 0.6, 1.4) : Math.max(clamp(css.height / 1060, 0.5, 1.15), css.width / width);
   };
@@ -192,8 +199,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   const viewOf = () => {
     const width = css.width / zoom;
     const height = css.height / zoom;
-    const top = scene.frame.bottom - height;
-    return { left: cam.p, right: cam.p + width, top, bottom: top + height };
+    return { left: cam.p, right: cam.p + width, top: foot.p - height, bottom: foot.p };
   };
 
   const camGoal = () => {
@@ -201,7 +207,21 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     const [left, right] = venue.span;
     const pad = venue.isHome ? 44 : 0;
     if (width >= right - left + pad * 2) return (left + right - width) / 2;
-    return clamp(me.place.x - width / 2, left - pad, right + pad - width);
+    return clamp((isPairInView() ? (me.place.x + mate.place.x) / 2 : me.place.x) - width / 2, left - pad, right + pad - width);
+  };
+
+  const isPairInView = () => isClose && isMateHere() && Math.abs(me.place.x - mate.place.x) < css.width / zoom - 110;
+
+  const footGoal = () => {
+    const { top, bottom } = scene.frame;
+    if (!isClose) return bottom;
+    const ground = isPairInView() ? Math.max(me.ground, mate.ground) : me.ground;
+    return clamp(ground + 44, Math.min(bottom, top + css.height / zoom), bottom);
+  };
+
+  const snapCamera = () => {
+    Object.assign(cam, { p: camGoal(), v: 0 });
+    Object.assign(foot, { p: footGoal(), v: 0 });
   };
 
   const use = (id: TVenueId) => {
@@ -273,8 +293,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     mySeat = undefined;
     me.settle(myWorld);
     me.moveTo(at.x, at.ground);
-    cam.p = camGoal();
-    cam.v = 0;
+    snapCamera();
     // 손을 잡은 혼자 노는 캐릭터는 문을 같이 지난다. 들어와 있는 상대는 상대의 화면이 따라오게 한다.
     if (!isMateLive && input?.mate) {
       if (isLinked && wasHere) {
@@ -572,6 +591,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     scene.update(dt, myWorld);
     marks.update(dt);
     springTo(cam, camGoal(), 1.6, 1, dt);
+    springTo(foot, footGoal(), 1.6, 1, dt);
 
     const found = mySeat || iris ? undefined : nearbyOf(venue, spotOf(me), scene.toyAt);
     nearby = found?.kind === "toy" && !scene.verbOf(found.toy) ? undefined : found?.kind === "seat" && freeSlotOf(found.seat, me.place.x, here && mateSeat?.seat.id === found.seat.id ? mateSeat.slot : undefined) === undefined ? undefined : found;
@@ -613,7 +633,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   };
 
   const isQuick = () =>
-    me.isWalking || !!me.act || me.isLively || (isMateHere() && (mate.isWalking || !!mate.act || mate.isLively)) || marks.isBusy || !!iris || isLineMoving("me") || isLineMoving("mate") || Math.abs(cam.v) > 0.5 || (!!scene.ball && (Math.abs(scene.ball.vx) > 1 || scene.ball.lift > 0));
+    me.isWalking || !!me.act || me.isLively || (isMateHere() && (mate.isWalking || !!mate.act || mate.isLively)) || marks.isBusy || !!iris || isLineMoving("me") || isLineMoving("mate") || Math.abs(cam.v) > 0.5 || Math.abs(foot.v) > 0.5 || (!!scene.ball && (Math.abs(scene.ball.vx) > 1 || scene.ball.lift > 0));
 
   const tick = (now: number) => {
     if (!isRunning) return;
@@ -648,7 +668,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         use(venueId);
         const at = venue.id === "partnerHome" ? arrivalOf(venue, "door") : venue.spawn;
         me.moveTo(at.x, at.ground);
-        cam.p = camGoal();
+        snapCamera();
         restMate();
       } else use(venueId);
       if (isFirst) {
@@ -666,8 +686,21 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       if (!input) return;
       for (const kept of scenes.values()) kept.scene.resize(ratio * zoomOf(kept.scene));
       zoom = zoomOf(scene);
-      cam.p = camGoal();
+      snapCamera();
       draw();
+      wake();
+    },
+    /** 두 캐릭터를 당겨 비춘다. 켜고 끌 때 canvas 크기도 함께 바뀌어서 배율은 resize가 맞춘다 */
+    setClose(next: boolean) {
+      isClose = next;
+      wake();
+    },
+    /** 미니게임을 시작할 때 상대와 나란히 선다. 둘 다 부르면 자리가 엇갈려서 한 사람의 화면에서만 부른다 */
+    gather() {
+      if (!input?.me || iris || !isMateHere() || mySeat || me.mode !== "free") return;
+      const apart = distanceOf(spotOf(me), spotOf(mate)) / gapOf(ASIDE_GAP);
+      if (apart > 0.85 && apart < 1.6) return;
+      me.walkTo(besideMate(ASIDE_GAP), () => me.lookAt(mate.place.x, mate.place.y - 90 * scaleAt(venue, mate.ground), 2), true, venue.pace);
       wake();
     },
     setPaused(next: boolean) {
@@ -730,6 +763,14 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       me.settle(myWorld);
       me.begin(name);
       events.onSend({ k: "act", a: name });
+      wake();
+    },
+    /** 미니게임의 결과처럼 두 화면이 저마다 아는 일에 캐릭터가 반응한다. 상대에게 보내지 않는다 */
+    react(who: "me" | "mate", name: "hop" | "cheer" | "sulk") {
+      const actor = who === "me" ? me : mate;
+      if (!input || iris || actor.isSeated || actor.mode !== "free" || (who === "mate" && !isMateHere())) return;
+      actor.settle(who === "me" ? myWorld : mateWorld);
+      actor.begin(name);
       wake();
     },
     duo,

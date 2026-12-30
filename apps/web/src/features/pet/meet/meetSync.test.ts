@@ -151,6 +151,19 @@ describe("createMeetSync", () => {
     expect(seen.at(-1)).toEqual({ state: { v: "park", x: 5, g: 600 }, events: [] });
   });
 
+  it("미니게임의 판은 스트림으로 와도, 요청의 답에 실려 와도 넘기고 상대의 자리로 보지 않는다", async () => {
+    const games: unknown[] = [];
+    const partners: unknown[] = [];
+    const sync = createMeetSync({ post: async () => ({ partner: null, game: { rev: 2 } }), state: () => ({ v: "park", x: 0, g: 700 }), onPartner: state => partners.push(state), onGame: raw => games.push(raw), now: () => 0 });
+    sync.receive({ game: { rev: 1 } });
+    expect(games).toEqual([{ rev: 1 }]);
+    expect(partners).toEqual([]);
+    sync.tick();
+    await Promise.resolve();
+    await Promise.resolve();
+    expect(games).toEqual([{ rev: 1 }, { rev: 2 }]);
+  });
+
   it("상대가 나갔다는 소식을 넘긴다", async () => {
     const { seen, sync } = setup();
     sync.receive(null);

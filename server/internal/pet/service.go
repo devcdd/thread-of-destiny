@@ -17,6 +17,7 @@ type Service struct {
 	// 만나기로 부르는 푸시를 사람마다 막는다.
 	MeetCallLimiter *ratelimit.Limiter
 	meet            meetRoom
+	minigames       minigameRoom
 }
 
 // lockCouple은 두 사람의 행을 늘 같은 차례로 잠근다. 내 실타래를 쓰면서 상대 캐릭터도 고치는 요청은 내 행만 먼저 잠그면,

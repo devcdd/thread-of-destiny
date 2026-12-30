@@ -5,7 +5,7 @@ import { haptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
 import { cx } from "@/shared/ui/ui";
 import { Joystick } from "./Joystick";
-import { CheerIcon, DanceIcon, EmoteIcon, FiveIcon, HeartEmoteIcon, HoldIcon, HopIcon, TalkIcon, WaveIcon } from "./MeetIcons";
+import { CheerIcon, DanceIcon, EmoteIcon, FiveIcon, HeartEmoteIcon, HoldIcon, HopIcon, MinigameIcon, TalkIcon, WaveIcon } from "./MeetIcons";
 import { HugIcon, LoveIcon, PatIcon } from "./PetIcons";
 
 type TIcon = ComponentType<{ className?: string }>;
@@ -42,7 +42,7 @@ const DockButton = ({ label, isOn, isExpanded, onPress, className, children }: {
     {...usePress(onPress)}
   >
     {children}
-    <span className="w-full truncate text-center text-[0.65rem] leading-tight font-bold text-[#2d2b28] max-[374px]:text-[0.6rem]">{label}</span>
+    <span className="flex w-full justify-center text-[0.65rem] leading-tight font-bold whitespace-nowrap text-[#2d2b28] max-[374px]:text-[0.6rem]">{label}</span>
   </button>
 );
 
@@ -83,6 +83,7 @@ export const MeetDock = ({
   onEmote,
   onSay,
   onWrite,
+  onMinigame,
 }: {
   hud: IMeetHud;
   partnerName: string;
@@ -95,6 +96,8 @@ export const MeetDock = ({
   onSay: (text: string) => void;
   /** 할 말을 직접 쓰는 칸을 연다 */
   onWrite: () => void;
+  /** 무슨 게임을 할지 고르는 시트를 연다 */
+  onMinigame: () => void;
 }) => {
   const [tray, setTray] = useState<TTray>();
   const toggle = (next: TTray) => {
@@ -116,13 +119,16 @@ export const MeetDock = ({
             <div key={shown} role="group" aria-label={label} className={cx(CARD, "flex max-w-45 min-w-0 flex-1 flex-wrap justify-center motion-safe:animate-[gift-open_160ms_ease-out]")}>
               {shown === "duo" && (
                 <>
-                  {DUOS.map(({ name, label, Icon }, index) => (
-                    <DockButton key={name} label={label} onPress={() => onDuo(name)} className={index < 3 ? "w-1/3" : "w-2/5"}>
+                  {DUOS.map(({ name, label, Icon }) => (
+                    <DockButton key={name} label={label} onPress={() => onDuo(name)} className="w-1/3">
                       <Icon className="size-8" />
                     </DockButton>
                   ))}
-                  <DockButton label={hud.isLinked ? "손 놓기" : "손잡기"} isOn={hud.isLinked} onPress={onLink} className="w-2/5">
+                  <DockButton label={hud.isLinked ? "손 놓기" : "손잡기"} isOn={hud.isLinked} onPress={onLink} className="w-1/3">
                     <HoldIcon className="size-8" />
+                  </DockButton>
+                  <DockButton label="미니게임" onPress={onMinigame} className="w-1/3">
+                    <MinigameIcon className="size-8" />
                   </DockButton>
                 </>
               )}

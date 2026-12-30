@@ -102,6 +102,20 @@ func (m *meetRoom) partnerOf(coupleID, userID string, now time.Time) *meetState 
 	return partnerIn(m.couples[coupleID], userID, now)
 }
 
+// together는 userID의 상대와, 둘이 지금 같은 장소에 있는지를 돌려준다.
+func (m *meetRoom) together(coupleID, userID string, now time.Time) (partnerID string, together bool) {
+	m.mu.Lock()
+	defer m.mu.Unlock()
+	room := m.couples[coupleID]
+	mine, ok := room[userID]
+	for id, p := range room {
+		if id != userID && now.Sub(p.at) <= meetStale {
+			return id, ok && now.Sub(mine.at) <= meetStale && flipVenue(p.state.V) == mine.state.V
+		}
+	}
+	return "", false
+}
+
 // leave는 userID를 지우고, 들어와 있었으면 true를 돌려준다.
 func (m *meetRoom) leave(coupleID, userID string) bool {
 	m.mu.Lock()
@@ -176,7 +190,8 @@ func (a *Service) HandleMeetBeat(w http.ResponseWriter, r *http.Request) error {
 		flipped := partner.seenBy()
 		seen = &flipped
 	}
-	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"partner": seen})
+	// 미니게임의 판도 같이 돌려줘서, 스트림에서 소식을 놓쳤거나 화면을 새로 연 사람이 다음 박자에 따라잡게 한다.
+	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"partner": seen, "game": a.minigames.viewOf(*u.CoupleID, u.ID, now)})
 }
 
 // sendMeet는 상대 화면에 만나기 소식을 보낸다. beat가 nil이면 나갔다고 알린다.
@@ -194,6 +209,7 @@ func (a *Service) HandleLeaveMeet(w http.ResponseWriter, r *http.Request) error 
 	u := core.CurrentUser(r)
 	if a.meet.leave(*u.CoupleID, u.ID) {
 		a.sendMeet(*u.CoupleID, u.ID, nil)
+		a.dropInvite(*u.CoupleID, u.ID)
 		a.Changes.Bump(*u.CoupleID, core.ClientIDOf(r), a.Now(), core.AreaPet)
 	}
 	return httpx.NoContent(w)
@@ -204,9 +220,18 @@ func (a *Service) SweepMeets(context.Context) error {
 	now := a.Now()
 	for _, left := range a.meet.sweep(now) {
 		a.sendMeet(left.coupleID, left.userID, nil)
+		a.dropInvite(left.coupleID, left.userID)
 		a.Changes.Bump(left.coupleID, "", now, core.AreaPet)
 	}
+	a.minigames.sweep(now)
 	return nil
+}
+
+// dropInvite는 userID가 나가서 답을 주고받을 수 없게 된 미니게임 초대를 거둔다.
+func (a *Service) dropInvite(coupleID, userID string) {
+	if view, ok := a.minigames.leave(coupleID, userID, a.Now()); ok {
+		a.sendMinigame(coupleID, userID, view)
+	}
 }
 
 // meetPartnerAt은 u의 상대가 지금 만나기에 와 있으면 그 장소를 u가 보는 이름으로 돌려준다.

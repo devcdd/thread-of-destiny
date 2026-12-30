@@ -211,6 +211,7 @@ func (a *Service) routes() http.Handler {
 	handle("POST /api/pet/meet", a.RequireCouple(a.Pet.HandleMeetBeat))
 	handle("DELETE /api/pet/meet", a.RequireCouple(a.Pet.HandleLeaveMeet))
 	handle("POST /api/pet/meet/call", a.RequireCouple(a.Pet.HandleCallMeet))
+	handle("POST /api/pet/meet/game", a.RequireCouple(a.Pet.HandleMinigame))
 	handle("POST /api/pet/thanks", a.RequireCouple(a.Touches(a.Pet.HandleThankPetMakeover, core.AreaPet)))
 	handle("POST /api/pet/level-rewards", a.RequireCouple(a.Touches(a.Pet.HandleClaimPetLevelReward, core.AreaPet, core.AreaGifts)))
 	handle("POST /api/pet/name", a.RequireCouple(a.Touches(a.Pet.HandleRenamePet, core.AreaPet, core.AreaGifts)))

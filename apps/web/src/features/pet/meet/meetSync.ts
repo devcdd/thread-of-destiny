@@ -66,12 +66,15 @@ export const createMeetSync = ({
   post,
   state,
   onPartner,
+  onGame,
   now = () => performance.now(),
 }: {
-  post: (beat: IMeetBeat) => Promise<{ partner: unknown }>;
+  post: (beat: IMeetBeat) => Promise<{ partner: unknown; game?: unknown }>;
   state: () => IMeetState;
   /** state가 null이면 상대가 만나기에 없다 */
   onPartner: (state: IMeetState | null, events: TMeetEvent[]) => void;
+  /** 미니게임의 판. 스트림으로 바로 오고, 놓쳤어도 올린 요청의 답에 다시 실려 온다 */
+  onGame?: (raw: unknown) => void;
   now?: () => number;
 }) => {
   let queue: TMeetEvent[] = [];
@@ -95,6 +98,7 @@ export const createMeetSync = ({
     /** 변경 스트림으로 온 상대 소식 */
     receive(raw: unknown) {
       if (isStopped) return;
+      if (isRecord(raw) && "game" in raw) return onGame?.(raw.game);
       streamAt = now();
       if (raw === null) return onPartner(null, []);
       const beat = readMeetBeat(raw);
@@ -116,8 +120,9 @@ export const createMeetSync = ({
       sentAt = at;
       isSending = true;
       post(events.length > 0 ? { ...mine, e: events } : mine)
-        .then(({ partner }) => {
+        .then(({ partner, game }) => {
           failures = 0;
+          if (!isStopped) onGame?.(game);
           if (isStopped || now() - streamAt < STREAM_FRESH_MS) return;
           if (partner === null || partner === undefined) return onPartner(null, []);
           const beat = readMeetBeat(partner);

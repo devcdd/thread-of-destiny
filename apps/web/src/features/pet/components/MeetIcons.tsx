@@ -118,3 +118,48 @@ export const BellIcon = ({ className }: IIconProps) => (
     <path d="M7 17c.4-3 1.6-5.4 3.6-7.4M41 17c-.4-3-1.6-5.4-3.6-7.4" strokeWidth={2} />
   </Doodle>
 );
+
+/** 미니게임. 점이 다섯 개인 주사위 */
+export const MinigameIcon = ({ className }: IIconProps) => (
+  <Doodle className={className}>
+    <path d="M13.4 8.6c7-.6 14.2-.6 21.2 0 2.6.2 4.6 2.2 4.8 4.8.6 7 .6 14.2 0 21.2-.2 2.6-2.2 4.6-4.8 4.8-7 .6-14.2.6-21.2 0-2.6-.2-4.6-2.2-4.8-4.8-.6-7-.6-14.2 0-21.2.2-2.6 2.2-4.6 4.8-4.8Z" fill="#ffffff" />
+    {[[17, 17], [31, 17], [17, 31], [31, 31]].map(([x, y]) => (
+      <circle key={`${x},${y}`} cx={x} cy={y} r="2.6" fill={INK} stroke="none" />
+    ))}
+    <circle cx="24" cy="24" r="3" fill="#e8695a" stroke="none" />
+  </Doodle>
+);
+
+/** 카드 뒤집기. 겹친 카드 두 장과 하트 */
+export const CardsIcon = ({ className }: IIconProps) => (
+  <Doodle className={className}>
+    <path d="M10.6 12.4 25 8.6c1.4-.4 2.6.4 3 1.8l5.6 21c.4 1.4-.4 2.6-1.8 3l-14.4 3.8c-1.4.4-2.6-.4-3-1.8l-5.6-21c-.4-1.4.4-2.6 1.8-3Z" fill="#f7b2c4" />
+    <path d="M23.4 14.6h14.8c1.4 0 2.4 1 2.4 2.4v21.6c0 1.4-1 2.4-2.4 2.4H23.4c-1.4 0-2.4-1-2.4-2.4V17c0-1.4 1-2.4 2.4-2.4Z" fill="#ffffff" />
+    <path d="M30.8 33.4c-3.8-2.6-6-4.8-6-7.6 0-1.8 1.4-3.2 3-3.2 1.2 0 2.4.8 3 2.2.6-1.4 1.8-2.2 3-2.2 1.6 0 3 1.4 3 3.2 0 2.8-2.2 5-6 7.6Z" fill="#e8695a" strokeWidth={2} />
+  </Doodle>
+);
+
+/** 오목. 줄 위에 놓인 검은 돌과 흰 돌 */
+export const OmokIcon = ({ className }: IIconProps) => (
+  <Doodle className={className}>
+    <path d="M9 8.4h30c.6 0 .8.4.8 1v29c0 .6-.4 1-1 1H9.2c-.6 0-1-.4-1-1v-29c0-.6.2-1 .8-1Z" fill="#f0d3a2" />
+    <path d="M8.4 17h31M8.4 31h31M17 8.6v30.6M31 8.6v30.6" strokeWidth={1.6} opacity={0.6} />
+    <circle cx="17" cy="31" r="5.4" fill={INK} />
+    <circle cx="24" cy="24" r="5.4" fill={INK} />
+    <circle cx="31" cy="31" r="5.4" fill="#ffffff" />
+    <circle cx="31" cy="17" r="5.4" fill={INK} />
+  </Doodle>
+);
+
+/** 사목. 구멍 뚫린 판에 쌓인 빨강과 노랑 */
+export const FourIcon = ({ className }: IIconProps) => (
+  <Doodle className={className}>
+    <path d="M9 12.4h30c1.4 0 2.4 1 2.4 2.4v22c0 1.4-1 2.4-2.4 2.4H9c-1.4 0-2.4-1-2.4-2.4v-22c0-1.4 1-2.4 2.4-2.4Z" fill="#8fb4e3" />
+    <circle cx="14.6" cy="20.4" r="4" fill="#fffaf3" strokeWidth={2} />
+    <circle cx="24" cy="20.4" r="4" fill="#f6cf5f" strokeWidth={2} />
+    <circle cx="33.4" cy="20.4" r="4" fill="#fffaf3" strokeWidth={2} />
+    <circle cx="14.6" cy="31.2" r="4" fill="#e8695a" strokeWidth={2} />
+    <circle cx="24" cy="31.2" r="4" fill="#e8695a" strokeWidth={2} />
+    <circle cx="33.4" cy="31.2" r="4" fill="#f6cf5f" strokeWidth={2} />
+  </Doodle>
+);

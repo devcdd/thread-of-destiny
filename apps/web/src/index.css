@@ -16,6 +16,9 @@
   --font-sans: "Pretendard Variable", Pretendard, system-ui, sans-serif;
 }
 
+/* 옆으로 눕힌 휴대폰. 위아래로 쌓을 높이가 없을 때 쓴다. */
+@custom-variant lying (@media (orientation: landscape) and (max-height: 500px));
+
 /* dark: 변형도 data-theme을 따른다. system이면 기기 설정을 본다. */
 @custom-variant dark {
   html[data-theme="dark"] & {
@@ -249,6 +252,21 @@ body {
   100% {
     opacity: 0;
     transform: translateY(-12px) scale(1);
+  }
+}
+/* 사목에서 줄 위로부터 떨어지는 말. 떨어지는 높이는 --drop으로 준다 */
+@keyframes disc-drop {
+  0% {
+    transform: translateY(var(--drop));
+  }
+  78% {
+    transform: translateY(0);
+  }
+  90% {
+    transform: translateY(-0.12px);
+  }
+  100% {
+    transform: translateY(0);
   }
 }
 @keyframes gift-open {

@@ -1,3 +1,4 @@
+import type { TMinigame } from "@/features/pet/meet/minigame";
 import { request } from "@/shared/api/client";
 
 /** 상대의 캐릭터를 바꾼다. 내 캐릭터는 상대가 꾸며 준다 */
@@ -111,13 +112,18 @@ export interface IPetMakeover {
 export const getPet = () => request<IPet>("/api/pet");
 
 /** 만나기에서 내 자리와 그사이 한 일을 올린다. 서버는 저장하지 않고 상대 화면으로 넘기고, 상대가 만나기에 있으면 상대의 마지막 자리를 돌려준다 */
-export const postMeet = (beat: unknown) => request<{ partner: unknown }>("/api/pet/meet", { method: "POST", body: JSON.stringify(beat) });
+export const postMeet = (beat: unknown) => request<{ partner: unknown; game?: unknown }>("/api/pet/meet", { method: "POST", body: JSON.stringify(beat) });
 
 /** 만나기에서 나간다. 화면을 닫는 중에도 가게 keepalive로 보낸다 */
 export const leaveMeet = () => request<void>("/api/pet/meet", { method: "DELETE", keepalive: true });
 
 /** 상대를 만나기로 부른다. 상대에게 알림이 가고, 너무 자주 불렀으면 429, 살금살금 모드면 409와 함께 이유가 온다 */
 export const callMeet = (venue: string) => request<void>("/api/pet/meet/call", { method: "POST", body: JSON.stringify({ venue }) });
+
+export type TMinigameMove = { do: "invite"; kind: TMinigame } | { do: "accept" } | { do: "move"; at: number } | { do: "quit" };
+
+/** 미니게임을 하자고 하거나 받고, 둘 자리를 정하고, 그만한다. 바뀐 판이 돌아온다. 차례가 아니거나 둘 수 없는 자리면 409와 함께 이유가 온다 */
+export const postMinigame = (move: TMinigameMove) => request<unknown>("/api/pet/meet/game", { method: "POST", body: JSON.stringify(move) });
 
 /** 상대 캐릭터의 방을 꾸민다. 가구는 상대 옷장에 있는 것만 놓을 수 있다 */
 export const putPartnerHome = (home: unknown) =>

@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { askPet, callMeet, carePet, checkoutPetItems, claimPetLevelReward, drainPetGauge, pickPetGender, putPartnerCharacter, putPartnerHome, renamePet, replyPetMood, setPetMood, swapPetGender, thankPetMakeover, type IPet, type TPetAction, type TPetGender, type TPetMood, type TPetMoodReply } from "./api";
+import { askPet, callMeet, carePet, checkoutPetItems, claimPetLevelReward, drainPetGauge, pickPetGender, postMinigame, putPartnerCharacter, putPartnerHome, renamePet, replyPetMood, setPetMood, swapPetGender, thankPetMakeover, type IPet, type TPetAction, type TPetGender, type TPetMood, type TPetMoodReply } from "./api";
 import { type IGifts } from "@/features/gifts/api";
 import { queryKeys } from "@/shared/api/queryClient";
 
@@ -138,6 +138,15 @@ export const useAskPetMutation = () => {
 };
 
 export const useCallMeetMutation = () => useMutation({ mutationFn: callMeet });
+
+/** 판은 서버에 하나뿐이고 만나기 소식으로도 와서 캐시에 두지 않고 onTable로 넘긴다 */
+export const useMinigameMutation = ({ onTable }: { onTable: (raw: unknown) => void }) =>
+  useMutation({
+    mutationFn: postMinigame,
+    // 카드 두 장을 빠르게 눌러도 누른 차례대로 뒤집는다.
+    scope: { id: "minigame" },
+    onSuccess: onTable,
+  });
 
 export const useThankPetMakeoverMutation = () => {
   const client = useQueryClient();
