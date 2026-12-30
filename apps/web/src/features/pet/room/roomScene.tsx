@@ -10,7 +10,7 @@ import { EMPTY_ROOM, ROOM, ROOM_DOOR, ROOM_WINDOWS, roomSeatsOf, settle, shortId
 const WINDOW_ID = "window";
 
 /** 만나기에서 들어가 노는 우리 방. 집처럼 잘라 본 단면이고, 가구를 옮기거나 새로 놓으면 그 자리에서 바뀐다 */
-export const createOurHome = (first: IVenue, room: IRoom, sky: TSky | null | undefined): IScene => {
+export const createOurHome = (first: IVenue, room: IRoom, sky: TSky | null | undefined, isStill: boolean): IScene => {
   const painter = createOurRoom();
   const newShell = () => createHomeShell({ span: first.span, doorX: ROOM_DOOR.x, floorEdge: ROOM.edge, roof: houseLookOf(shown.look, false).roof, sky });
   let shown = room;
@@ -55,7 +55,7 @@ export const createOurHome = (first: IVenue, room: IRoom, sky: TSky | null | und
       shell.resize(baked);
     },
     update(dt, world) {
-      shell.update(dt);
+      if (!isStill) shell.update(dt);
       painter.update(dt, world);
     },
     drawBack(ctx) {

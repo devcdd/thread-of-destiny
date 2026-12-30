@@ -6,7 +6,7 @@ import type { ISceneView } from "./venuePieces";
 /** 바깥 장소에 내리는 비와 눈, 궂은 날의 빛. 비와 눈은 캐릭터보다 앞에 내린다 */
 
 type TPen = CanvasRenderingContext2D;
-type TKind = TSky["kind"];
+export type TKind = TSky["kind"];
 
 /** 해가 가려진 날 장면에 곱하는 색. 맑은 날에는 곱하지 않는다 */
 const GLOOMS: Partial<Record<TKind, string>> = { cloudy: "#e4e8f0", rain: "#a6b4ce", snow: "#dfe6f4" };

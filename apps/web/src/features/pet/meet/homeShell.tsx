@@ -2,6 +2,7 @@ import type { IStageExtra } from "@/features/pet/painter";
 import { isLampTime, whenOf, type TSky } from "@/features/pet/stageRoom";
 import { createGround, settledOf } from "./groundPainter";
 import { daylightOf, paintCloud, paintSky } from "./skyPainter";
+import { drawWeather, type TKind } from "./weatherPainter";
 import { createStillKiln } from "./stillKiln";
 import { BigTree, Bush, DoorLamp, DoorLampShade, DoorMat, HomeDoor } from "./venueArt";
 import { posy, tufts, wildBlooms } from "./venueLayout";
@@ -23,6 +24,23 @@ const CLOUD_SPAN = 1500;
 const FOOTING = 48;
 /** 화면 맨 아래에 걸치는 꽃과 덤불의 밑동 높이. 마당에서 잰다 */
 const NEAR_FOOT = 118;
+
+interface IMood {
+  /** 위에서 아래로 곱하는 색 */
+  shade: readonly string[];
+  light?: readonly string[];
+  /** 다락 창 둘레로 번지는 빛의 세기 */
+  lamp?: number;
+}
+
+/** 때와 날씨마다 집 둘레를 물들이는 빛. 하늘은 이미 제 색이라 옅게만 입힌다 */
+const MOODS: Partial<Record<TKind | "night" | "golden", IMood>> = {
+  night: { shade: ["#c6cbf6", "#a5b0ec", "#8da6da"] },
+  golden: { shade: ["#fff0e2", "#ffe6cc", "#ffdcbc"], light: ["rgba(255, 150, 90, 0.35)", "rgba(255, 158, 84, 0.5)"], lamp: 0.4 },
+  rain: { shade: ["#d3dbea", "#c0cbe0", "#b2c0d8"], lamp: 0.55 },
+  snow: { shade: ["#e8edf8", "#dfe7f5"], lamp: 0.5 },
+  cloudy: { shade: ["#eef1f7", "#e6ebf4"] },
+};
 
 /** 방 그림 둘레에 덧그리는 지붕과 벽 두께, 마당, 문. 집을 잘라 본 단면처럼 보이게 한다. 두 사람의 집과 우리 방이 같이 쓴다 */
 export const createHomeShell = ({ span: [left, right], doorX, floorEdge, roof: roofColor, sky }: { span: readonly [left: number, right: number]; doorX: number; floorEdge: number; roof: string; sky: TSky | null | undefined }) => {
@@ -96,40 +114,35 @@ export const createHomeShell = ({ span: [left, right], doorX, floorEdge, roof: r
     ctx.clip("evenodd");
   };
 
-  /** 집 둘레의 밤. 방 안은 방을 그리는 쪽이 어둡게 한다 */
-  const paintNight = (ctx: CanvasRenderingContext2D, view: ISceneView) => {
+  const kind = sky?.kind ?? "clear";
+  const mood = sky?.night ? MOODS.night : whenOf(sky) === "golden" ? MOODS.golden : MOODS[kind];
+
+  /** 집 둘레의 빛. 방 안은 방을 그리는 쪽이 물들인다 */
+  const paintMood = (ctx: CanvasRenderingContext2D, view: ISceneView) => {
+    if (!mood) return;
     ctx.save();
     // 벽 단면의 테두리가 방 안으로 조금 넘어와 있다.
     clipOutside(ctx, view, 0.7);
-    const moonlight = ctx.createLinearGradient(0, CEILING - 300, 0, ground + 60);
-    moonlight.addColorStop(0, "#c6cbf6");
-    moonlight.addColorStop(0.6, "#a5b0ec");
-    moonlight.addColorStop(1, "#8da6da");
-    ctx.globalCompositeOperation = "multiply";
-    ctx.fillStyle = moonlight;
-    ctx.fillRect(view.left - 2, view.top - 2, view.right - view.left + 4, view.bottom - view.top + 4);
-    ctx.globalCompositeOperation = "screen";
-    const glow = ctx.createRadialGradient(middle, -262, 0, middle, -262, 130);
-    glow.addColorStop(0, "rgba(255, 214, 120, 1)");
-    glow.addColorStop(0.22, "rgba(255, 196, 100, 0.72)");
-    glow.addColorStop(0.3, "rgba(255, 186, 92, 0.36)");
-    glow.addColorStop(1, "rgba(255, 176, 90, 0)");
-    ctx.fillStyle = glow;
-    ctx.fillRect(middle - 130, -392, 260, 260);
-    ctx.restore();
-  };
-
-  /** 집 둘레의 노을. 하늘은 이미 물든 색이라 옅게만 입힌다 */
-  const paintGolden = (ctx: CanvasRenderingContext2D, view: ISceneView) => {
-    ctx.save();
-    clipOutside(ctx, view, 0.7);
-    const wash = ctx.createLinearGradient(0, CEILING - 300, 0, ground + 60);
-    wash.addColorStop(0, "#ffdcc4");
-    wash.addColorStop(0.7, "#ffd2a8");
-    wash.addColorStop(1, "#f2bd9c");
-    ctx.globalCompositeOperation = "multiply";
-    ctx.fillStyle = wash;
-    ctx.fillRect(view.left - 2, view.top - 2, view.right - view.left + 4, view.bottom - view.top + 4);
+    const cover = (blend: GlobalCompositeOperation, colors: readonly string[]) => {
+      const wash = ctx.createLinearGradient(0, CEILING - 300, 0, ground + 60);
+      for (const [index, color] of colors.entries()) wash.addColorStop(index / (colors.length - 1), color);
+      ctx.globalCompositeOperation = blend;
+      ctx.fillStyle = wash;
+      ctx.fillRect(view.left - 2, view.top - 2, view.right - view.left + 4, view.bottom - view.top + 4);
+    };
+    cover("multiply", mood.shade);
+    if (mood.light) cover("soft-light", mood.light);
+    if (isLampOn) {
+      ctx.globalCompositeOperation = "screen";
+      ctx.globalAlpha = mood.lamp ?? 1;
+      const light = ctx.createRadialGradient(middle, -262, 0, middle, -262, 130);
+      light.addColorStop(0, "rgba(255, 214, 120, 1)");
+      light.addColorStop(0.22, "rgba(255, 196, 100, 0.72)");
+      light.addColorStop(0.3, "rgba(255, 186, 92, 0.36)");
+      light.addColorStop(1, "rgba(255, 176, 90, 0)");
+      ctx.fillStyle = light;
+      ctx.fillRect(middle - 130, -392, 260, 260);
+    }
     ctx.restore();
   };
 
@@ -183,8 +196,12 @@ export const createHomeShell = ({ span: [left, right], doorX, floorEdge, roof: r
       for (const cut of cuts) drawPiece(ctx, kiln, cut, 0);
       drawPiece(ctx, kiln, roof, 0);
       for (const piece of near) drawNear(ctx, kiln, piece, view, time);
-      if (sky?.night) paintNight(ctx, view);
-      else if (whenOf(sky) === "golden") paintGolden(ctx, view);
+      paintMood(ctx, view);
+      if (time <= 0) return;
+      ctx.save();
+      clipOutside(ctx, view, 0.7);
+      drawWeather(ctx, view, kind, time, !!sky?.night);
+      ctx.restore();
     },
   };
 };

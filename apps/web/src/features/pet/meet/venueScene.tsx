@@ -459,7 +459,7 @@ const createOutdoor = (venue: IVenue, look: ILook, isStill: boolean): IScene => 
 const FLOOR_EDGE = 404;
 
 /** 집 안. 방 그림 둘레에 지붕과 벽 두께, 마당을 덧그려서 집을 잘라 본 단면처럼 보인다 */
-const createHome = (venue: IVenue, home: IHome, sky: TSky | null | undefined): IScene => {
+const createHome = (venue: IVenue, home: IHome, sky: TSky | null | undefined, isStill: boolean): IScene => {
   const room = createRoom();
   const [left, right] = venue.span;
   const shell = createHomeShell({ span: venue.span, doorX: HOME_DOOR.x, floorEdge: FLOOR_EDGE, roof: houseLookOf(home, false).roof, sky });
@@ -483,7 +483,7 @@ const createHome = (venue: IVenue, home: IHome, sky: TSky | null | undefined): I
     },
     release: () => shell.release(),
     update(dt, world) {
-      shell.update(dt);
+      if (!isStill) shell.update(dt);
       room.update(dt, world);
       hasMusic = room.hasMusic;
     },
@@ -523,6 +523,6 @@ const createHome = (venue: IVenue, home: IHome, sky: TSky | null | undefined): I
   };
 };
 
-/** isStill이면 바깥 장소의 바람과 구름, 물결을 멈춰 둔다 */
+/** isStill이면 바람과 구름, 물결을 멈춰 두고 집 둘레에 비와 눈을 내리지 않는다 */
 export const createScene = (venue: IVenue, look: ILook, isStill = false): IScene =>
-  venue.id === "ourRoom" ? createOurHome(venue, look.ours, look.sky) : venue.id === "myHome" ? createHome(venue, look.mine, look.sky) : venue.id === "partnerHome" ? createHome(venue, look.partner, look.sky) : createOutdoor(venue, look, isStill);
+  venue.id === "ourRoom" ? createOurHome(venue, look.ours, look.sky, isStill) : venue.id === "myHome" ? createHome(venue, look.mine, look.sky, isStill) : venue.id === "partnerHome" ? createHome(venue, look.partner, look.sky, isStill) : createOutdoor(venue, look, isStill);
