@@ -17,8 +17,14 @@ export const smoothstep = (from: number, to: number, v: number) => {
   const t = Math.min(1, Math.max(0, (v - from) / (to - from)));
   return t * t * (3 - 2 * t);
 };
+/** 빛의 밝기는 2를 넘지 않는다. 화소마다 거듭제곱을 하면 큰 그림을 굽는 동안 화면이 멈춰서 표로 찾는다 */
+const SCREEN_STEPS = 2048;
+const SCREEN = Float32Array.from({ length: SCREEN_STEPS * 2 + 1 }, (_, i) => (i / SCREEN_STEPS) ** (1 / 2.2));
 /** 빛은 선형으로 셈하고 그림에는 화면 색으로 곱한다 */
-const toScreen = (v: number) => Math.max(0, v) ** (1 / 2.2);
+const toScreen = (v: number) => SCREEN[Math.min(SCREEN_STEPS * 2, Math.max(0, Math.round(v * SCREEN_STEPS)))]!;
+const BOUNCE: TColor = [1, 0.86, 0.6];
+const RIM: TColor = [0.1, 0.13, 0.18];
+const GLEAM: TColor = [0.42, 0.36, 0.29];
 
 export const canvasOf = (width: number, height: number) => {
   const canvas = document.createElement("canvas");
@@ -82,7 +88,18 @@ const lightMapsOf = ({ width, height, data }: ICells<Float32Array>, { sunFrom, p
   const multiply = new ImageData(width, height);
   const add = new ImageData(width, height);
   const side = Math.sign(sunFrom[0]) || 1;
+  const many = new Uint32Array(multiply.data.buffer);
+  const more = new Uint32Array(add.data.buffer);
+  /** 굴곡이 없는 화소를 처음 비춘 자리. 큰 그림은 절반 넘게 비어 있어서 그 값을 옮겨 적는다 */
+  let level = -1;
   for (let i = 0; i < width * height; i++) {
+    const isLevel = data[i * 4] === 0 && data[i * 4 + 1] === 0 && data[i * 4 + 2] === 0 && data[i * 4 + 3] === 0;
+    if (isLevel && level >= 0) {
+      many[i] = many[level]!;
+      more[i] = more[level]!;
+      continue;
+    }
+    if (isLevel) level = i;
     const skin = data[i * 4 + 2]!;
     const hair = data[i * 4 + 3]!;
     const strand = from && hair > 0.01 ? strandAt(from.left + (((i % width) + 0.5) * from.width) / width, from.top + ((Math.floor(i / width) + 0.5) * from.width) / width) : undefined;
@@ -103,10 +120,10 @@ const lightMapsOf = ({ width, height, data }: ICells<Float32Array>, { sunFrom, p
     const gleam = strand ? strand.gleam * hair * shine : 0;
     for (let c = 0; c < 3; c++) {
       const shade = SHADE[c]! + (SKIN_SHADE[c]! - SHADE[c]!) * skin;
-      const light = (shade + (SUNLIT[c]! - shade) * sun) * tone + edge * edge * 0.16 * (1 - hair * 0.7) + bounce * [1, 0.86, 0.6][c]!;
+      const light = (shade + (SUNLIT[c]! - shade) * sun) * tone + edge * edge * 0.16 * (1 - hair * 0.7) + bounce * BOUNCE[c]!;
       const shown = toScreen(light);
       multiply.data[i * 4 + c] = Math.min(255, shown * 255);
-      add.data[i * 4 + c] = Math.min(255, (Math.max(0, shown - 1) * 0.7 + spec + rim * [0.1, 0.13, 0.18][c]! + gleam * [0.42, 0.36, 0.29][c]!) * 255);
+      add.data[i * 4 + c] = Math.min(255, (Math.max(0, shown - 1) * 0.7 + spec + rim * RIM[c]! + gleam * GLEAM[c]!) * 255);
     }
     multiply.data[i * 4 + 3] = 255;
     add.data[i * 4 + 3] = 255;

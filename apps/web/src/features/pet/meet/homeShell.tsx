@@ -31,18 +31,16 @@ export const createHomeShell = ({ span: [left, right], doorX, floorEdge, roof: r
     0,
     { isFlat: true },
   );
-  const cut = pieceOf(
+  // 한 장으로 구우면 방만 한 빈자리까지 구워서 들어올 때 화면이 멈춘다.
+  const cuts = [
+    <rect x={left - 16} y={CEILING - 8} width="16" height={floorEdge - CEILING + 8} fill={WALL_CUT} />,
+    <rect x={right} y={CEILING - 8} width="16" height={floorEdge - CEILING + 8} fill={WALL_CUT} />,
+    <rect x={left - 16} y={CEILING - 16} width={right - left + 32} height="16" fill={WALL_CUT} />,
     <>
       <rect x={left - 16} y={floorEdge + 18} width={right - left + 32} height={FOOTING - 14} fill="#c5cad6" />
       <rect x={left - 16} y={floorEdge} width={right - left + 32} height="18" fill="#c9966b" />
-      <rect x={left - 16} y={CEILING - 8} width="16" height={floorEdge - CEILING + 8} fill={WALL_CUT} />
-      <rect x={right} y={CEILING - 8} width="16" height={floorEdge - CEILING + 8} fill={WALL_CUT} />
-      <rect x={left - 16} y={CEILING - 16} width={right - left + 32} height="16" fill={WALL_CUT} />
     </>,
-    0,
-    0,
-    { isFlat: true },
-  );
+  ].map(node => pieceOf(node, 0, 0, { isFlat: true }));
   const lawn = createGround("grass", ["#b3dc92", "#93cb7c"], ground);
   const yard = [
     stand(<Bush k={1.1} />, left - 86, ground + 6),
@@ -112,7 +110,7 @@ export const createHomeShell = ({ span: [left, right], doorX, floorEdge, roof: r
       paintOutside(ctx, view);
       ctx.restore();
       for (const piece of yard) if (isSeen(piece, view)) drawPiece(ctx, kiln, piece, time);
-      drawPiece(ctx, kiln, cut, 0);
+      for (const cut of cuts) drawPiece(ctx, kiln, cut, 0);
       drawPiece(ctx, kiln, roof, 0);
       if (sky?.night) paintNight(ctx, view);
     },
