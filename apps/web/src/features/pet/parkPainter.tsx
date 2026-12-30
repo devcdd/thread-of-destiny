@@ -6,7 +6,7 @@ import { growTree, type ISheet } from "./meet/landPainter";
 import { seeded } from "./meet/random";
 import { sculpt } from "./meet/sculpt";
 import { createGround } from "./meet/skyPainter";
-import { Bench, BigTree, Bloom, Bush, Fence, Lamp, Rock, Tuft } from "./meet/venueArt";
+import { Bench, BigTree, Bloom, Bush, Fence, Lamp, LAMP_GLASS_Y, Rock, Tuft } from "./meet/venueArt";
 import { contactShadow, runsOf } from "./meet/venuePieces";
 
 /**
@@ -72,8 +72,10 @@ const stain = (pen: TPen, x: number, y: number, r: number, color: string, alpha:
     pen.restore();
   });
 
+const LAMP_SIZE = 0.6;
+
 /** 나무와 덤불은 줄여서만 쓴다. 쓰는 것 가운데 가장 큰 크기로 굽는다 */
-const SHEET_SCALES = new Map<unknown, number>([[BigTree, 0.5], [Bush, 0.8], [Bench, 0.52], [Fence, 0.5], [Lamp, 0.6], [Rock, 0.5]]);
+const SHEET_SCALES = new Map<unknown, number>([[BigTree, 0.5], [Bush, 0.8], [Bench, 0.52], [Fence, 0.5], [Lamp, LAMP_SIZE], [Rock, 0.5]]);
 
 interface IStanding {
   node: ReactElement;
@@ -187,18 +189,22 @@ const flowerBed = (x: number, ground: number, k: number, count: number, seed: nu
   ];
 };
 
+const LAMPS = [{ x: 388, ground: 252 }, { x: 908, ground: 252 }] as const;
+/** 가로등 유리의 자리. 밤에는 여기서 빛이 난다 */
+export const PARK_LAMPS = LAMPS.map(({ x, ground }) => ({ x, y: ground + LAMP_GLASS_Y * LAMP_SIZE }));
+
 const TREES: readonly IStanding[] = [
   { node: <BigTree />, x: 64, ground: 244, k: 0.5, shadow: 44 },
   { node: <Bush k={1} />, x: 118, ground: 247, k: 0.46, shadow: 24 },
   { node: <Bench />, x: 196, ground: 254, k: 0.52, shadow: 42 },
   { node: <BigTree />, x: 300, ground: 238, k: 0.36, shadow: 30 },
-  { node: <Lamp isLit={false} />, x: 388, ground: 252, k: 0.6, shadow: 13 },
+  ...LAMPS.map(lamp => ({ node: <Lamp isLit={false} />, ...lamp, k: LAMP_SIZE, shadow: 13 })),
   { node: <BigTree leaf="#b5dc84" />, x: 486, ground: 243, k: 0.46, shadow: 40 },
   { node: <Bush leaf="#9ccf9a" />, x: 548, ground: 246, k: 0.52, shadow: 28 },
   ...[0, 1, 2].map(i => ({ node: <Fence />, x: 618 + i * 60, ground: 247, k: 0.5, shadow: 30 })),
   { node: <BigTree leaf="#f3b6cb" />, x: 806, ground: 243, k: 0.5, shadow: 44 },
   { node: <Bush />, x: 872, ground: 248, k: 0.42, shadow: 22 },
-  { node: <Rock />, x: 910, ground: 252, k: 0.32, shadow: 14 },
+  { node: <Rock />, x: 936, ground: 254, k: 0.32, shadow: 14 },
   { node: <BigTree />, x: 962, ground: 237, k: 0.34, shadow: 28 },
   ...flowerBed(244, 258, 0.44, 4, 1),
   ...flowerBed(436, 258, 0.44, 5, 3),

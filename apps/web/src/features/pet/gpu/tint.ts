@@ -23,6 +23,25 @@ const hexOf = (rgb: readonly number[]) =>
     )
     .join("")}`;
 
+/** 칠해 둔 그림에 선형 색을 곱한다. 비어 있는 자리는 그대로 둔다 */
+export const tintPicture = (image: HTMLCanvasElement, tint: TRgb) => {
+  if (tint.every(v => v >= 1)) return;
+  const ctx = image.getContext("2d")!;
+  const mask = document.createElement("canvas");
+  [mask.width, mask.height] = [image.width, image.height];
+  mask.getContext("2d")!.drawImage(image, 0, 0);
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "multiply";
+  ctx.fillStyle = hexOf(tint.map(toGamma));
+  ctx.fillRect(0, 0, image.width, image.height);
+  ctx.globalCompositeOperation = "destination-in";
+  ctx.drawImage(mask, 0, 0);
+  ctx.restore();
+  mask.width = mask.height = 0;
+};
+
 /** 밝기, 채도, 색조(도) */
 const lchOf = (hex: string) => {
   const [r, g, b] = linearOf(hex);

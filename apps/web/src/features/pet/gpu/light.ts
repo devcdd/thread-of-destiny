@@ -58,8 +58,11 @@ const SKIES: Record<"day" | "night", Record<TKind, { top: string; low: string; c
   },
 };
 
+/** 창밖과 산책길 하늘의 위쪽 색과 지평선 색 */
+export const skyColors = (kind: TKind, isNight: boolean) => SKIES[isNight ? "night" : "day"][kind];
+
 export const skyUniforms = (kind: TKind, isNight: boolean): TUniforms => {
-  const { top, low, cloud, weather } = SKIES[isNight ? "night" : "day"][kind];
+  const { top, low, cloud, weather } = skyColors(kind, isNight);
   return { u_top: linearOf(top), u_low: linearOf(low), u_cloud: linearOf(cloud), u_weather: weather, u_night: isNight ? 1 : 0 };
 };
 
@@ -113,6 +116,19 @@ export const roomLight = ({ room, darkness }: Pick<IStageFrame, "room" | "darkne
 const PARK_SUN: TRgb = [1.04, 1.01, 0.95];
 const PARK_SHADE: TRgb = [0.6, 0.62, 0.8];
 export const PARK_LIGHT = { u_sunColor: PARK_SUN, u_shade: PARK_SHADE, u_sunFrom: [0.46, -0.62, 0.635] } satisfies TUniforms;
+
+/** 날씨에 따라 산책길의 땅과 나무가 받는 빛. 흐릴수록 어둡고 푸르다 */
+const PARK_TINTS: Record<TKind, TRgb> = { clear: [1, 1, 1], partly: [0.96, 0.97, 0.99], cloudy: [0.74, 0.79, 0.86], rain: [0.52, 0.58, 0.68], snow: [0.84, 0.88, 0.96] };
+const NIGHT_PARK: TRgb = [0.16, 0.225, 0.5];
+
+/** 산책길을 비추는 빛. tint는 배경에 곱하고 나머지는 캐릭터에 쓴다 */
+export const parkLight = (kind: TKind, isNight: boolean) => {
+  const isOvercast = kind !== "clear" && kind !== "partly";
+  if (!isNight) return { tint: PARK_TINTS[kind], figure: { ...outdoorLight(kind) } satisfies TUniforms };
+  return { tint: mix([0, 0, 0], NIGHT_PARK, isOvercast ? 0.8 : 1), figure: { ...PARK_LIGHT, u_sunColor: NIGHT_FIGURE, u_shade: [0.5, 0.46, 0.74] } satisfies TUniforms };
+};
+
+export const parkLamp = (x: number, y: number): ILamp => ({ x, y, r: 92, color: WARM, strength: 1.15 });
 
 /** 만나기의 바깥 장소를 비추는 빛. 해가 산책길처럼 오른쪽 위에 떠 있다 */
 export const outdoorLight = (kind: TKind) => ({ ...PARK_LIGHT, u_sunColor: kind === "clear" ? PARK_SUN : DAYS[kind].sun }) satisfies TUniforms;

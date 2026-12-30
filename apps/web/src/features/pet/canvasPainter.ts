@@ -1,12 +1,19 @@
 import type { TActor } from "./actor";
 import { BED_BACK, BED_FOOT, BED_FRONT, CHAIR, HALL, PARK_SKY, PAT_HAND } from "./components/stageArt";
+import { parkLight, skyColors } from "./gpu/light";
+import { tintPicture } from "./gpu/tint";
 import { FLOORS } from "./home";
 import { drawInks, inkOfNode } from "./ink";
+import { seeded } from "./meet/random";
+import { drawWeather } from "./meet/weatherPainter";
 import { castsShadow, type IPainter, type IStageFrame, type IView } from "./painter";
 import { bakePark, PARK_AREAS, PARK_TILE, releaseSheets, type TParkLayer, type TParkSheets } from "./parkPainter";
 import type { ICharacterSpec } from "./parts.js";
 import { drawFigure, figureOf, toStage } from "./rig";
 import { ART_HEIGHT, CENTER_X } from "./stageView";
+
+const starAt = seeded(41);
+const PARK_STARS = Array.from({ length: 46 }, () => ({ x: starAt(), y: starAt() ** 1.3, r: 0.8 + starAt() * 1.1 }));
 
 /** 연인 키우기를 canvas 2D로 그린다. 손그림의 제어점을 매 프레임 옮겨서 선째로 새로 긋는다 */
 export const createCanvasPainter = (canvas: HTMLCanvasElement): IPainter => {
@@ -39,16 +46,22 @@ export const createCanvasPainter = (canvas: HTMLCanvasElement): IPainter => {
     drawFigure(ctx, figureOf(spec), pose, place);
   };
 
-  const tiles = new Map<TParkLayer, HTMLCanvasElement>();
+  const tiles = new Map<string, HTMLCanvasElement>();
   const parkSheets: TParkSheets = new Map();
+  /** 매 프레임 색을 곱하지 않게 날씨와 시각에 맞춘 색으로 구워 둔다 */
   const tileOf = (layer: TParkLayer) => {
-    const cached = tiles.get(layer);
+    const { isNight, state } = frame.room;
+    const key = `${layer} ${state.kind} ${isNight}`;
+    const cached = tiles.get(key);
     if (cached) return cached;
+    if ([...tiles.keys()].some(each => each.startsWith(`${layer} `))) tiles.clear();
     const bake = bakePark(layer, view.ratio, parkSheets);
     let step = bake.next();
     while (!step.done) step = bake.next();
-    tiles.set(layer, step.value);
-    return step.value;
+    const image = step.value;
+    tintPicture(image, parkLight(state.kind, isNight).tint);
+    tiles.set(key, image);
+    return image;
   };
 
   const drawTiled = (layer: TParkLayer, shift: number) => {
@@ -60,13 +73,26 @@ export const createCanvasPainter = (canvas: HTMLCanvasElement): IPainter => {
   };
 
   const drawPark = () => {
-    const { actor, spec, mate, mateSpec, strolled, time } = frame;
+    const { actor, spec, mate, mateSpec, strolled, time, room } = frame;
+    const { isNight } = room;
+    const { kind } = room.state;
+    const isOvercast = kind !== "clear" && kind !== "partly";
+    const { top, low } = skyColors(kind, isNight);
     const skyFill = ctx.createLinearGradient(0, -view.originY, 0, 230);
-    skyFill.addColorStop(0, "#7cbcf0");
-    skyFill.addColorStop(1, "#e6f4fd");
+    skyFill.addColorStop(0, top);
+    skyFill.addColorStop(1, low);
     ctx.fillStyle = skyFill;
     ctx.fillRect(-view.originX, -view.originY, view.width, view.height);
-    for (const ink of art.parkSky) {
+    if (isNight && !isOvercast) {
+      ctx.fillStyle = "#fff3d0";
+      for (const { x, y, r } of PARK_STARS) ctx.fillRect(x * view.width - view.originX, y * (200 + view.originY) - view.originY, r, r);
+      ctx.beginPath();
+      ctx.arc(300, 58, 19, -2.2, 1.1);
+      ctx.arc(309, 52, 17, 1.3, -2.4, true);
+      ctx.fill();
+    }
+    // 해와 흰 구름은 맑은 낮에만 어울린다.
+    for (const ink of isNight || isOvercast ? [] : art.parkSky) {
       ctx.save();
       if (ink.part === "rays") {
         ctx.translate(300, 58);
@@ -84,6 +110,7 @@ export const createCanvasPainter = (canvas: HTMLCanvasElement): IPainter => {
     drawTiled("front", strolled * 1.1);
     if (view.height - view.originY > ART_HEIGHT + 10) drawTiled("near", strolled * 1.2);
     releaseSheets(parkSheets);
+    drawWeather(ctx, { left: -view.originX, right: view.width - view.originX, top: -view.originY, bottom: view.height - view.originY }, kind, time, isNight);
   };
 
   const drawHall = () => {

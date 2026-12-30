@@ -1,4 +1,4 @@
-import { COMMON } from "./shaders";
+import { COMMON, LIGHTING } from "./shaders";
 
 /** 그림자와 불빛, 여러 장을 합치고 화면에 내보내는 셰이더 */
 
@@ -24,15 +24,19 @@ uniform sampler2D u_layer;
 uniform vec4 u_view;
 void main() { o_color = texture(u_layer, (v_at * u_view.xy + u_view.zw) * 0.5 + 0.5); }`;
 
-/** canvas에 칠한 그림을 네모에 맞춰 얹는다. 장면은 선형 색이라 바꿔서 얹는다 */
+/** canvas에 칠한 그림을 네모에 맞춰 얹는다. 장면은 선형 색이라 바꿔서 얹고, 밤에는 가로등 둘레만 제 색으로 밝힌다 */
 export const PAINTED_FRAGMENT = `
+in vec2 v_at;
 in vec2 v_uv;
 out vec4 o_color;
 uniform sampler2D u_from;
+uniform vec3 u_tint;
 ${COMMON}
+${LIGHTING}
 void main() {
   vec4 paint = texture(u_from, v_uv);
-  o_color = paint.a > 0.0 ? vec4(toLinear(paint.rgb / paint.a) * paint.a, paint.a) : vec4(0.0);
+  if (paint.a <= 0.0) discard;
+  o_color = vec4(toLinear(paint.rgb / paint.a) * (u_tint + lampsOn(vec3(0.0, 0.0, 1.0), v_at, 40.0)) * paint.a, paint.a);
 }`;
 
 /** 그려 둔 뒤쪽 장면을 옮기면서, 매끈한 바닥에는 캐릭터를 바닥 선에서 뒤집어 흐릿하게 비춘다 */

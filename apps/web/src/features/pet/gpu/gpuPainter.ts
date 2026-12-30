@@ -3,7 +3,7 @@ import { GLASS } from "@/features/pet/components/Scenery";
 import { CURTAINS, FLOORS, WALLS, type IHome, type TFloorMaterial } from "@/features/pet/home";
 import type { IInk } from "@/features/pet/ink";
 import { castsShadow, type IPainter, type IStageExtra, type IStageFrame, type IStagePlaced, type IView } from "@/features/pet/painter";
-import { bakePark, PARK_AREAS, PARK_TILE, releaseSheets, type TParkLayer, type TParkSheets } from "@/features/pet/parkPainter";
+import { bakePark, PARK_AREAS, PARK_LAMPS, PARK_TILE, releaseSheets, type TParkLayer, type TParkSheets } from "@/features/pet/parkPainter";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { toStage } from "@/features/pet/rig";
 import { markInks } from "@/features/pet/stageMarks";
@@ -12,11 +12,11 @@ import { ART_HEIGHT, CENTER_X } from "@/features/pet/stageView";
 import { bakeInks } from "./bake";
 import { createFigurePainter } from "./figure";
 import { Gpu, type IProgram, type ITarget, type ITexture, type TUniforms } from "./gl";
-import { HALL_LIGHT, lampsIn, lampUniforms, PARK_LIGHT, roomLight, skyUniforms, type ILamp } from "./light";
+import { HALL_LIGHT, lampsIn, lampUniforms, parkLamp, parkLight, roomLight, skyUniforms, type ILamp } from "./light";
 import { BEHIND_FRAGMENT, BRIGHT_FRAGMENT, LAYER_FRAGMENT, PAINTED_FRAGMENT, POST_FRAGMENT, SPOT_FRAGMENT, SPREAD_FRAGMENT } from "./lightShaders";
 import { Pen } from "./pen";
 import { createPace, QUALITIES } from "./pace";
-import { HALL_FRAGMENT, PARK_SKY_FRAGMENT } from "./placeShaders";
+import { HALL_FRAGMENT, PARK_FALL_FRAGMENT, PARK_SKY_FRAGMENT } from "./placeShaders";
 import { BED, CHAIR_INKS, furnitureInks, HAND_INKS, handInks, lookOf, type ILook } from "./props";
 import { CURTAIN_ROD, curtainInks, WINDOW_FRAME } from "./windowInks";
 import { AIR_FRAGMENT, PATCH_VERTEX, PLACE_VERTEX, ROOM_FRAGMENT, SKY_FRAGMENT } from "./roomShaders";
@@ -64,6 +64,10 @@ interface IDrawOptions {
   cast?: readonly [dx: number, dy: number, strength: number];
 }
 
+/** 맑은 밤 산책길에 떠다니는 반딧불이 */
+const FIREFLIES = 9;
+const FIREFLY = [0.72, 1, 0.34] as const;
+
 const styleOf = ({ wall, pattern, floor }: IHome) => ({ wall, pattern, floor });
 type TStyle = ReturnType<typeof styleOf>;
 
@@ -109,6 +113,7 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
     sky: gpu.program(SKY_FRAGMENT, PATCH_VERTEX),
     air: gpu.program(AIR_FRAGMENT, PATCH_VERTEX),
     park: gpu.program(PARK_SKY_FRAGMENT, PLACE_VERTEX),
+    parkFall: gpu.program(PARK_FALL_FRAGMENT, PLACE_VERTEX),
     hall: gpu.program(HALL_FRAGMENT, PLACE_VERTEX),
     spot: gpu.program(SPOT_FRAGMENT, PATCH_VERTEX),
     layer: gpu.program(LAYER_FRAGMENT, PATCH_VERTEX),
@@ -521,29 +526,50 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
   };
 
   /** 되풀이되는 산책길 한 층을 화면에 보이는 만큼 이어 그린다 */
-  const drawTiled = (layer: TParkLayer, shift: number) => {
+  const drawTiled = (layer: TParkLayer, shift: number, tint: readonly number[]) => {
     const tile = tileOf(layer);
     if (!tile) return;
     const { top, bottom } = PARK_AREAS[layer];
     const left = -view.originX;
     const offset = ((shift % PARK_TILE) + PARK_TILE) % PARK_TILE;
     for (let i = Math.floor((left + offset) / PARK_TILE); i <= Math.floor((left + view.width + offset) / PARK_TILE); i++)
-      gpu.draw(programs.painted, scene, { ...place, u_area: [i * PARK_TILE - offset, top, PARK_TILE, bottom - top], u_from: tile }, { blend: "over", mesh: gpu.quad });
+      gpu.draw(programs.painted, scene, { ...place, ...light, u_area: [i * PARK_TILE - offset, top, PARK_TILE, bottom - top], u_from: tile, u_tint: tint }, { blend: "over", mesh: gpu.quad });
   };
 
   const drawPark = () => {
-    const { actor, spec, mate, mateSpec, strolled, time } = frame;
-    light = { ...PARK_LIGHT, u_lampCount: 0 };
+    const { actor, spec, mate, mateSpec, strolled, time, room } = frame;
+    const { isNight } = room;
+    const { kind } = room.state;
+    const { tint, figure } = parkLight(kind, isNight);
+    const treesWalked = strolled * 0.6;
+    const left = -view.originX;
+    const lamps = isNight ? PARK_LAMPS.map(({ x, y }) => parkLamp(left - 200 + ((((x - treesWalked - left + 200) % PARK_TILE) + PARK_TILE) % PARK_TILE), y)) : [];
+    light = { ...figure, ...lampUniforms(lamps) };
+    const sky = { ...skyUniforms(kind, isNight), u_time: time, u_walked: strolled };
     if (mateSpec) paintFigure(1, mate, mateSpec);
     if (spec) paintFigure(0, actor, spec);
-    gpu.draw(programs.park, scene, { ...place, u_time: time, u_walked: strolled, u_topY: -view.originY });
-    drawTiled("hills", strolled * 0.25);
-    drawTiled("trees", strolled * 0.6);
-    drawTiled("path", strolled);
+    gpu.draw(programs.park, scene, { ...place, ...sky, u_topY: -view.originY });
+    drawTiled("hills", strolled * 0.25, tint);
+    drawTiled("trees", treesWalked, tint);
+    drawTiled("path", strolled, tint);
+    // 불빛은 캐릭터 뒤에서 나니, 맨 위에 얹는 halo가 아니라 장면에 바로 그린다.
+    for (const { x, y, r, color, strength } of lamps)
+      for (const [size, bright] of [[1.1, 0.4], [0.3, 0.9]] as const)
+        gpu.draw(programs.spot, scene, { ...place, u_area: [x - r * size, y - r * size, r * size * 2, r * size * 2], u_tint: color, u_strength: strength * bright, u_isShadow: 0 }, { blend: "screen", mesh: gpu.quad });
     if (mateSpec) placeActor(1, mate);
     if (spec) placeActor(0, actor);
-    drawTiled("front", strolled * 1.1);
-    if (view.height - view.originY > ART_HEIGHT + 10) drawTiled("near", strolled * 1.2);
+    drawTiled("front", strolled * 1.1, tint);
+    if (view.height - view.originY > ART_HEIGHT + 10) drawTiled("near", strolled * 1.2, tint);
+    if (isNight && (kind === "clear" || kind === "partly"))
+      for (let i = 0; i < FIREFLIES; i++) {
+        const span = view.width + 60;
+        const x = left - 30 + ((((i * 131 + Math.sin(time * 0.5 + i * 2.1) * 26 - strolled * (0.7 + (i % 3) * 0.2)) % span) + span) % span);
+        const y = 216 + ((i * 47) % 90) + Math.sin(time * 0.8 + i * 1.7) * 13;
+        const blink = Math.max(0, Math.sin(time * (0.9 + (i % 4) * 0.17) + i * 2.6)) ** 1.6;
+        spot(x, y, 11, 11, blink * 0.34, FIREFLY);
+        spot(x, y, 3, 3, blink, FIREFLY);
+      }
+    if (kind === "rain" || kind === "snow") gpu.draw(programs.parkFall, scene, { ...place, ...sky }, { blend: "over" });
     if (!kiln.isShort) releaseSheets(parkSheets);
   };
 

@@ -2,13 +2,19 @@ import { COMMON, LIGHTING } from "./shaders";
 
 /** 방 밖의 두 장소, 산책길 하늘과 노래 무대를 화소마다 계산해 그린다 */
 
-/** 산책길 하늘. 해는 stageArt의 PARK_SKY와 같은 자리에 둔다 */
+/** 산책길 하늘. 색과 날씨는 창밖 하늘(SKY_FRAGMENT)과 같은 값을 받고, 해는 stageArt의 PARK_SKY와 같은 자리에 둔다 */
 export const PARK_SKY_FRAGMENT = `
 in vec2 v_at;
 out vec4 o_color;
 uniform float u_time;
 uniform float u_walked;
 uniform float u_topY;
+uniform vec3 u_top;
+uniform vec3 u_low;
+uniform vec3 u_cloud;
+uniform float u_night;
+/** 해나 달이 보이는 정도, 구름 양, 비, 눈 */
+uniform vec4 u_weather;
 ${COMMON}
 
 vec2 cloudAt(vec2 p, vec2 c, float k, float seed) {
@@ -25,21 +31,84 @@ vec2 cloudAt(vec2 p, vec2 c, float k, float seed) {
 void main() {
   vec2 p = v_at;
   float up = clamp((222.0 - p.y) / (222.0 - min(u_topY, -20.0)), 0.0, 1.0);
-  vec3 color = mix(vec3(0.86, 0.95, 1.0), vec3(0.27, 0.6, 0.93), pow(up, 0.85));
+  vec3 color = mix(u_low, u_top, pow(up, 0.85));
+  float shown = u_weather.x;
   vec2 d = p - vec2(300.0, 58.0);
   float r = length(d);
-  float rays = pow(0.5 + 0.5 * sin(atan(d.y, d.x) * 9.0 + u_time * 0.5), 3.0);
-  float outside = max(r - 18.0, 0.0);
-  color = mix(color, vec3(1.0, 0.92, 0.68), exp(-outside / 26.0) * 0.6 + rays * exp(-outside / 20.0) * 0.3);
-  color = mix(color, mix(vec3(1.6, 1.22, 0.56), vec3(1.2, 0.74, 0.22), smoothstep(4.0, 19.0, length(d + vec2(3.0, 5.0)))), smoothstep(19.6, 18.4, r));
-  for (int i = 0; i < 5; i++) {
+  if (u_night < 0.5) {
+    float rays = pow(0.5 + 0.5 * sin(atan(d.y, d.x) * 9.0 + u_time * 0.5), 3.0);
+    float outside = max(r - 18.0, 0.0);
+    color = mix(color, vec3(1.0, 0.92, 0.68), shown * (exp(-outside / 26.0) * 0.6 + rays * exp(-outside / 20.0) * 0.3));
+    color = mix(color, mix(vec3(1.6, 1.22, 0.56), vec3(1.2, 0.74, 0.22), smoothstep(4.0, 19.0, length(d + vec2(3.0, 5.0)))), shown * smoothstep(19.6, 18.4, r));
+  } else {
+    for (int i = 0; i < 2; i++) {
+      float size = 17.0 + float(i) * 15.0;
+      vec2 cell = floor(p / size);
+      vec2 star = (cell + 0.2 + 0.6 * vec2(hash(cell + 3.0), hash(cell + 71.0))) * size;
+      float lit = step(0.5, hash(cell + 19.0)) * (0.55 + 0.45 * sin(u_time * (1.2 + hash(cell) * 2.0) + hash(cell + 5.0) * 6.28));
+      color += vec3(1.0, 0.95, 0.82) * lit * smoothstep(0.9 + float(i) * 0.7, 0.2, length(p - star)) * shown * (0.35 + 0.65 * up);
+    }
+    float moon = smoothstep(19.8, 18.6, r) * smoothstep(16.2, 18.2, length(d - vec2(10.6, -6.4)));
+    color += vec3(0.62, 0.66, 0.9) * exp(-r / 42.0) * 0.42 * shown;
+    color = mix(color, vec3(1.4, 1.3, 1.02), moon * shown);
+  }
+  for (int i = 0; i < 9; i++) {
     float f = float(i);
     float depth = 0.55 + 0.45 * hash(vec2(f, 3.0));
     float x = mod(60.0 + f * 151.0 - u_walked * (0.05 + 0.08 * depth) - u_time * 1.4 * depth + 160.0, 760.0) - 160.0;
-    vec2 cloud = cloudAt(p, vec2(x, 64.0 - 34.0 * f * 0.8 + 46.0 * hash(vec2(f, 8.0))), 0.75 + 0.75 * depth, f * 13.0);
-    color = mix(color, mix(vec3(0.74, 0.84, 0.97), vec3(1.08), cloud.y), cloud.x * (0.55 + 0.4 * depth));
+    vec2 cloud = cloudAt(p, vec2(x, 64.0 - 34.0 * mod(f, 5.0) * 0.8 + 46.0 * hash(vec2(f, 8.0))), (0.75 + 0.75 * depth) * (1.0 + 0.7 * smoothstep(0.6, 1.0, u_weather.y)), f * 13.0);
+    // 맑은 날에도 몇 점은 떠 있고, 흐린 날에는 넷이 더 낀다.
+    float amount = (i < 5 ? 1.0 : smoothstep(0.6, 1.0, u_weather.y)) * mix(1.0, 0.42, u_night * shown);
+    color = mix(color, u_cloud * mix(vec3(0.74, 0.84, 0.97), vec3(1.08), cloud.y), cloud.x * (0.55 + 0.4 * depth) * amount);
   }
   o_color = vec4(color, 1.0);
+}`;
+
+/** 산책길에 내리는 비와 눈 */
+export const PARK_FALL_FRAGMENT = `
+in vec2 v_at;
+out vec4 o_color;
+uniform float u_time;
+uniform float u_walked;
+uniform vec4 u_weather;
+uniform float u_night;
+${COMMON}
+
+float rainAt(vec2 p) {
+  float sum = 0.0;
+  for (int i = 0; i < 3; i++) {
+    float f = float(i);
+    vec2 size = vec2(8.0 + f * 7.0, 58.0 + f * 34.0);
+    vec2 q = vec2(p.x + p.y * 0.14 + f * 37.0, p.y) / size;
+    float col = floor(q.x);
+    float y = q.y - u_time * (5.2 + hash(vec2(col, f)) * 1.6) + hash(vec2(col, f + 4.0)) * 7.0;
+    float x = (fract(q.x) - 0.5 - (hash(vec2(col, f + 9.0)) - 0.5) * 0.6) * size.x;
+    float t = fract(y);
+    sum += step(0.42, hash(vec2(col, floor(y) + f * 50.0))) * smoothstep(0.5 + f * 0.16, 0.0, abs(x)) * smoothstep(0.5, 0.94, t) * smoothstep(1.0, 0.96, t) * (0.34 + 0.16 * f);
+  }
+  return sum;
+}
+
+float snowAt(vec2 p) {
+  float sum = 0.0;
+  for (int i = 0; i < 4; i++) {
+    float f = float(i);
+    float size = 25.0 + f * 15.0;
+    vec2 q = vec2(p.x + u_walked * (0.3 + f * 0.24) + f * 61.0, p.y - u_time * (15.0 + f * 9.0));
+    vec2 cell = floor(q / size);
+    vec2 flake = (cell + 0.25 + 0.5 * vec2(hash(cell + f), hash(cell + f + 40.0))) * size;
+    flake.x += sin(u_time * 0.9 + hash(cell + 7.0) * 6.28) * size * 0.16;
+    float r = 0.9 + f * 0.62;
+    sum += step(0.26, hash(cell + f * 9.0 + 2.0)) * smoothstep(r, r * 0.3, length(q - flake)) * (0.9 - 0.12 * f);
+  }
+  return sum;
+}
+
+void main() {
+  float rain = u_weather.z > 0.0 ? rainAt(v_at) * u_weather.z : 0.0;
+  float snow = u_weather.w > 0.0 ? snowAt(v_at) * u_weather.w : 0.0;
+  float alpha = clamp(rain + snow, 0.0, 1.0);
+  o_color = vec4(mix(vec3(0.86, 0.94, 1.0), vec3(0.42, 0.5, 0.78), u_night) * alpha, alpha);
 }`;
 
 /** 노래 무대. 커튼과 무대 바닥, 발밑 조명, 빛줄기까지 한 번에 그린다 */
