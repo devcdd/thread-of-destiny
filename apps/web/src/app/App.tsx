@@ -38,6 +38,7 @@ import { AttendanceWatcher } from "@/features/gifts/components/AttendanceWatcher
 import { GiftWatcher } from "@/features/gifts/components/GiftWatcher";
 import { PetPage } from "@/features/pet/components/PetPage";
 import { MapPage } from "@/features/map/components/MapPage";
+import { clearScanScripts } from "@/features/calendar/scanScripts";
 import { forgetLiveShareAllowed } from "@/features/map/liveSharePermission";
 import { InboxWatcher } from "@/features/inbox/components/InboxWatcher";
 import { WidgetSync } from "@/features/widget/components/WidgetSync";
@@ -235,6 +236,7 @@ const AppBody = () => {
     await nativeApp.unregisterPush().catch(() => undefined);
     pendingInvite.set(null);
     clearAllDrafts();
+    if (me) clearScanScripts(me.user.id);
     haptic("heavy");
     setDevKey(undefined);
     setJoinError(undefined);
@@ -287,6 +289,7 @@ const AppBody = () => {
   useEffect(() => {
     if (!hasLostPartner) return;
     clearAllDrafts();
+    if (me) clearScanScripts(me.user.id);
     forgetLiveShareAllowed();
     queryClient.removeQueries({ type: "inactive" });
     // 새 상대와 이어졌을 때 예전 질문이나 설정 화면이 아니라 끄적끄적에서 시작하게 한다.

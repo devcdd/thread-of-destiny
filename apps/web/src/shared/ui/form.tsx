@@ -1,7 +1,7 @@
 import { useEffect, useRef, type ReactNode } from "react";
 import { isAwayFromKorea } from "@/shared/lib/dates";
 import { haptic } from "@/shared/lib/haptics";
-import { Button, ChevronIcon, DateInput, PlusLabel, TimeInput } from "./ui";
+import { Button, ChevronIcon, cx, DateInput, PlusLabel, TimeInput } from "./ui";
 
 /** 글을 적는 칸. 높이는 쓰는 쪽에서 정한다 */
 export const FIELD = "w-full rounded-xl border border-line bg-card px-4 outline-none placeholder:text-muted/70 focus:border-ink/40";
@@ -26,24 +26,29 @@ export const FormRow = ({ label, hint, note, children }: { label: string; hint?:
   </div>
 );
 
-/** 줄 어디를 눌러도 고르는 창이 뜨게 기본 select를 투명하게 줄 전체에 덮고, 고른 값은 글자로 그린다 */
+/** 줄 어디를 눌러도 고르는 창이 뜨게 기본 select를 투명하게 줄 전체에 덮고, 고른 값은 글자로 그린다. placeholder를 주면 이름을 앞에 쓰지 않고 고른 값이 줄 전체를 쓴다 */
 export const SelectRow = <T extends string>({
   label,
   options,
   value,
+  placeholder,
   onChange,
 }: {
   label: string;
   options: { id: T; label: string }[];
   value: T;
+  /** 값이 비어 있을 때 보일 말 */
+  placeholder?: string;
   onChange: (value: T) => void;
 }) => (
   <div className="relative flex min-h-12 items-center gap-3 px-4 first:rounded-t-xl last:rounded-b-xl has-focus-visible:bg-ink/6">
-    <span aria-hidden className="shrink-0">
-      {label}
-    </span>
-    <span aria-hidden className="flex min-w-0 flex-1 items-center justify-end gap-1">
-      <span className="truncate">{options.find(option => option.id === value)?.label}</span>
+    {placeholder === undefined && (
+      <span aria-hidden className="shrink-0">
+        {label}
+      </span>
+    )}
+    <span aria-hidden className={cx("flex min-w-0 flex-1 items-center gap-1", placeholder === undefined ? "justify-end" : "justify-between")}>
+      <span className={cx("truncate", placeholder !== undefined && !value && "text-muted")}>{(!value && placeholder) || options.find(option => option.id === value)?.label}</span>
       <span className="-mr-1 shrink-0 rotate-90 text-muted [&_svg]:size-4">
         <ChevronIcon direction="right" />
       </span>

@@ -5,6 +5,7 @@ import { useCreatePhoneEventsMutation, useCreateSchedulesMutation, useScanSchedu
 import { toNativeWhen } from "@/features/calendar/phoneEvents";
 import { useWritablePhoneCalendars } from "@/features/calendar/queries";
 import { toScanImage } from "@/features/calendar/scanPhoto";
+import { useScanScripts } from "@/features/calendar/scanScripts";
 import { upcomingTimeLines } from "@/features/calendar/scheduleTime";
 import { focusCalendarDay } from "@/features/calendar/viewedDay";
 import { PHOTO_ACCEPT } from "@/features/diary/components/Photos";
@@ -19,6 +20,7 @@ import { AddBox, FIELD } from "@/shared/ui/form";
 import { useToast } from "@/shared/ui/Toast";
 import { Button, CheckIcon, cx, Modal } from "@/shared/ui/ui";
 import { CalendarSelect } from "./CalendarSelect";
+import { ScanScripts } from "./ScanScripts";
 import { repeatLabel } from "./ScheduleDialog";
 
 /** 요청 글의 길이. 서버의 scanScriptMaxRunes와 맞춘다 */
@@ -57,6 +59,7 @@ export const ScheduleScanDialog = ({ me, onClose }: { me: IMe; onClose: () => vo
   const [isConverting, setIsConverting] = useState(false);
   const [photoError, setPhotoError] = useState<string>();
   const [script, setScript] = useState("");
+  const savedScripts = useScanScripts(me.user.id);
   /** 앞 차례까지 묻고 받은 답 */
   const [answers, setAnswers] = useState<IScanAnswer[]>([]);
   const [result, setResult] = useState<IScanResult>();
@@ -94,6 +97,11 @@ export const ScheduleScanDialog = ({ me, onClose }: { me: IMe; onClose: () => vo
     } finally {
       setIsConverting(false);
     }
+  };
+
+  const changeScript = (next: string) => {
+    setScript(next);
+    setResult(undefined);
   };
 
   const read = (nextAnswers: IScanAnswer[]) => {
@@ -169,7 +177,7 @@ export const ScheduleScanDialog = ({ me, onClose }: { me: IMe; onClose: () => vo
   const scanError = scanMutation.error && <p role="alert" className={WARNING}>{scanMutation.error.message}</p>;
 
   return (
-    <Modal label="사진으로 일정 등록" title="사진으로 일정 등록" isDirty={image !== undefined || script.trim() !== ""} onClose={onClose}>
+    <Modal label="사진으로 일정 등록" title="사진으로 일정 등록" isDirty={image !== undefined || (script.trim() !== "" && !savedScripts.scripts.includes(script.trim()))} onClose={onClose}>
       <div ref={topRef} />
       <div className="flex flex-col gap-3.5">
         {step === "input" && (
@@ -212,14 +220,12 @@ export const ScheduleScanDialog = ({ me, onClose }: { me: IMe; onClose: () => vo
                 maxLength={SCRIPT_MAX}
                 rows={3}
                 placeholder={partnerName ? `예: "${partnerName} 휴무"라는 이름으로 휴무를 등록해 줘` : `예: "휴무"라는 이름으로 내 휴무를 등록해 줘`}
-                onChange={event => {
-                  setScript(event.target.value);
-                  setResult(undefined);
-                }}
+                onChange={event => changeScript(event.target.value)}
                 className={cx(FIELD, "resize-none py-3 leading-normal")}
               />
             </label>
-            <p className={NOTE}>사진과 글은 일정을 읽을 때만 OpenAI에 보내고, 서버에 저장하지 않아요.</p>
+            <ScanScripts saved={savedScripts} script={script} onPick={changeScript} />
+            <p className={NOTE}>사진과 글은 일정을 읽을 때만 OpenAI에 보내고, 서버에 저장하지 않아요. 저장해 둔 글은 이 기기에만 남아요.</p>
             {result?.kind === "none" && (
               <p role="status" className={WARNING}>
                 {result.message}
