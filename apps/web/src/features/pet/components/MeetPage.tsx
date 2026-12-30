@@ -1,10 +1,10 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type ComponentType, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useIsScreenActive } from "@/app/screenStack";
 import { useMapWeather } from "@/features/map/queries";
 import type { IPet } from "@/features/pet/api";
 import { sanitizeHome } from "@/features/pet/home";
 import { openMeetLink, type TMeetLink } from "@/features/pet/meet/meetLink";
-import { createMeetStage, type IMeetHud, type IMeetInput, type TDuo, type TEmote, type TMeetStage } from "@/features/pet/meet/meetStage";
+import { createMeetStage, type IMeetHud, type IMeetInput, type TMeetStage } from "@/features/pet/meet/meetStage";
 import { MEET_LINE_MAX } from "@/features/pet/meet/meetSync";
 import { VENUE_IDS, venueLabelOf, type TVenueId } from "@/features/pet/meet/venues";
 import { useCallMeetMutation, useCarePetMutation } from "@/features/pet/mutations";
@@ -12,7 +12,6 @@ import { usePet } from "@/features/pet/queries";
 import type { IMe } from "@/shared/api/types";
 import { usePageVisible } from "@/shared/hooks/usePageVisible";
 import { haptic } from "@/shared/lib/haptics";
-import { josa } from "@/shared/lib/josa";
 import { isTextField } from "@/shared/lib/keyboard";
 import { usePageScrollLock } from "@/shared/lib/pageScrollLock";
 import { BottomSheet } from "@/shared/ui/BottomSheet";
@@ -21,30 +20,11 @@ import { goBackOr } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
 import { cx, TAP_AREA } from "@/shared/ui/ui";
 import { sanitizeCharacter, withGender } from "./Character";
-import { Joystick } from "./Joystick";
-import { BellIcon, CheerIcon, DanceIcon, EmoteIcon, FiveIcon, HeartEmoteIcon, HoldIcon, HopIcon, MapIcon, TalkIcon, WaveIcon } from "./MeetIcons";
-import { DoodleButton, DoorIcon, HugIcon, LoveIcon, PatIcon } from "./PetIcons";
+import { MeetDock } from "./MeetDock";
+import { BellIcon, MapIcon } from "./MeetIcons";
+import { DoodleButton, DoorIcon } from "./PetIcons";
 
 const reducesMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-
-type TIcon = ComponentType<{ className?: string }>;
-
-const EMOTES: readonly { name: TEmote; label: string; Icon: TIcon }[] = [
-  { name: "wave", label: "인사", Icon: WaveIcon },
-  { name: "hop", label: "폴짝", Icon: HopIcon },
-  { name: "dance", label: "춤추기", Icon: DanceIcon },
-  { name: "love", label: "하트", Icon: HeartEmoteIcon },
-  { name: "cheer", label: "신나", Icon: CheerIcon },
-];
-
-const DUOS: readonly { name: TDuo; label: string; Icon: TIcon }[] = [
-  { name: "embrace", label: "안아주기", Icon: HugIcon },
-  { name: "kiss", label: "뽀뽀", Icon: LoveIcon },
-  { name: "stroke", label: "쓰다듬기", Icon: PatIcon },
-  { name: "five", label: "하이파이브", Icon: FiveIcon },
-];
-
-const QUICK_LINES = ["안녕!", "이리 와", "보고 싶었어", "ㅋㅋㅋ", "사랑해"];
 
 /** 방향키와 WASD. 한글 입력 상태에서도 되게 글자가 아니라 자판 자리(code)로 읽는다 */
 const KEY_DIRECTIONS: Record<string, readonly [number, number]> = {
@@ -59,25 +39,6 @@ const KEY_DIRECTIONS: Record<string, readonly [number, number]> = {
 };
 
 const HINT_MS = 5000;
-
-/** 아이콘 아래에 이름을 적은 버튼. 둘이 하는 것과 표현을 고르는 줄에 쓴다 */
-const ChipButton = ({ label, isOn = false, onClick, children }: { label: string; isOn?: boolean; onClick: () => void; children: ReactNode }) => (
-  <button
-    type="button"
-    onClick={onClick}
-    aria-pressed={isOn || undefined}
-    className={cx("flex w-[3.4rem] shrink-0 flex-col items-center gap-0.5 rounded-2xl px-0.5 pt-1 pb-1.5 active:scale-90", isOn && "bg-[#ffe1e8]")}
-  >
-    {children}
-    <span className="w-full truncate text-center text-[0.65rem] leading-none font-bold text-[#2d2b28]">{label}</span>
-  </button>
-);
-
-const ChipBar = ({ label, children }: { label: string; children: ReactNode }) => (
-  <div role="group" aria-label={label} className="flex max-w-full gap-0.5 overflow-x-auto rounded-3xl border border-ink/10 bg-white/90 p-1 shadow-sm backdrop-blur">
-    {children}
-  </div>
-);
 
 /**
  * 만나기. 내 캐릭터를 조이스틱으로 몰아 집과 동네, 공원, 바닷가를 다니고, 상대가 들어와 있으면 상대 캐릭터와 같은 장소에서 논다.
@@ -114,7 +75,6 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
   const linkRef = useRef<TMeetLink>(undefined);
   const lineRef = useRef<HTMLInputElement>(null);
   const [hud, setHud] = useState<IMeetHud>({ venue: startAt, isSeated: false, isMateNear: false, isLinked: false });
-  const [isEmoting, setIsEmoting] = useState(false);
   const [isTalking, setIsTalking] = useState(false);
   const [isPicking, setIsPicking] = useState(false);
   const [line, setLine] = useState("");
@@ -266,7 +226,6 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
         className="absolute inset-0 size-full touch-none select-none [-webkit-touch-callout:none]"
         onClick={event => {
           const rect = event.currentTarget.getBoundingClientRect();
-          setIsEmoting(false);
           stageRef.current?.tap(event.clientX - rect.left, event.clientY - rect.top);
         }}
       />
@@ -311,13 +270,13 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
 
       {hasHint && !isTalking && (
         <p className="pointer-events-none absolute inset-x-0 top-[calc(max(0.75rem,env(safe-area-inset-top))+4rem)] z-10 mx-auto w-fit max-w-[calc(100%-1.5rem)] rounded-full bg-[#2d2b28]/75 px-3.5 py-1.5 text-center text-[0.8rem] text-white">
-          조이스틱으로 걷고, 가까이 가면 할 수 있는 일이 나와요
+          조이스틱으로 걷거나, 가고 싶은 곳을 눌러요
         </p>
       )}
 
       {isTalking && (
         <form
-          className="absolute inset-x-3 top-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)] z-20 flex flex-col gap-2"
+          className="absolute inset-x-3 top-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)] z-20"
           onSubmit={event => {
             event.preventDefault();
             say(line);
@@ -345,85 +304,23 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
               닫기
             </button>
           </div>
-          <div className="flex gap-1.5 overflow-x-auto pb-1">
-            {QUICK_LINES.map(text => (
-              <button key={text} type="button" onClick={() => say(text)} className="shrink-0 rounded-full border border-ink/10 bg-white/90 px-3 py-2 text-[0.85rem] font-bold text-[#2d2b28] shadow-sm">
-                {text}
-              </button>
-            ))}
-          </div>
         </form>
       )}
 
-      <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex flex-col items-center gap-3 px-4 pb-[max(1.25rem,env(safe-area-inset-bottom))]">
-        {hud.isMateNear && !isEmoting && (
-          <div className="pointer-events-auto max-w-full">
-            <ChipBar label={`${josa(partnerName, "과", "와")} 같이 하기`}>
-              <ChipButton
-                label={hud.isLinked ? "손 놓기" : "손잡기"}
-                isOn={hud.isLinked}
-                onClick={() => stageRef.current?.link()}
-              >
-                <HoldIcon className="size-8" />
-              </ChipButton>
-              {DUOS.map(({ name, label, Icon }) => (
-                <ChipButton key={name} label={label} onClick={() => stageRef.current?.duo(name)}>
-                  <Icon className="size-8" />
-                </ChipButton>
-              ))}
-            </ChipBar>
-          </div>
-        )}
-        {isEmoting && (
-          <div className="pointer-events-auto max-w-full">
-            <ChipBar label="표현">
-              {EMOTES.map(({ name, label, Icon }) => (
-                <ChipButton
-                  key={name}
-                  label={label}
-                  onClick={() => {
-                    stageRef.current?.emote(name);
-                    setIsEmoting(false);
-                  }}
-                >
-                  <Icon className="size-8" />
-                </ChipButton>
-              ))}
-            </ChipBar>
-          </div>
-        )}
-        <div className="flex w-full items-end justify-between *:pointer-events-auto">
-          <Joystick onSteer={(dx, dy) => stageRef.current?.steer(dx, dy)} />
-          <div className="flex flex-col items-end gap-2.5">
-            {hud.verb && (
-              <button
-                type="button"
-                onClick={() => {
-                  haptic("light");
-                  stageRef.current?.act();
-                }}
-                className="max-w-44 truncate rounded-full border-2 border-[#2d2b28] bg-[#f6cf5f] px-4 py-2.5 text-[0.95rem] font-bold text-[#2d2b28] shadow-sm active:scale-95"
-              >
-                {hud.verb}
-              </button>
-            )}
-            <div className="flex gap-2">
-              <DoodleButton label="표현" fill={isEmoting ? "#ffe1e8" : undefined} aria-expanded={isEmoting} onClick={() => setIsEmoting(value => !value)}>
-                <EmoteIcon className="size-8" />
-              </DoodleButton>
-              <DoodleButton
-                label="말하기"
-                onClick={() => {
-                  setIsEmoting(false);
-                  setIsTalking(true);
-                }}
-              >
-                <TalkIcon className="size-8" />
-              </DoodleButton>
-            </div>
-          </div>
-        </div>
-      </div>
+      <MeetDock
+        hud={hud}
+        partnerName={partnerName}
+        onSteer={(dx, dy) => stageRef.current?.steer(dx, dy)}
+        onAct={() => {
+          haptic("light");
+          stageRef.current?.act();
+        }}
+        onLink={() => stageRef.current?.link()}
+        onDuo={name => stageRef.current?.duo(name)}
+        onEmote={name => stageRef.current?.emote(name)}
+        onSay={say}
+        onWrite={() => setIsTalking(true)}
+      />
 
       {isPicking && (
         <BottomSheet label="어디로 갈까요" onClose={() => setIsPicking(false)}>

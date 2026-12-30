@@ -95,7 +95,7 @@ const homeOf = (id: "myHome" | "partnerHome", home: IHome): IVenue => ({
   scale: [0.75, 0.92],
   pace: 150,
   blocks: [],
-  portals: [{ id: "door", ...HOME_DOOR, to: "village", at: id === "myHome" ? "myDoor" : "partnerDoor", verb: "나가기", label: { x: HOME_DOOR.x, y: 44 } }],
+  portals: [{ id: "door", ...HOME_DOOR, to: "village", at: id === "myHome" ? "myDoor" : "partnerDoor", verb: "동네로 나가기", label: { x: HOME_DOOR.x, y: 44 } }],
   seats: homeSeatsOf(home),
   toys: [],
   spawn: { x: 400, ground: 300 },
