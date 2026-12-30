@@ -2,7 +2,6 @@ import type { ReactNode } from "react";
 import { ZONE_FURNITURE_ART } from "./furnitureArt";
 import { OBJET_ART } from "./objetArt";
 import { FURNITURE_ZONES, WALLS, type IHome, type TFloorMaterial, type TFurnitureZone } from "@/features/pet/home";
-import type { IWeather } from "@/features/map/api";
 
 /** 그림 바깥으로 더 그리는 폭. 연인 키우기 화면 최대 폭(max-w-3xl)에 방을 가장 작게 그린 때와 방 최대 높이까지 덮는다 */
 const BLEED_X = 460;
@@ -73,81 +72,6 @@ const cells = (dx: number, dy: number, lastRow: number) => rows(dy, lastRow).fla
 const isOddRow = (row: number) => Math.abs(row) % 2 === 1;
 
 export const GLASS = "M34 66 C60 62 104 63 128 67 C131 92 130 124 127 150 C100 153 62 152 36 149 C32 120 32 92 34 66 Z";
-
-type TFalling = "rain" | "snow";
-
-export interface ISky {
-  night: boolean;
-  color: string;
-  /** 창 안에 그릴 해, 달, 구름 */
-  scenery: ReactNode;
-  falling?: TFalling;
-}
-
-const SUN_RAYS = Array.from({ length: 8 }, (_, i) => {
-  const angle = (i * Math.PI) / 4;
-  const at = (r: number) => `${(104 + Math.cos(angle) * r).toFixed(1)} ${(90 + Math.sin(angle) * r).toFixed(1)}`;
-  return `M${at(16)} L${at(20)}`;
-}).join(" ");
-
-const sun = (
-  <>
-    <g data-part="rays" stroke="#e8a63a" strokeWidth={2.2}>
-      <path d={SUN_RAYS} />
-    </g>
-    <circle cx="104" cy="90" r="12" fill="#ffd36b" strokeWidth={2.4} />
-  </>
-);
-const moon = <path d="M100 84 c-9 2-14 10-12 19 2 8 10 13 19 11-6 5-17 4-23-3-6-8-4-20 4-26 4-2 8-3 12-1Z" fill="#f6e7a8" strokeWidth={2.4} />;
-const stars = (
-  <g fill="#fff6ec" strokeWidth={1.6}>
-    <path data-part="star" d="M54 88 l1.4 3 3 .4-2.2 2 .6 3-2.8-1.4-2.8 1.4.6-3-2.2-2 3-.4Z" />
-    <path data-part="star-late" d="M70 120 l1 2 2 .3-1.5 1.4.4 2-1.9-1-1.9 1 .4-2-1.5-1.4 2-.3Z" />
-  </g>
-);
-
-/** 구름은 좌우로 천천히 떠다닌다. slow는 다른 구름과 속도와 방향을 달리해서 둘이 같이 움직이지 않게 한다 */
-const cloud = (x: number, y: number, fill: string, k = 1, slow = false) => (
-  <g data-part={slow ? "cloud-slow" : "cloud"}>
-    <path d="M0 0 c0-6 8-8 12-4 2-6 12-6 14 0 6-1 8 6 4 8 H2 c-3 0-4-2-2-4Z" transform={`translate(${x} ${y}) scale(${k})`} fill={fill} strokeWidth={2.4 / k} />
-  </g>
-);
-
-/** 창밖 하늘. 날씨를 모르면 맑음으로 본다 */
-export const skyOf = (night: boolean, kind: IWeather["kind"] = "clear"): ISky => {
-  if (kind === "partly")
-    return night
-      ? { night, color: "#34406b", scenery: <>{moon}{cloud(56, 112, "#7b84a6", 1.3)}</> }
-      : { night, color: "#cfe6f7", scenery: <>{sun}{cloud(84, 98, "#ffffff", 1.2)}{cloud(46, 128, "#ffffff", 1, true)}</> };
-  if (kind === "cloudy")
-    return night
-      ? { night, color: "#3b4256", scenery: <>{cloud(44, 92, "#6b7490", 1.4)}{cloud(78, 126, "#6b7490", 1.2, true)}</> }
-      : { night, color: "#d5dde6", scenery: <>{cloud(44, 92, "#eef1f5", 1.4)}{cloud(78, 126, "#eef1f5", 1.2, true)}</> };
-  if (kind === "rain" || kind === "snow")
-    return {
-      night,
-      color: night ? "#39404f" : kind === "rain" ? "#b9c4d0" : "#dfe6ee",
-      scenery: <>{cloud(40, 80, night ? "#5d6680" : "#9aa5b3", 1.5)}{cloud(84, 84, night ? "#5d6680" : "#aeb8c4", 1.2, true)}</>,
-      falling: kind,
-    };
-  return night ? { night, color: "#34406b", scenery: <>{moon}{stars}</> } : { night, color: "#cfe6f7", scenery: <>{sun}{cloud(48, 126, "#ffffff")}</> };
-};
-
-/** 창 유리. 그 너머 하늘은 유리 안쪽만 보이게 잘라 그리고, 창틀과 커튼은 그 위에 덮게 WindowFrame이 따로 그린다 */
-export const WindowGlass = ({ sky }: { sky: ISky }) => <path d={GLASS} fill={sky.color} strokeWidth={4} />;
-
-export const WindowFrame = ({ curtain }: { curtain: string }) => (
-  <>
-    <path d="M81 65 C82 92 80 125 82 151 M35 108 C66 106 98 110 129 107" strokeWidth={4} />
-    <g data-part="curtain">
-      <path d="M26 58 C44 66 42 96 40 120 C38 140 30 150 22 156 C20 120 22 86 26 58 Z" fill={curtain} />
-      <path d="M136 58 C118 66 120 96 122 120 C124 140 132 150 140 156 C142 120 140 86 136 58 Z" fill={curtain} />
-      <path d="M31 72 C34 92 32 118 28 140 M131 72 C128 92 130 118 134 140" strokeWidth={2} strokeOpacity={0.35} />
-    </g>
-    <path d="M18 56 C60 52 104 52 144 56" strokeWidth={4} />
-    <path d="M30 154 C64 158 100 157 132 154" strokeWidth={4} />
-  </>
-);
 
 /** 벽지 무늬. 벽 전체에 옅게 깐다 */
 const WallPattern = ({ pattern }: { pattern: IHome["pattern"] }) => {

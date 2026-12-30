@@ -1,50 +1,18 @@
 import { createElement } from "react";
 import { bakeLater, fitCanvas, whenSeen } from "./bakeQueue";
-import { Floor, GLASS, ROOM_LIFT, Wall } from "./components/Scenery";
-import { FROM_WINDOW } from "./gpu/light";
-import { CURTAIN_ROD, curtainInks, WINDOW_FRAME } from "./gpu/props";
+import { Floor, ROOM_LIFT, Wall } from "./components/Scenery";
 import { CURTAINS, FLOORS, WALLS, type IHome } from "./home";
-import { drawInks, inkOfNode, type IInk } from "./ink";
-import { sculpt } from "./meet/sculpt";
-import { paintCloud, paintSky, paintSun } from "./meet/skyPainter";
+import { drawInks, inkOfNode } from "./ink";
 import { artOf } from "./room/roomArt";
 import { drawItem, sculptItem, shadeUnder, type IItem } from "./stageRoom";
+import { drawSunPatch, drawWindow, hasWindowArt, windowArtOf } from "./windowArt";
 
 /** 상점과 집 꾸미기 칸에 넣는 방 그림. 살아 움직이는 방과 같은 조각을 굽고 같은 쪽에서 빛을 비춘다 */
-
-interface IPiece {
-  left: number;
-  top: number;
-  width: number;
-  height: number;
-  image: HTMLCanvasElement;
-}
 
 const PIECE_LIMIT = 60;
 const FLOOR_TOP = 224 - ROOM_LIFT;
 const WINDOW = { x: 81, y: 108 };
-const pieces = new Map<string, IPiece>();
-
-const pieceOf = (inks: IInk[], ratio: number, roundness: number): IPiece => {
-  const { box, image } = sculpt(inks, ratio, { sunFrom: FROM_WINDOW, roundness, isPlain: true });
-  return { image, left: box.left, top: box.top, width: box.right - box.left, height: box.bottom - box.top };
-};
-
-const stamp = (ctx: CanvasRenderingContext2D, { image, left, top, width, height }: IPiece) => ctx.drawImage(image, left, top, width, height);
-
-/** 창밖 하늘. 유리 모양으로 잘라 그린다 */
-const drawGlass = (ctx: CanvasRenderingContext2D) => {
-  ctx.save();
-  ctx.clip(new Path2D(GLASS));
-  ctx.translate(34, 62);
-  ctx.scale(0.24, 0.24);
-  const view = { left: -20, right: 420, top: -20, bottom: 420 };
-  paintSky(ctx, view, 380, "day");
-  paintSun(ctx, 318, 88, 0, false);
-  paintCloud(ctx, 96, 250, 0.72, 1, "day");
-  paintCloud(ctx, 300, 330, 0.6, 2, "day");
-  ctx.restore();
-};
+const pieces = new Map<string, ReturnType<typeof sculptItem>>();
 
 const drawShell = (ctx: CanvasRenderingContext2D, home: IHome, [left, top, width, height]: readonly number[]) => {
   ctx.fillStyle = WALLS[home.wall].color;
@@ -72,33 +40,18 @@ const homeArtJob = (canvas: HTMLCanvasElement, home: IHome, view: readonly numbe
   const ratio = [1, 1.6, 2.4, 3.4].find(step => step >= scale * 0.94) ?? 4.4;
   const { color } = CURTAINS[home.curtain];
   const placed = home.furniture.flatMap(name => artOf(name) ?? []);
-  const needs = new Map<string, () => IPiece>();
   // 창문은 왼쪽에만 있어서 오른쪽을 비추는 칸에서는 굽지 않는다.
-  if (view[0]! < 140) {
-    needs.set(`frame ${ratio}`, () => pieceOf(WINDOW_FRAME, ratio, 6));
-    needs.set(`curtain ${color} ${ratio}`, () => pieceOf(curtainInks(color), ratio, 9));
-    needs.set(`rod ${ratio}`, () => pieceOf(CURTAIN_ROD, ratio, 5));
-  }
-  const windowKeys = [...needs.keys()];
+  const hasWindow = view[0]! < 140;
   const keyOf = (item: IItem) => `item ${item.name} ${ratio}`;
-  for (const item of placed) needs.set(keyOf(item), () => sculptItem(item, ratio));
 
   const draw = () => {
     const ctx = canvas.getContext("2d")!;
     ctx.setTransform(scale, 0, 0, scale, -view[0]! * scale, -view[1]! * scale);
     ctx.imageSmoothingQuality = "high";
     drawShell(ctx, home, view);
-    if (windowKeys.length > 0) {
-      drawGlass(ctx);
-      for (const key of windowKeys) {
-        ctx.save();
-        ctx.shadowColor = "rgba(70, 40, 84, 0.34)";
-        ctx.shadowBlur = 4 * scale;
-        ctx.shadowOffsetX = 1.6 * scale;
-        ctx.shadowOffsetY = 3 * scale;
-        stamp(ctx, pieces.get(key)!);
-        ctx.restore();
-      }
+    if (hasWindow) {
+      drawWindow(ctx, windowArtOf(color, ratio), { kind: "clear", isNight: false, time: 0 });
+      drawSunPatch(ctx);
     }
     for (const item of placed) {
       if (item.layer === "floor" || item.layer === "back") shadeUnder(ctx, (item.box.left + item.box.right) / 2, item.box.bottom - 2, (item.box.right - item.box.left) / 2, 0.8);
@@ -108,16 +61,20 @@ const homeArtJob = (canvas: HTMLCanvasElement, home: IHome, view: readonly numbe
 
   return {
     step: () => {
-      for (const [key, make] of needs)
-        if (!pieces.has(key)) {
-          pieces.set(key, make());
-          return true;
-        }
+      if (hasWindow && !hasWindowArt(color, ratio)) {
+        windowArtOf(color, ratio);
+        return true;
+      }
+      const next = placed.find(item => !pieces.has(keyOf(item)));
+      if (next) {
+        pieces.set(keyOf(next), sculptItem(next, ratio));
+        return true;
+      }
       // 쓴 순서대로 다시 넣어서 오래 안 쓴 것부터 버린다.
-      for (const key of needs.keys()) {
-        const piece = pieces.get(key)!;
-        pieces.delete(key);
-        pieces.set(key, piece);
+      for (const item of placed) {
+        const piece = pieces.get(keyOf(item))!;
+        pieces.delete(keyOf(item));
+        pieces.set(keyOf(item), piece);
       }
       draw();
       for (const [key, { image }] of pieces) {

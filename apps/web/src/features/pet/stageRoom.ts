@@ -1,11 +1,12 @@
 import { createElement } from "react";
 import type { IWeather } from "@/features/map/api";
-import { Floor, furnitureArtOf, GLASS, ROOM_LIFT, skyOf, Wall, WindowFrame, WindowGlass } from "./components/Scenery";
+import { Floor, furnitureArtOf, ROOM_LIFT, Wall } from "./components/Scenery";
 import { springTo, type ISpot, type ISpring, type IWorld, type TMark } from "./actor";
 import { CURTAINS, FLOORS, FURNITURE_ZONES, inDrawOrder, isSameHome, WALLS, type IHome, type TFurnitureZone } from "./home";
 import { FROM_WINDOW } from "./gpu/light";
-import { boxOf, drawInks, inkOfNode, inkOfSvg, pathOf, type IBox, type IInk } from "./ink";
+import { boxOf, drawInks, inkOfNode, inkOfSvg, type IBox, type IInk } from "./ink";
 import { sculpt } from "./meet/sculpt";
+import { drawSunPatch, drawWindow, windowArtOf, type IWindowArt } from "./windowArt";
 
 /** 창밖에 보일 하늘 */
 export type TSky = Pick<IWeather, "kind" | "night">;
@@ -288,17 +289,6 @@ export const buildItem = (name: string): IItem | undefined => {
   };
 };
 
-// 한 번 내려가는 높이. 같은 무늬를 위아래로 두 벌 두고 이만큼 내리면 처음과 똑같아져서 끊김 없이 되풀이된다.
-const FALL = 96;
-const RAIN_DROPS: [number, number][] = [
-  [40, 6], [58, 30], [72, 70], [92, 16], [110, 52], [124, 84], [48, 60], [100, 88], [66, 4], [118, 22], [84, 44], [36, 90],
-];
-const SNOW_FLAKES: [number, number, number][] = [
-  [42, 10, 2.4], [62, 40, 1.8], [80, 72, 2.6], [98, 20, 2], [116, 54, 2.4], [52, 86, 2], [108, 90, 1.8], [72, 8, 2], [126, 30, 2.2], [88, 50, 1.6],
-];
-
-const LIGHT_PATCH = inkOfSvg('<path d="M58 214 L112 213 L140 262 L62 264 Z M66 238 h64 M92 214 L104 263" fill="none"/>', { wobble: 0 });
-const GLASS_INK = inkOfSvg(`<path d="${GLASS}"/>`, { wobble: 0 })[0]!;
 const WALL_HEART = inkOfSvg('<path d="M0 10 c-8-5-13-9-13-15 0-4 3-7 6-7 3 0 5 2 7 5 2-3 4-5 7-5 3 0 6 3 6 7 0 6-5 10-13 15Z" fill="#f7b2c4" stroke-width="2.4"/>', { wobble: 0.6 });
 export const WALL_HEARTS: readonly (readonly [number, number, number])[] = [
   [200, 50, 1],
@@ -478,12 +468,10 @@ export const createRoom = () => {
   let wall: ISprite | undefined;
   let floor: ISprite | undefined;
   let back: IInk[] = [];
-  let glass: IInk[] = [];
   let ground: IInk[] = [];
-  let frame: IInk[] = [];
-  let sky: IInk[] = [];
+  let panes: IWindowArt | undefined;
   let wallColor = "";
-  let falling: "rain" | "snow" | undefined;
+  let curtainColor = "";
   let curtainSway: ISpring = { p: 0, v: 0 };
   let time = 0;
   /** 벽지나 바닥을 바꾸면 앞 그림을 위에 겹쳐 흐려지게 한다 */
@@ -495,12 +483,8 @@ export const createRoom = () => {
 
   const readWalls = (next: IHome) => {
     wallColor = WALLS[next.wall].color;
-    const node = skyOf(isNight, weather?.kind);
-    sky = inkOfNode(node.scenery, { width: ROOM_WIDTH, wobble: 0.8 });
-    falling = node.falling;
-    frame = inkOfNode(createElement(WindowFrame, { curtain: CURTAINS[next.curtain].color }), { width: ROOM_WIDTH, seed: 7, wobble: 1.4 });
-    glass = inkOfNode(createElement(WindowGlass, { sky: node }), { width: ROOM_WIDTH, wobble: 0 });
-    back = [...inkOfNode(createElement(Wall, { home: next }), { width: ROOM_WIDTH, wobble: 0.6 }), ...glass];
+    back = inkOfNode(createElement(Wall, { home: next }), { width: ROOM_WIDTH, wobble: 0.6 });
+    curtainColor = CURTAINS[next.curtain].color;
     ground = inkOfNode(createElement(Floor, { y: 224 - ROOM_LIFT, bottom: FLOOR_END, ...FLOORS[next.floor] }), { width: ROOM_WIDTH, wobble: 0.8 });
   };
 
@@ -520,6 +504,7 @@ export const createRoom = () => {
   };
 
   const paintWalls = ({ box, ratio }: IBackdrop) => {
+    panes = windowArtOf(curtainColor, ratio);
     wall = bake({ ...box, bottom: WALL_END }, ratio, ctx => {
       // 벽 그림은 정해 둔 높이까지만 있어서, 세로로 긴 화면에서는 그 위를 벽 색으로 채운다.
       ctx.fillStyle = wallColor;
@@ -572,51 +557,6 @@ export const createRoom = () => {
     }
   };
 
-  const drawSky = (ctx: CanvasRenderingContext2D) => {
-    ctx.save();
-    ctx.translate(81, 108);
-    ctx.scale(0.96, 0.96);
-    ctx.translate(-81, -108);
-    ctx.clip(pathOf(GLASS_INK));
-    for (const ink of sky) {
-      ctx.save();
-      if (ink.part === "rays") {
-        ctx.translate(104, 90);
-        ctx.rotate(time * 0.26);
-        ctx.translate(-104, -90);
-      } else if (ink.part === "cloud") ctx.translate(Math.sin(time * 0.45) * 6, 0);
-      else if (ink.part === "cloud-slow") ctx.translate(-Math.sin(time * 0.31) * 7, 0);
-      drawInks(ctx, [ink], { alpha: ink.part === "star" ? 0.65 + Math.sin(time * 2.4) * 0.35 : ink.part === "star-late" ? 0.65 + Math.sin(time * 2.4 + 2.4) * 0.35 : 1 });
-      ctx.restore();
-    }
-    if (falling === "rain") {
-      ctx.strokeStyle = isNight ? "#a9c8ef" : "#5b7fa6";
-      ctx.lineWidth = 2;
-      ctx.lineCap = "round";
-      ctx.beginPath();
-      const fall = (time * 175) % FALL;
-      for (const [x, y] of RAIN_DROPS)
-        for (const dy of [0, -FALL]) {
-          ctx.moveTo(x, y + 60 + dy + fall);
-          ctx.lineTo(x - 2, y + 67 + dy + fall);
-        }
-      ctx.stroke();
-    } else if (falling === "snow") {
-      ctx.fillStyle = "#ffffff";
-      ctx.strokeStyle = isNight ? "#9aa5c4" : "#8a96a8";
-      ctx.lineWidth = 1;
-      const fall = (time * 19) % FALL;
-      for (const [x, y, r] of SNOW_FLAKES)
-        for (const dy of [0, -FALL]) {
-          ctx.beginPath();
-          ctx.arc(x + Math.sin(time * 1.3 + y) * 3, y + 60 + dy + fall, r, 0, Math.PI * 2);
-          ctx.fill();
-          ctx.stroke();
-        }
-    }
-    ctx.restore();
-  };
-
   return {
     get isNight() {
       return isNight;
@@ -637,7 +577,7 @@ export const createRoom = () => {
     setBaked(next: boolean) {
       if (isBaked === next) return;
       isBaked = next;
-      wall = floor = fading = undefined;
+      wall = floor = fading = panes = undefined;
       if (next && home && backdrop) {
         readWalls(home);
         paintWalls(backdrop);
@@ -703,7 +643,7 @@ export const createRoom = () => {
     },
     /** windows는 창문을 낼 자리다. 넓은 방은 같은 창을 여럿 낸다 */
     drawBack(ctx: CanvasRenderingContext2D, isLove: boolean, windows = ONE_WINDOW) {
-      if (!wall || !floor) return;
+      if (!wall || !floor || !panes) return;
       stamp(ctx, wall);
       if (fading?.wall) {
         ctx.globalAlpha = Math.max(0, fading.left);
@@ -719,23 +659,11 @@ export const createRoom = () => {
           drawInks(ctx, WALL_HEART);
           ctx.restore();
         }
+      const kind = weather?.kind ?? "clear";
       for (const dx of windows) {
         ctx.save();
         ctx.translate(dx, 0);
-        // 제자리 창의 유리는 벽에 같이 구워 두었다.
-        if (dx !== 0) drawInks(ctx, glass);
-        drawSky(ctx);
-        for (const ink of frame)
-          drawInks(ctx, [ink], {
-            warp:
-              ink.part === "curtain"
-                ? (x, y, out) => {
-                    const hem = Math.max(0, (y - 58) / 98);
-                    out.x = x + (Math.sin(time * 0.8 + y * 0.045) * 1.3 + curtainSway.p * 7) * hem;
-                    out.y = y;
-                  }
-                : undefined,
-          });
+        drawWindow(ctx, panes, { kind, isNight, time }, Math.sin(time * 0.8) * 1.3 + curtainSway.p * 7);
         ctx.restore();
       }
       drawLayer(ctx, "wall");
@@ -745,15 +673,13 @@ export const createRoom = () => {
         stamp(ctx, fading.floor);
         ctx.globalAlpha = 1;
       }
-      if (!isNight && !falling && weather?.kind !== "cloudy") {
-        ctx.fillStyle = "rgba(255, 249, 214, 0.42)";
+      if (!isNight && (kind === "clear" || kind === "partly"))
         for (const dx of windows) {
           ctx.save();
           ctx.translate(dx, 0);
-          ctx.fill(pathOf(LIGHT_PATCH[0]!));
+          drawSunPatch(ctx);
           ctx.restore();
         }
-      }
       drawLayer(ctx, "rug");
       drawLayer(ctx, "back");
     },
@@ -781,7 +707,7 @@ export const createRoom = () => {
       if (spot.kind === "window") {
         curtainSway.v += 6;
         world.haptic("light");
-        world.emit(isNight ? "sparkle" : falling === "rain" ? "sweat" : "leaf", 82, 120, { vx: 40, vy: isNight ? -40 : -60 });
+        world.emit(isNight ? "sparkle" : weather?.kind === "rain" ? "sweat" : "leaf", 82, 120, { vx: 40, vy: isNight ? -40 : -60 });
         return;
       }
       const item = items.find(each => each.name === spot.name);

@@ -17,7 +17,8 @@ import { BEHIND_FRAGMENT, BRIGHT_FRAGMENT, LAYER_FRAGMENT, PICTURE_FRAGMENT, POS
 import { Pen } from "./pen";
 import { createPace, QUALITIES } from "./pace";
 import { HALL_FRAGMENT, PARK_SKY_FRAGMENT } from "./placeShaders";
-import { BED, CHAIR_INKS, CURTAIN_ROD, curtainInks, furnitureInks, HAND_INKS, handInks, lookOf, parkInks, WINDOW_FRAME, type ILook } from "./props";
+import { BED, CHAIR_INKS, furnitureInks, HAND_INKS, handInks, lookOf, parkInks, type ILook } from "./props";
+import { CURTAIN_ROD, curtainInks, WINDOW_FRAME } from "./windowInks";
 import { AIR_FRAGMENT, PATCH_VERTEX, PLACE_VERTEX, ROOM_FRAGMENT, SKY_FRAGMENT } from "./roomShaders";
 import { SHADE_FRAGMENT, SPRITE_FRAGMENT, SPRITE_VERTEX } from "./shaders";
 import { bendSprite, createKiln, createSprite, createSpriteCache, drawSprite, dropSprite, type ISprite } from "./sprite";
