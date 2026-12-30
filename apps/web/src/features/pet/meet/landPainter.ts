@@ -1,3 +1,4 @@
+import type { ICells } from "@/features/pet/gpu/gl";
 import { lineOf, shiftOf } from "@/features/pet/gpu/tint";
 import { boxOf, pathOf, type IBox, type IInk } from "@/features/pet/ink";
 import { isRidge, paintCity, paintCliff, paintRidge } from "./farPainter";
@@ -7,6 +8,8 @@ import { seeded } from "./random";
 /** 만나기의 길과 먼 언덕을 굽는다. 넓게 깔린 것이라 부풀리지 않고 색과 결로만 깊이를 낸다 */
 
 export interface ISheet {
+  /** 칸마다 면이 기운 쪽. 빨강과 초록에 옆과 아래로 기운 정도를 담는다. 굴곡이 없는 그림에는 없다 */
+  bumps?: ICells<Uint8Array>;
   box: IBox;
   image: HTMLCanvasElement;
 }

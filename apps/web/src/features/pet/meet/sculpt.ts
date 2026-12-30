@@ -1,5 +1,6 @@
 import { bakeInks } from "@/features/pet/gpu/bake";
 import { canvasOf, lightOnce, smoothstep, type TSunFrom } from "@/features/pet/gpu/lightOnce";
+import type { ICells } from "@/features/pet/gpu/gl";
 import { isGreen, lineOf, shiftOf } from "@/features/pet/gpu/tint";
 import { boxOf, pathOf, type IBox, type IInk } from "@/features/pet/ink";
 import { fillWater, paveRoad, raiseCity, raiseCliff, raiseForest, raiseHills, type ISheet } from "./landPainter";
@@ -7,7 +8,7 @@ import { seeded } from "./random";
 
 /**
  * 만나기 배경의 그림을 입체로 굽는다. GPU로 캐릭터를 그릴 때처럼 조각마다 부풀려 기울기를 재고, 빛은 굽는 동안 한 번만 비춘다.
- * 구운 뒤에는 그림 한 장이라서 GPU가 없는 기기에서도 매 프레임 드는 값이 늘지 않는다
+ * 구운 뒤에는 그림 한 장이라서 GPU가 없는 기기에서도 매 프레임 드는 값이 늘지 않는다. GPU 모드에서는 남겨 둔 굴곡(bumps)을 reliefLight가 매 프레임 다시 비춘다
  */
 
 /** 해가 있는 쪽. 캐릭터를 비추는 빛(light의 PARK_LIGHT)과 같다 */
@@ -367,6 +368,8 @@ interface ISculptOptions {
   isSnowy?: boolean;
   /** 눈이 내리면 윗변에 눈을 얹는다 */
   catchesSnow?: boolean;
+  /** GPU가 다시 비출 수 있게 굴곡도 남긴다 */
+  keepsBumps?: boolean;
 }
 
 /** 잎 뭉치의 가장자리가 받는 가장 가파른 기울기. 더 가파르면 유리구슬처럼 테두리에 빛이 맺힌다 */
@@ -382,11 +385,51 @@ const softenRim = (data: Float32Array) => {
   }
 };
 
+/** 잎 뭉치의 굴곡을 번지게 하는 폭(칸) */
+const LEAF_BLUR = 6;
+
+/** 기울기를 옆이나 아래로 고르게 번지게 한다. step은 다음 칸까지, lines는 다음 줄까지의 거리다 */
+const spreadSlopes = (data: Float32Array, count: number, step: number, rows: number, lines: number) => {
+  const wide = LEAF_BLUR * 2 + 1;
+  const line = new Float32Array(count + wide);
+  for (let row = 0; row < rows; row++)
+    for (const channel of [0, 1]) {
+      const at = row * lines * 4 + channel;
+      line.fill(0);
+      for (let i = 0; i < count; i++) line[i + LEAF_BLUR] = data[at + i * step * 4]!;
+      let sum = 0;
+      for (let i = 0; i < wide - 1; i++) sum += line[i]!;
+      for (let i = 0; i < count; i++) {
+        sum += line[i + wide - 1]!;
+        data[at + i * step * 4] = sum / wide;
+        sum -= line[i]!;
+      }
+    }
+};
+
+/** 기울기를 면이 보는 쪽으로 바꿔 8비트에 담는다. 잎은 둥근 면 밖으로도 흩어져 있어서, isLeafy면 면의 끝에서 굴곡이 끊겨 테가 보이지 않게 번지게 한다 */
+const bumpsOf = ({ width, height, data }: ICells<Float32Array>, isLeafy: boolean): ICells<Uint8Array> => {
+  if (isLeafy)
+    for (let i = 0; i < 2; i++) {
+      spreadSlopes(data, width, 1, height, width);
+      spreadSlopes(data, height, width, width, 1);
+    }
+  const bumps = new Uint8Array(width * height * 4);
+  for (let at = 0; at < bumps.length; at += 4) {
+    const [sx, sy] = [data[at]!, data[at + 1]!];
+    const size = Math.hypot(sx, sy, 1);
+    bumps[at] = Math.round((0.5 - (sx / size) * 0.5) * 255);
+    bumps[at + 1] = Math.round((0.5 - (sy / size) * 0.5) * 255);
+    bumps[at + 3] = 255;
+  }
+  return { width, height, data: bumps };
+};
+
 /** 부풀리지 않고 통째로 칠하는 넓은 그림 */
 const SPREADS: Record<string, (inks: IInk[], ratio: number) => ISheet> = { road: paveRoad, hill: raiseHills, peak: raiseHills, ridge: raiseHills, drift: raiseHills, water: fillWater, city: raiseCity, cliff: raiseCliff, pines: raiseForest, snowpines: raiseForest };
 
 /** 그림 한 묶음을 빛까지 비춰 굽는다. next를 부를 때마다 조금씩 구워서, 걷는 동안 여러 프레임에 나눠 구울 수 있다 */
-export function* sculptSlowly(inks: IInk[], ratio: number, { isFlat = false, sunFrom = SUN, roundness = ROUNDNESS, isPlain = false, isSnowy = false, catchesSnow = false }: ISculptOptions = {}): TSteps<ISheet> {
+export function* sculptSlowly(inks: IInk[], ratio: number, { isFlat = false, sunFrom = SUN, roundness = ROUNDNESS, isPlain = false, isSnowy = false, catchesSnow = false, keepsBumps = false }: ISculptOptions = {}): TSteps<ISheet> {
   const spread = SPREADS[inks[0]?.material ?? ""];
   if (spread) return spread(isSnowy ? frosted(inks) : inks, ratio);
   const tight = boxOf(inks);
@@ -408,8 +451,12 @@ export function* sculptSlowly(inks: IInk[], ratio: number, { isFlat = false, sun
     yield;
   }
 
-  if (!isPlain && inks.some(ink => ink.material === "leaf")) softenRim(relief.data);
-  return { box, image: lightOnce(paint, relief, { sunFrom }) };
+  const isLeafy = !isPlain && inks.some(ink => ink.material === "leaf");
+  if (isLeafy) softenRim(relief.data);
+  const image = lightOnce(paint, relief, { sunFrom });
+  if (!keepsBumps) return { box, image };
+  yield;
+  return { box, image, bumps: bumpsOf(relief, isLeafy) };
 }
 
 /** 남은 일을 한 번에 마친다 */

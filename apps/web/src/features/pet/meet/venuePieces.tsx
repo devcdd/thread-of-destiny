@@ -237,6 +237,8 @@ export const scatter = (count: number, seed: number, area: ISceneView, isFree: (
 export interface IGlow {
   x: number;
   y: number;
+  /** 등이 선 자리의 깊이. GPU 모드에서 등 앞에 선 것과 뒤에 선 것이 받는 빛을 가른다 */
+  ground?: number;
   r: number;
   tint: string;
   strength: number;

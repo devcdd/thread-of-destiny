@@ -13,7 +13,58 @@ const SHRINK = 9;
 /** 이 어둠에서 밤이 다 든 것으로 본다. meetStage가 바깥 장소에 주는 값이다 */
 const FULL_DARK = 0.46;
 /** 위에서부터 하늘, 먼 산과 나무 꼭대기, 발밑이 받는 달빛 */
-const MOONLIGHT = [[0, 214, 216, 255], [0.5, 134, 146, 228], [1, 62, 88, 178]] as const;
+const MOONLIGHT = [[214, 216, 255], [134, 146, 228], [62, 88, 178]] as const;
+/** 하늘에서 발밑까지 빛이 바뀌는 높이의 범위 */
+export const SKY_SPAN = [60, 620] as const;
+
+/** 판에 더하는 불빛 하나. 가운데에서 멀어질수록 옅어져 r에서 사라진다 */
+export interface IPool {
+  x: number;
+  y: number;
+  r: number;
+  tint: string;
+  strength: number;
+  /** 빛이 나오는 높이. 등은 아래를 비춰서 빛의 가운데(y)보다 위다 */
+  from: number;
+  /** 등이 선 자리의 깊이. 모르면 비운다 */
+  ground?: number;
+  /** 물에 비친 달빛처럼 옆으로 눌린 정도 */
+  squeeze?: number;
+  /** 등이 아니라 둘레를 고르게 밝히는 빛이라 굴곡을 따지지 않는다 */
+  isSoft?: boolean;
+}
+
+/** 장면에 곱하는 빛. sky는 위에서부터 고르게 깔린 빛의 색이고 1이면 제 색 그대로다. GPU 모드(reliefLight)도 이 값으로 굴곡을 비춘다 */
+export interface ISceneLight {
+  sky: readonly (readonly [number, number, number])[];
+  pools: IPool[];
+}
+
+const poolsOf = (glows: readonly IGlow[], { least, drop, spread, most }: { least: number; drop: number; spread: number; most: number }): IPool[] =>
+  glows.filter(({ r }) => r > least).map(({ x, y, r, tint, strength, ground }) => ({ x, y: y + r * drop, r: r * spread, tint, strength: Math.min(most, strength), from: y, ground }));
+
+/** 밤에 자리마다 받는 빛. face는 내 캐릭터의 얼굴 자리고, 그 둘레는 조금 밝다. moon은 구름에 가리지 않은 달의 자리고, water는 달빛이 비치는 물의 위아래 끝이다 */
+export const nightLight = (darkness: number, face: { x: number; y: number }, glows: readonly IGlow[], moon?: { x: number; y: number; water?: readonly [top: number, bottom: number] }): ISceneLight => {
+  const night = Math.min(1, darkness / FULL_DARK);
+  const own = (x: number, y: number, r: number, tint: string, strength: number, squeeze?: number): IPool => ({ x, y, r, tint, strength, squeeze, from: y, isSoft: true });
+  const [top, bottom] = moon?.water ?? [0, 0];
+  return {
+    sky: MOONLIGHT.map(color => color.map(each => 1 + (each / 255 - 1) * night) as [number, number, number]),
+    pools: [
+      own(face.x, face.y + 40, 380, "206, 164, 84", 0.74 * night),
+      ...(moon ? [own(moon.x, moon.y, 170, "120, 112, 72", night)] : []),
+      ...(moon?.water ? [own(moon.x, (top + bottom) / 2, (bottom - top) * 0.72, "206, 186, 104", night, 0.62)] : []),
+      // 빛의 가운데를 조금 내려야 뒤의 먼 산보다 발밑이 밝다.
+      ...poolsOf(glows, { least: 40, drop: 0.4, spread: 2.2, most: 0.9 }),
+    ],
+  };
+};
+
+/** 비 오는 낮에 자리마다 받는 빛. gloom은 구름을 지나온 빛의 색이고, 켜 둔 불 둘레만 제 색을 찾는다 */
+export const gloomLight = (gloom: string, glows: readonly IGlow[]): ISceneLight => {
+  const color = [1, 3, 5].map(at => parseInt(gloom.slice(at, at + 2), 16) / 255) as [number, number, number];
+  return { sky: [color, color, color], pools: poolsOf(glows, { least: 24, drop: 0.1, spread: 1.5, most: 0.75 }) };
+};
 
 /** 자리마다 받는 빛을 그려 장면에 곱하는 판 */
 export const createNight = () => {
@@ -29,64 +80,33 @@ export const createNight = () => {
     pen.fillRect(x - r, y - r, r * 2, r * 2);
   };
 
-  /** 고르게 깔린 빛(fill) 위에 불빛을 더해서 장면에 곱한다 */
-  const multiply = (ctx: TPen, view: ISceneView, fill: (pen: TPen) => string | CanvasGradient, addLights: (pen: TPen) => void) => {
-    const [width, height] = [view.right - view.left, view.bottom - view.top];
-    const [columns, rows] = [Math.ceil(width / SHRINK), Math.ceil(height / SHRINK)];
-    sheet ??= canvasOf(columns, rows);
-    if (sheet.width !== columns || sheet.height !== rows) [sheet.width, sheet.height] = [columns, rows];
-    const pen = sheet.getContext("2d")!;
-    pen.setTransform(columns / width, 0, 0, rows / height, (-view.left * columns) / width, (-view.top * rows) / height);
-    pen.globalCompositeOperation = "source-over";
-    pen.fillStyle = fill(pen);
-    pen.fillRect(view.left, view.top, width, height);
-    pen.globalCompositeOperation = "lighter";
-    addLights(pen);
-    ctx.save();
-    ctx.globalCompositeOperation = "multiply";
-    ctx.imageSmoothingQuality = "high";
-    ctx.drawImage(sheet, view.left, view.top, width, height);
-    ctx.restore();
-  };
-
   return {
-    /** face는 내 캐릭터의 얼굴 자리고, 그 둘레는 조금 밝다. moon은 구름에 가리지 않은 달의 자리고, water는 달빛이 비치는 물의 위아래 끝이다 */
-    cover(ctx: TPen, view: ISceneView, darkness: number, face: { x: number; y: number }, glows: readonly IGlow[], moon?: { x: number; y: number; water?: readonly [top: number, bottom: number] }) {
-      const night = Math.min(1, darkness / FULL_DARK);
-      multiply(
-        ctx,
-        view,
-        pen => {
-          const sky = pen.createLinearGradient(0, 60, 0, 620);
-          for (const [at, ...color] of MOONLIGHT) sky.addColorStop(at, `rgb(${color.map(each => Math.round(255 + (each - 255) * night)).join()})`);
-          return sky;
-        },
-        pen => {
-          shineOn(pen, face.x, face.y + 40, 380, "206, 164, 84", 0.74 * night);
-          if (moon) shineOn(pen, moon.x, moon.y, 170, "120, 112, 72", night);
-          if (moon?.water) {
-            const [top, bottom] = moon.water;
-            pen.save();
-            pen.translate(moon.x, (top + bottom) / 2);
-            pen.scale(0.62, 1);
-            shineOn(pen, 0, 0, (bottom - top) * 0.72, "206, 186, 104", night);
-            pen.restore();
-          }
-          // 등은 아래를 비춘다. 빛의 가운데를 조금 내려야 뒤의 먼 산보다 발밑이 밝다.
-          for (const { x, y, r, tint, strength } of glows) if (r > 40) shineOn(pen, x, y + r * 0.4, r * 2.2, tint, Math.min(0.9, strength));
-        },
-      );
-    },
-    /** 비 오는 낮. gloom은 구름을 지나온 빛의 색이고, 켜 둔 불 둘레만 제 색을 찾는다 */
-    soak(ctx: TPen, view: ISceneView, gloom: string, glows: readonly IGlow[]) {
-      multiply(
-        ctx,
-        view,
-        () => gloom,
-        pen => {
-          for (const { x, y, r, tint, strength } of glows) if (r > 24) shineOn(pen, x, y + r * 0.1, r * 1.5, tint, Math.min(0.75, strength));
-        },
-      );
+    /** 고르게 깔린 빛 위에 불빛을 더해서 장면에 곱한다 */
+    cover(ctx: TPen, view: ISceneView, { sky, pools }: ISceneLight) {
+      const [width, height] = [view.right - view.left, view.bottom - view.top];
+      const [columns, rows] = [Math.ceil(width / SHRINK), Math.ceil(height / SHRINK)];
+      sheet ??= canvasOf(columns, rows);
+      if (sheet.width !== columns || sheet.height !== rows) [sheet.width, sheet.height] = [columns, rows];
+      const pen = sheet.getContext("2d")!;
+      pen.setTransform(columns / width, 0, 0, rows / height, (-view.left * columns) / width, (-view.top * rows) / height);
+      pen.globalCompositeOperation = "source-over";
+      const fill = pen.createLinearGradient(0, SKY_SPAN[0], 0, SKY_SPAN[1]);
+      for (const [at, color] of sky.entries()) fill.addColorStop(at / (sky.length - 1), `rgb(${color.map(each => Math.round(each * 255)).join()})`);
+      pen.fillStyle = fill;
+      pen.fillRect(view.left, view.top, width, height);
+      pen.globalCompositeOperation = "lighter";
+      for (const { x, y, r, tint, strength, squeeze = 1 } of pools) {
+        pen.save();
+        pen.translate(x, y);
+        pen.scale(squeeze, 1);
+        shineOn(pen, 0, 0, r, tint, strength);
+        pen.restore();
+      }
+      ctx.save();
+      ctx.globalCompositeOperation = "multiply";
+      ctx.imageSmoothingQuality = "high";
+      ctx.drawImage(sheet, view.left, view.top, width, height);
+      ctx.restore();
     },
   };
 };

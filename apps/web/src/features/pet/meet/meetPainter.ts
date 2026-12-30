@@ -6,7 +6,9 @@ import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { drawFigure, figureOf, toStage } from "@/features/pet/rig";
 import { stampMark, type TMarks } from "@/features/pet/stageMarks";
 import { paintVignette } from "./airPainter";
-import { createNight, veilNight } from "./nightPainter";
+import { createNight, gloomLight, nightLight, veilNight, type ISceneLight } from "./nightPainter";
+import { createDrawProbe } from "./drawProbe";
+import { createStampList, type TStampList } from "./reliefLight";
 import { contactShadow } from "./venuePieces";
 import type { TFootsteps } from "./footsteps";
 import type { TUmbrellas } from "./umbrellas";
@@ -16,7 +18,7 @@ import { dimWeather, drawWeather, GLOOM_WITH_LAMPS, warmGolden } from "./weather
 
 /**
  * 만나기 한 장면을 canvas 2D로 그린다. 장소와 캐릭터를 깊이 순서로 겹치고, 이름과 말풍선은 어두운 밤에도 읽히게 맨 위에 쓴다.
- * GPU 모드의 바깥 장소에서는 캐릭터만 WebGL canvas에 그려서, 캐릭터보다 뒤에 오는 것은 이 canvas에, 앞에 오는 것은 그 위의 canvas에 나눠 그린다.
+ * GPU 모드의 바깥 장소에서는 캐릭터와 장소를 비추는 빛만 WebGL canvas에 그려서, 캐릭터보다 뒤에 오는 것은 이 canvas에, 앞에 오는 것은 그 위의 canvas에 나눠 그린다.
  * 집 안에서는 방과 가구까지 WebGL canvas가 그려서, 집 둘레와 글자만 위의 canvas에 그린다
  */
 
@@ -61,15 +63,17 @@ export interface IMeetFrame {
 }
 
 export interface IGpuShot {
-  /** 이번 프레임에 GPU가 그린 캐릭터. 그림을 아직 굽고 있는 캐릭터는 빠진다 */
+  /** 이번 프레임에 GPU가 그리는 캐릭터. 그림을 아직 굽고 있는 캐릭터는 빠진다 */
   actors: ReadonlySet<IShownActor>;
   /** 집 안의 벽과 가구까지 그렸다. 이때 GPU canvas는 뒤가 비치지 않는다 */
   hasRoom: boolean;
-  /** 캐릭터의 모습대로 바닥에 눕는 그림자까지 그렸다 */
+  /** 캐릭터의 모습대로 바닥에 눕는 그림자까지 그린다 */
   hasCast: boolean;
+  /** 바깥 장소에서 canvas 2D가 장소를 다 그린 뒤에 부른다. 찍은 그림을 넘기면 그 굴곡을 비추고, covers에 적힌 그림의 모양대로 가려 가며 캐릭터를 그린다 */
+  finish?: (stamps: TStampList, light: ISceneLight | undefined, covers: ReadonlyMap<IShownActor, TStampList>) => void;
 }
 
-/** 캐릭터와 집 안을 GPU로 그려 주는 쪽 */
+/** 캐릭터와 집 안을 GPU로 그리고 바깥 장소를 비추는 쪽 */
 export interface IMeetGpu {
   canvas: HTMLCanvasElement;
   /** 캐릭터보다 앞에 오는 것을 그리는 canvas. WebGL canvas 위에 놓인다 */
@@ -154,6 +158,7 @@ const drawTitle = (ctx: CanvasRenderingContext2D, family: string, view: ISceneVi
 export const createMeetPainter = (canvas: HTMLCanvasElement) => {
   const night = createNight();
   const under = canvas.getContext("2d")!;
+  const isStampedOnly = createDrawProbe();
   const family = getComputedStyle(canvas).fontFamily || "system-ui, sans-serif";
   let gpu: IMeetGpu | undefined;
   let over: CanvasRenderingContext2D | undefined;
@@ -424,6 +429,11 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
       /** 캐릭터보다 앞에 오는 것을 그릴 곳 */
       const front = isLayered ? over! : under;
       isOverUsed = isLayered;
+      const finish = isLayered ? shot?.finish : undefined;
+      const stamps = finish && createStampList(under);
+      /** 캐릭터마다 그 앞에 놓여 몸을 가리는 그림 */
+      const covers = new Map<IShownActor, TStampList>();
+      let light: ISceneLight | undefined;
       const k = ratio * zoom;
       const px = 1 / zoom;
       for (const ctx of isLayered ? [under, front] : [under]) {
@@ -432,6 +442,7 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
       }
       if (inside) inside.drawOutside(front, view);
       else {
+        scene.kiln.follow(stamps?.follower);
         scene.drawBack(under, view);
 
         const pulse = isStill ? 0.5 : (Math.sin(time * 3.2) + 1) / 2;
@@ -446,12 +457,12 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
 
         footsteps.draw(under, view);
 
-        const list: (IDrawable & { onGpu?: TActor; isWet?: boolean })[] = scene.drawables(view);
+        const list: (IDrawable & { onGpu?: TActor; shown?: IShownActor; isWet?: boolean })[] = scene.drawables(view);
         // 앉은 자리와 깊이가 같은 의자보다 캐릭터를 나중에 그린다.
         for (const shown of actors) {
           const { actor, waterline } = shown;
           const ground = actor.ground + 0.5 + actor.front;
-          list.push({ ground, onGpu: onGpu?.has(shown) ? actor : undefined, isWet: waterline !== undefined, draw: ctx => drawActor(ctx, shown, isStill) });
+          list.push({ ground, onGpu: onGpu?.has(shown) ? actor : undefined, shown, isWet: waterline !== undefined, draw: ctx => drawActor(ctx, shown, isStill) });
           if (waterline === undefined) continue;
           // 움직임 줄이기에서는 물결이 가장 고르게 퍼진 때로 멈춰 둔다.
           const at = isStill ? 0.8 : time;
@@ -461,16 +472,29 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
         list.sort((a, b) => a.ground - b.ground);
         const layers = layersOf(list.map(each => !!each.onGpu));
         const boxes = list.map(each => each.onGpu && boxOf(each.onGpu));
+        /** 위 canvas에 그린 것이 있으면 그보다 앞에 오는 것도 위에 그려야 앞뒤가 뒤바뀌지 않는다 */
+        let isFrontTaken = false;
         for (const [index, each] of list.entries()) {
           const layer = layers[index];
           if (each.onGpu) {
             if (!each.isWet) drawShadow(under, each.onGpu, shot?.hasCast);
-          } else each.draw(layer === "over" ? front : under);
+            if (stamps) covers.set(each.shown!, []);
+            continue;
+          }
+          if (stamps && covers.size > 0 && !isFrontTaken && isStampedOnly(each.draw)) {
+            const from = stamps.list.length;
+            each.draw(under);
+            for (const cover of covers.values()) cover.push(...stamps.list.slice(from));
+            continue;
+          }
+          if (layer !== "under") isFrontTaken = true;
+          each.draw(layer === "over" ? front : under);
           if (layer !== "between") continue;
           const behind = boxes.slice(0, index).filter(box => !!box);
           const ahead = boxes.slice(index + 1).filter(box => !!box);
           drawWithin(front, behind, ahead, view, () => each.draw(front));
         }
+        scene.kiln.follow();
         marks.draw(front);
         scene.drawFront(front, view);
       }
@@ -481,7 +505,7 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
         if (!scene.isNight) {
           paintVignette(front, view, scene.when === "golden" ? "120, 40, 70" : "40, 60, 130", 0.15);
           const gloom = GLOOM_WITH_LAMPS[scene.weather];
-          if (gloom) night.soak(under, view, gloom, scene.glows(0));
+          if (gloom) night.cover(under, view, (light = gloomLight(gloom, scene.glows(0))));
           else dimWeather(under, view, scene.weather, false);
           if (isLayered) dimWeather(front, view, scene.weather, true);
           const sun = scene.when === "golden" ? scene.orbAt?.(view) : undefined;
@@ -494,7 +518,7 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
         const face = mine ? toStage(mine.actor.place, 100, 90) : { x: (view.left + view.right) / 2, y: (view.top + view.bottom) / 2 };
         if (isOutside) {
           const hasMoon = scene.isNight && (scene.weather === "clear" || scene.weather === "partly");
-          night.cover(under, view, darkness, face, scene.glows(darkness), hasMoon ? scene.orbAt?.(view) : undefined);
+          night.cover(under, view, (light = nightLight(darkness, face, scene.glows(darkness), hasMoon ? scene.orbAt?.(view) : undefined)));
           if (isLayered) veilNight(front, view, darkness, face);
         } else for (const ctx of inside ? [front] : isLayered ? [under, front] : [under]) {
           const dusk = ctx.createRadialGradient(face.x, face.y, 40, face.x, face.y, 420);
@@ -519,6 +543,7 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
       }
       if (!inside) scene.drawLights(under, darkness);
       if (isLayered) scene.drawLights(front, darkness, "source-atop");
+      if (stamps) finish?.(stamps.list, light, covers);
 
       if (lean > 0) {
         const [middle, reach] = [{ x: (view.left + view.right) / 2, y: view.top + (view.bottom - view.top) * 0.46 }, Math.hypot(view.right - view.left, view.bottom - view.top) / 2];

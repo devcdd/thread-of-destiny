@@ -140,6 +140,8 @@ const SWELLS = { sea: 1, lake: 0.3 } as const;
 /** 화면 끝에서 이만큼 바깥까지 미리 굽는다 */
 const AHEAD = 460;
 
+/** 눈이 덮은 땅의 색 */
+const SNOW_SOIL = ["#dfe8f6", "#c6d4ec"] as const;
 /** 노을이 질 때 불빛이 보이는 만큼의 어둠 */
 const GOLDEN_DIM = 0.12;
 const RAINY_DIM = 0.7;
@@ -356,11 +358,11 @@ const createOutdoor = (venue: IVenue, look: ILook, isStill: boolean): IScene => 
     const dim = when === "golden" ? Math.max(darkness, GOLDEN_DIM) : isLampOn ? Math.max(darkness, RAINY_DIM) : darkness;
     if (dim >= 0.05) {
       const strength = 0.2 + dim * 0.9;
-      for (const lamp of layout.lamps) glows.push({ x: lamp.x, y: lamp.ground + LAMP_GLASS_Y, r: 170, tint: "255, 226, 150", strength });
+      for (const lamp of layout.lamps) glows.push({ x: lamp.x, y: lamp.ground + LAMP_GLASS_Y, ground: lamp.ground, r: 170, tint: "255, 226, 150", strength });
       for (const [x, y, r] of layout.windows) glows.push({ x, y, r, tint: "255, 214, 126", strength: strength * 0.8 });
       for (const { x, ground } of lanterns) {
         const flicker = strength * (0.94 + Math.sin(air * 5.3 + x) * 0.04 + Math.sin(air * 8.9 + x * 2) * 0.03);
-        glows.push({ x, y: ground + LANTERN_FLAME_Y, r: 78, tint: "255, 176, 92", strength: flicker * 0.8 }, { x, y: ground + LANTERN_FLAME_Y, r: 30, tint: "255, 214, 140", strength: flicker * 2 });
+        glows.push({ x, y: ground + LANTERN_FLAME_Y, ground, r: 78, tint: "255, 176, 92", strength: flicker * 0.8 }, { x, y: ground + LANTERN_FLAME_Y, ground, r: 30, tint: "255, 214, 140", strength: flicker * 2 });
       }
     }
     for (const prop of props) if (prop.glows) glows.push(...prop.glows(dim));
@@ -428,6 +430,7 @@ const createOutdoor = (venue: IVenue, look: ILook, isStill: boolean): IScene => 
       drawFar(ctx, view);
       drawBoats(ctx, view);
       drawGround(ctx, view);
+      kiln.layGround(ctx, water ? SHORE + 6 : landTop, settled === "snowy" ? SNOW_SOIL : soil);
       for (const prop of props) prop.ground?.(ctx, view);
       for (const piece of flats) if (isSeen(piece, view)) drawPiece(ctx, kiln, piece, air);
       if (light !== "cloudy") for (const piece of stands) if (isSeen(piece, { ...view, right: view.right + 160 })) drawCast(ctx, kiln, piece);

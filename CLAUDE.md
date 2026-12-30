@@ -44,6 +44,7 @@
   집의 id(`myHome`, `partnerHome`)는 보는 사람 기준이라 서버가 상대에게 넘길 때 뒤집는다(`flipVenue`). 화면 문구에서 내 집은 "내 집", 상대 집은 "{이름}네 집"이라고 한다. 상대가 만나기에 들어와 있지 않으면 상대 캐릭터는 상대 집에서 혼자 논다.
   자리는 저장하지 않는다. 화면이 `POST /api/pet/meet`로 자리와 한 일을 주기마다 올리면 서버는 변경 스트림의 `meet:` 줄로 상대 화면에 넘기고, 마지막 자리만 메모리에 둔다(`pet.Service.meet`). 12초 동안 오지 않으면 나간 것으로 본다. 상대가 어느 장소에 들어와 있는지는 `GET /api/pet`의 `meet.partnerAt`에 싣는다.
   상대에게 오라고 알리는 것은 부르기(`POST /api/pet/meet/call`)다. 둘이 하는 안아주기, 뽀뽀, 쓰다듬기는 돌보기 횟수로 센다. 바깥 장소는 바닥(`venuePlans.ts`), 그림 배치(`venueLayouts*.tsx`), 그림 조각(`venueArt*.tsx`), 움직이는 것과 놀 것의 동작(`venueProps*.tsx`)으로 나뉘고 장면(`venueScene.tsx`)은 장소를 가리지 않고 배치만 돌린다.
+  GPU 모드에서는 바깥 장소도 불빛과 달빛, 노을, 구름 그늘로 비춘다(`reliefLight.ts`). 장소 이름을 보지 않고 `kiln.draw`로 찍힌 그림을 받아 비춰서 장소를 더해도 따로 할 일이 없다. 대신 장소의 물건은 `ctx`에 바로 그리지 말고 `drawPiece`나 `kiln.draw`로 찍고, 불빛은 `glows`로 내면서 바닥에 선 등이면 `ground`도 적는다. 그래야 그 물건과 불빛이 조명에 들어간다.
   장소를 더하면 웹의 `venueIds.ts`에 id를, `venuePlans.ts`에 바닥과 길목을, `venueLayouts.ts`에 배치를 넣고, 이름(`venues.ts`의 `OUTDOOR_LABELS`)과 표지판 그림(`venueArt.tsx`의 `SIGN_ICONS`), 갈 곳을 고르는 지도의 자리와 길(`venueMap.ts`), 상징물(`mapArt.tsx`의 `landmarks`), 서버 `meet.go`의 `meetVenues`, `meetCallBodies`를 같이 고친다.
 - 대화: 만나기의 말하기 버튼으로 여는 미니 채팅방이다. 캐릭터가 한 말이 말풍선으로 뜨면서 여기에 남고, 상대가 만나기에 없을 때 한 말도 남아서 들어오면 본다. 코드에서 남은 말 하나는 talk(`meet_talks`, `pet/meet_talk.go`, `features/pet/meet/talk.ts`)다.
   소곤소곤 채팅과는 따로 남기고 섞어 보여 주지 않는다. 푸시를 보내지 않고, 어디까지 봤는지는 기기에만 둬서 말하기 버튼의 숫자로 보인다. 화면 문구에서 여기에 남은 것은 메시지가 아니라 말이라고 한다.

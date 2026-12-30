@@ -556,7 +556,7 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
   const castFigure = (index: number, { place: at, ground }: TActor) => {
     const tall = 250 * at.scale;
     const area = [at.x - 120 * at.scale - tall * CAST_SLANT.skew, ground - 3, 240 * at.scale + tall * CAST_SLANT.skew, tall * CAST_SLANT.flat + 3];
-    gpu.draw(programs.cast, scene, { ...place, u_area: area, u_from: layerAt(index), u_fromView: place.u_view!, u_ground: ground, u_tint: CAST_TINT, u_strength: 0.3 }, { blend: "over", mesh: gpu.quad });
+    gpu.draw(programs.cast, scene, { ...place, u_area: area, u_from: layerAt(index), u_fromView: place.u_view!, u_ground: ground, u_slant: [-CAST_SLANT.skew, CAST_SLANT.flat], u_tint: CAST_TINT, u_strength: 0.3 }, { blend: "over", mesh: gpu.quad });
   };
 
   const drawPark = () => {

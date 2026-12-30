@@ -131,7 +131,7 @@ export const campfire =
         world.emit("sparkle", toy.x + (world.random() - 0.5) * 30, toy.ground - 48, { vy: -90, size: 0.5 });
       },
       drawables: () => [{ ground: piece.ground, draw: ctx => drawPiece(ctx, kit.kiln, piece, kit.now(), isLit ? undefined : UNLIT) }],
-      glows: darkness => (isLit ? [{ x: toy.x, y: toy.ground - 38, r: 190 + Math.sin(kit.now() * 9) * 10, tint: "255, 170, 90", strength: 0.3 + darkness * 0.6 }] : []),
+      glows: darkness => (isLit ? [{ x: toy.x, y: toy.ground - 38, ground: toy.ground, r: 190 + Math.sin(kit.now() * 9) * 10, tint: "255, 170, 90", strength: 0.3 + darkness * 0.6 }] : []),
     };
   };
 

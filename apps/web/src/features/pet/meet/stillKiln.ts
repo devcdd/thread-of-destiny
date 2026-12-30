@@ -1,5 +1,6 @@
 import { drawSoftly } from "@/features/pet/gpu/soften";
 import { boxOf, type IBox, type IInk } from "@/features/pet/ink";
+import type { ISheet } from "./landPainter";
 import { finish, sculptSlowly, sketch, type TSteps } from "./sculpt";
 
 /** 한 장으로 굽는 가로 화소의 상한. 오래된 기기의 canvas 한도(4096)보다 넉넉히 작게 잡는다 */
@@ -31,9 +32,10 @@ export const sheetRatioOf = ({ left, top, right, bottom }: IBox, ratio: number) 
   return Math.min(ratio, SHEET_PIXELS / width, Math.sqrt(SHEET_AREA / (width * height)));
 };
 
-interface ISheet {
-  box: IBox;
-  image: HTMLCanvasElement;
+/** 찍은 그림을 받아 적는 쪽. GPU가 장소를 비출 때 쓴다 */
+export interface IStampFollower {
+  stamp: (ctx: CanvasRenderingContext2D, sheet: ISheet, isFlat: boolean) => void;
+  ground: (ctx: CanvasRenderingContext2D, top: number, soil: readonly [string, string]) => void;
 }
 
 const discard = (sheet: ISheet | undefined) => {
@@ -96,6 +98,7 @@ export const createStillKiln = ({ isSnowy = false }: { /** 눈이 내리는 장�
   const shadows = new Map<IInk[], ISheet>();
   const softs = new Map<IInk[], ISheet>();
 
+  let follower: IStampFollower | undefined;
   /** 여러 프레임에 나눠 굽고 있는 그림 */
   let slow: { inks: IInk[]; steps: TSteps<ISheet> } | undefined;
 
@@ -125,7 +128,7 @@ export const createStillKiln = ({ isSnowy = false }: { /** 눈이 내리는 장�
     const size = (box.right - box.left) * (box.bottom - box.top) * own * own;
     if (pixels + size > BUDGET_PIXELS) return undefined;
     pixels += size;
-    return sculptSlowly(inks, own, { isFlat, isSnowy, catchesSnow });
+    return sculptSlowly(inks, own, { isFlat, isSnowy, catchesSnow, keepsBumps: true });
   };
 
   /** 굽는 데 든 시간을 센다 */
@@ -177,10 +180,19 @@ export const createStillKiln = ({ isSnowy = false }: { /** 눈이 내리는 장�
     /** isFlat이면 바닥에 깔린 그림이라 부풀리지 않는다. catchesSnow면 눈이 올 때 윗변에 눈이 쌓인다 */
     draw(ctx: CanvasRenderingContext2D, inks: IInk[], isFlat = false, catchesSnow = false) {
       const sheet = sheetOf(inks, isFlat, catchesSnow);
-      if (sheet) return stamp(ctx, sheet);
+      if (sheet) {
+        follower?.stamp(ctx, sheet, isFlat);
+        return stamp(ctx, sheet);
+      }
       if (!sheets.has(inks)) isWaiting = true;
       sketch(ctx, inks);
     },
+    /** 찍는 그림을 next가 받아 적게 한다. 비우면 그만둔다 */
+    follow(next?: IStampFollower) {
+      follower = next;
+    },
+    /** 그 위로 땅을 깔았다고 알린다. 땅에 가린 먼 언덕의 아랫부분까지 비추지 않게 한다 */
+    layGround: (ctx: CanvasRenderingContext2D, top: number, soil: readonly [string, string]) => follower?.ground(ctx, top, soil),
     /** 곧 보일 그림을 시간이 남을 때 미리 굽는다. 시간이 없으면 false를 돌려준다 */
     warm(inks: IInk[], isFlat: boolean, catchesSnow: boolean) {
       if (sheets.has(inks)) return true;

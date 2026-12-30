@@ -8,6 +8,11 @@ export interface ITarget extends ITexture {
   height: number;
 }
 
+/** 한 번에 두 장을 그리는 target. texture가 0번, second가 1번 출력이다 */
+export interface ITwinTarget extends ITarget {
+  second: ITexture;
+}
+
 /** 왼쪽 위부터 한 줄씩 담은 값. 칸마다 값이 하나이거나 넷이다 */
 export interface ICells<T> {
   width: number;
@@ -168,8 +173,27 @@ export class Gpu {
     return { texture, framebuffer, width: w, height: h };
   }
 
+  /** 값을 그대로 담는 8비트 두 장 */
+  twin(width: number, height: number): ITwinTarget {
+    const gl = this.gl;
+    const [w, h] = [Math.max(1, Math.round(width)), Math.max(1, Math.round(height))];
+    const framebuffer = gl.createFramebuffer();
+    gl.bindFramebuffer(gl.FRAMEBUFFER, framebuffer);
+    const [texture, second] = [gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1].map(slot => {
+      const made = gl.createTexture();
+      gl.bindTexture(gl.TEXTURE_2D, made);
+      gl.texStorage2D(gl.TEXTURE_2D, 1, gl.RGBA8, w, h);
+      this.filter(gl.LINEAR);
+      gl.framebufferTexture2D(gl.FRAMEBUFFER, slot, gl.TEXTURE_2D, made, 0);
+      return made;
+    }) as [WebGLTexture, WebGLTexture];
+    gl.drawBuffers([gl.COLOR_ATTACHMENT0, gl.COLOR_ATTACHMENT1]);
+    return { texture, second: { texture: second }, framebuffer, width: w, height: h };
+  }
+
   dropTarget(target: ITarget | undefined) {
     if (!target) return;
+    if ("second" in target) this.dropTexture((target as ITwinTarget).second);
     this.gl.deleteFramebuffer(target.framebuffer);
     this.gl.deleteTexture(target.texture);
   }

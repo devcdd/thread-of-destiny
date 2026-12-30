@@ -29,6 +29,17 @@ void main() { o_color = texture(u_layer, (v_at * u_view.xy + u_view.zw) * 0.5 + 
  * 뛰어오르면 그림자가 발에서 떨어지고, 머리 쪽으로 갈수록 번진다
  */
 export const CAST_SLANT = { skew: 0.52, flat: 0.34 };
+/** 앞에 놓인 그림에 가린 정도. u_covers에는 가리는 그림의 모양이 화면 위아래를 뒤집어 담겨 있다. u_coverSize를 넘기지 않으면 가리는 것이 없다 */
+export const COVERED = `
+uniform sampler2D u_covers;
+uniform vec2 u_coverSize;
+float covered() {
+  if (u_coverSize.x < 1.0) return 0.0;
+  vec2 at = gl_FragCoord.xy / u_coverSize;
+  // 화면보다 성기게 담은 모양이라 가장자리가 흐릿하다. 가운데를 기준으로 다시 또렷하게 자른다.
+  return smoothstep(0.25, 0.65, texture(u_covers, vec2(at.x, 1.0 - at.y)).a);
+}`;
+
 export const CAST_FRAGMENT = `
 in vec2 v_at;
 out vec4 o_color;
@@ -36,22 +47,25 @@ uniform sampler2D u_from;
 /** 장면 좌표를 u_from의 자리로 옮기는 값 */
 uniform vec4 u_fromView;
 uniform float u_ground;
+/** 키 1마다 그림자가 옆과 아래로 뻗는 거리. 아래가 음수면 뒤로 눕는다 */
+uniform vec2 u_slant;
 uniform vec3 u_tint;
 uniform float u_strength;
+${COVERED}
 float solid(vec2 p) {
   vec2 uv = (p * u_fromView.xy + u_fromView.zw) * 0.5 + 0.5;
   return uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0 ? 0.0 : texture(u_from, uv).a;
 }
 void main() {
-  float up = (v_at.y - u_ground) / ${CAST_SLANT.flat.toFixed(2)};
-  vec2 from = vec2(v_at.x + up * ${CAST_SLANT.skew.toFixed(2)}, u_ground - up);
+  float up = (v_at.y - u_ground) / u_slant.y;
+  vec2 from = vec2(v_at.x - up * u_slant.x, u_ground - up);
   float blur = 1.6 + max(up, 0.0) * 0.045;
   float sum = 0.0;
   for (int i = 0; i < 12; i++) {
     float a = float(i) * 2.39996;
     sum += solid(from + vec2(cos(a), sin(a)) * blur * sqrt((float(i) + 0.5) / 12.0) * vec2(1.0, 1.7));
   }
-  float shade = sum / 12.0 * u_strength * smoothstep(-6.0, 4.0, up) * (1.0 - 0.35 * smoothstep(0.0, 200.0, up));
+  float shade = sum / 12.0 * u_strength * smoothstep(-6.0, 4.0, up) * (1.0 - 0.35 * smoothstep(0.0, 200.0, up)) * (1.0 - covered());
   o_color = vec4(u_tint * shade, shade);
 }`;
 
