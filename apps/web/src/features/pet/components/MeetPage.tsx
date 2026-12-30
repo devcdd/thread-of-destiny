@@ -216,6 +216,9 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
     return () => stage?.setClose(false);
   }, [isTalkOpen]);
 
+  // 꾸미는 사이에 상대가 받아서 게임이 시작되면 판이 꾸미기 화면에 가려진다.
+  if (isDecorating && minigame.isOpen) setIsDecorating(false);
+
   const isCovered = isPicking || isChoosing || isDecorating || minigame.isOpen;
   useEffect(() => {
     if (isCovered || !isOn) return;
@@ -343,7 +346,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
         )}
 
         {invite && !minigame.isOpen ? (
-          <MinigameInvite game={invite} partnerName={partnerName} isPending={minigame.isPending} onAccept={() => void minigame.accept()} onQuit={() => void minigame.quit()} />
+          !isDecorating && <MinigameInvite game={invite} partnerName={partnerName} isPending={minigame.isPending} onAccept={() => void minigame.accept()} onQuit={() => void minigame.quit()} />
         ) : (
           board && !minigame.isOpen && <MinigameChip game={board} onOpen={minigame.unfold} />
         )}
@@ -429,6 +432,12 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
       )}
 
       {isDecorating && <RoomEditor ours={ours} sky={weather?.mine} isOn={isOn} hasShop={!!pet.shop} onClose={() => setIsDecorating(false)} />}
+      {isDecorating && invite && (
+        // 꾸미기 화면이 장면의 초대 카드를 덮어서, 꾸미는 동안에는 그 위에 띄운다.
+        <div className="pointer-events-none absolute inset-0 z-40 *:pointer-events-auto lying:right-72">
+          <MinigameInvite game={invite} partnerName={partnerName} isPending={minigame.isPending} onAccept={() => void minigame.accept()} onQuit={() => void minigame.quit()} />
+        </div>
+      )}
 
       {isPicking && (
         <VenueSheet
