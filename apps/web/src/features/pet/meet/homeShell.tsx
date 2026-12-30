@@ -24,7 +24,7 @@ export const createHomeShell = ({ span: [left, right], doorX, floorEdge, roof: r
       <path d={`M${middle + 150} -318 L${middle + 150} -420 L${middle + 206} -420 L${middle + 206} -262 Z`} fill="#e3b9a0" />
       <path d={`M${middle + 142} -420 h72 v-16 h-72 Z`} fill="#c98f76" />
       <path d={`M${left - 70} ${CEILING + 4} L${middle} ${CEILING - 372} L${right + 70} ${CEILING + 4} Z`} fill={roofColor} data-mat="roof" />
-      <circle cx={middle} cy="-262" r="30" fill="#cfe6f7" />
+      <circle cx={middle} cy="-262" r="30" fill={sky?.night ? "#ffe08a" : "#cfe6f7"} />
       <path d={`M${middle} -292 v60 M${middle - 30} -262 h60`} strokeWidth={2.6} />
     </>,
     0,
@@ -52,6 +52,36 @@ export const createHomeShell = ({ span: [left, right], doorX, floorEdge, roof: r
   ];
   let time = 0;
 
+  const clipOutside = (ctx: CanvasRenderingContext2D, view: ISceneView, over = 0) => {
+    ctx.beginPath();
+    ctx.rect(view.left - 2, view.top - 2, view.right - view.left + 4, view.bottom - view.top + 4);
+    ctx.rect(left + over, CEILING + over, right - left - over * 2, floorEdge - CEILING - over * 2);
+    ctx.clip("evenodd");
+  };
+
+  /** 집 둘레의 밤. 방 안은 방을 그리는 쪽이 어둡게 한다 */
+  const paintNight = (ctx: CanvasRenderingContext2D, view: ISceneView) => {
+    ctx.save();
+    // 벽 단면의 테두리가 방 안으로 조금 넘어와 있다.
+    clipOutside(ctx, view, 0.7);
+    const moonlight = ctx.createLinearGradient(0, CEILING - 300, 0, ground + 60);
+    moonlight.addColorStop(0, "#c6cbf6");
+    moonlight.addColorStop(0.6, "#a5b0ec");
+    moonlight.addColorStop(1, "#8da6da");
+    ctx.globalCompositeOperation = "multiply";
+    ctx.fillStyle = moonlight;
+    ctx.fillRect(view.left - 2, view.top - 2, view.right - view.left + 4, view.bottom - view.top + 4);
+    ctx.globalCompositeOperation = "screen";
+    const glow = ctx.createRadialGradient(middle, -262, 0, middle, -262, 130);
+    glow.addColorStop(0, "rgba(255, 214, 120, 1)");
+    glow.addColorStop(0.22, "rgba(255, 196, 100, 0.72)");
+    glow.addColorStop(0.3, "rgba(255, 186, 92, 0.36)");
+    glow.addColorStop(1, "rgba(255, 176, 90, 0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(middle - 130, -392, 260, 260);
+    ctx.restore();
+  };
+
   const paintOutside = (ctx: CanvasRenderingContext2D, view: ISceneView) => {
     const x = view.left - 2;
     const width = view.right - view.left + 4;
@@ -78,15 +108,13 @@ export const createHomeShell = ({ span: [left, right], doorX, floorEdge, roof: r
       // 방 그림은 벽 밖으로도 이어져 있어서, 집 밖은 하늘과 마당으로 덮는다.
       // 옆과 위아래를 따로 칠하면 맞닿은 자리에 가는 금이 보여서, 방만 도려내고 한 번에 칠한다.
       ctx.save();
-      ctx.beginPath();
-      ctx.rect(view.left - 2, view.top - 2, view.right - view.left + 4, view.bottom - view.top + 4);
-      ctx.rect(left, CEILING, right - left, floorEdge - CEILING);
-      ctx.clip("evenodd");
+      clipOutside(ctx, view);
       paintOutside(ctx, view);
       ctx.restore();
       for (const piece of yard) if (isSeen(piece, view)) drawPiece(ctx, kiln, piece, time);
       drawPiece(ctx, kiln, cut, 0);
       drawPiece(ctx, kiln, roof, 0);
+      if (sky?.night) paintNight(ctx, view);
     },
   };
 };

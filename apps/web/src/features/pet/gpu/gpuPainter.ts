@@ -309,7 +309,7 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
       pen.rotate(item.swing.p);
       pen.scale(1 - item.squash.p * 0.7, 1 + item.squash.p);
       pen.translate(-pivotX, -pivotY);
-      const options: IDrawOptions = { gloss: look.gloss, fabric: look.fabric, glow: isLit ? 0.2 : 0 };
+      const options: IDrawOptions = { gloss: look.gloss, fabric: look.fabric, glow: isLit ? 0.2 + Math.min(frame.darkness, 0.34) * 1.5 : 0 };
       const drawMoving = (isBehind: boolean) => {
         for (const { part, box } of item.moving) {
           if (BEHIND.has(part) !== isBehind || (part.startsWith("flame") && !isLit)) continue;

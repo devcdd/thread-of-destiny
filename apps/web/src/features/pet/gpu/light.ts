@@ -28,12 +28,17 @@ const DAYS: Record<TKind, { sun: TRgb; beam: number }> = {
   rain: { sun: [0.82, 0.86, 0.94], beam: 0 },
   snow: { sun: [0.93, 0.955, 1.02], beam: 0.1 },
 };
-const NIGHT: TRgb = [0.49, 0.48, 0.71];
-const DEEP_NIGHT: TRgb = [0.27, 0.28, 0.5];
+const NIGHT: TRgb = [0.17, 0.205, 0.53];
+/** 밤에 캐릭터를 비추는 빛. 방이 어두워도 표정이 보이고 배경에서 떠오르게 더 밝다 */
+const NIGHT_FIGURE: TRgb = [0.45, 0.43, 0.66];
+const DEEP_NIGHT: TRgb = [0.17, 0.19, 0.4];
 const SUNBEAM: TRgb = [1, 0.88, 0.62];
 const MOONBEAM: TRgb = [0.5, 0.62, 1];
 /** petStage가 밤에 맞추는 어둠. 재우면 1까지 간다 */
 const NIGHT_DARKNESS = 0.34;
+
+const nightOf = (darkness: number) => clamp01(darkness / NIGHT_DARKNESS);
+const deepOf = (darkness: number) => clamp01((darkness - NIGHT_DARKNESS) / (1 - NIGHT_DARKNESS));
 
 /** 창밖 하늘. weather는 해나 달이 보이는 정도, 구름 양, 비, 눈이다 */
 const SKIES: Record<"day" | "night", Record<TKind, { top: string; low: string; cloud: string; weather: readonly number[] }>> = {
@@ -68,9 +73,9 @@ export const lampsIn = ({ room, time, darkness }: Pick<IStageFrame, "room" | "ti
       ? LIGHTS[item.name]!.map(({ x, y, r, tint }, i) => ({
           x,
           y: y - item.drop.p,
-          r,
+          r: r * (1 + nightOf(darkness) * 0.85),
           color: tint ? (TINTS[tint] ?? WARM) : WARM,
-          strength: (0.3 + darkness * 0.62) * (TWINKLING.has(item.name) ? 0.72 + Math.sin(time * 3 + i * 1.9) * 0.28 : 0.95 + Math.sin(time * 1.7) * 0.05),
+          strength: (0.3 + nightOf(darkness) * 1.05 + deepOf(darkness) * 0.1) * (TWINKLING.has(item.name) ? 0.72 + Math.sin(time * 3 + i * 1.9) * 0.28 : 0.95 + Math.sin(time * 1.7) * 0.05),
         }))
       : [],
   );
@@ -92,16 +97,15 @@ export const FROM_WINDOW = [-0.46, -0.62, 0.635] as const;
 
 export const roomLight = ({ room, darkness }: Pick<IStageFrame, "room" | "darkness">) => {
   const { sun, beam } = DAYS[room.state.kind];
-  const night = clamp01(darkness / NIGHT_DARKNESS);
-  const deep = clamp01((darkness - NIGHT_DARKNESS) / (1 - NIGHT_DARKNESS));
+  const [night, deep] = [nightOf(darkness), deepOf(darkness)];
   const sunColor = mix(sun, NIGHT, night);
-  const moon = room.isNight && (room.state.kind === "clear" || room.state.kind === "partly") ? 0.3 : 0;
+  const moon = room.isNight && (room.state.kind === "clear" || room.state.kind === "partly") ? 0.42 : 0;
   return {
     /** 창으로 드는 빛의 세기와 색. 해가 지면 달빛으로 바뀐다 */
     beam: room.isNight ? moon * night : beam * (1 - night),
     beamColor: room.isNight ? MOONBEAM : SUNBEAM,
     /** 재울 때도 얼굴은 보이게 캐릭터는 방보다 덜 어둡게 비춘다 */
-    figure: { u_sunColor: mix(sunColor, DEEP_NIGHT, deep * 0.35) } satisfies TUniforms,
+    figure: { u_sunColor: mix(mix(sun, NIGHT_FIGURE, night), DEEP_NIGHT, deep * 0.35) } satisfies TUniforms,
     uniforms: { u_sunColor: mix(sunColor, DEEP_NIGHT, deep), u_shade: mix([0.62, 0.54, 0.74], [0.5, 0.46, 0.74], night), u_sunFrom: FROM_WINDOW } satisfies TUniforms,
   };
 };
