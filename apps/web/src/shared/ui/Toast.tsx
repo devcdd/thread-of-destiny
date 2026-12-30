@@ -64,8 +64,8 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
   // 채팅은 아래에 입력 막대가 있어서 그 위로 올린다.
   const isChat = screen === "chat";
   const isCovered = useIsOverlayOpen();
-  // 연인 키우기는 돌보기 버튼이 화면 아래 끝까지 있어서 위쪽 나가기 버튼 줄 바로 아래에 띄운다. 창이 열려 있으면 그 자리에 창 제목이 있어서 아래에 띄운다.
-  const isAtTop = screen === "pet" && !isCovered;
+  // 연인 키우기와 만나기는 버튼이 화면 아래 끝까지 있어서 위쪽 나가기 버튼 줄 바로 아래에 띄운다. 창이 열려 있으면 그 자리에 창 제목이 있어서 아래에 띄운다.
+  const isAtTop = (screen === "pet" || screen === "pet-meet") && !isCovered;
   const isProblem = toast?.feel === "error" || toast?.feel === "warning";
   const press = () => {
     hideRef.current();

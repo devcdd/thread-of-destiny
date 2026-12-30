@@ -56,6 +56,21 @@ describe("sseReader", () => {
     expect(seen).toEqual(['{"a":1}']);
     expect(lives).toEqual(['{"lat":37}', "null"]);
   });
+
+  it("meet 줄은 번호, 위치와 따로 넘긴다", () => {
+    const seen: string[] = [];
+    const lives: string[] = [];
+    const meets: string[] = [];
+    const feed = sseReader(
+      data => seen.push(data),
+      data => lives.push(data),
+      data => meets.push(data),
+    );
+    feed('meet: {"v":"park","x":1,"g":2}\n\ndata: {"a":1}\n\nmeet: null\n\nlive: null\n\n');
+    expect(seen).toEqual(['{"a":1}']);
+    expect(lives).toEqual(["null"]);
+    expect(meets).toEqual(['{"v":"park","x":1,"g":2}', "null"]);
+  });
 });
 
 describe("watchChangeStream", () => {

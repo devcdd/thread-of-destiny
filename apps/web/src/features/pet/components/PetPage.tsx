@@ -43,6 +43,7 @@ import { HomeEditor } from "./HomeEditor";
 import { MoodReplyModal } from "./MoodReplyModal";
 import { UnlockColorsModal } from "./UnlockColorsModal";
 import { IconTab } from "./IconTab";
+import { MeetButton } from "./MeetButton";
 import { bottomedGaugeOf, isCollapsed, MOOD_CROP, MOOD_REPLIES, moodFaceOf, MOODS, moodInfoOf, type IMoodInfo } from "@/features/pet/mood";
 import { useDraftHistory } from "@/features/pet/draftHistory";
 import { savableLookOf, triedColorsOf } from "@/features/pet/lookTabs";
@@ -285,6 +286,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
           asked={mine.asked}
           makeover={mine.makeover ?? undefined}
           isQuiet={me.quietMode ?? false}
+          meetAt={pet.meet?.partnerAt}
           myName={me.user.nickname}
           petName={mine.name}
           affection={mine.affection}
@@ -754,9 +756,12 @@ const PetGame = ({
         topBar={topBar}
         fullView={fullView}
         corner={
-          <DoodleButton label="돌보기 통계" onClick={() => setIsStatsOpen(true)}>
-            <ChartIcon className="size-8" />
-          </DoodleButton>
+          <div className="flex flex-col items-center gap-2">
+            <MeetButton startAt="partnerHome" partnerAt={pet.meet?.partnerAt} onGo={onAskDiscard} />
+            <DoodleButton label="돌보기 통계" onClick={() => setIsStatsOpen(true)}>
+              <ChartIcon className="size-8" />
+            </DoodleButton>
+          </div>
         }
         spec={shown}
         walkMate={walkMate}
@@ -1163,6 +1168,7 @@ const MyPetStatus = ({
   asked,
   makeover,
   isQuiet,
+  meetAt,
   myName,
   petName,
   affection,
@@ -1184,6 +1190,8 @@ const MyPetStatus = ({
   makeover?: IPetMakeover;
   /** 살금살금 모드라 알림이 가지 않는다 */
   isQuiet: boolean;
+  /** 상대가 만나기에 와 있으면 그 장소 */
+  meetAt?: string | null;
   myName: string;
   /** 상대가 지어 준 내 캐릭터 이름 */
   petName?: string | null;
@@ -1247,6 +1255,7 @@ const MyPetStatus = ({
       <Room
         topBar={topBar}
         fullView={fullView}
+        corner={<MeetButton startAt="myHome" partnerAt={meetAt} />}
         spec={isWaiting ? character : { ...character, ...moodFaceOf(stats, moodInfo ?? (isDelighted ? moodInfoOf("happy") : undefined)) }}
         home={sanitizeHome(home)}
         weatherOf="mine"

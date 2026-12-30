@@ -1,0 +1,720 @@
+import { createActor, springTo, type ISpring, type IWorld, type TActor } from "@/features/pet/actor";
+import type { ICharacterSpec } from "@/features/pet/parts.js";
+import { FACES, holdingOf } from "@/features/pet/petStage";
+import { createMarks } from "@/features/pet/stageMarks";
+import type { TSky } from "@/features/pet/stageRoom";
+import { createMeetPainter, type IMeetFrame, type IShownActor } from "./meetPainter";
+import { createScene, type IScene } from "./venueScene";
+import { arrivalOf, DEPTH, distanceOf, fitTo, freeSlotOf, nearbyOf, scaleAt, venueOf, type IHomes, type ISeat, type ISpotAt, type IVenue, type TNearby, type TVenueId } from "./venues";
+
+/**
+ * 만나기 화면을 움직인다. 내 캐릭터는 조이스틱과 손가락으로 몰고, 상대 캐릭터는 상대가 들어와 있으면 받은 자리를 따라가고 없으면 제집에서 혼자 논다.
+ * React는 무엇을 보여 줄지만 넘기고, 서버와 주고받는 것은 onSend와 remote로만 드나든다
+ */
+
+export type TEmote = "wave" | "hop" | "dance" | "love" | "cheer";
+/** 둘이 붙어서 하는 것. 건 사람과 받는 사람의 동작이 다르다 */
+export type TDuo = "embrace" | "kiss" | "stroke" | "five";
+
+export type TMeetEvent =
+  | { k: "act"; a: TEmote }
+  | { k: "duo"; a: TDuo }
+  | { k: "say"; t: string }
+  | { k: "toy"; id: string; v: number }
+  | { k: "ball"; x: number; g: number; vx: number; vg: number; vz: number }
+  | { k: "poke"; id: string }
+  | { k: "sync"; s: Record<string, number> }
+  | { k: "link"; on: 0 | 1 };
+
+/** 주기마다 상대에게 보내는 내 자리 */
+export interface IMeetState {
+  v: TVenueId;
+  x: number;
+  g: number;
+  /** 앉은 자리와 칸 */
+  s?: string;
+  slot?: number;
+}
+
+export interface IMeetInput {
+  me?: ICharacterSpec;
+  mate?: ICharacterSpec;
+  names: { me: string; mate: string };
+  homes: IHomes;
+  weather: { mine?: TSky | null; partner?: TSky | null };
+}
+
+/** 화면의 버튼이 지금 보여 줄 것 */
+export interface IMeetHud {
+  venue: TVenueId;
+  /** 가까이 있는 것에 할 수 있는 일. 없으면 버튼을 숨긴다 */
+  verb?: string;
+  isSeated: boolean;
+  /** 상대 캐릭터가 손 닿는 데 있다 */
+  isMateNear: boolean;
+  isLinked: boolean;
+  /** 상대가 지금 만나기에 들어와 있으면 그 장소 */
+  mateAt?: TVenueId;
+}
+
+export interface IMeetEvents {
+  onHud: (hud: IMeetHud) => void;
+  onSend: (event: TMeetEvent) => void;
+  /** 장소를 옮기거나 앉았을 때처럼 내 자리를 바로 알려야 할 때 */
+  onFlush: () => void;
+  /** 상대 캐릭터를 안거나 쓰다듬어서 돌보기로 셀 때 */
+  onCare: (action: "hug" | "pat" | "love") => void;
+  onHaptic: IWorld["haptic"];
+}
+
+const DUO_ACTS: Record<TDuo, readonly [mine: Parameters<TActor["begin"]>[0], theirs: Parameters<TActor["begin"]>[0]]> = {
+  embrace: ["embrace", "embrace"],
+  kiss: ["kiss", "blush"],
+  stroke: ["stroke", "pat"],
+  five: ["five", "five"],
+};
+const DUO_CARE: Partial<Record<TDuo, "hug" | "pat" | "love">> = { embrace: "hug", kiss: "love", stroke: "pat" };
+/** 같은 돌보기를 이 간격(초)보다 자주 세지 않는다 */
+const CARE_GAP = 4;
+
+/** 상대와 이만큼 가까우면 둘이 하는 버튼이 나온다 */
+const NEAR = 150;
+/** 둘이 하는 동작을 할 때 서는 간격. 캐릭터 배율을 곱해 쓴다 */
+const DUO_GAP = 74;
+const LINK_GAP = 70;
+/** 손을 잡은 채 이보다 멀어지면 손을 놓는다 */
+const LINK_BREAK = 520;
+const SAY_SECONDS = 3.6;
+const SIT_SECONDS = 3600;
+const IDLE_FRAME_MS = 31;
+const IRIS_SECONDS = 0.28;
+
+const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
+
+export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, start: TVenueId, isStill: boolean) => {
+  const painter = createMeetPainter(canvas);
+  const marks = createMarks();
+  const me = createActor({ x: 0, ground: 0 });
+  const mate = createActor({ x: 0, ground: 0, phase: 2.2 });
+  me.setDriven(true);
+  me.setStill(isStill);
+  mate.setStill(isStill);
+
+  let input: IMeetInput | undefined;
+  let venueId = start;
+  let venue!: IVenue;
+  let scene!: IScene;
+  const scenes = new Map<TVenueId, { scene: IScene; key: string }>();
+
+  const css = { width: 0, height: 0, ratio: 1 };
+  let zoom = 1;
+  const cam: ISpring = { p: 0, v: 0 };
+  let time = 0;
+  let frameId = 0;
+  let lastAt = 0;
+  let isRunning = false;
+  let isPaused = false;
+
+  /** 상대가 만나기에 들어와 있어서 받은 자리대로 움직이는지. 아니면 혼자 노는 캐릭터다 */
+  let isMateLive = false;
+  let mateLast: IMeetState | undefined;
+  let mateAt: TVenueId = "partnerHome";
+  let mySeat: { seat: ISeat; slot: number; isDown: boolean } | undefined;
+  let mateSeat: { seat: ISeat; slot: number; isDown: boolean } | undefined;
+  let isLinked = false;
+  let steerAt = -10;
+  /** 손을 잡은 상대가 다른 장소에 가 있은 시간(초) */
+  let awayFor = 0;
+  let caredAt: Partial<Record<TDuo, number>> = {};
+  let greetedAt = -100;
+  const lines: { me?: { text: string; until: number }; mate?: { text: string; until: number } } = {};
+  /** 장소를 옮길 때 화면을 동그랗게 닫았다 연다. t가 0.5를 지날 때 장소를 바꾼다 */
+  let iris: { t: number; to?: { venue: TVenueId; portal?: string }; x: number; y: number } | undefined;
+  let lastHud = "";
+  let nearby: TNearby | undefined;
+
+  const worldOf = (isMine: boolean): IWorld => ({
+    ...venue.floor,
+    top: scene.frame.top,
+    scaleAt: ground => scaleAt(venue, ground),
+    emit: marks.emit,
+    say: () => {},
+    haptic: isMine ? events.onHaptic : () => {},
+    spots: isMine || isMateLive ? [] : scene.spots({ ...venue.floor, top: 0, scaleAt: () => 1, emit: marks.emit, say: () => {}, haptic: () => {}, spots: [], hasMusic: false, random: Math.random }),
+    hasMusic: scene.hasMusic,
+    random: Math.random,
+    fit: (x, ground) => fitTo(venue, x, ground),
+  });
+  let myWorld!: IWorld;
+  let mateWorld!: IWorld;
+
+  const skyOf = (id: TVenueId) => (id === "partnerHome" ? input?.weather.partner : input?.weather.mine);
+
+  const sceneOf = (id: TVenueId) => {
+    const homes = input!.homes;
+    const sky = skyOf(id);
+    // 동네의 두 집은 그 집 방의 벽지와 커튼 색으로 칠한다.
+    const look = id === "myHome" ? homes.mine : id === "partnerHome" ? homes.partner : id === "village" ? [homes.mine.wall, homes.mine.curtain, homes.partner.wall, homes.partner.curtain] : 0;
+    const key = JSON.stringify([sky?.kind, sky?.night, look]);
+    const kept = scenes.get(id);
+    if (kept?.key === key) return kept.scene;
+    const made = createScene(venueOf(id, homes), { ...homes, sky });
+    made.resize(css.ratio * zoomOf(made));
+    scenes.set(id, { scene: made, key });
+    return made;
+  };
+
+  const zoomOf = ({ venue: { isHome, span } }: IScene) => {
+    const width = span[1] - span[0];
+    if (css.height === 0) return 1;
+    // 집은 방이 화면보다 좁아도 마당을 보여 주면 되지만, 바깥 장소는 그림이 끝나는 데가 보이지 않게 폭에 맞춰 당긴다.
+    return isHome ? clamp(css.height / 950, 0.6, 1.4) : Math.max(clamp(css.height / 1060, 0.5, 1.15), css.width / width);
+  };
+
+  const viewOf = () => {
+    const width = css.width / zoom;
+    const height = css.height / zoom;
+    const top = scene.frame.bottom - height;
+    return { left: cam.p, right: cam.p + width, top, bottom: top + height };
+  };
+
+  const camGoal = () => {
+    const width = css.width / zoom;
+    const [left, right] = venue.span;
+    const pad = venue.isHome ? 44 : 0;
+    if (width >= right - left + pad * 2) return (left + right - width) / 2;
+    return clamp(me.place.x - width / 2, left - pad, right + pad - width);
+  };
+
+  const use = (id: TVenueId) => {
+    venueId = id;
+    scene = sceneOf(id);
+    venue = scene.venue;
+    zoom = zoomOf(scene);
+    myWorld = worldOf(true);
+    mateWorld = worldOf(false);
+  };
+
+  const isMateHere = () => !!input?.mate && mateAt === venueId;
+  const sideTo = (from: TActor, to: TActor): -1 | 1 => (to.place.x >= from.place.x ? 1 : -1);
+  const spotOf = (actor: TActor): ISpotAt => ({ x: actor.place.x, ground: actor.ground });
+  const gapOf = (gap: number) => gap * scaleAt(venue, me.ground);
+
+  const settleMate = () => {
+    mateSeat = undefined;
+    mate.settle(mateWorld);
+  };
+
+  /** 상대가 들어와 있지 않을 때 상대 캐릭터를 제집에 데려다 놓는다 */
+  const restMate = () => {
+    isMateLive = false;
+    mateLast = undefined;
+    isLinked = false;
+    mateAt = "partnerHome";
+    mate.setDriven(false);
+    mateSeat = undefined;
+    if (venueId === "partnerHome" && venue.rest) {
+      mate.settle(mateWorld);
+      mate.moveTo(venue.rest.x, venue.rest.ground);
+    }
+  };
+
+  const hud = () => {
+    const verb = mySeat ? "일어나기" : nearby?.kind === "portal" ? nearby.portal.verb : nearby?.kind === "seat" ? "앉기" : nearby?.kind === "toy" ? scene.verbOf(nearby.toy) : undefined;
+    const next: IMeetHud = {
+      venue: venueId,
+      verb,
+      isSeated: !!mySeat,
+      isMateNear: isMateHere() && distanceOf(spotOf(me), spotOf(mate)) < NEAR,
+      isLinked,
+      mateAt: isMateLive ? mateAt : undefined,
+    };
+    const key = JSON.stringify(next);
+    if (key === lastHud) return;
+    lastHud = key;
+    events.onHud(next);
+  };
+
+  const arrive = (to: TVenueId, portal?: string) => {
+    const wasHere = isMateHere();
+    use(to);
+    // 다른 장소에 있는 상대는 그리지 않아서 자리가 옛것이다. 그 장소로 들어갈 때 마지막으로 받은 자리에 세운다.
+    const joined = isMateLive && !wasHere && mateLast?.v === to ? { x: mateLast.x, ground: mateLast.g } : undefined;
+    if (joined) {
+      mate.settle(mateWorld);
+      mate.moveTo(joined.x, joined.ground);
+    }
+    // moveTo로 옮긴 자리는 다음 프레임에야 place에 담겨서, 방금 옮긴 상대는 받은 자리로 잰다.
+    const mateSpot = joined ?? (isMateHere() ? spotOf(mate) : undefined);
+    // 장소 목록이나 "에게 가기"로 왔으면 상대 옆에 서고, 문으로 왔으면 문 앞에 서되 상대와 겹치지 않게 비킨다.
+    let at = mateSpot && isMateLive && !portal ? fitTo(venue, mateSpot.x - 70, mateSpot.ground) : arrivalOf(venue, portal);
+    if (mateSpot && distanceOf(at, mateSpot) < 50) at = fitTo(venue, at.x + 70, at.ground);
+    mySeat = undefined;
+    me.settle(myWorld);
+    me.moveTo(at.x, at.ground);
+    cam.p = camGoal();
+    cam.v = 0;
+    // 손을 잡은 혼자 노는 캐릭터는 문을 같이 지난다. 들어와 있는 상대는 상대의 화면이 따라오게 한다.
+    if (!isMateLive && input?.mate) {
+      if (isLinked && wasHere) {
+        mateAt = to;
+        settleMate();
+        const beside = fitTo(venue, at.x - 60, at.ground);
+        mate.moveTo(beside.x, beside.ground);
+      } else if (to === "partnerHome" && venue.rest && mateAt === "partnerHome") {
+        mate.settle(mateWorld);
+        mate.moveTo(venue.rest.x, venue.rest.ground);
+      }
+    }
+    events.onFlush();
+    if (isMateLive && isMateHere()) events.onSend({ k: "sync", s: scene.states() });
+  };
+
+  const travel = (to: TVenueId, portal?: string) => {
+    if (iris || !input) return;
+    me.steer(0, 0, venue.pace);
+    iris = { t: isStill ? 0.5 : 0, to: { venue: to, portal }, x: me.place.x, y: me.place.y - 60 };
+    events.onHaptic("light");
+    wake();
+  };
+
+  const sit = (seat: ISeat) => {
+    const slot = freeSlotOf(seat, me.place.x, isMateHere() && mateSeat?.seat.id === seat.id ? mateSeat.slot : undefined);
+    if (slot === undefined) return;
+    mySeat = { seat, slot, isDown: false };
+    me.sitAt({ x: seat.x + seat.slots[slot]!, ground: seat.ground, lift: seat.lift }, SIT_SECONDS);
+    events.onFlush();
+  };
+
+  const standUp = () => {
+    if (!mySeat) return;
+    mySeat = undefined;
+    me.settle(myWorld);
+    events.onFlush();
+  };
+
+  const kick = (power: number, by: TActor, isMine: boolean) => {
+    const { ball } = scene;
+    if (!ball) return;
+    scene.kick(spotOf(by), power);
+    marks.emit("dust", ball.x, ball.ground - 6, { size: 0.7 });
+    if (!isMine) return;
+    events.onHaptic("light");
+    events.onSend({ k: "ball", x: Math.round(ball.x), g: Math.round(ball.ground), vx: Math.round(ball.vx), vg: Math.round(ball.vg), vz: Math.round(ball.vz) });
+  };
+
+  /** 가까이 있는 것에 할 일을 한다. 화면의 큰 버튼과 Enter가 부른다 */
+  const act = () => {
+    if (iris || !input?.me) return;
+    if (mySeat) return standUp();
+    if (!nearby) return;
+    if (nearby.kind === "portal") return travel(nearby.portal.to, nearby.portal.at);
+    if (nearby.kind === "seat") return sit(nearby.seat);
+    const { toy } = nearby;
+    if (!scene.verbOf(toy)) return;
+    const at = scene.toyAt(toy);
+    me.lookAt(at.x, at.ground - 40, 2);
+    if (toy.kind === "ball") return kick(560, me, true);
+    me.begin(toy.kind === "cat" || toy.kind === "castle" ? "stroke" : toy.kind === "shell" || toy.kind === "flowers" ? "admire" : "wave", 1.2, at.x >= me.place.x ? 1 : -1);
+    const value = scene.use(toy, myWorld);
+    events.onHaptic("soft");
+    events.onSend({ k: "toy", id: toy.id, v: value });
+  };
+
+  /** 상대 옆자리. 내가 지금 있는 쪽에 선다 */
+  const besideMate = (gap: number) => {
+    const side = me.place.x <= mate.place.x ? -1 : 1;
+    return fitTo(venue, mate.place.x + side * gapOf(gap), mate.ground);
+  };
+
+  const playDuo = (name: TDuo, from: TActor, to: TActor) => {
+    const [mine, theirs] = DUO_ACTS[name];
+    from.begin(mine, undefined, sideTo(from, to));
+    to.begin(theirs, undefined, sideTo(to, from));
+  };
+
+  const duo = (name: TDuo) => {
+    if (iris || !input?.me || !isMateHere()) return;
+    if (distanceOf(spotOf(me), spotOf(mate)) > NEAR * 1.4) return;
+    standUp();
+    if (!isMateLive) settleMate();
+    me.walkTo(
+      besideMate(DUO_GAP),
+      () => {
+        if (!isMateHere()) return;
+        playDuo(name, me, mate);
+        events.onHaptic("soft");
+        events.onSend({ k: "duo", a: name });
+        events.onFlush();
+        const care = DUO_CARE[name];
+        if (care && time - (caredAt[name] ?? -100) > CARE_GAP) {
+          caredAt = { ...caredAt, [name]: time };
+          events.onCare(care);
+        }
+      },
+      true,
+      venue.pace,
+    );
+    wake();
+  };
+
+  const setLinked = (next: boolean) => {
+    isLinked = next && isMateHere();
+    if (!isLinked) {
+      me.setLink(0);
+      mate.setLink(0);
+    }
+  };
+
+  const say = (who: "me" | "mate", text: string) => {
+    lines[who] = { text, until: time + SAY_SECONDS };
+    wake();
+  };
+
+  const applyEvent = (event: TMeetEvent) => {
+    if (!isMateHere()) return;
+    switch (event.k) {
+      case "act":
+        mateSeat = undefined;
+        mate.settle(mateWorld);
+        mate.begin(event.a);
+        break;
+      case "duo":
+        if (mySeat) standUp();
+        playDuo(event.a, mate, me);
+        events.onHaptic("soft");
+        break;
+      case "say":
+        say("mate", event.t);
+        break;
+      case "toy":
+        scene.apply(event.id, event.v, mateWorld);
+        break;
+      case "ball":
+        if (scene.ball) Object.assign(scene.ball, { x: event.x, ground: event.g, vx: event.vx, vg: event.vg, vz: event.vz });
+        break;
+      case "poke":
+        scene.pokeNamed(event.id, mateWorld);
+        break;
+      case "sync": {
+        // 서로 자기 상태를 보내서, 더 쌓은 모래성과 켜 둔 모닥불 쪽으로 맞춘다.
+        const mine = scene.states();
+        for (const [id, value] of Object.entries(event.s)) if (value > (mine[id] ?? 0)) scene.apply(id, value, { ...mateWorld, emit: () => {} });
+        break;
+      }
+      case "link":
+        setLinked(event.on === 1);
+        break;
+    }
+  };
+
+  const followSeat = (actor: TActor, held: NonNullable<typeof mySeat>) => {
+    if (!held.isDown) {
+      if (actor.isSeated) held.isDown = true;
+      return true;
+    }
+    if (!actor.isSeated) return false;
+    const shift = scene.seatShift(held.seat.id, held.slot, true);
+    if (held.seat.kind === "swing") actor.moveTo(held.seat.x + held.seat.slots[held.slot]! + shift.dx, held.seat.ground, held.seat.lift + shift.lift);
+    return true;
+  };
+
+  const advance = (dt: number) => {
+    time += dt;
+    if (!input) return;
+    if (iris) {
+      const before = iris.t;
+      iris.t += dt / (IRIS_SECONDS * 2);
+      if (before < 0.5 && iris.t >= 0.5 && iris.to) {
+        arrive(iris.to.venue, iris.to.portal);
+        iris = { ...iris, to: undefined, x: me.place.x, y: me.place.y - 60 };
+      }
+      if (iris.t >= 1) iris = undefined;
+    }
+    myWorld.hasMusic = mateWorld.hasMusic = scene.hasMusic;
+
+    if (mySeat && !followSeat(me, mySeat)) {
+      mySeat = undefined;
+      events.onFlush();
+    }
+    if (mateSeat && isMateHere() && !followSeat(mate, mateSeat)) mateSeat = undefined;
+    for (const seat of venue.seats) {
+      if (seat.kind !== "swing") continue;
+      for (const slot of seat.slots.keys()) {
+        const isTaken = (mySeat?.isDown && mySeat.seat.id === seat.id && mySeat.slot === slot) || (isMateHere() && mateSeat?.isDown && mateSeat.seat.id === seat.id && mateSeat.slot === slot);
+        if (!isTaken) scene.seatShift(seat.id, slot, false);
+      }
+    }
+
+    const here = isMateHere();
+    const apart = here ? distanceOf(spotOf(me), spotOf(mate)) : Infinity;
+    if (isLinked) {
+      // 손을 잡은 상대가 다른 장소로 가면 조이스틱을 놓고 있을 때 따라간다. 한동안 못 따라가면 손을 놓는다.
+      awayFor = here ? 0 : awayFor + dt;
+      const isLost = here ? apart > LINK_BREAK : !isMateLive || awayFor > 8;
+      if (isLost) {
+        isLinked = false;
+        me.setLink(0);
+        mate.setLink(0);
+        if (isMateLive) events.onSend({ k: "link", on: 0 });
+      } else if (!here && !iris && time - steerAt > 0.5) travel(mateAt);
+    }
+    if (isLinked && here) {
+      const isClose = apart < LINK_GAP * 1.9;
+      me.setLink(isClose && !mySeat ? sideTo(me, mate) : 0);
+      mate.setLink(isClose && !mateSeat ? sideTo(mate, me) : 0);
+      const isFree = (actor: TActor) => actor.mode === "free" && !actor.act;
+      // 혼자 노는 캐릭터는 늘 나를 따라오고, 들어와 있는 상대와는 조이스틱을 놓은 쪽이 따라간다.
+      if (!isMateLive && isFree(mate) && !mySeat && apart > gapOf(LINK_GAP) + 26) {
+        const side = mate.place.x <= me.place.x ? -1 : 1;
+        mate.walkTo(fitTo(venue, me.place.x + side * gapOf(LINK_GAP), me.ground), undefined, false, venue.pace * 1.04);
+      } else if (isMateLive && isFree(me) && !mySeat && !mateSeat && time - steerAt > 0.5 && apart > gapOf(LINK_GAP) + 40 && !iris) {
+        me.walkTo(besideMate(LINK_GAP), undefined, false, venue.pace);
+      }
+    }
+    if (!isMateLive && here && !isLinked && apart < NEAR && time - greetedAt > 40 && mate.mode === "free" && !mate.act) {
+      greetedAt = time;
+      mate.begin("wave", undefined, sideTo(mate, me));
+    }
+
+    const { ball } = scene;
+    if (ball) {
+      for (const [actor, isMine] of [[me, true], [mate, false]] as const) {
+        if (!isMine && (isMateLive || !here)) continue;
+        if (actor.speed > 30 && distanceOf(spotOf(actor), ball) < 34 && ball.lift < 30) kick(Math.max(280, actor.speed * 2.3), actor, isMine);
+      }
+    }
+
+    me.update(dt, myWorld);
+    if (here) mate.update(dt, mateWorld);
+    scene.update(dt, myWorld);
+    marks.update(dt);
+    springTo(cam, camGoal(), 1.6, 1, dt);
+
+    const found = mySeat || iris ? undefined : nearbyOf(venue, spotOf(me), scene.toyAt);
+    nearby = found?.kind === "toy" && !scene.verbOf(found.toy) ? undefined : found?.kind === "seat" && freeSlotOf(found.seat, me.place.x, here && mateSeat?.seat.id === found.seat.id ? mateSeat.slot : undefined) === undefined ? undefined : found;
+    hud();
+  };
+
+  const dressed = (spec: ICharacterSpec, actor: TActor): ICharacterSpec => ({ ...spec, collapsed: false, name: "", ...(actor.face ? FACES[actor.face] : {}), ...(actor.act === "kiss" ? { eyes: "smile", mouth: "open" } : {}) });
+
+  const draw = () => {
+    if (!input || css.width === 0) return;
+    const actors: IShownActor[] = [];
+    if (input.me) actors.push({ actor: me, spec: dressed(input.me, me), name: input.names.me, line: lines.me && lines.me.until > time ? lines.me.text : undefined, isMine: true });
+    if (input.mate && isMateHere()) actors.push({ actor: mate, spec: dressed(input.mate, mate), name: input.names.mate, line: lines.mate && lines.mate.until > time ? lines.mate.text : undefined, isMine: false });
+    const target = nearby && !mySeat ? (nearby.kind === "portal" ? nearby.portal : nearby.kind === "seat" ? nearby.seat : scene.toyAt(nearby.toy)) : undefined;
+    const next: IMeetFrame = {
+      zoom,
+      ratio: css.ratio,
+      view: viewOf(),
+      scene,
+      actors,
+      marks,
+      partnerName: input.names.mate,
+      time,
+      darkness: scene.isNight ? (venue.isHome ? 0.34 : 0.46) : 0,
+      iris: iris && { t: iris.t, x: iris.x, y: iris.y },
+      target,
+      isStill,
+    };
+    painter.draw(next);
+  };
+
+  const isQuick = () =>
+    me.isWalking || !!me.act || me.isLively || (isMateHere() && (mate.isWalking || !!mate.act || mate.isLively)) || marks.isBusy || !!iris || Math.abs(cam.v) > 0.5 || (!!scene.ball && (Math.abs(scene.ball.vx) > 1 || scene.ball.lift > 0));
+
+  const tick = (now: number) => {
+    if (!isRunning) return;
+    const gap = now - lastAt;
+    if (gap >= (isQuick() ? 6 : IDLE_FRAME_MS)) {
+      lastAt = now;
+      advance(Math.min(0.1, gap / 1000));
+      draw();
+    }
+    frameId = requestAnimationFrame(tick);
+  };
+
+  const wake = () => {
+    if (isRunning || isPaused) return;
+    isRunning = true;
+    lastAt = performance.now();
+    frameId = requestAnimationFrame(tick);
+  };
+
+  const local = (cssX: number, cssY: number) => {
+    const view = viewOf();
+    return { x: view.left + cssX / zoom, y: view.top + cssY / zoom };
+  };
+
+  return {
+    set(next: IMeetInput) {
+      const isFirst = !input;
+      input = next;
+      me.setHolding(next.me ? holdingOf(next.me) : "none");
+      mate.setHolding(next.mate ? holdingOf(next.mate) : "none");
+      if (isFirst) {
+        use(venueId);
+        const at = venue.id === "partnerHome" ? arrivalOf(venue, "door") : venue.spawn;
+        me.moveTo(at.x, at.ground);
+        cam.p = camGoal();
+        restMate();
+      } else use(venueId);
+      if (isFirst) {
+        advance(0);
+        draw();
+      }
+      wake();
+    },
+    resize(width: number, height: number) {
+      if (width === 0 || height === 0) return;
+      const ratio = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
+      if (css.width === width && css.height === height && css.ratio === ratio) return;
+      Object.assign(css, { width, height, ratio });
+      painter.resize(Math.round(width * ratio), Math.round(height * ratio));
+      if (!input) return;
+      for (const kept of scenes.values()) kept.scene.resize(ratio * zoomOf(kept.scene));
+      zoom = zoomOf(scene);
+      cam.p = camGoal();
+      draw();
+      wake();
+    },
+    setPaused(next: boolean) {
+      isPaused = next;
+      if (next) {
+        isRunning = false;
+        cancelAnimationFrame(frameId);
+        me.steer(0, 0, 0);
+      } else wake();
+    },
+    destroy() {
+      isPaused = true;
+      isRunning = false;
+      cancelAnimationFrame(frameId);
+    },
+    /** 조이스틱이 미는 방향. 크기는 0부터 1이다 */
+    steer(dx: number, dy: number) {
+      if (!input?.me || iris) return;
+      if (Math.hypot(dx, dy) > 0.01) {
+        steerAt = time;
+        if (mySeat) {
+          mySeat = undefined;
+          events.onFlush();
+        }
+        wake();
+      }
+      me.steer(dx, dy, venue.pace);
+    },
+    /** 바닥을 누르면 그리로 걷고, 가구를 누르면 가구가 답한다. 좌표는 canvas 왼쪽 위에서 잰다 */
+    tap(cssX: number, cssY: number) {
+      if (!input?.me || iris) return;
+      const { x, y } = local(cssX, cssY);
+      wake();
+      const poked = scene.poke(x, y, myWorld);
+      if (poked) {
+        me.lookAt(x, y, 2);
+        events.onSend({ k: "poke", id: poked });
+        return;
+      }
+      const { floor } = venue;
+      if (y < floor.back - 150 || mySeat) return;
+      const to = fitTo(venue, x, y);
+      marks.emit("sparkle", to.x, to.ground - 4, { vx: 0, vy: -14, size: 0.7 });
+      steerAt = time;
+      me.walkTo(to, undefined, true, venue.pace);
+    },
+    act,
+    emote(name: TEmote) {
+      if (!input?.me || iris) return;
+      standUp();
+      me.settle(myWorld);
+      me.begin(name);
+      events.onSend({ k: "act", a: name });
+      wake();
+    },
+    duo,
+    /** 손을 잡거나 놓는다 */
+    link() {
+      if (!isMateHere()) return;
+      const next = !isLinked;
+      if (next && distanceOf(spotOf(me), spotOf(mate)) > NEAR * 1.4) return;
+      setLinked(next);
+      events.onHaptic("soft");
+      if (next) {
+        const at = spotOf(mate);
+        marks.emit("heart", (me.place.x + at.x) / 2, me.place.y - 80 * scaleAt(venue, me.ground), { size: 0.9 });
+        if (!isMateLive) settleMate();
+      }
+      if (isMateLive) events.onSend({ k: "link", on: next ? 1 : 0 });
+      hud();
+      wake();
+    },
+    say(text: string) {
+      say("me", text);
+      events.onSend({ k: "say", t: text });
+    },
+    /** 장소 목록에서 골라 바로 간다 */
+    travel(to: TVenueId) {
+      if (to !== venueId) travel(to);
+    },
+    /** 상대가 보낸 자리와 사건. state가 없으면 상대가 만나기에서 나간 것이다 */
+    remote(state: IMeetState | null, happened: TMeetEvent[] = []) {
+      if (!input) return;
+      wake();
+      if (!state) {
+        if (isMateLive) {
+          if (isMateHere()) marks.emit("dust", mate.place.x, mate.ground - 30);
+          restMate();
+        }
+        return;
+      }
+      const wasLive = isMateLive;
+      const wasHere = isMateHere();
+      mateLast = state;
+      isMateLive = true;
+      mate.setDriven(true);
+      mateAt = state.v;
+      mateWorld = worldOf(false);
+      if (!isMateHere()) {
+        mateSeat = undefined;
+        if (wasHere) marks.emit("dust", mate.place.x, mate.ground - 30);
+        return;
+      }
+      const to = { x: state.x, ground: state.g };
+      if (!wasHere || !wasLive) {
+        mateSeat = undefined;
+        mate.settle(mateWorld);
+        mate.moveTo(to.x, to.ground);
+        marks.emit("sparkle", to.x, to.ground - 60);
+        events.onSend({ k: "sync", s: scene.states() });
+        if (isLinked) events.onSend({ k: "link", on: 1 });
+      }
+      const seat = state.s === undefined ? undefined : venue.seats.find(each => each.id === state.s);
+      const slot = state.slot ?? 0;
+      if (seat && seat.slots[slot] !== undefined) {
+        if (mateSeat?.seat.id !== seat.id || mateSeat.slot !== slot) {
+          mateSeat = { seat, slot, isDown: false };
+          mate.sitAt({ x: seat.x + seat.slots[slot]!, ground: seat.ground, lift: seat.lift }, SIT_SECONDS);
+        }
+      } else {
+        if (mateSeat) settleMate();
+        const apart = Math.hypot(to.x - mate.place.x, (to.ground - mate.ground) * DEPTH);
+        if (apart > 700) mate.moveTo(to.x, to.ground);
+        else if (apart > 8 && !happened.some(event => event.k === "duo" || event.k === "act")) mate.walkTo(to, undefined, false, clamp(apart / 0.32, 80, 460));
+      }
+      for (const event of happened) applyEvent(event);
+    },
+    /** 상대에게 보낼 내 자리 */
+    state: (): IMeetState => ({
+      v: venueId,
+      x: Math.round(me.place.x),
+      g: Math.round(me.ground),
+      ...(mySeat ? { s: mySeat.seat.id, slot: mySeat.slot } : {}),
+    }),
+    get isMoving() {
+      return me.isWalking;
+    },
+  };
+};
+
+export type TMeetStage = ReturnType<typeof createMeetStage>;

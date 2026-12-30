@@ -7,12 +7,16 @@ import (
 
 	"thread-of-destiny/server/internal/chat"
 	"thread-of-destiny/server/internal/core"
+	"thread-of-destiny/server/internal/ratelimit"
 )
 
 // Service는 이 패키지의 핸들러와 주기 작업이 붙는 곳이다. 여러 기능이 같이 쓰는 의존성은 core.App에서 받는다.
 type Service struct {
 	*core.App
 	Chat *chat.Service
+	// 만나기로 부르는 푸시를 사람마다 막는다.
+	MeetCallLimiter *ratelimit.Limiter
+	meet            meetRoom
 }
 
 // lockCouple은 두 사람의 행을 늘 같은 차례로 잠근다. 내 실타래를 쓰면서 상대 캐릭터도 고치는 요청은 내 행만 먼저 잠그면,

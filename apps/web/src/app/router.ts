@@ -1,4 +1,5 @@
 import { useEffect, useState, useSyncExternalStore } from "react";
+import { isVenueId, type TVenueId } from "@/features/pet/meet/venueIds";
 import type { TStatsWho } from "@/features/stats/api";
 import { pageScrollY, scrollPageTo } from "@/shared/lib/bodyLock";
 import { hasNewVersion } from "./appVersion";
@@ -58,7 +59,8 @@ export type TRoute =
   | { name: "booth"; sheet?: string }
   | { name: "booth-new"; edit?: string; jam?: string; preset?: string; draft?: string }
   | { name: "booth-jam"; id: string }
-  | { name: "pet"; mine: boolean; tab?: TPetTab; items?: string[] };
+  | { name: "pet"; mine: boolean; tab?: TPetTab; items?: string[] }
+  | { name: "pet-meet"; at?: TVenueId };
 
 const ID_PATTERN = /^[0-9a-f-]{36}$/;
 const PET_ITEM_PATTERN = /^[a-z]+:[a-z0-9]+$/;
@@ -177,6 +179,10 @@ export const parseRoute = (url: string): TRoute => {
   if (path === "/gifts/booth/new") return { name: "booth-new", ...(edit ? { edit } : jam ? { jam } : preset ? { preset } : draft ? { draft } : {}) };
   const jamPath = /^\/gifts\/booth\/jam\/([0-9a-f-]{36})$/.exec(path);
   if (jamPath) return { name: "booth-jam", id: jamPath[1]! };
+  if (path === "/gifts/pet/meet") {
+    const at = params.get("at");
+    return { name: "pet-meet", ...(isVenueId(at) ? { at } : {}) };
+  }
   if (path === "/gifts/pet") {
     const tab = params.get("tab");
     const items = (params.get("item") ?? "").split(",").filter(id => PET_ITEM_PATTERN.test(id));

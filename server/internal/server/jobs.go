@@ -50,6 +50,7 @@ func (a *Service) jobs() []job {
 		{"reminders", schedule.ReminderTick, a.Schedule.SendDueReminders},
 		{"anniversary alerts", schedule.AnniversaryTick, a.Schedule.SendAnniversaryAlerts},
 		{"pet alerts", pet.PetAlertTick, a.Pet.SendPetAlerts},
+		{"sweep meets", pet.MeetSweepTick, a.Pet.SweepMeets},
 		{"map meetings", geo.MapMeetingTick, a.Geo.SendMapMeetings},
 		{"map arrivals", geo.MapMeetingTick, a.Geo.SendMapArrivals},
 		{"sweep live locations", geo.MapMeetingTick, a.Geo.SweepLiveLocations},

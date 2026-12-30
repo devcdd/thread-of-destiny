@@ -81,7 +81,12 @@ type changeSub struct {
 	wake chan struct{}
 	// 상대가 보낸 실시간 위치(JSON, 멈췄으면 null). 밀리면 마지막 것만 둔다.
 	Live chan []byte
+	// 상대가 만나기에서 보낸 자리와 한 일(JSON, 나갔으면 null). 한 일은 하나씩 의미가 있어서 밀리면 오래된 것부터 버린다.
+	Meet chan []byte
 }
+
+// 받는 화면이 멈췄을 때 쌓아 두는 만나기 소식 수. 걷는 동안 초당 네댓 번 오니 몇 초 치다.
+const meetBacklog = 32
 
 type clientChanges struct {
 	revs map[string]int64
@@ -155,6 +160,31 @@ func (c *changeLog) SendLive(coupleID, fromUserID string, data []byte) {
 	}
 }
 
+// SendMeet는 fromUserID가 만나기에서 보낸 소식을 같은 커플의 다른 사람 화면에 바로 보낸다. 번호를 올리지 않는다.
+func (c *changeLog) SendMeet(coupleID, fromUserID string, data []byte) {
+	c.mu.Lock()
+	defer c.mu.Unlock()
+	couple := c.couples[coupleID]
+	if couple == nil {
+		return
+	}
+	for sub := range couple.subs {
+		if sub.userID == fromUserID {
+			continue
+		}
+		if len(sub.Meet) == cap(sub.Meet) {
+			select {
+			case <-sub.Meet:
+			default:
+			}
+		}
+		select {
+		case sub.Meet <- data:
+		default:
+		}
+	}
+}
+
 func (c *changeLog) Subscribe(coupleID, clientID, userID string, working bool) *changeSub {
 	c.mu.Lock()
 	defer c.mu.Unlock()
@@ -162,7 +192,7 @@ func (c *changeLog) Subscribe(coupleID, clientID, userID string, working bool) *
 	if len(couple.subs) >= changeClientMax {
 		return nil
 	}
-	sub := &changeSub{clientID: clientID, userID: userID, working: working, seenAt: time.Now(), wake: make(chan struct{}, 1), Live: make(chan []byte, 1)}
+	sub := &changeSub{clientID: clientID, userID: userID, working: working, seenAt: time.Now(), wake: make(chan struct{}, 1), Live: make(chan []byte, 1), Meet: make(chan []byte, meetBacklog)}
 	couple.subs[sub] = struct{}{}
 	return sub
 }
@@ -422,6 +452,8 @@ func (a *App) HandleChangesStream(w http.ResponseWriter, r *http.Request) error 
 		case data := <-sub.Live:
 			// data 줄만 읽는 예전 화면이 번호로 잘못 읽지 않게 live라는 다른 줄에 싣는다(apps/web/src/app/changes.ts의 sseReader).
 			err = write("live: %s\n\n", data)
+		case data := <-sub.Meet:
+			err = write("meet: %s\n\n", data)
 		case <-ping.C:
 			err = write(": ping\n\n")
 		}

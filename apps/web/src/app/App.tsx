@@ -37,6 +37,7 @@ import { BoothArchivePage } from "@/features/booth/components/BoothArchivePage";
 import { BoothJamPage } from "@/features/booth/components/BoothJamPage";
 import { AttendanceWatcher } from "@/features/gifts/components/AttendanceWatcher";
 import { GiftWatcher } from "@/features/gifts/components/GiftWatcher";
+import { MeetPage } from "@/features/pet/components/MeetPage";
 import { PetPage } from "@/features/pet/components/PetPage";
 import { MapPage } from "@/features/map/components/MapPage";
 import { clearScanScripts } from "@/features/calendar/scanScripts";
@@ -132,11 +133,11 @@ const Loading = () => {
 
 // 지도와 연인 키우기는 페이지 스크롤을 잠가서 숨겨 둔 채로 두면 다른 화면을 건드린다.
 // 지도는 웹 밑에 네이티브 지도까지 떠 있다. 이 화면들은 떠날 때 버리고 돌아올 때 새로 그린다.
-const UNKEPT_SCREENS = new Set<TRoute["name"]>(["map", "pet", "kakao-callback", "invite"]);
+const UNKEPT_SCREENS = new Set<TRoute["name"]>(["map", "pet", "pet-meet", "kakao-callback", "invite"]);
 const keepsScreen = (path: string) => !UNKEPT_SCREENS.has(parseRoute(path).name);
 
-// 연인 키우기와 지도 화면은 화면 전체를 쓴다.
-const isFullScreenRoute = (route: TRoute) => route.name === "pet" || route.name === "map";
+// 연인 키우기와 만나기, 지도 화면은 화면 전체를 쓴다.
+const isFullScreenRoute = (route: TRoute) => route.name === "pet" || route.name === "pet-meet" || route.name === "map";
 
 // 네컷 만들기의 조작판은 탭 자리까지 쓴다. 소곤소곤은 채팅의 나가기 버튼으로 나가고, 안쪽 화면에서만 앱바가 다시 나오지 않게 모두 숨긴다.
 const hidesTabBarOn = (route: TRoute) => isFullScreenRoute(route) || route.name === "booth-new" || activeTabOf(route) === "/decide";
@@ -228,7 +229,7 @@ const AppBody = () => {
     setJoinError(undefined);
     await resetAll();
     // 다시 로그인했을 때 설정 화면에서 시작하지 않게 끄적끄적으로 돌려 둔다. 먼저 옮기면 로그아웃이 끝날 때까지 로그인된 끄적끄적이 보인다.
-    if (["settings", "stats", "stats-entries", "stats-answers", "stats-photos", "stats-voices", "map", "gifts", "gift-box", "gift-shop", "pet", "booth", "booth-new", "booth-jam"].includes(route.name)) navigate("/", { replace: true });
+    if (["settings", "stats", "stats-entries", "stats-answers", "stats-photos", "stats-voices", "map", "gifts", "gift-box", "gift-shop", "pet", "pet-meet", "booth", "booth-new", "booth-jam"].includes(route.name)) navigate("/", { replace: true });
   };
 
   const handleDeleteAccount = async () => {
@@ -563,6 +564,8 @@ const AppBody = () => {
         return <BoothJamPage key={route.id} me={current} colors={colors} jamId={route.id} />;
       case "pet":
         return <PetPage key={route.mine ? "mine" : "partner"} me={current} startMine={route.mine} />;
+      case "pet-meet":
+        return <MeetPage key={route.at ?? "home"} me={current} startAt={route.at} />;
       case "patch-notes":
         return <PatchNotes />;
       case "decide-new":
@@ -679,7 +682,7 @@ const AppBody = () => {
           current={me ? devKey : me === null ? "guest" : undefined}
           onSelect={switchMode}
           // 연인 키우기는 오른쪽 아래에 통계 버튼이, 채팅은 입력칸이 있어서 한 칸 올린다.
-          raise={["pet", "chat"].includes(route.name) || !(hidesTabBar || HAS_NATIVE_TAB_BAR) ? 1 : 0}
+          raise={["pet", "pet-meet", "chat"].includes(route.name) || !(hidesTabBar || HAS_NATIVE_TAB_BAR) ? 1 : 0}
         />
       )}
     </>

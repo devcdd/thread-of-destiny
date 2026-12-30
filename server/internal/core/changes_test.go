@@ -306,3 +306,55 @@ func TestChangesStreamEndsWhenServerStops(t *testing.T) {
 		t.Fatalf("서버를 끄면 스트림이 제 발로 끝나야 합니다: %v", err)
 	}
 }
+
+func TestChangesStreamCarriesMeet(t *testing.T) {
+	a := &App{Now: time.Now, StartedAt: time.Date(2026, 12, 30, 9, 0, 0, 0, time.UTC)}
+	couple := "couple"
+	srv := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+		httpx.Handler(a.HandleChangesStream).ServeHTTP(w, r.WithContext(context.WithValue(r.Context(), CtxKey{}, User{ID: "u1", CoupleID: &couple})))
+	}))
+	defer srv.Close()
+
+	ctx, cancel := context.WithTimeout(context.Background(), 5*time.Second)
+	defer cancel()
+	req, err := http.NewRequestWithContext(ctx, http.MethodGet, srv.URL, nil)
+	if err != nil {
+		t.Fatal(err)
+	}
+	res, err := srv.Client().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	defer res.Body.Close()
+	lines := bufio.NewScanner(res.Body)
+	// 첫 번호가 왔으면 구독이 붙은 것이다.
+	for lines.Scan() && !strings.HasPrefix(lines.Text(), "data: ") {
+	}
+
+	a.Changes.SendMeet(couple, "u1", []byte(`{"v":"park"}`))
+	a.Changes.SendMeet(couple, "u2", []byte(`{"v":"beach"}`))
+	a.Changes.SendMeet(couple, "u2", []byte("null"))
+	var got []string
+	for len(got) < 2 && lines.Scan() {
+		if meet, ok := strings.CutPrefix(lines.Text(), "meet: "); ok {
+			got = append(got, meet)
+		}
+	}
+	if want := `{"v":"beach"} null`; strings.Join(got, " ") != want {
+		t.Fatalf("상대가 보낸 만나기 소식만 차례로 와야 합니다: %q", got)
+	}
+}
+
+func TestSendMeetDropsOldestWhenBehind(t *testing.T) {
+	var c changeLog
+	sub := c.Subscribe("couple", "phone", "u1", false)
+	for i := range meetBacklog + 3 {
+		c.SendMeet("couple", "u2", fmt.Append(nil, i))
+	}
+	if len(sub.Meet) != meetBacklog {
+		t.Fatalf("%d개가 쌓였습니다", len(sub.Meet))
+	}
+	if got := string(<-sub.Meet); got != "3" {
+		t.Fatalf("오래된 것부터 버려야 하는데 맨 앞이 %s입니다", got)
+	}
+}

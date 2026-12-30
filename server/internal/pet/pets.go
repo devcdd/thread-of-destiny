@@ -421,6 +421,7 @@ func (a *Service) HandleGetPet(w http.ResponseWriter, r *http.Request) error {
 	state["mood"] = partnerMood
 	state["affection"] = affection
 	state["devMode"] = a.Cfg.DevLogin
+	state["meet"] = map[string]any{"partnerAt": a.meetPartnerAt(u)}
 	return httpx.WriteJSON(w, http.StatusOK, state)
 }
 

@@ -1,0 +1,459 @@
+import type { ReactNode } from "react";
+
+/**
+ * 만나기 바깥 장소에 놓는 그림 조각. 방 가구처럼 손그림 선으로 읽어 canvas에 그린다(ink.ts).
+ * 조각마다 바닥에 닿는 가운데가 (0, 0)이고 위쪽이 음수다. 따로 움직이는 부분은 data-part로 이름을 단다
+ */
+
+const WOOD = "#c9966b";
+const WOOD_LIGHT = "#dcae86";
+const TRUNK = "#b98a62";
+const LEAF = "#9ccf9a";
+const LEAF_DARK = "#8cc68f";
+const STEM = "#5f9a5c";
+const CREAM = "#fff6ec";
+const STONE = "#c5cad6";
+const STONE_LIGHT = "#d9dde6";
+const WATER = "#a9dcf0";
+const CORAL = "#e8695a";
+const PINK = "#f7b2c4";
+const BLUE = "#8fb4e3";
+const YELLOW = "#f6cf5f";
+const LAVENDER = "#b9a4e6";
+
+export const LAMP_GLASS_Y = -206;
+
+/** 가로등. 밤에는 유리 자리에 빛을 얹는다 */
+export const Lamp = ({ isLit }: { isLit: boolean }) => (
+  <>
+    <path d="M-14 0 C-10 -8 10 -8 14 0 Z" fill="#6b6f7a" />
+    <path d="M-5 -4 L-3.4 -196 L3.4 -196 L5 -4 Z" fill="#7b808c" />
+    <path d="M-9 -150 h18 M-8 -60 h16" strokeWidth={2.4} />
+    <path d="M-18 -196 C-17 -180 17 -180 18 -196 L14 -222 L-14 -222 Z" fill={isLit ? "#ffe9a8" : "#eef1f5"} />
+    <path d="M-24 -222 C-20 -244 20 -244 24 -222 Z" fill="#4c505c" />
+    <path d="M0 -240 v-8" strokeWidth={4} />
+  </>
+);
+
+export const Bench = () => (
+  <>
+    <path d="M-62 0 L-60 -34 M62 0 L60 -34" strokeWidth={5} />
+    <path d="M-66 -58 L-66 -44 M66 -58 L66 -44 M0 -58 L0 -44" strokeWidth={4} />
+    <path d="M-74 -94 C-40 -98 40 -98 74 -94 C76 -84 76 -72 74 -62 C40 -59 -40 -59 -74 -62 C-76 -72 -76 -84 -74 -94 Z" fill={WOOD_LIGHT} />
+    <path d="M-70 -78 C-40 -80 40 -80 70 -78" strokeWidth={2.2} strokeOpacity={0.45} />
+    <path d="M-78 -46 C-40 -50 40 -50 78 -46 C80 -41 80 -36 78 -31 C40 -28 -40 -28 -78 -31 C-80 -36 -80 -41 -78 -46 Z" fill={WOOD} />
+  </>
+);
+
+type TSignIcon = "park" | "beach" | "village";
+
+const SIGN_ICONS: Record<TSignIcon, ReactNode> = {
+  park: (
+    <>
+      <path d="M-2 -112 v-10" strokeWidth={3} />
+      <path d="M-2 -120 C-16 -120 -18 -134 -8 -138 C-8 -148 8 -148 8 -138 C18 -134 14 -120 -2 -120 Z" fill={LEAF} strokeWidth={2.2} />
+    </>
+  ),
+  beach: (
+    <>
+      <path d="M-18 -120 c5 -7 10 -7 14 0 c5 7 10 7 14 0 M-18 -130 c5 -7 10 -7 14 0 c5 7 10 7 14 0" stroke="#5b9fd0" strokeWidth={3} />
+      <circle cx="14" cy="-138" r="5" fill={YELLOW} strokeWidth={2} />
+    </>
+  ),
+  village: (
+    <>
+      <path d="M-14 -112 v-16 l12 -12 l12 12 v16 Z" fill={CREAM} strokeWidth={2.2} />
+      <path d="M-18 -126 l16 -16 l16 16" strokeWidth={2.6} stroke={CORAL} />
+    </>
+  ),
+};
+
+/** 길목의 화살표 팻말. isLeft면 왼쪽을 가리킨다 */
+export const Sign = ({ icon, isLeft = false }: { icon: TSignIcon; isLeft?: boolean }) => (
+  <>
+    <path d="M-5 0 L-4 -110 L4 -110 L5 0 Z" fill={TRUNK} />
+    <g transform={isLeft ? "scale(-1 1)" : undefined}>
+      <path d="M-46 -152 L34 -152 L58 -127 L34 -102 L-46 -102 Z" fill="#ecd6bb" />
+    </g>
+    {SIGN_ICONS[icon]}
+  </>
+);
+
+export interface IHouseLook {
+  wall: string;
+  roof: string;
+  isLit: boolean;
+}
+
+/** 집 앞모습. 벽은 그 집 방의 벽지 색, 지붕은 커튼 색으로 칠해서 방을 꾸미면 집도 달라진다 */
+export const House = ({ wall, roof, isLit }: IHouseLook) => {
+  const glass = isLit ? "#ffe08a" : "#cfe6f7";
+  return (
+    <>
+      <path d="M92 -300 L92 -372 L132 -372 L132 -268 Z" fill="#e3b9a0" />
+      <path d="M86 -372 h52 v-12 h-52 Z" fill="#c98f76" />
+      <path d="M-172 0 C-174 -70 -174 -140 -172 -214 L172 -214 C174 -140 174 -70 172 0 Z" fill={wall} />
+      <path d="M-172 -16 C-60 -20 60 -20 172 -16 L172 0 L-172 0 Z" fill="#ffffff" fillOpacity={0.6} strokeWidth={2.2} strokeOpacity={0.5} />
+      <path d="M-212 -200 C-150 -262 -70 -326 0 -368 C70 -326 150 -262 212 -200 C150 -214 -150 -214 -212 -200 Z" fill={roof} />
+      <path d="M-120 -250 c30 -8 60 -8 80 -2 M40 -252 c30 -6 60 -4 84 2 M-50 -300 c30 -6 70 -6 100 0" strokeWidth={2.4} strokeOpacity={0.35} />
+      <circle cx="0" cy="-262" r="22" fill={glass} />
+      <path d="M0 -284 v44 M-22 -262 h44" strokeWidth={2.4} />
+      <path d="M-44 0 L-44 -122 C-44 -152 44 -152 44 -122 L44 0 Z" fill={TRUNK} />
+      <path d="M-36 0 L-36 -120 C-36 -144 36 -144 36 -120 L36 0 Z" fill={WOOD_LIGHT} />
+      <circle cx="0" cy="-100" r="14" fill={glass} strokeWidth={2.4} />
+      <circle cx="24" cy="-58" r="4.4" fill={YELLOW} strokeWidth={2} />
+      <path d="M0 -172 c-8 -5 -12 -9 -12 -14 c0 -4 3 -6 6 -6 c3 0 5 2 6 4 c1 -2 3 -4 6 -4 c3 0 6 2 6 6 c0 5 -4 9 -12 14 Z" fill={CORAL} strokeWidth={2.2} />
+      {[-106, 106].map(x => (
+        <g key={x} transform={`translate(${x} 0)`}>
+          <path d="M-36 -150 C-12 -153 12 -153 36 -150 C38 -128 38 -106 36 -84 C12 -81 -12 -81 -36 -84 C-38 -106 -38 -128 -36 -150 Z" fill={glass} />
+          <path d="M0 -151 v68 M-37 -117 h74" strokeWidth={2.6} />
+          <path d="M-44 -84 h88 l-6 20 h-76 Z" fill={WOOD} />
+          <circle cx="-22" cy="-92" r="8" fill={PINK} strokeWidth={2} />
+          <circle cx="0" cy="-95" r="8" fill={YELLOW} strokeWidth={2} />
+          <circle cx="22" cy="-92" r="8" fill={LAVENDER} strokeWidth={2} />
+        </g>
+      ))}
+      <path d="M-60 0 L-54 -8 L54 -8 L60 0 Z" fill={STONE_LIGHT} />
+    </>
+  );
+};
+
+export const BigTree = ({ leaf = LEAF }: { leaf?: string }) => (
+  <>
+    <path d="M-20 0 C-14 -40 -16 -92 -12 -132 L12 -132 C16 -92 14 -40 22 0 Z" fill={TRUNK} />
+    <path d="M-6 -40 c4 6 4 14 0 20 M6 -90 c-3 6 -3 12 0 18" strokeWidth={2.2} strokeOpacity={0.5} />
+    <path d="M0 -122 C-70 -112 -118 -150 -106 -202 C-132 -246 -86 -302 -30 -290 C-10 -332 70 -328 86 -284 C136 -278 144 -208 110 -184 C124 -134 62 -106 0 -122 Z" fill={leaf} />
+    <path d="M-44 -206 c12 8 26 8 34 0 M30 -244 c10 6 22 4 30 -4 M40 -168 c8 5 18 4 24 -2" strokeWidth={2.4} strokeOpacity={0.55} />
+  </>
+);
+
+export const Bush = ({ leaf = LEAF_DARK, k = 1 }: { leaf?: string; k?: number }) => (
+  <g transform={`scale(${k})`} strokeWidth={3 / k}>
+    <path d="M-52 0 C-66 -30 -42 -56 -16 -46 C-6 -72 36 -70 42 -44 C66 -46 72 -14 52 0 Z" fill={leaf} />
+    <path d="M-18 -28 c6 4 12 4 16 0 M16 -24 c5 3 10 2 14 -2" strokeWidth={2.2 / k} strokeOpacity={0.55} />
+  </g>
+);
+
+/** 길이 120짜리 울타리 한 칸 */
+export const Fence = () => (
+  <>
+    {[-48, -24, 0, 24, 48].map(x => (
+      <path key={x} d={`M${x - 8} 0 L${x - 8} -46 L${x} -56 L${x + 8} -46 L${x + 8} 0 Z`} fill={CREAM} />
+    ))}
+    <path d="M-60 -34 h120 M-60 -16 h120" strokeWidth={3.4} />
+  </>
+);
+
+/** 꽃 한 송이. 줄기 밑이 (0, 0)이다 */
+export const Bloom = ({ color, k = 1 }: { color: string; k?: number }) => (
+  <g transform={`scale(${k})`} strokeWidth={2.2 / k}>
+    <path d="M0 0 C1 -10 -1 -18 0 -26" stroke={STEM} strokeWidth={2.8 / k} />
+    <path d="M0 -10 c6 -1 9 -5 9 -9" stroke={STEM} strokeWidth={2.4 / k} />
+    {[0, 72, 144, 216, 288].map(turn => (
+      <ellipse key={turn} cx="0" cy="-39" rx="4.6" ry="6" fill={color} transform={`rotate(${turn} 0 -32)`} />
+    ))}
+    <circle cx="0" cy="-32" r="3.6" fill={YELLOW} />
+  </g>
+);
+
+export const Tuft = ({ k = 1 }: { k?: number }) => (
+  <g transform={`scale(${k})`}>
+    <path d="M-8 0 l4 -12 l4 12 M2 0 l4 -9 l4 9" stroke={STEM} strokeWidth={2.6 / k} />
+  </g>
+);
+
+export const Rock = ({ k = 1 }: { k?: number }) => (
+  <g transform={`scale(${k})`} strokeWidth={3 / k}>
+    <path d="M-40 0 C-46 -26 -12 -42 14 -34 C40 -32 50 -10 40 0 Z" fill={STONE} />
+    <path d="M-18 -22 c8 -6 18 -6 26 -2" strokeWidth={2.2 / k} strokeOpacity={0.5} />
+  </g>
+);
+
+/** 분수. 물줄기(spray)는 따로 일렁인다 */
+export const Fountain = () => (
+  <>
+    <path d="M-98 -22 C-96 14 96 14 98 -22 C60 -2 -60 -2 -98 -22 Z" fill={STONE} />
+    <ellipse cx="0" cy="-22" rx="98" ry="24" fill={STONE_LIGHT} />
+    <ellipse cx="0" cy="-23" rx="82" ry="17" fill={WATER} />
+    <path d="M-50 -24 c14 -5 28 -5 40 0 M16 -18 c12 -4 24 -4 34 0" stroke="#ffffff" strokeWidth={2.4} strokeOpacity={0.8} />
+    <path d="M-13 -24 L-9 -78 L9 -78 L13 -24 Z" fill={STONE_LIGHT} />
+    <path d="M-38 -80 C-32 -62 32 -62 38 -80 C22 -88 -22 -88 -38 -80 Z" fill={STONE} />
+    <g data-part="spray" stroke="#6fbfe6" strokeWidth={3.4}>
+      <path d="M0 -84 L0 -128 M-4 -86 C-8 -118 -30 -120 -40 -92 M4 -86 C8 -118 30 -120 40 -92" />
+      <path d="M-46 -84 v8 M46 -84 v8 M0 -136 v-6" strokeWidth={2.6} />
+    </g>
+  </>
+);
+
+export const Mailbox = () => (
+  <>
+    <path d="M-5 0 L-4 -62 L4 -62 L5 0 Z" fill={TRUNK} />
+    <path d="M-28 -60 L-28 -94 C-28 -116 28 -116 28 -94 L28 -60 Z" fill={CORAL} />
+    <path d="M-15 -88 h30" strokeWidth={4} />
+    <path d="M28 -84 L42 -84 L42 -100 L34 -100" fill={YELLOW} />
+    <path d="M-8 -72 c-5 -3 -7 -6 -7 -9 c0 -2 2 -4 4 -4 c1 0 3 1 3 3 c1 -2 2 -3 4 -3 c2 0 4 2 4 4 c0 3 -3 6 -8 9 Z" fill={CREAM} strokeWidth={1.8} />
+  </>
+);
+
+/** 앉아 있는 고양이. 꼬리(wag)는 살랑거린다 */
+export const Cat = () => (
+  <>
+    <g data-part="wag">
+      <path d="M16 -6 C34 -6 40 -26 30 -38" strokeWidth={9} stroke="#2d2b28" />
+      <path d="M16 -6 C34 -6 40 -26 30 -38" strokeWidth={5} stroke="#f3b77a" />
+    </g>
+    <path d="M-19 0 C-25 -20 -15 -36 0 -36 C15 -36 25 -20 19 0 Z" fill="#f3b77a" />
+    <path d="M-17 -44 L-19 -62 L-7 -54 C-3 -56 3 -56 7 -54 L19 -62 L17 -44 C20 -30 10 -24 0 -24 C-10 -24 -20 -30 -17 -44 Z" fill="#f3b77a" />
+    <path d="M-7 -42 v-3 M7 -42 v-3" strokeWidth={3.4} />
+    <path d="M-3 -36 c2 2 4 2 6 0" strokeWidth={2} />
+    <path d="M-8 -8 v8 M8 -8 v8" strokeWidth={2.2} strokeOpacity={0.5} />
+    <path d="M-6 -20 c4 3 8 3 12 0" stroke="#ffffff" strokeWidth={5} strokeOpacity={0.7} />
+  </>
+);
+
+/** 연못. 가운데가 (0, 0)이고 바닥에 깔린다 */
+export const Pond = () => (
+  <>
+    <ellipse cx="0" cy="0" rx="218" ry="58" fill={WATER} />
+    <path d="M-150 -14 c30 -10 64 -10 90 -2 M20 18 c30 -8 70 -8 104 2 M-60 30 c16 -5 34 -5 50 0" stroke="#ffffff" strokeWidth={3} strokeOpacity={0.75} />
+    <ellipse cx="-104" cy="16" rx="24" ry="9" fill={LEAF} />
+    <path d="M-104 16 l14 -6" strokeWidth={2} />
+    <ellipse cx="-70" cy="26" rx="16" ry="6" fill={LEAF_DARK} />
+    <circle cx="-108" cy="10" r="6" fill={PINK} strokeWidth={2} />
+    <ellipse cx="128" cy="-22" rx="20" ry="7" fill={LEAF} />
+    <path d="M-178 -30 l-4 -52 M-166 -34 l2 -44 M-190 -24 l-8 -40" stroke={STEM} strokeWidth={3} />
+    <path d="M-182 -82 v-16 M-164 -78 v-14" stroke="#8a5f41" strokeWidth={6} />
+    <path d="M176 -28 l4 -46 M188 -24 l8 -38" stroke={STEM} strokeWidth={3} />
+    <path d="M180 -74 v-14" stroke="#8a5f41" strokeWidth={6} />
+  </>
+);
+
+/** 오리. 몸 가운데 물에 닿는 곳이 (0, 0)이고 오른쪽을 본다 */
+export const Duck = ({ body = "#ffffff" }: { body?: string }) => (
+  <>
+    <path d="M-18 -2 C-22 -16 8 -20 16 -8 C18 2 -12 6 -18 -2 Z" fill={body} />
+    <path d="M-12 -8 c6 -3 12 -3 16 0" strokeWidth={2} strokeOpacity={0.4} />
+    <circle cx="12" cy="-20" r="8.4" fill={body} />
+    <path d="M19 -21 l9 2 l-9 4 Z" fill="#f6a94a" strokeWidth={2} />
+    <path d="M13 -22 v-1" strokeWidth={3} />
+  </>
+);
+
+/** 그네 틀. 줄과 발판은 SwingSeat을 틀 위쪽 가로대에 달아 따로 흔든다 */
+export const SwingFrame = () => (
+  <>
+    <path d="M-176 0 L-152 -250 L-140 -250 L-160 0 Z M-124 0 L-146 -250 L-134 -250 L-108 0 Z" fill={WOOD} />
+    <path d="M176 0 L152 -250 L140 -250 L160 0 Z M124 0 L146 -250 L134 -250 L108 0 Z" fill={WOOD} />
+    <path d="M-162 -262 L162 -262 C166 -256 166 -250 162 -244 L-162 -244 C-166 -250 -166 -256 -162 -262 Z" fill={WOOD_LIGHT} />
+  </>
+);
+
+export const SWING_ROPE = 196;
+
+/** 그네 한 자리. 가로대에 매단 곳이 (0, 0)이다 */
+export const SwingSeat = () => (
+  <>
+    <path d={`M-17 0 L-20 ${SWING_ROPE} M17 0 L20 ${SWING_ROPE}`} strokeWidth={2.6} />
+    <path d={`M-27 ${SWING_ROPE} h54 v9 h-54 Z`} fill={CORAL} />
+  </>
+);
+
+export const PicnicMat = ({ color = PINK }: { color?: string }) => (
+  <>
+    <path d="M-118 -28 L104 -32 L126 28 L-104 32 Z" fill={color} />
+    <path d="M-74 -29 L-60 31 M-30 -30 L-16 30 M14 -30 L28 30 M58 -31 L72 29" stroke="#ffffff" strokeWidth={5} strokeOpacity={0.7} />
+    <path d="M-114 -8 L112 -12 M-108 12 L120 8" stroke="#ffffff" strokeWidth={5} strokeOpacity={0.7} />
+  </>
+);
+
+export const Basket = () => (
+  <>
+    <path d="M-20 -26 C-18 -52 18 -52 20 -26" strokeWidth={4} />
+    <path d="M-26 -28 L-22 0 L22 0 L26 -28 Z" fill={WOOD_LIGHT} />
+    <path d="M-24 -18 h48 M-23 -9 h46 M-10 -28 v28 M10 -28 v28" strokeWidth={2} strokeOpacity={0.5} />
+    <path d="M-28 -28 C-14 -36 14 -36 28 -28 C14 -24 -14 -24 -28 -28 Z" fill={CORAL} />
+  </>
+);
+
+export const Ball = () => (
+  <>
+    <circle cx="0" cy="-16" r="16" fill="#ffffff" />
+    <path d="M-15 -20 C-6 -12 6 -12 15 -20 M-12 -6 C-4 -14 4 -14 12 -6" stroke={CORAL} strokeWidth={3.4} />
+  </>
+);
+
+export const BeachBall = () => (
+  <>
+    <circle cx="0" cy="-20" r="20" fill="#ffffff" />
+    <path d="M0 -40 C-14 -32 -14 -8 0 0 C-22 0 -26 -34 0 -40 Z" fill={CORAL} strokeWidth={2.2} />
+    <path d="M0 -40 C14 -32 14 -8 0 0 C22 0 26 -34 0 -40 Z" fill={BLUE} strokeWidth={2.2} />
+    <circle cx="0" cy="-20" r="20" />
+  </>
+);
+
+/** 파라솔. 기둥 밑이 (0, 0)이다 */
+export const Parasol = () => (
+  <>
+    <path d="M-4 0 L-2.4 -226 L2.4 -226 L4 0 Z" fill="#ecd6bb" />
+    <path d="M-134 -196 C-112 -276 112 -276 134 -196 C104 -208 72 -208 45 -196 C16 -208 -16 -208 -45 -196 C-72 -208 -104 -208 -134 -196 Z" fill={CORAL} />
+    <path d="M0 -256 C-22 -244 -42 -220 -45 -196 C-16 -208 16 -208 45 -196 C42 -220 22 -244 0 -256 Z" fill={CREAM} />
+    <path d="M0 -256 C-50 -252 -94 -230 -104 -203 C-118 -207 -128 -203 -134 -196 C-116 -240 -64 -256 0 -256 Z" fill={CREAM} strokeWidth={2.4} />
+    <path d="M0 -256 C50 -252 94 -230 104 -203 C118 -207 128 -203 134 -196 C116 -240 64 -256 0 -256 Z" fill={CREAM} strokeWidth={2.4} />
+    <circle cx="0" cy="-258" r="6" fill={YELLOW} />
+  </>
+);
+
+/** 모래성. stage가 오를수록 커진다. 0이면 양동이와 삽만 있다 */
+export const Castle = ({ stage }: { stage: number }) => (
+  <>
+    {stage === 0 && (
+      <>
+        <path d="M-16 0 L-20 -26 L10 -26 L6 0 Z" fill={BLUE} />
+        <path d="M-20 -26 C-16 -42 6 -42 10 -26" strokeWidth={2.6} />
+        <path d="M22 0 L34 -34" strokeWidth={4} />
+        <path d="M28 -32 l12 -4 l4 12 l-12 4 Z" fill={CORAL} strokeWidth={2.4} />
+      </>
+    )}
+    {stage >= 1 && <path d="M-44 0 C-42 -24 42 -24 44 0 Z" fill="#ecd39c" />}
+    {stage >= 2 && <path d="M-22 -14 L-20 -52 L-25 -52 L-25 -63 L-15 -63 L-15 -57 L-5 -57 L-5 -63 L5 -63 L5 -57 L15 -57 L15 -63 L25 -63 L25 -52 L20 -52 L22 -14 Z" fill="#f0dba8" />}
+    {stage >= 2 && <path d="M-6 -16 v-12 c0 -8 12 -8 12 0 v12 Z" fill="#c9a86a" strokeWidth={2.2} />}
+    {stage >= 3 && (
+      <>
+        <path d="M-48 -6 L-46 -36 L-50 -36 L-50 -45 L-42 -45 L-42 -40 L-34 -40 L-34 -45 L-26 -45 L-26 -36 L-30 -36 L-28 -6 Z" fill="#f0dba8" />
+        <path d="M48 -6 L46 -36 L50 -36 L50 -45 L42 -45 L42 -40 L34 -40 L34 -45 L26 -45 L26 -36 L30 -36 L28 -6 Z" fill="#f0dba8" />
+        <path d="M0 -62 V-96" strokeWidth={2.8} />
+        <path d="M0 -96 L22 -89 L0 -81 Z" fill={CORAL} strokeWidth={2.4} />
+      </>
+    )}
+  </>
+);
+
+export const Palm = () => (
+  <>
+    <path d="M-14 0 C-6 -92 8 -184 40 -262 L60 -256 C32 -178 22 -90 16 0 Z" fill={WOOD} />
+    <path d="M-8 -50 c8 -3 16 -3 22 -1 M-2 -106 c8 -3 16 -3 22 0 M8 -160 c8 -3 16 -2 22 1 M22 -210 c8 -2 14 -1 20 2" strokeWidth={2.2} strokeOpacity={0.5} />
+    <g data-part="frond">
+      <path d="M50 -262 C92 -306 156 -298 186 -246 C146 -270 104 -268 50 -262 Z" fill={LEAF_DARK} />
+      <path d="M50 -262 C70 -322 122 -350 172 -338 C128 -326 92 -300 50 -262 Z" fill={LEAF} />
+      <path d="M50 -262 C20 -322 -34 -344 -84 -326 C-40 -320 0 -298 50 -262 Z" fill={LEAF} />
+      <path d="M50 -262 C8 -300 -52 -292 -82 -240 C-42 -266 0 -266 50 -262 Z" fill={LEAF_DARK} />
+      <path d="M50 -262 C52 -312 44 -348 26 -376 C66 -352 70 -308 50 -262 Z" fill={LEAF} />
+    </g>
+    <circle cx="42" cy="-252" r="9" fill="#8a5f41" strokeWidth={2.4} />
+    <circle cx="58" cy="-248" r="9" fill="#8a5f41" strokeWidth={2.4} />
+  </>
+);
+
+/** 모닥불. 불꽃(flame, flame-b)은 켰을 때만 그린다 */
+export const Campfire = () => (
+  <>
+    <ellipse cx="-30" cy="0" rx="9" ry="6" fill={STONE} strokeWidth={2.2} />
+    <ellipse cx="30" cy="0" rx="9" ry="6" fill={STONE} strokeWidth={2.2} />
+    <ellipse cx="0" cy="5" rx="9" ry="6" fill={STONE} strokeWidth={2.2} />
+    <path d="M-30 -6 L26 -20 L30 -10 L-26 4 Z" fill={TRUNK} />
+    <path d="M30 -6 L-26 -20 L-30 -10 L26 4 Z" fill={WOOD} />
+    <path data-part="flame" d="M0 -10 C-26 -30 -10 -54 -2 -78 C10 -56 28 -32 0 -10 Z" fill="#f6a94a" />
+    <path data-part="flame-b" d="M0 -12 C-12 -26 -4 -40 1 -54 C8 -40 14 -26 0 -12 Z" fill={YELLOW} strokeWidth={2} />
+  </>
+);
+
+export const Log = () => (
+  <>
+    <path d="M-40 -24 C-44 -14 -44 -6 -40 4 L38 4 C44 -4 44 -16 38 -24 Z" fill={TRUNK} />
+    <ellipse cx="38" cy="-10" rx="7" ry="14" fill={WOOD_LIGHT} />
+    <path d="M-26 -10 h22 M0 -2 h18" strokeWidth={2.2} strokeOpacity={0.5} />
+  </>
+);
+
+/** 모래 위에 올려 둔 작은 배 */
+export const Boat = () => (
+  <>
+    <path d="M70 -52 L148 -4" strokeWidth={5} stroke="#2d2b28" />
+    <path d="M70 -52 L148 -4" strokeWidth={2.4} stroke={WOOD_LIGHT} />
+    <path d="M-128 -52 L128 -52 C116 -10 72 4 0 4 C-72 4 -116 -10 -128 -52 Z" fill={BLUE} />
+    <path d="M-128 -52 L128 -52 L122 -38 C60 -34 -60 -34 -122 -38 Z" fill={CREAM} />
+    <path d="M-70 -20 c40 8 100 8 140 0" stroke="#ffffff" strokeWidth={3} strokeOpacity={0.6} />
+    <path d="M142 -12 l14 4 l-4 14 l-14 -4 Z" fill={WOOD} strokeWidth={2.4} />
+  </>
+);
+
+export const Shell = ({ color = "#f7c6d3" }: { color?: string }) => (
+  <>
+    <path d="M-13 0 C-18 -16 18 -16 13 0 Z" fill={color} strokeWidth={2.4} />
+    <path d="M0 0 v-11 M-6 0 l-3 -9 M6 0 l3 -9" strokeWidth={1.8} strokeOpacity={0.6} />
+  </>
+);
+
+export const Starfish = () => <path d="M0 -24 l5 9 l11 1 l-8 8 l3 11 l-11 -6 l-11 6 l3 -11 l-8 -8 l11 -1 Z" fill="#f6a94a" strokeWidth={2.4} />;
+
+/** 게. 다리(legs)는 걸을 때 까딱인다 */
+export const Crab = () => (
+  <>
+    <g data-part="legs">
+      <path d="M-12 -6 l-10 6 M-10 -3 l-8 8 M12 -6 l10 6 M10 -3 l8 8" strokeWidth={2.6} />
+    </g>
+    <path d="M-14 -10 l-8 -8 M14 -10 l8 -8" strokeWidth={2.6} />
+    <circle cx="-24" cy="-20" r="5" fill={CORAL} strokeWidth={2.2} />
+    <circle cx="24" cy="-20" r="5" fill={CORAL} strokeWidth={2.2} />
+    <ellipse cx="0" cy="-9" rx="15" ry="10" fill={CORAL} />
+    <path d="M-5 -18 v-6 M5 -18 v-6" strokeWidth={2.6} />
+  </>
+);
+
+/** 멀리 떠 있는 돛단배. 물에 닿는 가운데가 (0, 0)이다 */
+export const Sailboat = () => (
+  <>
+    <path d="M0 -8 V-62" strokeWidth={2.6} />
+    <path d="M3 -60 L32 -14 L3 -14 Z" fill={CREAM} strokeWidth={2.4} />
+    <path d="M-3 -52 L-22 -14 L-3 -14 Z" fill={PINK} strokeWidth={2.4} />
+    <path d="M-30 -10 L34 -10 C28 2 -22 2 -30 -10 Z" fill={WOOD} strokeWidth={2.4} />
+  </>
+);
+
+/** 섬과 등대. 수평선에 닿는 가운데가 (0, 0)이다 */
+export const Island = ({ isLit }: { isLit: boolean }) => (
+  <>
+    <path d="M-150 0 C-120 -40 -50 -56 0 -44 C40 -62 110 -44 150 0 Z" fill="#a8d6a0" strokeWidth={2.6} />
+    <path d="M36 -46 L42 -124 L62 -124 L68 -46 Z" fill={CREAM} strokeWidth={2.6} />
+    <path d="M39 -80 h26 M40 -100 h24" stroke={CORAL} strokeWidth={6} />
+    <path d="M38 -124 h28 v-18 h-28 Z" fill={isLit ? "#ffe08a" : "#cfe6f7"} strokeWidth={2.4} />
+    <path d="M34 -142 L52 -160 L70 -142 Z" fill={CORAL} strokeWidth={2.4} />
+    <path d="M-70 -42 c-12 0 -16 -14 -6 -18 c0 -10 16 -10 16 0 c10 4 6 18 -10 18 Z" fill={LEAF_DARK} strokeWidth={2.2} />
+  </>
+);
+
+export const Cloud = ({ k = 1 }: { k?: number }) => (
+  <g transform={`scale(${k})`} strokeWidth={2.6 / k}>
+    <path d="M-52 0 C-70 -2 -70 -28 -48 -28 C-46 -52 -8 -56 0 -34 C14 -52 50 -42 44 -20 C66 -20 66 0 48 0 Z" fill="#ffffff" />
+  </g>
+);
+
+/** 나비. 날개(flap)는 접었다 편다 */
+export const Butterfly = ({ color }: { color: string }) => (
+  <>
+    <g data-part="flap">
+      <path d="M0 0 C-14 -16 -22 -4 -10 4 C-18 10 -8 16 0 4 Z" fill={color} strokeWidth={1.8} />
+      <path d="M0 0 C14 -16 22 -4 10 4 C18 10 8 16 0 4 Z" fill={color} strokeWidth={1.8} />
+    </g>
+    <path d="M0 -4 v10" strokeWidth={2.6} />
+  </>
+);
+
+/** 집 안 오른쪽 벽의 문. 문턱 가운데가 (0, 0)이다 */
+export const HomeDoor = () => (
+  <>
+    <path d="M-44 0 L-44 -132 C-44 -160 44 -160 44 -132 L44 0 Z" fill={TRUNK} />
+    <path d="M-35 0 L-35 -130 C-35 -150 35 -150 35 -130 L35 0 Z" fill={WOOD_LIGHT} />
+    <circle cx="0" cy="-104" r="15" fill="#cfe6f7" strokeWidth={2.6} />
+    <path d="M0 -119 v30 M-15 -104 h30" strokeWidth={2} />
+    <path d="M-26 -70 h52 v48 h-52 Z" strokeWidth={2.2} strokeOpacity={0.4} />
+    <circle cx="24" cy="-62" r="4.6" fill={YELLOW} strokeWidth={2.2} />
+  </>
+);
+
+export const DoorMat = () => (
+  <>
+    <path d="M-46 2 L46 2 L54 24 L-54 24 Z" fill={PINK} />
+    <path d="M-34 13 h68" stroke="#ffffff" strokeWidth={4} strokeOpacity={0.7} />
+  </>
+);

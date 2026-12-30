@@ -1,0 +1,120 @@
+import { Doodle, INK } from "./PetIcons";
+
+interface IIconProps {
+  className?: string;
+}
+
+const HAND =
+  "M17.2 43 14.6 33c-1.6-2.8-4.6-6-6.6-8.6-1.6-2.2.8-4.6 3-3.2 1.6 1 3 2.6 4 4L14.4 14c0-3.6 5.6-3.6 5.6 0l.2 8 .2-11c0-3.6 5.8-3.6 5.8 0v11l.4-9c.2-3.4 5.6-3.2 5.4.2l-.2 9.8.6-5.4c.2-3.2 5-3 4.8.2L36.4 31c-.4 5-1.6 8.8-3.4 12Z";
+
+/** 만나기. 나란히 선 두 얼굴과 그 사이의 하트 */
+export const MeetIcon = ({ className }: IIconProps) => (
+  <Doodle className={className}>
+    <path d="M6.4 41.2c.6-5.4 3.8-8.6 8.4-8.6s7.8 3.2 8.4 8.6" fill="#8fb4e3" />
+    <path d="M24.8 41.2c.6-5.4 3.8-8.6 8.4-8.6s7.8 3.2 8.4 8.6" fill="#f7b2c4" />
+    <circle cx="14.8" cy="23.4" r="7.2" fill="#ffe3cf" />
+    <circle cx="33.2" cy="23.4" r="7.2" fill="#ffe3cf" />
+    <path d="M24 13c-2.4-1.7-4.2-3.3-4.2-5.3 0-1.3 1-2.3 2.2-2.3.9 0 1.6.5 2 1.5.4-1 1.1-1.5 2-1.5 1.2 0 2.2 1 2.2 2.3 0 2-1.8 3.6-4.2 5.3Z" fill="#e8695a" strokeWidth={2} />
+  </Doodle>
+);
+
+/** 말하기. 점 세 개가 든 말풍선 */
+export const TalkIcon = ({ className }: IIconProps) => (
+  <Doodle className={className}>
+    <path d="M24 8.2c9.8-.2 17.2 5.4 17.2 12.8 0 7.2-7.2 12.8-16.6 13-1.6 0-3.2-.2-4.6-.4l-6.6 5c-.8.6-1.8 0-1.6-1l1-5.6C8.6 29.6 6.8 25.6 6.8 21 7 13.8 14.2 8.4 24 8.2Z" fill="#ffffff" />
+    <circle cx="16.8" cy="21.2" r="1.9" fill={INK} stroke="none" />
+    <circle cx="24" cy="21.2" r="1.9" fill={INK} stroke="none" />
+    <circle cx="31.2" cy="21.2" r="1.9" fill={INK} stroke="none" />
+  </Doodle>
+);
+
+/** 표현. 활짝 웃는 얼굴 */
+export const EmoteIcon = ({ className }: IIconProps) => (
+  <Doodle className={className}>
+    <circle cx="24" cy="24" r="15.6" fill="#f6cf5f" />
+    <path d="M18 19.8v2.8M30 19.8v2.8" strokeWidth={3} />
+    <path d="M16.8 27.4c2 3.8 4.4 5.4 7.2 5.4s5.2-1.6 7.2-5.4Z" fill="#ffffff" />
+  </Doodle>
+);
+
+/** 인사. 흔드는 손 */
+export const WaveIcon = ({ className }: IIconProps) => (
+  <Doodle className={className}>
+    <path d={HAND} fill="#ffe3cf" />
+    <path d="M5.6 14.6c.4-2.6 1.6-4.8 3.6-6.4M42.6 15c-.2-2.4-1.2-4.6-3-6.4" strokeWidth={2} />
+  </Doodle>
+);
+
+/** 폴짝. 위로 뛰는 화살표와 발밑의 바닥 */
+export const HopIcon = ({ className }: IIconProps) => (
+  <Doodle className={className}>
+    <path d="M24 30.4V9.8M15.6 17.6 24 9.2l8.4 8.4" strokeWidth={3.4} />
+    <path d="M12.4 39c3.6-2 7.4-3 11.6-3s8 1 11.6 3" />
+    <path d="M8.2 31.2 6 29.6M39.8 31.2l2.2-1.6" strokeWidth={2} />
+  </Doodle>
+);
+
+/** 춤. 이어진 음표 둘 */
+export const DanceIcon = ({ className }: IIconProps) => (
+  <Doodle className={className}>
+    <path d="M18.6 34V13.4l17-3.6v20.4M18.6 19.6l17-3.6" />
+    <ellipse cx="14.4" cy="34.4" rx="4.4" ry="3.4" fill="#b7a3e3" />
+    <ellipse cx="31.4" cy="30.6" rx="4.4" ry="3.4" fill="#b7a3e3" />
+  </Doodle>
+);
+
+/** 하트 날리기 */
+export const HeartEmoteIcon = ({ className }: IIconProps) => (
+  <Doodle className={className}>
+    <path d="M24 39c-8.2-5.6-14.2-10.8-14.2-17.6 0-4.4 3-7.4 6.8-7.4 3.2 0 5.8 2.2 7.4 5.6 1.6-3.4 4.2-5.6 7.4-5.6 3.8 0 6.8 3 6.8 7.4 0 6.8-6 12-14.2 17.6Z" fill="#e8695a" />
+    <path d="M16.4 18.4c-1.2-.2-2.2.6-2.4 2" stroke="#ffffff" strokeWidth={2} />
+    <path d="M39.4 6.4v4.4M37.2 8.6h4.4" strokeWidth={2} />
+  </Doodle>
+);
+
+/** 신나. 반짝이는 별 */
+export const CheerIcon = ({ className }: IIconProps) => (
+  <Doodle className={className}>
+    <path d="M24 7.2l4.6 10.4 11.2 1.2-8.4 7.6 2.4 11.2L24 31.8l-9.8 5.8 2.4-11.2-8.4-7.6 11.2-1.2Z" fill="#f6cf5f" />
+    <path d="M40.4 31.4v4M38.4 33.4h4M7.4 7.6v3.6M5.6 9.4h3.6" strokeWidth={2} />
+  </Doodle>
+);
+
+/** 하이파이브. 마주친 두 손바닥 */
+export const FiveIcon = ({ className }: IIconProps) => {
+  const palm = "M6.6 42 9 30.2c.6-3-.4-7.2 0-10.6.3-2.6 3.8-2.4 4 .2l.4 5.4 1.4-12.6c.3-2.8 4.2-2.4 4 .4l-.6 12.2 3.2 1.2c1.8.7 2.4 2.4 1.9 4.4L20.8 42Z";
+  return (
+    <Doodle className={className}>
+      <path d={palm} fill="#ffe3cf" />
+      <path d={palm} fill="#ffe3cf" transform="translate(48 0) scale(-1 1)" />
+      <path d="M24 5.6v4.8M18.2 7.2l1.4 3.6M29.8 7.2l-1.4 3.6" strokeWidth={2} />
+    </Doodle>
+  );
+};
+
+/** 손잡기. 맞잡은 두 손과 하트 */
+export const HoldIcon = ({ className }: IIconProps) => (
+  <Doodle className={className}>
+    <path d="M4.8 34.8c5.2-.8 9.6-3.4 13-7.4 1.6-1.9 4.2-2.1 6.1-.6l6.4 5.1c1.5 1.2 1.5 3.3 0 4.5-1.2 1-3 1-4.2 0l-3.4-2.8" fill="#ffe3cf" />
+    <path d="M43.2 34.8c-5.2-.8-9.6-3.4-13-7.4-1.6-1.9-4.2-2.1-6.1-.6l-4.9 4.1c-1.5 1.2-1.3 3.2.2 4.2 1.2.8 2.8.6 3.8-.4l3-2.8" fill="#ffe3cf" />
+    <path d="M24 18.2c-2.8-1.9-4.8-3.8-4.8-6.1 0-1.5 1.1-2.6 2.5-2.6 1 0 1.9.6 2.3 1.7.4-1.1 1.3-1.7 2.3-1.7 1.4 0 2.5 1.1 2.5 2.6 0 2.3-2 4.2-4.8 6.1Z" fill="#e8695a" strokeWidth={2} />
+  </Doodle>
+);
+
+/** 장소 목록. 접힌 지도와 핀 */
+export const MapIcon = ({ className }: IIconProps) => (
+  <Doodle className={className}>
+    <path d="M6.8 13.2 17.6 9.4l12.8 4.2 10.8-3.8v25.4l-10.8 3.8-12.8-4.2L6.8 38.6Z" fill="#cfe9c0" />
+    <path d="M17.6 9.4v25.4M30.4 13.6V39" strokeWidth={2} />
+    <path d="M24 27.2c-3-3.6-4.6-6.1-4.6-8.4a4.6 4.6 0 0 1 9.2 0c0 2.3-1.6 4.8-4.6 8.4Z" fill="#e8695a" strokeWidth={2.2} />
+  </Doodle>
+);
+
+/** 부르기. 울리는 종 */
+export const BellIcon = ({ className }: IIconProps) => (
+  <Doodle className={className}>
+    <path d="M24 9c-6 0-10 4.4-10 10.4V26l-3.4 6.2c-.5 1 .1 2 1.2 2h24.4c1.1 0 1.7-1 1.2-2L34 26v-6.6C34 13.4 30 9 24 9Z" fill="#f6cf5f" />
+    <path d="M20.4 37.8c.6 1.8 1.8 2.8 3.6 2.8s3-1 3.6-2.8M24 5.8V9" />
+    <path d="M7 17c.4-3 1.6-5.4 3.6-7.4M41 17c-.4-3-1.6-5.4-3.6-7.4" strokeWidth={2} />
+  </Doodle>
+);

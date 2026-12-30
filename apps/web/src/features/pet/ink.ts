@@ -531,6 +531,20 @@ export const boxOf = (inks: IInk[]): IBox => {
   return box;
 };
 
+const stillPaths = new WeakMap<IInk, Path2D>();
+
+/** 한 번 읽은 뒤로 모양이 바뀌지 않는 그림을 그린다. 길을 만들어 두고 다시 써서, 넓은 맵의 나무와 집처럼 매 프레임 여러 개를 그려도 가볍다 */
+export const drawStill = (ctx: CanvasRenderingContext2D, inks: IInk[], shade?: string) => {
+  for (const ink of inks) {
+    let path = stillPaths.get(ink);
+    if (!path) stillPaths.set(ink, (path = pathOf(ink)));
+    fillInk(ctx, ink, path);
+    if (shade && ink.fill && ink.area > 240 && ink.fillOpacity > 0.9) shadePath(ctx, path, ink.rule, 3.4, shade);
+    strokeInk(ctx, ink, path, 1);
+  }
+  ctx.globalAlpha = 1;
+};
+
 /** 휘지 않는 그림을 그대로 그린다. 가구, 떠오르는 표시처럼 부위가 없는 것에 쓴다. shade를 주면 큰 조각에 그늘을 넣는다 */
 export const drawInks = (ctx: CanvasRenderingContext2D, inks: IInk[], { warp, scale = 1, alpha = 1, shade }: { warp?: TWarp; scale?: number; alpha?: number; shade?: string } = {}) => {
   for (const ink of inks) {

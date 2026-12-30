@@ -2,6 +2,7 @@ import { useQuery, useQueryClient, type QueryKey } from "@tanstack/react-query";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { getChanges, openChangesStream, seeWork, type IChanges } from "./changesApi";
 import { type ILiveLocation, type IMapState } from "@/features/map/api";
+import { emitMeetBeat } from "@/features/pet/meet/meetBus";
 import { ApiError } from "@/shared/api/client";
 import { queryKeys } from "@/shared/api/queryClient";
 
@@ -51,9 +52,9 @@ const startsWith = (queryKey: QueryKey, prefix: QueryKey) => prefix.every((part,
 
 /**
  * SSE 본문 조각을 받아 이벤트마다 data를 넘긴다. 조각이 이벤트 중간에서 끊겨 와도 이어 붙인다.
- * 상대의 실시간 위치는 data가 아니라 live 줄로 와서 onLive로 넘긴다. data 줄만 읽던 예전 화면이 번호로 잘못 읽지 않게 서버가 나눠 보낸다
+ * 상대의 실시간 위치는 data가 아니라 live 줄로, 만나기 소식은 meet 줄로 와서 onLive와 onMeet로 넘긴다. data 줄만 읽던 예전 화면이 번호로 잘못 읽지 않게 서버가 나눠 보낸다
  */
-export const sseReader = (onData: (data: string) => void, onLive?: (data: string) => void) => {
+export const sseReader = (onData: (data: string) => void, onLive?: (data: string) => void, onMeet?: (data: string) => void) => {
   let rest = "";
   return (chunk: string) => {
     const events = (rest + chunk).split("\n\n");
@@ -67,6 +68,8 @@ export const sseReader = (onData: (data: string) => void, onLive?: (data: string
       if (data) onData(data);
       const live = event.split("\n").find(line => line.startsWith("live:"));
       if (live) onLive?.(live.slice(5).trimStart());
+      const meet = event.split("\n").find(line => line.startsWith("meet:"));
+      if (meet) onMeet?.(meet.slice(5).trimStart());
     }
   };
 };
@@ -77,10 +80,12 @@ interface IChangeStreamHandlers {
   onLive: (live: boolean) => void;
   /** 상대가 보낸 실시간 위치. null이면 상대가 공유를 멈췄다 */
   onPartnerLive?: (location: ILiveLocation | null) => void;
+  /** 상대가 만나기에서 보낸 자리와 한 일. null이면 상대가 만나기에서 나갔다 */
+  onMeet?: (beat: unknown) => void;
 }
 
 /** 변경 번호 스트림을 열어 두고, 끊기면 간격을 늘려 가며 다시 연다. 돌려주는 함수를 부르면 그만둔다 */
-export const watchChangeStream = ({ onChanges, onLive, onPartnerLive }: IChangeStreamHandlers, open: (signal: AbortSignal) => Promise<Response>) => {
+export const watchChangeStream = ({ onChanges, onLive, onPartnerLive, onMeet }: IChangeStreamHandlers, open: (signal: AbortSignal) => Promise<Response>) => {
   let stopped = false;
   let abort: AbortController | undefined;
   let retry: ReturnType<typeof setTimeout> | undefined;
@@ -114,6 +119,8 @@ export const watchChangeStream = ({ onChanges, onLive, onPartnerLive }: IChangeS
         onChanges(changes);
       }, data => {
         if (!stopped) onPartnerLive?.(JSON.parse(data) as ILiveLocation | null);
+      }, data => {
+        if (!stopped) onMeet?.(JSON.parse(data));
       });
       const reader = res.body.getReader();
       const decoder = new TextDecoder();
@@ -194,6 +201,7 @@ export const ChangeWatcher = ({ isWorking, isHeld }: { isWorking: boolean; isHel
             onLive: setIsLive,
             // 지도를 다시 받지 않고 받아 둔 지도 상태의 상대 위치만 바꾼다. 지도를 아직 안 열었으면 열 때 받는다.
             onPartnerLive: partnerLive => client.setQueryData<IMapState>(queryKeys.map, state => state && { ...state, partnerLive }),
+            onMeet: emitMeetBeat,
           },
           signal => openChangesStream(signal, isWorking),
         );

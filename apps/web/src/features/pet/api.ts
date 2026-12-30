@@ -81,6 +81,8 @@ export interface IPet extends IPetState {
   mood?: IPetMood | null;
   /** 상대가 돌보는 내 캐릭터와 방. 나는 상태와 내 기분만 본다. 예전 서버는 보내지 않는다 */
   mine?: IMyPet;
+  /** 상대가 지금 만나기에 들어와 있으면 그 장소. 예전 서버는 보내지 않는다 */
+  meet?: { partnerAt: string | null };
 }
 
 export interface IMyPet {
@@ -107,6 +109,15 @@ export interface IPetMakeover {
 
 /** 상대 캐릭터의 모습과 게이지 */
 export const getPet = () => request<IPet>("/api/pet");
+
+/** 만나기에서 내 자리와 그사이 한 일을 올린다. 서버는 저장하지 않고 상대 화면으로 넘기고, 상대가 만나기에 있으면 상대의 마지막 자리를 돌려준다 */
+export const postMeet = (beat: unknown) => request<{ partner: unknown }>("/api/pet/meet", { method: "POST", body: JSON.stringify(beat) });
+
+/** 만나기에서 나간다. 화면을 닫는 중에도 가게 keepalive로 보낸다 */
+export const leaveMeet = () => request<void>("/api/pet/meet", { method: "DELETE", keepalive: true });
+
+/** 상대를 만나기로 부른다. 상대에게 알림이 가고, 너무 자주 불렀으면 429, 살금살금 모드면 409와 함께 이유가 온다 */
+export const callMeet = (venue: string) => request<void>("/api/pet/meet/call", { method: "POST", body: JSON.stringify({ venue }) });
 
 /** 상대 캐릭터의 방을 꾸민다. 가구는 상대 옷장에 있는 것만 놓을 수 있다 */
 export const putPartnerHome = (home: unknown) =>

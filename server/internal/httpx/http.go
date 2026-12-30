@@ -174,6 +174,10 @@ func LogMiddleware(next http.Handler) http.Handler {
 		if rec.Status == 0 {
 			rec.Status = http.StatusOK
 		}
+		// 만나기는 걷는 동안 초당 네댓 번 자리를 올려서, 잘 된 요청까지 남기면 다른 로그가 묻힌다.
+		if r.Method == http.MethodPost && r.URL.Path == "/api/pet/meet" && rec.Status < http.StatusBadRequest {
+			return
+		}
 		log.Printf("%s %s %d %s", r.Method, RedactPath(r.URL.Path), rec.Status, time.Since(started).Round(time.Millisecond))
 	})
 }

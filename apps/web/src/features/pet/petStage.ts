@@ -26,7 +26,7 @@ const COVER_MS = 400;
 
 /** 화면이 가만히 있을 때는 배터리를 아끼려고 초당 30번만 그린다 */
 const IDLE_FRAME_MS = 31;
-const FACES: Record<TFace, Partial<ICharacterSpec>> = {
+export const FACES: Record<TFace, Partial<ICharacterSpec>> = {
   surprised: { eyes: "big", mouth: "open" },
   dizzy: { eyes: "swirl", mouth: "wavy" },
   ouch: { eyes: "squeeze", mouth: "frown" },
@@ -98,7 +98,7 @@ const PULL_LINES = ["아야야, 늘어나!", "볼은 안 돼애~", "쭈우욱…
 const lookKeyOf = ({ hair, back, hat, top, bottom, shoes, left, right, both, skin, glasses }: ICharacterSpec) => JSON.stringify([hair, back, hat, top, bottom, shoes, left, right, both, skin, glasses]);
 
 const EMPTY_HANDS = { left: undefined, right: undefined, both: undefined };
-const holdingOf = ({ left, right, both }: ICharacterSpec): THolding => (both ? "both" : left && right ? "each" : left ? "left" : right ? "right" : "none");
+export const holdingOf = ({ left, right, both }: ICharacterSpec): THolding => (both ? "both" : left && right ? "each" : left ? "left" : right ? "right" : "none");
 
 export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, isStill: boolean) => {
   const canvasPainter = createCanvasPainter(canvas);

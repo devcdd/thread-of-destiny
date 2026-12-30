@@ -241,7 +241,7 @@ const REPLY_OF = Object.fromEntries(Object.entries(REPLIES).flatMap(([mark, name
 /** 둘 이상을 양옆으로 흩뿌리는 것 */
 const SCATTERED = new Set<TMark>(["leaf", "flower", "crumb"]);
 /** 캐릭터가 올라앉는 가구 */
-const SEATS: Record<string, Pick<ISpot, "x" | "ground" | "seat" | "faces">> = {
+export const SEATS: Record<string, Pick<ISpot, "x" | "ground" | "seat" | "faces">> = {
   beanbag: { x: 56, ground: 303, seat: 5, faces: 1 },
   armchair: { x: 56, ground: 303, seat: 6, faces: 1 },
   sofa: { x: 274, ground: 303, seat: 4, faces: -1 },

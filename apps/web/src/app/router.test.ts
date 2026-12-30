@@ -344,6 +344,9 @@ describe("parseRoute", () => {
     expect(parseRoute("/gifts/pet?tab=home")).toEqual({ name: "pet", mine: false, tab: "home" });
     expect(parseRoute("/gifts/pet?tab=shop")).toEqual({ name: "pet", mine: false, tab: "shop" });
     expect(parseRoute("/gifts/pet?tab=care")).toEqual({ name: "pet", mine: false });
+    expect(parseRoute("/gifts/pet/meet")).toEqual({ name: "pet-meet" });
+    expect(parseRoute("/gifts/pet/meet?at=park")).toEqual({ name: "pet-meet", at: "park" });
+    expect(parseRoute("/gifts/pet/meet?at=moon")).toEqual({ name: "pet-meet" });
     expect(parseRoute("/gifts/pet?tab=look&item=hat:ribbon,top:coat")).toEqual({ name: "pet", mine: false, tab: "look", items: ["hat:ribbon", "top:coat"] });
     expect(parseRoute("/gifts/pet?tab=home&item=home:sofa,<b>")).toEqual({ name: "pet", mine: false, tab: "home", items: ["home:sofa"] });
     expect(parseRoute("/gifts/pet?tab=look&item=")).toEqual({ name: "pet", mine: false, tab: "look" });

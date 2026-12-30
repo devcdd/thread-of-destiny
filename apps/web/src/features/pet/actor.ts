@@ -73,6 +73,8 @@ export interface IWorld {
   /** 음악이 나오면 춤춘다 */
   hasMusic: boolean;
   random: () => number;
+  /** 연못이나 가구처럼 설 수 없는 곳이 있는 바닥에서, 가려는 자리와 가장 가까운 설 수 있는 자리를 돌려준다. 없으면 바닥 범위만 지킨다 */
+  fit?: (x: number, ground: number) => { x: number; ground: number };
 }
 
 export interface ISpot {
@@ -106,7 +108,12 @@ export type TAct =
   | "stroll"
   | "sleep"
   | "poked"
-  | "cheer";
+  | "cheer"
+  | "embrace"
+  | "kiss"
+  | "blush"
+  | "five"
+  | "stroke";
 
 /** 돌보기는 화면(PetPage)이 정한 시간만큼 하고, 나머지는 여기 적은 시간(초)만큼 한다 */
 const ACT_SECONDS: Record<TAct, number> = {
@@ -130,6 +137,11 @@ const ACT_SECONDS: Record<TAct, number> = {
   sleep: 4.2,
   poked: 0.9,
   cheer: 1.4,
+  embrace: 2.4,
+  kiss: 1.5,
+  blush: 1.7,
+  five: 1.1,
+  stroke: 2,
 };
 
 export interface IMindset {
@@ -253,7 +265,14 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
   let phase = start.phase ?? 0;
   let isSeated = false;
   let act: { name: TAct; t: number; seconds: number; side: -1 | 1 } | undefined;
-  let goal: { x: number; ground: number; then?: () => void; isHurry?: boolean } | undefined;
+  let goal: { x: number; ground: number; then?: () => void; isHurry?: boolean; pace?: number; stuckFor: number } | undefined;
+  /** 조이스틱으로 미는 방향과 가장 빠를 때의 빠르기. 크기가 1보다 작으면 그만큼 천천히 걷는다 */
+  let drive: { x: number; y: number; pace: number } | undefined;
+  let heading = { x: 1, y: 0 };
+  /** 스스로 돌아다니지 않고 시키는 대로만 움직인다 */
+  let isDriven = false;
+  /** 손을 잡은 상대가 있는 쪽. 그쪽 팔을 내민다 */
+  let link: -1 | 0 | 1 = 0;
   let jump: IJump | undefined;
   let grab: IGrab | undefined;
   let second: { at: IPoint; pointer: IPoint } | undefined;
@@ -300,7 +319,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
 
   const begin = (name: TAct, seconds = ACT_SECONDS[name], side: -1 | 1 = 1) => {
     act = { name, t: 0, seconds, side };
-    goal = undefined;
+    goal = drive = undefined;
     idleFor = 0;
     if (name === "eat") {
       bites = 0;
@@ -315,12 +334,18 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     goal = undefined;
   };
 
-  const walkTo = (to: { x: number; ground: number }, then?: () => void, isHurry = false) => {
+  /** pace를 주면 그 빠르기로 걷는다. 넓은 맵에서는 방에서 걷던 빠르기로 한참 걸린다 */
+  const walkTo = (to: { x: number; ground: number }, then?: () => void, isHurry = false, pace?: number) => {
     act = undefined;
     isSeated = false;
-    if (lift !== 0) return jumpTo({ x, ground: Math.max(ground, to.ground), lift: 0 }, 14, 0.38, () => (goal = { ...to, then, isHurry }));
-    goal = { ...to, then, isHurry };
+    drive = undefined;
+    const next = { ...to, then, isHurry, pace, stuckFor: 0 };
+    if (lift !== 0) return jumpTo({ x, ground: Math.max(ground, to.ground), lift: 0 }, 14, 0.38, () => (goal = next));
+    goal = next;
   };
+
+  const fitted = (world: IWorld, toX: number, toGround: number) =>
+    world.fit ? world.fit(toX, toGround) : { x: clamp(toX, world.left, world.right), ground: clamp(toGround, world.back, world.front) };
 
   const head = () => toStage(place, 100, 12);
   const mouth = () => toStage(place, 100 + pose.yaw * 16, 108);
@@ -506,6 +531,62 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       case "stroll":
         target.yaw = 0.8;
         break;
+      case "embrace": {
+        // side는 상대가 있는 쪽이다. 그쪽 팔을 크게 벌려 감싸고 몸을 기댄다.
+        const squeeze = Math.max(0, Math.sin(t * 5.6));
+        const [near, far, reach] = side > 0 ? (["armR", "armL", "reachR"] as const) : (["armL", "armR", "reachL"] as const);
+        target[near] = (0.95 + squeeze * 0.12) * fade;
+        target[far] = 0.5 * fade;
+        target[reach] = 1 + 0.35 * fade;
+        target.bend = 7 * side * fade;
+        target.tilt = 0.12 * side * fade;
+        target.yaw = 0.75 * side * fade;
+        target.stretch = (0.04 - squeeze * 0.1) * fade;
+        if (every(0.34, dt)) world.emit("heart", floatAt().x, floatAt().y, { size: 0.8 + world.random() * 0.6 });
+        break;
+      }
+      case "kiss": {
+        const lean = ease(t / 0.35) * (1 - ease((t - 0.75) / 0.3));
+        target.bend = 10 * side * lean;
+        target.yaw = 0.95 * side * Math.min(1, lean * 1.4);
+        target.tilt = 0.15 * side * lean;
+        target.headX = 5 * side * lean;
+        target.mouth = 1 - 0.6 * lean;
+        if (passed(0.5, dt)) {
+          const from = mouth();
+          world.emit("heart", from.x + 18 * side * place.scale, from.y - 10 * place.scale, { vy: -64, size: 1.1 });
+          world.haptic("soft");
+        }
+        if (t > 0.9) target.stretch = Math.sin((t - 0.9) * 14) * 0.04 * clamp(left / 0.3, 0, 1);
+        break;
+      }
+      case "blush": {
+        target.tilt = Math.sin(t * 11) * 0.07 * fade;
+        target.stretch = (-0.05 + Math.max(0, Math.sin(t * 5.5)) * 0.04) * fade;
+        target.pitch = 0.18 * fade;
+        target.armL = target.armR = 0.2 * fade;
+        if (every(0.4, dt)) world.emit("heart", floatAt().x, floatAt().y, { size: 0.7 + world.random() * 0.5 });
+        break;
+      }
+      case "stroke": {
+        const [arm, reach] = side > 0 ? (["armR", "reachR"] as const) : (["armL", "reachL"] as const);
+        target[arm] = (0.92 + Math.sin(t * 9.5) * 0.1) * fade;
+        target[reach] = 1 + 0.42 * fade;
+        target.yaw = 0.7 * side * fade;
+        target.bend = 3.5 * side * fade;
+        break;
+      }
+      case "five": {
+        const up = ease(t / 0.22) * (1 - ease((t - 0.5) / 0.25));
+        const [arm, reach] = side > 0 ? (["armR", "reachR"] as const) : (["armL", "reachL"] as const);
+        target[arm] = 1.05 * up;
+        target[reach] = 1 + 0.45 * up;
+        target.yaw = 0.6 * side * fade;
+        target.bend = 4 * side * up;
+        if (passed(0.3, dt)) channels.stretch.v += 1.6;
+        if (passed(0.55, dt)) jumpTo({ x, ground, lift: 0 }, 16, 0.36, () => (channels.stretch.v -= 1.4));
+        break;
+      }
       case "sleep":
         target.pitch = -0.1;
         break;
@@ -559,8 +640,8 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     const dy = (goal.ground - ground) * 1.8;
     const distance = Math.hypot(dx, dy);
     const isTired = mind.energy < 35 || mind.fullness < 20;
-    const top = goal.isHurry ? 118 : isTired ? 34 : 56;
-    speed += clamp(Math.min(top, distance * 3.4 + 12) - speed, -260 * dt, 170 * dt);
+    const top = goal.pace ?? (goal.isHurry ? 118 : isTired ? 34 : 56);
+    speed += clamp(Math.min(top, distance * 3.4 + 12) - speed, -260 * dt, Math.max(170, top * 2.2) * dt);
     if (distance < 1.5) {
       const { then } = goal;
       goal = undefined;
@@ -571,8 +652,15 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       return 0;
     }
     const step = Math.min(distance, speed * dt);
-    x += (dx / distance) * step;
-    ground += ((dy / distance) * step) / 1.8;
+    const next = fitted(world, x + (dx / distance) * step, ground + ((dy / distance) * step) / 1.8);
+    // 막힌 데로 계속 걸으면 제자리걸음을 해서, 잠깐 버티다 그만둔다.
+    goal.stuckFor = Math.hypot(next.x - x, (next.ground - ground) * 1.8) < step * 0.3 ? goal.stuckFor + dt : 0;
+    ({ x, ground } = next);
+    if (goal.stuckFor > 0.3) {
+      goal = undefined;
+      speed = 0;
+      return 0;
+    }
     const bob = gait(dt, speed, dx / distance, dy / distance);
     target.yaw = clamp(dx / 14, -0.9, 0.9);
     target.pitch = dy < -6 ? -0.2 : 0;
@@ -580,9 +668,29 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     return bob;
   };
 
+  /** 조이스틱이 미는 쪽으로 걷는다. 손을 떼면 미끄러지지 않고 금방 선다 */
+  const stepDrive = (dt: number, world: IWorld) => {
+    const push = drive!;
+    const size = Math.min(1, Math.hypot(push.x, push.y));
+    if (size > 0.01) heading = { x: push.x / Math.hypot(push.x, push.y), y: push.y / Math.hypot(push.x, push.y) };
+    speed += clamp(push.pace * size - speed, -1100 * dt, 640 * dt);
+    if (size <= 0.01 && speed < 6) {
+      drive = undefined;
+      speed = 0;
+      nextIdle = 2 + world.random() * 2;
+      return 0;
+    }
+    ({ x, ground } = fitted(world, x + heading.x * speed * dt, ground + (heading.y * speed * dt) / 1.8));
+    idleFor = 0;
+    const bob = gait(dt, speed, heading.x, heading.y);
+    target.yaw = clamp(heading.x * 0.9, -0.9, 0.9);
+    target.pitch = heading.y < -0.5 ? -0.2 : 0;
+    return bob;
+  };
+
   /** 가만히 있는 시간이 차면 다음에 할 일을 고른다 */
   const think = (world: IWorld) => {
-    if (mind.isDown || isStill) return;
+    if (mind.isDown || isStill || isDriven) return;
     if (mind.staysPut) {
       const middle = (world.left + world.right) / 2;
       if (Math.abs(x - middle) > 12) return walkTo({ x: middle, ground: Math.max(ground, 290) }, undefined, true);
@@ -858,7 +966,8 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
           jump = undefined;
           then?.();
         }
-      } else if (act) {
+      } else if (drive) bob = stepDrive(dt, world);
+      else if (act) {
         if (act.name === "stroll") bob = gait(dt, STROLL_PACE, 1, 0);
         stepAct(dt, world);
       } else if (goal) bob = stepWalk(dt, world);
@@ -887,6 +996,10 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     } else place.scale = world.scaleAt(ground);
 
     if (isSeated && act?.name !== "sit") isSeated = false;
+    if (link !== 0 && mode === "free" && !act && !jump) {
+      target[link > 0 ? "armR" : "armL"] = 0.46;
+      target[link > 0 ? "reachR" : "reachL"] = 1.14;
+    }
     steadyHands();
 
     for (const key of Object.keys(CHANNELS) as TChannel[]) {
@@ -978,7 +1091,11 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       return isSeated;
     },
     get isWalking() {
-      return !!goal;
+      return !!goal || !!drive;
+    },
+    /** 지금 걷는 빠르기. 서 있으면 0이다 */
+    get speed() {
+      return goal || drive ? speed : 0;
     },
     /** 출렁이거나 어지러운 것처럼 만진 뒤의 움직임이 남아 있는지 */
     get isLively() {
@@ -1000,6 +1117,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       if (mode === "held") return mind.isDown ? "crying" : grab!.heldFor < 2.6 ? "surprised" : undefined;
       if (mode === "air") return mind.isDown ? "crying" : "surprised";
       if (act?.name === "land" || act?.name === "cheer" || act?.name === "dance" || act?.name === "show") return "happy";
+      if (act?.name === "embrace" || act?.name === "blush" || act?.name === "five") return "happy";
       if (act?.name === "yawn") return "sleepy";
       return undefined;
     },
@@ -1030,6 +1148,39 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     },
     walkTo,
     jumpTo,
+    /** 조이스틱이 미는 방향(화면에서 오른쪽과 아래가 양수)과 가장 빠를 때의 빠르기를 넘긴다. 밀기 시작하면 하던 행동을 멈추고, 앉아 있었으면 일어난다 */
+    steer(dx: number, dy: number, pace: number) {
+      const isPushing = Math.hypot(dx, dy) > 0.01;
+      if (!isPushing) {
+        if (drive) drive = { x: 0, y: 0, pace };
+        return;
+      }
+      if (mode !== "free") return;
+      if (!drive) {
+        act = goal = undefined;
+        if (isSeated || lift !== 0) {
+          isSeated = false;
+          if (!jump) jumpTo({ x, ground, lift: 0 }, 12, 0.26);
+        }
+      }
+      drive = { x: dx, y: dy, pace };
+    },
+    setDriven(next: boolean) {
+      isDriven = next;
+    },
+    /** 의자나 바닥 자리로 폴짝 뛰어 앉는다. seconds가 지나거나 조이스틱을 밀면 일어난다 */
+    sitAt(to: { x: number; ground: number; lift: number }, seconds: number) {
+      act = drive = undefined;
+      jumpTo(to, 22, 0.42, () => {
+        channels.stretch.v -= 2;
+        isSeated = true;
+        begin("sit", seconds);
+      });
+    },
+    /** 손을 잡은 상대가 있는 쪽을 알린다. 0이면 손을 놓는다 */
+    setLink(side: -1 | 0 | 1) {
+      link = side;
+    },
     /** 돌보기가 시작되면 하던 일을 멈추고 바로 바닥에 선다 */
     settle(world: IWorld) {
       if (mode !== "free") {
@@ -1037,7 +1188,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         standUp(world);
       }
       grab = second = undefined;
-      act = goal = jump = undefined;
+      act = goal = jump = drive = undefined;
       isSeated = false;
       dizzy = ouchFor = shaken = 0;
       speed = 0;
@@ -1083,7 +1234,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       }
       grab = { at: toRest(place, px, py), pointer: { x: px, y: py }, start: { x: px, y: py }, samples: [{ x: px, y: py, t: now }], heldFor: 0, rubs: 0, rubFrom: px, rubSide: 0 };
       wobble = undefined;
-      goal = jump = undefined;
+      goal = jump = drive = undefined;
       speed = 0;
       mode = "pinched";
     },

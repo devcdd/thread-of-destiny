@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { askPet, carePet, checkoutPetItems, claimPetLevelReward, drainPetGauge, pickPetGender, putPartnerCharacter, putPartnerHome, renamePet, replyPetMood, setPetMood, swapPetGender, thankPetMakeover, type IPet, type TPetAction, type TPetGender, type TPetMood, type TPetMoodReply } from "./api";
+import { askPet, callMeet, carePet, checkoutPetItems, claimPetLevelReward, drainPetGauge, pickPetGender, putPartnerCharacter, putPartnerHome, renamePet, replyPetMood, setPetMood, swapPetGender, thankPetMakeover, type IPet, type TPetAction, type TPetGender, type TPetMood, type TPetMoodReply } from "./api";
 import { type IGifts } from "@/features/gifts/api";
 import { queryKeys } from "@/shared/api/queryClient";
 
@@ -136,6 +136,8 @@ export const useAskPetMutation = () => {
     onError: () => void refetchPet(client),
   });
 };
+
+export const useCallMeetMutation = () => useMutation({ mutationFn: callMeet });
 
 export const useThankPetMakeoverMutation = () => {
   const client = useQueryClient();

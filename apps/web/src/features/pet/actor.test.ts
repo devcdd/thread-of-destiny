@@ -292,3 +292,53 @@ describe("actor", () => {
     }
   });
 });
+
+describe("직접 몰기", () => {
+  it("steer로 미는 쪽으로 걷고, 놓으면 선다", () => {
+    const { world } = createWorld();
+    const actor = createActor(START);
+    actor.setDriven(true);
+    actor.update(1 / 60, world);
+    actor.steer(1, 0, 150);
+    run(actor, world, 0.5);
+    expect(actor.place.x).toBeGreaterThan(START.x + 40);
+    expect(actor.isWalking).toBe(true);
+    const stoppedAt = actor.place.x;
+    actor.steer(0, 0, 150);
+    run(actor, world, 0.6);
+    expect(actor.isWalking).toBe(false);
+    expect(actor.place.x).toBeLessThan(stoppedAt + 30);
+  });
+
+  it("직접 모는 캐릭터는 혼자 돌아다니지 않는다", () => {
+    const { world } = createWorld();
+    const actor = createActor(START);
+    actor.setDriven(true);
+    run(actor, world, 30);
+    expect(actor.place.x).toBeCloseTo(START.x, 0);
+    expect(actor.ground).toBeCloseTo(START.ground, 0);
+  });
+
+  it("world.fit이 있으면 막힌 곳으로 들어가지 않는다", () => {
+    const { world } = createWorld({ fit: (x, ground) => ({ x: Math.min(x, 200), ground }) });
+    const actor = createActor(START);
+    actor.setDriven(true);
+    actor.update(1 / 60, world);
+    actor.steer(1, 0, 150);
+    run(actor, world, 1);
+    expect(actor.place.x).toBeLessThanOrEqual(200);
+  });
+
+  it("미는 세기가 약하면 느리게 걷는다", () => {
+    const walked = (power: number) => {
+      const { world } = createWorld({ left: -5000, right: 5000 });
+      const actor = createActor(START);
+      actor.setDriven(true);
+      actor.update(1 / 60, world);
+      actor.steer(power, 0, 150);
+      run(actor, world, 1);
+      return actor.place.x - START.x;
+    };
+    expect(walked(0.4)).toBeLessThan(walked(1) * 0.7);
+  });
+});
