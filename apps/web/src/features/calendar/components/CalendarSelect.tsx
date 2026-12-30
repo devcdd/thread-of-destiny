@@ -1,21 +1,14 @@
-import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import { Fragment, useId, useLayoutEffect, useRef, useState, type KeyboardEvent } from "react";
+import type { ICalendarGroup, ICalendarOption } from "@/features/calendar/calendarPick";
 import { useDismiss } from "@/shared/hooks/useDismiss";
 import { CheckIcon, ChevronIcon, cx } from "@/shared/ui/ui";
 
-export interface ICalendarOption {
-  /** 우리 캘린더면 빈 문자열이다 */
-  id: string;
-  title: string;
-  /** iCloud나 Google 같은 계정 이름. 우리 캘린더에는 없다 */
-  account?: string;
-  /** 점에 칠하는 CSS 배경. 두 사람 색을 나눠 칠한 그라디언트도 넣을 수 있다 */
-  color: string;
-}
-
 const Dot = ({ color }: { color: string }) => <span aria-hidden className="size-3 shrink-0 rounded-full" style={{ background: color }} />;
 
-/** 새 일정을 넣을 캘린더를 색 점과 함께 하나 고르는 드롭다운. 기본 select는 목록에 색을 그릴 수 없다 */
-export const CalendarSelect = ({ options, value, onChange }: { options: ICalendarOption[]; value: string; onChange: (id: string) => void }) => {
+/** 새 일정을 넣을 캘린더를 색 점과 함께 하나 고르는 드롭다운. 묶음 사이에는 구분선을 긋는다. 기본 select는 목록에 색을 그릴 수 없다 */
+export const CalendarSelect = ({ groups, value, onChange }: { groups: ICalendarGroup[]; value: string; onChange: (id: string) => void }) => {
+  const shownGroups = groups.filter(group => group.options.length > 0);
+  const options = shownGroups.flatMap(group => group.options);
   const [isOpen, setIsOpen] = useState(false);
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
@@ -88,35 +81,42 @@ export const CalendarSelect = ({ options, value, onChange }: { options: ICalenda
           onKeyDown={moveFocus}
           className="absolute inset-x-0 top-full z-30 mt-1 flex max-h-72 scroll-mb-3 animate-[fade-in_120ms_ease-out] flex-col overflow-y-auto overscroll-contain rounded-2xl border border-line bg-card p-1 shadow-lg shadow-ink/10"
         >
-          {options.map(option => {
-            const isOn = option.id === value;
-            const account = accountOf(option);
-            return (
-              <button
-                key={option.id}
-                type="button"
-                role="option"
-                tabIndex={-1}
-                aria-selected={isOn}
-                onClick={() => {
-                  if (!isOn) onChange(option.id);
-                  close();
-                }}
-                className={cx("flex min-h-11 shrink-0 items-center gap-2.5 rounded-xl px-3 py-1.5 text-left leading-tight", isOn ? "bg-ink/6 font-bold" : "hover:bg-ink/4")}
-              >
-                <Dot color={option.color} />
-                <span className="min-w-0 flex-1">
-                  <span className="block truncate">{option.title}</span>
-                  {account && <span className="block truncate text-[0.8rem] font-normal text-muted">{account}</span>}
-                </span>
-                {isOn && (
-                  <span className="shrink-0 text-thread">
-                    <CheckIcon />
-                  </span>
-                )}
-              </button>
-            );
-          })}
+          {shownGroups.map((group, index) => (
+            <Fragment key={group.label}>
+              {index > 0 && <div aria-hidden className="mx-3 my-1 h-px shrink-0 bg-line" />}
+              <div role="group" aria-label={group.label} className="flex shrink-0 flex-col">
+                {group.options.map(option => {
+                  const isOn = option.id === value;
+                  const account = accountOf(option);
+                  return (
+                    <button
+                      key={option.id}
+                      type="button"
+                      role="option"
+                      tabIndex={-1}
+                      aria-selected={isOn}
+                      onClick={() => {
+                        if (!isOn) onChange(option.id);
+                        close();
+                      }}
+                      className={cx("flex min-h-11 shrink-0 items-center gap-2.5 rounded-xl px-3 py-1.5 text-left leading-tight", isOn ? "bg-ink/6 font-bold" : "hover:bg-ink/4")}
+                    >
+                      <Dot color={option.color} />
+                      <span className="min-w-0 flex-1">
+                        <span className="block truncate">{option.title}</span>
+                        {account && <span className="block truncate text-[0.8rem] font-normal text-muted">{account}</span>}
+                      </span>
+                      {isOn && (
+                        <span className="shrink-0 text-thread">
+                          <CheckIcon />
+                        </span>
+                      )}
+                    </button>
+                  );
+                })}
+              </div>
+            </Fragment>
+          ))}
         </div>
       )}
     </div>

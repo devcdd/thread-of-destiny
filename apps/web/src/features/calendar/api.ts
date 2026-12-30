@@ -24,6 +24,9 @@ export interface ISchedulePlace {
   mapHidden?: boolean;
 }
 
+/** 누구의 일정인지. together는 두 사람 모두의 일정이다 */
+export type TScheduleOwner = "together" | "mine" | "partner";
+
 export interface IScheduleInput {
   title: string;
   startsOn: string;

@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type ComponentProps } from "react";
 import { ApiError } from "@/shared/api/client";
-import { type ISchedule, type IScheduleInput, type IScheduleRepeat, type TRepeatUnit } from "@/features/calendar/api";
-import { colorsOf, inkOf } from "@/shared/lib/colors";
+import { type ISchedule, type IScheduleInput, type IScheduleRepeat, type TRepeatUnit, type TScheduleOwner } from "@/features/calendar/api";
+import { ourCalendarGroup, ourCalendarId, ownerOfCalendarId } from "@/features/calendar/calendarPick";
+import { inkOf } from "@/shared/lib/colors";
 import { formatDDay } from "@/shared/lib/dday";
 import { formatClock, formatDayLabel, isAwayFromKorea, koreanClock, koreanToday, reminderAt, WEEKDAY_LABELS, weekdayOf, weekdaysFrom } from "@/shared/lib/dates";
 import {
@@ -136,8 +137,6 @@ const MERGE_LABELS: Record<TMergeField, string> = {
   memo: "메모",
 };
 
-type TScheduleOwner = "together" | "mine" | "partner";
-
 /** 서로 다르게 고친 칸에 무엇이 적혀 있는지 */
 const mergeValueOf = (field: TMergeField, s: IScheduleInput, ownerLabel: string, playTitleOf: (id: string) => string | undefined) => {
   if (field === "title") return s.title || "이름 없음";
@@ -224,14 +223,12 @@ export const ScheduleForm = ({
   const [phoneCalendarIds] = usePhoneCalendarPicks(userId);
   const phoneCalendars = useWritablePhoneCalendars(phoneCalendarIds);
   const canPickCalendar = !initial.id && !isMoved && !isOursOnly && !phoneEvent && phoneCalendars.length > 0;
-  // 쓰던 초안은 우리 일정이라 우리 캘린더로 연다.
+  // 쓰던 초안은 우리 일정이라 운명의 실 캘린더로 연다.
   const [pickedCalendar, setPickedCalendar] = useState(() => (draft ? "" : lastScheduleCalendar(userId)));
   /** 저장할 휴대폰 캘린더. 우리 일정이면 undefined다 */
   const phoneCalendar = canPickCalendar ? phoneCalendars.find(({ id }) => id === pickedCalendar) : undefined;
   const isForPhone = Boolean(phoneEvent ?? phoneCalendar);
   const weekStart = useWeekStart();
-  const colors = me && colorsOf(me.user, me.partner);
-  const ourColor = !colors ? "var(--color-muted)" : me.partner ? `linear-gradient(90deg, ${colors.mine} 50%, ${colors.partner} 50%)` : colors.mine;
   // 폰 일정의 장소는 서버에서 찾지 않고 글로만 적는다.
   const [phonePlace, setPhonePlace] = useState(phoneEvent?.location ?? "");
   const [phoneUrl, setPhoneUrl] = useState(phoneEvent?.url ?? "");
@@ -498,7 +495,19 @@ export const ScheduleForm = ({
           </Button>
         </div>
       )}
-      {canPickCalendar && <CalendarSelect options={[{ id: "", title: "우리 캘린더", color: ourColor }, ...phoneCalendars]} value={phoneCalendar?.id ?? ""} onChange={pickCalendar} />}
+      {canPickCalendar && (
+        <CalendarSelect
+          groups={[ourCalendarGroup(me), { label: "내 폰", options: phoneCalendars }]}
+          value={phoneCalendar?.id ?? ourCalendarId(owner)}
+          onChange={id => {
+            const nextOwner = ownerOfCalendarId(id);
+            if (!nextOwner) return pickCalendar(id);
+            if (phoneCalendar) pickCalendar("");
+            else haptic("selection");
+            pickOwner(nextOwner);
+          }}
+        />
+      )}
       {phoneEvent?.isRepeating && (
         <Segmented
           isWide
@@ -522,14 +531,17 @@ export const ScheduleForm = ({
         className={cx(FIELD, "h-12 font-bold")}
       />
       {isForPhone && <p className="text-[0.8rem] break-keep text-muted">내 폰 캘린더에 바로 저장해요. 서버에 저장하지 않아서 {partnerName}님에게는 보이지 않아요.</p>}
-      <div className={isForPhone ? "hidden" : "flex flex-col gap-1.5"}>
-        <Segmented
-          isWide
-          label="누구의 일정인지"
-          options={(["together", "mine", "partner"] as const).filter(id => id !== "partner" || me?.partner).map(id => ({ id, label: ownerLabels[id] }))}
-          value={owner}
-          onChange={pickOwner}
-        />
+      {/* 캘린더를 고르는 자리가 누구의 일정인지도 같이 정한다. 그때 함께하는 캘린더면 덧붙일 말이 없어서 빈 줄이 남지 않게 숨긴다. */}
+      <div className={isForPhone || (canPickCalendar && owner === "together") ? "hidden" : "flex flex-col gap-1.5"}>
+        {!canPickCalendar && (
+          <Segmented
+            isWide
+            label="누구의 일정인지"
+            options={(["together", "mine", "partner"] as const).filter(id => id !== "partner" || me?.partner).map(id => ({ id, label: ownerLabels[id] }))}
+            value={owner}
+            onChange={pickOwner}
+          />
+        )}
         {/* "내 일정"은 나만 보는 일정으로 읽혀서, 상대에게도 보인다는 것을 등록하기 전에 알린다. */}
         {owner === "mine" && (
           <p className="text-[0.8rem] break-keep text-muted">
