@@ -178,6 +178,7 @@ export const createMeetGpu = async (canvas: HTMLCanvasElement, top: HTMLCanvasEl
   };
 
   return {
+    canvas,
     top,
     resize: painter.resize,
     draw(frame) {

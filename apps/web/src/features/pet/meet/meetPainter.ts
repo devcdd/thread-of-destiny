@@ -45,6 +45,8 @@ export interface IMeetFrame {
   darkness: number;
   /** 장소를 옮길 때 화면을 동그랗게 닫았다 여는 정도. 0.5에서 다 닫힌다. held는 새 장소의 그림이 준비되기를 닫은 채 기다린 시간(초)이다 */
   iris?: { t: number; x: number; y: number; held?: number };
+  /** 날씨나 낮밤이 바뀌기 직전의 화면. 새 그림 위에 얹어 옅어지게 한다 */
+  past?: { image: HTMLCanvasElement; alpha: number };
   /** 닫혀 있는 동안 띄우는 장소 이름 */
   title: string;
   /** 버튼을 누르면 쓸 것이 있는 자리 */
@@ -64,6 +66,7 @@ export interface IGpuShot {
 
 /** 캐릭터와 집 안을 GPU로 그려 주는 쪽 */
 export interface IMeetGpu {
+  canvas: HTMLCanvasElement;
   /** 캐릭터보다 앞에 오는 것을 그리는 canvas. WebGL canvas 위에 놓인다 */
   top: HTMLCanvasElement;
   resize: (width: number, height: number) => void;
@@ -365,9 +368,18 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
       gpu.top.height = canvas.height;
       gpu.resize(canvas.width, canvas.height);
     },
+    /** 방금 그린 화면을 한 장에 담는다. WebGL canvas는 그린 직후에만 읽혀서 draw를 부른 자리에서 바로 불러야 한다 */
+    capture() {
+      const image = document.createElement("canvas");
+      image.width = canvas.width;
+      image.height = canvas.height;
+      const ctx = image.getContext("2d");
+      for (const layer of [canvas, ...(gpu ? [gpu.canvas, gpu.top] : [])]) ctx?.drawImage(layer, 0, 0, image.width, image.height);
+      return image;
+    },
     /** 한 장면을 그린다. GPU로 그릴 것을 다 그렸으면 true를 돌려준다 */
     draw(frame: IMeetFrame) {
-      const { zoom, ratio, view, scene, actors, marks, footsteps, umbrellas, time, darkness, iris, title, target, partnerName, isStill } = frame;
+      const { zoom, ratio, view, scene, actors, marks, footsteps, umbrellas, time, darkness, iris, past, title, target, partnerName, isStill } = frame;
       const shot = gpu?.draw(frame);
       const onGpu = shot?.actors;
       wipeOver();
@@ -482,6 +494,14 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
         const height = pill(front, x, y, shown.name, zoom, shown.isMine ? { fill: "rgba(226, 92, 128, 0.88)", color: "#ffffff" } : { fill: "rgba(52, 44, 78, 0.72)", color: "#ffffff" });
         if (!shown.line) continue;
         spoken = bubble(front, x, y - height - 3 * px, shown, frame, spoken);
+      }
+
+      if (past) {
+        front.save();
+        front.setTransform(1, 0, 0, 1, 0, 0);
+        front.globalAlpha = past.alpha;
+        front.drawImage(past.image, 0, 0);
+        front.restore();
       }
 
       if (iris) {

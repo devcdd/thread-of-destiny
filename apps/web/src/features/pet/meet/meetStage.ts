@@ -136,6 +136,8 @@ const IRIS_SECONDS = 0.28;
 const DRESS_SECONDS = 1.8;
 /** 처음 들어와서 GPU를 켜고 날씨와 우리 방을 받는 동안 기다리는 시간의 상한(초) */
 const ENTER_SECONDS = 3.2;
+/** 날씨나 낮밤이 바뀔 때 앞의 화면이 옅어지는 시간(초) */
+const FADE_SECONDS = 1.1;
 /** 장소 이름을 띄웠으면 적어도 이때까지는 둔다 */
 const TITLE_SECONDS = 0.7;
 
@@ -198,6 +200,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   let isEntering = true;
   /** 마지막으로 그린 프레임에서 빠진 그림이 없었는지 */
   let isDressed = false;
+  let past: { image: HTMLCanvasElement; age: number; fade: number } | undefined;
   let lastHud = "";
   let nearby: TNearby | undefined;
 
@@ -218,12 +221,19 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
 
   const skyOf = (id: TVenueId) => (id === "partnerHome" ? input?.weather.partner : input?.weather.mine);
 
-  const sceneOf = (id: TVenueId) => {
+  /** 바뀌면 장면을 새로 만들어야 하는 것 */
+  const lookKeyOf = (id: TVenueId) => {
     const homes = input!.homes;
     const sky = skyOf(id);
     // 동네의 집들은 그 집 방의 벽지와 커튼 색으로 칠한다.
     const look = id === "myHome" ? homes.mine : id === "partnerHome" ? homes.partner : id === "village" ? [homes.mine.wall, homes.mine.curtain, homes.partner.wall, homes.partner.curtain, homes.ours.look.wall, homes.ours.look.curtain] : 0;
-    const key = JSON.stringify([sky?.kind, sky?.night, sky?.golden, look]);
+    return JSON.stringify([sky?.kind, sky?.night, sky?.golden, look]);
+  };
+
+  const sceneOf = (id: TVenueId) => {
+    const homes = input!.homes;
+    const sky = skyOf(id);
+    const key = lookKeyOf(id);
     const kept = scenes.get(id);
     if (kept?.key === key) {
       if (id === "ourRoom") kept.scene.setRoom?.(homes.ours);
@@ -362,7 +372,19 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   };
 
   /** 화면을 닫은 채 지금 장소의 그림을 굽는다 */
+  /** 장면이 새로 구워지는 동안 직전 화면을 덮어 두었다가 천천히 걷는다. 지금 화면을 찍어야 해서 input을 바꾸기 전에 부른다 */
+  const keepPast = () => {
+    draw();
+    past = { image: painter.capture(), age: 0, fade: 0 };
+  };
+
+  const dropPast = () => {
+    if (past) past.image.width = past.image.height = 0;
+    past = undefined;
+  };
+
   const cover = () => {
+    dropPast();
     iris = { t: 0.5, held: 0, x: me.place.x, y: me.place.y - 60 };
     isDressed = false;
     scene.kiln.hurry(true);
@@ -594,6 +616,14 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         if (push.dx || push.dy) me.steer(push.dx, push.dy, venue.pace);
       }
     }
+    if (past) {
+      past.age += dt;
+      if (past.fade > 0 || isDressed || past.age > DRESS_SECONDS) past.fade += isStill ? 1 : dt / FADE_SECONDS;
+      if (past.fade >= 1) {
+        dropPast();
+        scene.kiln.hurry(false);
+      }
+    }
     myWorld.hasMusic = mateWorld.hasMusic = scene.hasMusic;
     // 조이스틱은 방향이 바뀔 때만 steer를 부른다. 한 방향으로 밀고 있는 동안에도 내가 모는 중이다.
     if (!iris && (push.dx || push.dy)) steerAt = time;
@@ -734,6 +764,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       time,
       darkness: scene.isNight ? (venue.isHome ? 0.34 : 0.46) : 0,
       iris: iris && { t: iris.t, x: iris.x, y: iris.y, held: iris.held },
+      past: past && { image: past.image, alpha: 1 - past.fade * past.fade * (3 - 2 * past.fade) },
       title: venueLabelOf(venueId, input.names.mate),
       target,
       isStill,
@@ -743,7 +774,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   };
 
   const isQuick = () =>
-    me.isWalking || !!me.act || me.isLively || (isMateHere() && (mate.isWalking || !!mate.act || mate.isLively)) || marks.isBusy || footsteps.isBusy || !!iris || isLineMoving("me") || isLineMoving("mate") || Math.abs(cam.v) > 0.5 || Math.abs(foot.v) > 0.5 || (!!scene.ball && (Math.abs(scene.ball.vx) > 1 || scene.ball.lift > 0));
+    me.isWalking || !!me.act || me.isLively || (isMateHere() && (mate.isWalking || !!mate.act || mate.isLively)) || marks.isBusy || footsteps.isBusy || !!iris || !!past || isLineMoving("me") || isLineMoving("mate") || Math.abs(cam.v) > 0.5 || Math.abs(foot.v) > 0.5 || (!!scene.ball && (Math.abs(scene.ball.vx) > 1 || scene.ball.lift > 0));
 
   const tick = (now: number) => {
     if (!isRunning) return;
@@ -771,7 +802,15 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   return {
     set(next: IMeetInput) {
       const isFirst = !input;
+      const before = input;
+      const beforeKey = before && lookKeyOf(venueId);
       input = next;
+      const isRedressed = !!before && !iris && css.width > 0 && lookKeyOf(venueId) !== beforeKey;
+      if (isRedressed) {
+        input = before;
+        keepPast();
+        input = next;
+      }
       me.setHolding(next.me ? holdingOf(next.me) : "none");
       mate.setHolding(next.mate ? holdingOf(next.mate) : "none");
       if (isFirst) {
@@ -784,6 +823,10 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       } else {
         use(venueId);
         checkSeats();
+        if (isRedressed) {
+          isDressed = false;
+          scene.kiln.hurry(true);
+        }
       }
       if (isFirst) {
         advance(0);
@@ -795,6 +838,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       if (width === 0 || height === 0) return;
       const ratio = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
       if (css.width === width && css.height === height && css.ratio === ratio) return;
+      dropPast();
       Object.assign(css, { width, height, ratio });
       painter.resize(Math.round(width * ratio), Math.round(height * ratio));
       if (!input) return;
@@ -841,6 +885,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       isPaused = true;
       isRunning = false;
       cancelAnimationFrame(frameId);
+      dropPast();
       for (const kept of scenes.values()) kept.scene.release();
     },
     /** 조이스틱이 미는 방향. 크기는 0부터 1이다 */
