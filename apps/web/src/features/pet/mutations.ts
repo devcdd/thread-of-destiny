@@ -79,11 +79,13 @@ export const usePutPartnerCharacterMutation = () => {
 export const useSwapPetGenderMutation = () => {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: swapPetGender,
+    mutationFn: (to: TPetGender) => swapPetGender(to),
     onSuccess: result => {
       patchPet(client, prev => ({ ...prev, gender: result.gender, character: result.character, points: result.points }));
       syncGifts(client, result.points);
     },
+    // 답을 받지 못한 앞선 요청으로 이미 바뀌어 있으면 그 성별로 다시 받는다.
+    onError: () => void refetchPet(client),
   });
 };
 

@@ -667,16 +667,19 @@ const PetGame = ({
   };
 
   const swapGender = async () => {
+    if (!pet.gender) return false;
     try {
-      const result = await swapGenderMutation.mutateAsync();
+      const result = await swapGenderMutation.mutateAsync(pet.gender === "male" ? "female" : "male");
       look.reset(withGender(sanitizeCharacter(result.character), result.gender));
       setPicks([]);
       haptic("success");
       toast(`${partnerName}님 캐릭터가 ${GENDER_LABELS[result.gender]}로 바뀌었어요`, "success");
       return true;
     } catch (error) {
-      toast(error instanceof Error ? error.message : "바꾸지 못했어요", "error");
-      return false;
+      // 이미 바뀌어 있으면 창을 닫는다. 열어 두면 다시 눌러서 원래 성별로 되돌리며 값을 또 치른다.
+      const isSettled = error instanceof ApiError && error.status === 409;
+      toast(error instanceof Error ? error.message : "바꾸지 못했어요", isSettled ? "light" : "error");
+      return isSettled;
     }
   };
 

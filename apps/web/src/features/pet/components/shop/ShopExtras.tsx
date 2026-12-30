@@ -8,7 +8,7 @@ import { formatNumber, YarnCount } from "./YarnCount";
 export interface IShopExtras {
   /** 이름 변경권. price가 0이면 처음 한 번이라 무료다. 누르면 onOpen이 이름 짓는 창을 연다 */
   rename?: { price: number; onOpen: () => void };
-  /** 성별 교환권. 성별을 고른 캐릭터에만 준다. onSwap은 바꿨으면 true */
+  /** 성별 교환권. 성별을 고른 캐릭터에만 준다. onSwap은 바꿨거나 이미 바뀌어 있어서 창을 닫아도 되면 true */
   genderSwap?: { gender: "male" | "female"; price: number; onSwap: () => Promise<boolean> };
 }
 

@@ -188,9 +188,9 @@ export const carePet = (action: TPetAction, count = 1) =>
 export const pickPetGender = (gender: TPetGender) =>
   request<{ gender: TPetGender; character: unknown; stats: IPetState["stats"] }>("/api/pet/gender", { method: "POST", body: JSON.stringify({ gender }) });
 
-/** 성별 교환권을 사서 상대 캐릭터의 성별을 바꾼다. 새 성별의 기본 모습으로 갈아입고, 값은 내 실타래에서 빠진다 */
-export const swapPetGender = () =>
-  request<{ gender: TPetGender; character: unknown; points: number }>("/api/pet/gender/swap", { method: "POST" });
+/** 성별 교환권을 사서 상대 캐릭터의 성별을 to로 바꾼다. 새 성별의 기본 모습으로 갈아입고, 값은 내 실타래에서 빠진다. 이미 to면 409가 온다 */
+export const swapPetGender = (to: TPetGender) =>
+  request<{ gender: TPetGender; character: unknown; points: number }>("/api/pet/gender/swap", { method: "POST", body: JSON.stringify({ to }) });
 
 /** 이름 변경권을 사서 상대 캐릭터의 이름을 바꾼다. 처음 한 번은 무료이고, renamePrice는 다음에 바꿀 값이다 */
 export const renamePet = (name: string) =>

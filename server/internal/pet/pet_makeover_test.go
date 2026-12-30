@@ -204,6 +204,33 @@ func TestRenameAndSwapTellOwner(t *testing.T) {
 	}
 }
 
+// 답을 받지 못해 같은 성별 교환을 다시 보내도 한 번만 바뀌고 값도 한 번만 든다.
+func TestSwapPetGenderToOnce(t *testing.T) {
+	a := newDBApp(t)
+	ctx := context.Background()
+	owner, caretaker := newTestCouple(t, a)
+	grantTestPoints(t, a, caretaker.ID, 3*petGenderSwapPrice)
+	if rec := call(a.HandlePickPetGender, caretaker, `{"gender":"female"}`); rec.Code != http.StatusOK {
+		t.Fatalf("%d %s", rec.Code, rec.Body)
+	}
+	for _, tt := range []struct {
+		body string
+		code int
+	}{{`{"to":"male"}`, http.StatusOK}, {`{"to":"male"}`, http.StatusConflict}, {`{"to":"robot"}`, http.StatusBadRequest}} {
+		if rec := call(a.HandleSwapPetGender, caretaker, tt.body); rec.Code != tt.code {
+			t.Fatalf("%s: %d %s", tt.body, rec.Code, rec.Body)
+		}
+	}
+	var gender string
+	var swaps int
+	if err := a.DB.QueryRow(ctx, `select pet_gender, (select count(*) from pet_gender_swaps where user_id = $1) from users where id = $1`, owner.ID).Scan(&gender, &swaps); err != nil {
+		t.Fatal(err)
+	}
+	if gender != "male" || swaps != 1 {
+		t.Fatalf("성별 %q, 교환권을 산 횟수 %d", gender, swaps)
+	}
+}
+
 func TestThankMakeoverOnce(t *testing.T) {
 	a := newDBApp(t)
 	owner, caretaker := newTestCouple(t, a)
