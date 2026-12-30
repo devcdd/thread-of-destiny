@@ -61,9 +61,9 @@ const strandAt = (x: number, y: number) => {
   const parted = smoothstep(16, 62, along);
   const crease = (1 - smoothstep(0, 0.13, Math.min(place, 1 - place))) * parted;
   const bow = 1 - (2 * place - 1) ** 2;
-  const middle = along - 37 - (own - 0.5) * 7 - (1 - bow) * 5 + across * across * 6;
-  const reach = 1.2 + (4.4 + 2.6 * own) * bow;
-  const crown = (1 - smoothstep(0.2, 1, Math.abs(middle) / reach)) * (1 - smoothstep(0.68, 1.12, Math.abs(across + 0.06))) * (0.72 + 0.4 * fine);
+  const middle = along - 37 - (own - 0.5) * 3.6 - (1 - bow) * 1.4 + across * across * 6;
+  const reach = 1.4 + (5.4 + 2 * own) * Math.sqrt(Math.max(0, bow));
+  const crown = (1 - smoothstep(0.05, 1, Math.abs(middle) / reach)) * (1 - smoothstep(0.5, 1.14, Math.abs(across + 0.06))) * (0.5 + 0.5 * bow) * (0.66 + 0.4 * fine);
   const sheen = Math.exp(-(((along - 36) / 17) ** 2)) * 0.16;
   const tips = Math.exp(-(((along - 122 - (own - 0.5) * 22) / 12) ** 2)) * 0.26 * bow;
   return {

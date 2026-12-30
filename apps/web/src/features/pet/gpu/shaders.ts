@@ -170,11 +170,11 @@ void main() {
     albedo *= mix(1.0, (0.88 + 0.14 * broad + 0.1 * fine) * (0.92 + 0.16 * own) * (1.0 - 0.3 * crease), hair);
     albedo *= mix(1.0, mix(0.9, 1.22, smoothstep(10.0, 150.0, strand.y)), hair);
     slope.x += hair * ((0.5 - place) * 0.7 * parted + (broad - 0.5) * 0.24 + (fine - 0.5) * 0.2);
-    // 머리를 두르는 윤기 띠. 덩어리마다 높이가 다르고 끝으로 갈수록 가늘어져서 톱니처럼 맺힌다.
+    // 머리를 두르는 윤기 띠. 덩어리마다 둥글게 맺히고 골에서 옅어진다.
     float bow = 1.0 - pow(2.0 * place - 1.0, 2.0);
-    float middle = strand.y - 37.0 - (own - 0.5) * 7.0 - (1.0 - bow) * 5.0 + strand.x * strand.x * 6.0;
-    float reach = 1.2 + (4.4 + 2.6 * own) * bow;
-    float crown = smoothstep(1.0, 0.2, abs(middle) / reach) * smoothstep(1.12, 0.68, abs(strand.x + 0.06)) * (0.72 + 0.4 * fine);
+    float middle = strand.y - 37.0 - (own - 0.5) * 3.6 - (1.0 - bow) * 1.4 + strand.x * strand.x * 6.0;
+    float reach = 1.4 + (5.4 + 2.0 * own) * sqrt(max(bow, 0.0));
+    float crown = smoothstep(1.0, 0.05, abs(middle) / reach) * smoothstep(1.14, 0.5, abs(strand.x + 0.06)) * (0.5 + 0.5 * bow) * (0.66 + 0.4 * fine);
     float sheen = exp(-pow((strand.y - 36.0) / 17.0, 2.0)) * 0.16;
     float tips = exp(-pow((strand.y - 122.0 - (own - 0.5) * 22.0) / 12.0, 2.0)) * 0.26 * bow;
     ring = hair * (crown * 0.95 + sheen + tips) * u_shine;
