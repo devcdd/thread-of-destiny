@@ -8,6 +8,7 @@ import { createNight, veilNight } from "./nightPainter";
 import { contactShadow } from "./venuePieces";
 import type { IDrawable, IScene, ISceneView } from "./venueScene";
 import { venueLabelOf, type ISpotAt } from "./venues";
+import { dimWeather, drawWeather } from "./weatherPainter";
 
 /**
  * 만나기 한 장면을 canvas 2D로 그린다. 장소와 캐릭터를 깊이 순서로 겹치고, 이름과 말풍선은 어두운 밤에도 읽히게 맨 위에 쓴다.
@@ -335,10 +336,19 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
         scene.drawFront(front, view);
       }
 
+      const isOutside = !scene.venue.isHome;
+      if (isOutside) {
+        // 밤에는 이미 어두워서 더 누르지 않는다.
+        if (!scene.isNight) {
+          dimWeather(under, view, scene.weather, false);
+          if (isLayered) dimWeather(front, view, scene.weather, true);
+        }
+        if (!isStill) drawWeather(front, view, scene.weather, time, scene.isNight);
+      }
+
       if (darkness > 0.005) {
         const mine = actors.find(shown => shown.isMine) ?? actors[0];
         const face = mine ? toStage(mine.actor.place, 100, 90) : { x: (view.left + view.right) / 2, y: (view.top + view.bottom) / 2 };
-        const isOutside = !scene.venue.isHome;
         if (isOutside) {
           night.cover(under, view, darkness, face, scene.glows(darkness));
           if (isLayered) veilNight(front, view, darkness, face);

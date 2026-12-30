@@ -124,6 +124,8 @@ const createOutdoor = (venue: IVenue, look: ILook): IScene => {
   const layout = LAYOUTS[venue.id as TOutdoorId];
   const kiln = createStillKiln();
   const isNight = !!look.sky?.night;
+  /** 구름이 하늘을 덮어 달과 별이 흐린 날 */
+  const isOvercast = look.sky?.kind === "cloudy" || look.sky?.kind === "rain" || look.sky?.kind === "snow";
   const far = layout.far(look);
   const flats = layout.flats(look);
   const stands = layout.stands(look);
@@ -169,7 +171,7 @@ const createOutdoor = (venue: IVenue, look: ILook): IScene => {
     const width = view.right - view.left;
     if (isNight) {
       for (const { x, y, roll } of STARS) {
-        ctx.globalAlpha = 0.45 + 0.45 * Math.sin(time * (1 + roll * 2) + roll * 40);
+        ctx.globalAlpha = (0.45 + 0.45 * Math.sin(time * (1 + roll * 2) + roll * 40)) * (isOvercast ? 0.22 : 1);
         ctx.fillStyle = "#fff6c8";
         ctx.beginPath();
         ctx.arc(view.left + x * width, layout.horizon - 560 + y * 460, 1.6 + roll * 2.2, 0, Math.PI * 2);
@@ -179,7 +181,11 @@ const createOutdoor = (venue: IVenue, look: ILook): IScene => {
     }
     const orbX = orbXOf(view);
     const orbY = layout.horizon - 330;
-    if (isNight) paintMoon(ctx, orbX, orbY, moonPath(orbX, orbY));
+    if (isNight) {
+      ctx.globalAlpha = isOvercast ? 0.3 : 1;
+      paintMoon(ctx, orbX, orbY, moonPath(orbX, orbY));
+      ctx.globalAlpha = 1;
+    }
     else paintSun(ctx, orbX, orbY, time, light === "cloudy");
     for (const prop of props) prop.sky?.(ctx, view);
     const span = venue.span[1] - venue.span[0] + 600;
