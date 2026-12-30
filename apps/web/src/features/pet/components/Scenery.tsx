@@ -119,32 +119,68 @@ const WallPattern = ({ pattern }: { pattern: IHome["pattern"] }) => {
 const FURNITURE: Record<string, ReactNode> = {
   frame: (
     <>
-      <path d="M262 74 C282 72 304 72 322 75 C324 92 323 108 321 122 C302 124 282 124 263 122 C261 106 261 90 262 74 Z" fill="#fff6ec" />
-      <path d="M292 112 c-9-6-15-11-15-18 0-5 3-8 7-8 4 0 6 2 8 6 2-4 4-6 8-6 4 0 7 3 7 8 0 7-6 12-15 18Z" fill="#e8695a" strokeWidth={2.4} />
+      <path d="M262 74 C282 72 304 72 322 75 C324 92 323 108 321 122 C302 124 282 124 263 122 C261 106 261 90 262 74 Z" fill="#dcae86" />
+      <path d="M269 80.5 C284 79 302 79 316 81 C317 93 317 105 315 116 C301 117.5 283 117.5 269.5 116 C268 104 268 92 269 80.5 Z" fill="#fff6ec" strokeWidth={2} />
+      <path d="M274 85 h36.5 v26.5 h-36.5 Z" fill="#fde3ea" strokeWidth={1.4} />
+      <path d="M292 109.5 c-7.5-5-12.5-9-12.5-14.8 0-4 2.5-6.6 5.8-6.6 3.3 0 5.2 1.8 6.7 5 1.5-3.2 3.4-5 6.7-5 3.3 0 5.8 2.6 5.8 6.6 0 5.8-5 9.8-12.5 14.800Z" fill="#e8695a" strokeWidth={2} />
+      <path d="M284 92.5 c.6-1.2 1.6-1.7 2.8-1.5" stroke="#ffffff" strokeWidth={1.8} />
     </>
   ),
   plant: (
     <>
-      <path d="M300 222 C298 210 300 200 302 194 L332 194 C334 200 336 210 334 222 Z" fill="#e8a27a" />
-      <path d="M318 194 C312 180 304 176 296 176 C302 184 308 190 316 194 M318 194 C320 178 326 170 336 168 C332 178 326 188 320 194 M318 194 C318 180 316 168 312 160" fill="#9ccf9a" />
+      <path d="M317 198 C313 188 308 182 302 179 M318 198 C318 186 317 176 314 168 M319 198 C321 186 325 177 331 172 M317 198 C311 194 305 193 299 194 M320 198 C326 193 331 191 337 191" stroke="#5f9a5c" strokeWidth={2.6} />
+      <path d="M316 172 C307 169 304 160 309 152 C318 156 321 164 316 172 Z" fill="#8cc68f" strokeWidth={2.2} />
+      <path d="M304 182 C294 183 288 177 289 168 C299 167 306 173 304 182 Z" fill="#7dbb80" strokeWidth={2.2} />
+      <path d="M329 176 C326 166 330 158 340 156 C343 166 339 174 329 176 Z" fill="#7dbb80" strokeWidth={2.2} />
+      <path d="M301 196 C293 201 285 198 283 190 C291 185 299 188 301 196 Z" fill="#a9d99c" strokeWidth={2.2} />
+      <path d="M334 193 C334 184 341 178 349 180 C350 189 343 195 334 193 Z" fill="#a9d99c" strokeWidth={2.2} />
+      <path d="M319 184 C312 177 312 168 319 162 C327 168 327 178 319 184 Z" fill="#9ccf9a" strokeWidth={2.2} />
+      <path d="M319 181 V167 M303 180 L293 171 M330 174 L338 160 M299 195 L287 191 M336 192 L346 183 M315 169 L311 157" stroke="#5f9a5c" strokeWidth={1.4} />
+      <path d="M303 202 L332 202 C332 210 331 217 329 222 L306 222 C304 217 303 210 303 202 Z" fill="#e8a27a" strokeWidth={2.6} />
+      <path d="M299.5 196 H335.5 V204 H299.5 Z" fill="#f0b48f" strokeWidth={2.4} />
+      <path d="M305.5 212 q3.4 3.4 6.8 0 t6.8 0 t6.8 0 t4.4 0" stroke="#fff6ec" strokeWidth={2} />
     </>
   ),
-  rug: <path d="M96 300 C120 284 240 284 264 300 C270 314 240 324 180 324 C120 324 90 314 96 300 Z" fill="#b9a4e6" />,
+  rug: (
+    <>
+      <path d="M96 300 C120 284 240 284 264 300 C270 314 240 324 180 324 C120 324 90 314 96 300 Z" fill="#b9a4e6" />
+      <path d="M109 302 C132 290 228 290 251 302 C255 312 230 319.5 180 319.5 C130 319.5 105 312 109 302 Z" fill="#fff6ec" strokeWidth={0} />
+      <path d="M115 302.5 C136 292.5 224 292.5 245 302.5 C248 311 224 317.5 180 317.5 C136 317.5 112 311 115 302.5 Z" fill="#cdbcf0" strokeWidth={0} />
+      <path d="M180 312.5 c-16-2.6-26-5-26-8 0-2.2 5-3.4 11.5-3.4 6.5 0 11.5.9 14.5 2.6 3-1.7 8-2.6 14.5-2.6 6.5 0 11.5 1.2 11.5 3.4 0 3-10 5.4-26 8Z" fill="#f7b2c4" strokeWidth={1.6} />
+    </>
+  ),
   lamp: (
     <>
-      <path d="M24 226 C30 222 50 222 56 226" strokeWidth={4} />
-      <path d="M40 224 C40 200 41 180 40 160" strokeWidth={3.4} />
-      <path d="M26 160 C28 146 30 136 32 130 L48 130 C50 136 52 146 54 160 Z" fill="#f6cf5f" />
-      <path d="M30 168 c6 4 14 4 20 0" stroke="#f6cf5f" strokeWidth={2} opacity={0.6} />
+      <path d="M26 226 C26 219 54 219 54 226 Z" fill="#b98a62" strokeWidth={2.4} />
+      <path d="M38.2 221 V160 H41.8 V221 Z" fill="#c9966b" strokeWidth={1.8} />
+      <circle cx="40" cy="190" r="3.4" fill="#dcae86" strokeWidth={1.8} />
+      <path d="M51 160 v11" strokeWidth={1.6} />
+      <circle cx="51" cy="173" r="2.2" fill="#e8695a" strokeWidth={1.5} />
+      <path d="M22 160 C25 147 28 137 31 129 L49 129 C52 137 55 147 58 160 C46 164 34 164 22 160 Z" fill="#f6cf5f" strokeWidth={2.6} />
+      <path d="M31 160 C32 148 34 138 36 130 M40 162 V130 M49 160 C48 148 46 138 44 130" stroke="#e0a93a" strokeWidth={1.6} />
+      <path d="M22 160 C34 164 46 164 58 160 L57 155.5 C46 159.5 34 159.5 23 155.5 Z" fill="#fff6ec" strokeWidth={1.6} />
+      <path d="M31 129 L49 129 L50.5 133 C44 135 36 135 29.5 133 Z" fill="#fff6ec" strokeWidth={1.6} />
     </>
   ),
   shelf: (
     <>
-      <path d="M246 224 C245 196 246 168 248 140 L290 140 C292 168 292 196 290 224 Z" fill="#c9966b" />
-      <path d="M247 172 h43 M247 200 h43" />
-      <path d="M254 170 v-22 M261 170 v-26 M268 170 v-20" stroke="#e8695a" strokeWidth={4} />
-      <path d="M256 198 v-18 M264 198 v-22" stroke="#8fb4e3" strokeWidth={4} />
-      <path d="M276 198 c0-8 10-8 10 0 Z" fill="#9ccf9a" strokeWidth={2.4} />
+      <path d="M247 224 C246 196 246 168 247 141 L291 141 C292 168 292 196 291 224 Z" fill="#c9966b" />
+      <path d="M251.5 219 V147 H286.5 V219 Z" fill="#a8744c" strokeWidth={1.8} />
+      <path d="M254 169 V151 h5 V169 Z M271 169 V152 h4.5 V169 Z" fill="#e8695a" strokeWidth={1.5} />
+      <path d="M259.5 169 V154 h4.5 V169 Z" fill="#f6cf5f" strokeWidth={1.5} />
+      <path d="M264.5 169 V149.5 h5.5 V169 Z" fill="#8fb4e3" strokeWidth={1.5} />
+      <path d="M276.5 169 L281 151.5 L285.5 153 L281.5 169 Z" fill="#9ccf9a" strokeWidth={1.5} />
+      <path d="M254.5 193 c-1.6-9 9.6-9 8 0 Z" fill="#f7b2c4" strokeWidth={1.5} />
+      <path d="M258.5 185.5 c-2.6-2-2.6-5.5 0-7.5 2.6 2 2.6 5.5 0 7.500Z M258.5 186 c-3.6.4-5.6-1.8-5.4-4.6 3.2-.4 5.2 1.6 5.4 4.600Z M258.5 186 c3.6.4 5.6-1.8 5.4-4.6-3.2-.4-5.2 1.6-5.4 4.600Z" fill="#8cc68f" strokeWidth={1.3} />
+      <path d="M267 193 V177 h4.5 V193 Z M281.5 193 V178.5 h4 V193 Z" fill="#b9a4e6" strokeWidth={1.5} />
+      <path d="M272 193 V175 h5 V193 Z" fill="#fff6ec" strokeWidth={1.5} />
+      <path d="M277.5 193 V179 h3.5 V193 Z" fill="#e8695a" strokeWidth={1.5} />
+      <path d="M254 218 V203 h14 V218 Z" fill="#fff6ec" strokeWidth={1.6} />
+      <path d="M261 215 c-3.6-2.4-5.6-4.2-5.6-6.6 0-1.8 1.2-3 2.7-3 1.4 0 2.3.8 2.9 2.2.6-1.4 1.5-2.2 2.9-2.2 1.5 0 2.7 1.2 2.7 3 0 2.4-2 4.2-5.6 6.600Z" fill="#e8695a" strokeWidth={1.3} />
+      <path d="M271 218 V212.5 h14.5 V218 Z" fill="#8fb4e3" strokeWidth={1.5} />
+      <path d="M272 212.5 V207.5 h12 V212.5 Z" fill="#f6cf5f" strokeWidth={1.5} />
+      <path d="M249 169 H289 V173 H249 Z M249 193 H289 V197 H249 Z" fill="#dcae86" strokeWidth={1.8} />
+      <path d="M244 141 H294 V146.5 H244 Z M245.5 219 H292.5 V225 H245.5 Z" fill="#dcae86" strokeWidth={2.2} />
     </>
   ),
 };
