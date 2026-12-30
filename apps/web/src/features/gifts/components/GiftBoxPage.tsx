@@ -131,7 +131,7 @@ export const GiftBoxPage = ({
                     )}
                   >
                     {/* 아직 못 받은 선물은 흐리게 두어 모으는 재미를 준다. */}
-                    <GiftArt kind={item.kind} small accent={colors.partner} className={cx("size-14", receivedCount === 0 && "opacity-25 grayscale")} />
+                    <GiftArt kind={item.kind} still accent={colors.partner} className={cx("size-14", receivedCount === 0 && "opacity-25 grayscale")} />
                     <span className={cx("mt-0.5 text-[0.8rem] font-bold whitespace-nowrap", receivedCount === 0 && "text-muted")}>{item.name}</span>
                     <span className="text-[0.8rem] whitespace-nowrap text-muted tabular-nums">{left > 0 ? `${left}개` : receivedCount > 0 ? "다 썼어요" : "아직"}</span>
                   </button>

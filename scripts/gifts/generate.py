@@ -2,10 +2,10 @@
 """선물 그림(apps/web/src/assets/gifts)을 만든다.
 
     python3 scripts/gifts/generate.py                  그림 파일을 다시 쓴다
-    python3 scripts/gifts/generate.py --sheet out.html 프레임과 작은 그림까지 한 장에 모아 본다
+    python3 scripts/gifts/generate.py --sheet out.html 한 장에 모아 본다
         --dark 어두운 화면으로, --cols 4 한 줄에 네 칸으로, --only moon,ring 고른 종류만
 
-종류마다 <kind>.svg(4프레임, 손그림 흔들림), <kind>-sm.svg(48px 이하용), still/<kind>.svg(정지 그림)를 쓴다.
+종류마다 <kind>.svg 하나를 쓴다. 화면은 이 그림을 giftBaker.ts로 볼록하게 구워서 보여 준다.
 candy부터 heart-chocolate까지 여덟 가지는 손으로 넣은 파일이라 여기서 만들지 않는다.
 """
 import colorsys
@@ -35,20 +35,6 @@ TONE_STYLE = '''    .tod-dd-ax { fill: color-mix(in srgb, var(--doodle-accent, #
     .tod-dd-as { stroke: var(--doodle-accent, #e27e73); }
     .tod-dd-ads { stroke: color-mix(in srgb, var(--doodle-accent, #e27e73) 72%, #000); }
 '''
-ANIM = '''  <style>
-    .tod-dd-fr { opacity: 0; animation: tod-dd-flip var(--doodle-duration, 0.9s) step-end infinite;
-                 animation-play-state: var(--doodle-play, running); }
-    .tod-dd-fr0 { opacity: 1; animation-delay: calc(var(--doodle-duration, 0.9s) * -1); }
-    .tod-dd-fr1 { animation-delay: calc(var(--doodle-duration, 0.9s) * -0.75); }
-    .tod-dd-fr2 { animation-delay: calc(var(--doodle-duration, 0.9s) * -0.5); }
-    .tod-dd-fr3 { animation-delay: calc(var(--doodle-duration, 0.9s) * -0.25); }
-    @keyframes tod-dd-flip { 0% { opacity: 1; } 25% { opacity: 0; } 100% { opacity: 0; } }
-    @media (prefers-reduced-motion: reduce) {
-      .tod-dd-fr { animation: none; }
-    }
-  </style>
-'''
-SEEDS = [7, 19, 31, 43]
 
 FILL_CLASS = {
     'accent': 'tod-dd-a',
@@ -965,63 +951,20 @@ ITEMS = [
     ('rainbow', '무지개', rainbow, True),
     ('moon', '초승달', moon, True),
 ]
-# 먼저 넣은 두 가지는 흔들림 필터 이름에 번호가 붙어 있다.
-LEGACY_FILTER = {'pepero': 'tod-dd-wob-snack-9-pepero', 'star': 'tod-dd-wob-snack-10-star'}
 
 
-def frame(draw, uid, small, fr, cls=None, filt=None):
-    pen = Pen(uid, small)
-    draw(pen, fr)
-    attrs = 'stroke-linecap="round" stroke-linejoin="round"'
-    if filt:
-        attrs += f' filter="url(#{filt})"'
-    if cls:
-        attrs += f' class="{cls}"'
+def body_of(kind, draw):
+    pen = Pen(f'tod-dd-{kind}', False)
+    draw(pen, 0)
     body = '\n'.join('    ' + line for line in pen.out)
-    return f'  <g {attrs}>\n{body}\n  </g>\n', pen.defs
-
-
-def defs_block(filters, extra):
-    if not filters and not extra:
-        return ''
-    out = ['  <defs>']
-    for fid, seed in filters:
-        out.append(f'''    <filter id="{fid}" x="-5%" y="-5%" width="110%" height="110%">
-      <feTurbulence type="fractalNoise" baseFrequency="0.035" numOctaves="2" seed="{seed}"/>
-      <feDisplacementMap in="SourceGraphic" scale="1.6"/>
-    </filter>''')
-    out += ['    ' + line for line in extra]
-    out.append('  </defs>')
-    return '\n'.join(out) + '\n'
-
-
-def render(kind, label, draw, toned, variant):
-    """variant는 full(흔들리는 4프레임), sm(작은 4프레임), still(작은 정지 그림)이다."""
-    head = HEAD.format(label=label, extra=TONE_STYLE if toned else '')
-    small = variant != 'full'
-    fid = LEGACY_FILTER.get(kind, f'tod-dd-wob-{kind}')
-    groups, extra = [], []
-    for fr in range(1 if variant == 'still' else 4):
-        cls = None if variant == 'still' else f'tod-dd-fr tod-dd-fr{fr}'
-        group, defs = frame(draw, f'tod-dd-{kind}-{variant}{fr}', small, fr, cls, f'{fid}-{fr}' if variant == 'full' else None)
-        groups.append(group)
-        extra += defs
-    filters = [(f'{fid}-{i}', seed) for i, seed in enumerate(SEEDS)] if variant == 'full' else []
-    return head + ('' if variant == 'still' else ANIM) + defs_block(filters, extra) + ''.join(groups) + '</svg>\n'
-
-
-def single(kind, draw, small, fr, uid):
-    """한 장에 모아 볼 때 쓰는 프레임 하나짜리 그림"""
-    group, defs = frame(draw, uid, small, fr, None, None if small else f'{uid}-wob')
-    filters = [] if small else [(f'{uid}-wob', SEEDS[fr])]
-    return f'<svg viewBox="0 0 120 120">\n{defs_block(filters, defs)}{group}</svg>'
+    defs = '\n'.join(['  <defs>', *('    ' + line for line in pen.defs), '  </defs>', '']) if pen.defs else ''
+    return f'{defs}  <g stroke-linecap="round" stroke-linejoin="round">\n{body}\n  </g>\n'
 
 
 def write_all():
     for kind, label, draw, toned in ITEMS:
-        for variant, path in (('full', f'{kind}.svg'), ('sm', f'{kind}-sm.svg'), ('still', os.path.join('still', f'{kind}.svg'))):
-            with open(os.path.join(OUT, path), 'w') as fp:
-                fp.write(render(kind, label, draw, toned, variant))
+        with open(os.path.join(OUT, f'{kind}.svg'), 'w') as fp:
+            fp.write(HEAD.format(label=label, extra=TONE_STYLE if toned else '') + body_of(kind, draw) + '</svg>\n')
     print(f'{len(ITEMS)}종을 {OUT}에 썼습니다')
 
 
@@ -1031,10 +974,7 @@ def write_sheet(path, dark, cols, only):
     for kind, label, draw, toned in ITEMS:
         if only and kind not in only:
             continue
-        big = single(kind, draw, False, 0, f'q-{kind}-b')
-        frames = ''.join(f'<div class="fr">{single(kind, draw, False, fr, f"q-{kind}-f{fr}")}</div>' for fr in (1, 2, 3))
-        tiny = ''.join(f'<div class="{cls}">{single(kind, draw, True, 0, f"q-{kind}-{cls}")}</div>' for cls in ('s56', 's32'))
-        cells.append(f'<div class="c"><div class="big">{big}</div><div class="row">{frames}{tiny}</div><b>{label}</b></div>')
+        cells.append(f'<div class="c"><svg viewBox="0 0 120 120">\n{body_of(kind, draw)}</svg><b>{label}</b></div>')
     style = f'''body{{margin:0;background:{bg};color:{text};font-family:-apple-system,"Apple SD Gothic Neo",sans-serif;--color-ink:{ink}}}
 .tod-dd-k{{stroke:var(--color-ink)}}.tod-dd-kf{{fill:var(--color-ink)}}.tod-dd-a{{fill:var(--doodle-accent)}}
 .tod-dd-ad{{fill:color-mix(in srgb,var(--doodle-accent) 72%,#000)}}
@@ -1042,8 +982,7 @@ def write_sheet(path, dark, cols, only):
 .g{{display:grid;grid-template-columns:repeat({cols},1fr);gap:10px;padding:14px;--doodle-accent:#e27e73}}
 .g .c:nth-child(3n){{--doodle-accent:#6f9fd8}}
 .c{{background:{card};border:1px solid {line};border-radius:20px;padding:8px}}
-.big svg{{width:100%;height:auto;display:block}}.row{{display:flex;align-items:center;gap:3px}}
-.fr svg{{width:38px;height:38px}}.s56 svg{{width:48px;height:48px}}.s32 svg{{width:30px;height:30px}}b{{font-size:13px}}'''
+.c svg{{width:100%;height:auto;display:block}}b{{font-size:13px}}'''
     with open(path, 'w') as fp:
         fp.write(f'<!doctype html><meta charset="utf-8"><style>{style}</style><div class="g">{"".join(cells)}</div>')
     print(f'{path}에 썼습니다')

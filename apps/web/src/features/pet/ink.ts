@@ -348,24 +348,21 @@ const traceOfNode = ({ tag, attrs }: INode): ITrace | undefined => {
   return undefined;
 };
 
-const inherit = (from: IInherited, attrs: Record<string, string>, clips: Map<string, IInk[]>): IInherited => {
-  const clipId = /url\(#([^)]+)\)/.exec(attrs["clip-path"] ?? "")?.[1];
-  return {
-    matrix: attrs.transform ? multiply(from.matrix, matrixOf(attrs.transform)) : from.matrix,
-    fill: attrs.fill ?? from.fill,
-    stroke: attrs.stroke ?? from.stroke,
-    width: attrs["stroke-width"] === undefined ? from.width : Number(attrs["stroke-width"]),
-    opacity: from.opacity * Number(attrs.opacity ?? 1),
-    fillOpacity: Number(attrs["fill-opacity"] ?? from.fillOpacity),
-    strokeOpacity: Number(attrs["stroke-opacity"] ?? from.strokeOpacity),
-    cap: (attrs["stroke-linecap"] as CanvasLineCap | undefined) ?? from.cap,
-    dash: attrs["stroke-dasharray"] ? numbersOf(attrs["stroke-dasharray"]) : from.dash,
-    rule: (attrs["fill-rule"] as CanvasFillRule | undefined) ?? from.rule,
-    part: attrs["data-part"] ?? from.part,
-    material: attrs["data-mat"] ?? from.material,
-    clip: clipId ? clips.get(clipId) : from.clip,
-  };
-};
+const inherit = (from: IInherited, attrs: Record<string, string>): IInherited => ({
+  matrix: attrs.transform ? multiply(from.matrix, matrixOf(attrs.transform)) : from.matrix,
+  fill: attrs.fill ?? from.fill,
+  stroke: attrs.stroke ?? from.stroke,
+  width: attrs["stroke-width"] === undefined ? from.width : Number(attrs["stroke-width"]),
+  opacity: from.opacity * Number(attrs.opacity ?? 1),
+  fillOpacity: Number(attrs["fill-opacity"] ?? from.fillOpacity),
+  strokeOpacity: Number(attrs["stroke-opacity"] ?? from.strokeOpacity),
+  cap: (attrs["stroke-linecap"] as CanvasLineCap | undefined) ?? from.cap,
+  dash: attrs["stroke-dasharray"] ? numbersOf(attrs["stroke-dasharray"]) : from.dash,
+  rule: (attrs["fill-rule"] as CanvasFillRule | undefined) ?? from.rule,
+  part: attrs["data-part"] ?? from.part,
+  material: attrs["data-mat"] ?? from.material,
+  clip: from.clip,
+});
 
 /** 짝 없이 홀로 그은 검은 선의 색 */
 const BARE_LINE = "#5b4644";
@@ -379,6 +376,8 @@ const softenLines = (inks: IInk[]) => {
     if (ink.fill && ink.fillOpacity > 0.9 && ink.area > 60) under = ink;
     if (ink.stroke !== DEFAULT_STROKE) continue;
     const next = inks[index + 1];
+    // 면을 칠하고 무늬를 얹은 다음에 테두리를 두른 그림은 바로 앞의 면이 짝이 아니다.
+    if (!ink.fill && ink.area > 60 && !(under && isSameShape(under, ink))) under = inks.slice(0, index).findLast(each => each.fill && each.fillOpacity > 0.9 && isSameShape(each, ink)) ?? under;
     if (ink.fill) ink.line = { color: lineOf(ink.fill), width: ink.width * THIN };
     // 검은 선 위에 같은 선을 가늘게 덧그어 테두리를 낸 짝은 삐져나온 만큼만 가늘게 한다.
     else if (next && !next.fill && next.stroke && next.width < ink.width && isSameShape(ink, next)) ink.line = { color: lineOf(next.stroke), width: next.width + (ink.width - next.width) * THIN };
@@ -390,16 +389,18 @@ const softenLines = (inks: IInk[]) => {
 
 const collect = (nodes: INode[], options: IInkOptions) => {
   const inks: IInk[] = [];
-  const clips = new Map<string, IInk[]>();
+  const clips = new Map<string, INode[]>();
   const visit = (node: INode, from: IInherited, into: IInk[]) => {
     // 머리 이음매를 지우는 mask는 canvas에서 다른 방법으로 지운다(rig.ts).
     if (node.tag === "defs" || node.tag === "mask" || node.attrs.mask) return;
-    const style = inherit(from, node.attrs, clips);
-    if (node.tag === "clipPath") {
+    if (node.tag === "clipPath") return void clips.set(node.attrs.id ?? "", node.children);
+    const style = inherit(from, node.attrs);
+    const clipId = /url\(#([^)]+)\)/.exec(node.attrs["clip-path"] ?? "")?.[1];
+    if (clipId) {
+      // 자르는 모양은 적힌 자리가 아니라 쓰는 쪽의 좌표를 따른다.
       const shapes: IInk[] = [];
-      for (const child of node.children) visit(child, { ...style, clip: undefined }, shapes);
-      clips.set(node.attrs.id ?? "", shapes);
-      return;
+      for (const child of clips.get(clipId) ?? []) visit(child, { ...style, clip: undefined }, shapes);
+      style.clip = shapes;
     }
     const trace = traceOfNode(node);
     if (trace?.ops.length) into.push(inkOf(trace, style, options));

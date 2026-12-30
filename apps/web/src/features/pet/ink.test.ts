@@ -39,6 +39,19 @@ describe("ink", () => {
     expect(Math.max(...xs)).toBeCloseTo(20, 1);
   });
 
+  it("자르는 모양은 적힌 자리가 아니라 쓰는 쪽의 좌표를 따른다", () => {
+    const svg = '<clipPath id="half"><rect x="0" y="0" width="10" height="10"/></clipPath><g transform="translate(50 0)"><g clip-path="url(#half)"><circle cx="5" cy="5" r="5" fill="#ff0000"/></g></g>';
+    const [ink] = inkOfSvg(svg, { wobble: 0 });
+    expect(Math.min(...ink!.clip![0]!.points.filter((_, i) => i % 2 === 0))).toBe(50);
+  });
+
+  it("무늬를 얹은 뒤에 두른 검은 테두리도 그 면의 색으로 바꾼다", () => {
+    const face = "M0 0 H40 V40 H0 Z";
+    const inks = inkOfSvg(`<path d="${face}" fill="#e2564b"/><circle cx="20" cy="20" r="8" fill="#ffffff"/><path d="${face}" stroke="#2d2b28" stroke-width="3"/>`, { width: 0, wobble: 0 });
+    const plain = inkOfSvg(`<path d="${face}" fill="#e2564b"/><path d="${face}" stroke="#2d2b28" stroke-width="3"/>`, { width: 0, wobble: 0 });
+    expect(inks[2]!.line!.color).toBe(plain[1]!.line!.color);
+  });
+
   it("React로 그린 그림도 같은 선으로 읽는다", () => {
     const Dot = ({ at }: { at: number }) => createElement("circle", { cx: at, cy: 0, r: 3, fill: "#00ff00" });
     const [ink] = inkOfNode(createElement("g", { "data-part": "dot" }, createElement(Dot, { at: 7 })), { wobble: 0 });

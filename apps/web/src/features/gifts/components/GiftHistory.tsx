@@ -91,7 +91,7 @@ const HistoryRow = ({ row, partnerName, colors }: { row: THistoryRow; partnerNam
   if (row.type === "gift") {
     return (
       <div className="flex items-start gap-2.5 py-2.5">
-        <GiftArt kind={row.item.kind} small accent={item.fromMe ? colors.mine : colors.partner} className="size-8 shrink-0" />
+        <GiftArt kind={row.item.kind} still accent={item.fromMe ? colors.mine : colors.partner} className="size-8 shrink-0" />
         {words}
       </div>
     );

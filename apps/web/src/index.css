@@ -806,6 +806,28 @@ body {
   }
 }
 
+/* 크게 보여 주는 선물이 말랑하게 흔들린다. 밑동이 바닥에 붙어 보이게 아래를 기준으로 움직인다 */
+@keyframes gift-sway {
+  0%,
+  100% {
+    transform: rotate(-2.4deg) scale(1, 1);
+  }
+  25% {
+    transform: rotate(0deg) scale(1.02, 0.975);
+  }
+  50% {
+    transform: rotate(2.4deg) scale(1, 1);
+  }
+  75% {
+    transform: rotate(0deg) scale(0.985, 1.02);
+  }
+}
+
+@utility gift-sway {
+  animation: gift-sway 2.8s ease-in-out infinite;
+  transform-origin: 50% 92%;
+}
+
 /* 지도에서 실을 따라 가는 동안 좌우로 갸우뚱거린다 */
 @keyframes travel-wobble {
   0%,
