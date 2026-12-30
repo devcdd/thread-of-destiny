@@ -1,4 +1,4 @@
-import { BED_BACK, BED_FOOT, BED_FRONT, CHAIR, PARK, PARK_TILE, PAT_HAND } from "@/features/pet/components/stageArt";
+import { BED_BACK, BED_FOOT, BED_FRONT, CHAIR, PAT_HAND } from "@/features/pet/components/stageArt";
 import { furnitureArtOf } from "@/features/pet/components/Scenery";
 import { INK } from "@/features/pet/parts.js";
 import { inkOfNode, inkOfSvg, type IInk } from "@/features/pet/ink";
@@ -23,17 +23,6 @@ export const BED = {
 };
 export const CHAIR_INKS = inkOfNode(CHAIR, { width: 4, wobble: 0 });
 export const HAND_INKS = inkOfNode(PAT_HAND, { width: 2.6, wobble: 0 });
-
-const shifted = (ink: IInk, dx: number): IInk => ({ ...ink, points: ink.points.map((v, i) => (i % 2 ? v : v + dx)), clip: ink.clip?.map(clip => shifted(clip, dx)) });
-const SHIFTS = [-PARK_TILE, 0, PARK_TILE];
-/** 산책길 한 층. 이어 붙인 자리에서도 굴곡이 이어지게 양옆에 한 벌씩 더 둔다 */
-export const parkInks = (layer: keyof typeof PARK) =>
-  inkOfNode(PARK[layer], { width: 3, wobble: 0 }).flatMap(ink => {
-    const copies = SHIFTS.map(dx => shifted(ink, dx));
-    // 땅처럼 폭을 다 덮는 면은 셋을 한 조각으로 합쳐야 이은 자리에 그늘과 굴곡이 생기지 않는다.
-    const isGround = !!ink.fill && !ink.stroke;
-    return isGround ? [{ ...ink, ops: copies.flatMap(copy => copy.ops), points: Float32Array.from(copies.flatMap(copy => [...copy.points])) }] : copies;
-  });
 
 /** (0, 0)에서 위로 뻗은 시곗바늘 */
 export const handInks = (length: number, width: number) => read(`<path d="M0 1.4 V${-length}" fill="none" stroke="#5b4644" stroke-width="${width}"/>`);

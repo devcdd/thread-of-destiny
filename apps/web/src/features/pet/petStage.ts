@@ -24,6 +24,9 @@ const WAIT_SECONDS = 14;
 /** 그리는 쪽을 바꿨을 때 새 canvas가 앞의 canvas를 다 덮을 때까지 기다리는 시간 */
 const COVER_MS = 400;
 
+/** 다음 장면을 굽는 동안 앞 장면을 덮어 두는 가장 긴 시간(초) */
+const HOLD_SECONDS = 1.6;
+
 /** 화면이 가만히 있을 때는 배터리를 아끼려고 초당 30번만 그린다 */
 const IDLE_FRAME_MS = 31;
 export const FACES: Record<TFace, Partial<ICharacterSpec>> = {
@@ -137,6 +140,8 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
   const darkness: ISpring = { p: 0, v: 0 };
   /** 장면이 바뀔 때 앞 장면을 동그랗게 걷어 낸다 */
   let iris: IStageFrame["iris"];
+  /** 앞 장면을 걷지 않고 기다린 시간(초) */
+  let covered = 0;
   let frameId = 0;
   let lastAt = 0;
   let isRunning = false;
@@ -226,6 +231,8 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     if (isStill || view.width === 0 || !input) return;
     painter.keepScene();
     iris = { t: 0, x: actor.place.x, y: actor.place.y - 70 };
+    isUnfinished = true;
+    covered = 0;
   };
 
   const isAway = () => scene === "park" || scene === "stage";
@@ -427,7 +434,9 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
       }
     } else if (!actor.isGrabbed) springTo(pan, panGoal(), 0.5, 1, dt);
     frame();
-    if (iris) {
+    // 다음 장면을 다 굽기 전에 걷으면 배경이 빈 채로 보인다.
+    if (iris?.t === 0 && isUnfinished && covered < HOLD_SECONDS) covered += dt;
+    else if (iris) {
       iris.t += dt / 0.55;
       if (iris.t >= 1) iris = undefined;
     }

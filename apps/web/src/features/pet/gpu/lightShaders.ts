@@ -24,12 +24,16 @@ uniform sampler2D u_layer;
 uniform vec4 u_view;
 void main() { o_color = texture(u_layer, (v_at * u_view.xy + u_view.zw) * 0.5 + 0.5); }`;
 
-/** 그려 둔 그림 한 장을 네모에 맞춰 얹는다 */
-export const PICTURE_FRAGMENT = `
+/** canvas에 칠한 그림을 네모에 맞춰 얹는다. 장면은 선형 색이라 바꿔서 얹는다 */
+export const PAINTED_FRAGMENT = `
 in vec2 v_uv;
 out vec4 o_color;
 uniform sampler2D u_from;
-void main() { o_color = texture(u_from, v_uv); }`;
+${COMMON}
+void main() {
+  vec4 paint = texture(u_from, v_uv);
+  o_color = paint.a > 0.0 ? vec4(toLinear(paint.rgb / paint.a) * paint.a, paint.a) : vec4(0.0);
+}`;
 
 /** 그려 둔 뒤쪽 장면을 옮기면서, 매끈한 바닥에는 캐릭터를 바닥 선에서 뒤집어 흐릿하게 비춘다 */
 export const BEHIND_FRAGMENT = `

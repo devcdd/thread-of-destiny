@@ -1,5 +1,5 @@
 import type { ReactNode } from "react";
-import { Flower, LEFT, RIGHT, Tree } from "./Scenery";
+import { LEFT, RIGHT } from "./Scenery";
 
 /** 자는 동안 캐릭터 뒤에 두는 머리판과 베개. 방 그림(360 x 330) 좌표고 침대 가운데가 x = 180이다 */
 export const BED_BACK: ReactNode = (
@@ -60,83 +60,16 @@ export const PAT_HAND: ReactNode = (
   </g>
 );
 
-/** 산책길 배경이 되풀이되는 폭. 층마다 다른 속도로 흘러도 이만큼 지나면 처음 모양과 이어진다 */
-export const PARK_TILE = 480;
-
-/** 산책길을 멀리 있는 것부터 나눈 층. 걸으면 가까운 층일수록 빨리 지나간다 */
-export const PARK: Record<"hills" | "trees" | "path" | "front" | "near", ReactNode> = {
-  // 이어 붙인 자리에 세로선이 생기지 않게 면과 위아래 선을 따로 그린다.
-  hills: (
-    <>
-      <path d="M0 214 C40 176 96 168 150 190 C196 160 262 158 312 186 C366 168 430 178 480 214 L481 262 L0 262 Z" fill="#c8e6b8" stroke="none" />
-      <path d="M0 214 C40 176 96 168 150 190 C196 160 262 158 312 186 C366 168 430 178 480 214" strokeWidth={2.4} />
-    </>
-  ),
-  trees: (
-    <>
-      <path d="M0 226 C60 214 120 220 180 224 C260 214 340 222 400 218 C430 216 460 222 480 226 L481 500 L0 500 Z" fill="#a8d89a" stroke="none" />
-      <path d="M0 226 C60 214 120 220 180 224 C260 214 340 222 400 218 C430 216 460 222 480 226" />
-      <Tree x={58} y={236} k={1.12} />
-      <Tree x={214} y={230} k={0.8} />
-      <Tree x={258} y={236} k={0.98} />
-      <Tree x={420} y={234} k={1.05} />
-      <path d="M322 236 C318 222 330 214 340 218 C346 208 364 210 366 220 C378 220 380 234 372 236 Z" fill="#8cc68f" strokeWidth={2.6} />
-      <g transform="translate(130 240)">
-        <path d="M-22 0 v-12 M22 0 v-12" strokeWidth={3.4} />
-        <path d="M-28 -12 h56 v-6 h-56 Z M-28 -22 h56 v-7 h-56 Z" fill="#c9966b" strokeWidth={2.4} />
-      </g>
-    </>
-  ),
-  path: (
-    <>
-      <path d="M0 262 C80 257 160 266 240 261 C320 257 400 265 480 262 L481 316 C400 321 320 311 240 317 C160 322 80 312 0 316 Z" fill="#ecd6bb" stroke="none" />
-      <path d="M0 262 C80 257 160 266 240 261 C320 257 400 265 480 262 M480 316 C400 321 320 311 240 317 C160 322 80 312 0 316" strokeWidth={2.6} />
-      <path d="M40 280 h20 M150 296 h26 M262 278 h18 M360 300 h24 M440 284 h16" stroke="#d3b48f" strokeWidth={2.4} />
-      <ellipse cx="104" cy="302" rx="6" ry="3" fill="#dcc3a2" strokeWidth={1.8} />
-      <ellipse cx="318" cy="288" rx="5" ry="2.6" fill="#dcc3a2" strokeWidth={1.8} />
-      <Flower x={30} y={258} color="#f7b2c4" />
-      <Flower x={196} y={257} color="#fff6ec" />
-      <Flower x={210} y={260} color="#b9a4e6" />
-      <Flower x={344} y={258} color="#f6cf5f" />
-      <path d="M96 258 l4-8 4 8 M282 258 l3-7 3 7 M452 258 l4-8 4 8" stroke="#5f9a5c" strokeWidth={2.2} />
-    </>
-  ),
-  front: (
-    <>
-      <Flower x={70} y={334} color="#f7b2c4" />
-      <Flower x={88} y={338} color="#f6cf5f" />
-      <Flower x={300} y={336} color="#b9a4e6" />
-      <Flower x={420} y={334} color="#fff6ec" />
-      <path d="M170 332 l5-10 5 10 M186 334 l4-8 4 8 M372 332 l5-10 5 10" stroke="#5f9a5c" strokeWidth={2.6} />
-    </>
-  ),
-  // 방 그림판 아래라서 크게 보기에서만 보인다.
-  near: (
-    <>
-      <path d="M0 452 C60 420 130 416 196 436 C262 412 340 410 400 432 C430 424 460 432 480 452 L481 500 L0 500 Z" fill="#8cc68f" stroke="none" />
-      <path d="M0 452 C60 420 130 416 196 436 C262 412 340 410 400 432 C430 424 460 432 480 452" strokeWidth={2.6} />
-      <g transform="translate(58 412) scale(1.5)">
-        <Flower x={0} y={0} color="#fff6ec" />
-        <Flower x={15} y={6} color="#f7b2c4" />
-      </g>
-      <g transform="translate(304 402) scale(1.5)">
-        <Flower x={0} y={0} color="#f6cf5f" />
-        <Flower x={-14} y={7} color="#b9a4e6" />
-      </g>
-      <path d="M150 384 l6-13 6 13 M168 387 l5-10 5 10 M226 412 l6-13 6 13 M402 380 l6-13 6 13 M420 384 l5-10 5 10" stroke="#5f9a5c" strokeWidth={2.8} />
-      <path d="M96 372 h18 M352 366 h22 M250 366 h14" stroke="#8cc68f" strokeWidth={2.8} />
-    </>
-  ),
-};
-
 export const PARK_SKY: ReactNode = (
   <>
     <g data-part="rays">
-      <path d="M300 26 v-9 M322 36 l7 -6 M331 58 h9 M322 80 l7 6 M278 36 l-7 -6 M269 58 h-9 M278 80 l-7 6 M300 90 v9" stroke="#e8a63a" strokeWidth={2.8} />
+      <path d="M300 26 v-9 M322 36 l7 -6 M331 58 h9 M322 80 l7 6 M278 36 l-7 -6 M269 58 h-9 M278 80 l-7 6 M300 90 v9" stroke="#ffe39a" strokeWidth={3.4} />
     </g>
-    <circle cx="300" cy="58" r="20" fill="#ffd36b" />
-    <path data-part="cloud" d="M40 60 c0-8 10-12 16-6 4-9 18-8 20 1 8-1 11 8 5 11 H44 c-5 0-6-3-4-6Z" fill="#ffffff" strokeWidth={2.6} />
-    <path data-part="cloud-slow" d="M160 40 c0-6 8-9 12-4 3-7 14-6 15 1 6-1 8 6 4 8 H163 c-4 0-5-2-3-5Z" fill="#ffffff" strokeWidth={2.4} />
+    <circle cx="300" cy="58" r="25" fill="#ffe9ae" fillOpacity={0.55} stroke="none" />
+    <circle cx="300" cy="58" r="19" fill="#ffd257" stroke="none" />
+    <circle cx="295" cy="52" r="10" fill="#ffe894" stroke="none" />
+    <path data-part="cloud" d="M40 60 c0-8 10-12 16-6 4-9 18-8 20 1 8-1 11 8 5 11 H44 c-5 0-6-3-4-6Z" fill="#ffffff" stroke="none" />
+    <path data-part="cloud-slow" d="M160 40 c0-6 8-9 12-4 3-7 14-6 15 1 6-1 8 6 4 8 H163 c-4 0-5-2-3-5Z" fill="#ffffff" stroke="none" />
   </>
 );
 

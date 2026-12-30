@@ -1,8 +1,9 @@
 import type { TActor } from "./actor";
-import { BED_BACK, BED_FOOT, BED_FRONT, CHAIR, HALL, PARK, PARK_SKY, PARK_TILE, PAT_HAND } from "./components/stageArt";
+import { BED_BACK, BED_FOOT, BED_FRONT, CHAIR, HALL, PARK_SKY, PAT_HAND } from "./components/stageArt";
 import { FLOORS } from "./home";
-import { drawInks, inkOfNode, type IInk } from "./ink";
+import { drawInks, inkOfNode } from "./ink";
 import { castsShadow, type IPainter, type IStageFrame, type IView } from "./painter";
+import { bakePark, PARK_AREAS, PARK_TILE, releaseSheets, type TParkLayer, type TParkSheets } from "./parkPainter";
 import type { ICharacterSpec } from "./parts.js";
 import { drawFigure, figureOf, toStage } from "./rig";
 import { ART_HEIGHT, CENTER_X } from "./stageView";
@@ -17,13 +18,7 @@ export const createCanvasPainter = (canvas: HTMLCanvasElement): IPainter => {
     chair: inkOfNode(CHAIR, { width: 4, wobble: 1.4 }),
     hand: inkOfNode(PAT_HAND, { width: 2.6, wobble: 0.6 }),
     hall: inkOfNode(HALL, { width: 3, wobble: 1.2 }),
-    parkSky: inkOfNode(PARK_SKY, { width: 3, wobble: 1 }),
-    hills: inkOfNode(PARK.hills, { width: 3, wobble: 0.6 }),
-    trees: inkOfNode(PARK.trees, { width: 3, wobble: 0.8 }),
-    path: inkOfNode(PARK.path, { width: 3, wobble: 0.8 }),
-    front: inkOfNode(PARK.front, { width: 3, wobble: 0.8 }),
-    near: inkOfNode(PARK.near, { width: 3, wobble: 0.8 }),
-  };
+    parkSky: inkOfNode(PARK_SKY, { width: 3, wobble: 1 }),  };
 
   let kept: HTMLCanvasElement | undefined;
   /** 지금 그리는 장면. 아래 함수들이 같이 읽는다 */
@@ -44,24 +39,31 @@ export const createCanvasPainter = (canvas: HTMLCanvasElement): IPainter => {
     drawFigure(ctx, figureOf(spec), pose, place);
   };
 
-  const drawTiled = (inks: IInk[], shift: number) => {
+  const tiles = new Map<TParkLayer, HTMLCanvasElement>();
+  const parkSheets: TParkSheets = new Map();
+  const tileOf = (layer: TParkLayer) => {
+    const cached = tiles.get(layer);
+    if (cached) return cached;
+    const bake = bakePark(layer, view.ratio, parkSheets);
+    let step = bake.next();
+    while (!step.done) step = bake.next();
+    tiles.set(layer, step.value);
+    return step.value;
+  };
+
+  const drawTiled = (layer: TParkLayer, shift: number) => {
+    const tile = tileOf(layer);
+    const { top, bottom } = PARK_AREAS[layer];
     const left = -view.originX;
     const offset = ((shift % PARK_TILE) + PARK_TILE) % PARK_TILE;
-    const first = Math.floor((left + offset - 40) / PARK_TILE);
-    const last = Math.floor((left + view.width + offset + 40) / PARK_TILE);
-    for (let i = first; i <= last; i++) {
-      ctx.save();
-      ctx.translate(i * PARK_TILE - offset, 0);
-      drawInks(ctx, inks);
-      ctx.restore();
-    }
+    for (let i = Math.floor((left + offset) / PARK_TILE); i <= Math.floor((left + view.width + offset) / PARK_TILE); i++) ctx.drawImage(tile, i * PARK_TILE - offset, top, PARK_TILE, bottom - top);
   };
 
   const drawPark = () => {
     const { actor, spec, mate, mateSpec, strolled, time } = frame;
     const skyFill = ctx.createLinearGradient(0, -view.originY, 0, 230);
-    skyFill.addColorStop(0, "#bfe0f7");
-    skyFill.addColorStop(1, "#eef7fb");
+    skyFill.addColorStop(0, "#7cbcf0");
+    skyFill.addColorStop(1, "#e6f4fd");
     ctx.fillStyle = skyFill;
     ctx.fillRect(-view.originX, -view.originY, view.width, view.height);
     for (const ink of art.parkSky) {
@@ -74,13 +76,14 @@ export const createCanvasPainter = (canvas: HTMLCanvasElement): IPainter => {
       drawInks(ctx, [ink]);
       ctx.restore();
     }
-    drawTiled(art.hills, strolled * 0.25);
-    drawTiled(art.trees, strolled * 0.6);
-    drawTiled(art.path, strolled);
+    drawTiled("hills", strolled * 0.25);
+    drawTiled("trees", strolled * 0.6);
+    drawTiled("path", strolled);
     if (mateSpec) drawActor(mate, mateSpec);
     if (spec) drawActor(actor, spec);
-    drawTiled(art.front, strolled * 1.25);
-    if (view.height - view.originY > ART_HEIGHT + 10) drawTiled(art.near, strolled * 1.6);
+    drawTiled("front", strolled * 1.1);
+    if (view.height - view.originY > ART_HEIGHT + 10) drawTiled("near", strolled * 1.2);
+    releaseSheets(parkSheets);
   };
 
   const drawHall = () => {

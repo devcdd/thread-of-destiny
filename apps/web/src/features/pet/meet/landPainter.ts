@@ -219,6 +219,24 @@ export const fillWater = (inks: IInk[], ratio: number): ISheet => {
   return { box, image };
 };
 
+/** 능선에 선 작은 나무. 멀어서 잎은 안 보인다. 그늘진 몸통 위에 볕 든 이마만 얹는다 */
+export const growTree = (ctx: CanvasRenderingContext2D, { x, y, size, isPointed, shade, light }: { x: number; y: number; size: number; isPointed: boolean; shade: string; light: string }) => {
+  ctx.fillStyle = shade;
+  ctx.beginPath();
+  if (isPointed) {
+    ctx.moveTo(x - size * 0.72, y);
+    ctx.quadraticCurveTo(x - size * 0.2, y - size * 1.3, x, y - size * 2.7);
+    ctx.quadraticCurveTo(x + size * 0.2, y - size * 1.3, x + size * 0.72, y);
+  } else ctx.ellipse(x, y - size * 0.8, size, size * 1.1, 0, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 0.62;
+  ctx.fillStyle = light;
+  ctx.beginPath();
+  ctx.ellipse(x + size * 0.26, y - size * (isPointed ? 1.25 : 1.2), size * (isPointed ? 0.24 : 0.52), size * (isPointed ? 0.72 : 0.46), 0.3, 0, Math.PI * 2);
+  ctx.fill();
+  ctx.globalAlpha = 1;
+};
+
 /** 먼 언덕. 멀수록 하늘색이 섞이고, 능선에는 볕과 작은 숲이 얹힌다 */
 export const raiseHills = (inks: IInk[], ratio: number): ISheet => {
   const { box, image, ctx } = sheetOf(inks, ratio, 6);
@@ -269,22 +287,8 @@ export const raiseHills = (inks: IInk[], ratio: number): ISheet => {
     });
     trees.sort((a, b) => a.y - b.y);
     for (const { x, y, size } of trees) {
-      // 멀어서 잎은 안 보인다. 그늘진 몸통 위에 볕 든 이마만 얹는다.
       const isPointed = random() > 0.62;
-      ctx.fillStyle = tones[random() > 0.45 ? 0 : 1]!;
-      ctx.beginPath();
-      if (isPointed) {
-        ctx.moveTo(x - size * 0.72, y);
-        ctx.quadraticCurveTo(x - size * 0.2, y - size * 1.3, x, y - size * 2.7);
-        ctx.quadraticCurveTo(x + size * 0.2, y - size * 1.3, x + size * 0.72, y);
-      } else ctx.ellipse(x, y - size * 0.8, size, size * 1.1, 0, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.globalAlpha = 0.62;
-      ctx.fillStyle = tones[2]!;
-      ctx.beginPath();
-      ctx.ellipse(x + size * 0.26, y - size * (isPointed ? 1.25 : 1.2), size * (isPointed ? 0.24 : 0.52), size * (isPointed ? 0.72 : 0.46), 0.3, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.globalAlpha = 1;
+      growTree(ctx, { x, y, size, isPointed, shade: tones[random() > 0.45 ? 0 : 1]!, light: tones[2]! });
     }
   }
   return { box, image };

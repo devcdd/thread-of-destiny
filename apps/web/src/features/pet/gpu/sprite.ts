@@ -67,11 +67,12 @@ const BAKE_MS = 6;
 /** 한꺼번에 굽느라 화면이 멈추지 않게 프레임마다 굽는 시간을 나눈다 */
 export const createKiln = () => {
   let spent = 0;
+  let allowance = BAKE_MS;
   let isShort = false;
   return {
     /** 이번 프레임에 시간이 남았을 때만 굽는다 */
     bake<T>(make: () => T): T | undefined {
-      if (spent >= BAKE_MS) {
+      if (spent >= allowance) {
         isShort = true;
         return undefined;
       }
@@ -84,9 +85,10 @@ export const createKiln = () => {
     get isShort() {
       return isShort;
     },
-    /** 프레임을 시작할 때 부른다 */
-    refill() {
+    /** 프레임을 시작할 때 부른다. 앞 장면이 화면을 덮고 있으면 움직이는 것이 없어서 더 오래 굽는다 */
+    refill(isCovered = false) {
       spent = 0;
+      allowance = isCovered ? BAKE_MS * 3 : BAKE_MS;
       isShort = false;
     },
   };

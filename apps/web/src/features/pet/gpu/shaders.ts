@@ -87,8 +87,6 @@ uniform vec2 u_castShift;
 uniform vec3 u_castTint;
 uniform float u_castStrength;
 uniform int u_fabric;
-/** 멀리 있는 것에 섞는 하늘색과 섞는 정도 */
-uniform vec4 u_haze;
 /** 베어 문 자리의 가운데와 반지름 */
 uniform vec3 u_bites[6];
 uniform int u_biteCount;
@@ -218,7 +216,6 @@ void main() {
   color += (albedo * 0.6 + 0.12) * u_sunColor * shiny * smoothstep(0.86, 0.97, dot(n, normalize(vec3(-0.5, -0.36, 0.78)))) * 0.55;
   color += (albedo * 1.35 + vec3(0.19, 0.16, 0.13)) * u_sunColor * ring;
   color += albedo * u_glow;
-  color = mix(color, u_haze.rgb, u_haze.a);
 
   float alpha = paint.a * u_alpha;
   for (int i = 0; i < u_biteCount; i++) {

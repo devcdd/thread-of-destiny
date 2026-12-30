@@ -150,7 +150,6 @@ export const createFigurePainter = (gpu: Gpu, programs: { sprite: IProgram; shad
           // back-effect는 화났을 때 등 뒤로 치솟는 불이다.
           u_glow: part === "eye" ? 0.1 : part === "back-effect" ? 0.45 : 0,
           u_fabric: fabricOf(part, spec),
-          u_haze: [0, 0, 0, 0],
           u_bites: BITTEN,
           u_biteCount: part === "food" ? pose.bites : 0,
         });

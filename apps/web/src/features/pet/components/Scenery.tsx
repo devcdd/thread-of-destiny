@@ -200,20 +200,3 @@ export const Wall = ({ home }: { home: IHome }) => (
   </>
 );
 
-export const Tree = ({ x, y, k = 1 }: { x: number; y: number; k?: number }) => (
-  <g transform={`translate(${x} ${y}) scale(${k})`}>
-    <path d="M-6 0 C-5 -14 -6 -26 -4 -36 L6 -36 C7 -26 6 -14 7 0 Z" fill="#b98a62" />
-    <path d="M0 -40 C-22 -38 -34 -52 -30 -68 C-38 -82 -24 -100 -8 -96 C-2 -110 22 -108 26 -94 C42 -92 44 -70 34 -62 C38 -46 20 -36 0 -40 Z" fill="#9ccf9a" />
-    <path d="M-12 -70 c4 2 8 2 10 0 M10 -80 c3 2 7 1 9-1" strokeWidth={2.2} />
-  </g>
-);
-
-export const Flower = ({ x, y, color }: { x: number; y: number; color: string }) => (
-  <g transform={`translate(${x} ${y})`} strokeWidth={2}>
-    <path d="M0 0 C0 -6 1 -10 0 -14" />
-    {[0, 72, 144, 216, 288].map(r => (
-      <ellipse key={r} cx="0" cy="-20" rx="3.4" ry="4.4" fill={color} transform={`rotate(${r} 0 -16) translate(0 -1)`} />
-    ))}
-    <circle cx="0" cy="-16" r="2.6" fill="#f6cf5f" />
-  </g>
-);

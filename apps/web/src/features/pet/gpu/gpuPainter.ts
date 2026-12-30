@@ -1,9 +1,9 @@
 import type { TActor } from "@/features/pet/actor";
 import { GLASS } from "@/features/pet/components/Scenery";
-import { PARK_TILE } from "@/features/pet/components/stageArt";
 import { CURTAINS, FLOORS, WALLS, type IHome, type TFloorMaterial } from "@/features/pet/home";
 import type { IInk } from "@/features/pet/ink";
 import { castsShadow, type IPainter, type IStageExtra, type IStageFrame, type IStagePlaced, type IView } from "@/features/pet/painter";
+import { bakePark, PARK_AREAS, PARK_TILE, releaseSheets, type TParkLayer, type TParkSheets } from "@/features/pet/parkPainter";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { toStage } from "@/features/pet/rig";
 import { markInks } from "@/features/pet/stageMarks";
@@ -11,17 +11,17 @@ import { BEHIND, CLOCKS, MOTIONS, WALL_HEARTS, type IItem, type TLayer } from "@
 import { ART_HEIGHT, CENTER_X } from "@/features/pet/stageView";
 import { bakeInks } from "./bake";
 import { createFigurePainter } from "./figure";
-import { Gpu, type IProgram, type ITarget, type TUniforms } from "./gl";
+import { Gpu, type IProgram, type ITarget, type ITexture, type TUniforms } from "./gl";
 import { HALL_LIGHT, lampsIn, lampUniforms, PARK_LIGHT, roomLight, skyUniforms, type ILamp } from "./light";
-import { BEHIND_FRAGMENT, BRIGHT_FRAGMENT, LAYER_FRAGMENT, PICTURE_FRAGMENT, POST_FRAGMENT, SPOT_FRAGMENT, SPREAD_FRAGMENT } from "./lightShaders";
+import { BEHIND_FRAGMENT, BRIGHT_FRAGMENT, LAYER_FRAGMENT, PAINTED_FRAGMENT, POST_FRAGMENT, SPOT_FRAGMENT, SPREAD_FRAGMENT } from "./lightShaders";
 import { Pen } from "./pen";
 import { createPace, QUALITIES } from "./pace";
 import { HALL_FRAGMENT, PARK_SKY_FRAGMENT } from "./placeShaders";
-import { BED, CHAIR_INKS, furnitureInks, HAND_INKS, handInks, lookOf, parkInks, type ILook } from "./props";
+import { BED, CHAIR_INKS, furnitureInks, HAND_INKS, handInks, lookOf, type ILook } from "./props";
 import { CURTAIN_ROD, curtainInks, WINDOW_FRAME } from "./windowInks";
 import { AIR_FRAGMENT, PATCH_VERTEX, PLACE_VERTEX, ROOM_FRAGMENT, SKY_FRAGMENT } from "./roomShaders";
 import { SHADE_FRAGMENT, SPRITE_FRAGMENT, SPRITE_VERTEX } from "./shaders";
-import { bendSprite, createKiln, createSprite, createSpriteCache, drawSprite, dropSprite, type ISprite } from "./sprite";
+import { bendSprite, createKiln, createSprite, createSpriteCache, drawSprite, type ISprite } from "./sprite";
 import { linearOf } from "./tint";
 
 /**
@@ -40,7 +40,6 @@ const FLOOR_LOOKS: Record<TFloorMaterial, { id: number; gloss: number; rows: rea
 /** 창 유리를 덮는 네모 */
 const GLASS_AREA = [28, 58, 108, 98] as const;
 const SHADOW = [0.34, 0.23, 0.4] as const;
-const NO_HAZE = [0, 0, 0, 0] as const;
 const PROP_LIMIT = 100;
 /** 물건은 캐릭터보다 바깥선을 가늘게 둘러서 캐릭터가 먼저 눈에 띄게 한다 */
 const PROP_LINE = 1.15;
@@ -55,27 +54,15 @@ const NO_GROUND = 1e5;
 /** 빛줄기가 지나는 네모 */
 const BEAM_AREA = [20, 50, 250, 290] as const;
 /** 이은 자리의 굴곡과 그늘이 이어지게 타일 양옆에서 더 굽는 폭 */
-const PARK_PAD = 44;
 
 interface IDrawOptions {
   alpha?: number;
   gloss?: number;
   fabric?: number;
   glow?: number;
-  haze?: readonly number[];
   /** 아래 그림에 드리우는 그늘. 옮길 거리와 진하기다 */
   cast?: readonly [dx: number, dy: number, strength: number];
 }
-
-type TParkLayer = Parameters<typeof parkInks>[0];
-/** 산책길 층마다 그림이 있는 높이와 재질. 멀수록 하늘색을 많이 섞는다 */
-const PARK_LAYERS: Record<TParkLayer, IDrawOptions & { top: number; bottom: number }> = {
-  hills: { top: 146, bottom: 270, fabric: 4, haze: [0.72, 0.87, 1, 0.42] },
-  trees: { top: 100, bottom: 520, fabric: 4, haze: [0.8, 0.9, 1, 0.1] },
-  path: { top: 226, bottom: 330, fabric: 0 },
-  front: { top: 296, bottom: 346 },
-  near: { top: 350, bottom: 520, fabric: 4 },
-};
 
 const styleOf = ({ wall, pattern, floor }: IHome) => ({ wall, pattern, floor });
 type TStyle = ReturnType<typeof styleOf>;
@@ -126,7 +113,7 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
     spot: gpu.program(SPOT_FRAGMENT, PATCH_VERTEX),
     layer: gpu.program(LAYER_FRAGMENT, PATCH_VERTEX),
     behind: gpu.program(BEHIND_FRAGMENT, PLACE_VERTEX),
-    picture: gpu.program(PICTURE_FRAGMENT, PATCH_VERTEX),
+    painted: gpu.program(PAINTED_FRAGMENT, PATCH_VERTEX),
     bright: gpu.program(BRIGHT_FRAGMENT),
     spread: gpu.program(SPREAD_FRAGMENT),
     post: gpu.program(POST_FRAGMENT),
@@ -218,10 +205,10 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
     fit();
   });
 
-  const begin = () => {
+  const begin = (isCovered = false) => {
     if (full.width === 0 || gpu.gl.isContextLost()) return false;
     pace.check();
-    kiln.refill();
+    kiln.refill(isCovered);
     return true;
   };
 
@@ -235,7 +222,7 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
     props.get(key, () => createSprite(gpu, bakeInks(inks(), { ratio: bakeRatio, roundness: look.roundness, line: PROP_LINE, hasSeams: true }), Infinity));
 
   /** 지금 pen이 놓인 자리에 구운 그림을 그린다. 아직 못 구웠으면 건너뛴다 */
-  const stamp = (sprite: ISprite | undefined, { alpha = 1, gloss = 0.05, fabric = -1, glow = 0, haze = NO_HAZE, cast }: IDrawOptions = {}, warp = pen.warp) => {
+  const stamp = (sprite: ISprite | undefined, { alpha = 1, gloss = 0.05, fabric = -1, glow = 0, cast }: IDrawOptions = {}, warp = pen.warp) => {
     if (!sprite) return;
     bendSprite(sprite, warp);
     if (cast) {
@@ -252,7 +239,6 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
       u_glow: glow,
       u_fabric: fabric,
       u_castStrength: 0,
-      u_haze: haze,
       u_biteCount: 0,
     });
   };
@@ -513,29 +499,23 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
     }
   };
 
-  /**
-   * 산책길 한 층에 빛까지 입혀 둔 그림. 걷는 동안 화면을 가득 채운 층이 여러 장 겹쳐 흘러서 매 프레임 빛을 계산하면 느리다.
-   * 빛이 바뀌지 않는 장면이라 한 번만 입히면 된다
-   */
-  const tiles = new Map<TParkLayer, { target: ITarget; area: readonly number[] }>();
+  const tiles = new Map<TParkLayer, ITexture>();
+  const bakes = new Map<TParkLayer, ReturnType<typeof bakePark>>();
+  const parkSheets: TParkSheets = new Map();
   const tileOf = (layer: TParkLayer) => {
     const cached = tiles.get(layer);
     if (cached) return cached;
-    const { top, bottom, ...options } = PARK_LAYERS[layer];
-    const tileRatio = Math.min(ratio, 3.4);
-    const area = { top, bottom, left: -PARK_PAD, right: PARK_TILE + PARK_PAD };
-    const sprite = kiln.bake(() => createSprite(gpu, bakeInks(parkInks(layer), { ratio: tileRatio, roundness: 15, line: PROP_LINE, hasSeams: true, area, cells: 1 }), Infinity));
-    if (!sprite) return undefined;
-    const target = gpu.target(PARK_TILE * tileRatio, (bottom - top) * tileRatio, false);
-    const [screenPlace, screenTarget] = [place, canvasTarget];
-    place = { u_view: [2 / PARK_TILE, 2 / (bottom - top), -1, (-2 * top) / (bottom - top) - 1] };
-    canvasTarget = target;
-    gpu.clear(target);
-    pen.within(() => stamp(sprite, options));
-    place = screenPlace;
-    canvasTarget = screenTarget;
-    dropSprite(gpu, sprite);
-    const tile = { target, area: [0, top, PARK_TILE, bottom - top] };
+    const bake = bakes.get(layer) ?? bakePark(layer, ratio, parkSheets);
+    bakes.set(layer, bake);
+    let step: ReturnType<typeof bake.next> | undefined;
+    do {
+      step = kiln.bake(() => bake.next());
+      if (!step) return undefined;
+    } while (!step.done);
+    bakes.delete(layer);
+    const image = step.value;
+    const tile = gpu.picture(image);
+    image.width = image.height = 0;
     tiles.set(layer, tile);
     return tile;
   };
@@ -544,12 +524,11 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
   const drawTiled = (layer: TParkLayer, shift: number) => {
     const tile = tileOf(layer);
     if (!tile) return;
-    const { target, area } = tile;
-    const [, top, width, height] = area as [number, number, number, number];
+    const { top, bottom } = PARK_AREAS[layer];
     const left = -view.originX;
     const offset = ((shift % PARK_TILE) + PARK_TILE) % PARK_TILE;
     for (let i = Math.floor((left + offset) / PARK_TILE); i <= Math.floor((left + view.width + offset) / PARK_TILE); i++)
-      gpu.draw(programs.picture, scene, { ...place, u_area: [i * PARK_TILE - offset, top, width, height], u_from: target }, { blend: "over", mesh: gpu.quad });
+      gpu.draw(programs.painted, scene, { ...place, u_area: [i * PARK_TILE - offset, top, PARK_TILE, bottom - top], u_from: tile }, { blend: "over", mesh: gpu.quad });
   };
 
   const drawPark = () => {
@@ -563,8 +542,9 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
     drawTiled("path", strolled);
     if (mateSpec) placeActor(1, mate);
     if (spec) placeActor(0, actor);
-    drawTiled("front", strolled * 1.25);
-    if (view.height - view.originY > ART_HEIGHT + 10) drawTiled("near", strolled * 1.6);
+    drawTiled("front", strolled * 1.1);
+    if (view.height - view.originY > ART_HEIGHT + 10) drawTiled("near", strolled * 1.2);
+    if (!kiln.isShort) releaseSheets(parkSheets);
   };
 
   const drawHall = () => {
@@ -634,7 +614,7 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
       fit();
     },
     draw(next) {
-      if (!begin()) return false;
+      if (!begin(next.iris?.t === 0)) return false;
       if (!scene) makeTargets();
       frame = next;
       view = next.view;
