@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { IScheduleRepeat } from "./api";
-import { dayTimeLabel, isScheduleOver, lostStartsOf, pastSpansOf, startsBetween, upcomingTimeLabel, upcomingTimeLines } from "./scheduleTime";
+import { dayTimeLines, isScheduleOver, lostStartsOf, pastSpansOf, startsBetween, upcomingTimeLabel, upcomingTimeLines } from "./scheduleTime";
 
 const every = (unit: IScheduleRepeat["unit"], weekdays: number[] = [], until: string | null = null) => ({ unit, weekdays, until });
 const from = (startsOn: string, repeat: IScheduleRepeat | null = null, endsOn = startsOn) => ({ startsOn, endsOn, repeat });
@@ -133,28 +133,25 @@ describe("upcomingTimeLabel", () => {
   });
 });
 
-describe("dayTimeLabel", () => {
-  it("하루 일정은 시각만 쓴다", () => {
-    expect(dayTimeLabel({ startsOn: "2026-12-24", endsOn: "2026-12-24", startTime: null, endTime: null }, "2026-12-24")).toBe("하루 종일");
-    expect(dayTimeLabel({ startsOn: "2026-12-24", endsOn: "2026-12-24", startTime: "19:00", endTime: "21:30" }, "2026-12-24")).toBe("오후 7:00 ~ 9:30");
-    expect(dayTimeLabel({ startsOn: "2026-12-24", endsOn: "2026-12-24", startTime: "19:00", endTime: null }, "2026-12-24")).toBe("오후 7:00");
+describe("dayTimeLines", () => {
+  it("하루 일정은 시작하는 시각과 끝나는 시각을 줄을 나눠 쓴다", () => {
+    expect(dayTimeLines({ startsOn: "2026-12-24", endsOn: "2026-12-24", startTime: "19:00", endTime: "21:30" }, "2026-12-24")).toEqual(["오후 7:00", "~ 오후 9:30"]);
+    expect(dayTimeLines({ startsOn: "2026-12-24", endsOn: "2026-12-24", startTime: "19:00", endTime: null }, "2026-12-24")).toEqual(["오후 7:00", ""]);
   });
 
-  it("놀도감에 시각 없이 적은 본 날은 하루 종일이라고 하지 않는다", () => {
-    const seen = { startsOn: "2026-12-24", endsOn: "2026-12-24", startTime: null, endTime: null, fromSeen: true };
-    expect(dayTimeLabel(seen, "2026-12-24")).toBe("");
-    expect(dayTimeLabel({ ...seen, startTime: "14:00" }, "2026-12-24")).toBe("오후 2:00");
+  it("시각이 없는 하루 일정은 아무것도 쓰지 않는다", () => {
+    expect(dayTimeLines({ startsOn: "2026-12-24", endsOn: "2026-12-24", startTime: null, endTime: null }, "2026-12-24")).toEqual(["", ""]);
   });
 
-  it("며칠에 걸친 시간 일정은 첫날과 끝날의 시각과 며칠째인지 쓴다", () => {
+  it("며칠에 걸친 시간 일정은 며칠째인지와 첫날과 끝날의 시각을 쓴다", () => {
     const trip = { startsOn: "2026-12-24", endsOn: "2026-12-26", startTime: "19:00", endTime: "11:00" };
-    expect(dayTimeLabel(trip, "2026-12-24")).toBe("오후 7:00부터 · 3일 중 1일째");
-    expect(dayTimeLabel(trip, "2026-12-25")).toBe("하루 종일 · 3일 중 2일째");
-    expect(dayTimeLabel(trip, "2026-12-26")).toBe("오전 11:00까지 · 3일 중 3일째");
-    expect(dayTimeLabel({ ...trip, endTime: null }, "2026-12-26")).toBe("3일 중 3일째");
+    expect(dayTimeLines(trip, "2026-12-24")).toEqual(["3일 중 1일째", "오후 7:00부터"]);
+    expect(dayTimeLines(trip, "2026-12-25")).toEqual(["3일 중 2일째", ""]);
+    expect(dayTimeLines(trip, "2026-12-26")).toEqual(["3일 중 3일째", "오전 11:00까지"]);
+    expect(dayTimeLines({ ...trip, endTime: null }, "2026-12-26")).toEqual(["3일 중 3일째", ""]);
   });
 
   it("며칠에 걸친 종일 일정은 달을 넘겨도 며칠째인지 센다", () => {
-    expect(dayTimeLabel({ startsOn: "2026-12-30", endsOn: "2027-01-02", startTime: null, endTime: null }, "2027-01-01")).toBe("하루 종일 · 4일 중 3일째");
+    expect(dayTimeLines({ startsOn: "2026-12-30", endsOn: "2027-01-02", startTime: null, endTime: null }, "2027-01-01")).toEqual(["4일 중 3일째", ""]);
   });
 });

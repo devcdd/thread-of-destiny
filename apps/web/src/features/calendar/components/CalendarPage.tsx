@@ -215,7 +215,8 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
   const authorOf = (userId: string) =>
     userId === user.id ? { name: user.nickname, color: colors.mine } : { name: partner?.nickname ?? "상대", color: colors.partner };
 
-  const togetherBar = `linear-gradient(to bottom, ${colors.mine}, ${colors.partner})`;
+  // 색 점은 작아서 두 색을 이으면 섞여 보인다. 반씩 나눠 칠한다.
+  const togetherDot = `linear-gradient(90deg, ${colors.mine} 50%, ${colors.partner} 50%)`;
   const togetherText = `linear-gradient(90deg, ${inkOf(colors.mine)}, ${inkOf(colors.partner)})`;
   // 함께하는 일정은 한 사람의 일정과 바로 가려지게 더 진하게 칠한다.
   const chips: Record<"together" | "mine" | "partner", IChipPaint> = {
@@ -224,13 +225,13 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
     partner: chipOf(colors.partner),
   };
   /** 함께하는 일정은 두 사람 색을 잇고, 아니면 일정 주인의 색으로 칠한다 */
-  const paintOf = (s: ISchedule): { bar: string; chip: IChipPaint } => {
-    if (s.together) return { bar: togetherBar, chip: chips.together };
-    return { bar: authorOf(s.authorId).color, chip: s.authorId === user.id ? chips.mine : chips.partner };
+  const paintOf = (s: ISchedule): { dot: string; chip: IChipPaint } => {
+    if (s.together) return { dot: togetherDot, chip: chips.together };
+    return { dot: authorOf(s.authorId).color, chip: s.authorId === user.id ? chips.mine : chips.partner };
   };
 
   const eatenTogether: IScheduleOwner = { name: "같이 먹음", label: "같이 먹은 음식", ink: togetherText, isTogether: true };
-  /** 두 사람이 비슷한 색을 고르면 색 띠만으로는 누구 일정인지 가를 수 없어서, 행에 글로도 쓴다 */
+  /** 두 사람이 비슷한 색을 고르면 색 점만으로는 누구 일정인지 가를 수 없어서, 행에 글로도 쓴다 */
   const ownerOf = (s: ISchedule): IScheduleOwner => {
     if (s.fromSeen) return { name: "같이 봄", label: "같이 본 작품", ink: togetherText, isTogether: true };
     if (s.together) return { name: "함께", label: "함께하는 일정", ink: togetherText, isTogether: true };
@@ -597,8 +598,8 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
           gifts={selectedItems.gifts}
           partnerName={partner?.nickname ?? "상대"}
           colors={colors}
-          paintOf={schedule => ({ bar: paintOf(schedule).bar, owner: ownerOf(schedule), posterUrl: playOf(schedule)?.poster?.thumbUrl })}
-          eaten={{ bar: togetherBar, owner: eatenTogether }}
+          paintOf={schedule => ({ dot: paintOf(schedule).dot, owner: ownerOf(schedule), posterUrl: playOf(schedule)?.poster?.thumbUrl })}
+          eaten={eatenTogether}
           // 달을 넘긴 직후에는 앞 달 목록이 잠깐 남아 있어서, 새 달을 받기 전에는 비었다고 하지 않는다.
           pending={!monthQuery.data || monthQuery.isPlaceholderData ? <LoadState query={monthQuery} className="py-6" /> : undefined}
           flashId={flashId}

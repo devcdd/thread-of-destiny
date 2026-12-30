@@ -103,16 +103,13 @@ export const upcomingTimeLines = (s: Pick<ISchedule, "startsOn" | "endsOn" | "st
 };
 
 /**
- * 날짜 목록에서 day에 걸친 일정이 그날 언제인지. 하루 일정은 "오후 7:00 ~ 9:00"처럼 쓰고,
- * 여러 날 일정은 시작하는 날과 끝나는 날의 시각과 "3일 중 2일째"를 써서 그날 시각으로 읽히지 않게 한다.
- * 놀도감에 시각 없이 적은 본 날은 하루 종일 본 것이 아니라서 빈 글이다
+ * 날짜 목록에서 day에 걸친 일정이 그날 언제인지를 두 줄로 준다. 하루 일정은 시작하는 시각과 "~ 오후 9:00"이고,
+ * 여러 날 일정은 "3일 중 2일째"와 그날 시작하거나 끝나는 시각이다. 시각이 없는 하루 일정은 두 줄 다 빈 글이다
  */
-export const dayTimeLabel = (s: Pick<ISchedule, "startsOn" | "endsOn" | "startTime" | "endTime" | "fromSeen">, day: string) => {
-  if (s.fromSeen && !s.startTime) return "";
-  if (s.startsOn === s.endsOn) return clockLabel(s);
+export const dayTimeLines = (s: Pick<ISchedule, "startsOn" | "endsOn" | "startTime" | "endTime">, day: string): [string, string] => {
+  if (s.startsOn === s.endsOn) return s.startTime ? [formatClock(s.startTime), s.endTime ? `~ ${formatClock(s.endTime)}` : ""] : ["", ""];
   const count = `${daysBetween(s.startsOn, s.endsOn) + 1}일 중 ${daysBetween(s.startsOn, day) + 1}일째`;
-  if (!s.startTime) return `하루 종일 · ${count}`;
-  if (day === s.startsOn) return `${formatClock(s.startTime)}부터 · ${count}`;
-  if (day === s.endsOn) return s.endTime ? `${formatClock(s.endTime)}까지 · ${count}` : count;
-  return `하루 종일 · ${count}`;
+  if (day === s.startsOn && s.startTime) return [count, `${formatClock(s.startTime)}부터`];
+  if (day === s.endsOn && s.endTime) return [count, `${formatClock(s.endTime)}까지`];
+  return [count, ""];
 };

@@ -2,17 +2,16 @@ import { useEffect, useState, type ReactNode } from "react";
 import type { IAnniversary, ISchedule } from "@/features/calendar/api";
 import type { TDayRow } from "@/features/calendar/dayRows";
 import type { IPhoneEvent } from "@/features/calendar/phoneEvents";
-import { dayTimeLabel } from "@/features/calendar/scheduleTime";
+import { dayTimeLines } from "@/features/calendar/scheduleTime";
+import { isMultiDay } from "@/features/calendar/spanLayout";
 import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
 import type { IGift } from "@/features/gifts/api";
 import { GiftArt } from "@/features/gifts/components/GiftArt";
 import { PlayBookIcon } from "@/features/plays/components/PlayBookIcon";
-import { tintOf } from "@/shared/lib/colors";
 import { formatClock, formatDayLabel } from "@/shared/lib/dates";
-import { josa } from "@/shared/lib/josa";
 import { flashIntoView } from "@/shared/hooks/useFocusItem";
 import { AddBox } from "@/shared/ui/form";
-import { ChevronIcon, cx, Modal, PencilIcon } from "@/shared/ui/ui";
+import { ChevronIcon, cx, HeartIcon, Modal, PencilIcon } from "@/shared/ui/ui";
 import { repeatLabel } from "./ScheduleDialog";
 import { AiIcon } from "./ScheduleScanDialog";
 
@@ -30,8 +29,9 @@ interface IDayDialogProps {
   gifts: IGift[];
   partnerName: string;
   colors: { mine: string; partner: string };
-  paintOf: (schedule: ISchedule) => { bar: string; owner: IScheduleOwner; posterUrl?: string };
-  eaten: { bar: string; owner: IScheduleOwner };
+  paintOf: (schedule: ISchedule) => { dot: string; owner: IScheduleOwner; posterUrl?: string };
+  /** 먹은 음식 줄에 쓰는 누구 것인지 */
+  eaten: IScheduleOwner;
   /** 아직 이 달을 받지 못했을 때 목록 자리에 그릴 것 */
   pending?: ReactNode;
   /** 열 때 강조할 일정 */
@@ -49,7 +49,17 @@ interface IDayDialogProps {
   onClose: () => void;
 }
 
-/** 달력에서 고른 날을 한 번 더 누르면 뜨는 창. 그날의 일정과 기념일, 먹은 음식, 선물을 모두 보여 주고 누르면 하나씩 연다 */
+type TSection = "allDay" | "timed" | "record";
+
+/** 줄이 들어갈 묶음. 여러 날 일정은 달력 칸에서처럼 종일 일정과 같이 두고, 먹은 음식과 본 작품은 일정과 따로 둔다 */
+const sectionOf = (row: TDayRow): TSection => {
+  if (row.kind === "food") return "record";
+  if (row.kind === "phone") return isMultiDay(row.event) || !row.event.startTime ? "allDay" : "timed";
+  if (row.schedule.fromSeen) return "record";
+  return isMultiDay(row.schedule) || !row.schedule.startTime ? "allDay" : "timed";
+};
+
+/** 달력에서 고른 날을 한 번 더 누르면 뜨는 창. 그날의 일정과 기념일, 먹은 음식, 선물을 묶어서 보여 주고 누르면 하나씩 연다 */
 export const DayDialog = ({
   day,
   marks,
@@ -75,91 +85,135 @@ export const DayDialog = ({
     const row = flashId && document.getElementById(scheduleElementId(flashId));
     if (row) flashIntoView(row);
   }, [flashId]);
+
+  const rowOf = (row: TDayRow) => {
+    if (row.kind === "schedule") {
+      const { dot, ...paint } = paintOf(row.schedule);
+      return (
+        <ScheduleRow
+          key={`${row.schedule.id}:${row.schedule.startsOn}`}
+          schedule={row.schedule}
+          when={dayTimeLines(row.schedule, day)}
+          dot={row.schedule.fromSeen ? undefined : dot}
+          {...paint}
+          onOpen={() => onOpenSchedule(row.schedule)}
+        />
+      );
+    }
+    if (row.kind === "phone") {
+      return (
+        <ItemRow
+          key={row.event.id}
+          title={row.event.title}
+          when={dayTimeLines(row.event, day)}
+          detail={row.event.location}
+          dot={row.event.color}
+          owner={{ name: row.event.calendarTitle, label: `내 폰 캘린더 ${row.event.calendarTitle}`, ink: "var(--color-muted)", isTogether: false }}
+          onOpen={() => onOpenPhoneEvent(row.event)}
+        />
+      );
+    }
+    return (
+      <ItemRow
+        key={row.food.id}
+        art={<DexArt thumbUrl={row.food.thumbUrl} Icon={FoodBookIcon} />}
+        title={row.food.name}
+        when={[row.food.time ? formatClock(row.food.time) : "", ""]}
+        detail={row.food.place}
+        owner={eaten}
+        onOpen={() => onOpenFood(row.food.id)}
+      />
+    );
+  };
+  const rowsIn = (section: TSection) => rows.filter(row => sectionOf(row) === section);
+  const allDay = rowsIn("allDay");
+  const timed = rowsIn("timed");
+  const records = rowsIn("record");
+  const sections = [
+    { title: "기념일", items: anniversaries.map(a => <AnniversaryRow key={a.key} anniversary={a} />) },
+    { title: "종일", items: allDay.map(rowOf) },
+    { title: "시간별", items: timed.map(rowOf) },
+    {
+      title: [records.some(row => row.kind === "food") && "먹도감", records.some(row => row.kind === "schedule") && "놀도감", gifts.length > 0 && "선물"].filter(Boolean).join(", "),
+      items: [...records.map(rowOf), ...(gifts.length > 0 ? [<GiftRows key="gifts" gifts={gifts} partnerName={partnerName} colors={colors} onLeave={onLeave} />] : [])],
+    },
+  ].filter(section => section.items.length > 0);
+  // 달을 받기 전에는 앞 달의 목록이 남아 있어서 세지 않는다.
+  const scheduleCount = pending ? 0 : allDay.length + timed.length;
+
   return (
     <Modal
       label={`${formatDayLabel(day)} 일정`}
       title={
         <>
           {formatDayLabel(day)}
-          {marks.map((mark, index) => (
-            <span key={mark.name} className={cx("text-[0.85rem] font-normal", mark.isHoliday ? "text-thread" : "text-muted")}>
-              {index > 0 ? ", " : " "}
-              {mark.name}
+          {(marks.length > 0 || scheduleCount > 0) && (
+            <span className="mt-0.5 block text-[0.85rem] font-normal text-muted">
+              {marks.map((mark, index) => (
+                <span key={mark.name} className={cx(mark.isHoliday && "text-thread")}>
+                  {index > 0 && ", "}
+                  {mark.name}
+                </span>
+              ))}
+              {marks.length > 0 && scheduleCount > 0 && " · "}
+              {scheduleCount > 0 && `일정 ${scheduleCount}개`}
             </span>
-          ))}
+          )}
         </>
       }
+      footer={
+        <div className="flex gap-1.5">
+          <AddBox label="일정 추가하기" onClick={onAdd} />
+          {onScan && (
+            <button type="button" aria-label="사진으로 일정 등록" title="사진으로 일정 등록" aria-haspopup="dialog" onClick={onScan} className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-dashed border-line text-muted hover:border-ink/40 hover:text-ink">
+              <AiIcon />
+            </button>
+          )}
+        </div>
+      }
+      isCentered
+      // 일정 수에 따라 창이 길어졌다 짧아졌다 하지 않게 높이를 정해 두고 목록만 스크롤한다.
+      className="h-[32rem]"
       onClose={onClose}
     >
-      <div className="mb-3 flex gap-1.5">
-        <AddBox label="일정 추가하기" onClick={onAdd} />
-        {onScan && (
-          <button type="button" aria-label="사진으로 일정 등록" title="사진으로 일정 등록" aria-haspopup="dialog" onClick={onScan} className="flex size-12 shrink-0 items-center justify-center rounded-xl border border-dashed border-line text-muted hover:border-ink/40 hover:text-ink">
-            <AiIcon />
+      <div className="flex min-h-full flex-col">
+        <div className="flex flex-1 flex-col gap-4">
+          {pending ? (
+            <div className="my-auto">{pending}</div>
+          ) : sections.length === 0 ? (
+            <p className="my-auto py-4 text-center text-[0.9rem] break-keep text-muted">
+              이 날은 일정이 없어요
+              <span className="mt-0.5 block text-[0.8rem]">달력에서 날짜를 꾹 누른 채 끌면 여러 날 일정을 추가할 수 있어요</span>
+            </p>
+          ) : (
+            sections.map(section => (
+              <section key={section.title}>
+                <h3 className="text-[0.8rem] text-muted">{section.title}</h3>
+                <ul className="divide-y divide-line/70">{section.items}</ul>
+              </section>
+            ))
+          )}
+        </div>
+        {hasDiary && (
+          <button type="button" onClick={() => onLeave(`/?day=${day}`)} className={cx(ROW, "mt-3 min-h-12 border-t border-line/70 text-[0.9rem]")}>
+            <PencilIcon className="size-5 shrink-0 text-muted" />
+            <span className="min-w-0 flex-1">그날 쓴 글 보기</span>
+            <span className="shrink-0 text-muted">
+              <ChevronIcon direction="right" />
+            </span>
           </button>
         )}
       </div>
-      {pending ??
-        (anniversaries.length + rows.length + gifts.length === 0 ? (
-          <p className="py-4 text-center text-[0.9rem] break-keep text-muted">
-            이 날은 일정이 없어요
-            <span className="mt-0.5 block text-[0.8rem]">달력에서 날짜를 꾹 누른 채 끌면 여러 날 일정을 추가할 수 있어요</span>
-          </p>
-        ) : (
-          <ul className="flex flex-col gap-1.5">
-            {anniversaries.map(a => (
-              <AnniversaryRow key={a.key} anniversary={a} />
-            ))}
-            {rows.map(row => {
-              if (row.kind === "schedule") {
-                return <ScheduleRow key={`${row.schedule.id}:${row.schedule.startsOn}`} schedule={row.schedule} when={dayTimeLabel(row.schedule, day)} {...paintOf(row.schedule)} onOpen={() => onOpenSchedule(row.schedule)} />;
-              }
-              if (row.kind === "phone") {
-                return (
-                  <ItemRow
-                    key={row.event.id}
-                    title={row.event.title}
-                    when={dayTimeLabel(row.event, day)}
-                    detail={row.event.location}
-                    bar={row.event.color}
-                    owner={{ name: row.event.calendarTitle, label: `내 폰 캘린더 ${row.event.calendarTitle}`, ink: "var(--color-muted)", isTogether: false }}
-                    onOpen={() => onOpenPhoneEvent(row.event)}
-                  />
-                );
-              }
-              return (
-                <ItemRow
-                  key={row.food.id}
-                  art={<DexArt thumbUrl={row.food.thumbUrl} Icon={FoodBookIcon} />}
-                  title={row.food.name}
-                  when={row.food.time && formatClock(row.food.time)}
-                  detail={row.food.place}
-                  {...eaten}
-                  onOpen={() => onOpenFood(row.food.id)}
-                />
-              );
-            })}
-            <GiftRows gifts={gifts} partnerName={partnerName} colors={colors} onLeave={onLeave} />
-          </ul>
-        ))}
-      {hasDiary && (
-        <button type="button" onClick={() => onLeave(`/?day=${day}`)} className={cx(LINK_ROW, "mt-1.5")}>
-          <span className="flex size-8 shrink-0 items-center justify-center text-muted">
-            <PencilIcon className="size-5" />
-          </span>
-          <span className="min-w-0 flex-1 text-[0.9rem]">그날 쓴 글 보기</span>
-          <span className="shrink-0 text-muted">
-            <ChevronIcon direction="right" />
-          </span>
-        </button>
-      )}
     </Modal>
   );
 };
 
-/** 누구 일정인지 보여 주는 세로 띠. color에는 그라디언트도 넣을 수 있다. label은 색을 볼 수 없는 스크린 리더가 읽는다 */
-const ColorBar = ({ color, label }: { color: string; label: string }) => (
-  <span className="w-1 shrink-0 self-stretch rounded-full" style={{ background: color }}>
+/** 누르면 창이나 다른 화면을 열거나 펼치는 줄. 높이는 쓰는 곳에서 정한다 */
+const ROW = "flex w-full items-center gap-3 py-2 text-left leading-snug active:opacity-60";
+
+/** 누구 일정인지 보여 주는 색 점. color에는 그라디언트도 넣을 수 있다. label은 색을 볼 수 없는 스크린 리더가 읽는다 */
+const ColorDot = ({ color, label }: { color: string; label: string }) => (
+  <span className="size-2.5 shrink-0 rounded-full" style={{ background: color }}>
     <span className="sr-only">{label}</span>
   </span>
 );
@@ -173,14 +227,14 @@ export interface IScheduleOwner {
 }
 
 const AnniversaryRow = ({ anniversary }: { anniversary: IAnniversary }) => (
-  <li className="flex w-full items-stretch gap-2.5 rounded-xl border border-line px-3 py-1.5 leading-snug" style={{ backgroundColor: tintOf("var(--color-thread)") }}>
-    <ColorBar color="var(--color-thread)" label="기념일" />
-    <span className="min-w-0 flex-1 font-bold text-thread">{anniversary.title}</span>
+  <li className="flex min-h-11 items-center gap-3 py-1.5 leading-snug font-bold text-thread">
+    {/* 색 점과 가운데가 맞게 점 너비의 자리에 넘치게 놓는다. */}
+    <span className="flex w-2.5 shrink-0 justify-center">
+      <HeartIcon filled className="size-4 shrink-0" />
+    </span>
+    <span className="min-w-0 flex-1">{anniversary.title}</span>
   </li>
 );
-
-/** 누르면 창이나 다른 화면을 열거나 펼치는 행 */
-const LINK_ROW = "flex w-full items-center gap-2.5 rounded-xl border border-line bg-card px-3 py-1.5 text-left leading-snug hover:border-ink/30";
 
 /** 도감에서 온 행의 그림. 음식 사진이나 포스터가 없으면 도감 그림을 쓴다 */
 const DexArt = ({ thumbUrl, Icon }: { thumbUrl?: string; Icon: typeof FoodBookIcon }) =>
@@ -191,44 +245,43 @@ interface IItemRowProps {
   elementId?: string;
   art?: ReactNode;
   title: string;
-  when: string;
+  /** 오른쪽에 두 줄로 쓰는 그날의 때. 앞의 것이 비면 그리지 않는다 */
+  when: [string, string];
   detail: string;
-  bar: string;
+  /** 누구 일정인지 알리는 색 점의 색. 먹은 음식과 본 작품은 모두 둘이 같이 한 것이고 그림이 앞에 와서 주지 않는다 */
+  dot?: string;
   owner: IScheduleOwner;
   onOpen: () => void;
 }
 
 /** 일정이나 먹은 음식 한 줄 */
-const ItemRow = ({ elementId, art, title, when, detail, bar, owner, onOpen }: IItemRowProps) => {
-  const line = [when, detail].filter(Boolean).join(" · ");
-  return (
-    <li id={elementId} className="[--flash-radius:0.75rem]">
-      <button type="button" onClick={onOpen} className={LINK_ROW}>
-        <ColorBar color={bar} label={owner.label} />
-        {art}
-        <span className="min-w-0 flex-1">
-          <span className="block truncate font-bold">{title}</span>
-          <span className="block truncate text-[0.8rem] text-muted">
-            {/* 스크린 리더는 색 띠의 글로 읽어서 여기서는 건너뛴다. */}
-            <span aria-hidden>
-              <span
-                className={cx("font-bold", owner.isTogether && "bg-clip-text text-transparent")}
-                style={owner.isTogether ? { backgroundImage: owner.ink } : { color: owner.ink }}
-              >
-                {owner.name}
-              </span>
-              {line && " · "}
+const ItemRow = ({ elementId, art, title, when: [time, timeNote], detail, dot, owner, onOpen }: IItemRowProps) => (
+  <li id={elementId}>
+    <button type="button" onClick={onOpen} className={cx(ROW, "min-h-14")}>
+      {dot ? <ColorDot color={dot} label={owner.label} /> : <span className="sr-only">{owner.label}</span>}
+      {art}
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-bold">{title}</span>
+        <span className="block truncate text-[0.8rem] text-muted">
+          {/* 스크린 리더는 앞에서 owner.label을 읽어서 여기서는 건너뛴다. */}
+          <span aria-hidden>
+            <span className={cx("font-bold", owner.isTogether && "bg-clip-text text-transparent")} style={owner.isTogether ? { backgroundImage: owner.ink } : { color: owner.ink }}>
+              {owner.name}
             </span>
-            {line}
+            {detail && " · "}
           </span>
+          {detail}
         </span>
-        <span className="shrink-0 text-muted">
-          <ChevronIcon direction="right" />
+      </span>
+      {time && (
+        <span className="shrink-0 text-right">
+          <span className="block text-[0.9rem] font-bold">{time}</span>
+          {timeNote && <span className="block text-[0.8rem] text-muted">{timeNote}</span>}
         </span>
-      </button>
-    </li>
-  );
-};
+      )}
+    </button>
+  </li>
+);
 
 const ScheduleRow = ({ schedule, posterUrl, ...row }: Omit<IItemRowProps, "elementId" | "art" | "title" | "detail"> & { schedule: ISchedule; posterUrl?: string }) => (
   <ItemRow
@@ -249,13 +302,13 @@ const GiftRows = ({ gifts, partnerName, colors, onLeave }: Pick<IDayDialogProps,
     <>
       {isBundle && (
         <li>
-          <button type="button" aria-expanded={isOpen} onClick={() => setIsOpen(!isOpen)} className={LINK_ROW}>
+          <button type="button" aria-expanded={isOpen} onClick={() => setIsOpen(!isOpen)} className={cx(ROW, "min-h-14")}>
             <span className="flex shrink-0 -space-x-3">
               {gifts.slice(0, BUNDLE_GIFTS).map(gift => (
                 <GiftArt key={gift.id} kind={gift.kind} still accent={accentOf(gift)} className="size-8" />
               ))}
             </span>
-            <span className="min-w-0 flex-1 text-[0.9rem]">주고받은 선물 {gifts.length}개</span>
+            <span className="min-w-0 flex-1 font-bold">주고받은 선물 {gifts.length}개</span>
             <span className={cx("shrink-0 text-muted", isOpen ? "-rotate-90" : "rotate-90")}>
               <ChevronIcon direction="right" />
             </span>
@@ -270,10 +323,11 @@ const GiftRows = ({ gifts, partnerName, colors, onLeave }: Pick<IDayDialogProps,
 /** 선물 하나. 누르면 선물 화면으로 간다 */
 const GiftRow = ({ gift, partnerName, accent, onLeave }: { gift: IGift; partnerName: string; accent: string; onLeave: (path: string) => void }) => (
   <li>
-    <button type="button" onClick={() => onLeave(gift.fromMe ? "/gifts" : `/gifts/box?item=${gift.id}`)} className={LINK_ROW}>
+    <button type="button" onClick={() => onLeave(gift.fromMe ? "/gifts" : `/gifts/box?item=${gift.id}`)} className={cx(ROW, "min-h-14")}>
       <GiftArt kind={gift.kind} still accent={accent} className="size-8" />
-      <span className="min-w-0 flex-1 text-[0.9rem] break-keep">
-        {gift.fromMe ? `${partnerName}님에게 ${josa(gift.name, "을", "를")} 선물했어요` : `${partnerName}님이 ${gift.name} 선물을 보냈어요`}
+      <span className="min-w-0 flex-1">
+        <span className="block truncate font-bold">{gift.name}</span>
+        <span className="block truncate text-[0.8rem] text-muted">{gift.fromMe ? `${partnerName}님에게 보낸 선물` : `${partnerName}님이 보낸 선물`}</span>
       </span>
       <span className="shrink-0 text-muted">
         <ChevronIcon direction="right" />

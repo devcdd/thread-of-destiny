@@ -230,24 +230,30 @@ const focusedFieldIn = (panel: HTMLElement | null) => {
  * 바깥을 누르거나 Esc를 누르면 닫힌다. title을 주면 위에 제목과 닫기 버튼을 그린다.
  * 키보드가 올라온 채 바깥을 누르면 키보드만 내리고 닫지 않는다. 앱은 키보드 완료 막대를 없애서 바깥을 눌러 키보드를 내리는데, 그 탭에 창까지 닫히면 쓰던 내용이 사라진다.
  * 쓰던 내용이 있으면 isDirty를 넘긴다. 바깥 탭과 Esc로 닫히지 않고, 제목 줄의 닫기 버튼은 버릴지 묻는다. Android의 뒤로 가기는 이 닫기 버튼을 누른 것과 같다.
- * dismissible이 false면 바깥 탭과 Esc로 닫히지 않는다. 크게 보기(ImageViewer) 위에서 열 때는 isAboveViewer를 켠다
+ * dismissible이 false면 바깥 탭과 Esc로 닫히지 않는다. 크게 보기(ImageViewer) 위에서 열 때는 isAboveViewer를 켠다.
+ * footer를 주면 스크롤되는 자리 아래에 늘 보이게 붙이고, 그 자리 위아래를 줄로 가른다.
+ * isCentered면 화면 가운데에 둔다. 키보드가 올라오면 아래쪽이 가려져서 입력칸이 없는 창에만 쓴다
  */
 export const Modal = ({
   label,
   title,
+  footer,
   onClose,
   dismissible = true,
   isDirty = false,
   isAboveViewer = false,
+  isCentered = false,
   children,
   className,
 }: {
   label: string;
   title?: ReactNode;
+  footer?: ReactNode;
   onClose: () => void;
   dismissible?: boolean;
   isDirty?: boolean;
   isAboveViewer?: boolean;
+  isCentered?: boolean;
   children: ReactNode;
   className?: string;
 }) => {
@@ -273,7 +279,9 @@ export const Modal = ({
     <>
       <div
         className={cx(
-          "fixed inset-0 flex motion-safe:animate-[fade-in_150ms_ease-out] items-start justify-center overscroll-contain bg-black/40 pt-16 pb-6 dark:bg-black/60",
+          "fixed inset-0 flex motion-safe:animate-[fade-in_150ms_ease-out] justify-center overscroll-contain bg-black/40 dark:bg-black/60",
+          // 위아래 여백을 더하면 어느 쪽이든 패널의 max-h에서 빼는 5.5rem이다.
+          isCentered ? "items-center py-11" : "items-start pt-16 pb-6",
           isAboveViewer ? "z-[65]" : "z-[45]",
         )}
         onPointerDown={event => {
@@ -303,7 +311,7 @@ export const Modal = ({
           )}
         >
           {title !== undefined && (
-            <div className="flex shrink-0 items-start gap-2 pt-3 pr-3 pl-5">
+            <div className={cx("flex shrink-0 items-start gap-2 pt-3 pr-3 pl-5", footer !== undefined && "border-b border-line pb-3")}>
               <h2 className="min-w-0 flex-1 pt-2 text-[1.1rem] leading-snug font-bold break-keep">{title}</h2>
               <button
                 type="button"
@@ -315,7 +323,17 @@ export const Modal = ({
               </button>
             </div>
           )}
-          <div className={cx("min-h-0 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] p-5", title !== undefined && "pt-2")}>{children}</div>
+          <div
+            className={cx(
+              "min-h-0 overflow-y-auto overscroll-contain [scrollbar-gutter:stable] p-5",
+              title !== undefined && (footer === undefined ? "pt-2" : "pt-3.5"),
+              // 높이를 정해 둔 창에서 내용이 짧아도 footer가 맨 아래에 붙게 남는 자리를 채운다.
+              footer !== undefined && "flex-1",
+            )}
+          >
+            {children}
+          </div>
+          {footer !== undefined && <div className="shrink-0 border-t border-line px-5 pt-3 pb-4">{footer}</div>}
         </div>
       </div>
       {isAskingDiscard && (
