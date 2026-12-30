@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { figureOf, restPose, toRest, toStage, warpOf, type IPlace, type IPose } from "./rig";
+import { armTo, figureOf, restPose, toRest, toStage, warpOf, type IPlace, type IPose } from "./rig";
 import * as parts from "./parts.js";
 import type { ICharacterSpec } from "./parts.js";
 
@@ -125,6 +125,26 @@ describe("rig", () => {
         }
       }
     }
+  });
+
+  it("armTo로 구한 각도와 길이로 팔을 뻗으면 주먹이 그 자리에 간다", () => {
+    for (const [isRight, x, y, bend] of [
+      [false, 30, 110, 0],
+      [true, 172, 150, 0],
+      [false, 44, 182, 0],
+      [true, 166, 92, 5],
+      [false, 20, 128, -4],
+    ] as const) {
+      const hand = armTo(isRight, x, y, bend, 2);
+      const pose = isRight ? { armR: hand.angle, reachR: hand.reach, bend } : { armL: hand.angle, reachL: hand.reach, bend };
+      const fist = moved(isRight ? "arm-r" : "arm-l", SPEC, pose, isRight ? 142.5 : 57.5, 163.5);
+      expect(Math.hypot(fist.x - x, fist.y - y), `${isRight ? "오른팔" : "왼팔"} ${x},${y}`).toBeLessThan(3);
+    }
+  });
+
+  it("팔이 닿지 않는 자리는 길이를 한도까지만 늘인다", () => {
+    expect(armTo(false, -80, 135).reach).toBe(1.8);
+    expect(armTo(false, -80, 135, 0, 1.5).reach).toBe(1.5);
   });
 
   it("깜빡이면 눈동자만 접히고 눈썹과 눈물, 감은 눈 선은 그대로 있다", () => {

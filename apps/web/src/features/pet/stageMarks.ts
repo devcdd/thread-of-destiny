@@ -16,6 +16,7 @@ const ART: Record<TMark, string> = {
   question: '<path d="M8 8.4c0-5 8.6-5 8.4.2-.2 3-4.2 3-4.2 6.4M12.2 19.6v.2" stroke-width="6.4"/><path d="M8 8.4c0-5 8.6-5 8.4.2-.2 3-4.2 3-4.2 6.4M12.2 19.6v.2" stroke="currentColor" stroke-width="3"/>',
   surprise: '<path d="M12 4v9.6M12 19.4v.2" stroke-width="7"/><path d="M12 4v9.6M12 19.4v.2" stroke="currentColor" stroke-width="3.4"/>',
   leaf: '<path d="M4 18C5 8 12 4 20 4c0 9-6 15-16 14Z" fill="currentColor"/><path d="M5 17.5C9 13 13 9.6 17 7" stroke-width="1.4"/>',
+  pop: '<path d="M12 1.5l2 5.4 4.7-3.3-1.6 5.5 5.7.4-4.6 3.4 3.6 4.4-5.7-.9.2 5.8-4.3-3.9-4.3 3.9.2-5.8-5.7.9 3.6-4.4L1.2 9.5l5.7-.4-1.6-5.5L10 6.9Z" fill="currentColor"/><circle cx="12" cy="12" r="3.4" fill="#ffffff" stroke-width="0"/>',
 };
 
 const COLORS: Record<TMark, readonly string[]> = {
@@ -32,6 +33,7 @@ const COLORS: Record<TMark, readonly string[]> = {
   question: ["#ffffff"],
   surprise: ["#f6cf5f"],
   leaf: ["#9ccf9a", "#7fbf82"],
+  pop: ["#ffd76b"],
 };
 
 const inks = new Map<string, IInk[]>();
@@ -65,7 +67,7 @@ export interface IShownMark extends Pick<IMarkState, "mark" | "color" | "x" | "y
 }
 
 // 가벼운 표시는 떠오르고, 부스러기와 별은 떨어진다.
-const LIFE: Partial<Record<TMark, number>> = { crumb: 0.7, dust: 0.55, star: 0.9, sweat: 0.8, sleep: 2.1, bubble: 1.5, question: 1.1, surprise: 0.8 };
+const LIFE: Partial<Record<TMark, number>> = { crumb: 0.7, dust: 0.55, star: 0.9, sweat: 0.8, sleep: 2.1, bubble: 1.5, question: 1.1, surprise: 0.8, pop: 0.3 };
 const FALLS = new Set<TMark>(["crumb", "star", "sweat", "leaf"]);
 
 export const createMarks = (random: () => number = Math.random) => {

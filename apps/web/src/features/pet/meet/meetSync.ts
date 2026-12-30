@@ -25,6 +25,7 @@ const DUOS: readonly TDuo[] = ["embrace", "kiss", "stroke", "five"];
 
 const isNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
+const isVariant = (value: unknown): value is number => Number.isInteger(value) && (value as number) >= 0 && (value as number) < 16;
 const isId = (value: unknown): value is string => typeof value === "string" && /^[a-zA-Z0-9]{1,24}$/.test(value);
 
 /** 상대의 앱이 다른 버전일 수 있어서, 모르는 모양은 버린다 */
@@ -34,7 +35,7 @@ export const readMeetEvent = (raw: unknown): TMeetEvent | undefined => {
     case "act":
       return EMOTES.includes(raw.a as TEmote) ? { k: "act", a: raw.a as TEmote } : undefined;
     case "duo":
-      return DUOS.includes(raw.a as TDuo) ? { k: "duo", a: raw.a as TDuo } : undefined;
+      return DUOS.includes(raw.a as TDuo) ? { k: "duo", a: raw.a as TDuo, ...(isVariant(raw.n) ? { n: raw.n } : {}) } : undefined;
     case "say":
       return typeof raw.t === "string" && raw.t.trim() ? { k: "say", t: [...raw.t.trim()].slice(0, MEET_LINE_MAX).join("") } : undefined;
     case "toy":

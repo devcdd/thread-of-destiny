@@ -1,4 +1,4 @@
-import { createActor, springTo, type ISpring, type IWorld, type TActor } from "@/features/pet/actor";
+import { createActor, DUET_VARIANTS, springTo, type ISpring, type IWorld, type TActor } from "@/features/pet/actor";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { FACES, holdingOf } from "@/features/pet/petStage";
 import { createMarks } from "@/features/pet/stageMarks";
@@ -18,7 +18,7 @@ export type TDuo = "embrace" | "kiss" | "stroke" | "five";
 
 export type TMeetEvent =
   | { k: "act"; a: TEmote }
-  | { k: "duo"; a: TDuo }
+  | { k: "duo"; a: TDuo; n?: number }
   | { k: "say"; t: string }
   | { k: "toy"; id: string; v: number }
   | { k: "ball"; x: number; g: number; vx: number; vg: number; vz: number }
@@ -72,7 +72,7 @@ export interface IMeetEvents {
 const DUO_ACTS: Record<TDuo, readonly [mine: Parameters<TActor["begin"]>[0], theirs: Parameters<TActor["begin"]>[0]]> = {
   embrace: ["embrace", "embrace"],
   kiss: ["kiss", "blush"],
-  stroke: ["stroke", "pat"],
+  stroke: ["caress", "petted"],
   five: ["five", "five"],
 };
 const DUO_CARE: Partial<Record<TDuo, "hug" | "pat" | "love">> = { embrace: "hug", kiss: "love", stroke: "pat" };
@@ -87,8 +87,8 @@ const FAR = 205;
 const CROWDED = 60;
 /** 나란히 설 때의 간격. 머리가 큰 캐릭터끼리도 얼굴을 덮지 않는 거리다. 캐릭터 배율을 곱해 쓴다 */
 const ASIDE_GAP = 142;
-/** 둘이 하는 동작을 할 때 서는 간격. 캐릭터 배율을 곱해 쓴다. 팔을 뻗는 동작은 손끝이 닿는 데까지 벌려야 머리가 겹치지 않는다 */
-const DUO_GAP: Record<TDuo, number> = { embrace: 80, kiss: 92, stroke: 98, five: 108 };
+/** 둘이 하는 동작을 할 때 서는 간격. 캐릭터 배율을 곱해 쓴다. 머리가 겹치지 않을 만큼 떨어져 서고, 동작하는 동안에만 캐릭터가 알아서 다가선다 */
+const DUO_GAP: Record<TDuo, number> = { embrace: 122, kiss: 126, stroke: 126, five: 162 };
 const LINK_GAP = 94;
 /** 손을 잡고 앞서 걷던 쪽이 멈춰서 상대를 기다리는 시간(초) */
 const LEAD_SECONDS = 2.5;
@@ -149,6 +149,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   /** 손을 잡은 상대가 다른 장소에 가 있은 시간(초) */
   let awayFor = 0;
   let caredAt: Partial<Record<TDuo, number>> = {};
+  let lastVariant: Partial<Record<TDuo, number>> = {};
   let greetedAt = -100;
   const lines: Partial<Record<"me" | "mate", { text: string; from: number; until: number }>> = {};
   /** 장소를 옮길 때 화면을 동그랗게 닫았다 연다. t가 0.5를 지날 때 장소를 바꾼다 */
@@ -207,10 +208,10 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     const [left, right] = venue.span;
     const pad = venue.isHome ? 44 : 0;
     if (width >= right - left + pad * 2) return (left + right - width) / 2;
-    return clamp((isPairInView() ? (me.place.x + mate.place.x) / 2 : me.place.x) - width / 2, left - pad, right + pad - width);
+    return clamp((isPairInView() ? (me.x + mate.x) / 2 : me.x) - width / 2, left - pad, right + pad - width);
   };
 
-  const isPairInView = () => isClose && isMateHere() && Math.abs(me.place.x - mate.place.x) < css.width / zoom - 110;
+  const isPairInView = () => isClose && isMateHere() && Math.abs(me.x - mate.x) < css.width / zoom - 110;
 
   const footGoal = () => {
     const { top, bottom } = scene.frame;
@@ -237,8 +238,9 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   };
 
   const isMateHere = () => !!input?.mate && mateAt === venueId;
-  const sideTo = (from: TActor, to: TActor): -1 | 1 => (to.place.x >= from.place.x ? 1 : -1);
-  const spotOf = (actor: TActor): ISpotAt => ({ x: actor.place.x, ground: actor.ground });
+  // 둘이 하는 동작 중에는 그리는 자리(place)가 선 자리에서 벗어나서, 어디 서 있는지는 x로 본다.
+  const sideTo = (from: TActor, to: TActor): -1 | 1 => (to.x >= from.x ? 1 : -1);
+  const spotOf = (actor: TActor): ISpotAt => ({ x: actor.x, ground: actor.ground });
   const gapOf = (gap: number) => gap * scaleAt(venue, me.ground);
 
   const settleMate = () => {
@@ -388,14 +390,23 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
 
   /** 상대 옆자리. 내가 지금 있는 쪽에 선다 */
   const besideMate = (gap: number) => {
-    const side = me.place.x <= mate.place.x ? -1 : 1;
-    return fitTo(venue, mate.place.x + side * gapOf(gap), mate.ground);
+    const side = me.x <= mate.x ? -1 : 1;
+    return fitTo(venue, mate.x + side * gapOf(gap), mate.ground);
   };
 
-  const playDuo = (name: TDuo, from: TActor, to: TActor) => {
+  const playDuo = (name: TDuo, from: TActor, to: TActor, variant: number) => {
     const [mine, theirs] = DUO_ACTS[name];
-    from.begin(mine, undefined, sideTo(from, to));
-    to.begin(theirs, undefined, sideTo(to, from));
+    from.begin(mine, undefined, sideTo(from, to), { x: to.x, ground: to.ground, place: to.place, isLead: true, variant });
+    to.begin(theirs, undefined, sideTo(to, from), { x: from.x, ground: from.ground, place: from.place, isLead: false, variant });
+  };
+
+  /** 같은 동작을 잇달아 해도 방금 한 변주는 다시 고르지 않는다 */
+  const nextVariant = (name: TDuo) => {
+    const count = DUET_VARIANTS[DUO_ACTS[name][0] as keyof typeof DUET_VARIANTS];
+    const last = lastVariant[name];
+    const picked = last === undefined ? Math.floor(Math.random() * count) : (last + 1 + Math.floor(Math.random() * (count - 1))) % count;
+    lastVariant = { ...lastVariant, [name]: picked };
+    return picked;
   };
 
   const duo = (name: TDuo) => {
@@ -407,9 +418,10 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       besideMate(DUO_GAP[name]),
       () => {
         if (!isMateHere()) return;
-        playDuo(name, me, mate);
+        const variant = nextVariant(name);
+        playDuo(name, me, mate, variant);
         events.onHaptic("soft");
-        events.onSend({ k: "duo", a: name });
+        events.onSend({ k: "duo", a: name, n: variant });
         events.onFlush();
         const care = DUO_CARE[name];
         if (care && time - (caredAt[name] ?? -100) > CARE_GAP) {
@@ -447,7 +459,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       case "duo": {
         if (mySeat) standUp();
         const start = () => {
-          playDuo(event.a, mate, me);
+          playDuo(event.a, mate, me, event.n ?? 0);
           events.onHaptic("soft");
         };
         // 상대 캐릭터는 받은 자리를 조금 늦게 따라와서, 다 온 뒤에 시작해야 떨어진 채로 안지 않는다.
@@ -839,7 +851,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         }
       } else {
         if (mateSeat) settleMate();
-        const apart = Math.hypot(to.x - mate.place.x, (to.ground - mate.ground) * DEPTH);
+        const apart = Math.hypot(to.x - mate.x, (to.ground - mate.ground) * DEPTH);
         if (apart > 700) mate.moveTo(to.x, to.ground);
         else if (apart > 8 && !happened.some(event => event.k === "duo" || event.k === "act")) mate.walkTo(to, undefined, false, clamp(apart / 0.32, 80, 460));
       }
@@ -848,7 +860,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     /** 상대에게 보낼 내 자리 */
     state: (): IMeetState => ({
       v: venueId,
-      x: Math.round(me.place.x),
+      x: Math.round(me.x),
       g: Math.round(me.ground),
       ...(mySeat ? { s: mySeat.seat.id, slot: mySeat.slot } : {}),
     }),

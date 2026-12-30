@@ -301,6 +301,25 @@ const liftOfBoth = (pose: IPose): IPoint => ({
   y: clamp((pose.armL + pose.armR) * -5, -13, 3),
 });
 
+const ARM_REST: IPoint = { x: HANDS.down.x - SHOULDER.x, y: HANDS.down.y - SHOULDER.y };
+
+/**
+ * 내린 팔의 손이 그림판의 (x, y)에 닿는 팔 각도와 길이. bend는 그때 허리를 민 폭이다.
+ * 팔이 못 가는 쪽이면 가장 가까운 각도로 자르고, 길이는 max배까지만 늘인다
+ */
+export const armTo = (isRight: boolean, x: number, y: number, bend = 0, max = 1.8): { angle: number; reach: number } => {
+  const straight = x - bend * ramp(186, 122, y);
+  const dx = (isRight ? 200 - straight : straight) - SHOULDER.x;
+  const dy = y - SHOULDER.y;
+  const turn = Math.atan2(dy, dx) - Math.atan2(ARM_REST.y, ARM_REST.x);
+  const angle = Math.atan2(Math.sin(turn), Math.cos(turn));
+  return {
+    // 몸 안쪽 위는 팔이 돌아가지 않는 쪽이라 가장 높이 든 것으로 본다.
+    angle: angle < -1.2 ? ARM_LIMIT : clamp(angle, -0.5, ARM_LIMIT),
+    reach: clamp(Math.hypot(dx, dy) / Math.hypot(ARM_REST.x, ARM_REST.y), 0.8, max),
+  };
+};
+
 /** 부위의 제어점을 자세에 맞춰 옮긴 뒤 화면에 놓는다 */
 export const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace): TWarp => {
   const isHead = HEAD_PARTS.has(part) && !figure.isCollapsed;

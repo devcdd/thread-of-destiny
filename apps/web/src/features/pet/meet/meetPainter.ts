@@ -176,7 +176,7 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
 
       const list: IDrawable[] = scene.drawables(view);
       // 앉은 자리와 깊이가 같은 의자보다 캐릭터를 나중에 그린다.
-      for (const shown of actors) list.push({ ground: shown.actor.ground + 0.5, draw: () => drawActor(shown, isStill) });
+      for (const shown of actors) list.push({ ground: shown.actor.ground + 0.5 + shown.actor.front, draw: () => drawActor(shown, isStill) });
       list.sort((a, b) => a.ground - b.ground);
       for (const each of list) each.draw(ctx);
       marks.draw(ctx);

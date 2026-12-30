@@ -7,6 +7,9 @@ describe("readMeetEvent", () => {
     expect(readMeetEvent({ k: "act", a: "wave" })).toEqual({ k: "act", a: "wave" });
     expect(readMeetEvent({ k: "act", a: "fly" })).toBeUndefined();
     expect(readMeetEvent({ k: "duo", a: "kiss", extra: 1 })).toEqual({ k: "duo", a: "kiss" });
+    expect(readMeetEvent({ k: "duo", a: "five", n: 2 })).toEqual({ k: "duo", a: "five", n: 2 });
+    expect(readMeetEvent({ k: "duo", a: "five", n: 1.5 })).toEqual({ k: "duo", a: "five" });
+    expect(readMeetEvent({ k: "duo", a: "five", n: -1 })).toEqual({ k: "duo", a: "five" });
     expect(readMeetEvent({ k: "toy", id: "castle", v: 2 })).toEqual({ k: "toy", id: "castle", v: 2 });
     expect(readMeetEvent({ k: "toy", id: "castle" })).toBeUndefined();
     expect(readMeetEvent({ k: "poke", id: "<b>" })).toBeUndefined();
