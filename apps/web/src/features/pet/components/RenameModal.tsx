@@ -1,5 +1,6 @@
 import { useState } from "react";
 import { PointsShortage } from "@/features/gifts/components/PointsShortage";
+import { focusNextOnEnter } from "@/shared/lib/keyboard";
 import { Button, cx, Modal } from "@/shared/ui/ui";
 import { PriceRow } from "./shop/PriceRow";
 import { formatNumber } from "./shop/YarnCount";
@@ -47,7 +48,8 @@ export const RenameModal = ({
         }}
       >
         <input
-          enterKeyHint="done"
+          enterKeyHint="next"
+          onKeyDown={focusNextOnEnter}
           aria-label="캐릭터 이름"
           value={name}
           maxLength={NAME_MAX}
