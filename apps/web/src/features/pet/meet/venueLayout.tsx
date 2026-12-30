@@ -87,10 +87,10 @@ export const tufts = (count: number, seed: number, area: ISceneView, isFree: TIs
   scatter(count, seed, area, isFree).map(({ x, y, roll }) => sprout(<Tuft k={0.9 + roll * 0.5} color={color} />, x, y));
 
 /** 카메라 앞을 스치는 꽃 무리. 가까이 있어서 크게 그린다 */
-export const posy = (x: number, colors: readonly string[]): IPiece[] => [
-  grow(<Tuft k={3.6} />, x + 20, FRONT_EDGE),
-  ...colors.map((color, index) => grow(<Bloom color={color} k={index % 2 ? 2.1 : 2.8} />, x + index * 52, FRONT_EDGE + 6)),
-  grow(<Tuft k={2.9} />, x + colors.length * 52, FRONT_EDGE + 4),
+export const posy = (x: number, colors: readonly string[], ground = FRONT_EDGE, k = 1): IPiece[] => [
+  grow(<Tuft k={3.6 * k} />, x + 20 * k, ground),
+  ...colors.map((color, index) => grow(<Bloom color={color} k={(index % 2 ? 2.1 : 2.8) * k} />, x + index * 52 * k, ground + 6 * k)),
+  grow(<Tuft k={2.9 * k} />, x + colors.length * 52 * k, ground + 4 * k),
 ];
 
 /** 화면 위로 드리운 나뭇가지들. 키가 큰 나무 아래에 서 있는 것처럼 보인다 */

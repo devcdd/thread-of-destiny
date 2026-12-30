@@ -4,8 +4,8 @@ import { createGround, settledOf } from "./groundPainter";
 import { daylightOf, paintCloud, paintSky } from "./skyPainter";
 import { createStillKiln } from "./stillKiln";
 import { BigTree, Bush, DoorLamp, DoorLampShade, DoorMat, HomeDoor } from "./venueArt";
-import { tufts, wildBlooms } from "./venueLayout";
-import { drawPiece, glow, grow, isSeen, pieceOf, type IGlow, type ISceneView } from "./venuePieces";
+import { posy, tufts, wildBlooms } from "./venueLayout";
+import { drawNear, drawPiece, glow, grow, isSeen, pieceOf, type IGlow, type ISceneView } from "./venuePieces";
 
 const WALL_CUT = "#fff6ec";
 /** 벽과 바닥이 만나는 높이 */
@@ -21,6 +21,8 @@ const CLOUDS = [
 const CLOUD_SPAN = 1500;
 /** 방바닥이 끝나는 높이에서 마당까지. 그 사이는 집을 잘라 본 단면이다 */
 const FOOTING = 48;
+/** 화면 맨 아래에 걸치는 꽃과 덤불의 밑동 높이. 마당에서 잰다 */
+const NEAR_FOOT = 118;
 
 /** 방 그림 둘레에 덧그리는 지붕과 벽 두께, 마당, 문. 집을 잘라 본 단면처럼 보이게 한다. 두 사람의 집과 우리 방이 같이 쓴다 */
 export const createHomeShell = ({ span: [left, right], doorX, floorEdge, roof: roofColor, sky }: { span: readonly [left: number, right: number]; doorX: number; floorEdge: number; roof: string; sky: TSky | null | undefined }) => {
@@ -77,6 +79,13 @@ export const createHomeShell = ({ span: [left, right], doorX, floorEdge, roof: r
     grow(<BigTree leaf="#8cc68f" />, right + 240, ground + 2),
     ...tufts(34, 23, garden, () => true),
     ...wildBlooms(16, 31, garden, () => true),
+  ];
+  const near = [
+    ...posy(left - 60, ["#f6cf5f", "#ffffff"], ground + NEAR_FOOT, 0.62),
+    grow(<Bush leaf="#9ccf9a" k={0.95} />, left + 210, ground + NEAR_FOOT),
+    ...posy(middle - 40, ["#f7b2c4", "#ffffff", "#b9a4e6"], ground + NEAR_FOOT, 0.62),
+    ...posy(right - 190, ["#f7b2c4", "#ffffff", "#f6cf5f"], ground + NEAR_FOOT, 0.62),
+    grow(<Bush k={1} />, right + 10, ground + NEAR_FOOT),
   ];
   let time = 0;
 
@@ -173,6 +182,7 @@ export const createHomeShell = ({ span: [left, right], doorX, floorEdge, roof: r
       for (const piece of yard) if (isSeen(piece, view)) drawPiece(ctx, kiln, piece, time);
       for (const cut of cuts) drawPiece(ctx, kiln, cut, 0);
       drawPiece(ctx, kiln, roof, 0);
+      for (const piece of near) drawNear(ctx, kiln, piece, view, time);
       if (sky?.night) paintNight(ctx, view);
       else if (whenOf(sky) === "golden") paintGolden(ctx, view);
     },
