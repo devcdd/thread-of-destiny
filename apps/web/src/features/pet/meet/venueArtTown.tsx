@@ -227,20 +227,31 @@ export const StallTable = ({ cloth = CORAL }: { cloth?: string }) => (
 /** 줄에 매단 등 다섯 개. 양쪽 장대 밑 사이의 가운데가 (0, 0)이고 폭은 300이다 */
 export const LanternLine = ({ isLit }: { isLit: boolean }) => (
   <>
-    <path d="M-150 0 V-300 M150 0 V-300" strokeWidth={7} />
-    <path d="M-150 0 V-300 M150 0 V-300" stroke="#a9714b" strokeWidth={4.4} />
-    <circle cx="-150" cy="-303" r="6" fill={GOLD} strokeWidth={2} />
-    <circle cx="150" cy="-303" r="6" fill={GOLD} strokeWidth={2} />
-    <path d="M-150 -296 C-80 -262 80 -262 150 -296" strokeWidth={2.4} />
+    <path d="M-150 0 V-300 M150 0 V-300" strokeWidth={11} />
+    <path d="M-150 0 V-300 M150 0 V-300" stroke="#b98a62" strokeWidth={7.6} />
+    <path d="M-152 -14 V-290 M148 -14 V-290" stroke="#dcae86" strokeWidth={2} strokeOpacity={0.8} />
+    {[-150, 150].map(x => (
+      <g key={x}>
+        <path d={`M${x - 6} -40 h12 M${x - 6} -46 h12 M${x - 6} -268 h12`} strokeWidth={5.4} />
+        <path d={`M${x - 6} -40 h12 M${x - 6} -46 h12 M${x - 6} -268 h12`} stroke={GOLD} strokeWidth={3} />
+        <path d={`M${x - 13} -299 C${x - 8} -309 ${x + 8} -309 ${x + 13} -299 C${x + 6} -296 ${x - 6} -296 ${x - 13} -299 Z`} fill={CORAL} strokeWidth={2} />
+        <circle cx={x} cy="-310" r="5" fill={GOLD} strokeWidth={1.9} />
+        <path d={`M${x - 16} 3 C${x - 15} -10 ${x + 15} -10 ${x + 16} 3 C${x + 8} 6 ${x - 8} 6 ${x - 16} 3 Z`} fill={STONE_LIGHT} strokeWidth={2.2} />
+      </g>
+    ))}
+    <path d="M-150 -296 C-80 -262 80 -262 150 -296" strokeWidth={4.2} />
+    <path d="M-150 -296 C-80 -262 80 -262 150 -296" stroke="#e8cfa6" strokeWidth={2} />
     {[-100, -50, 0, 50, 100].map((x, index) => {
       const y = -271 - Math.abs(x) * 0.13;
       const tint = [CORAL, YELLOW, PINK][index % 3]!;
       return (
         <g key={x} data-part={`hang@${x},${y}`}>
-          <path d={`M${x} ${y} v8 M${x} ${y + 40} v9`} stroke={GOLD_DARK} strokeWidth={2.4} />
-          <path d={`M${x - 9} ${y + 9} C${x - 20} ${y + 16} ${x - 20} ${y + 32} ${x - 9} ${y + 39} L${x + 9} ${y + 39} C${x + 20} ${y + 32} ${x + 20} ${y + 16} ${x + 9} ${y + 9} Z`} fill={isLit ? LIT : tint} strokeWidth={2} />
+          <path d={`M${x} ${y} v8 M${x} ${y + 40} v12`} stroke={GOLD_DARK} strokeWidth={2.8} />
+          <path d={`M${x - 9} ${y + 9} C${x - 21} ${y + 16} ${x - 21} ${y + 32} ${x - 9} ${y + 39} L${x + 9} ${y + 39} C${x + 21} ${y + 32} ${x + 21} ${y + 16} ${x + 9} ${y + 9} Z`} fill={isLit ? LIT : tint} strokeWidth={2} />
           <path d={`M${x - 4} ${y + 9} C${x - 9} ${y + 18} ${x - 9} ${y + 30} ${x - 4} ${y + 39} M${x + 4} ${y + 9} C${x + 9} ${y + 18} ${x + 9} ${y + 30} ${x + 4} ${y + 39}`} stroke={isLit ? tint : "#8a4a3c"} strokeOpacity={isLit ? 0.9 : 0.4} strokeWidth={1.6} />
-          <path d={`M${x - 8} ${y + 8} h16 M${x - 8} ${y + 40} h16`} stroke={GOLD_DARK} strokeWidth={4.4} />
+          <path d={`M${x - 12} ${y + 19} C${x - 13} ${y + 23} ${x - 13} ${y + 26} ${x - 12} ${y + 29}`} stroke="#ffffff" strokeOpacity={0.85} strokeWidth={2.8} />
+          <path d={`M${x - 8} ${y + 8} h16 M${x - 8} ${y + 40} h16`} strokeWidth={6.4} />
+          <path d={`M${x - 8} ${y + 8} h16 M${x - 8} ${y + 40} h16`} stroke={GOLD} strokeWidth={3.8} />
         </g>
       );
     })}
@@ -283,13 +294,19 @@ export const Crates = () => (
 /** 꽃을 심은 나무 화분 */
 export const Planter = ({ k = 1, leaf = LEAF_DARK }: { k?: number; leaf?: string }) => (
   <g transform={`scale(${k})`} strokeWidth={3 / k}>
-    <path d="M-46 -36 C-58 -62 -38 -84 -14 -76 C-6 -98 32 -96 38 -72 C60 -72 64 -46 48 -36 Z" fill={leaf} data-mat="leaf" />
-    <BloomHead x={-25} y={-56} r={11} color={PINK} turn={-12} />
-    <BloomHead x={6} y={-72} r={11} color={CREAM} turn={8} />
-    <BloomHead x={33} y={-54} r={11} color={YELLOW} turn={20} />
-    <BloomHead x={4} y={-47} r={9} color={CORAL} turn={30} />
-    <path d="M-52 -38 L-46 0 L46 0 L52 -38 Z" fill={WOOD} />
-    <path d="M-50 -24 h100" strokeWidth={2.2 / k} strokeOpacity={0.45} />
+    <path d="M-46 -36 C-62 -60 -40 -86 -16 -78 C-6 -102 32 -98 40 -74 C62 -72 66 -46 48 -36 Z" fill={leaf} data-mat="leaf" />
+    <BloomHead x={-27} y={-60} r={12} color={PINK} turn={-12} />
+    <BloomHead x={6} y={-77} r={12} color={CREAM} turn={8} />
+    <BloomHead x={36} y={-58} r={12} color={YELLOW} turn={20} />
+    <BloomHead x={5} y={-50} r={10} color={CORAL} turn={30} />
+    <BloomHead x={-12} y={-42} r={6.6} color={LAVENDER} turn={12} />
+    <BloomHead x={24} y={-41} r={6.6} color={PINK} turn={-20} />
+    <path d="M-40 2 v5 M40 2 v5" strokeWidth={11 / k} />
+    <path d="M-49 -34 L-45 2 C-20 5 20 5 45 2 L49 -34 Z" fill={WOOD} />
+    <path d="M-46.8 -16 C-20 -14 20 -14 46.8 -16 M-16 -33 L-15 3 M17 -33 L16 3" strokeWidth={2 / k} strokeOpacity={0.32} />
+    <path d="M-55 -41 C-20 -44 20 -44 55 -41 C56.6 -37 56.6 -34 55 -30 C20 -28 -20 -28 -55 -30 C-56.6 -34 -56.6 -37 -55 -41 Z" fill={WOOD_LIGHT} strokeWidth={2.4 / k} />
+    <path d="M-48 -37.6 C-24 -39.6 4 -40 22 -39.4" stroke="#ffffff" strokeOpacity={0.45} strokeWidth={2.4} />
+    <path d="M0 -4 C-9 -10 -12 -14 -12 -18 C-12 -22 -9 -24 -6 -24 C-3 -24 -1 -22 0 -20 C1 -22 3 -24 6 -24 C9 -24 12 -22 12 -18 C12 -14 9 -10 0 -4 Z" fill={CREAM} strokeWidth={1.9 / k} />
   </g>
 );
 
@@ -677,13 +694,27 @@ export const BalloonCart = () => (
 /** 줄에 매단 세모 깃발. 양쪽 장대 밑 사이의 가운데가 (0, 0)이고 폭은 320이다 */
 export const Bunting = () => (
   <>
-    <path d="M-160 0 V-236 M160 0 V-236" strokeWidth={5} />
-    <circle cx="-160" cy="-242" r="7" fill={YELLOW} strokeWidth={2.4} />
-    <circle cx="160" cy="-242" r="7" fill={YELLOW} strokeWidth={2.4} />
-    <path d="M-160 -232 C-80 -196 80 -196 160 -232" strokeWidth={2.4} />
+    <path d="M-160 0 V-236 M160 0 V-236" strokeWidth={9.6} />
+    <path d="M-160 0 V-236 M160 0 V-236" stroke="#fff4e4" strokeWidth={6.4} />
+    <path d={Array.from({ length: 11 }, (_, index) => -20 - index * 20).map(y => `M-162.4 ${y + 2} l4.8 -5 M157.6 ${y + 2} l4.8 -5`).join(" ")} stroke={CORAL} strokeWidth={4.6} strokeLinecap="butt" />
+    {[-160, 160].map(x => (
+      <g key={x}>
+        <circle cx={x} cy="-243" r="8.6" fill={GOLD} strokeWidth={2.2} />
+        <path d={`M${x - 3} -246 v.1`} stroke="#ffffff" strokeWidth={3.2} />
+        <path d={`M${x - 17} 3 C${x - 16} -12 ${x + 16} -12 ${x + 17} 3 C${x + 8} 6 ${x - 8} 6 ${x - 17} 3 Z`} fill={BLUE} strokeWidth={2.2} />
+        <path d={`M${x - 9} -4 C${x - 5} -7 ${x + 1} -8 ${x + 5} -7`} stroke="#ffffff" strokeWidth={2.4} strokeOpacity={0.7} />
+      </g>
+    ))}
+    <path d="M-160 -232 C-80 -196 80 -196 160 -232" strokeWidth={4.6} />
+    <path d="M-160 -232 C-80 -196 80 -196 160 -232" stroke="#fff4e4" strokeWidth={2.4} />
     {[-128, -90, -52, -14, 24, 62, 100, 138].map((x, index) => {
       const y = -232 + (1 - (x / 160) ** 2) * 27;
-      return <path key={x} data-part={`flutter@${x},${y}`} d={`M${x - 13} ${y} L${x + 13} ${y} L${x} ${y + 26} Z`} fill={BALLOON_COLORS[index % BALLOON_COLORS.length]} strokeWidth={2.2} />;
+      return (
+        <g key={x} data-part={`flutter@${x},${y}`}>
+          <path d={`M${x - 15} ${y - 1} C${x - 6} ${y - 3} ${x + 6} ${y - 3} ${x + 15} ${y - 1} C${x + 11} ${y + 12} ${x + 5} ${y + 24} ${x} ${y + 31} C${x - 5} ${y + 24} ${x - 11} ${y + 12} ${x - 15} ${y - 1} Z`} fill={BALLOON_COLORS[index % BALLOON_COLORS.length]} strokeWidth={2.2} />
+          <path d={`M${x - 4} ${y + 9} v.1 M${x + 4} ${y + 9} v.1 M${x} ${y + 17} v.1`} stroke="#ffffff" strokeWidth={3.6} strokeOpacity={0.9} />
+        </g>
+      );
     })}
   </>
 );

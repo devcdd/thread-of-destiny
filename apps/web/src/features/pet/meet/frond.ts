@@ -24,6 +24,14 @@ export const frondPath = (from: TPoint, bend: TPoint, to: TPoint, width: number,
     });
   });
   const [px, py] = [Math.cos(aim(0) + Math.PI / 2) * 3, Math.sin(aim(0) + Math.PI / 2) * 3];
-  const stem = `M${spot(from[0] - px, from[1] - py)} Q${spot(bend[0] - px * 0.7, bend[1] - py * 0.7)} ${spot(to[0], to[1])} Q${spot(bend[0] + px * 0.7, bend[1] + py * 0.7)} ${spot(from[0] + px, from[1] + py)} Z`;
-  return [stem, ...leaves.flat()].join(" ");
+  // 가운데가 도톰해야 작은 잎 사이로 배경이 비치지 않는다.
+  const belly = Math.max(2.1, half * 1.5);
+  const [bx, by] = [Math.cos(aim(0.5) + Math.PI / 2) * belly, Math.sin(aim(0.5) + Math.PI / 2) * belly];
+  const stem = `M${spot(from[0] - px, from[1] - py)} Q${spot(bend[0] - bx, bend[1] - by)} ${spot(to[0], to[1])} Q${spot(bend[0] + bx, bend[1] + by)} ${spot(from[0] + px, from[1] + py)} Z`;
+  const [rootX, rootY] = at(0.8);
+  const along = aim(1);
+  const [tipX, tipY] = [to[0] + Math.cos(along) * width * 0.6, to[1] + Math.sin(along) * width * 0.6 + width * 0.08];
+  const [ox, oy] = [Math.cos(along + Math.PI / 2) * half * 1.7, Math.sin(along + Math.PI / 2) * half * 1.7];
+  const tip = `M${spot(rootX - ox * 0.5, rootY - oy * 0.5)} Q${spot(to[0] - ox, to[1] - oy)} ${spot(tipX, tipY)} Q${spot(to[0] + ox, to[1] + oy)} ${spot(rootX + ox * 0.5, rootY + oy * 0.5)} Z`;
+  return [stem, ...leaves.flat(), tip].join(" ");
 };
