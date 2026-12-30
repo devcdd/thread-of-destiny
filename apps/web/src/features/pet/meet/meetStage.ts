@@ -742,7 +742,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       draw();
       wake();
     },
-    /** 캐릭터를 GPU로 그리는 쪽을 끼우거나 뺀다 */
+    /** 캐릭터와 집 안을 GPU로 그리는 쪽을 끼우거나 뺀다 */
     setGpu(next: IMeetGpu | undefined) {
       painter.setGpu(next);
       draw();

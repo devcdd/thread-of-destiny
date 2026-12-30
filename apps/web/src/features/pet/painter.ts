@@ -1,9 +1,10 @@
 import type { TActor } from "./actor";
 import type { IHome } from "./home";
+import type { IInk } from "./ink";
 import type { ICharacterSpec } from "./parts.js";
 import type { IFigure } from "./rig";
 import type { TMarks } from "./stageMarks";
-import type { TRoom } from "./stageRoom";
+import type { TMover, TRoom } from "./stageRoom";
 
 /** night는 재우기, love는 사랑해다. 둘 다 방에서 하고, 산책과 노래는 장소를 옮긴다 */
 export type TScene = "room" | "night" | "park" | "stage" | "love";
@@ -15,6 +16,18 @@ export interface IView {
   ratio: number;
   originX: number;
   originY: number;
+}
+
+/** 방에 가구 말고 더 그릴 그림. 만나기가 집의 문과 바닥의 고리를 넘긴다 */
+export interface IStageExtra {
+  /** 구워 둔 그림을 찾는 이름 */
+  key: string;
+  inks: () => IInk[];
+  /** 그릴 자리로 옮기고 돌린다 */
+  place: (pen: TMover) => void;
+  alpha?: number;
+  /** 빛을 받지 않아도 제 색으로 빛나는 정도 */
+  glow?: number;
 }
 
 /** 한 장면을 그리는 데 필요한 것. petStage가 움직임을 다 계산해서 넘기고, 그리는 쪽은 읽기만 한다 */
@@ -30,6 +43,12 @@ export interface IStageFrame {
   /** 산책할 때 옆에서 같이 걷는 캐릭터 */
   mate: TActor;
   mateSpec?: ICharacterSpec;
+  /** 옆 캐릭터가 방에도 함께 있다. 만나기에서 집에 둘이 있을 때다 */
+  isShared?: boolean;
+  /** 벽과 뒤쪽 가구 위에 그려 두는 것. 모양과 자리가 바뀌지 않아야 한다. GPU로 그릴 때만 본다 */
+  extras?: IStageExtra[];
+  /** 바닥에 그리는 표시. 프레임마다 움직여도 되고, 바닥에 놓인 가구와 캐릭터보다 아래에 그린다. GPU로 그릴 때만 본다 */
+  signs?: IStageExtra[];
   time: number;
   strolled: number;
   /** 침대가 아래에서 올라온 정도 */

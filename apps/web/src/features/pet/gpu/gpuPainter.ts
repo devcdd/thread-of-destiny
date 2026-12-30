@@ -3,7 +3,7 @@ import { GLASS } from "@/features/pet/components/Scenery";
 import { PARK_TILE } from "@/features/pet/components/stageArt";
 import { CURTAINS, FLOORS, WALLS, type IHome, type TFloorMaterial } from "@/features/pet/home";
 import type { IInk } from "@/features/pet/ink";
-import { castsShadow, type IPainter, type IStageFrame, type IView } from "@/features/pet/painter";
+import { castsShadow, type IPainter, type IStageExtra, type IStageFrame, type IView } from "@/features/pet/painter";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { toStage } from "@/features/pet/rig";
 import { markInks } from "@/features/pet/stageMarks";
@@ -11,7 +11,7 @@ import { BEHIND, CLOCKS, MOTIONS, WALL_HEARTS, type IItem, type TLayer } from "@
 import { ART_HEIGHT, CENTER_X } from "@/features/pet/stageView";
 import { bakeInks } from "./bake";
 import { createFigurePainter } from "./figure";
-import { Gpu, type ITarget, type TUniforms } from "./gl";
+import { Gpu, type IProgram, type ITarget, type TUniforms } from "./gl";
 import { HALL_LIGHT, lampsIn, lampUniforms, PARK_LIGHT, roomLight, skyUniforms, type ILamp } from "./light";
 import { BEHIND_FRAGMENT, BRIGHT_FRAGMENT, LAYER_FRAGMENT, PICTURE_FRAGMENT, POST_FRAGMENT, SPOT_FRAGMENT, SPREAD_FRAGMENT } from "./lightShaders";
 import { Pen } from "./pen";
@@ -85,9 +85,35 @@ const styleUniforms = ({ wall, pattern, floor }: TStyle): TUniforms => {
   return { u_wall: linearOf(WALLS[wall].color), u_floor: linearOf(color), u_line: linearOf(line), u_pattern: PATTERN_IDS[pattern], u_material: id, u_rows: rows, u_gloss: gloss };
 };
 
+export interface IGpuPainterOptions<TMore extends string> {
+  /** 그림을 굽는 배율. 비우면 크게 보기까지 견디는 배율이다 */
+  ratio?: number;
+  /** 같은 canvas에 더 쓸 셰이더. fragment, vertex 순서다 */
+  programs?: Record<TMore, readonly [fragment: string, vertex?: string]>;
+}
+
+export interface IGpuPainter<TMore extends string = never> extends IPainter {
+  /** 같은 canvas에 방이 아닌 것을 그릴 때 쓰는 연장. 만나기가 바깥 장소의 캐릭터를 그릴 때 쓴다 */
+  kit: {
+    gpu: Gpu;
+    programs: Record<TMore | "sprite" | "shade", IProgram>;
+    kiln: ReturnType<typeof createKiln>;
+    figures: ReturnType<typeof createFigurePainter>;
+    /** 프레임을 그리기 전에 부른다. 그릴 수 없으면 false다 */
+    begin: () => boolean;
+    /** 프레임을 다 그린 뒤에 부른다 */
+    end: () => void;
+    /** 화면보다 낮춰 그리는 정도. canvas의 화소 수에 이미 곱해져 있다 */
+    quality: () => number;
+    /** 방을 그리느라 잡아 둔 장을 돌려준다. 다음에 방을 그릴 때 다시 만든다 */
+    rest: () => void;
+  };
+}
+
 /** 셰이더를 다 만들 때까지 기다린다. 쓸 수 없는 기기면 던진다. onLost는 그리다가 GPU를 잃었을 때 부른다 */
-export const createGpuPainter = async (canvas: HTMLCanvasElement, onLost: () => void): Promise<IPainter> => {
+export const createGpuPainter = async <TMore extends string = never>(canvas: HTMLCanvasElement, onLost: () => void, options: IGpuPainterOptions<TMore> = {}): Promise<IGpuPainter<TMore>> => {
   const gpu = new Gpu(canvas);
+  const more = Object.fromEntries(Object.entries<readonly [string, string?]>(options.programs ?? {}).map(([name, [fragment, vertex]]) => [name, gpu.program(fragment, vertex)])) as Record<TMore, IProgram>;
   const programs = {
     sprite: gpu.program(SPRITE_FRAGMENT, SPRITE_VERTEX),
     shade: gpu.program(SHADE_FRAGMENT, SPRITE_VERTEX),
@@ -113,7 +139,7 @@ export const createGpuPainter = async (canvas: HTMLCanvasElement, onLost: () => 
   canvas.addEventListener("webglcontextlost", onLost);
 
   // 화면을 당겨도 다시 굽지 않게 크게 보기까지 견디는 배율로 한 번만 굽는다.
-  const ratio = Math.min(4.8, Math.max(2, (window.devicePixelRatio || 1) * 1.6));
+  const ratio = options.ratio ?? Math.min(4.8, Math.max(2, (window.devicePixelRatio || 1) * 1.6));
   const kiln = createKiln();
   const figures = createFigurePainter(gpu, programs, kiln, ratio);
   const props = createSpriteCache(gpu, kiln, PROP_LIMIT);
@@ -160,17 +186,27 @@ export const createGpuPainter = async (canvas: HTMLCanvasElement, onLost: () => 
   /** 그림 한 칸이 지금 그리는 해상도에서 차지하는 화소 수 */
   const pixelRatio = () => view.ratio * QUALITIES[quality]!;
 
-  const makeTargets = () => {
+  const dropTargets = () => {
     for (const target of [scene, behind, halo, kept, ...bloom, ...layers]) gpu.dropTarget(target);
-    const width = (canvas.width = Math.round(full.width * QUALITIES[quality]!));
-    const height = (canvas.height = Math.round(full.height * QUALITIES[quality]!));
+    scene = behind = halo = kept = undefined;
+    bloom = [];
+    layers = [];
+    behindKey = "";
+  };
+
+  /** canvas를 지금 해상도 단계에 맞춘다. 장은 다음에 그릴 때 그 크기로 다시 만든다 */
+  const fit = () => {
+    dropTargets();
+    canvas.width = Math.round(full.width * QUALITIES[quality]!);
+    canvas.height = Math.round(full.height * QUALITIES[quality]!);
+  };
+
+  const makeTargets = () => {
+    const { width, height } = canvas;
     scene = gpu.target(width, height);
     behind = gpu.target(width, height);
-    behindKey = "";
     halo = gpu.target(width / 6, height / 6);
     bloom = Array.from({ length: BLOOM_STEPS }, (_, i) => gpu.target(width / 2 ** (i + 2), height / 2 ** (i + 2)));
-    layers = [];
-    kept = undefined;
   };
 
   const layerAt = (index: number) => (layers[index] ??= gpu.target(canvas.width, canvas.height, false));
@@ -178,8 +214,21 @@ export const createGpuPainter = async (canvas: HTMLCanvasElement, onLost: () => 
   const pace = createPace(gpu, () => {
     if (quality === QUALITIES.length - 1) return;
     quality += 1;
-    makeTargets();
+    fit();
   });
+
+  const begin = () => {
+    if (full.width === 0 || gpu.gl.isContextLost()) return false;
+    pace.check();
+    kiln.refill();
+    return true;
+  };
+
+  const end = () => {
+    pace.mark();
+    figures.sweep();
+    props.sweep();
+  };
 
   const spriteOf = (key: string, inks: () => IInk[], look: ILook, bakeRatio = ratio) =>
     props.get(key, () => createSprite(gpu, bakeInks(inks(), { ratio: bakeRatio, roundness: look.roundness, line: PROP_LINE, hasSeams: true }), Infinity));
@@ -301,6 +350,12 @@ export const createGpuPainter = async (canvas: HTMLCanvasElement, onLost: () => 
     for (const item of frame.room.state.items) if (item.layer === layer) drawItem(item);
   };
 
+  const drawExtra = ({ key, inks, place: move, alpha, glow }: IStageExtra) =>
+    pen.within(() => {
+      move(pen);
+      stamp(spriteOf(`extra/${key}`, inks, { roundness: 8 }), { alpha, glow });
+    });
+
   const drawWindow = () => {
     const { room, time, home } = frame;
     const { kind, curtain } = room.state;
@@ -378,6 +433,7 @@ export const createGpuPainter = async (canvas: HTMLCanvasElement, onLost: () => 
     drawLayer("wall");
     drawLayer("rug");
     drawLayer("back");
+    for (const extra of frame.extras ?? []) drawExtra(extra);
     drawBeam(beam, false);
     if (isFront) drawLayer("floor");
   };
@@ -387,19 +443,22 @@ export const createGpuPainter = async (canvas: HTMLCanvasElement, onLost: () => 
   };
 
   const drawRoom = () => {
-    const { actor, spec, room, home, scene: name, bed, darkness, time } = frame;
+    const { actor, spec, mate, mateSpec, isShared, room, home, scene: name, bed, darkness, time } = frame;
     const { beam, beamColor, figure, uniforms } = roomLight(frame);
     const lamps = lampsIn(frame);
     light = { ...uniforms, ...lampUniforms(lamps) };
     const air: TUniforms = { u_time: time, u_beam: beam, u_beamColor: beamColor };
-    if (spec) paintFigure(0, actor, spec, figure);
+    const cast = [...(spec ? [{ index: 0, who: actor, spec }] : []), ...(isShared && mateSpec ? [{ index: 1, who: mate, spec: mateSpec }] : [])].sort((a, b) => a.who.ground + a.who.front - b.who.ground - b.who.front);
+    for (const { index, who, spec: worn } of cast) paintFigure(index, who, worn, figure);
 
     const isBedUp = bed > 0.02;
     // 손에 들렸거나 날아가는 동안은 가구와 천장 장식보다 앞에 있다.
-    const isUp = !isBedUp && (actor.mode === "held" || actor.mode === "air");
-    const isFront = isBedUp || actor.ground >= room.floorBase - 2;
+    const isUp = (who: TActor) => !isBedUp && (who.mode === "held" || who.mode === "air");
+    const isNear = (who: TActor) => isBedUp || who.ground >= room.floorBase - 2;
+    // 바닥의 표시는 프레임마다 움직여서, 그 위에 놓이는 가구를 뒤쪽 장면에 미리 그려 두지 못한다.
+    const isFront = !frame.signs?.length && (cast.length > 0 ? cast.every(({ who }) => isNear(who)) : isNear(actor));
     const { kind, items } = room.state;
-    const key = [view.ratio, view.originX, view.originY, name, isFront, darkness.toFixed(3), room.isNight, kind, ...Object.values(home), ...items.map(room.isLit)].join();
+    const key = [view.ratio, view.originX, view.originY, name, isFront, darkness.toFixed(3), room.isNight, kind, frame.extras?.length, ...Object.values(home), ...items.map(room.isLit)].join();
     const every = kind === "rain" || kind === "snow" || name === "love" ? BEHIND_SECONDS_LIVELY : BEHIND_SECONDS;
     if (!isComplete || key !== behindKey || room.isBusy || time - behindAt >= every) {
       behindKey = key;
@@ -408,17 +467,18 @@ export const createGpuPainter = async (canvas: HTMLCanvasElement, onLost: () => 
       drawBehind(isFront, air);
       canvasTarget = scene;
     }
-    const isMirrored = !!spec && !isBedUp;
+    // 바닥에 비치는 모습은 한 명만 그릴 수 있어서 둘이 있으면 둘 다 뺀다.
+    const isMirrored = !!spec && !isBedUp && !isShared;
     gpu.draw(programs.behind, scene, { ...place, u_behind: behind!, ...(isMirrored ? { u_layer: layerAt(0) } : {}), u_ground: isMirrored ? actor.ground : NO_GROUND });
+    for (const sign of frame.signs ?? []) drawExtra(sign);
 
-    if (spec && !isFront && !isUp) placeActor(0, actor);
+    for (const { index, who } of cast) if (!isNear(who) && !isUp(who)) placeActor(index, who);
     if (!isFront) drawLayer("floor");
-    if (spec && isFront && !isUp) {
-      if (isBedUp) drawBed();
-      else placeActor(0, actor);
-    }
+    if (isBedUp) {
+      if (spec) drawBed();
+    } else for (const { index, who } of cast) if (isNear(who) && !isUp(who)) placeActor(index, who);
     drawLayer("ceiling");
-    if (spec && isUp) placeActor(0, actor);
+    for (const { index, who } of cast) if (isUp(who)) placeActor(index, who);
     drawBeam(air, true);
     for (const { x, y, r, color, strength } of lamps) {
       spot(x, y, r * 1.15, r * 1.15, strength * (0.26 + darkness * 0.1), color);
@@ -497,7 +557,8 @@ export const createGpuPainter = async (canvas: HTMLCanvasElement, onLost: () => 
 
   const drawHand = () => {
     const { actor } = frame;
-    if (actor.act !== "pat" || actor.mode !== "free") return;
+    // 쓰다듬는 손은 화면 밖의 사람이 내민 것이라, 캐릭터끼리 쓰다듬는 방에서는 그리지 않는다.
+    if (frame.isShared || actor.act !== "pat" || actor.mode !== "free") return;
     const t = actor.actTime;
     const alpha = Math.min(1, t / 0.12) * Math.min(1, Math.max(0, actor.actLeft - 0.2) / 0.25);
     if (alpha <= 0) return;
@@ -541,14 +602,13 @@ export const createGpuPainter = async (canvas: HTMLCanvasElement, onLost: () => 
   return {
     figureOf: figures.figureOf,
     resize(width, height) {
-      if (full.width === width && full.height === height && scene) return;
+      if (full.width === width && full.height === height) return;
       Object.assign(full, { width, height });
-      makeTargets();
+      fit();
     },
     draw(next) {
-      if (!scene || gpu.gl.isContextLost()) return false;
-      pace.check();
-      kiln.refill();
+      if (!begin()) return false;
+      if (!scene) makeTargets();
       frame = next;
       view = next.view;
       const { width, height } = full;
@@ -566,9 +626,7 @@ export const createGpuPainter = async (canvas: HTMLCanvasElement, onLost: () => 
         kept = undefined;
       }
       develop(undefined);
-      pace.mark();
-      figures.sweep();
-      props.sweep();
+      end();
       isComplete = !kiln.isShort;
       return isComplete;
     },
@@ -583,5 +641,6 @@ export const createGpuPainter = async (canvas: HTMLCanvasElement, onLost: () => 
       canvas.removeEventListener("webglcontextlost", onLost);
       gpu.dispose();
     },
+    kit: { gpu, programs: { ...more, sprite: programs.sprite, shade: programs.shade }, kiln, figures, begin, end, quality: () => QUALITIES[quality]!, rest: dropTargets },
   };
 };

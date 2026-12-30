@@ -1,17 +1,19 @@
-import { createFigurePainter } from "@/features/pet/gpu/figure";
-import { Gpu, type ITarget, type TUniforms } from "@/features/pet/gpu/gl";
+import type { ITarget, TUniforms } from "@/features/pet/gpu/gl";
+import { createGpuPainter } from "@/features/pet/gpu/gpuPainter";
 import { lampsIn, lampUniforms, outdoorLight, roomLight, type ILamp } from "@/features/pet/gpu/light";
-import { createPace, QUALITIES } from "@/features/pet/gpu/pace";
 import { PATCH_VERTEX } from "@/features/pet/gpu/roomShaders";
-import { COMMON, SHADE_FRAGMENT, SPRITE_FRAGMENT, SPRITE_VERTEX } from "@/features/pet/gpu/shaders";
-import { createKiln } from "@/features/pet/gpu/sprite";
+import { COMMON } from "@/features/pet/gpu/shaders";
+import { inkOfSvg } from "@/features/pet/ink";
+import type { IStageExtra } from "@/features/pet/painter";
 import { toStage } from "@/features/pet/rig";
-import type { IMeetFrame, IMeetGpu, IShownActor } from "./meetPainter";
+import type { TRoom } from "@/features/pet/stageRoom";
+import type { IGpuShot, IMeetFrame, IMeetGpu, IShownActor } from "./meetPainter";
+import type { IScene } from "./venueScene";
 import type { IGlow } from "./venuePieces";
 
 /**
- * 만나기의 캐릭터를 WebGL2로 그린다. 장소는 canvas 2D가 그리고, 이 canvas는 캐릭터만 그려 그 사이에 끼인다.
- * 그림과 빛은 연인 키우기를 GPU로 그릴 때(gpuPainter)와 같은 것을 쓴다
+ * 만나기를 WebGL2로 그린다. 바깥 장소에서는 캐릭터만 그려서 canvas 2D가 그린 장소 사이에 끼이고,
+ * 집 안에서는 벽과 가구까지 연인 키우기의 방(gpuPainter)과 같은 그림과 빛으로 그린다
  */
 
 /**
@@ -65,42 +67,40 @@ const lightOf = ({ scene, darkness }: IMeetFrame) => {
 
 const depthOf = ({ actor }: IShownActor) => actor.ground + actor.front;
 
+const RING = inkOfSvg('<ellipse cx="0" cy="0" rx="40" ry="12" fill="none" stroke="#fffdf0" stroke-width="3"/>', { wobble: 0 });
+const TARGET_RING = inkOfSvg('<ellipse cx="0" cy="0" rx="50" ry="15" fill="none" stroke="#ffd36b" stroke-width="4.5" stroke-dasharray="10 9"/>', { wobble: 0 });
+
+/** 길목과 쓸 것이 있는 자리를 바닥에 표시하는 고리. meetPainter가 canvas 2D로 그리는 것과 같은 자리다 */
+const signsOf = ({ scene, target, view, time, isStill }: IMeetFrame): IStageExtra[] => {
+  const pulse = isStill ? 0.5 : (Math.sin(time * 3.2) + 1) / 2;
+  const signs = scene.venue.portals
+    .filter(portal => portal !== target && portal.x > view.left - 80 && portal.x < view.right + 80)
+    .map((portal): IStageExtra => ({
+      key: "ring",
+      inks: () => RING,
+      place: pen => {
+        pen.translate(portal.x, portal.ground + 4);
+        pen.scale(1 + pulse * 0.125, 1 + pulse * 0.125);
+      },
+      alpha: 0.4 + pulse * 0.3,
+      glow: 1,
+    }));
+  if (target) signs.push({ key: "targetRing", inks: () => TARGET_RING, place: pen => pen.translate(target.x, target.ground + 3), alpha: 0.7 + pulse * 0.3, glow: 1 });
+  return signs;
+};
+
 /** 셰이더를 다 만들 때까지 기다린다. 쓸 수 없는 기기면 던진다. onLost는 그리다가 GPU를 잃었을 때 부른다 */
 export const createMeetGpu = async (canvas: HTMLCanvasElement, top: HTMLCanvasElement, onLost: () => void): Promise<IMeetGpu & { destroy: () => void }> => {
-  const gpu = new Gpu(canvas);
-  const programs = {
-    sprite: gpu.program(SPRITE_FRAGMENT, SPRITE_VERTEX),
-    shade: gpu.program(SHADE_FRAGMENT, SPRITE_VERTEX),
-    print: gpu.program(PRINT_FRAGMENT, PATCH_VERTEX),
-  };
-  try {
-    await gpu.ready();
-  } catch (reason) {
-    gpu.dispose();
-    throw reason;
-  }
-  canvas.addEventListener("webglcontextlost", onLost);
-
-  // 만나기의 캐릭터는 방에서보다 작게 보여서 방(gpuPainter)보다 낮은 배율로 굽는다.
-  const kiln = createKiln();
-  const figures = createFigurePainter(gpu, programs, kiln, Math.min(3.2, Math.max(2, (window.devicePixelRatio || 1) * 1.1)));
-  const full = { width: 0, height: 0 };
-  let quality = 0;
+  // 만나기의 캐릭터는 방에서보다 작게 보여서 연인 키우기보다 낮은 배율로 굽는다.
+  const painter = await createGpuPainter(canvas, onLost, { ratio: Math.min(3.2, Math.max(2, (window.devicePixelRatio || 1) * 1.1)), programs: { print: [PRINT_FRAGMENT, PATCH_VERTEX] } });
+  const { gpu, programs, figures, begin, end, quality, rest } = painter.kit;
   /** 캐릭터 한 명을 그려 두는 장. 부위끼리 드리우는 그늘이 뒤에 선 캐릭터에 묻지 않게 한다 */
   let layer: ITarget | undefined;
   let isBlank = true;
-  const none: ReadonlySet<IShownActor> = new Set();
-
-  const fit = () => {
-    canvas.width = Math.round(full.width * QUALITIES[quality]!);
-    canvas.height = Math.round(full.height * QUALITIES[quality]!);
-    isBlank = true;
-  };
-  const pace = createPace(gpu, () => {
-    if (quality === QUALITIES.length - 1) return;
-    quality += 1;
-    fit();
-  });
+  let wasInside = false;
+  /** 방을 빠진 그림 없이 그려 본 장면. 그 뒤로는 새 그림을 굽느라 잠깐 빠져도 canvas 2D로 되돌리지 않는다 */
+  let warm: IScene | undefined;
+  const none: IGpuShot = { actors: new Set(), hasRoom: false };
 
   const wipe = () => {
     if (isBlank) return;
@@ -108,26 +108,63 @@ export const createMeetGpu = async (canvas: HTMLCanvasElement, top: HTMLCanvasEl
     isBlank = true;
   };
 
+  /** 방과 가구, 캐릭터를 한꺼번에 그린다. 그림을 다 굽기 전에는 false를 돌려주고, 그동안은 canvas 2D가 그린다 */
+  const drawInside = (frame: IMeetFrame, room: TRoom, { home, extras }: NonNullable<IScene["inside"]>) => {
+    const { view, scene, actors } = frame;
+    const mine = actors.find(shown => shown.isMine);
+    if (!mine) return false;
+    const mate = actors.find(shown => !shown.isMine);
+    const isDone = painter.draw({
+      view: { width: view.right - view.left, height: view.bottom - view.top, ratio: frame.ratio * frame.zoom, originX: -view.left, originY: -view.top },
+      scene: "room",
+      home,
+      room,
+      marks: frame.marks,
+      actor: mine.actor,
+      spec: mine.spec,
+      mate: (mate ?? mine).actor,
+      mateSpec: mate?.spec,
+      isShared: true,
+      extras,
+      signs: signsOf(frame),
+      time: frame.time,
+      strolled: 0,
+      bed: 0,
+      darkness: frame.darkness,
+      snore: 0,
+      isGliding: false,
+      isStill: frame.isStill,
+    });
+    if (isDone) warm = scene;
+    return warm === scene && !gpu.gl.isContextLost();
+  };
+
   return {
     top,
-    resize(width, height) {
-      if (full.width === width && full.height === height) return;
-      Object.assign(full, { width, height });
-      fit();
-    },
+    resize: painter.resize,
     draw(frame) {
-      if (full.width === 0 || gpu.gl.isContextLost()) return none;
-      pace.check();
-      kiln.refill();
+      const { view, zoom, ratio, scene } = frame;
+      if (scene.inside && scene.room) {
+        wasInside = true;
+        isBlank = false;
+        if (drawInside(frame, scene.room, scene.inside)) return { actors: new Set(frame.actors), hasRoom: true };
+        wipe();
+        return none;
+      }
+      if (wasInside) {
+        rest();
+        wasInside = false;
+        warm = undefined;
+      }
+      if (!begin()) return none;
       const ready = frame.actors.filter(shown => figures.isReady(shown.isMine ? 0 : 1, shown.spec));
       if (ready.length === 0) {
         wipe();
-        figures.sweep();
+        end();
         return none;
       }
-      const { view, zoom, ratio, scene } = frame;
       /** 그림 한 칸이 지금 그리는 해상도에서 차지하는 화소 수 */
-      const k = ratio * zoom * QUALITIES[quality]!;
+      const k = ratio * zoom * quality();
       const screen = [(2 * k) / canvas.width, (-2 * k) / canvas.height, (-2 * k * view.left) / canvas.width - 1, (2 * k * view.top) / canvas.height + 1];
       const lightAt = lightOf(frame);
       const mine = frame.actors.find(shown => shown.isMine) ?? frame.actors[0]!;
@@ -154,13 +191,9 @@ export const createMeetGpu = async (canvas: HTMLCanvasElement, top: HTMLCanvasEl
         gpu.draw(programs.print, undefined, { u_view: screen, u_area: [left, upper, span, span], u_from: layer, u_dusk: dusk }, { blend: "over", mesh: gpu.quad });
       }
       isBlank = false;
-      pace.mark();
-      figures.sweep();
-      return new Set(ready);
+      end();
+      return { actors: new Set(ready), hasRoom: false };
     },
-    destroy() {
-      canvas.removeEventListener("webglcontextlost", onLost);
-      gpu.dispose();
-    },
+    destroy: painter.destroy,
   };
 };

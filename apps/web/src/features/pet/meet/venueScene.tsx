@@ -1,5 +1,6 @@
 import { type IWorld, type ISpot } from "@/features/pet/actor";
 import type { IHome } from "@/features/pet/home";
+import type { IStageExtra } from "@/features/pet/painter";
 import type { IRoom } from "@/features/pet/room/roomPlan";
 import { createRoom, FLOOR_END, type TRoom, type TSky } from "@/features/pet/stageRoom";
 import { isGreen, shiftOf } from "@/features/pet/gpu/tint";
@@ -37,6 +38,8 @@ export interface IScene {
   weather: TSky["kind"];
   /** 집 안이면 그 방이다 */
   room?: TRoom;
+  /** 방을 GPU로 그릴 수 있는 집이면 그때 쓸 것. 벽과 가구는 room에서 읽고, extras는 벽에 얹는 문이다. drawOutside는 방을 뺀 집 둘레만 그린다 */
+  inside?: { home: IHome; extras: IStageExtra[]; drawOutside: (ctx: CanvasRenderingContext2D, view: ISceneView) => void };
   /** 화면에 꼭 보여야 하는 세로 범위. 이보다 길게 보이는 화면은 위쪽 하늘이나 천장을 더 보여 준다 */
   frame: { top: number; bottom: number };
   /** 화면 크기나 배율이 바뀌면 구워 둔 그림을 다시 만든다 */
@@ -401,6 +404,7 @@ const createHome = (venue: IVenue, home: IHome, sky: TSky | null | undefined): I
     },
     weather: sky?.kind ?? "clear",
     room,
+    inside: { home, extras: shell.extras, drawOutside: shell.drawOutside },
     frame: { top: CEILING - 240, bottom: 560 },
     resize(ratio) {
       const baked = Math.min(ratio, BAKE_RATIO);

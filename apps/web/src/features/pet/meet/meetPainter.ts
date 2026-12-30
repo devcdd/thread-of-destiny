@@ -10,7 +10,8 @@ import { venueLabelOf, type ISpotAt } from "./venues";
 
 /**
  * 만나기 한 장면을 canvas 2D로 그린다. 장소와 캐릭터를 깊이 순서로 겹치고, 이름과 말풍선은 어두운 밤에도 읽히게 맨 위에 쓴다.
- * GPU 모드에서는 캐릭터만 WebGL canvas에 그려서, 캐릭터보다 뒤에 오는 것은 이 canvas에, 앞에 오는 것은 그 위의 canvas에 나눠 그린다
+ * GPU 모드의 바깥 장소에서는 캐릭터만 WebGL canvas에 그려서, 캐릭터보다 뒤에 오는 것은 이 canvas에, 앞에 오는 것은 그 위의 canvas에 나눠 그린다.
+ * 집 안에서는 방과 가구까지 WebGL canvas가 그려서, 집 둘레와 글자만 위의 canvas에 그린다
  */
 
 export interface IShownActor {
@@ -43,13 +44,19 @@ export interface IMeetFrame {
   isStill: boolean;
 }
 
-/** 캐릭터를 GPU로 그려 주는 쪽 */
+export interface IGpuShot {
+  /** 이번 프레임에 GPU가 그린 캐릭터. 그림을 아직 굽고 있는 캐릭터는 빠진다 */
+  actors: ReadonlySet<IShownActor>;
+  /** 집 안의 벽과 가구까지 그렸다. 이때 GPU canvas는 뒤가 비치지 않는다 */
+  hasRoom: boolean;
+}
+
+/** 캐릭터와 집 안을 GPU로 그려 주는 쪽 */
 export interface IMeetGpu {
   /** 캐릭터보다 앞에 오는 것을 그리는 canvas. WebGL canvas 위에 놓인다 */
   top: HTMLCanvasElement;
   resize: (width: number, height: number) => void;
-  /** 이번 프레임에 그린 캐릭터를 돌려준다. 그림을 아직 굽고 있는 캐릭터는 빠진다 */
-  draw: (frame: IMeetFrame) => ReadonlySet<IShownActor>;
+  draw: (frame: IMeetFrame) => IGpuShot;
 }
 
 interface IBox {
@@ -259,7 +266,7 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
       gpu.resize(width, height);
       isOverUsed = false;
     },
-    /** 캐릭터를 GPU로 그리는 쪽을 끼우거나 뺀다 */
+    /** 캐릭터와 집 안을 GPU로 그리는 쪽을 끼우거나 뺀다 */
     setGpu(next: IMeetGpu | undefined) {
       wipeOver();
       over = next?.top.getContext("2d") ?? undefined;
@@ -271,9 +278,12 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
     },
     draw(frame: IMeetFrame) {
       const { zoom, ratio, view, scene, actors, marks, time, darkness, iris, target, partnerName, isStill } = frame;
-      const onGpu = gpu?.draw(frame);
+      const shot = gpu?.draw(frame);
+      const onGpu = shot?.actors;
       wipeOver();
-      const isLayered = !!over && !!onGpu && onGpu.size > 0;
+      /** 방과 가구, 캐릭터를 GPU가 다 그렸으면 이 canvas는 가려진다. 집 둘레와 글자만 위 canvas에 그린다 */
+      const inside = over && shot?.hasRoom ? scene.inside : undefined;
+      const isLayered = !!over && (!!inside || (!!onGpu && onGpu.size > 0));
       /** 캐릭터보다 앞에 오는 것을 그릴 곳 */
       const front = isLayered ? over! : under;
       isOverUsed = isLayered;
@@ -283,47 +293,50 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
         ctx.setTransform(k, 0, 0, k, -view.left * k, -view.top * k);
         ctx.globalAlpha = 1;
       }
-      scene.drawBack(under, view);
+      if (inside) inside.drawOutside(front, view);
+      else {
+        scene.drawBack(under, view);
 
-      const pulse = isStill ? 0.5 : (Math.sin(time * 3.2) + 1) / 2;
-      for (const portal of scene.venue.portals) {
-        // 손이 닿는 문에는 아래의 노란 고리만 그린다.
-        if (portal === target || portal.x < view.left - 80 || portal.x > view.right + 80) continue;
-        drawPortal(under, portal.x, portal.ground + 4, isStill ? 0 : time, pulse);
-      }
-      if (target) {
-        under.strokeStyle = `rgba(255, 211, 107, ${0.7 + pulse * 0.3})`;
-        under.lineWidth = 4.5;
-        under.setLineDash([10, 9]);
-        under.lineDashOffset = isStill ? 0 : -time * 22;
-        under.beginPath();
-        under.ellipse(target.x, target.ground + 3, 50, 15, 0, 0, Math.PI * 2);
-        under.stroke();
-        under.setLineDash([]);
-      }
+        const pulse = isStill ? 0.5 : (Math.sin(time * 3.2) + 1) / 2;
+        for (const portal of scene.venue.portals) {
+          // 손이 닿는 문에는 아래의 노란 고리만 그린다.
+          if (portal === target || portal.x < view.left - 80 || portal.x > view.right + 80) continue;
+          drawPortal(under, portal.x, portal.ground + 4, isStill ? 0 : time, pulse);
+        }
+        if (target) {
+          under.strokeStyle = `rgba(255, 211, 107, ${0.7 + pulse * 0.3})`;
+          under.lineWidth = 4.5;
+          under.setLineDash([10, 9]);
+          under.lineDashOffset = isStill ? 0 : -time * 22;
+          under.beginPath();
+          under.ellipse(target.x, target.ground + 3, 50, 15, 0, 0, Math.PI * 2);
+          under.stroke();
+          under.setLineDash([]);
+        }
 
-      const list: (IDrawable & { onGpu?: TActor })[] = scene.drawables(view);
-      // 앉은 자리와 깊이가 같은 의자보다 캐릭터를 나중에 그린다.
-      for (const shown of actors) list.push({ ground: shown.actor.ground + 0.5 + shown.actor.front, onGpu: onGpu?.has(shown) ? shown.actor : undefined, draw: ctx => drawActor(ctx, shown, isStill) });
-      list.sort((a, b) => a.ground - b.ground);
-      const layers = layersOf(list.map(each => !!each.onGpu));
-      const boxes = list.map(each => each.onGpu && boxOf(each.onGpu));
-      for (const [index, each] of list.entries()) {
-        const layer = layers[index];
-        if (each.onGpu) drawShadow(under, each.onGpu);
-        else each.draw(layer === "over" ? front : under);
-        if (layer !== "between") continue;
-        const behind = boxes.slice(0, index).filter(box => !!box);
-        const ahead = boxes.slice(index + 1).filter(box => !!box);
-        drawWithin(front, behind, ahead, view, () => each.draw(front));
+        const list: (IDrawable & { onGpu?: TActor })[] = scene.drawables(view);
+        // 앉은 자리와 깊이가 같은 의자보다 캐릭터를 나중에 그린다.
+        for (const shown of actors) list.push({ ground: shown.actor.ground + 0.5 + shown.actor.front, onGpu: onGpu?.has(shown) ? shown.actor : undefined, draw: ctx => drawActor(ctx, shown, isStill) });
+        list.sort((a, b) => a.ground - b.ground);
+        const layers = layersOf(list.map(each => !!each.onGpu));
+        const boxes = list.map(each => each.onGpu && boxOf(each.onGpu));
+        for (const [index, each] of list.entries()) {
+          const layer = layers[index];
+          if (each.onGpu) drawShadow(under, each.onGpu);
+          else each.draw(layer === "over" ? front : under);
+          if (layer !== "between") continue;
+          const behind = boxes.slice(0, index).filter(box => !!box);
+          const ahead = boxes.slice(index + 1).filter(box => !!box);
+          drawWithin(front, behind, ahead, view, () => each.draw(front));
+        }
+        marks.draw(front);
+        scene.drawFront(front, view);
       }
-      marks.draw(front);
-      scene.drawFront(front, view);
 
       if (darkness > 0.005) {
         const mine = actors.find(shown => shown.isMine) ?? actors[0];
         const face = mine ? toStage(mine.actor.place, 100, 90) : { x: (view.left + view.right) / 2, y: (view.top + view.bottom) / 2 };
-        for (const ctx of isLayered ? [under, front] : [under]) {
+        for (const ctx of inside ? [front] : isLayered ? [under, front] : [under]) {
           const dusk = ctx.createRadialGradient(face.x, face.y, 40, face.x, face.y, 420);
           dusk.addColorStop(0, `rgba(30, 26, 74, ${darkness * 0.3})`);
           dusk.addColorStop(1, `rgba(30, 26, 74, ${darkness})`);
@@ -334,7 +347,7 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
           ctx.globalCompositeOperation = "source-over";
         }
       }
-      scene.drawLights(under, darkness);
+      if (!inside) scene.drawLights(under, darkness);
       if (isLayered) scene.drawLights(front, darkness, "source-atop");
 
       for (const portal of scene.venue.portals) {

@@ -3,7 +3,7 @@ import { keepGpu } from "@/features/pet/keepGpu";
 import type { TMeetStage } from "./meetStage";
 
 /**
- * GPU 모드가 켜져 있으면 만나기의 캐릭터를 WebGL로 그린다. 준비하는 동안과 쓸 수 없는 기기에서는 canvas 2D가 그대로 그린다.
+ * GPU 모드가 켜져 있으면 만나기의 캐릭터와 집 안을 WebGL로 그린다. 준비하는 동안과 쓸 수 없는 기기에서는 canvas 2D가 그대로 그린다.
  * stageKey는 무대를 새로 만들게 하는 값이다. canvas를 넣을 자리의 ref를 돌려준다
  */
 export const useMeetGpu = (stageRef: RefObject<TMeetStage | undefined>, isOn: boolean, stageKey: string) => {

@@ -1,3 +1,4 @@
+import type { IStageExtra } from "@/features/pet/painter";
 import type { TSky } from "@/features/pet/stageRoom";
 import { createGround, daylightOf, paintSky } from "./skyPainter";
 import { createStillKiln } from "./stillKiln";
@@ -67,6 +68,8 @@ export const createHomeShell = ({ span: [left, right], doorX, floorEdge, roof: r
     update(dt: number) {
       time += dt;
     },
+    /** 방을 GPU로 그릴 때 벽에 얹을 문과 발판 */
+    extras: [door, mat].map((piece, index): IStageExtra => ({ key: index === 0 ? "homeDoor" : "doorMat", inks: () => piece.runs.flatMap(run => run.inks), place: pen => pen.translate(piece.x, piece.y) })),
     drawDoor(ctx: CanvasRenderingContext2D) {
       drawPiece(ctx, kiln, door, 0);
       drawPiece(ctx, kiln, mat, 0);
