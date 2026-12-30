@@ -8,9 +8,11 @@ type TPen = CanvasRenderingContext2D;
 type TKind = TSky["kind"];
 
 /** 해가 가려진 날 장면에 곱하는 색. 맑은 날에는 곱하지 않는다 */
-const GLOOMS: Partial<Record<TKind, string>> = { cloudy: "#e4e8f0", rain: "#b4c0d4", snow: "#dfe6f4" };
+const GLOOMS: Partial<Record<TKind, string>> = { cloudy: "#e4e8f0", rain: "#a6b4ce", snow: "#dfe6f4" };
 /** 곱할 수 없는 위 canvas에는 비슷하게 어두워지는 막을 그림 위에만 덮는다 */
 const VEILS: Partial<Record<TKind, string>> = { cloudy: "rgba(70, 84, 120, 0.08)", rain: "rgba(46, 60, 98, 0.24)", snow: "rgba(90, 104, 150, 0.1)" };
+
+export const RAIN_GLOOM = GLOOMS.rain!;
 
 export const dimWeather = (ctx: TPen, view: ISceneView, kind: TKind, isOver: boolean) => {
   const color = (isOver ? VEILS : GLOOMS)[kind];

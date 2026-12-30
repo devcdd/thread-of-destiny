@@ -134,6 +134,7 @@ const AHEAD = 460;
 
 /** 노을이 질 때 불빛이 보이는 만큼의 어둠 */
 const GOLDEN_DIM = 0.12;
+const RAINY_DIM = 0.7;
 
 /** 바람과 구름, 물결을 멈춰 둘 때의 시각. 0이면 나뭇잎이 모두 같은 쪽으로 기운다 */
 const STILL_AIR = 9;
@@ -307,7 +308,7 @@ const createOutdoor = (venue: IVenue, look: ILook, isStill: boolean): IScene => 
 
   const glowsAt = (darkness: number) => {
     const glows: IGlow[] = [];
-    const dim = when === "golden" ? Math.max(darkness, GOLDEN_DIM) : darkness;
+    const dim = when === "golden" ? Math.max(darkness, GOLDEN_DIM) : isLampOn ? Math.max(darkness, RAINY_DIM) : darkness;
     if (dim >= 0.05) {
       const strength = 0.2 + dim * 0.9;
       for (const lamp of layout.lamps) glows.push({ x: lamp.x, y: lamp.ground + LAMP_GLASS_Y, r: 170, tint: "255, 226, 150", strength });
@@ -317,7 +318,7 @@ const createOutdoor = (venue: IVenue, look: ILook, isStill: boolean): IScene => 
         glows.push({ x, y: ground + LANTERN_FLAME_Y, r: 78, tint: "255, 176, 92", strength: flicker * 0.8 }, { x, y: ground + LANTERN_FLAME_Y, r: 30, tint: "255, 214, 140", strength: flicker * 2 });
       }
     }
-    for (const prop of props) if (prop.glows) glows.push(...prop.glows(darkness));
+    for (const prop of props) if (prop.glows) glows.push(...prop.glows(dim));
     return glows;
   };
 
