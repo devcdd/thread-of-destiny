@@ -667,7 +667,7 @@ html:has([data-screen="active"] main[data-game-paper]) {
     position: absolute;
     z-index: -1;
     inset: 0;
-    background: radial-gradient(ellipse 96% 48% at 50% 30%, rgb(58 20 52 / 0.74), rgb(58 20 52 / 0.3) 68%, transparent);
+    background: radial-gradient(ellipse 96% 48% at 50% var(--veil-y, 30%), rgb(58 20 52 / 0.74), rgb(58 20 52 / 0.3) 68%, transparent);
   }
 }
 @keyframes splash-result {

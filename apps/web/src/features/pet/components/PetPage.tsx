@@ -42,6 +42,7 @@ import { Gauges } from "./Gauges";
 import { GENDER_LABELS, GenderSetup } from "./GenderSetup";
 import { HomeEditor } from "./HomeEditor";
 import { LevelUpSplash, type ILevelUp } from "./LevelUpSplash";
+import { AcquiredSplash, type IAcquired } from "./shop/AcquiredSplash";
 import { MoodReplyModal } from "./MoodReplyModal";
 import { UnlockColorsModal } from "./UnlockColorsModal";
 import { IconTab } from "./IconTab";
@@ -111,6 +112,8 @@ const idleLineOf = (stats: IPet["stats"], mood?: IMoodInfo) => {
 
 // 말풍선이 모자를 가려서, 돌보기 반응이 아닌 평소 말은 잠깐만 보여 준다.
 const AMBIENT_BUBBLE_MS = 3000;
+/** 상점에서 사 준 것을 입거나 방에 놓았을 때 하는 말 */
+const BOUGHT_LINES = ["우와, 마음에 쏙 들어!", "나 주는 거야? 고마워!", "아껴서 잘 쓸게!"];
 // 손짓을 알려 주는 말은 처음 보는 말이라 조금 더 둔다.
 const HINT_BUBBLE_MS = 4500;
 
@@ -709,6 +712,8 @@ const PetGame = ({
       return [...prev.filter(pick => !isReplaced(pick)), id];
     });
 
+  const [acquired, setAcquired] = useState<IAcquired>();
+  const mineLook = pet.mine && { spec: withGender(sanitizeCharacter(pet.mine.character), pet.mine.gender), home: sanitizeHome(pet.mine.home) };
   // 서버가 담은 것을 한 번에 사고 입히거나 놓아서, 하나라도 실패하면 아무것도 사지 않는다.
   const buyPicks = async (gift: boolean) => {
     // 응답을 기다리는 동안 새로 담은 것은 남긴다.
@@ -717,12 +722,13 @@ const PetGame = ({
       if (gift) {
         await checkout.mutateAsync({ ids: picks, gift: true });
         haptic("success");
-        toast(`${partnerName}님에게 ${picks.length}개를 선물했어요`, "success");
+        setAcquired({ ids: picks, isGift: true, caption: `${partnerName}님에게 ${picks.length}개를 선물했어요`, key: Date.now() });
         dropSent();
         return true;
       }
       const clothes = picks.filter(id => !isHomeSlot(splitItem(id).slot));
       const homeItems = picks.filter(id => isHomeSlot(splitItem(id).slot));
+      const bought = picks.filter(id => !owned.has(id));
       const result = await checkout.mutateAsync({
         ids: picks,
         character: clothes.length > 0 ? clothes.reduce(applyItem, saved) : undefined,
@@ -730,7 +736,10 @@ const PetGame = ({
       });
       haptic("success");
       const done = homeItems.length === 0 ? "입혔어요" : clothes.length === 0 ? "방에 놓았어요" : "꾸며 줬어요";
-      toast(result.bought > 0 ? `${result.bought}개를 사서 ${done}` : done, "success");
+      if (result.bought > 0) {
+        setAcquired({ ids: bought, isGift: false, caption: `${result.bought}개를 사서 ${done}`, key: Date.now() });
+        say(pick(BOUGHT_LINES), AMBIENT_BUBBLE_MS);
+      } else toast(done, "success");
       dropSent();
       return true;
     } catch (error) {
@@ -844,7 +853,7 @@ const PetGame = ({
               <ShopPanel
                 spec={saved}
                 home={savedHome}
-                mine={pet.mine && { spec: withGender(sanitizeCharacter(pet.mine.character), pet.mine.gender), home: sanitizeHome(pet.mine.home) }}
+                mine={mineLook}
                 partnerName={partnerName}
                 shop={pet.shop ?? []}
                 owned={owned}
@@ -895,6 +904,7 @@ const PetGame = ({
           </PanelScroll>
         )}
       </PetSheet>
+      {acquired && <AcquiredSplash {...acquired} {...((acquired.isGift && mineLook) || { spec: saved, home: savedHome })} key={acquired.key} onClose={() => setAcquired(undefined)} />}
       {isUnlocking && triedColors.length > 0 && (
         <UnlockColorsModal
           ids={triedColors}
