@@ -371,10 +371,13 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     const high = edges.reduce((best, p) => (p.y < best.y ? p : best));
     const low = Math.max(...edges.map(p => p.y));
     const isLying = !!spec?.collapsed;
+    // 쓰다듬는 손이 머리 위에 얹혀 있는 동안에는 말풍선이 손을 가리지 않게 올린다.
+    const isPatted = actor.act === "pat" && actor.mode === "free";
+    const handRise = isPatted ? 34 * Math.min(1, actor.actTime / 0.16) * Math.min(1, Math.max(0, actor.actLeft) / 0.25) : 0;
     const middle = toStage(actor.place, 100, 110).x;
     events.onAnchor({
       x: (middle + (high.x - middle) * 0.5 + view.originX) * shot.zoom,
-      top: ((isLying ? toStage(actor.place, 100, 104).y : high.y) + view.originY - 4) * shot.zoom,
+      top: ((isLying ? toStage(actor.place, 100, 104).y : high.y) + view.originY - 4 - handRise) * shot.zoom,
       bottom: (low + view.originY + 4) * shot.zoom,
       isUp: (actor.mode === "held" || actor.mode === "air") && actor.lift > 30,
       zoom: shot.zoom,
