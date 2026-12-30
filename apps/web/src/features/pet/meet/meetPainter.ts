@@ -36,6 +36,8 @@ export interface IMeetFrame {
   zoom: number;
   ratio: number;
   view: ISceneView;
+  /** 둘이 다정하게 붙어 있어서 카메라가 다가간 정도. 1에 가까울수록 이름표가 옅어지고 가장자리가 물든다 */
+  lean: number;
   scene: IScene;
   actors: IShownActor[];
   marks: TMarks;
@@ -379,7 +381,7 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
     },
     /** 한 장면을 그린다. GPU로 그릴 것을 다 그렸으면 true를 돌려준다 */
     draw(frame: IMeetFrame) {
-      const { zoom, ratio, view, scene, actors, marks, footsteps, umbrellas, time, darkness, iris, past, title, target, partnerName, isStill } = frame;
+      const { zoom, ratio, view, lean, scene, actors, marks, footsteps, umbrellas, time, darkness, iris, past, title, target, partnerName, isStill } = frame;
       const shot = gpu?.draw(frame);
       const onGpu = shot?.actors;
       wipeOver();
@@ -468,6 +470,16 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
       if (!inside) scene.drawLights(under, darkness);
       if (isLayered) scene.drawLights(front, darkness, "source-atop");
 
+      if (lean > 0) {
+        const [middle, reach] = [{ x: (view.left + view.right) / 2, y: view.top + (view.bottom - view.top) * 0.46 }, Math.hypot(view.right - view.left, view.bottom - view.top) / 2];
+        const haze = front.createRadialGradient(middle.x, middle.y, reach * 0.42, middle.x, middle.y, reach);
+        const tint = scene.isNight ? "104, 58, 128" : "255, 214, 222";
+        haze.addColorStop(0, `rgba(${tint}, 0)`);
+        haze.addColorStop(1, `rgba(${tint}, ${0.46 * lean})`);
+        front.fillStyle = haze;
+        front.fillRect(view.left, view.top, view.right - view.left, view.bottom - view.top);
+      }
+      front.globalAlpha = 1 - lean;
       for (const portal of scene.venue.portals) {
         const at = portal.label ?? { x: portal.x, y: portal.ground - 172 };
         if (at.x < view.left - 80 || at.x > view.right + 80) continue;
@@ -489,9 +501,12 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
           second.x -= (side * overlap) / 2;
         }
       }
+      front.globalAlpha = 1;
       let spoken: IBox | undefined;
       for (const { shown, x, y } of tags) {
+        front.globalAlpha = 1 - lean;
         const height = pill(front, x, y, shown.name, zoom, shown.isMine ? { fill: "rgba(226, 92, 128, 0.88)", color: "#ffffff" } : { fill: "rgba(52, 44, 78, 0.72)", color: "#ffffff" });
+        front.globalAlpha = 1;
         if (!shown.line) continue;
         spoken = bubble(front, x, y - height - 3 * px, shown, frame, spoken);
       }

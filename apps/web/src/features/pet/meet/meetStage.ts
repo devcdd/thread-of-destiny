@@ -118,6 +118,10 @@ const CROWDED = 60;
 /** 나란히 설 때의 간격. 머리가 큰 캐릭터끼리도 얼굴을 덮지 않는 거리다. 캐릭터 배율을 곱해 쓴다 */
 const ASIDE_GAP = 142;
 /** 둘이 하는 동작을 할 때 서는 간격. 캐릭터 배율을 곱해 쓴다. 머리가 겹치지 않을 만큼 떨어져 서고, 동작하는 동안에만 캐릭터가 알아서 다가선다 */
+/** 둘이 붙어 다정하게 있는 동작. 이 동안에는 카메라가 두 사람에게 다가간다 */
+const TENDER_ACTS = new Set<string | undefined>([...DUO_ACTS.embrace, ...DUO_ACTS.kiss, ...DUO_ACTS.stroke]);
+const LEAN_ZOOM = { indoors: 1.38, outdoors: 1.6 };
+
 const DUO_GAP: Record<TDuo, number> = { embrace: 122, kiss: 126, stroke: 126, five: 162 };
 const LINK_GAP = 94;
 /** 손을 잡고 앞서 걷던 쪽이 멈춰서 상대를 기다리는 시간(초) */
@@ -165,6 +169,9 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   const cam: ISpring = { p: 0, v: 0 };
   /** 화면 아래 끝이 비추는 자리 */
   const foot: ISpring = { p: 0, v: 0 };
+  /** 카메라가 두 사람에게 다가간 정도. 0이면 평소 화면이다 */
+  const lean: ISpring = { p: 0, v: 0 };
+  let leanAt = { x: 0, y: 0 };
   /** 미니게임이나 대화를 하느라 화면이 낮아진 동안 두 캐릭터를 당겨 비춘다 */
   let isClose = false;
   let time = 0;
@@ -260,6 +267,28 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     return { left: cam.p, right: cam.p + width, top: foot.p - height, bottom: foot.p };
   };
 
+  /** 지금 비추는 자리와 배율. 다가가는 동안에도 평소 화면 밖은 비추지 않아서 그림이 끝나는 데가 드러나지 않는다 */
+  const lensOf = () => {
+    const view = viewOf();
+    const amount = clamp(lean.p, 0, 1);
+    if (amount < 0.002) return { zoom, view, lean: 0 };
+    const near = 1 + (LEAN_ZOOM[venue.isHome ? "indoors" : "outdoors"] - 1) * amount;
+    const width = (view.right - view.left) / near;
+    const height = (view.bottom - view.top) / near;
+    const left = clamp(view.left + (leanAt.x - width / 2 - view.left) * amount, view.left, view.right - width);
+    const top = clamp(view.top + (leanAt.y - height * 0.46 - view.top) * amount, view.top, view.bottom - height);
+    return { zoom: zoom * near, view: { left, right: left + width, top, bottom: top + height }, lean: amount };
+  };
+
+  const followTender = (dt: number) => {
+    const isTender = !isStill && !isClose && !iris && isMateHere() && TENDER_ACTS.has(me.act) && TENDER_ACTS.has(mate.act);
+    if (isTender) {
+      const ground = Math.max(me.ground, mate.ground);
+      leanAt = { x: (me.x + mate.x) / 2, y: ground - 96 * scaleAt(venue, ground) };
+    }
+    springTo(lean, isTender ? 1 : 0, 0.8, 1, dt);
+  };
+
   const camGoal = () => {
     const width = css.width / zoom;
     const [left, right] = venue.span;
@@ -280,6 +309,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   const snapCamera = () => {
     Object.assign(cam, { p: camGoal(), v: 0 });
     Object.assign(foot, { p: footGoal(), v: 0 });
+    Object.assign(lean, { p: 0, v: 0 });
   };
 
   const use = (id: TVenueId) => {
@@ -718,6 +748,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     }
     springTo(cam, camGoal(), 1.6, 1, dt);
     springTo(foot, footGoal(), 1.6, 1, dt);
+    followTender(dt);
 
     const found = mySeat || iris ? undefined : nearbyOf(venue, spotOf(me), scene.toyAt);
     nearby = found?.kind === "toy" && !scene.verbOf(found.toy) ? undefined : found?.kind === "seat" && freeSlotOf(found.seat, me.place.x, here && mateSeat?.seat.id === found.seat.id ? mateSeat.slot : undefined) === undefined ? undefined : found;
@@ -752,9 +783,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     if (input.mate && isMateHere()) actors.push({ actor: mate, spec: dressed(input.mate, mate), name: input.names.mate, ...spokenBy("mate"), isMine: false });
     const target = nearby && !mySeat ? (nearby.kind === "portal" ? nearby.portal : nearby.kind === "seat" ? nearby.seat : scene.toyAt(nearby.toy)) : undefined;
     const next: IMeetFrame = {
-      zoom,
+      ...lensOf(),
       ratio: css.ratio,
-      view: viewOf(),
       scene,
       actors,
       marks,
@@ -774,7 +804,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   };
 
   const isQuick = () =>
-    me.isWalking || !!me.act || me.isLively || (isMateHere() && (mate.isWalking || !!mate.act || mate.isLively)) || marks.isBusy || footsteps.isBusy || !!iris || !!past || isLineMoving("me") || isLineMoving("mate") || Math.abs(cam.v) > 0.5 || Math.abs(foot.v) > 0.5 || (!!scene.ball && (Math.abs(scene.ball.vx) > 1 || scene.ball.lift > 0));
+    me.isWalking || !!me.act || me.isLively || (isMateHere() && (mate.isWalking || !!mate.act || mate.isLively)) || marks.isBusy || footsteps.isBusy || !!iris || !!past || isLineMoving("me") || isLineMoving("mate") || Math.abs(cam.v) > 0.5 || Math.abs(foot.v) > 0.5 || lean.p > 0.002 || (!!scene.ball && (Math.abs(scene.ball.vx) > 1 || scene.ball.lift > 0));
 
   const tick = (now: number) => {
     if (!isRunning) return;
@@ -795,8 +825,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   };
 
   const local = (cssX: number, cssY: number) => {
-    const view = viewOf();
-    return { x: view.left + cssX / zoom, y: view.top + cssY / zoom };
+    const lens = lensOf();
+    return { x: lens.view.left + cssX / lens.zoom, y: lens.view.top + cssY / lens.zoom };
   };
 
   return {
