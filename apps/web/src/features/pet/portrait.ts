@@ -93,10 +93,14 @@ const compose = (canvas: HTMLCanvasElement, parts: IPart[], ratio: number, view:
   }
 };
 
+/** 목 아래 부위. 머리만 그릴 때 뺀다 */
+const BODY = /^(torso|bottom|arm|leg|held|front$|food)/;
+
 /** 캐릭터를 조각마다 나눠 굽는다. step을 부를 때마다 한 조각을 굽고, 다 구우면 canvas에 그리고 false를 준다. view는 잘라 보일 자리(left, top, width, height)다 */
-export const portraitJob = (canvas: HTMLCanvasElement, spec: ICharacterSpec, view: readonly number[], isShut = false) => {
+export const portraitJob = (canvas: HTMLCanvasElement, spec: ICharacterSpec, view: readonly number[], { isShut = false, isHead = false } = {}) => {
   const ratio = stepOf(canvas.width / view[2]!);
-  const { figure, parts } = partsAt(spec, ratio, isShut);
+  const { figure, parts: all } = partsAt(spec, ratio, isShut);
+  const parts = isHead ? all.filter(({ part }) => !BODY.test(part)) : all;
   const next = () => parts.find(part => !pieces.has(keyAt(part, ratio)));
   return {
     isReady: () => !next(),

@@ -77,7 +77,7 @@ export const PokePad = ({
       aria-label={label}
       disabled={disabled}
       {...hold.handlers}
-      // 누르는 순간 바로 한 번 찌른다. 찔린 그림이 닿을 때마다 새로 그려져서 뗄 때 click이 오지 않아 연타가 빠졌다.
+      // 누르는 순간 바로 한 번 찌른다. click은 뗄 때 와서 연타할 때 반응이 늦다.
       onPointerDown={(event: PointerEvent) => {
         hold.handlers.onPointerDown(event);
         if (event.button !== 0) return;

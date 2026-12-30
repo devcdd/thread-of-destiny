@@ -13,6 +13,30 @@ export const mountPortrait = (open: HTMLCanvasElement, shut: HTMLCanvasElement |
       stops.push(bakeLater(() => (sketchPortrait(open, spec, view), false), true));
       stops.push(bakeLater(job.step));
     }
-    if (shut) stops.push(bakeLater(portraitJob(shut, spec, view, true).step));
+    if (shut) stops.push(bakeLater(portraitJob(shut, spec, view, { isShut: true }).step));
     return stops;
   });
+
+/** 화면에 걸지 않은 canvas에 굽는다. width는 그림의 화소 폭이고, isHead면 목 아래를 뺀다 */
+export const bakePortrait = (spec: ICharacterSpec, view: readonly number[], width: number, isHead = false) =>
+  new Promise<HTMLCanvasElement>(resolve => {
+    const canvas = document.createElement("canvas");
+    canvas.width = width;
+    canvas.height = Math.round((width * view[3]!) / view[2]!);
+    const job = portraitJob(canvas, spec, view, { isHead });
+    bakeLater(() => {
+      if (job.step()) return true;
+      resolve(canvas);
+      return false;
+    });
+  });
+
+/** canvas를 PNG 주소로 바꾸고 canvas는 비운다 */
+export const toImage = (canvas: HTMLCanvasElement) => {
+  const url = canvas.toDataURL("image/png");
+  canvas.width = canvas.height = 0;
+  return url;
+};
+
+/** 앱의 위젯과 네이티브 지도처럼 canvas를 넘길 수 없는 자리에 쓰는 PNG 주소 */
+export const portraitImage = async (spec: ICharacterSpec, view: readonly number[], width: number) => toImage(await bakePortrait(spec, view, width));
