@@ -87,7 +87,8 @@ export const lampUniforms = (lamps: ILamp[]): TUniforms => {
   return { u_lamps: lampAt, u_lampColors: lampColors, u_lampCount: lit.length };
 };
 
-const FROM_WINDOW = [-0.46, -0.62, 0.635] as const;
+/** 방을 비추는 빛이 오는 쪽. 창이 왼쪽에 있다 */
+export const FROM_WINDOW = [-0.46, -0.62, 0.635] as const;
 
 export const roomLight = ({ room, darkness }: Pick<IStageFrame, "room" | "darkness">) => {
   const { sun, beam } = DAYS[room.state.kind];

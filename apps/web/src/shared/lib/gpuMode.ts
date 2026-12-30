@@ -3,8 +3,8 @@ import { storage } from "@/shared/lib/storage";
 
 const GPU_MODE_KEY = "tod.gpuMode";
 
-/** 연인 키우기를 GPU로 그릴지. 이 기기에서만 쓰는 설정이고 처음에는 꺼 둔다 */
-let isOn = storage.get(GPU_MODE_KEY) === "true";
+/** 연인 키우기를 GPU로 그릴지. 이 기기에서만 쓰는 설정이고, 직접 끈 적이 없으면 켜져 있다 */
+let isOn = storage.get(GPU_MODE_KEY) !== "false";
 const listeners = new Set<() => void>();
 
 export const setGpuMode = (next: boolean) => {

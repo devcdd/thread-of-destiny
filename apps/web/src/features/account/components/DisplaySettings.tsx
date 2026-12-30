@@ -86,7 +86,6 @@ export const DisplaySettings = ({ font, onFontChange, handFontId, onHandFontChan
   );
 };
 
-/** 테스트 중인 기능이라 처음에는 꺼져 있다 */
 const GpuModeRow = () => {
   const isOn = useGpuMode();
   const [isSupported] = useState(canUseGpu);
@@ -94,7 +93,7 @@ const GpuModeRow = () => {
     <Row>
       <Toggle
         label="GPU 모드"
-        hint={isSupported ? "연인 키우기를 더 입체감 있게 그려요. 아직 테스트 중이고, 배터리를 더 쓸 수 있어요." : "이 기기에서는 GPU 모드를 쓸 수 없어요."}
+        hint={isSupported ? "연인 키우기의 캐릭터를 더 입체감 있게 그려요. 끄면 배터리를 덜 써요." : "이 기기에서는 GPU 모드를 쓸 수 없어요."}
         checked={isOn && isSupported}
         disabled={!isSupported}
         onChange={() => {

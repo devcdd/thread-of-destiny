@@ -90,7 +90,7 @@ export const createStillKiln = () => {
     const from = performance.now();
     pixels += size;
     try {
-      return sculpt(inks, own, isFlat);
+      return sculpt(inks, own, { isFlat });
     } catch {
       // 메모리가 모자라면 canvas를 못 만든다. 선으로 그린다.
       return undefined;

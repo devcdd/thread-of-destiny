@@ -9,8 +9,10 @@ import { seeded } from "./random";
  * 구운 뒤에는 그림 한 장이라서 GPU가 없는 기기에서도 매 프레임 드는 값이 늘지 않는다
  */
 
+type TSunFrom = readonly [number, number, number];
+
 /** 해가 있는 쪽. 캐릭터를 비추는 빛(light의 PARK_LIGHT)과 같다 */
-const SUN = [0.46, -0.62, 0.635] as const;
+const SUN: TSunFrom = [0.46, -0.62, 0.635];
 const SHADE = [0.6, 0.6, 0.8] as const;
 const SUNLIT = [1.1, 1.07, 0.99] as const;
 const INK = "#2d2b28";
@@ -51,7 +53,7 @@ const canvasOf = (width: number, height: number) => {
 };
 
 /** 기울기마다 받는 빛. 곱할 몫과 더할 몫을 따로 담는다 */
-const lightMapsOf = ({ width, height, data }: { width: number; height: number; data: Float32Array }) => {
+const lightMapsOf = ({ width, height, data }: { width: number; height: number; data: Float32Array }, sunFrom: TSunFrom) => {
   const multiply = new ImageData(width, height);
   const add = new ImageData(width, height);
   for (let i = 0; i < width * height; i++) {
@@ -61,12 +63,12 @@ const lightMapsOf = ({ width, height, data }: { width: number; height: number; d
     const nx = -sx / size;
     const ny = -sy / size;
     const nz = 1 / size;
-    const facing = nx * SUN[0] + ny * SUN[1] + nz * SUN[2];
+    const facing = nx * sunFrom[0] + ny * sunFrom[1] + nz * sunFrom[2];
     const sun = smoothstep(-0.35, 0.86, facing);
     const edge = 1 - nz;
     // 뒤에서 넘어온 하늘빛이 해의 반대쪽 테두리에 맺힌다.
-    const rim = smoothstep(0.3, 0.85, edge) * smoothstep(0.1, 0.9, nx * -0.78 + ny * -0.62);
-    const spec = clamp01(nx * 0.254 + ny * -0.343 + nz * 0.904) ** 38 * 0.05;
+    const rim = smoothstep(0.3, 0.85, edge) * smoothstep(0.1, 0.9, nx * -Math.sign(sunFrom[0]) * 0.78 + ny * -0.62);
+    const spec = clamp01(nx * Math.sign(sunFrom[0]) * 0.254 + ny * -0.343 + nz * 0.904) ** 38 * 0.05;
     // 땅에서 되비친 빛이 아래쪽 그늘을 데운다.
     const bounce = Math.max(0, ny) * (1 - sun) * 0.16;
     for (let c = 0; c < 3; c++) {
@@ -320,8 +322,14 @@ export const sketch = (ctx: CanvasRenderingContext2D, inks: IInk[]) => {
   ctx.globalAlpha = 1;
 };
 
-/** 그림 한 묶음을 빛까지 비춰 굽는다. isFlat이면 바닥에 깔린 것이라 부풀리지 않고 가장자리만 살짝 눌러 준다 */
-export const sculpt = (inks: IInk[], ratio: number, isFlat = false): ISheet => {
+interface ISculptOptions {
+  /** 바닥에 깔린 것이라 부풀리지 않고 가장자리만 살짝 눌러 준다 */
+  isFlat?: boolean;
+  sunFrom?: TSunFrom;
+}
+
+/** 그림 한 묶음을 빛까지 비춰 굽는다 */
+export const sculpt = (inks: IInk[], ratio: number, { isFlat = false, sunFrom = SUN }: ISculptOptions = {}): ISheet => {
   if (inks[0]?.material === "road") return paveRoad(inks, ratio);
   if (inks[0]?.material === "hill") return raiseHills(inks, ratio);
   if (inks[0]?.material === "water") return fillWater(inks, ratio);
@@ -335,14 +343,14 @@ export const sculpt = (inks: IInk[], ratio: number, isFlat = false): ISheet => {
     const at = (Math.min(relief.height - 1, Math.max(0, Math.round((y - box.top) * cells))) * relief.width + Math.min(relief.width - 1, Math.max(0, Math.round((x - box.left) * cells)))) * 4;
     const sx = relief.data[at]!;
     const sy = relief.data[at + 1]!;
-    return smoothstep(-0.35, 0.95, (-sx * SUN[0] - sy * SUN[1] + SUN[2]) / Math.hypot(sx, sy, 1));
+    return smoothstep(-0.35, 0.95, (-sx * sunFrom[0] - sy * sunFrom[1] + sunFrom[2]) / Math.hypot(sx, sy, 1));
   };
   paintMaterials(paint, box, inks, toneAt);
 
   const image = canvasOf(paint.width, paint.height);
   const ctx = image.getContext("2d")!;
   ctx.imageSmoothingQuality = "high";
-  const [multiply, add] = lightMapsOf(relief);
+  const [multiply, add] = lightMapsOf(relief, sunFrom);
   ctx.drawImage(paint, 0, 0);
   ctx.globalCompositeOperation = "multiply";
   ctx.drawImage(multiply, 0, 0, image.width, image.height);

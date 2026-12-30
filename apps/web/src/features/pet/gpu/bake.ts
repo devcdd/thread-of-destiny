@@ -1,4 +1,4 @@
-import { boxOf, pathOf, type IBox, type IInk } from "@/features/pet/ink";
+import { boxOf, isSameShape, pathOf, type IBox, type IInk } from "@/features/pet/ink";
 import type { ICells } from "./gl";
 import { blur, gridOf, halve, inflate, type IGrid } from "./inflate";
 import { isDarker, lineOf } from "./tint";
@@ -56,7 +56,6 @@ let scratch: CanvasRenderingContext2D | undefined;
 let probe: CanvasRenderingContext2D | undefined;
 let ring: CanvasRenderingContext2D | undefined;
 
-const isSameShape = (a: IInk, b: IInk) => a.points.length === b.points.length && a.points.every((v, i) => Math.abs(v - b.points[i]!) < 1.6);
 const isOutline = (ink: IInk) => !ink.fill && ink.stroke === INK && ink.strokeOpacity > 0.9;
 /** 주름과 박음질, 머릿결처럼 옅게 그은 선 */
 const isGroove = (ink: IInk) => !ink.fill && ink.strokeOpacity < 0.8;

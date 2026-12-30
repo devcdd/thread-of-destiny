@@ -1,7 +1,7 @@
 import type { IWorld } from "@/features/pet/actor";
 import type { IBox } from "@/features/pet/ink";
 import type { IDrawable, IGlow } from "@/features/pet/meet/venuePieces";
-import { createRoom, drawItem, FLOOR_END, isItemLit, isPlayingMusic, lightItem, LIGHTS, pokeItem, updateItem, type IItem, type TSky } from "@/features/pet/stageRoom";
+import { createRoom, drawItem, FLOOR_END, isItemLit, isPlayingMusic, lightItem, LIGHTS, pokeItem, sculptItem, shadeUnder, updateItem, type IItem, type TSky } from "@/features/pet/stageRoom";
 import { artOf, bakeArt, linesOf } from "./roomArt";
 import { ROOM, ROOM_WINDOWS, settle, type IPlacedItem, type IRoom } from "./roomPlan";
 
@@ -33,6 +33,8 @@ export const createOurRoom = () => {
   const shell = createRoom();
   /** 화면 배율에 맞춰 구운 그림. 같은 가구를 여럿 놓아도 하나씩만 둔다 */
   const sprites = new Map<string, IItem["sprite"]>();
+  /** 아직 입체로 굽지 못해 평평한 그림으로 그리는 가구의 이름 */
+  const rough = new Set<string>();
   let figures: IFigure[] = [];
   let room: IRoom | undefined;
   let sky: TSky | null | undefined;
@@ -43,8 +45,24 @@ export const createOurRoom = () => {
 
   const spriteOf = (name: string) => {
     const art = artOf(name);
-    if (!sprites.has(name) && ratio > 0 && art) sprites.set(name, bakeArt(art, ratio, BAKED_SCALE));
+    if (!sprites.has(name) && ratio > 0 && art) {
+      sprites.set(name, bakeArt(art, ratio, BAKED_SCALE));
+      if (art.still.length) rough.add(name);
+    }
     return sprites.get(name);
+  };
+
+  /** 입체로 굽는 데는 오래 걸려서 한 프레임에 한 가지씩만 굽는다 */
+  const sculptNext = () => {
+    const [name] = rough;
+    if (!name) return;
+    rough.delete(name);
+    const shown = figures.filter(({ at }) => at.name === name);
+    const art = artOf(name);
+    if (!art || shown.length === 0) return;
+    const sprite = sculptItem(art, ratio * BAKED_SCALE);
+    sprites.set(name, sprite);
+    for (const { item } of shown) item.sprite = sprite;
   };
 
   const newFigure = (at: IPlacedItem): IFigure | undefined => {
@@ -82,10 +100,7 @@ export const createOurRoom = () => {
     ctx.save();
     if (at.id === heldId && isHeldFaint) ctx.globalAlpha = 0.4;
     if ((at.place === "floor" || at.place === "small") && at.on === undefined && at.y >= ROOM.foot) {
-      ctx.fillStyle = `rgba(48, 38, 60, ${(at.id === heldId ? 0.2 : 0.13) / (1 + item.drop.p / 60)})`;
-      ctx.beginPath();
-      ctx.ellipse(at.x + 2, at.y, (at.width / 2) * 0.94, 5 + at.k * 2.4, 0, 0, Math.PI * 2);
-      ctx.fill();
+      shadeUnder(ctx, at.x, at.y, (at.width / 2) * 0.94, (at.id === heldId ? 1.4 : 1) / (1 + item.drop.p / 60));
     }
     ctx.save();
     enter(ctx, figure);
@@ -142,6 +157,7 @@ export const createOurRoom = () => {
       if (next === ratio) return;
       ratio = next;
       sprites.clear();
+      rough.clear();
       refreshShell(false);
       for (const { at, item } of figures) item.sprite = spriteOf(at.name);
     },
@@ -157,6 +173,7 @@ export const createOurRoom = () => {
     update(dt: number, world: IWorld) {
       time += dt;
       shell.update(dt, world);
+      sculptNext();
       for (const figure of figures) updateItem(figure.item, dt, time, worldAt(figure, world));
     },
     drawBack(ctx: CanvasRenderingContext2D) {
@@ -202,7 +219,8 @@ export const createOurRoom = () => {
       const figure = figures.find(({ at }) => at.id === id);
       if (figure) pokeItem(figure.item, shell.isNight, worldAt(figure, world));
     },
-    pokeWindow: (world: IWorld) => shell.poke({ kind: "window" }, world),  };
+    pokeWindow: (world: IWorld) => shell.poke({ kind: "window" }, world),
+  };
 };
 
 export type TOurRoom = ReturnType<typeof createOurRoom>;

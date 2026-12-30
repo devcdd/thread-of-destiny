@@ -2,8 +2,10 @@ import { createElement } from "react";
 import type { IWeather } from "@/features/map/api";
 import { Floor, furnitureArtOf, GLASS, ROOM_LIFT, skyOf, Wall, WindowFrame, WindowGlass } from "./components/Scenery";
 import { springTo, type ISpot, type ISpring, type IWorld, type TMark } from "./actor";
-import { CURTAINS, FLOORS, FURNITURE_ZONES, inDrawOrder, isSameHome, type IHome, type TFurnitureZone } from "./home";
+import { CURTAINS, FLOORS, FURNITURE_ZONES, inDrawOrder, isSameHome, WALLS, type IHome, type TFurnitureZone } from "./home";
+import { FROM_WINDOW } from "./gpu/light";
 import { boxOf, drawInks, inkOfNode, inkOfSvg, pathOf, type IBox, type IInk } from "./ink";
+import { sculpt } from "./meet/sculpt";
 
 /** 창밖에 보일 하늘 */
 export type TSky = Pick<IWeather, "kind" | "night">;
@@ -249,6 +251,12 @@ export const SEATS: Record<string, Pick<ISpot, "x" | "ground" | "seat" | "faces"
 
 const bakeItem = ({ box, still }: Pick<IItem, "box" | "still">, ratio: number) => bake(box, ratio, ctx => drawInks(ctx, still, { shade: FURNITURE_SHADE }));
 
+/** 가구를 창에서 드는 빛으로 입체감 있게 굽는다. 그냥 그리는 것보다 오래 걸려서 한 프레임에 하나씩만 굽는다 */
+export const sculptItem = ({ still }: Pick<IItem, "still">, ratio: number): ISprite => {
+  const { box, image } = sculpt(still, ratio, { sunFrom: FROM_WINDOW });
+  return { image, left: box.left, top: box.top, width: box.right - box.left, height: box.bottom - box.top };
+};
+
 export const buildItem = (name: string): IItem | undefined => {
   const zone = FURNITURE_ZONES[name];
   const node = furnitureArtOf(name);
@@ -315,7 +323,7 @@ const drawHands = (ctx: CanvasRenderingContext2D, [x, y, hourLength, minuteLengt
   const now = new Date();
   const minute = (now.getMinutes() / 60) * Math.PI * 2;
   const hour = ((now.getHours() % 12) / 12) * Math.PI * 2 + minute / 12;
-  ctx.strokeStyle = "#2d2b28";
+  ctx.strokeStyle = "#5b4644";
   ctx.lineCap = "round";
   for (const [angle, length, width] of [
     [hour, hourLength, 3],
@@ -442,6 +450,25 @@ export type TRoomSpot = { kind: "item"; name: string } | { kind: "window" };
 /** 창문을 낼 자리. 벽 그림에 있는 창에서 옆으로 벗어난 거리다 */
 const ONE_WINDOW: readonly number[] = [0];
 
+/** 바닥에 놓인 가구의 그림자. half는 가구 폭의 절반이고, 창이 왼쪽에 있어서 오른쪽으로 번진다 */
+export const shadeUnder = (ctx: CanvasRenderingContext2D, x: number, y: number, half: number, strength: number) => {
+  for (const [dx, rx, ry, alpha] of [
+    [2, half * 1.02, 6, 0.42],
+    [half * 0.3 + 6, half * 1.2, 11, 0.2],
+  ] as const) {
+    ctx.save();
+    ctx.translate(x + dx, y);
+    ctx.scale(rx, ry);
+    const shade = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    shade.addColorStop(0, `rgba(58, 36, 66, ${alpha * strength})`);
+    shade.addColorStop(0.62, `rgba(58, 36, 66, ${alpha * 0.62 * strength})`);
+    shade.addColorStop(1, "rgba(58, 36, 66, 0)");
+    ctx.fillStyle = shade;
+    ctx.fillRect(-1, -1, 2, 2);
+    ctx.restore();
+  }
+};
+
 export const createRoom = () => {
   let backdrop: IBackdrop | undefined;
   let home: IHome | undefined;
@@ -455,6 +482,7 @@ export const createRoom = () => {
   let ground: IInk[] = [];
   let frame: IInk[] = [];
   let sky: IInk[] = [];
+  let wallColor = "";
   let falling: "rain" | "snow" | undefined;
   let curtainSway: ISpring = { p: 0, v: 0 };
   let time = 0;
@@ -462,8 +490,11 @@ export const createRoom = () => {
   let fading: { wall?: ISprite; floor?: ISprite; left: number } | undefined;
   /** canvas 2D로 그릴 그림을 구워 두는지 */
   let isBaked = true;
+  /** 아직 입체로 굽지 못해 평평한 그림으로 그리는 가구 */
+  const rough = new Set<IItem>();
 
   const readWalls = (next: IHome) => {
+    wallColor = WALLS[next.wall].color;
     const node = skyOf(isNight, weather?.kind);
     sky = inkOfNode(node.scenery, { width: ROOM_WIDTH, wobble: 0.8 });
     falling = node.falling;
@@ -473,36 +504,64 @@ export const createRoom = () => {
     ground = inkOfNode(createElement(Floor, { y: 224 - ROOM_LIFT, bottom: FLOOR_END, ...FLOORS[next.floor] }), { width: ROOM_WIDTH, wobble: 0.8 });
   };
 
+  /** 창에서 퍼지는 빛과, 창에서 멀어질수록 짙어지는 그늘 */
+  const spread = (ctx: CanvasRenderingContext2D, box: IBox, top: number, bottom: number, from: { x: number; y: number }, shade: number) => {
+    const reach = Math.max(420, (box.right - box.left) * 0.8);
+    const light = ctx.createRadialGradient(from.x, from.y, 0, from.x, from.y, reach * 0.62);
+    const color = isNight ? "150, 170, 255" : "255, 243, 206";
+    for (const [stop, alpha] of [[0, 1], [0.25, 0.72], [0.5, 0.36], [0.75, 0.11], [1, 0]] as const) light.addColorStop(stop, `rgba(${color}, ${alpha * (isNight ? 0.1 : 0.34)})`);
+    const dusk = ctx.createRadialGradient(from.x, from.y, reach * 0.3, from.x, from.y, reach);
+    dusk.addColorStop(0, "rgba(92, 58, 96, 0)");
+    dusk.addColorStop(1, `rgba(92, 58, 96, ${shade})`);
+    for (const fill of [light, dusk]) {
+      ctx.fillStyle = fill;
+      ctx.fillRect(box.left, top, box.right - box.left, bottom - top);
+    }
+  };
+
   const paintWalls = ({ box, ratio }: IBackdrop) => {
     wall = bake({ ...box, bottom: WALL_END }, ratio, ctx => {
+      // 벽 그림은 정해 둔 높이까지만 있어서, 세로로 긴 화면에서는 그 위를 벽 색으로 채운다.
+      ctx.fillStyle = wallColor;
+      ctx.fillRect(box.left - 4, box.top - 4, box.right - box.left + 8, WALL_END - box.top);
       drawInks(ctx, back);
+      const width = box.right - box.left;
       // 천장 쪽이 살짝 어두워야 방이 깊어 보인다.
       const depth = ctx.createLinearGradient(0, box.top, 0, 200);
-      depth.addColorStop(0, "rgba(72, 52, 96, 0.12)");
-      depth.addColorStop(0.5, "rgba(72, 52, 96, 0)");
+      depth.addColorStop(0, "rgba(72, 52, 96, 0.2)");
+      depth.addColorStop(0.6, "rgba(72, 52, 96, 0)");
       ctx.fillStyle = depth;
-      ctx.fillRect(box.left, box.top, box.right - box.left, 210 - box.top);
+      ctx.fillRect(box.left, box.top, width, 210 - box.top);
+      // 창에서 멀수록 어둡고, 걸레받이는 벽에 그늘을 드리운다.
+      spread(ctx, box, box.top, 210, { x: 81, y: 108 }, 0.14);
+      const base = ctx.createLinearGradient(0, 186, 0, 196);
+      base.addColorStop(0, "rgba(72, 52, 96, 0)");
+      base.addColorStop(1, "rgba(72, 52, 96, 0.16)");
+      ctx.fillStyle = base;
+      ctx.fillRect(box.left, 186, width, 10);
     });
     floor = bake({ ...box, top: 196 }, ratio, ctx => {
       drawInks(ctx, ground);
-      const depth = ctx.createLinearGradient(0, 206, 0, 330);
-      depth.addColorStop(0, "rgba(72, 44, 40, 0.13)");
-      depth.addColorStop(0.35, "rgba(72, 44, 40, 0)");
+      const width = box.right - box.left;
+      const depth = ctx.createLinearGradient(0, 206, 0, FLOOR_END);
+      depth.addColorStop(0, "rgba(72, 44, 60, 0.26)");
+      depth.addColorStop(0.14, "rgba(72, 44, 60, 0.05)");
+      depth.addColorStop(0.5, "rgba(255, 240, 214, 0.12)");
+      depth.addColorStop(1, "rgba(72, 44, 60, 0.12)");
       ctx.fillStyle = depth;
-      ctx.fillRect(box.left, 207, box.right - box.left, 124);
+      ctx.fillRect(box.left, 207, width, FLOOR_END - 207);
+      spread(ctx, box, 207, FLOOR_END, { x: 100, y: 250 }, 0.13);
     });
   };
 
   const bakeSprite = (item: IItem, { ratio }: IBackdrop) => {
-    if (isBaked) item.sprite = bakeItem(item, ratio);
+    if (!isBaked) return;
+    item.sprite = bakeItem(item, ratio);
+    if (item.still.length) rough.add(item);
   };
 
   const drawShadow = (ctx: CanvasRenderingContext2D, item: IItem) => {
-    const half = ((item.box.right - item.box.left) / 2) * 0.96;
-    ctx.fillStyle = `rgba(48, 38, 60, ${0.13 / (1 + item.drop.p / 60)})`;
-    ctx.beginPath();
-    ctx.ellipse(item.pivotX + 2, item.box.bottom - 1, half, 6, 0, 0, Math.PI * 2);
-    ctx.fill();
+    shadeUnder(ctx, item.pivotX, item.box.bottom - 1, ((item.box.right - item.box.left) / 2) * 0.96, 1 / (1 + item.drop.p / 60));
   };
 
   const drawLayer = (ctx: CanvasRenderingContext2D, layer: TLayer) => {
@@ -630,6 +689,11 @@ export const createRoom = () => {
     },
     update(dt: number, world: IWorld) {
       time += dt;
+      const [next] = rough;
+      if (next && backdrop) {
+        rough.delete(next);
+        if (isBaked && items.includes(next)) next.sprite = sculptItem(next, backdrop.ratio);
+      }
       if (fading) {
         fading.left -= dt / 0.32;
         if (fading.left <= 0) fading = undefined;

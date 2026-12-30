@@ -1,4 +1,5 @@
 import { Fragment, isValidElement, type ReactNode } from "react";
+import { lineOf } from "./gpu/tint";
 
 /**
  * SVG로 그려 둔 손그림을 canvas에서 선째로 휘어 그릴 수 있게, 제어점 목록으로 읽는다.
@@ -21,6 +22,8 @@ export interface IInk {
   /** 어느 부위의 선인지. 가장 가까운 바깥 묶음의 data-part다 */
   part: string;
   clip?: IInk[];
+  /** canvas 2D로 그을 때 stroke와 width 대신 쓰는 값. 검은 선을 채운 색에 맞춘 가는 선으로 바꾼다. GPU용으로 굽는 쪽(bake)은 원래 값으로 선의 쓰임을 가려서 그대로 둔다 */
+  line?: { color: string; width: number };
   /** 무엇으로 된 것인지. 가장 가까운 바깥 묶음의 data-mat이고, 만나기 배경을 구울 때(sculpt) 결을 넣는 데 쓴다 */
   material: string;
   /** 칠한 넓이를 어림한 값. 작은 조각에는 그늘을 넣지 않으려고 쓴다 */
@@ -364,6 +367,27 @@ const inherit = (from: IInherited, attrs: Record<string, string>, clips: Map<str
   };
 };
 
+/** 짝 없이 홀로 그은 검은 선의 색 */
+const BARE_LINE = "#5b4644";
+const THIN = 0.52;
+
+export const isSameShape = (a: IInk, b: IInk) => a.points.length === b.points.length && a.points.every((v, i) => Math.abs(v - b.points[i]!) < 1.6);
+
+const softenLines = (inks: IInk[]) => {
+  let under: IInk | undefined;
+  for (const [index, ink] of inks.entries()) {
+    if (ink.fill && ink.fillOpacity > 0.9 && ink.area > 60) under = ink;
+    if (ink.stroke !== DEFAULT_STROKE) continue;
+    const next = inks[index + 1];
+    if (ink.fill) ink.line = { color: lineOf(ink.fill), width: ink.width * THIN };
+    // 검은 선 위에 같은 선을 가늘게 덧그어 테두리를 낸 짝은 삐져나온 만큼만 가늘게 한다.
+    else if (next && !next.fill && next.stroke && next.width < ink.width && isSameShape(ink, next)) ink.line = { color: lineOf(next.stroke), width: next.width + (ink.width - next.width) * THIN };
+    else if (under && isSameShape(under, ink)) ink.line = { color: lineOf(under.fill!), width: ink.width * THIN };
+    else if (under && ink.strokeOpacity < 0.8) ink.line = { color: lineOf(under.fill!), width: ink.width * 0.72 };
+    else ink.line = { color: BARE_LINE, width: ink.width * 0.76 };
+  }
+};
+
 const collect = (nodes: INode[], options: IInkOptions) => {
   const inks: IInk[] = [];
   const clips = new Map<string, IInk[]>();
@@ -395,6 +419,7 @@ const collect = (nodes: INode[], options: IInkOptions) => {
     material: "",
   };
   for (const node of nodes) visit(node, root, inks);
+  softenLines(inks);
   return inks;
 };
 
@@ -490,8 +515,8 @@ export const fillInk = (ctx: CanvasRenderingContext2D, ink: IInk, path: Path2D, 
 export const strokeInk = (ctx: CanvasRenderingContext2D, ink: IInk, path: Path2D, scale: number, alpha = 1) => {
   if (!ink.stroke) return;
   ctx.globalAlpha = ink.strokeOpacity * alpha;
-  ctx.strokeStyle = ink.stroke;
-  ctx.lineWidth = ink.width * scale;
+  ctx.strokeStyle = ink.line?.color ?? ink.stroke;
+  ctx.lineWidth = (ink.line?.width ?? ink.width) * scale;
   ctx.lineCap = ink.cap;
   ctx.lineJoin = "round";
   if (ink.dash) ctx.setLineDash(ink.dash.map(length => length * scale));
@@ -535,20 +560,6 @@ export const boxOf = (inks: IInk[]): IBox => {
     }
   }
   return box;
-};
-
-const stillPaths = new WeakMap<IInk, Path2D>();
-
-/** 한 번 읽은 뒤로 모양이 바뀌지 않는 그림을 그린다. 길을 만들어 두고 다시 써서, 넓은 맵의 나무와 집처럼 매 프레임 여러 개를 그려도 가볍다 */
-export const drawStill = (ctx: CanvasRenderingContext2D, inks: IInk[], shade?: string) => {
-  for (const ink of inks) {
-    let path = stillPaths.get(ink);
-    if (!path) stillPaths.set(ink, (path = pathOf(ink)));
-    fillInk(ctx, ink, path);
-    if (shade && ink.fill && ink.area > 240 && ink.fillOpacity > 0.9) shadePath(ctx, path, ink.rule, 3.4, shade);
-    strokeInk(ctx, ink, path, 1);
-  }
-  ctx.globalAlpha = 1;
 };
 
 /** 휘지 않는 그림을 그대로 그린다. 가구, 떠오르는 표시처럼 부위가 없는 것에 쓴다. shade를 주면 큰 조각에 그늘을 넣는다 */
