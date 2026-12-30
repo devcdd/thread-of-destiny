@@ -74,7 +74,6 @@ export const WishTree = () => (
 export const WISH_SPOTS = Array.from({ length: 12 }, (_, index) => [-88 + index * 16, -92 - ((index * 37) % 22)] as const);
 
 /** 청사초롱을 매단 줄. 양쪽 장대 밑 사이의 가운데가 (0, 0)이고 폭은 300이다 */
-/** 청사초롱을 매단 줄. 양쪽 장대 밑 사이의 가운데가 (0, 0)이고 폭은 300이다 */
 export const SilkLanterns = ({ isLit }: { isLit: boolean }) => (
   <>
     {[-150, 150].map(x => (
@@ -110,7 +109,6 @@ export const SilkLanterns = ({ isLit }: { isLit: boolean }) => (
   </>
 );
 
-/** 석등. 불 켜진 창은 바닥에서 73만큼 위다 */
 /** 석등. 불 켜진 창은 바닥에서 73만큼 위다 */
 export const StoneLantern = ({ isLit }: { isLit: boolean }) => (
   <>
@@ -212,7 +210,6 @@ export const WindmillBlades = () => (
 );
 
 /** 나란히 놓은 건초 두 덩이. 위에 앉는다 */
-/** 나란히 놓은 건초 두 덩이. 위에 앉는다 */
 export const HayBales = () => (
   <>
     <path d="M-84 0 l-10 -3 M-82 -8 l-12 -6 M-80 -22 l-10 -6 M80 0 l12 -4 M82 -10 l11 -4 M80 -24 l10 -5 M-20 -47 l-4 -8 M30 -47 l5 -8 M-50 -47 l-6 -7 M58 -47 l3 -8" stroke="#e2b84c" strokeWidth={2.8} />
@@ -313,7 +310,6 @@ export const Apple = () => (
 );
 
 /** 나무 울타리 한 칸. 폭은 220이다 */
-/** 나무 울타리 한 칸. 폭은 220이다 */
 export const RailFence = () => (
   <>
     {[-41, -18].map((y, index) => (
@@ -332,7 +328,6 @@ export const RailFence = () => (
   </>
 );
 
-/** 텃밭 한 뙈기. 물을 줄 때마다 한 단계씩 자란다 */
 /** 텃밭 한 뙈기. 물을 줄 때마다 한 단계씩 자란다 */
 export const Crop = ({ stage }: { stage: number }) => (
   <>
@@ -463,7 +458,6 @@ export const LakeIsle = ({ isLit }: { isLit: boolean }) => (
 );
 
 /** 잔교. 물가에 닿는 가운데가 (0, 0)이고 물 쪽으로 70만큼 뻗는다 */
-/** 잔교. 물가에 닿는 가운데가 (0, 0)이고 물 쪽으로 70만큼 뻗는다 */
 export const Pier = () => (
   <>
     {[-1, 1].map(side => (
@@ -539,7 +533,6 @@ export const SwanFront = () => (
 );
 
 /** 부들. 바람에 흔들린다 */
-/** 부들. 바람에 흔들린다 */
 export const Reeds = ({ k = 1 }: { k?: number }) => (
   <g transform={`scale(${k})`} strokeWidth={2 / k}>
     <g data-part="nod@0,0">
@@ -614,7 +607,6 @@ export const PebblePile = () => (
 /** 낚싯대 끝. 받침대 밑에서 잰다 */
 export const ROD_TIP = [-58, -118] as const;
 
-/** 받침대에 걸쳐 둔 낚싯대와 양동이. 줄과 찌는 prop이 그린다 */
 /** 받침대에 걸쳐 둔 낚싯대와 양동이. 줄과 찌는 prop이 그린다 */
 export const RodStand = () => (
   <>

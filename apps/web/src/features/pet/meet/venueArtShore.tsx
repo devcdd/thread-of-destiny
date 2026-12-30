@@ -193,7 +193,6 @@ export const FishCrates = () => (
 const SQUIDS = [-76, -38, 0, 38, 76] as const;
 
 /** 오징어를 말리는 줄. 장대는 가운데에서 110씩 떨어져 있다 */
-/** 오징어를 말리는 줄. 장대는 가운데에서 110씩 떨어져 있다 */
 export const SquidLine = () => (
   <>
     {[-110, 110].map(x => (
@@ -221,7 +220,6 @@ export const SquidLine = () => (
   </>
 );
 
-/** 어묵과 생선을 파는 포장마차 */
 const STALL_BANDS = Array.from({ length: 9 }, (_, index) => {
   const [top, low] = [-99 + index * 22, -115 + index * 25.55];
   const wide = 25.55;
@@ -337,7 +335,6 @@ export const NetPile = () => (
 const ROPE = "#e6cfa0";
 
 /** 갑판에 둥글게 사려 둔 밧줄 */
-/** 갑판에 둥글게 사려 둔 밧줄 */
 export const RopeCoil = () => (
   <>
     {outlined("M36 0 C60 8 74 -4 96 4", ROPE, 6)}
@@ -362,7 +359,6 @@ export const RopeCoil = () => (
   </>
 );
 
-/** 테를 두른 나무통 */
 /** 테를 두른 나무통 */
 export const Barrel = () => (
   <>
@@ -441,7 +437,6 @@ export const CitySkyline = ({ isLit }: { isLit: boolean }) => (
 );
 
 /** 강을 가로지르는 다리. 옆으로 이어 붙는다 */
-/** 강을 가로지르는 다리. 옆으로 이어 붙는다 */
 export const Bridge = ({ isLit }: { isLit: boolean }) => (
   <>
     {Array.from({ length: 8 }, (_, index) => {
@@ -468,7 +463,6 @@ export const Bridge = ({ isLit }: { isLit: boolean }) => (
   </>
 );
 
-/** 라면을 끓여 먹는 강변 매점 */
 const RAMEN_BANDS = Array.from({ length: 6 }, (_, index) => {
   const [top, low] = [-70 + index * 16, -80 + index * 18.6];
   return { roof: `M${top} -134 h16 L${low + 18.6} -108 h-18.6 Z`, drop: `M${low} -109 h18.6 v5 c0 10 -18.6 10 -18.6 0 Z` };
@@ -536,7 +530,6 @@ export const RamenStand = ({ isLit }: { isLit: boolean }) => (
 
 const BIKE_FRAME = "M-60 -19 L-24 -48 H42 L60 -19 M-60 -19 H22 L42 -48 M-24 -48 L-8 -19 M22 -19 L24 -52 M-24 -48 V-54 M42 -48 L38 -66 M30 -66 h16";
 
-/** 둘이 타는 자전거. 안장은 가운데에서 24씩 떨어져 있고 오른쪽을 보고 있다 */
 const SPOKE_LINES = Array.from({ length: 6 }, (_, i) => {
   const [x, y] = [Math.cos((i * Math.PI) / 6) * 15.4, Math.sin((i * Math.PI) / 6) * 15.4];
   return `M${(-x).toFixed(1)} ${(-y).toFixed(1)} L${x.toFixed(1)} ${y.toFixed(1)}`;
@@ -598,7 +591,6 @@ export const TandemBike = ({ color = CORAL }: { color?: string }) => (
 export const KITE_PATH = "M0 -34 L24 0 L0 44 L-24 0 Z";
 
 /** 땅에 내려놓은 연과 얼레 */
-/** 땅에 내려놓은 연과 얼레 */
 export const KiteStand = () => (
   <>
     <path d="M-7 5 C-20 14 -26 -2 -38 6 C-44 10 -50 6 -54 8" strokeWidth={2} />
@@ -621,7 +613,6 @@ export const KiteStand = () => (
   </>
 );
 
-/** 비눗방울 놀이. 작은 걸상에 올려 둔 통과 막대다 */
 /** 비눗방울 놀이. 작은 걸상에 올려 둔 통과 막대다 */
 export const BubbleKit = () => (
   <>
@@ -691,7 +682,6 @@ export const CliffVines = (
 
 
 /** 돌탑. stage 0은 밑돌 하나고 3이면 다 쌓은 것이다 */
-/** 돌탑. stage 0은 밑돌 하나고 3이면 다 쌓은 것이다 */
 export const Cairn = ({ stage }: { stage: number }) => {
   const stones: readonly (readonly [y: number, rx: number, ry: number, color: string])[] = [
     [-10, 27, 11, STONE_DARK],
@@ -747,7 +737,6 @@ export const Berries = () => (
   </>
 );
 
-/** 앉아 쉬는 너럭바위 */
 /** 앉아 쉬는 너럭바위 */
 export const FlatRock = () => (
   <>

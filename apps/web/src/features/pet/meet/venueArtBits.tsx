@@ -5,7 +5,6 @@ import { KITE_PATH } from "./venueArtShore";
 /** 만지면 생기거나 움직이는 작은 것들의 그림. 배치가 아니라 동작(venueProps*)이 그때그때 자리를 정해 그린다 */
 
 /** 꼬리를 뺀 연 */
-/** 꼬리를 뺀 연 */
 export const Kite = () => (
   <>
     <path d={KITE_PATH} fill={CORAL} />
