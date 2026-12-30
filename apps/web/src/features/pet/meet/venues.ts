@@ -237,8 +237,8 @@ export const arrivalOf = (venue: IVenue, portalId: string | undefined): ISpotAt 
 };
 
 /** 문과 길목에 닿는 거리 */
-const PORTAL_REACH = 78;
-const SEAT_REACH = 96;
+export const PORTAL_REACH = 78;
+export const SEAT_REACH = 96;
 
 export type TNearby = { kind: "portal"; portal: IPortal } | { kind: "seat"; seat: ISeat } | { kind: "toy"; toy: IToy };
 
@@ -254,6 +254,50 @@ export const nearbyOf = (venue: IVenue, at: ISpotAt, toyAt: (toy: IToy) => ISpot
   for (const seat of venue.seats) add({ kind: "seat", seat }, seat, SEAT_REACH + Math.max(...seat.slots.map(Math.abs)));
   for (const toy of venue.toys) add({ kind: "toy", toy }, toyAt(toy), toy.reach);
   return found.sort((a, b) => a.distance - b.distance)[0]?.thing;
+};
+
+/** 누르면 그 물건을 쓴 것으로 보는 범위. 서 있는 그림은 발밑보다 위쪽을 누르기 쉬워서 위로 넓다. 꽃밭은 걸어 들어가는 곳이라 뺀다 */
+const TOY_BOX: Partial<Record<TToyKind, readonly [side: number, up: number, down: number]>> = {
+  pond: [200, 46, 48],
+  castle: [48, 84, 14],
+  fire: [40, 60, 16],
+  shell: [26, 30, 16],
+  cat: [32, 64, 12],
+  mailbox: [28, 130, 10],
+  ball: [28, 46, 14],
+  fountain: [90, 150, 36],
+};
+const SEAT_BOX: Record<TSeatKind, readonly [side: number, up: number, down: number]> = { bench: [36, 70, 14], floor: [46, 26, 28], swing: [30, 130, 14] };
+
+/** 누른 자리에 있는 문, 앉을 자리, 놀 것. 겹쳐 있으면 앞에 있는 것이다 */
+export const pickedOf = (venue: IVenue, x: number, y: number, toyAt: (toy: IToy) => ISpotAt = toy => toy): TNearby | undefined => {
+  const found: { thing: TNearby; ground: number }[] = [];
+  const add = (thing: TNearby, at: ISpotAt, [side, up, down]: readonly [number, number, number]) => {
+    if (Math.abs(x - at.x) <= side && y >= at.ground - up && y <= at.ground + down) found.push({ thing, ground: at.ground });
+  };
+  for (const portal of venue.portals) {
+    const isSign = !venue.isHome && !!portal.label;
+    add({ kind: "portal", portal }, portal, isSign ? [50, 30, 24] : [44, venue.isHome ? 215 : 135, 24]);
+    // 길목은 바닥의 고리뿐 아니라 표지판을 눌러도 간다.
+    if (portal.label && isSign) add({ kind: "portal", portal }, { x: portal.label.x, ground: portal.label.y }, [60, 34, 70]);
+  }
+  for (const seat of venue.seats) {
+    const [side, up, down] = SEAT_BOX[seat.kind];
+    add({ kind: "seat", seat }, seat, [side + Math.max(...seat.slots.map(Math.abs)), up, down]);
+  }
+  for (const toy of venue.toys) {
+    const box = TOY_BOX[toy.kind];
+    if (box) add({ kind: "toy", toy }, toyAt(toy), box);
+  }
+  return found.sort((a, b) => b.ground - a.ground)[0]?.thing;
+};
+
+/** 멀리서 누른 것을 쓰러 갈 때 설 자리. 오던 쪽에서 손이 닿는 만큼만 다가간다 */
+export const approachOf = (venue: IVenue, from: ISpotAt, to: ISpotAt, reach: number): ISpotAt => {
+  const distance = distanceOf(from, to);
+  if (distance <= reach) return from;
+  const share = (reach * 0.7) / distance;
+  return fitTo(venue, to.x + (from.x - to.x) * share, to.ground + (from.ground - to.ground) * share);
 };
 
 /** 둘이 포개져 섰을 때 비켜설 자리. 지금 있는 쪽으로 비키고, 벽이나 연못에 막히면 반대쪽으로 비킨다. fallback은 똑같은 자리에 섰을 때 비킬 쪽이다 */

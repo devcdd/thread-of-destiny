@@ -5,7 +5,7 @@ import { createMarks } from "@/features/pet/stageMarks";
 import type { TSky } from "@/features/pet/stageRoom";
 import { createMeetPainter, type IMeetFrame, type IShownActor } from "./meetPainter";
 import { createScene, type IScene } from "./venueScene";
-import { arrivalOf, besideOf, DEPTH, distanceOf, fitTo, freeSlotOf, nearbyOf, scaleAt, venueOf, type IHomes, type ISeat, type ISpotAt, type IVenue, type TNearby, type TVenueId } from "./venues";
+import { approachOf, arrivalOf, besideOf, DEPTH, distanceOf, fitTo, freeSlotOf, nearbyOf, pickedOf, PORTAL_REACH, scaleAt, SEAT_REACH, venueOf, type IHomes, type ISeat, type ISpotAt, type IVenue, type TNearby, type TVenueId } from "./venues";
 
 /**
  * 만나기 화면을 움직인다. 내 캐릭터는 조이스틱과 손가락으로 몰고, 상대 캐릭터는 상대가 들어와 있으면 받은 자리를 따라가고 없으면 제집에서 혼자 논다.
@@ -347,6 +347,21 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     events.onFlush();
   };
 
+  /** 화면에서 누른 것까지 걸어가서 쓴다. 이미 손이 닿으면 바로 쓴다 */
+  const goUse = (thing: TNearby) => {
+    if (thing.kind === "seat" && mySeat?.seat.id === thing.seat.id) return standUp();
+    if (thing.kind === "toy" && !scene.verbOf(thing.toy)) return;
+    const [at, reach] = thing.kind === "portal" ? [thing.portal, PORTAL_REACH] : thing.kind === "seat" ? [thing.seat, SEAT_REACH] : [scene.toyAt(thing.toy), thing.toy.reach];
+    const from = spotOf(me);
+    if (!mySeat && distanceOf(from, at) <= reach) return useThing(thing);
+    leaveSeat();
+    const arrived = () => {
+      // 공은 걸어가는 사이에 굴러갈 수 있다.
+      if (thing.kind !== "toy" || distanceOf(spotOf(me), scene.toyAt(thing.toy)) <= reach) useThing(thing);
+    };
+    me.walkTo(approachOf(venue, from, at, reach), arrived, true, venue.pace);
+  };
+
   /** 상대 옆자리. 내가 지금 있는 쪽에 선다 */
   const besideMate = (gap: number) => {
     const side = me.place.x <= mate.place.x ? -1 : 1;
@@ -668,11 +683,20 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       }
       me.steer(dx, dy, venue.pace);
     },
-    /** 바닥을 누르면 그리로 걷고, 가구를 누르면 가구가 답한다. 좌표는 canvas 왼쪽 위에서 잰다 */
+    /** 바닥을 누르면 그리로 걷고, 문이나 의자나 놀 것을 누르면 가서 쓴다. 상대를 누르면 옆에 서고, 가구를 누르면 가구가 답한다. 좌표는 canvas 왼쪽 위에서 잰다 */
     tap(cssX: number, cssY: number) {
       if (!input?.me || iris) return;
       const { x, y } = local(cssX, cssY);
       wake();
+      steerAt = time;
+      if (isMateHere() && mate.contains(x, y)) {
+        leaveSeat();
+        me.walkTo(besideMate(ASIDE_GAP), () => me.lookAt(mate.place.x, mate.place.y - 90 * scaleAt(venue, mate.ground), 2), true, venue.pace);
+        return;
+      }
+      const thing = pickedOf(venue, x, y, scene.toyAt);
+      // 집 안의 의자는 눌렀을 때 가구가 답하게 두고, 앉기는 버튼으로 한다.
+      if (thing && !(venue.isHome && thing.kind === "seat")) return goUse(thing);
       const poked = scene.poke(x, y, myWorld);
       if (poked) {
         me.lookAt(x, y, 2);
@@ -680,10 +704,10 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         return;
       }
       const { floor } = venue;
-      if (y < floor.back - 150 || mySeat) return;
+      if (y < floor.back - 150) return;
+      leaveSeat();
       const to = fitTo(venue, x, y);
       marks.emit("sparkle", to.x, to.ground - 4, { vx: 0, vy: -14, size: 0.7 });
-      steerAt = time;
       me.walkTo(to, undefined, true, venue.pace);
     },
     act,

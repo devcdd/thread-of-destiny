@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_HOME } from "@/features/pet/home";
-import { arrivalOf, besideOf, distanceOf, fitTo, freeSlotOf, nearbyOf, scaleAt, VENUE_IDS, venueLabelOf, venueOf, type IHomes } from "./venues";
+import { approachOf, arrivalOf, besideOf, distanceOf, fitTo, freeSlotOf, nearbyOf, pickedOf, PORTAL_REACH, scaleAt, VENUE_IDS, venueLabelOf, venueOf, type IHomes } from "./venues";
 
 const homes: IHomes = { mine: { ...DEFAULT_HOME, furniture: ["sofa", "rug"] }, partner: DEFAULT_HOME };
 const venues = VENUE_IDS.map(id => venueOf(id, homes));
@@ -97,6 +97,49 @@ describe("freeSlotOf", () => {
 
   it("한 칸짜리 자리에 상대가 앉아 있으면 앉지 못한다", () => {
     expect(freeSlotOf({ ...bench, slots: [0] }, bench.x, 0)).toBeUndefined();
+  });
+});
+
+describe("pickedOf", () => {
+  const village = venueOf("village", homes);
+  const park = venueOf("park", homes);
+
+  it("길목은 바닥의 고리를 눌러도, 표지판을 눌러도 고른다", () => {
+    const toPark = village.portals.find(portal => portal.id === "toPark")!;
+    expect(pickedOf(village, toPark.x, toPark.ground)).toMatchObject({ kind: "portal", portal: { id: "toPark" } });
+    expect(pickedOf(village, toPark.label!.x, toPark.label!.y + 40)).toMatchObject({ kind: "portal", portal: { id: "toPark" } });
+  });
+
+  it("집의 문은 문짝을 눌러 고른다", () => {
+    const home = venueOf("myHome", homes);
+    const [door] = home.portals;
+    expect(pickedOf(home, door!.x, door!.ground - 120)).toMatchObject({ kind: "portal", portal: { id: door!.id } });
+  });
+
+  it("걸어갈 바닥을 누르면 아무것도 고르지 않는다", () => {
+    expect(pickedOf(village, village.spawn.x, village.floor.front)).toBeUndefined();
+    expect(pickedOf(park, park.spawn.x, park.floor.front)).toBeUndefined();
+  });
+
+  it("굴러간 공은 지금 있는 자리에서 고른다", () => {
+    const ball = park.toys.find(toy => toy.kind === "ball")!;
+    const moved = { x: ball.x + 300, ground: ball.ground };
+    const toyAt = (toy: typeof ball) => (toy.id === ball.id ? moved : toy);
+    expect(pickedOf(park, moved.x, moved.ground - 10, toyAt)).toMatchObject({ kind: "toy", toy: { id: ball.id } });
+    expect(pickedOf(park, ball.x, ball.ground - 10, toyAt)).not.toMatchObject({ kind: "toy", toy: { id: ball.id } });
+  });
+});
+
+describe("approachOf", () => {
+  it("멀리 있으면 손이 닿는 데까지 가고, 이미 닿으면 그대로 선다", () => {
+    for (const venue of venues) {
+      for (const portal of venue.portals) {
+        const from = venue.spawn;
+        expect(distanceOf(approachOf(venue, from, portal, PORTAL_REACH), portal), `${venue.id}의 ${portal.id}`).toBeLessThanOrEqual(PORTAL_REACH);
+        const near = arrivalOf(venue, portal.id);
+        expect(approachOf(venue, near, portal, PORTAL_REACH)).toEqual(near);
+      }
+    }
   });
 });
 
