@@ -30,7 +30,7 @@ import {
 } from "./venueArtShore";
 import { StallTable } from "./venueArtTown";
 import { FRONT_EDGE, hills, road, specks, tufts, wildBlooms, type ILayout } from "./venueLayout";
-import { flat, pieceOf, stand } from "./venuePieces";
+import { flat, grow, pieceOf, stand } from "./venuePieces";
 import { burst, butterflies, crab, ducks, fireflies, lanterns, pet, pickups, staged } from "./venueProps";
 import { fishing, glitter } from "./venuePropsField";
 import { bathWater } from "./venuePropsHill";
@@ -106,24 +106,24 @@ export const RIVER: ILayout = {
   stands: ({ sky }) => [
     ...wildBlooms(20, 91, FIELD, isRiverGrass),
     stand(<Sign icon="harbor" isLeft />, 112, 640, 10),
-    stand(<BigTree leaf="#a8d89a" />, 150, 622, 56),
-    stand(<Reeds k={0.9} />, 250, 606),
+    grow(<BigTree leaf="#a8d89a" />, 150, 622, 56),
+    grow(<Reeds k={0.9} />, 250, 606),
     stand(<Tent isLit={isLampTime(sky)} />, 340, 690, 150),
-    stand(<Reeds />, 500, 608),
+    grow(<Reeds />, 500, 608),
     stand(<Lamp isLit={isLampTime(sky)} />, 600, 636, 16),
     stand(<KiteStand />, 640, 770, 14, "kite"),
     stand(<Willow />, 860, 630, 64),
     stand(<Basket />, 1070, 776, 22),
     stand(<BubbleKit />, 1240, 730, 20),
-    stand(<Reeds k={1.1} />, 1400, 606),
+    grow(<Reeds k={1.1} />, 1400, 606),
     stand(<StallTable cloth="#f6cf5f" />, 1500, 742, 60),
     stand(<Lamp isLit={isLampTime(sky)} />, 1560, 636, 16),
     stand(<RamenStand isLit={isLampTime(sky)} />, 1740, 630, 110),
     stand(<Bench />, 1980, 646, 66),
     stand(<Sign icon="farm" />, 2088, 640, 10),
-    stand(<Bush k={0.9} />, 2150, 620, 34),
+    grow(<Bush k={0.9} />, 2150, 620, 34),
   ],
-  fronts: () => [stand(<Bush k={1.5} />, 180, FRONT_EDGE), stand(<Reeds k={1.7} />, 1180, FRONT_EDGE + 10), stand(<Bush leaf="#9ccf9a" k={1.6} />, 2000, FRONT_EDGE)],
+  fronts: () => [grow(<Bush k={1.5} />, 180, FRONT_EDGE), grow(<Reeds k={1.7} />, 1180, FRONT_EDGE + 10), grow(<Bush leaf="#9ccf9a" k={1.6} />, 2000, FRONT_EDGE)],
   lamps: [
     { x: 600, ground: 636 },
     { x: 1560, ground: 636 },
@@ -168,20 +168,20 @@ export const FALLS: ILayout = {
     ...specks(26, 95, FIELD, isFallsGrass, ["#c5cad6", "#e6e0d2"], [4, 4]),
   ],
   stands: ({ sky }) => [
-    stand(<Pine k={0.62} />, 140, 350),
-    stand(<Pine k={0.56} leaf="#6aae80" />, 430, 318),
-    stand(<Pine k={0.6} />, 720, 292),
-    stand(<Pine k={0.56} leaf="#6aae80" />, 1480, 296),
-    stand(<Pine k={0.62} />, 1790, 318),
-    stand(<Pine k={0.56} leaf="#6aae80" />, 2080, 342),
+    grow(<Pine k={0.62} />, 140, 350),
+    grow(<Pine k={0.56} leaf="#6aae80" />, 430, 318),
+    grow(<Pine k={0.6} />, 720, 292),
+    grow(<Pine k={0.56} leaf="#6aae80" />, 1480, 296),
+    grow(<Pine k={0.62} />, 1790, 318),
+    grow(<Pine k={0.56} leaf="#6aae80" />, 2080, 342),
     ...wildBlooms(16, 97, FIELD, isFallsGrass, ["#fff6ec", "#b9a4e6", "#f6cf5f"]),
-    stand(<Bush k={0.8} leaf="#7fbf8f" />, 300, 630, 30),
-    stand(<Bush k={0.7} />, 1890, 630, 26),
-    stand(<Bush k={0.8} leaf="#7fbf8f" />, 1380, 626, 30),
-    stand(<Fern k={1.2} />, 130, 632),
-    stand(<Fern />, 700, 630),
-    stand(<Fern k={1.1} />, 1490, 628),
-    stand(<Fern k={1.3} />, 2050, 634),
+    grow(<Bush k={0.8} leaf="#7fbf8f" />, 300, 630, 30),
+    grow(<Bush k={0.7} />, 1890, 630, 26),
+    grow(<Bush k={0.8} leaf="#7fbf8f" />, 1380, 626, 30),
+    grow(<Fern k={1.2} />, 130, 632),
+    grow(<Fern />, 700, 630),
+    grow(<Fern k={1.1} />, 1490, 628),
+    grow(<Fern k={1.3} />, 2050, 634),
     stand(<Rock k={0.9} />, 744, 652, 30),
     stand(<Rock k={0.7} />, 1458, 654, 24),
     stand(<MossLog />, 560, 672, 90),
@@ -194,7 +194,7 @@ export const FALLS: ILayout = {
     stand(<Berries />, 1960, 664, 8, "berryB"),
     stand(<Sign icon="lake" />, 2088, 640, 10),
   ],
-  fronts: () => [stand(<Fern k={2.6} />, 160, FRONT_EDGE), stand(<Rock k={1.8} />, 1080, FRONT_EDGE), stand(<Fern k={2.4} />, 2040, FRONT_EDGE)],
+  fronts: () => [grow(<Fern k={2.6} />, 160, FRONT_EDGE), stand(<Rock k={1.8} />, 1080, FRONT_EDGE), grow(<Fern k={2.4} />, 2040, FRONT_EDGE)],
   lamps: [],
   windows: [[1560, 571, 54]],
   props: [

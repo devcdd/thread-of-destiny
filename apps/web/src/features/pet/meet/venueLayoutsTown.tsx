@@ -2,7 +2,7 @@ import { isLampTime } from "@/features/pet/stageRoom";
 import { BeachBall, BigTree, Bench, Boat, Bush, Castle, Cat, Fence, Fountain, Gate, House, Island, Lamp, Log, Mailbox, Palm, Parasol, PicnicMat, Rock, Sailboat, Shell, Sign, Starfish } from "./venueArt";
 import { BalloonCart, BunStall, Bunting, CandyCart, ClawMachine, Crates, FairSkyline, FlowerStall, LanternLine, PhotoBooth, Planter, StallTable, Striker, TicketBooth, TownRow } from "./venueArtTown";
 import { FAR_TREES, FRONT_EDGE, HILLS, houseLookOf, ROAD, ROAD_EDGE, specks, tufts, wildBlooms, type ILayout } from "./venueLayout";
-import { flat, pieceOf, scatter, stand } from "./venuePieces";
+import { flat, grow, pieceOf, scatter, stand } from "./venuePieces";
 import { burst, campfire, crab, lanterns, pet, pickups, staged } from "./venueProps";
 import { balloons, carousel, clawGame, fireworks, photoFlash, striker, wheel } from "./venuePropsTown";
 
@@ -33,10 +33,10 @@ export const VILLAGE: ILayout = {
     stand(<House {...houseLookOf(mine, isLampTime(sky))} />, 500, 580),
     stand(<House {...houseLookOf(ours.look, isLampTime(sky))} />, 1000, 580),
     stand(<House {...houseLookOf(partner, isLampTime(sky))} />, 1500, 580),
-    stand(<BigTree />, 150, 572, 56),
-    stand(<BigTree />, 1250, 562, 56),
-    stand(<BigTree leaf="#8cc68f" />, 1850, 572, 56),
-    stand(<Bush leaf="#9ccf9a" k={0.9} />, 1738, 576, 34),
+    grow(<BigTree />, 150, 572, 56),
+    grow(<BigTree />, 1250, 562, 56),
+    grow(<BigTree leaf="#8cc68f" />, 1850, 572, 56),
+    grow(<Bush leaf="#9ccf9a" k={0.9} />, 1738, 576, 34),
     stand(<Fence />, 1250, 574),
     stand(<Gate isLit={isLampTime(sky)} />, 750, 580),
     stand(<Lamp isLit={isLampTime(sky)} />, 236, 600, 16),
@@ -49,10 +49,10 @@ export const VILLAGE: ILayout = {
     stand(<Sign icon="beach" />, 1888, 640, 10),
   ],
   fronts: () => [
-    stand(<Bush k={1.6} />, 110, FRONT_EDGE),
-    stand(<Bush leaf="#9ccf9a" k={1.4} />, 760, FRONT_EDGE),
-    stand(<Bush k={1.5} />, 1320, FRONT_EDGE),
-    stand(<Bush leaf="#9ccf9a" k={1.6} />, 1910, FRONT_EDGE),
+    grow(<Bush k={1.6} />, 110, FRONT_EDGE),
+    grow(<Bush leaf="#9ccf9a" k={1.4} />, 760, FRONT_EDGE),
+    grow(<Bush k={1.5} />, 1320, FRONT_EDGE),
+    grow(<Bush leaf="#9ccf9a" k={1.6} />, 1910, FRONT_EDGE),
   ],
   lamps: [
     { x: 236, ground: 600 },

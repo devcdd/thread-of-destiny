@@ -54,6 +54,8 @@ export interface IPiece {
   /** 발밑 그림자의 반지름. 0이면 그리지 않는다 */
   shadow: number;
   isFlat: boolean;
+  /** 바람에 기우는 정도. 높이 1마다 옆으로 밀리는 거리다 */
+  sway?: number;
   isHidden?: boolean;
   squash?: ISpring;
 }
@@ -103,7 +105,17 @@ export const pieceOf = (node: ReactNode, x: number, ground: number, { y = ground
 };
 
 export const stand = (node: ReactNode, x: number, ground: number, shadow = 0, id?: string) => pieceOf(node, x, ground, { shadow, id });
+/** 바람에 흔들리는 나무와 덤불 */
+export const grow = (node: ReactNode, x: number, ground: number, shadow = 0, id?: string): IPiece => ({ ...stand(node, x, ground, shadow, id), sway: 0.011 });
 export const flat = (node: ReactNode, x: number, y: number, id?: string) => pieceOf(node, x, y, { id, isFlat: true });
+/** 바람에 흔들리는 풀과 꽃. 키가 작아서 나무보다 크게 기운다 */
+export const sprout = (node: ReactNode, x: number, y: number): IPiece => ({ ...flat(node, x, y), sway: 0.075 });
+
+/** 왼쪽에서 오른쪽으로 훑고 지나가는 바람. x가 가까운 것끼리 비슷하게 기운다 */
+const windAt = (time: number, x: number) => {
+  const t = time * 0.9 - x * 0.006;
+  return Math.sin(t) * 0.65 + Math.sin(t * 2.3 + x * 0.05) * 0.35;
+};
 
 const turn = (ctx: CanvasRenderingContext2D, x: number, y: number, angle: number) => {
   ctx.translate(x, y);
@@ -173,6 +185,7 @@ export const drawPiece = (ctx: CanvasRenderingContext2D, kiln: TStillKiln, piece
   if (piece.shadow > 0) contactShadow(ctx, piece.x, piece.ground + 1, piece.shadow * 1.12, Math.max(5, piece.shadow * 0.2), 0.34);
   ctx.save();
   ctx.translate(piece.x, piece.y);
+  if (piece.sway) ctx.transform(1, 0, windAt(time, piece.x) * piece.sway, 1, 0, 0);
   if (piece.squash) ctx.scale(1 - piece.squash.p * 0.6, 1 + piece.squash.p);
   for (const run of piece.runs) {
     if (hidden?.has(run.part)) continue;

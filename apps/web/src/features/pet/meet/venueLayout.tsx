@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { CURTAINS, WALLS, type IHome } from "@/features/pet/home";
 import { Bloom, Bush, Tuft } from "./venueArt";
-import { flat, scatter, type ILook, type IPiece, type ISceneView } from "./venuePieces";
+import { flat, scatter, sprout, type ILook, type IPiece, type ISceneView } from "./venuePieces";
 import type { TPropMaker } from "./venueProps";
 import type { TSurface } from "./skyPainter";
 import type { ISpotAt } from "./venues";
@@ -79,10 +79,10 @@ type TIsFree = (x: number, y: number) => boolean;
 
 /** 들판에 한 송이씩 핀 꽃. 캐릭터와 앞뒤를 가려야 발밑의 꽃이 신발에 깔린 것처럼 보이지 않는다 */
 export const wildBlooms = (count: number, seed: number, area: ISceneView, isFree: TIsFree, colors?: readonly string[]) =>
-  scatter(count, seed, area, isFree).map(({ x, y, roll }) => flat(<Bloom color={bloomColorOf(roll, colors)} k={0.6 + roll * 0.3} />, x, y));
+  scatter(count, seed, area, isFree).map(({ x, y, roll }) => sprout(<Bloom color={bloomColorOf(roll, colors)} k={0.6 + roll * 0.3} />, x, y));
 
 export const tufts = (count: number, seed: number, area: ISceneView, isFree: TIsFree, color?: string) =>
-  scatter(count, seed, area, isFree).map(({ x, y, roll }) => flat(<Tuft k={0.9 + roll * 0.5} color={color} />, x, y));
+  scatter(count, seed, area, isFree).map(({ x, y, roll }) => sprout(<Tuft k={0.9 + roll * 0.5} color={color} />, x, y));
 
 /** 바닥에 흩어진 작은 것. 조약돌과 꽃잎, 눈 무더기에 쓴다 */
 export const specks = (count: number, seed: number, area: ISceneView, isFree: TIsFree, colors: readonly [string, string], size: readonly [number, number] = [3, 5]) =>

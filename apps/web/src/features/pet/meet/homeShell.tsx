@@ -4,7 +4,7 @@ import { createGround, daylightOf, paintCloud, paintSky } from "./skyPainter";
 import { createStillKiln } from "./stillKiln";
 import { BigTree, Bush, DoorMat, HomeDoor } from "./venueArt";
 import { tufts, wildBlooms } from "./venueLayout";
-import { drawPiece, isSeen, pieceOf, stand, type ISceneView } from "./venuePieces";
+import { drawPiece, grow, isSeen, pieceOf, type ISceneView } from "./venuePieces";
 
 const WALL_CUT = "#fff6ec";
 /** 벽과 바닥이 만나는 높이 */
@@ -53,10 +53,10 @@ export const createHomeShell = ({ span: [left, right], doorX, floorEdge, roof: r
   const lawn = createGround("grass", ["#b3dc92", "#93cb7c"], ground);
   const garden = { left: left - 420, right: right + 420, top: ground + 22, bottom: ground + 190 };
   const yard = [
-    stand(<Bush k={1.1} />, left - 86, ground + 6),
-    stand(<Bush leaf="#9ccf9a" k={1.2} />, right + 92, ground + 6),
-    stand(<BigTree />, left - 230, ground + 2),
-    stand(<BigTree leaf="#8cc68f" />, right + 240, ground + 2),
+    grow(<Bush k={1.1} />, left - 86, ground + 6),
+    grow(<Bush leaf="#9ccf9a" k={1.2} />, right + 92, ground + 6),
+    grow(<BigTree />, left - 230, ground + 2),
+    grow(<BigTree leaf="#8cc68f" />, right + 240, ground + 2),
     ...tufts(34, 23, garden, () => true),
     ...wildBlooms(16, 31, garden, () => true),
   ];
