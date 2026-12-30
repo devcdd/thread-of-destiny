@@ -158,6 +158,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     const key = JSON.stringify([sky?.kind, sky?.night, look]);
     const kept = scenes.get(id);
     if (kept?.key === key) return kept.scene;
+    kept?.scene.release();
     const made = createScene(venueOf(id, homes), { ...homes, sky });
     made.resize(css.ratio * zoomOf(made));
     scenes.set(id, { scene: made, key });
@@ -187,8 +188,11 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   };
 
   const use = (id: TVenueId) => {
+    const next = sceneOf(id);
+    // 떠난 장소의 구운 그림은 버리고, 돌아오면 보이는 것부터 다시 굽는다.
+    if (scene && scene !== next) scene.release();
     venueId = id;
-    scene = sceneOf(id);
+    scene = next;
     venue = scene.venue;
     zoom = zoomOf(scene);
     myWorld = worldOf(true);
@@ -591,6 +595,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       isPaused = true;
       isRunning = false;
       cancelAnimationFrame(frameId);
+      for (const kept of scenes.values()) kept.scene.release();
     },
     /** 조이스틱이 미는 방향. 크기는 0부터 1이다 */
     steer(dx: number, dy: number) {

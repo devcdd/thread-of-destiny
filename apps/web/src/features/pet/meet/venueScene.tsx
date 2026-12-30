@@ -1,7 +1,7 @@
-import type { ReactNode } from "react";
+import { isValidElement, type ReactNode } from "react";
 import { springTo, type ISpot, type ISpring, type IWorld } from "@/features/pet/actor";
 import { CURTAINS, WALLS, type IHome } from "@/features/pet/home";
-import { boxOf, drawStill, inkOfNode, type IInk } from "@/features/pet/ink";
+import { boxOf, inkOfNode, type IInk } from "@/features/pet/ink";
 import { createRoom, FLOOR_END, type TSky } from "@/features/pet/stageRoom";
 import {
   Ball,
@@ -43,6 +43,7 @@ import {
   SwingSeat,
   Tuft,
 } from "./venueArt";
+import { createStillKiln, type TStillKiln } from "./stillKiln";
 import { DEPTH, fitTo, HOME_DOOR, type ISpotAt, type IToy, type IVenue } from "./venues";
 
 /**
@@ -77,6 +78,8 @@ export interface IScene {
   frame: { top: number; bottom: number };
   /** 화면 크기나 배율이 바뀌면 구워 둔 그림을 다시 만든다 */
   resize: (ratio: number) => void;
+  /** 구워 둔 그림을 버린다. 다른 장소에 가 있는 동안 메모리를 잡고 있지 않게 한다 */
+  release: () => void;
   update: (dt: number, world: IWorld) => void;
   drawBack: (ctx: CanvasRenderingContext2D, view: ISceneView) => void;
   drawables: (view: ISceneView) => IDrawable[];
@@ -131,7 +134,25 @@ interface IPiece {
   squash?: ISpring;
 }
 
-const runsOf = (node: ReactNode, seed: number): { runs: IRun[]; inks: IInk[] } => {
+interface IArt {
+  runs: IRun[];
+  inks: IInk[];
+}
+
+/** 같은 그림은 한 번만 읽는다. 나무 여러 그루가 선을 같이 써서 구운 그림도 하나로 끝난다 */
+const arts = new WeakMap<object, Map<string, IArt>>();
+
+const runsOf = (node: ReactNode, seed: number): IArt => {
+  if (!isValidElement(node) || typeof node.type !== "function") return readArt(node, seed);
+  let kinds = arts.get(node.type);
+  if (!kinds) arts.set(node.type, (kinds = new Map()));
+  const key = `${seed}:${JSON.stringify(node.props)}`;
+  let art = kinds.get(key);
+  if (!art) kinds.set(key, (art = readArt(node, seed)));
+  return art;
+};
+
+const readArt = (node: ReactNode, seed: number): IArt => {
   const inks = inkOfNode(node, { width: INK_WIDTH, wobble: 1.2, seed });
   const runs: IRun[] = [];
   for (const ink of inks) {
@@ -182,7 +203,7 @@ const SWAYS: Record<string, (ctx: CanvasRenderingContext2D, t: number) => void> 
   legs: (ctx, t) => ctx.translate(Math.sin(t * 16) * 1.6, 0),
 };
 
-const drawPiece = (ctx: CanvasRenderingContext2D, piece: IPiece, time: number, hidden?: ReadonlySet<string>) => {
+const drawPiece = (ctx: CanvasRenderingContext2D, kiln: TStillKiln, piece: IPiece, time: number, hidden?: ReadonlySet<string>) => {
   if (piece.shadow > 0) {
     ctx.fillStyle = "rgba(48, 38, 60, 0.13)";
     ctx.beginPath();
@@ -196,12 +217,12 @@ const drawPiece = (ctx: CanvasRenderingContext2D, piece: IPiece, time: number, h
     if (hidden?.has(run.part)) continue;
     const sway = SWAYS[run.part];
     if (!sway) {
-      drawStill(ctx, run.inks, piece.isFlat ? undefined : SHADE);
+      kiln.draw(ctx, run.inks, piece.isFlat ? undefined : SHADE);
       continue;
     }
     ctx.save();
     sway(ctx, time + piece.x * 0.013);
-    drawStill(ctx, run.inks);
+    kiln.draw(ctx, run.inks);
     ctx.restore();
   }
   ctx.restore();
@@ -464,8 +485,12 @@ const glow = (ctx: CanvasRenderingContext2D, x: number, y: number, r: number, ti
   ctx.fillRect(x - r, y - r, r * 2, r * 2);
 };
 
+/** 그림을 구워 두는 화소 배율의 상한. 넓은 방과 큰 나무를 기기 배율대로 구우면 메모리를 너무 쓴다 */
+const BAKE_RATIO = 2.6;
+
 const createOutdoor = (venue: IVenue, look: ILook): IScene => {
   const layout = LAYOUTS[venue.id as keyof typeof LAYOUTS];
+  const kiln = createStillKiln();
   const isNight = !!look.sky?.night;
   const far = layout.far(look);
   const flats = layout.flats(look);
@@ -546,7 +571,7 @@ const createOutdoor = (venue: IVenue, look: ILook): IScene => {
       const x = ((cloud.x + time * cloud.speed) % span) - 200;
       ctx.save();
       ctx.translate(x * (1 - CLOUD_DRAG) * 2.4, layout.horizon - 560 + cloud.y);
-      for (const run of cloud.piece.runs) drawStill(ctx, run.inks);
+      for (const run of cloud.piece.runs) kiln.draw(ctx, run.inks);
       ctx.restore();
     }
     ctx.restore();
@@ -632,7 +657,7 @@ const createOutdoor = (venue: IVenue, look: ILook): IScene => {
       const isTiled = !layout.isSea && width > 1200;
       for (let at = 0; at < (isTiled ? 2 : 1); at++) {
         const shifted = { ...piece, x: piece.x + at * 1660, left: piece.left + at * 1660, right: piece.right + at * 1660 };
-        if (isSeen(shifted, seen)) drawPiece(ctx, shifted, time);
+        if (isSeen(shifted, seen)) drawPiece(ctx, kiln, shifted, time);
       }
     }
     ctx.restore();
@@ -649,18 +674,18 @@ const createOutdoor = (venue: IVenue, look: ILook): IScene => {
     ctx.translate(ball.x, ball.ground - ball.lift - ballRadius);
     ctx.rotate(ball.angle);
     ctx.translate(0, ballRadius);
-    drawStill(ctx, ballArt);
+    kiln.draw(ctx, ballArt);
     ctx.restore();
   };
 
   const drawSwing = (ctx: CanvasRenderingContext2D) => {
     if (!swing || !swingFrame || !swingSeat) return;
-    drawPiece(ctx, swingFrame, time);
+    drawPiece(ctx, kiln, swingFrame, time);
     for (const [slot, offset] of swing.slots.entries()) {
       ctx.save();
       ctx.translate(swing.x + offset, 606 - 248);
       ctx.rotate(-swingAngle(slot));
-      drawStill(ctx, swingSeat);
+      kiln.draw(ctx, swingSeat);
       ctx.restore();
     }
   };
@@ -716,7 +741,8 @@ const createOutdoor = (venue: IVenue, look: ILook): IScene => {
     venue,
     isNight,
     frame: { top: 0, bottom: 1070 },
-    resize: () => {},
+    resize: ratio => kiln.setRatio(Math.min(ratio, BAKE_RATIO)),
+    release: () => kiln.release(),
     update(dt, world) {
       time += dt;
       if (cat?.squash) springTo(cat.squash, 0, 3.4, 0.22, dt);
@@ -758,7 +784,7 @@ const createOutdoor = (venue: IVenue, look: ILook): IScene => {
       if (layout.isSea) drawSea(ctx, view);
       drawFar(ctx, view);
       drawGround(ctx, view);
-      for (const piece of flats) if (isSeen(piece, view)) drawPiece(ctx, piece, time);
+      for (const piece of flats) if (isSeen(piece, view)) drawPiece(ctx, kiln, piece, time);
       ctx.strokeStyle = "rgba(255, 255, 255, 0.85)";
       ctx.lineWidth = 2.4;
       for (const ripple of ripples) {
@@ -772,9 +798,9 @@ const createOutdoor = (venue: IVenue, look: ILook): IScene => {
     },
     drawables(view) {
       const list: IDrawable[] = [];
-      for (const piece of stands) if (isSeen(piece, view)) list.push({ ground: piece.ground, draw: ctx => drawPiece(ctx, piece, time) });
-      if (venue.toys.some(toy => toy.kind === "castle")) list.push({ ground: 716, draw: ctx => drawPiece(ctx, castles[castle]!, time) });
-      if (fire) list.push({ ground: fire.ground, draw: ctx => drawPiece(ctx, fire, time, isFireLit ? undefined : unlit) });
+      for (const piece of stands) if (isSeen(piece, view)) list.push({ ground: piece.ground, draw: ctx => drawPiece(ctx, kiln, piece, time) });
+      if (venue.toys.some(toy => toy.kind === "castle")) list.push({ ground: 716, draw: ctx => drawPiece(ctx, kiln, castles[castle]!, time) });
+      if (fire) list.push({ ground: fire.ground, draw: ctx => drawPiece(ctx, kiln, fire, time, isFireLit ? undefined : unlit) });
       if (ball) list.push({ ground: ball.ground, draw: drawBall });
       if (swing) list.push({ ground: 604, draw: drawSwing });
       for (const duck of ducks) {
@@ -785,7 +811,7 @@ const createOutdoor = (venue: IVenue, look: ILook): IScene => {
             ctx.save();
             ctx.translate(at.x, at.y + Math.sin(time * 3 + duck.phase) * 1.5);
             ctx.scale(at.faces, 1);
-            drawStill(ctx, duck.inks);
+            kiln.draw(ctx, duck.inks);
             ctx.restore();
           },
         });
@@ -793,7 +819,7 @@ const createOutdoor = (venue: IVenue, look: ILook): IScene => {
       if (crab) {
         const lap = (time * 26) % ((crab.to - crab.from) * 2);
         const x = crab.from + (lap > crab.to - crab.from ? (crab.to - crab.from) * 2 - lap : lap);
-        list.push({ ground: 622, draw: ctx => drawPiece(ctx, { ...crab.piece, x, y: 622, ground: 622 }, time) });
+        list.push({ ground: 622, draw: ctx => drawPiece(ctx, kiln, { ...crab.piece, x, y: 622, ground: 622 }, time) });
       }
       return list;
     },
@@ -801,9 +827,9 @@ const createOutdoor = (venue: IVenue, look: ILook): IScene => {
       for (const [index, { piece, phase }] of butterflies.entries()) {
         const x = 320 + Math.sin(time * 0.5 + phase) * 150 + Math.sin(time * 1.3 + phase) * 30;
         const y = 600 + Math.cos(time * 0.7 + phase * 1.7) * 44 - index * 12;
-        if (x > view.left - 30 && x < view.right + 30) drawPiece(ctx, { ...piece, x, y }, time + phase);
+        if (x > view.left - 30 && x < view.right + 30) drawPiece(ctx, kiln, { ...piece, x, y }, time + phase);
       }
-      for (const piece of fronts) if (isSeen(piece, view)) drawPiece(ctx, piece, time);
+      for (const piece of fronts) if (isSeen(piece, view)) drawPiece(ctx, kiln, piece, time);
     },
     drawLights(ctx, darkness) {
       if (darkness < 0.05 && !isFireLit) return;
@@ -855,8 +881,6 @@ const createOutdoor = (venue: IVenue, look: ILook): IScene => {
   };
 };
 
-/** 집 그림을 구워 두는 화소 배율의 상한. 넓은 방을 통째로 구워서 기기 배율대로 구우면 메모리를 너무 쓴다 */
-const HOME_BAKE_RATIO = 2.6;
 const WALL_CUT = "#fff6ec";
 /** 벽과 바닥이 만나는 높이 */
 const WALL_FOOT = 206;
@@ -868,6 +892,7 @@ const YARD = 452;
 /** 집 안. 방 그림 둘레에 지붕과 벽 두께, 마당을 덧그려서 집을 잘라 본 단면처럼 보인다 */
 const createHome = (venue: IVenue, home: IHome, sky: TSky | null | undefined): IScene => {
   const room = createRoom();
+  const kiln = createStillKiln();
   const door = pieceOf(<HomeDoor />, HOME_DOOR.x, WALL_FOOT + 2, { isFlat: true });
   const mat = pieceOf(<DoorMat />, HOME_DOOR.x, WALL_FOOT + 6, { isFlat: true });
   const [left, right] = venue.span;
@@ -913,7 +938,12 @@ const createHome = (venue: IVenue, home: IHome, sky: TSky | null | undefined): I
       return room.isNight;
     },
     frame: { top: CEILING - 240, bottom: 560 },
-    resize: ratio => room.set({ ratio: Math.min(ratio, HOME_BAKE_RATIO), box: { left: left - 30, right: right + 30, top: CEILING - 70, bottom: FLOOR_END } }, home, sky, false),
+    resize(ratio) {
+      const baked = Math.min(ratio, BAKE_RATIO);
+      room.set({ ratio: baked, box: { left: left - 30, right: right + 30, top: CEILING - 70, bottom: FLOOR_END } }, home, sky, false);
+      kiln.setRatio(baked);
+    },
+    release: () => kiln.release(),
     update(dt, world) {
       time += dt;
       room.update(dt, world);
@@ -921,8 +951,8 @@ const createHome = (venue: IVenue, home: IHome, sky: TSky | null | undefined): I
     },
     drawBack(ctx) {
       room.drawBack(ctx, false);
-      drawPiece(ctx, door, 0);
-      drawPiece(ctx, mat, 0);
+      drawPiece(ctx, kiln, door, 0);
+      drawPiece(ctx, kiln, mat, 0);
     },
     drawables: () => [{ ground: room.floorBase, draw: ctx => room.drawFloorItems(ctx) }],
     drawFront(ctx, view) {
@@ -937,7 +967,7 @@ const createHome = (venue: IVenue, home: IHome, sky: TSky | null | undefined): I
       ctx.clip();
       paintOutside(ctx, view, left, right - left);
       ctx.restore();
-      for (const piece of yard) if (isSeen(piece, view)) drawPiece(ctx, piece, time);
+      for (const piece of yard) if (isSeen(piece, view)) drawPiece(ctx, kiln, piece, time);
       ctx.strokeStyle = "#2d2b28";
       ctx.lineWidth = 3;
       for (const [x, y, width, height, fill] of [
@@ -951,7 +981,7 @@ const createHome = (venue: IVenue, home: IHome, sky: TSky | null | undefined): I
         ctx.fillRect(x, y, width, height);
         ctx.strokeRect(x, y, width, height);
       }
-      drawPiece(ctx, roof, 0);
+      drawPiece(ctx, kiln, roof, 0);
     },
     drawLights: (ctx, darkness) => room.drawLights(ctx, darkness),
     toyAt: toy => toy,
