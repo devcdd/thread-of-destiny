@@ -341,7 +341,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   const restMate = () => {
     isMateLive = false;
     mateLast = undefined;
-    isLinked = false;
+    setLinked(false);
     mateAt = "partnerHome";
     mate.setDriven(false);
     mateSeat = undefined;
@@ -1004,6 +1004,12 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     travel(to: TVenueId) {
       if (to !== venueId) travel(to);
     },
+    /** 화면이 가려져서 상대에게 나갔다고 알릴 때 부른다. 상대 화면은 내가 나가면 손을 놓아서, 잡은 채로 두면 돌아왔을 때 내 화면만 잡고 있다 */
+    letGo() {
+      if (!isLinked || !isMateLive) return;
+      setLinked(false);
+      hud();
+    },
     /** 상대가 보낸 자리와 사건. state가 없으면 상대가 만나기에서 나간 것이다 */
     remote(state: IMeetState | null, happened: TMeetEvent[] = []) {
       if (!input) return;
@@ -1025,6 +1031,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       if (!isMateHere()) {
         mateSeat = undefined;
         if (wasHere) marks.emit("dust", mate.place.x, mate.ground - 30);
+        // 혼자 놀던 캐릭터와 잡은 손을 두면, 다른 장소로 들어온 상대는 잡은 줄 모르는데 나만 그 장소로 끌려간다.
+        if (!wasLive) setLinked(false);
         return;
       }
       const to = { x: state.x, ground: state.g };

@@ -198,6 +198,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
     return () => {
       linkRef.current = undefined;
       link.close();
+      stage.letGo();
     };
   }, [isOn]);
 
