@@ -40,10 +40,10 @@ import { CameraIcon, ScheduleScanDialog } from "./ScheduleScanDialog";
 import { ScheduleLegend } from "./ScheduleLegend";
 import { dayCellLabel } from "@/features/calendar/dayCellLabel";
 import { decoPiecesOf } from "@/features/calendar/decos";
-import { dayRowsOf } from "@/features/calendar/dayRows";
+import { byDayOrder, dayRowsOf } from "@/features/calendar/dayRows";
 import { foodRecordsOf } from "@/features/calendar/foodRecords";
 import { useLabelSize } from "@/features/calendar/useLabelSize";
-import { byCellPriority, coversDay, isMultiDay, layoutWeek, type ISpanPiece } from "@/features/calendar/spanLayout";
+import { cellRank, coversDay, isMultiDay, layoutWeek, type ISpanPiece } from "@/features/calendar/spanLayout";
 import { dayTimeLabel, upcomingTimeLabel } from "@/features/calendar/scheduleTime";
 import { SubscribeDialog } from "./SubscribeDialog";
 import { useDayRangeDrag, type TDayRange } from "@/features/calendar/useDayRangeDrag";
@@ -95,6 +95,7 @@ interface ICellLabel extends IChipPaint {
   key: string;
   text: string;
   optional?: boolean;
+  rank?: number;
   /** 먹도감이나 놀도감에서 온 것이면 이름 앞에 붙이는 그림 */
   Icon?: typeof FoodBookIcon;
 }
@@ -360,7 +361,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
       .finally(() => setIsDownloading(false));
   };
 
-  /** 그날 칸에 넣을 하루짜리 이름표. 우리 일정이 +n으로 밀리지 않게 ours가 폰 일정보다 먼저 줄을 차지한다 */
+  /** 그날 칸에 넣을 하루짜리 이름표. 줄이 모자라면 기념일, 일정, 먹은 음식 순으로 남긴다. 우리 일정이 +n으로 밀리지 않게 ours가 폰 일정보다 먼저 줄을 차지한다 */
   const labelsOf = (day: string): { ours: ICellLabel[]; others: ICellLabel[] } => {
     const items = itemsOf(day);
     return {
@@ -368,9 +369,9 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
         ...items.anniversaries.map(a => ({ key: a.key, text: a.title, color: RED_INK, background: mixWithCard("var(--color-thread)", 14) })),
         ...items.schedules
           .filter(s => !isMultiDay(s))
-          .sort(byCellPriority)
-          .map(s => ({ key: keyOf(s), text: s.title, ...paintOf(s).chip, Icon: s.playId ? PlayBookIcon : undefined })),
-        ...items.foods.map(f => ({ key: `food:${f.id}`, text: f.name, color: "var(--color-ink)", background: "transparent", Icon: FoodBookIcon })),
+          .sort(byDayOrder)
+          .map(s => ({ key: keyOf(s), text: s.title, rank: 1 + cellRank(s), ...paintOf(s).chip, Icon: s.playId ? PlayBookIcon : undefined })),
+        ...items.foods.map(f => ({ key: `food:${f.id}`, text: f.name, color: "var(--color-ink)", background: "transparent", rank: Number.MAX_SAFE_INTEGER, Icon: FoodBookIcon })),
       ],
       others: [
         ...items.phoneEvents.filter(event => !isMultiDay(event)).map(event => ({ key: `phone:${event.id}`, text: event.title, ...chipOf(event.color) })),

@@ -67,23 +67,23 @@ export const isMultiDay = (s: Pick<ISchedule, "startsOn" | "endsOn">) => s.start
 
 export const coversDay = (s: Pick<ISchedule, "startsOn" | "endsOn">, day: string) => s.startsOn <= day && day <= s.endsOn;
 
-/** 좁은 칸에 먼저 넣을 일정 순서. 매주 반복에 밀려 둘의 약속이 +n에 숨지 않게, 한 번뿐인 일정을 앞에 두고 그 안에서 함께하는 일정을 앞에 둔다 */
-export const byCellPriority = (a: ISchedule, b: ISchedule) =>
-  Number(Boolean(a.repeat)) - Number(Boolean(b.repeat)) || Number(b.together) - Number(a.together);
+/** 좁은 칸에 남길 일정의 순위. 작을수록 먼저 남긴다. 매주 반복에 밀려 둘의 약속이 +n에 숨지 않게, 한 번뿐인 일정을 앞에 두고 그 안에서 함께하는 일정을 앞에 둔다 */
+export const cellRank = (s: Pick<ISchedule, "repeat" | "together">) => (s.repeat ? 2 : 0) + (s.together ? 0 : 1);
 
 /** 그날의 기념일과 일정 이름. 앞에 있을수록 중요해서, 한 줄에 다 못 쓰면 뒤를 줄인다 */
 export const dayTitlesOf = ({ schedules, anniversaries }: { schedules: ISchedule[]; anniversaries: IAnniversary[] }, day: string) => [
   ...anniversaries.filter(each => each.day === day).map(each => each.title),
-  ...schedules.filter(each => coversDay(each, day)).sort(byCellPriority).map(each => each.title),
+  ...schedules.filter(each => coversDay(each, day)).sort((a, b) => cellRank(a) - cellRank(b)).map(each => each.title),
 ];
 
 /**
  * 달력 한 주의 칸마다 그릴 줄을 정한다. rows는 다 펼쳤을 때의 줄이고 접었을 때는 앞의 limit줄만 보인다. null은 이웃 칸 막대와 줄을 맞추려고 비워 둔 줄이다.
  * 여러 날 막대는 이 주의 첫날부터 끝날까지 한 줄로 이을 수 있을 때만 limit줄 안에 놓고 하루짜리 이름표보다 먼저 줄을 준다. 폰 일정의 막대는 그날 우리 일정이 한 줄은 보이게 남긴다.
+ * labelsOf는 이름표를 칸에 보일 순서대로 준다. 줄이 모자라면 ours의 rank가 작은 것부터 남기고 others는 그다음에 남긴다. 남긴 것은 받은 순서대로 놓는다.
  * 이을 수 없는 막대는 limit 아래에 두고, 이름표까지 넣고도 줄이 남는 날에만 조각으로 꺼내 보인다.
  * optional인 이름표는 그러고도 자리가 남을 때만 보이고, 넘쳐도 hiddenCount에 세지 않는다
  */
-export const layoutWeek = <T extends { optional?: boolean }>(
+export const layoutWeek = <T extends { optional?: boolean; rank?: number }>(
   week: TWeek,
   { schedules, phoneEvents, labelsOf }: { schedules: readonly ISchedule[]; phoneEvents: readonly IPhoneEvent[]; labelsOf: (day: string) => { ours: readonly T[]; others: readonly T[] } },
   limit: number,
@@ -131,8 +131,13 @@ export const layoutWeek = <T extends { optional?: boolean }>(
     while (rows[index]?.[row]) row += 1;
     return row;
   };
-  queues.forEach((queue, index) => {
-    while (queue[0] && !queue[0].optional && freeRow(index) < limit) (rows[index] ??= [])[freeRow(index)] = queue.shift();
+  labels.forEach(({ ours, others }, index) => {
+    const free = Array.from({ length: limit }, (_, row) => row).filter(row => !rows[index]?.[row]);
+    const byRank = [...[...ours].sort((a, b) => (a.rank ?? 0) - (b.rank ?? 0)), ...others].filter(label => !label.optional);
+    const kept = new Set(byRank.slice(0, free.length));
+    const queue = queues[index] ?? [];
+    queue.filter(label => kept.has(label)).forEach((label, order) => ((rows[index] ??= [])[free[order]!] = label));
+    queues[index] = queue.filter(label => !kept.has(label));
   });
 
   for (const span of folded) {

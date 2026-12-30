@@ -192,13 +192,13 @@ struct CalendarWeekLayout {
         }
         slots = stacked ?? []
 
-        for single in ourSingles + singles.filter(\.item.isPhone) {
-            let day = single.days.lowerBound
-            if let lane = (0..<limits[day]).first(where: { isFree($0, on: day) }) {
-                slots.append(CalendarSlot(item: single.item, from: day, length: 1, lane: lane))
-            } else {
-                hidden[day] += 1
-            }
+        for day in week.indices {
+            let waiting = (ourSingles + singles.filter(\.item.isPhone)).filter { $0.days.lowerBound == day }.map(\.item)
+            let free = (0..<limits[day]).filter { isFree($0, on: day) }
+            // items는 중요한 순서라 앞에서부터 남기고, 남긴 것만 시각순으로 놓는다.
+            let kept = Self.inDayOrder(waiting.prefix(free.count))
+            slots += zip(kept, free).map { item, lane in CalendarSlot(item: item, from: day, length: 1, lane: lane) }
+            hidden[day] += waiting.count - kept.count
         }
         for bar in folded {
             var start = bar.days.lowerBound
@@ -215,6 +215,14 @@ struct CalendarWeekLayout {
                 }
             }
         }
+    }
+
+    /// 기념일과 종일 일정, 이른 시각 순이고 폰 일정은 우리 일정 뒤다. 때가 같으면 받은 순서를 지킨다
+    private static func inDayOrder(_ items: some Sequence<WidgetSummary.CalendarItem>) -> [WidgetSummary.CalendarItem] {
+        items.enumerated()
+            .map { (key: ($1.isPhone ? 1 : 0, $1.startTime ?? "", $0), item: $1) }
+            .sorted { $0.key < $1.key }
+            .map(\.item)
     }
 
     private func isFree(_ lane: Int, on day: Int) -> Bool { !slots.contains { $0.lane == lane && $0.days.contains(day) } }

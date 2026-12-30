@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { IAnniversary, ISchedule } from "./api";
 import type { IPhoneEvent } from "./phoneEvents";
 import { addDays } from "@/shared/lib/dates";
-import { byCellPriority, coversDay, dayTitlesOf, isMultiDay, layoutWeek } from "./spanLayout";
+import { cellRank, coversDay, dayTitlesOf, isMultiDay, layoutWeek } from "./spanLayout";
 
 const schedule = (id: string, startsOn: string, endsOn: string, startTime: string | null = null): ISchedule => ({
   id,
@@ -26,6 +26,7 @@ const week = [null, null, "2026-12-01", "2026-12-02", "2026-12-03", "2026-12-04"
 
 interface ILabel {
   key: string;
+  rank?: number;
   optional?: boolean;
 }
 
@@ -34,7 +35,7 @@ const phone = (id: string, startsOn: string, endsOn: string) => ({ id, title: id
 /** 하루짜리 일정은 이름표로, 여러 날 일정은 막대로 놓는다. holidays는 자리가 남을 때만 보이는 이름표다 */
 const layout = (ours: ISchedule[], events: IPhoneEvent[] = [], { limit = 2, holidays = {} }: { limit?: number; holidays?: Record<string, string> } = {}) => {
   const singles = (items: readonly { id: string; startsOn: string; endsOn: string }[], day: string): ILabel[] =>
-    items.filter(each => !isMultiDay(each) && each.startsOn === day).map(each => ({ key: each.id }));
+    items.filter(each => !isMultiDay(each) && each.startsOn === day).map(each => ({ key: each.id, rank: "together" in each ? cellRank(each as ISchedule) : undefined }));
   const labelsOf = (day: string) => ({ ours: singles(ours, day), others: [...singles(events, day), ...(holidays[day] ? [{ key: holidays[day], optional: true }] : [])] });
   return layoutWeek(week, { schedules: ours, phoneEvents: events, labelsOf }, limit);
 };
@@ -175,7 +176,7 @@ it("일정을 아무렇게나 놓아도 열린 쪽에는 이어진 조각이 있
   }
 });
 
-describe("byCellPriority", () => {
+describe("cellRank", () => {
   const day = "2026-12-02";
   const repeat = { unit: "week" as const, weekdays: [3], until: null, startsOn: day, endsOn: day };
 
@@ -186,12 +187,20 @@ describe("byCellPriority", () => {
       schedule("dentist", day, day, "10:00"),
       { ...schedule("dinner", day, day, "19:00"), together: true },
     ];
-    expect(list.sort(byCellPriority).map(s => s.id)).toEqual(["dinner", "dentist", "date-night", "pilates"]);
+    expect(list.sort((a, b) => cellRank(a) - cellRank(b)).map(s => s.id)).toEqual(["dinner", "dentist", "date-night", "pilates"]);
   });
 
-  it("중요한 정도가 같으면 받은 시간순을 지킨다", () => {
-    const list = [schedule("morning", day, day, "09:00"), schedule("noon", day, day, "12:00"), schedule("night", day, day, "21:00")];
-    expect(list.sort(byCellPriority).map(s => s.id)).toEqual(["morning", "noon", "night"]);
+  it("줄이 모자라면 순위가 앞선 일정을 남기고, 남긴 일정은 받은 시각순으로 놓는다", () => {
+    const list = [
+      { ...schedule("pilates", day, day, "07:00"), repeat },
+      schedule("dentist", day, day, "10:00"),
+      { ...schedule("dinner", day, day, "19:00"), together: true },
+    ];
+    const cells = layout(list, [phone("meeting", day, day)]);
+    expect(rowsOf(cells, day)).toEqual(["dentist", "dinner", "pilates", "meeting"]);
+    expect(cells.get(day)?.hiddenCount).toBe(2);
+    expect(shownOf(layout(list, [], { limit: 1 }), day, 1)).toEqual(["dinner"]);
+    expect(rowsOf(layout(list, [], { limit: 3 }), day)).toEqual(["pilates", "dentist", "dinner"]);
   });
 });
 

@@ -11,7 +11,7 @@ import (
 
 // 캘린더 위젯(1주, 2주, 한 달)이 그릴 것. 폰 일정은 서버에 없어서 들어가지 않는다.
 type widgetCalendar struct {
-	// 칸에 넣을 순서대로다. 앞에 있을수록 +n에 숨지 않는다.
+	// 칸이 모자랄 때 남길 순서대로다. 앞에 있을수록 +n에 숨지 않는다. 칸 안에서 시각순으로 놓는 것은 위젯이 한다.
 	Items []widgetCalendarItem `json:"items"`
 	// 쉬는 날(YYYY-MM-DD)
 	Holidays []string `json:"holidays"`
@@ -132,7 +132,7 @@ func (a *Service) widgetCalendarOf(ctx context.Context, u core.User, today core.
 	return res, nil
 }
 
-// calendarItems는 웹 달력의 칸(spanLayout.ts의 byCellPriority)과 같은 순서로 놓는다.
+// calendarItems는 웹 달력의 칸(spanLayout.ts의 cellRank)이 일정을 남기는 순서로 놓는다.
 // 기념일, 한 번뿐인 일정, 반복 일정 순이고 그 안에서 함께하는 일정이 앞이다.
 func calendarItems(schedules []schedule.Schedule, anniversaries []core.Anniversary, me string) []widgetCalendarItem {
 	items := []widgetCalendarItem{}
