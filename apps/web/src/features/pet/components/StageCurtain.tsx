@@ -5,8 +5,8 @@ const HEARTS = ["#ff8fa6", "#ffd98a", "#a8ddd0"];
 
 /** 걷히는 움직임이 끝나는 시간. index.css의 stage-curtain과 맞춘다 */
 const OPEN_MS = 480;
-/** 이만큼 기다려도 준비되지 않으면 지금 그림대로 연다 */
-const WAIT_MS = 1600;
+/** 이만큼 기다려도 준비되지 않으면 지금 그림대로 연다. 만나기에 처음 들어갈 때 기다리는 시간(meetStage의 ENTER_SECONDS)과 같다 */
+const WAIT_MS = 3200;
 
 /** GPU 그림이 준비될 때까지 방을 덮는 천. 준비되면 캐릭터를 가운데 두고 둥글게 걷힌다. 만나기에서 장소를 옮길 때 덮는 천(meetPainter)과 같은 무늬다 */
 export const StageCurtain = ({ isReady, isNight }: { isReady: boolean; isNight: boolean }) => {

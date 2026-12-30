@@ -11,26 +11,26 @@ export const useGpuPainter = (stageRef: RefObject<TPetStage | undefined>, isOn: 
   const [isShown, setIsShown] = useState(false);
   useEffect(() => {
     if (!isOn) return;
-    return keepGpu(async (onLost, isStale) => {
-      // 버린 컨텍스트는 되살릴 수 없어서 켤 때마다 canvas를 새로 만든다.
-      const canvas = document.createElement("canvas");
-      canvas.className = "absolute inset-0 size-full motion-safe:animate-[fade-in_240ms_ease-out]";
-      const { createGpuPainter } = await import("./gpu/gpuPainter");
-      const painter = await createGpuPainter(canvas, onLost).catch((reason: unknown) => {
-        setIsShown(true);
-        throw reason;
-      });
-      if (isStale()) return () => painter.destroy();
-      stageRef.current?.replacePainter(painter, () => {
-        hostRef.current?.append(canvas);
-        setIsShown(true);
-      });
-      return () => {
-        stageRef.current?.restorePainter();
-        painter.destroy();
-        canvas.remove();
-      };
-    });
+    return keepGpu(
+      async (onLost, isStale) => {
+        // 버린 컨텍스트는 되살릴 수 없어서 켤 때마다 canvas를 새로 만든다.
+        const canvas = document.createElement("canvas");
+        canvas.className = "absolute inset-0 size-full motion-safe:animate-[fade-in_240ms_ease-out]";
+        const { createGpuPainter } = await import("./gpu/gpuPainter");
+        const painter = await createGpuPainter(canvas, onLost);
+        if (isStale()) return () => painter.destroy();
+        stageRef.current?.replacePainter(painter, () => {
+          hostRef.current?.append(canvas);
+          setIsShown(true);
+        });
+        return () => {
+          stageRef.current?.restorePainter();
+          painter.destroy();
+          canvas.remove();
+        };
+      },
+      () => setIsShown(true),
+    );
   }, [isOn, stageRef]);
   return { hostRef, isSettled: isShown || !isOn };
 };

@@ -1,3 +1,5 @@
+import { NoWebGlError } from "@/features/pet/keepGpu";
+
 export interface ITexture {
   texture: WebGLTexture;
 }
@@ -71,7 +73,7 @@ export class Gpu {
 
   constructor(readonly canvas: HTMLCanvasElement) {
     const gl = canvas.getContext("webgl2", { alpha: true, premultipliedAlpha: true, antialias: false, depth: false, stencil: false, powerPreference: "high-performance", failIfMajorPerformanceCaveat: true });
-    if (!gl) throw new Error("WebGL2를 쓸 수 없어요");
+    if (!gl) throw new NoWebGlError("WebGL2를 쓸 수 없어요");
     this.gl = gl;
     this.isHdr = Boolean(gl.getExtension("EXT_color_buffer_float") ?? gl.getExtension("EXT_color_buffer_half_float"));
     this.empty = gl.createVertexArray();

@@ -10,27 +10,27 @@ export const useMeetGpu = (stageRef: RefObject<TMeetStage | undefined>, isOn: bo
   const hostRef = useRef<HTMLDivElement>(null);
   useEffect(() => {
     if (!isOn) return;
-    return keepGpu(async (onLost, isStale) => {
-      const canvas = document.createElement("canvas");
-      const top = document.createElement("canvas");
-      for (const each of [canvas, top]) each.className = "absolute inset-0 size-full";
-      const { createMeetGpu } = await import("./meetGpu");
-      const gpu = await createMeetGpu(canvas, top, onLost).catch((reason: unknown) => {
-        stageRef.current?.giveUpGpu();
-        throw reason;
-      });
-      if (isStale()) return () => gpu.destroy();
-      hostRef.current?.append(canvas, top);
-      stageRef.current?.setGpu(gpu);
-      return () => {
-        stageRef.current?.setGpu(undefined);
-        gpu.destroy();
-        canvas.remove();
-        top.remove();
-        // 크기를 0으로 줄여야 iOS가 canvas 메모리를 바로 돌려준다.
-        top.width = top.height = 0;
-      };
-    });
+    return keepGpu(
+      async (onLost, isStale) => {
+        const canvas = document.createElement("canvas");
+        const top = document.createElement("canvas");
+        for (const each of [canvas, top]) each.className = "absolute inset-0 size-full";
+        const { createMeetGpu } = await import("./meetGpu");
+        const gpu = await createMeetGpu(canvas, top, onLost);
+        if (isStale()) return () => gpu.destroy();
+        hostRef.current?.append(canvas, top);
+        stageRef.current?.setGpu(gpu);
+        return () => {
+          stageRef.current?.setGpu(undefined);
+          gpu.destroy();
+          canvas.remove();
+          top.remove();
+          // 크기를 0으로 줄여야 iOS가 canvas 메모리를 바로 돌려준다.
+          top.width = top.height = 0;
+        };
+      },
+      () => stageRef.current?.giveUpGpu(),
+    );
   }, [isOn, stageRef, stageKey]);
   return hostRef;
 };
