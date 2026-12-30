@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { IScheduleRepeat } from "./api";
-import { dayTimeLabel, isScheduleOver, lostStartsOf, pastSpansOf, startsBetween, upcomingTimeLabel } from "./scheduleTime";
+import { dayTimeLabel, isScheduleOver, lostStartsOf, pastSpansOf, startsBetween, upcomingTimeLabel, upcomingTimeLines } from "./scheduleTime";
 
 const every = (unit: IScheduleRepeat["unit"], weekdays: number[] = [], until: string | null = null) => ({ unit, weekdays, until });
 const from = (startsOn: string, repeat: IScheduleRepeat | null = null, endsOn = startsOn) => ({ startsOn, endsOn, repeat });
@@ -124,6 +124,12 @@ describe("upcomingTimeLabel", () => {
     expect(upcomingTimeLabel(at("2027-07-11"), "2026-12-23")).toBe("2027년 7월 11일 (일) 하루 종일");
     expect(upcomingTimeLabel(at("2027-07-31", "2027-08-02"), "2026-12-23")).toBe("2027년 7월 31일 (토) ~ 8월 2일 (월)");
     expect(upcomingTimeLabel(at("2027-07-11"), "2027-01-02")).toBe("7월 11일 (일) 하루 종일");
+  });
+
+  it("두 줄로 나누면 하루 일정은 날짜와 시각, 여러 날 일정은 ~까지와 그 뒤다", () => {
+    expect(upcomingTimeLines(at("2027-01-02", "2027-01-02", "11:30", "20:30"), "2026-12-30")).toEqual(["2027년 1월 2일 (토)", "오전 11:30 ~ 오후 8:30"]);
+    expect(upcomingTimeLines(at("2027-01-28"), "2026-12-30")).toEqual(["2027년 1월 28일 (목)", "하루 종일"]);
+    expect(upcomingTimeLines(at("2027-01-04", "2027-01-06", "14:00", "18:00"))).toEqual(["1월 4일 (월) 오후 2:00 ~", "6일 (수) 오후 6:00"]);
   });
 });
 

@@ -5,7 +5,7 @@ import { useCreatePhoneEventsMutation, useCreateSchedulesMutation, useScanSchedu
 import { toNativeWhen } from "@/features/calendar/phoneEvents";
 import { useWritablePhoneCalendars } from "@/features/calendar/queries";
 import { toScanImage } from "@/features/calendar/scanPhoto";
-import { upcomingTimeLabel } from "@/features/calendar/scheduleTime";
+import { upcomingTimeLines } from "@/features/calendar/scheduleTime";
 import { focusCalendarDay } from "@/features/calendar/viewedDay";
 import { PHOTO_ACCEPT } from "@/features/diary/components/Photos";
 import type { IMe } from "@/shared/api/types";
@@ -42,7 +42,7 @@ const Check = ({ isOn }: { isOn: boolean }) => (
   </span>
 );
 
-const whenLabelOf = (draft: TScanDraft, today: string) => upcomingTimeLabel({ ...draft, startTime: draft.startTime || null, endTime: draft.endTime || null }, today);
+const whenLinesOf = (draft: TScanDraft, today: string) => upcomingTimeLines({ ...draft, startTime: draft.startTime || null, endTime: draft.endTime || null }, today);
 
 /**
  * 사진으로 일정 등록. 슈퍼 프리미엄이 사진과 요청 글을 올리면 AI가 일정을 읽고, 확실하지 않은 것은 선택지를 붙여 되묻는다.
@@ -333,7 +333,12 @@ export const ScheduleScanDialog = ({ me, onClose }: { me: IMe; onClose: () => vo
                       className={cx("flex w-full items-center gap-3 rounded-xl border px-4 py-2.5 text-left transition-colors", isOn ? "border-ink/40 bg-ink/4" : "border-line bg-card opacity-60")}
                     >
                       <span className="min-w-0 flex-1">
-                        <span className="block text-[0.9rem] font-bold break-keep">{whenLabelOf(draft, me.today)}</span>
+                        {whenLinesOf(draft, me.today).map((line, at) => (
+                          // 하루 일정의 둘째 줄은 시각이라 날짜와 가려 보이게 옅게 쓴다. 여러 날 일정은 두 줄 다 날짜로 시작한다.
+                          <span key={line} className={cx("block text-[0.9rem] font-bold break-keep", at === 1 && draft.startsOn === draft.endsOn && "text-ink/70")}>
+                            {line}
+                          </span>
+                        ))}
                         <span className="block truncate text-[0.9rem]">{draft.title}</span>
                         {draft.repeat && (
                           <span className="block text-[0.8rem] break-keep text-muted">

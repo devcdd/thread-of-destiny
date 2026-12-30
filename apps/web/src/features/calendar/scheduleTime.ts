@@ -85,15 +85,21 @@ export const clockLabel = ({ startTime, endTime }: Pick<ISchedule, "startTime" |
  * 다가오는 일정 목록에서 일정이 언제인지. 줄이 길면 뒤의 장소가 잘려서, 끝나는 날이 같은 달이면 "1월 4일 (월) ~ 6일 (수)"처럼 날짜만 쓴다.
  * 앞으로 100일만 보여 주는 목록이라 연도를 빼고, 더 먼 일정에는 yearFrom에 오늘을 줘서 올해가 아닌 날에만 연도를 붙인다
  */
-export const upcomingTimeLabel = (s: Pick<ISchedule, "startsOn" | "endsOn" | "startTime" | "endTime">, yearFrom?: string) => {
+export const upcomingTimeLabel = (s: Pick<ISchedule, "startsOn" | "endsOn" | "startTime" | "endTime">, yearFrom?: string) => upcomingTimeLines(s, yearFrom).join(" ");
+
+/**
+ * upcomingTimeLabel을 두 줄로 나눈 것. 하루 일정은 날짜와 시각, 여러 날 일정은 "~"까지와 그 뒤다.
+ * 한 줄에 다 안 들어가는 좁은 자리에서 시각 한가운데가 끊기지 않게 줄마다 따로 그릴 때 쓴다
+ */
+export const upcomingTimeLines = (s: Pick<ISchedule, "startsOn" | "endsOn" | "startTime" | "endTime">, yearFrom?: string) => {
   const startDay = formatDayLabel(s.startsOn, yearFrom ?? s.startsOn);
-  if (s.startsOn === s.endsOn) return `${startDay} ${clockLabel(s)}`;
+  if (s.startsOn === s.endsOn) return [startDay, clockLabel(s)];
   const start = `${startDay}${s.startTime ? ` ${formatClock(s.startTime)}` : ""}`;
   const end =
     monthOf(s.startsOn) === monthOf(s.endsOn)
       ? `${Number(s.endsOn.slice(8))}일 (${WEEKDAY_LABELS[weekdayOf(s.endsOn)]})`
       : formatDayLabel(s.endsOn, yearFrom ? s.startsOn : s.endsOn);
-  return `${start} ~ ${end}${s.endTime ? ` ${formatClock(s.endTime)}` : ""}`;
+  return [`${start} ~`, `${end}${s.endTime ? ` ${formatClock(s.endTime)}` : ""}`];
 };
 
 /**
