@@ -199,7 +199,7 @@ const CONFETTI = ["#f7b2c4", "#f6cf5f", "#8fb4e3", "#a8dcc8", "#b9a4e6"] as cons
 export const FAIR: ILayout = {
   horizon: 520,
   ground: ["#f9ebdf", "#f2dece"],
-  surface: "stone",
+  surface: "scallop",
   far: () => [flat(<FairSkyline />, 0, 0)],
   flats: () => [
     ...scatter(60, 71, { left: 20, right: 2180, top: 606, bottom: 1050 }).map(({ x, y, roll }) => flat(<circle cx="0" cy="0" r={2.4 + roll * 2.4} fill={CONFETTI[Math.floor(roll * CONFETTI.length)]} strokeWidth={1.4} strokeOpacity={0.4} />, x, y)),

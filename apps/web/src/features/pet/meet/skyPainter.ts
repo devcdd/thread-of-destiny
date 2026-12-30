@@ -151,7 +151,7 @@ export const paintCloud = (ctx: TPen, x: number, y: number, scale: number, kind:
   ctx.drawImage(cloudOf(kind % CLOUD.kinds, light), x - width / 2, y - height * 0.76, width, height);
 };
 
-export type TSurface = "grass" | "sand" | "snow" | "stone" | "wood";
+export type TSurface = "grass" | "sand" | "snow" | "stone" | "deck" | "flagstone" | "scallop";
 
 /** 옆으로 이어 찍는 땅 한 장의 폭과, 화면 아래까지 덮는 끝 높이 */
 const STRIP = { width: 1040, bottom: 1096, ratio: 1.75 };
@@ -287,10 +287,101 @@ const PAINTERS: Record<TSurface, (strip: IStrip) => void> = {
     }
     mottle(strip, 60, [40, 130], ["88, 72, 96", "255, 250, 232"], 0.15);
   },
-  wood(strip) {
+  scallop(strip) {
+    const { pen, random } = strip;
+    const tones = ["255, 229, 212", "255, 241, 220", "255, 219, 212"];
+    for (const [row, { y, height, width, count }] of rowsOf(strip, 21, 58).entries()) {
+      const line = Math.max(0.7, height * 0.07);
+      for (let column = 0; column < count; column++) {
+        const tone = tones[Math.floor(random() * tones.length)]!;
+        const shade = random();
+        wrapped((column + (row % 2) * 0.5) * width, width, x => {
+          const fan = new Path2D();
+          fan.ellipse(x, y + height * 1.7, width / 2, height * 1.7, 0, Math.PI, 0);
+          fan.closePath();
+          pen.fillStyle = `rgb(${tone})`;
+          pen.fill(fan);
+          pen.fillStyle = `rgba(170, 110, 96, ${0.03 + shade * 0.07})`;
+          pen.fill(fan);
+          pen.lineWidth = line;
+          pen.strokeStyle = "rgba(156, 98, 92, 0.26)";
+          pen.stroke(fan);
+          pen.strokeStyle = "rgba(255, 255, 255, 0.55)";
+          pen.beginPath();
+          pen.ellipse(x, y + height * 1.7 + line * 1.4, width / 2 - line * 1.4, height * 1.7 - line * 0.6, 0, Math.PI * 1.12, Math.PI * 1.88);
+          pen.stroke();
+        });
+      }
+    }
+    mottle(strip, 60, [40, 130], ["128, 84, 110", "255, 252, 238"], 0.13);
+  },
+  flagstone(strip) {
+    const { pen, random } = strip;
+    // 판석 사이의 이끼. 돌을 얹기 전에 깔아서 틈으로만 보인다.
+    mottle(strip, 160, [20, 70], ["94, 138, 78", "150, 182, 96"], 0.4);
+    const stones = ["214, 206, 192", "200, 194, 186", "222, 212, 194", "190, 188, 184"];
+    for (const { y, height, width, count } of rowsOf(strip, 44, 92)) {
+      const shift = random() * width;
+      // 옆 돌과 맞닿는 자리를 함께 써서 틈의 폭이 고르다.
+      const seams = Array.from({ length: count }, () => [random() - 0.5, random() - 0.5, random() - 0.5] as const);
+      for (let column = 0; column < count; column++) {
+        const [left, right] = [seams[column]!, seams[(column + 1) % count]!];
+        const tone = stones[Math.floor(random() * stones.length)]!;
+        const rise = random() * 0.12;
+        wrapped((shift + column * width) % STRIP.width, width * 1.4, x => {
+          const gap = height * 0.09;
+          const corners = [
+            [x + left[0] * width * 0.3 + gap, y + gap * (0.4 + rise * 4)],
+            [x + width * 0.5, y + gap * (0.2 + (0.12 - rise) * 6)],
+            [x + width + right[0] * width * 0.3 - gap, y + gap * (0.4 + rise * 4)],
+            [x + width + right[1] * width * 0.24 - gap * 0.6, y + height * 0.5],
+            [x + width + right[2] * width * 0.3 - gap, y + height - gap],
+            [x + width * 0.5, y + height - gap * 0.5],
+            [x + left[2] * width * 0.3 + gap, y + height - gap],
+            [x + left[1] * width * 0.24 + gap * 0.6, y + height * 0.5],
+          ] as const;
+          const slab = new Path2D();
+          corners.forEach(([cx, cy], index) => {
+            const [nx, ny] = corners[(index + 1) % corners.length]!;
+            if (index === 0) slab.moveTo((corners.at(-1)![0] + cx) / 2, (corners.at(-1)![1] + cy) / 2);
+            slab.quadraticCurveTo(cx, cy, (cx + nx) / 2, (cy + ny) / 2);
+          });
+          slab.closePath();
+          pen.save();
+          pen.translate(0, height * 0.07);
+          pen.fillStyle = "rgba(70, 82, 58, 0.5)";
+          pen.fill(slab);
+          pen.restore();
+          pen.fillStyle = fillWith(pen.createLinearGradient(0, y, 0, y + height), [[0, `rgb(${tone})`], [1, `rgba(${tone}, 0.86)`]]);
+          pen.fill(slab);
+          pen.save();
+          pen.clip(slab);
+          pen.lineWidth = height * 0.09;
+          pen.strokeStyle = "rgba(255, 252, 240, 0.6)";
+          pen.translate(0, height * 0.03);
+          pen.stroke(slab);
+          pen.restore();
+          pen.lineWidth = Math.max(0.6, height * 0.025);
+          pen.strokeStyle = "rgba(84, 78, 74, 0.34)";
+          pen.stroke(slab);
+        });
+      }
+    }
+    pen.lineCap = "round";
+    for (const { x, y, k, roll, lean } of spreadOut(strip, 420)) {
+      pen.strokeStyle = roll > 0.5 ? "rgba(150, 190, 92, 0.7)" : "rgba(92, 142, 78, 0.6)";
+      pen.lineWidth = 1.3 * k;
+      pen.beginPath();
+      pen.moveTo(x, y);
+      pen.lineTo(x + lean * 7 * k, y - (3 + roll * 5) * k);
+      pen.stroke();
+    }
+    mottle(strip, 50, [40, 120], ["70, 80, 70", "255, 250, 226"], 0.14);
+  },
+  deck(strip) {
     const { pen, random } = strip;
     pen.lineCap = "round";
-    for (const { y, height } of rowsOf(strip, 34, 200)) {
+    for (const { y, height, width, count } of rowsOf(strip, 34, 330)) {
       pen.fillStyle = random() > 0.5 ? `rgba(255, 236, 204, ${random() * 0.22})` : `rgba(96, 56, 30, ${random() * 0.15})`;
       pen.fillRect(0, y, STRIP.width, height);
       for (let i = 0; i < 40; i++) {
@@ -305,11 +396,34 @@ const PAINTERS: Record<TSurface, (strip: IStrip) => void> = {
           pen.stroke();
         });
       }
-      pen.fillStyle = "rgba(84, 48, 28, 0.42)";
-      pen.fillRect(0, y, STRIP.width, height * 0.05);
-      pen.fillStyle = "rgba(255, 240, 214, 0.36)";
-      pen.fillRect(0, y + height * 0.05, STRIP.width, height * 0.04);
+      pen.fillStyle = "rgba(84, 48, 28, 0.5)";
+      pen.fillRect(0, y, STRIP.width, height * 0.07);
+      pen.fillStyle = "rgba(255, 240, 214, 0.42)";
+      pen.fillRect(0, y + height * 0.07, STRIP.width, height * 0.05);
+      const shift = random() * width;
+      for (let column = 0; column < count; column++) {
+        const tone = random() > 0.5 ? `rgba(255, 238, 206, ${random() * 0.26})` : `rgba(92, 54, 30, ${random() * 0.2})`;
+        wrapped((shift + column * width) % STRIP.width, width, x => {
+          pen.fillStyle = tone;
+          pen.fillRect(x, y + height * 0.07, width, height * 0.93);
+          pen.fillStyle = "rgba(84, 48, 28, 0.5)";
+          pen.fillRect(x - height * 0.03, y, height * 0.06, height);
+          for (const side of [-1, 1]) {
+            for (const at of [0.3, 0.76]) {
+              pen.fillStyle = "rgba(74, 56, 52, 0.62)";
+              pen.beginPath();
+              pen.ellipse(x + side * height * 0.24, y + height * at, height * 0.055, height * 0.04, 0, 0, Math.PI * 2);
+              pen.fill();
+              pen.fillStyle = "rgba(255, 250, 236, 0.6)";
+              pen.beginPath();
+              pen.ellipse(x + side * height * 0.24 - height * 0.015, y + height * (at - 0.015), height * 0.02, height * 0.014, 0, 0, Math.PI * 2);
+              pen.fill();
+            }
+          }
+        });
+      }
     }
+    mottle(strip, 60, [50, 150], ["104, 66, 44", "255, 246, 220"], 0.14);
   },
 };
 

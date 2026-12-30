@@ -150,6 +150,35 @@ export const NetPile = () => (
   </>
 );
 
+const ROPE = "#e6cfa0";
+
+/** 갑판에 둥글게 사려 둔 밧줄 */
+export const RopeCoil = () => (
+  <>
+    {outlined("M40 -2 C64 4 78 -4 96 4", ROPE, 5)}
+    {[
+      [44, 17, -5],
+      [40, 15, -13],
+      [36, 13, -21],
+    ].map(([rx, ry, y]) => (
+      <ellipse key={y} cx="0" cy={y} rx={rx} ry={ry} fill={ROPE} strokeWidth={2.4} />
+    ))}
+    <ellipse cx="0" cy="-22" rx="20" ry="6.6" fill="#8a6540" strokeWidth={2.2} />
+    <path d="M-41 -8 l6 7 M-30 1 l5 7 M-12 6 l3 7 M8 7 l0 6 M26 3 l-4 6 M39 -5 l-6 6 M-34 -17 l5 6 M-16 -8 l3 5 M12 -8 l-2 5 M30 -14 l-5 5" strokeWidth={1.8} strokeOpacity={0.42} />
+  </>
+);
+
+/** 테를 두른 나무통 */
+export const Barrel = () => (
+  <>
+    <path d="M-24 0 C-33 -22 -33 -44 -24 -66 H24 C33 -44 33 -22 24 0 C10 5 -10 5 -24 0 Z" fill={WOOD} />
+    <path d="M-10 2 C-14 -22 -14 -44 -10 -64 M10 2 C14 -22 14 -44 10 -64" strokeWidth={1.8} strokeOpacity={0.4} />
+    <path d="M-29.4 -18 C-10 -12 10 -12 29.4 -18 M-29.4 -48 C-10 -42 10 -42 29.4 -48" stroke={STONE_DARK} strokeWidth={5} />
+    <ellipse cx="0" cy="-66" rx="24" ry="7.4" fill={WOOD_LIGHT} strokeWidth={2.6} />
+    <path d="M-20 -67 h40 M-12 -62.4 h24" strokeWidth={1.6} strokeOpacity={0.35} />
+  </>
+);
+
 export const Seagull = () => (
   <>
     <path d="M-4 0 v-11 M6 0 v-11" stroke="#f2a65a" strokeWidth={3} />

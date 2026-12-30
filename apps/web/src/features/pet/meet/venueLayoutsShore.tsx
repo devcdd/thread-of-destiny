@@ -4,6 +4,7 @@ import { Pier, Reeds, RodStand, StoneLantern, Willow } from "./venueArtField";
 import { Fern, MossLog, Pine, Tent } from "./venueArtHill";
 import {
   Anchor,
+  Barrel,
   Berries,
   Bollard,
   Bridge,
@@ -25,6 +26,7 @@ import {
   NetPile,
   QUAY,
   RamenStand,
+  RopeCoil,
   Seagull,
   SquidLine,
 } from "./venueArtShore";
@@ -43,8 +45,8 @@ const FIELD = { left: 20, right: 2180, top: 622, bottom: 1040 };
 
 export const HARBOR: ILayout = {
   horizon: 470,
-  ground: ["#ece6da", "#dfd7c8"],
-  surface: "stone",
+  ground: ["#dcbd94", "#c79c6e"],
+  surface: "deck",
   water: "sea",
   far: ({ sky }) => [flat(<Island isLit={isLampTime(sky)} />, 1240, 472), flat(<Sailboat />, 300, 498), flat(<Sailboat />, 1800, 506)],
   flats: () => [flat(QUAY, 0, 0)],
@@ -60,6 +62,10 @@ export const HARBOR: ILayout = {
     stand(<NetPile />, 706, 634, 46),
     stand(<Anchor />, 790, 636, 30),
     stand(<Lamp isLit={isLampTime(sky)} />, 850, 630, 16),
+    stand(<RopeCoil />, 560, 826, 40),
+    stand(<Barrel />, 1150, 640, 28),
+    stand(<Barrel />, 1420, 650, 28),
+    stand(<RopeCoil />, 1690, 716, 40),
     stand(<SquidLine />, 1020, 628),
     stand(<FishStall isLit={isLampTime(sky)} />, 1290, 632, 110),
     stand(<RodStand />, 1492, 622, 30),

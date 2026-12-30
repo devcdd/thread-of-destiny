@@ -53,7 +53,7 @@ import {
   ValleyTown,
 } from "./venueArtHill";
 import { LanternLine } from "./venueArtTown";
-import { farBushes, FRONT_EDGE, hills, road, specks, tufts, wildBlooms, type ILayout } from "./venueLayout";
+import { farBushes, FRONT_EDGE, hills, mapleLeaves, road, specks, tufts, wildBlooms, type ILayout } from "./venueLayout";
 import { flat, grow, pieceOf, scatter, stand } from "./venuePieces";
 import { burst, butterflies, campfire, falling, fireflies, lanterns, pet, pickups, staged } from "./venueProps";
 import { aurora, bathWater, bell, bouncer, hammock, hangingLantern, locks, puffs, stamp, stargazer, strummer, sunbeams } from "./venuePropsHill";
@@ -283,11 +283,11 @@ const MAPLE_LEAVES = ["#f0a070", "#e8795a", "#f6c56b"] as const;
 
 export const SPA: ILayout = {
   horizon: 520,
-  ground: ["#f1e8d8", "#e4d8c4"],
-  surface: "stone",
+  ground: ["#b4c98c", "#8fae6c"],
+  surface: "flagstone",
   far: () => [flat(hills("#f6dfb8", "#eccfa4"), 0, 0), flat(farBushes(["#f0a070", "#f6c56b"]), 0, 0)],
   flats: () => [
-    ...specks(26, 69, NARROW, (x, y) => !inPool(x, y), [MAPLE_LEAVES[0], MAPLE_LEAVES[2]], [4, 3]),
+    ...mapleLeaves(54, 69, NARROW, (x, y) => !inPool(x, y), MAPLE_LEAVES),
     flat(<PoolBack />, 1180, 716),
   ],
   stands: ({ sky }) => [

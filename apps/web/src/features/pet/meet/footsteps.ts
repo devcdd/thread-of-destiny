@@ -22,7 +22,9 @@ const LOOKS: Record<TSurface, IStepLook> = {
   sand: { puff: "247, 226, 178", print: { shade: "146, 98, 44", rim: "255, 246, 214", life: 9 } },
   snow: { puff: "255, 255, 255", print: { shade: "92, 116, 178", rim: "255, 255, 255", life: 14 } },
   stone: { puff: "236, 224, 204" },
-  wood: {},
+  deck: {},
+  flagstone: { bits: ["#6f9a52", "#93b868"] },
+  scallop: { puff: "250, 232, 226" },
 };
 /** 바닥에 떨어져 있던 것이 같이 날리는 장소 */
 const LITTER: Partial<Record<TVenueId, readonly string[]>> = {

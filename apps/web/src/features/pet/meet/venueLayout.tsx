@@ -84,6 +84,20 @@ export const wildBlooms = (count: number, seed: number, area: ISceneView, isFree
 export const tufts = (count: number, seed: number, area: ISceneView, isFree: TIsFree, color?: string) =>
   scatter(count, seed, area, isFree).map(({ x, y, roll }) => sprout(<Tuft k={0.9 + roll * 0.5} color={color} />, x, y));
 
+const MAPLE_LEAF = "M0 -12 L3 -6 L9 -8 L7 -2 L12 2 L6 4 L6 8 L1 6 L0 13 L-1 6 L-6 8 L-6 4 L-12 2 L-7 -2 L-9 -8 L-3 -6 Z";
+
+/** 바닥에 떨어진 단풍잎 */
+export const mapleLeaves = (count: number, seed: number, area: ISceneView, isFree: TIsFree, colors: readonly string[]) =>
+  scatter(count, seed, area, isFree).map(({ x, y, roll }) =>
+    flat(
+      <g transform={`scale(${0.8 + roll * 0.5} ${0.44 + roll * 0.28}) rotate(${Math.round(roll * 3600) % 360})`} strokeWidth={1.8}>
+        <path d={MAPLE_LEAF} fill={colors[Math.floor(roll * 997) % colors.length]!} />
+      </g>,
+      x,
+      y,
+    ),
+  );
+
 /** 바닥에 흩어진 작은 것. 조약돌과 꽃잎, 눈 무더기에 쓴다 */
 export const specks = (count: number, seed: number, area: ISceneView, isFree: TIsFree, colors: readonly [string, string], size: readonly [number, number] = [3, 5]) =>
   scatter(count, seed, area, isFree).map(({ x, y, roll }) =>
