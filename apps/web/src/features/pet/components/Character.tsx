@@ -132,44 +132,41 @@ export const Character = ({
 export const withGender = (spec: ICharacterSpec, gender: "male" | "female" | null | undefined): ICharacterSpec =>
   gender === "female" ? { ...spec, lashes: true } : gender === "male" ? { ...spec, lashes: false, back: undefined } : spec;
 
-/** 아직 성별을 고르지 않아 캐릭터가 없을 때 그 자리에 두는 점선 실루엣. 크기는 Character와 같게 잡힌다 */
-export const CharacterPlaceholder = ({
-  label,
-  size = 140,
-  isOnLight = false,
-  className,
-}: {
-  label: string;
-  size?: number;
-  /** 방처럼 테마와 상관없이 밝은 자리에 두면 켠다. 어두운 화면의 옅은 선은 방에서 보이지 않는다 */
-  isOnLight?: boolean;
-  className?: string;
-}) => (
-  <svg
-    viewBox="-10 -44 220 264"
-    width={size}
-    height={Math.round((size * 264) / 220)}
-    role="img"
-    aria-label={label}
-    className={cx(isOnLight ? "text-[#2d2b28]/35" : "text-ink/35", className)}
-    fill="none"
-    stroke="currentColor"
-    strokeWidth={4}
-    strokeDasharray="9 8"
-    strokeLinecap="round"
-    strokeLinejoin="round"
-  >
-    <ellipse cx="100" cy="88" rx="64" ry="60" />
-    <path d="M70 176c0-12 8-20 20-20h20c12 0 20 8 20 20v22H70Z" />
-    <ellipse cx="54" cy="178" rx="9" ry="11" />
-    <ellipse cx="146" cy="178" rx="9" ry="11" />
-    <ellipse cx="84" cy="212" rx="15" ry="8" />
-    <ellipse cx="116" cy="212" rx="15" ry="8" />
-    <text x="100" y="112" textAnchor="middle" fontSize="72" fontWeight="700" fill="currentColor" stroke="none" fontFamily="inherit">
-      ?
-    </text>
-  </svg>
-);
+/** 아직 성별을 고르지 않아 캐릭터가 없을 때 그 자리에 두는 그림자 캐릭터. 크기는 Character와 같게 잡힌다 */
+export const CharacterPlaceholder = ({ label, size = 140, className }: { label: string; size?: number; className?: string }) => {
+  const id = useId().replaceAll(":", "");
+  return (
+    <svg viewBox="-10 -44 220 264" width={size} height={Math.round((size * 264) / 220)} role="img" aria-label={label} className={className} fill="none">
+      <defs>
+        <radialGradient id={`${id}-body`} cx="0.36" cy="0.2" r="0.95">
+          <stop offset="0" stopColor="#d9c8ea" />
+          <stop offset="0.5" stopColor="#ab95c6" />
+          <stop offset="1" stopColor="#7f6a9f" />
+        </radialGradient>
+        <radialGradient id={`${id}-floor`}>
+          <stop offset="0" stopColor="#4a3560" stopOpacity="0.4" />
+          <stop offset="1" stopColor="#4a3560" stopOpacity="0" />
+        </radialGradient>
+      </defs>
+      <ellipse cx="100" cy="214" rx="66" ry="11" fill={`url(#${id}-floor)`} />
+      <g fill={`url(#${id}-body)`} stroke="#6b5789" strokeWidth={2.4} strokeLinejoin="round">
+        <ellipse cx="84" cy="209" rx="15" ry="9" />
+        <ellipse cx="116" cy="209" rx="15" ry="9" />
+        <ellipse cx="58" cy="174" rx="10" ry="12" />
+        <ellipse cx="142" cy="174" rx="10" ry="12" />
+        <path d="M66 186c-2-20 6-34 20-36h28c14 2 22 16 20 36 -2 14-10 17-34 17s-32-3-34-17Z" />
+        <ellipse cx="100" cy="88" rx="68" ry="64" />
+      </g>
+      <path d="M50 66c7-16 20-25 36-28" stroke="#ffffff" strokeOpacity={0.55} strokeWidth={6} strokeLinecap="round" />
+      <path d="M83 76c0-11 7.6-18 17.6-18 10.4 0 17.8 6.6 17.8 16 0 13-17.4 14-17.4 28" stroke="#ffffff" strokeWidth={10} strokeLinecap="round" />
+      <circle cx="101" cy="119" r="6.4" fill="#ffffff" />
+      <g fill="#ffe08a">
+        <path d="M176 22c1.6 7.4 3.6 9.4 11 11-7.4 1.6-9.4 3.6-11 11-1.6-7.4-3.6-9.4-11-11 7.4-1.6 9.4-3.6 11-11Z" />
+        <path d="M22 6c1.2 5.4 2.6 6.8 8 8-5.4 1.2-6.8 2.6-8 8-1.2-5.4-2.6-6.8-8-8 5.4-1.2 6.8-2.6 8-8Z" />
+      </g>
+    </svg>
+  );
+};
 
 // 머리를 가운데 둔 정사각형. 모자와 머리 장식이 잘리지 않을 만큼 위를 남긴다.
 const FACE_CROP = "20 5 160 160";
