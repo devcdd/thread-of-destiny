@@ -65,15 +65,16 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
   const isChat = screen === "chat";
   const isCovered = useIsOverlayOpen();
   // 연인 키우기와 만나기는 버튼이 화면 아래 끝까지 있어서 위쪽 나가기 버튼 줄 바로 아래에 띄운다. 창이 열려 있으면 그 자리에 창 제목이 있어서 아래에 띄운다.
-  const isAtTop = (screen === "pet" || screen === "pet-meet") && !isCovered;
+  const isGame = screen === "pet" || screen === "pet-meet";
+  const isAtTop = isGame && !isCovered;
   const isProblem = toast?.feel === "error" || toast?.feel === "warning";
   const press = () => {
     hideRef.current();
     toast?.onPress?.();
   };
   const bubble = cx(
-    "flex items-center gap-1.5 rounded-3xl px-4 py-2 text-center text-[0.9rem] break-keep text-paper shadow-lg shadow-black/20",
-    isProblem ? "bg-thread" : "bg-ink",
+    "flex items-center gap-1.5 rounded-3xl px-4 py-2 text-center text-[0.9rem] break-keep",
+    isGame ? cx("game-page game-tile font-bold", isProblem && "text-thread!") : cx("text-paper shadow-lg shadow-black/20", isProblem ? "bg-thread" : "bg-ink"),
   );
   const content = toast && (
     <>
