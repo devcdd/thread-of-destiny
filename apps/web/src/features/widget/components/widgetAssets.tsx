@@ -1,19 +1,21 @@
 import { renderToStaticMarkup } from "react-dom/server";
 import type { IPet } from "@/features/pet/api";
-import { plainSvgOf, sanitizeCharacter, withGender } from "@/features/pet/components/Character";
+import { sanitizeCharacter, withGender } from "@/features/pet/components/Character";
 import { GAUGES } from "@/features/pet/gauges";
 import { INK, type ICharacterSpec } from "@/features/pet/parts.js";
+import { portraitImage, toImage } from "@/features/pet/portraitMount";
 import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
-import { PokeArt } from "@/features/poke/components/PokeArt";
+import { HAND_PLACES, HIT_COLOR, HIT_MARKS } from "@/features/poke/components/PokeShapes";
+import { bakePoke, HAND_VIEW, POKED_VIEW } from "@/features/poke/pokePictures";
 import { TRAVELER_ICONS } from "@/features/map/components/TravelIcons";
 import { DECO_MASKS } from "@/features/widget/decoMasks";
 import { nativeApp } from "@/shared/lib/nativeApp";
 
-// 캐릭터는 parts.js가 SVG로 그려서 위젯(SwiftUI)이 직접 그리지 못한다. 여기서 PNG로 만들어 앱에 넘기면 위젯이 그 파일을 읽는다.
+// 캐릭터는 웹에서 구워서 위젯(SwiftUI)이 직접 그리지 못한다. 여기서 PNG로 만들어 앱에 넘기면 위젯이 그 파일을 읽는다.
 // 그림 이름과 크기는 apps/ios/ThreadWidgets의 WidgetAssets.image("…")를 부르는 쪽과 맞춘다.
 
 // 그리는 방법을 바꾸면 올린다. 캐릭터가 그대로여도 앱이 그림을 다시 받는다.
-const ASSETS_VERSION = 6;
+const ASSETS_VERSION = 7;
 
 type TWho = "mine" | "partner";
 
@@ -32,9 +34,9 @@ export const widgetAssetsKey = (pet: IPet) => {
 };
 
 // 위젯은 화면 배율 3배까지 있어서 보이는 크기의 3배쯤으로 만든다.
-const FULL = { width: 240, crop: "-10 -44 220 264" };
-const HEAD = { width: 168, crop: "12 -18 176 176" };
-const POKE = { width: 630, height: 480, crop: "0 22 210 160" };
+const FULL = { width: 240, view: [-10, -44, 220, 264] };
+const HEAD = { width: 168, view: [12, -18, 176, 176] };
+const POKE = { width: 630, view: [0, 22, 210, 160] } as const;
 const ICON = 144;
 
 /** 게이지가 바닥났을 때의 표정. 위젯이 게이지 값으로 이 가운데 하나를 고른다(PetWidget.swift의 variant) */
@@ -47,10 +49,8 @@ const FULL_VARIANTS: Record<string, Partial<ICharacterSpec>> = {
 };
 
 /** React로 그린 SVG를 혼자서도 그려지게 고친다. Tailwind 클래스는 그림 파일 안에서 먹지 않아서 색을 직접 적는다 */
-const standalone = (markup: string, width: number, height: number, crop?: string) => {
-  const svg = markup.replace(/ class="[^"]*stroke-ink[^"]*"/g, ` stroke="${INK}"`).replace(/^<svg /, `<svg xmlns="http://www.w3.org/2000/svg" width="${width}" height="${height}" `);
-  return crop ? svg.replace(/viewBox="[^"]*"/, `viewBox="${crop}"`) : svg;
-};
+const standalone = (markup: string, size: number) =>
+  markup.replace(/ class="[^"]*stroke-ink[^"]*"/g, ` stroke="${INK}"`).replace(/^<svg /, `<svg xmlns="http://www.w3.org/2000/svg" width="${size}" height="${size}" `);
 
 const rasterize = (svg: string, width: number, height: number) =>
   new Promise<string>((resolve, reject) => {
@@ -71,30 +71,51 @@ const rasterize = (svg: string, width: number, height: number) =>
     image.src = `data:image/svg+xml;charset=utf-8,${encodeURIComponent(svg)}`;
   });
 
-const fullOf = (spec: ICharacterSpec, face: Partial<ICharacterSpec>) => {
-  const height = Math.round((FULL.width * 264) / 220);
-  return rasterize(plainSvgOf({ ...spec, name: "", ...face }, FULL.width, FULL.crop), FULL.width, height);
-};
+const fullOf = (spec: ICharacterSpec, face: Partial<ICharacterSpec>) => portraitImage({ ...spec, name: "", ...face }, FULL.view, FULL.width);
 
 /** 지도 핀과 일정 위젯에 넣는 얼굴. 손에 든 것은 머리를 가려서 뺀다 */
-const headOf = (spec: ICharacterSpec) =>
-  rasterize(plainSvgOf({ ...spec, name: "", left: undefined, right: undefined, both: undefined }, HEAD.width, HEAD.crop), HEAD.width, HEAD.width);
+const headOf = (spec: ICharacterSpec) => portraitImage({ ...spec, name: "", left: undefined, right: undefined, both: undefined }, HEAD.view, HEAD.width);
 
 /** 콕 찌르기 위젯의 그림. 오른쪽 끝에서 소매가 잘려서 팔이 위젯 밖에서 들어오는 것처럼 보인다 */
-const pokeOf = (face: ICharacterSpec | undefined, isPressed: boolean) =>
-  rasterize(
-    standalone(renderToStaticMarkup(<PokeArt style="cheek" isPressed={isPressed} isRepeating={false} hit={0} bump={0} face={face} />), POKE.width, POKE.height, POKE.crop),
-    POKE.width,
-    POKE.height,
-  );
+const pokesOf = async (face: ICharacterSpec | undefined) => {
+  const ratio = POKE.width / POKE.view[2];
+  const pictures = await bakePoke({ style: "cheek", face, color: INK, ratio });
+  const kind = face ? "face" : "cheek";
+  const { x, y, angle, scale, dx, dy } = HAND_PLACES[kind];
+  const draw = (isPressed: boolean) => {
+    const canvas = document.createElement("canvas");
+    canvas.width = POKE.width;
+    canvas.height = Math.round(POKE.view[3] * ratio);
+    const ctx = canvas.getContext("2d")!;
+    ctx.imageSmoothingQuality = "high";
+    ctx.scale(ratio, ratio);
+    ctx.translate(-POKE.view[0], -POKE.view[1]);
+    ctx.drawImage(isPressed ? pictures.pressed : pictures.idle, ...POKED_VIEW);
+    if (isPressed) {
+      ctx.strokeStyle = HIT_COLOR;
+      ctx.lineWidth = 4;
+      ctx.lineCap = "round";
+      ctx.stroke(new Path2D(HIT_MARKS[kind]));
+    } else ctx.translate(dx, dy);
+    // PokeArt가 손을 놓는 순서와 같다. 오른쪽을 가리키게 그린 손을 x와 y를 맞바꿔 아래로 향하게 한다.
+    ctx.translate(x, y);
+    ctx.rotate((angle * Math.PI) / 180);
+    ctx.transform(0, 1, 1, 0, 0, 0);
+    ctx.scale(scale, scale);
+    ctx.drawImage(pictures.hand, ...HAND_VIEW);
+    return toImage(canvas);
+  };
+  return { idle: draw(false), hit: draw(true) };
+};
 
-const iconOf = (icon: React.JSX.Element) => rasterize(standalone(renderToStaticMarkup(icon), ICON, ICON), ICON, ICON);
+const iconOf = (icon: React.JSX.Element) => rasterize(standalone(renderToStaticMarkup(icon), ICON), ICON, ICON);
 
 export const renderWidgetAssets = async (pet: IPet) => {
   const specs = specsOf(pet);
+  const pokes = pokesOf(specs.partner);
   const jobs: [string, Promise<string>][] = [
-    ["poke-idle", pokeOf(specs.partner, false)],
-    ["poke-hit", pokeOf(specs.partner, true)],
+    ["poke-idle", pokes.then(({ idle }) => idle)],
+    ["poke-hit", pokes.then(({ hit }) => hit)],
     ["icon-foodbook", iconOf(<FoodBookIcon />)],
   ];
   for (const [id, Icon] of Object.entries(TRAVELER_ICONS)) jobs.push([`traveler-${id}`, iconOf(<Icon />)]);

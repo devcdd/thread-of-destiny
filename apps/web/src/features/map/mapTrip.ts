@@ -15,6 +15,8 @@ export interface IPin {
   lng: number;
   /** 주면 프로필 사진 대신 연인 키우기 캐릭터로 그린다 */
   character?: ICharacterSpec;
+  /** 캐릭터를 구운 그림 주소. 없으면 character를 선으로 그린다 */
+  portrait?: string;
   /** 캐릭터 위로 내리는 비나 눈. 캐릭터로 그릴 때만 쓴다 */
   falling?: "rain" | "snow";
   /** 사진이나 캐릭터 대신 그 사람 색 지붕을 얹은 집으로 그린다. 기기 위치를 쓰는 동안 등록한 곳을 작게 보여 줄 때 쓴다 */

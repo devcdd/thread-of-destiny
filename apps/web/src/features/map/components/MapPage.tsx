@@ -25,6 +25,7 @@ import { useMapState, useMapWeather, weatherSpotKey } from "@/features/map/queri
 import { usePet } from "@/features/pet/queries";
 import { useAskPartnerLocationMutation, useClaimTripMutation, useDeletePulledFlagMutation, usePlantFlagMutation, usePullPlaceMutation, useRenameFlagMutation, useReplantPlaceMutation, useSetFlagColorMutation, useSetFlagMarksMutation, useSetFlagMemoMutation, useStartTripMutation } from "@/features/map/mutations";
 import { sanitizeCharacter, withGender } from "@/features/pet/components/Character";
+import { usePortraitImage } from "@/features/pet/usePortraitImage";
 import { MAP_HINTS, useClosedMapHints, useFlagFilter, useFoodFilter, useMapLayers, useMapPlayFilter, type TMapHint } from "@/shared/lib/settings";
 import { clusterCenter, expansionLevel, LABEL_LEVEL, layoutPlaces, metersPerPixel, nativeLevelOfWeb, nudgeFromPeople, tailOf, webLevelOfNative, type IPlaceCluster, type IPlaceSpread } from "@/features/map/mapClusters";
 import { flagColorRuleOf, flagColorsOf } from "@/features/map/flagColors";
@@ -973,6 +974,11 @@ export const MapPage = ({
     const owner = who === "mine" ? pet?.mine : pet;
     return owner?.gender ? withGender(sanitizeCharacter(owner.character), owner.gender) : undefined;
   };
+  // 핀은 화면 배율 3배까지 또렷하게 보이는 크기로 굽는다.
+  const portraits = {
+    mine: usePortraitImage(hidesTravel ? characterOf("mine") : undefined, (PIN_SIZE + 8) * 3),
+    partner: usePortraitImage(hidesTravel ? characterOf("partner") : undefined, (PIN_SIZE + 8) * 3),
+  };
   const showsHomes = usesMyPosition && myPosition !== undefined;
   const partnerLive = mapState?.partnerLive ?? undefined;
   const weather = useMapWeather(isSharing ? sharedSpotKey : undefined, partnerLive);
@@ -984,7 +990,7 @@ export const MapPage = ({
   const lookedPins: IPin[] = pins.map(pin => {
     // 상대가 위치를 보여 주는 동안은 상대 얼굴이 지금 있는 곳에 있어서, 내 위치를 켜지 않았어도 상대가 등록한 곳은 집으로 그린다.
     if (showsHomes || (pin.who === "partner" && partnerLive)) return { ...pin, isHome: true, falling: fallingOf(pin.who) };
-    return hidesTravel ? { ...pin, character: characterOf(pin.who), falling: fallingOf(pin.who) } : pin;
+    return hidesTravel ? { ...pin, character: characterOf(pin.who), portrait: portraits[pin.who], falling: fallingOf(pin.who) } : pin;
   });
   const pinLookKey = lookedPins.map(pin => (pin.isHome ? `home${pin.falling ?? ""}` : pin.character ? `character${pin.falling ?? ""}` : "photo")).join(",");
   // 두 사람을 화면에 맞춘 좌표. 모드만 바꿨을 때는 보던 화면을 그대로 둔다.
