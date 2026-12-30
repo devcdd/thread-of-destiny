@@ -1,9 +1,10 @@
 import "./clock";
-import { paintCares, paintDuetActs, paintIdleActs, paintMoodActs, paintWalks } from "./acts";
-import { cellsOnPage, createBoard, type IBoard } from "./board";
+import { ACT_SHEETS, paintActs, PER_ROW, type TActSheet } from "./acts";
+import { cellsOnPage, createBoard, styleGallery, type IBoard } from "./board";
 import { paintBasics, paintBottoms, paintGlasses, paintHair, paintHats, paintHeld, paintMoods, paintTops } from "./characters";
 import { paintDraftActs, paintDraftLineup, paintDraftLooks, paintDraftRooms, paintDraftSmall } from "./drafts";
 import { paintFurniture, paintObjets, paintOurFurniture, paintOurObjets } from "./furniture";
+import { createFilm, playClip } from "./reel";
 import { createStudio, type TPainterKind } from "./studio";
 
 /** 판의 이름은 찍은 파일의 이름이기도 하다 */
@@ -20,17 +21,15 @@ const SHEETS: Record<string, (board: IBoard) => Promise<void>> = {
   "furniture-home-objet": paintObjets,
   "furniture-ours": paintOurFurniture,
   "furniture-ours-objet": paintOurObjets,
-  "act-care": paintCares,
-  "act-mood": paintMoodActs,
-  "act-idle": paintIdleActs,
-  "act-walk": paintWalks,
-  "act-duet": paintDuetActs,
+  ...Object.fromEntries((Object.keys(ACT_SHEETS) as TActSheet[]).map(name => [name, paintActs(name)])),
   "draft-lineup": paintDraftLineup,
   "draft-look": paintDraftLooks,
   "draft-acts": paintDraftActs,
   "draft-room": paintDraftRooms,
   "draft-small": paintDraftSmall,
 };
+/** 움직임 보기를 처음 열 때 보여 주는 동작 */
+const FIRST_CLIP = "act-duet/embrace1";
 
 Object.assign(window, { gallerySheets: Object.keys(SHEETS), galleryCells: cellsOnPage });
 // 컴포넌트만 있는 파일을 고치면 React가 그 자리에서 바꿔 끼워서, 구워 둔 그림은 옛것으로 남는다.
@@ -38,6 +37,9 @@ import.meta.hot?.on("vite:afterUpdate", () => location.reload());
 
 const query = new URLSearchParams(location.search);
 const sheet = query.get("sheet");
+/** 실제 속도로 되풀이해 볼 동작과, 한 장씩 찍어 갈 동작 */
+const played = query.get("play");
+const filmed = query.get("film");
 const painter: TPainterKind = query.get("painter") === "2d" ? "2d" : "gpu";
 const picked = query.get("draft")?.split(",").filter(Boolean) ?? [];
 
@@ -48,7 +50,8 @@ const showMenu = () => {
     const next = new URLSearchParams({ ...Object.fromEntries(query), menu: "1", ...change });
     nav.append(Object.assign(document.createElement("a"), { href: `?${next}`, textContent: text }));
   };
-  for (const name of Object.keys(SHEETS)) link(name === sheet ? `[${name}]` : name, { sheet: name });
+  for (const name of Object.keys(SHEETS)) link(name === sheet ? `[${name}]` : name, { sheet: name, play: "" });
+  link(played ? "[움직임 보기]" : "움직임 보기", { play: played || FIRST_CLIP, sheet: "" });
   link(painter === "gpu" ? "canvas 2D로 보기" : "GPU로 보기", { painter: painter === "gpu" ? "2d" : "gpu" });
   for (const draft of JSON.parse(document.getElementById("drafts")!.textContent!) as string[]) {
     const isOn = picked.includes(draft);
@@ -58,13 +61,17 @@ const showMenu = () => {
 };
 
 const run = async () => {
-  if (!sheet || query.has("menu")) showMenu();
-  if (!sheet) return;
-  const paint = SHEETS[sheet];
-  if (!paint) throw new Error(`없는 판이에요: ${sheet}`);
+  styleGallery();
+  if (!filmed && (!sheet || query.has("menu"))) showMenu();
+  if (!sheet && !played && !filmed) return;
+  const paint = sheet ? SHEETS[sheet] : undefined;
+  if (sheet && !paint) throw new Error(`없는 판이에요: ${sheet}`);
   const studios = [await createStudio(painter)];
   for (const draft of picked) studios.push(await createStudio(painter, draft));
-  await paint(createBoard(studios, query.get("who") === "male" ? "male" : "female"));
+  const who = query.get("who") === "male" ? "male" : "female";
+  if (filmed) return void Object.assign(window, { galleryFilm: createFilm(studios, who, filmed, Number(query.get("fps")) || 30) });
+  if (played) return playClip(studios, who, played, query);
+  await paint!(createBoard(studios, { who, frames: Number(query.get("frames")) || PER_ROW, rows: query.get("rows")?.split(",").filter(Boolean) }));
 };
 
 try {

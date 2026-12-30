@@ -64,13 +64,13 @@ export const createStudio = async (kind: TPainterKind, draft?: string) => {
         }))
       : pet.createCanvasPainter(canvas);
 
-  /** 지금 canvas에 그려진 것을 칸에 넣을 canvas로 떠 온다. GPU의 그림은 그린 작업이 끝나면 사라져서 바로 떠야 한다 */
-  const snap = (from: HTMLCanvasElement = canvas) => {
-    const cell = document.createElement("canvas");
-    cell.width = from.width;
-    cell.height = from.height;
-    cell.getContext("2d")!.drawImage(from, 0, 0);
-    return cell;
+  /** 지금 canvas에 그려진 것을 칸에 넣을 canvas로 떠 온다. GPU의 그림은 그린 작업이 끝나면 사라져서 바로 떠야 한다. into를 주면 새로 만들지 않고 거기에 뜬다 */
+  const snap = (from: HTMLCanvasElement = canvas, into = document.createElement("canvas")) => {
+    if (into.width !== from.width || into.height !== from.height) Object.assign(into, { width: from.width, height: from.height });
+    const ctx = into.getContext("2d")!;
+    ctx.clearRect(0, 0, into.width, into.height);
+    ctx.drawImage(from, 0, 0);
+    return into;
   };
 
   const drawSecond = ({ actor, spec }: { actor: TActor; spec: ICharacterSpec }) => {
@@ -91,7 +91,7 @@ export const createStudio = async (kind: TPainterKind, draft?: string) => {
     snap,
     canvas,
     /** ratio는 그림 한 칸을 그릴 화소 수다 */
-    shoot(crop: ICrop, ratio: number, parts: TFrameParts) {
+    shoot(crop: ICrop, ratio: number, parts: TFrameParts, into?: HTMLCanvasElement) {
       painter.resize(Math.round(crop.width * ratio), Math.round(crop.height * ratio));
       const frame: IStageFrame = {
         view: { width: crop.width, height: crop.height, ratio, originX: -crop.left, originY: -crop.top },
@@ -115,7 +115,7 @@ export const createStudio = async (kind: TPainterKind, draft?: string) => {
       for (let i = 0; !isDone && i < 5; i++) isDone = painter.draw(frame);
       if (!isDone) throw new Error("그림을 다 굽지 못했어요");
       if (pair) drawSecond(pair[1]!);
-      return snap();
+      return snap(canvas, into);
     },
     /** canvas 2D로만 그리는 것을 그린다 */
     sketch(crop: ICrop, ratio: number, draw: (ctx: CanvasRenderingContext2D) => void) {

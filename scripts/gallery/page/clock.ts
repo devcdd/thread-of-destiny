@@ -6,6 +6,9 @@
 const FIXED = new Date("2026-12-31T10:09:00+09:00").getTime();
 const RealDate = Date;
 
+/** 움직임 보기는 실제 속도로 돌려야 해서 붙들기 전의 시계를 남겨 둔다 */
+export const real = { now: performance.now.bind(performance), frame: window.requestAnimationFrame.bind(window) };
+
 let now = 0;
 let seed = 1;
 let waiting = new Map<number, FrameRequestCallback>();

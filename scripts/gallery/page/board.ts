@@ -6,6 +6,10 @@ export interface IBoard {
   studios: TStudio[];
   /** 동작 판에 세울 캐릭터 */
   who: "male" | "female";
+  /** 동작 판에서 동작마다 찍을 장수 */
+  frames: number;
+  /** 동작 판에서 이 줄만 그린다. 비우면 다 그린다 */
+  rows?: string[];
   title: (text: string) => void;
   /** 새 줄 묶음을 시작한다 */
   section: (text: string) => void;
@@ -36,8 +40,10 @@ const STYLE = `
   figcaption { overflow: hidden; white-space: nowrap; text-overflow: ellipsis; }
 `;
 
-export const createBoard = (studios: TStudio[], who: IBoard["who"]) => {
-  document.head.append(Object.assign(document.createElement("style"), { textContent: STYLE }));
+/** 판이 아닌 화면도 같은 바탕과 글씨를 쓴다 */
+export const styleGallery = () => document.head.append(Object.assign(document.createElement("style"), { textContent: STYLE }));
+
+export const createBoard = (studios: TStudio[], { who, frames, rows }: Pick<IBoard, "who" | "frames" | "rows">) => {
   const put = (tag: string, text: string) => document.body.append(Object.assign(document.createElement(tag), { textContent: text }));
   let row: HTMLElement | undefined;
   let heading = "";
@@ -53,6 +59,8 @@ export const createBoard = (studios: TStudio[], who: IBoard["who"]) => {
     },
     studios,
     who,
+    frames,
+    rows,
     title: text => put("h1", text),
     section(text) {
       put("h2", text);

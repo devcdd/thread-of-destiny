@@ -1,5 +1,6 @@
 import type { IWorld, TAct, TActor } from "@/features/pet/actor";
 import type { TPetAction } from "@/features/pet/api";
+import type { IPoint } from "@/features/pet/ink";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { cellWidth, type IBoard } from "./board";
 import { passTime, reseed, rest } from "./clock";
@@ -7,32 +8,61 @@ import { MOVING, type TWho } from "./looks";
 import { roomOf, type ICrop, type TStudio } from "./studio";
 import { WORLD } from "./world";
 
-/** 동작을 시간 순서로 늘어놓는 판 */
+/** 동작을 장면으로 만든다. 판에는 시간 순서로 늘어놓고, 움직임 보기(reel.ts)에서는 같은 장면을 실제 속도로 돌린다 */
 
-const FRAMES = 8;
-const TICK = 1 / 60;
+/** 판 한 줄에 놓는 칸 수. 따로 정하지 않으면 동작마다 이만큼 찍는다 */
+export const PER_ROW = 8;
+export const TICK = 1 / 60;
 const GROUND = 296;
 
+type TPet = TStudio["pet"];
+
+/** 한 동작을 처음부터 돌리는 장면 */
+export interface IScene {
+  /** frames장을 찍을 때(초) */
+  timesFor: (frames: number) => number[];
+  /** 처음부터 끝까지 한 번 보는 데 드는 시간(초) */
+  seconds: number;
+  /** 시작하고 지난 시간(초) */
+  readonly time: number;
+  /** 앱의 무대가 스스로 도는 장면이라, 멈춰 둔 시각도 같이 돌려야 한다 */
+  usesClock: boolean;
+  step: (dt: number) => void;
+  /** into를 주면 새 canvas를 만들지 않고 거기에 그린다 */
+  shoot: (into?: HTMLCanvasElement) => HTMLCanvasElement;
+  close: () => void;
+}
+
+export interface IClip {
+  id: string;
+  label: string;
+  /** cell은 그림 한 칸의 폭(CSS px)이고 looks는 세울 차림이다 */
+  open: (studio: TStudio, who: TWho, cell: number, looks?: typeof MOVING) => IScene;
+}
+
+/** 같이 도는 장면들을 dt만큼 흐르게 한다 */
+export const advance = (scenes: IScene[], dt: number) => {
+  if (scenes.some(scene => scene.usesClock)) passTime(dt * 1000);
+  for (const scene of scenes) scene.step(dt);
+};
+
 const secondsText = (seconds: number) => `${seconds.toFixed(2)}초`;
+
+interface ISpan {
+  times: IScene["timesFor"];
+  seconds: number;
+}
 /** 처음과 끝을 넣어 고르게 나눈 때 */
-const evenly = (seconds: number) => Array.from({ length: FRAMES }, (_, i) => (seconds * i) / (FRAMES - 1));
+const evenly = (seconds: number): ISpan => ({ seconds, times: frames => Array.from({ length: frames }, (_, i) => (seconds * i) / (frames - 1)) });
+/** 빠르기가 붙은 뒤의 한 걸음을 나눈 때. 걸음의 빠르기는 actor.ts의 gait가 정한다. 움직임 보기에서는 걷기 시작해서 세 걸음까지 본다 */
+const strideSpan = (pace: number, from = 0.7): ISpan => {
+  const seconds = (Math.PI * 2) / (7 + pace * 0.07);
+  return { seconds: from + seconds * 3, times: frames => Array.from({ length: frames }, (_, i) => from + (seconds * i) / frames) };
+};
 
 type TCareAct = "eat" | "sleep" | "stroll" | "hug" | "pat" | "listen" | "love";
 type TDuetAct = "embrace" | "kiss" | "blush" | "five" | "caress" | "petted";
 type TSoloAct = Exclude<TAct, TCareAct | TDuetAct>;
-
-export interface IRow {
-  id: string;
-  label: string;
-  /** 시작하고 나서 이만큼 지난 때마다 한 장씩 찍는다 */
-  times: (actor: TActor) => number[];
-  start: (actor: TActor) => void;
-  x?: number;
-  /** 앱에서 이 동작을 할 때 짓고 있는 얼굴 */
-  look?: Partial<ICharacterSpec>;
-  /** 카메라가 캐릭터를 따라간다 */
-  follows?: boolean;
-}
 
 const createCast = (studio: TStudio) => {
   const marks = studio.pet.createMarks();
@@ -41,49 +71,66 @@ const createCast = (studio: TStudio) => {
   return { marks, world, faced };
 };
 
-/** 캐릭터를 times까지 움직이면서 그때마다 찍는다 */
-const play = async (times: number[], step: (dt: number) => void, snap: (i: number) => void) => {
-  let time = 0;
-  for (const [i, at] of times.entries()) {
-    for (; time < at - 1e-6; time += TICK) step(Math.min(TICK, at - time));
-    snap(i);
-    await rest();
-  }
-};
-
 /** 뛰기 전에 납작해질 때 양갈래가 옆으로 가장 멀리 나간다 */
 const SOLO_CROP: ICrop = { left: 134, top: 70, width: 232, height: 242 };
+/** 들어 올리거나 던지면 머리 위로 한참 올라간다 */
+const TOUCH_CROP: ICrop = { left: 110, top: 0, width: 280, height: 312 };
 
-/** looks는 세울 차림이다 */
-export const paintSolo = async (board: IBoard, rows: IRow[], looks = MOVING) => {
-  const ratio = (cellWidth(FRAMES) * devicePixelRatio) / SOLO_CROP.width;
-  for (const { id, label, start, times, x = 250, look, follows } of rows) {
-    board.section(label);
-    for (const studio of board.studios) {
-      reseed();
-      const { marks, world, faced } = createCast(studio);
-      const actor = studio.pet.createActor({ x, ground: GROUND });
-      actor.setDriven(true);
-      actor.update(TICK, world);
-      start(actor);
-      const wide = { ...SOLO_CROP, left: -20, width: 760 };
-      const room = roomOf(studio, wide, ratio);
-      let time = 0;
-      await play(
-        times(actor),
-        dt => {
-          time += dt;
-          actor.update(dt, world);
-          marks.update(dt);
-        },
-        i => {
-          const crop = follows ? { ...SOLO_CROP, left: actor.x - SOLO_CROP.width / 2 } : SOLO_CROP;
-          board.add(studio, `${id}/${i}`, secondsText(time), studio.shoot(crop, ratio, { actor, room, marks, spec: faced({ ...looks[board.who], ...look }, actor), time, isStill: false }));
-        },
-      );
-    }
-  }
-};
+type TDuring = (actor: TActor, time: number, world: IWorld) => void;
+
+interface ISoloRow {
+  id: string;
+  label: string;
+  span: (actor: TActor) => ISpan;
+  start: (actor: TActor) => void;
+  /** 손가락으로 만지는 것처럼, 도는 동안 프레임마다 더 할 일을 만든다 */
+  touch?: () => TDuring;
+  x?: number;
+  crop?: ICrop;
+  /** 앱에서 이 동작을 할 때 짓고 있는 얼굴 */
+  look?: Partial<ICharacterSpec>;
+  /** 카메라가 캐릭터를 따라간다 */
+  follows?: boolean;
+  /** 스스로 다음에 할 일을 고르게 둔다 */
+  isFree?: boolean;
+}
+
+const soloClip = ({ id, label, start, span, touch, x = 250, crop: view = SOLO_CROP, look, follows, isFree }: ISoloRow): IClip => ({
+  id,
+  label,
+  open(studio, who, cell, looks = MOVING) {
+    const ratio = (cell * devicePixelRatio) / view.width;
+    reseed();
+    const { marks, world, faced } = createCast(studio);
+    const actor = studio.pet.createActor({ x, ground: GROUND });
+    actor.setDriven(!isFree);
+    actor.update(TICK, world);
+    start(actor);
+    const room = roomOf(studio, { ...view, left: -20, width: 760 }, ratio);
+    const during = touch?.();
+    const { times, seconds } = span(actor);
+    let time = 0;
+    return {
+      timesFor: times,
+      seconds,
+      usesClock: false,
+      get time() {
+        return time;
+      },
+      step(dt) {
+        time += dt;
+        during?.(actor, time, world);
+        actor.update(dt, world);
+        marks.update(dt);
+      },
+      shoot(into) {
+        const crop = follows ? { ...view, left: (touch ? actor.place.x : actor.x) - view.width / 2 } : view;
+        return studio.shoot(crop, ratio, { actor, room, marks, spec: faced({ ...looks[who], ...look }, actor), time, isStill: false }, into);
+      },
+      close() {},
+    };
+  },
+});
 
 const SOLO: Record<TSoloAct, string> = {
   wave: "손 흔들기",
@@ -102,95 +149,207 @@ const SOLO: Record<TSoloAct, string> = {
   stroke: "만지기",
 };
 
-const lookOf = (board: IBoard, act: TSoloAct) => {
+const lookOf = (pet: TPet, act: TSoloAct) => {
   const gauge = { hungry: "fullness", sulk: "happiness" }[act as string];
-  return board.studios[0]!.pet.GAUGES.find(({ key }) => key === gauge)?.face;
+  return pet.GAUGES.find(({ key }) => key === gauge)?.face;
 };
 
-export const soloRow = (board: IBoard, act: TSoloAct): IRow =>
+const soloRowOf = (pet: TPet, act: TSoloAct): ISoloRow =>
   act === "sit"
     ? // 바닥에 뛰어 앉았다가 일어나는 것까지 본다. 앉는 높이는 petStage의 FLOOR_SEAT다.
-      { id: act, label: `${SOLO[act]} sit`, start: actor => actor.sitAt({ x: 250, ground: GROUND, lift: -9 }, 1.8), times: () => evenly(2.7) }
-    : { id: act, label: `${SOLO[act]} ${act}`, look: lookOf(board, act), start: actor => actor.begin(act), times: actor => evenly(actor.actLeft) };
+      { id: act, label: `${SOLO[act]} sit`, start: actor => actor.sitAt({ x: 250, ground: GROUND, lift: -9 }, 1.8), span: () => evenly(2.7) }
+    : { id: act, label: `${SOLO[act]} ${act}`, look: lookOf(pet, act), start: actor => actor.begin(act), span: actor => evenly(actor.actLeft) };
 
-export const paintMoodActs = async (board: IBoard) => {
-  board.title("혼자 하는 동작: 신날 때와 반응");
-  await paintSolo(board, (["wave", "hop", "dance", "cheer", "show", "land", "poked"] as const).map(act => soloRow(board, act)));
+const moodClips = (pet: TPet) => (["wave", "hop", "dance", "cheer", "show", "land", "poked"] as const).map(act => soloClip(soloRowOf(pet, act)));
+
+const idleClips = (pet: TPet) => [
+  ...(["yawn", "look", "sit", "hungry", "sulk", "admire", "stroke"] as const).map(act => soloClip(soloRowOf(pet, act))),
+  soloClip({ id: "rest", label: "가만히 서 있기", start: () => {}, span: () => evenly(6) }),
+  soloClip({ id: "roam", label: "혼자 놀기", x: 250, follows: true, isFree: true, start: () => {}, span: () => evenly(14) }),
+];
+
+const walkClips = () => [
+  soloClip({ id: "walk", label: "걷기 시작해서 멈출 때까지", x: 150, follows: true, start: actor => actor.walkTo({ x: 240, ground: GROUND }), span: () => evenly(2.4) }),
+  soloClip({ id: "step", label: "옆으로 걷는 한 걸음", x: 150, follows: true, start: actor => actor.walkTo({ x: 600, ground: GROUND }), span: () => strideSpan(56) }),
+  soloClip({ id: "hurry", label: "뛰어가는 한 걸음", x: 150, follows: true, start: actor => actor.walkTo({ x: 600, ground: GROUND }, undefined, true), span: () => strideSpan(118, 1) }),
+  soloClip({ id: "drive", label: "만나기에서 조이스틱으로 걷는 한 걸음", x: 150, follows: true, start: actor => actor.steer(1, 0, 150), span: () => strideSpan(150) }),
+  soloClip({ id: "driveBack", label: "만나기에서 뒤로 걷는 한 걸음", x: 250, start: actor => actor.steer(0, -1, 150), span: () => strideSpan(150) }),
+  pairClip({
+    id: "link",
+    label: "만나기에서 손잡고 걷는 한 걸음",
+    gap: LINK_GAP,
+    matePhase: 2.2,
+    follows: true,
+    span: () => strideSpan(150),
+    start(lead, mate) {
+      lead.setLink(1);
+      mate.setLink(-1);
+      for (const actor of [lead, mate]) actor.steer(1, 0, 150);
+    },
+  }),
+];
+
+/** 가만히 선 캐릭터 그림판의 한 점이 방에서 놓이는 자리 */
+const onFigure = (x: number, y: number): IPoint => {
+  const scale = WORLD.scaleAt(GROUND);
+  return { x: 250 + (x - 100) * scale, y: GROUND + (y - 211) * scale };
 };
-export const paintIdleActs = async (board: IBoard) => {
-  board.title("혼자 하는 동작: 한가할 때와 기분");
-  await paintSolo(board, (["yawn", "look", "sit", "hungry", "sulk", "admire", "stroke"] as const).map(act => soloRow(board, act)));
+const eased = (v: number) => {
+  const t = Math.min(1, Math.max(0, v));
+  return t * t * (3 - 2 * t);
 };
 
-/** 빠르기가 붙은 뒤의 한 걸음을 나눈 때. 걸음의 빠르기는 actor.ts의 gait가 정한다 */
-export const strideOf = (pace: number, from = 0.7) => {
-  const seconds = (Math.PI * 2) / (7 + pace * 0.07);
-  return () => Array.from({ length: FRAMES }, (_, i) => from + (seconds * i) / FRAMES);
+/** 손가락이 지나는 길을 따라 잡고 끌고 놓는다. path가 비어 있는 때는 손을 뗀 것이다 */
+const fingerOn = (path: (time: number) => IPoint | undefined) => (): TDuring => {
+  let start: IPoint | undefined;
+  return (actor, time, world) => {
+    const at = path(time);
+    const now = time * 1000;
+    if (at && !start) {
+      start = at;
+      actor.grab(at.x, at.y, now);
+    } else if (at) actor.drag(at.x, at.y, now, world);
+    else if (start) {
+      // 콕 누르고 뗀 것은 petStage처럼 그 자리를 움푹 들어가게 한다.
+      if (actor.release(now, world) === "tap") actor.dent(start.x, start.y);
+      start = undefined;
+    }
+  };
 };
 
-export const paintWalks = async (board: IBoard) => {
-  board.title("걷기");
-  await paintSolo(board, [
-    { id: "walk", label: "걷기 시작해서 멈출 때까지", x: 150, follows: true, start: actor => actor.walkTo({ x: 240, ground: GROUND }), times: () => evenly(2.4) },
-    { id: "step", label: "옆으로 걷는 한 걸음", x: 150, follows: true, start: actor => actor.walkTo({ x: 600, ground: GROUND }), times: strideOf(56) },
-    { id: "hurry", label: "뛰어가는 한 걸음", x: 150, follows: true, start: actor => actor.walkTo({ x: 600, ground: GROUND }, undefined, true), times: strideOf(118, 1) },
-    { id: "drive", label: "만나기에서 조이스틱으로 걷는 한 걸음", x: 150, follows: true, start: actor => actor.steer(1, 0, 150), times: strideOf(150) },
-    { id: "driveBack", label: "만나기에서 뒤로 걷는 한 걸음", x: 250, start: actor => actor.steer(0, -1, 150), times: strideOf(150) },
-  ]);
+const touchClips = () => {
+  const [cheek, crown] = [onFigure(148, 100), onFigure(100, 58)];
+  const rows: ISoloRow[] = [
+    { id: "tap", label: "콕 누르기", start: () => {}, span: () => evenly(1.4), touch: fingerOn(t => (t > 0.2 && t < 0.28 ? cheek : undefined)) },
+    {
+      id: "pinch",
+      label: "볼 당기기",
+      start: () => {},
+      span: () => evenly(2.6),
+      touch: fingerOn(t => (t > 0.3 && t < 1.5 ? { x: cheek.x + 36 * eased((t - 0.3) / 0.45), y: cheek.y - 6 * eased((t - 0.3) / 0.45) } : undefined)),
+    },
+    {
+      id: "lift",
+      label: "들었다가 내려놓기",
+      crop: TOUCH_CROP,
+      follows: true,
+      start: () => {},
+      span: () => evenly(3.6),
+      touch: fingerOn(t => {
+        if (t < 0.3 || t > 2.5) return undefined;
+        const up = eased((t - 0.3) / 0.5) * (1 - eased((t - 1.7) / 0.7));
+        return { x: crown.x + 46 * Math.sin((t - 0.8) * 3.2) * eased((t - 0.8) / 0.3) * (1 - eased((t - 1.6) / 0.4)), y: crown.y - 96 * up };
+      }),
+    },
+    {
+      id: "throw",
+      label: "들어서 던지기",
+      crop: TOUCH_CROP,
+      follows: true,
+      start: () => {},
+      span: () => evenly(4.6),
+      touch: fingerOn(t => {
+        if (t < 0.3 || t > 1.16) return undefined;
+        const fling = eased((t - 1) / 0.16);
+        return { x: crown.x - 30 * eased((t - 0.7) / 0.3) + 150 * fling, y: crown.y - 80 * eased((t - 0.3) / 0.4) - 60 * fling };
+      }),
+    },
+  ];
+  return rows.map(soloClip);
 };
 
-/** 만나기에서 둘이 할 때 떨어져 서는 거리는 meetStage의 DUO_GAP이다 */
+/** 만나기에서 둘이 할 때 떨어져 서는 거리는 meetStage의 DUO_GAP이고, 손을 잡고 걸을 때는 LINK_GAP이다 */
 export const DUETS: { id: string; label: string; acts: readonly [TDuetAct, TDuetAct]; gap: number }[] = [
   { id: "embrace", label: "안아주기", acts: ["embrace", "embrace"], gap: 122 },
   { id: "kiss", label: "뽀뽀", acts: ["kiss", "blush"], gap: 126 },
   { id: "caress", label: "쓰다듬기", acts: ["caress", "petted"], gap: 126 },
   { id: "five", label: "하이파이브", acts: ["five", "five"], gap: 162 },
 ];
+const LINK_GAP = 94;
 const DUET_CROP: ICrop = { left: 90, top: 32, width: 320, height: 280 };
 
-export const paintDuets = async (board: IBoard, picked: typeof DUETS, looks = MOVING, variants?: number) => {
-  const ratio = (cellWidth(FRAMES) * devicePixelRatio) / DUET_CROP.width;
-  const mateWho: TWho = board.who === "male" ? "female" : "male";
-  for (const { id, label, acts, gap } of picked)
-    for (let variant = 0; variant < (variants ?? board.studios[0]!.pet.DUET_VARIANTS[id as "embrace"]); variant++) {
-      board.section(`${label} ${acts.join(", ")} ${variant + 1}번째`);
-      for (const studio of board.studios) {
-        reseed();
-        const { marks, world, faced } = createCast(studio);
-        // 몸을 늘인 시안은 rig.ts에서 FIGURE_SCALE을 내보내고 같은 방에서도 더 작게 놓인다. 서는 거리도 그만큼 줄인다.
-        const figureScale = (studio.pet as { FIGURE_SCALE?: number }).FIGURE_SCALE ?? 1;
-        const half = (gap * WORLD.scaleAt(GROUND) * figureScale) / 2;
-        const [lead, mate] = [250 - half, 250 + half].map(x => studio.pet.createActor({ x, ground: GROUND })) as [TActor, TActor];
-        for (const actor of [lead, mate]) {
-          actor.setDriven(true);
-          actor.update(TICK, world);
-        }
-        lead.begin(acts[0], undefined, 1, { x: mate.x, ground: mate.ground, place: mate.place, isLead: true, variant });
-        mate.begin(acts[1], undefined, -1, { x: lead.x, ground: lead.ground, place: lead.place, isLead: false, variant });
-        const room = roomOf(studio, DUET_CROP, ratio);
-        let time = 0;
-        await play(
-          evenly(lead.actLeft),
-          dt => {
-            time += dt;
-            lead.update(dt, world);
-            mate.update(dt, world);
-            marks.update(dt);
-          },
-          i => {
-            const spec = faced(looks[board.who], lead);
-            const mateSpec = faced(looks[mateWho], mate);
-            board.add(studio, `${id}${variant + 1}/${i}`, secondsText(time), studio.shoot(DUET_CROP, ratio, { actor: lead, mate, spec, mateSpec, isShared: true, room, marks, time, isStill: false }));
-          },
-        );
-      }
-    }
+interface IPairRow {
+  id: string;
+  label: string;
+  gap: number;
+  /** 뒤따르는 쪽이 걸음을 시작하는 때. 둘의 발이 똑같이 움직이지 않게 한다 */
+  matePhase?: number;
+  span: (lead: TActor) => ISpan;
+  start: (lead: TActor, mate: TActor) => void;
+  follows?: boolean;
+}
+
+const playDuo = (acts: readonly [TDuetAct, TDuetAct], lead: TActor, mate: TActor, variant: number) => {
+  lead.begin(acts[0], undefined, 1, { x: mate.x, ground: mate.ground, place: mate.place, isLead: true, variant });
+  mate.begin(acts[1], undefined, -1, { x: lead.x, ground: lead.ground, place: lead.place, isLead: false, variant });
 };
 
-export const paintDuetActs = async (board: IBoard) => {
-  board.title("둘이 하는 동작");
-  await paintDuets(board, DUETS);
-};
+function pairClip({ id, label, gap, matePhase, span, start, follows }: IPairRow): IClip {
+  return {
+    id,
+    label,
+    open(studio, who, cell, looks = MOVING) {
+      const ratio = (cell * devicePixelRatio) / DUET_CROP.width;
+      const mateWho: TWho = who === "male" ? "female" : "male";
+      reseed();
+      const { marks, world, faced } = createCast(studio);
+      // 몸을 늘인 시안은 rig.ts에서 FIGURE_SCALE을 내보내고 같은 방에서도 더 작게 놓인다. 서는 거리도 그만큼 줄인다.
+      const figureScale = (studio.pet as { FIGURE_SCALE?: number }).FIGURE_SCALE ?? 1;
+      const half = (gap * WORLD.scaleAt(GROUND) * figureScale) / 2;
+      const [lead, mate] = [
+        { x: 250 - half, ground: GROUND },
+        { x: 250 + half, ground: GROUND, phase: matePhase },
+      ].map(at => studio.pet.createActor(at)) as [TActor, TActor];
+      for (const actor of [lead, mate]) {
+        actor.setDriven(true);
+        actor.update(TICK, world);
+      }
+      start(lead, mate);
+      const room = roomOf(studio, follows ? { ...DUET_CROP, left: -20, width: 900 } : DUET_CROP, ratio);
+      const { times, seconds } = span(lead);
+      let time = 0;
+      return {
+        timesFor: times,
+        seconds,
+        usesClock: false,
+        get time() {
+          return time;
+        },
+        step(dt) {
+          time += dt;
+          lead.update(dt, world);
+          mate.update(dt, world);
+          marks.update(dt);
+        },
+        shoot(into) {
+          const crop = follows ? { ...DUET_CROP, left: (lead.x + mate.x) / 2 - DUET_CROP.width / 2 } : DUET_CROP;
+          return studio.shoot(crop, ratio, { actor: lead, mate, spec: faced(looks[who], lead), mateSpec: faced(looks[mateWho], mate), isShared: true, room, marks, time, isStill: false }, into);
+        },
+        close() {},
+      };
+    },
+  };
+}
+
+/** variants를 주면 변주를 앞에서 그만큼만 만든다 */
+const variantClips = (pet: TPet, picked: typeof DUETS, variants?: number) =>
+  picked.flatMap(({ id, label, acts, gap }) =>
+    Array.from({ length: variants ?? pet.DUET_VARIANTS[id as "embrace"] }, (_, variant) =>
+      pairClip({ id: `${id}${variant + 1}`, label: `${label} ${acts.join(", ")} ${variant + 1}번째`, gap, start: (lead, mate) => playDuo(acts, lead, mate, variant), span: lead => evenly(lead.actLeft) }),
+    ),
+  );
+
+const duetClips = (pet: TPet) => [
+  ...variantClips(pet, DUETS),
+  // 앱에서는 상대 옆으로 걸어가서 시작한다. 걷다가 동작으로 넘어가는 이음매를 본다.
+  pairClip({
+    id: "approach",
+    label: "걸어가서 안아주기",
+    gap: 122 + 90,
+    span: () => evenly(5),
+    start: (lead, mate) => lead.walkTo({ x: mate.x - 122 * WORLD.scaleAt(GROUND), ground: GROUND }, () => playDuo(["embrace", "embrace"], lead, mate, 0)),
+  }),
+];
 
 const CARES: Record<TPetAction, string> = {
   feed: "밥 주기 eat",
@@ -207,39 +366,114 @@ const CARE_VIEW = { width: 250, top: 14, height: 316 };
 const CARE_TAIL = 0.6;
 
 /** 돌보기는 장면이 바뀌고 침대가 올라오는 것까지 petStage가 맡아서, 앱의 무대를 그대로 돌리며 찍는다 */
-export const paintCares = async (board: IBoard) => {
-  board.title("돌보기");
-  const zoom = cellWidth(FRAMES) / CARE_VIEW.width;
-  const nothing = () => {};
-  for (const [action, label] of Object.entries(CARES) as [TPetAction, string][]) {
-    board.section(label);
+const careClips = () =>
+  (Object.entries(CARES) as [TPetAction, string][]).map(
+    ([action, label]): IClip => ({
+      id: action,
+      label,
+      open(studio, who, cell) {
+        const zoom = cell / CARE_VIEW.width;
+        const nothing = () => {};
+        reseed();
+        const { pet, painter } = studio;
+        const own = document.createElement("canvas");
+        const stage = pet.createPetStage(own, { onTap: nothing, onRub: nothing, onSay: nothing, onHaptic: nothing, onAnchor: nothing }, false);
+        if (studio.kind === "gpu") stage.replacePainter(painter, nothing);
+        stage.resize(cell, Math.round(CARE_VIEW.height * zoom), { zoom, top: -CARE_VIEW.top * zoom }, false);
+        const info = pet.ACTIONS.find(each => each.action === action)!;
+        const spec = MOVING[who];
+        const input = { spec, home: pet.DEFAULT_HOME, scene: "room" as const, weather: null, mate: MOVING[who === "male" ? "female" : "male"], stats: { fullness: 70, energy: 70, happiness: 70 }, staysPut: false, isWaiting: false };
+        stage.set(input);
+        passTime(200);
+        stage.set({ ...input, spec: { ...spec, ...info.poses[0] }, scene: info.scene ?? "room", reaction: { action, key: 1, ms: info.ms } });
+        const span = evenly(info.ms / 1000 + CARE_TAIL);
+        let time = 0;
+        let isOver = false;
+        return {
+          timesFor: span.times,
+          seconds: span.seconds + 0.6,
+          usesClock: true,
+          get time() {
+            return time;
+          },
+          step(dt) {
+            time += dt;
+            if (isOver || time < info.ms / 1000) return;
+            isOver = true;
+            stage.set(input);
+          },
+          shoot: into => studio.snap(studio.kind === "gpu" ? studio.canvas : own, into),
+          close: () => stage.destroy(),
+        };
+      },
+    }),
+  );
+
+/** 동작 판의 이름은 찍은 파일의 이름이기도 하다 */
+export const ACT_SHEETS = {
+  "act-care": { title: "돌보기", clips: careClips },
+  "act-mood": { title: "혼자 하는 동작: 신날 때와 반응", clips: moodClips },
+  "act-idle": { title: "혼자 하는 동작: 한가할 때와 기분", clips: idleClips },
+  "act-walk": { title: "걷기", clips: walkClips },
+  "act-touch": { title: "손으로 만질 때", clips: touchClips },
+  "act-duet": { title: "둘이 하는 동작", clips: duetClips },
+} satisfies Record<string, { title: string; clips: (pet: TPet) => IClip[] }>;
+
+export type TActSheet = keyof typeof ACT_SHEETS;
+
+/** `act-duet/embrace1`처럼 판과 줄의 이름으로 부르는 동작 */
+export const clipNames = (pet: TPet) => (Object.keys(ACT_SHEETS) as TActSheet[]).flatMap(sheet => ACT_SHEETS[sheet].clips(pet).map(({ id, label }) => ({ name: `${sheet}/${id}`, label })));
+
+export const clipOf = (pet: TPet, name: string) => {
+  const [sheet, id] = name.split("/");
+  const clip = ACT_SHEETS[sheet as TActSheet]?.clips(pet).find(each => each.id === id);
+  if (!clip) throw new Error(`없는 동작이에요: ${name}`);
+  return clip;
+};
+
+const paintClips = async (board: IBoard, clips: IClip[], looks = MOVING) => {
+  for (const clip of clips) {
+    if (board.rows && !board.rows.includes(clip.id)) continue;
+    board.section(clip.label);
     for (const studio of board.studios) {
-      reseed();
-      const { pet, painter } = studio;
-      const own = document.createElement("canvas");
-      const stage = pet.createPetStage(own, { onTap: nothing, onRub: nothing, onSay: nothing, onHaptic: nothing, onAnchor: nothing }, false);
-      if (studio.kind === "gpu") stage.replacePainter(painter, nothing);
-      stage.resize(cellWidth(FRAMES), Math.round(CARE_VIEW.height * zoom), { zoom, top: -CARE_VIEW.top * zoom }, false);
-      const info = pet.ACTIONS.find(each => each.action === action)!;
-      const spec = MOVING[board.who];
-      const input = { spec, home: pet.DEFAULT_HOME, scene: "room" as const, weather: null, mate: MOVING[board.who === "male" ? "female" : "male"], stats: { fullness: 70, energy: 70, happiness: 70 }, staysPut: false, isWaiting: false };
-      stage.set(input);
-      passTime(200);
-      stage.set({ ...input, spec: { ...spec, ...info.poses[0] }, scene: info.scene ?? "room", reaction: { action, key: 1, ms: info.ms } });
+      const scene = clip.open(studio, board.who, cellWidth(PER_ROW), looks);
       let time = 0;
-      let isOver = false;
-      await play(
-        evenly(info.ms / 1000 + CARE_TAIL),
-        dt => {
-          time += dt;
-          passTime(dt * 1000);
-          if (isOver || time < info.ms / 1000) return;
-          isOver = true;
-          stage.set(input);
-        },
-        i => board.add(studio, `${action}/${i}`, secondsText(time), studio.snap(studio.kind === "gpu" ? studio.canvas : own)),
-      );
-      stage.destroy();
+      for (const [i, at] of scene.timesFor(board.frames).entries()) {
+        for (; time < at - 1e-6; time += TICK) advance([scene], Math.min(TICK, at - time));
+        board.add(studio, `${clip.id}/${i}`, secondsText(scene.time), scene.shoot());
+        await rest();
+      }
+      scene.close();
     }
   }
 };
+
+export const paintActs = (sheet: TActSheet) => async (board: IBoard) => {
+  const { title, clips } = ACT_SHEETS[sheet];
+  board.title(title);
+  // 줄은 지금 코드의 목록으로 만든다.
+  await paintClips(board, clips(board.studios[0]!.pet));
+};
+
+/** 시안 판(drafts.ts)이 동작 몇 줄만 골라 다른 차림으로 찍을 때 쓰는 줄. times는 찍을 때를 그대로 적는다 */
+export interface IRow extends Omit<ISoloRow, "span"> {
+  times: (actor: TActor) => number[];
+}
+
+const spanOf = (times: number[]): ISpan => ({ seconds: times.at(-1) ?? 0, times: () => times });
+
+export const strideOf = (pace: number, from = 0.7) => () => strideSpan(pace, from).times(PER_ROW);
+
+export const soloRow = (board: IBoard, act: TSoloAct): IRow => {
+  const { span, ...row } = soloRowOf(board.studios[0]!.pet, act);
+  return { ...row, times: actor => span(actor).times(PER_ROW) };
+};
+
+export const paintSolo = (board: IBoard, rows: IRow[], looks = MOVING) =>
+  paintClips(
+    board,
+    rows.map(({ times, ...row }) => soloClip({ ...row, span: actor => spanOf(times(actor)) })),
+    looks,
+  );
+
+export const paintDuets = (board: IBoard, picked: typeof DUETS, looks = MOVING, variants?: number) => paintClips(board, variantClips(board.studios[0]!.pet, picked, variants), looks);

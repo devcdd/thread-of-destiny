@@ -9,6 +9,7 @@
 pnpm gallery                        # 브라우저로 본다. 그림 코드를 고치면 화면이 새로 고쳐진다
 pnpm gallery shoot before           # 모든 판을 찍는다
 pnpm gallery diff before after      # 바뀐 칸만 전, 후, 바뀐 곳을 나란히 붙인다
+pnpm gallery film motion --clips act-duet/embrace1   # 동작 하나를 실제 속도로 도는 그림으로 남긴다
 ```
 
 찍은 것은 main 체크아웃의 `dist/gallery/<이름>/`에 판마다 PNG와 JSON으로 남는다. 워크트리에서 찍어도 같은 곳에 모이고 git에는 들어가지 않는다.
@@ -21,6 +22,8 @@ pnpm gallery diff before after      # 바뀐 칸만 전, 후, 바뀐 곳을 나�
 - `--draft <이름>`: 시안을 지금 그림 옆에 나란히 그린다.
 - `--who male`: 동작 판에 남자 캐릭터를 세운다. 기본은 여자다.
 - `--scale 1`: PNG의 폭을 1580px로 줄인다. 기본은 2배다. 비교할 두 벌은 배율이 같아야 한다.
+- `--frames 24`: 동작 판에서 동작마다 24장을 찍는다. 기본은 8장이고 한 줄에 8장씩 놓인다.
+- `--rows embrace1,embrace2`: 동작 판에서 그 줄만 찍는다. 줄의 이름은 `page/acts.ts`의 `id`다.
 
 `diff`에 `--all`을 붙이면 그대로인 칸도 넣고, `--out <이름>`으로 남길 폴더를 정한다.
 
@@ -31,12 +34,21 @@ pnpm gallery diff before after      # 바뀐 칸만 전, 후, 바뀐 곳을 나�
 | `character-*` | 남녀 캐릭터의 기본 모습과 표정, 그리고 머리, 모자, 안경, 상의, 하의, 소품을 하나씩 입힌 모습 |
 | `furniture-home`, `furniture-home-objet` | 각자의 집에 놓이는 크기의 가구와 오브제. 모든 칸의 배율이 같고 옆에 캐릭터가 선다 |
 | `furniture-ours`, `furniture-ours-objet` | 우리 방에 놓이는 크기의 가구와 오브제 |
-| `act-*` | 동작마다 8장을 시간 순서로 늘어놓은 것. 돌보기는 앱의 `petStage`를 그대로 돌린다 |
+| `act-*` | 동작마다 8장을 시간 순서로 늘어놓은 것. 돌보기는 앱의 `petStage`를 그대로 돌린다. `act-touch`는 손가락으로 누르고 당기고 들어 던지는 것을 흉내 낸다 |
 | `draft-lineup`, `draft-look` | 남녀가 나란히 선 모습과, 눈과 입과 옷 몇 가지를 지금 것과 시안으로 번갈아 놓은 것 |
 | `draft-acts` | 손 흔들기, 걷는 한 걸음, 만나기의 안아주기를 지금 것과 시안으로 줄마다 놓은 것. 팔과 다리의 길이, 걸을 때 손발이 움직인 폭을 재서 JSON의 `notes`에 남긴다 |
 | `draft-room`, `draft-small` | 가구를 놓은 방과 가구 옆에 세운 모습, 지도 핀과 위젯 크기로 줄인 모습 |
 
 옷과 가구는 `options.ts`와 `home.ts`의 목록에서 읽어서 새로 더한 것도 저절로 나온다. 동작(`TAct`)을 더하면 `page/acts.ts`에 넣을 때까지 타입 검사가 막는다.
+
+## 움직임 보기
+
+멈춘 그림으로는 빠르기와 완급을 알 수 없어서, 동작 판의 줄 하나하나를 실제 속도로 돌려 본다. 동작의 이름은 `act-duet/embrace1`처럼 판과 줄의 이름을 붙인 것이다.
+
+- 브라우저: `pnpm gallery`를 띄우고 `움직임 보기`를 누른다. 동작을 고르면 되풀이해서 돌고, 0.5배와 0.25배로 늦추거나 멈출 수 있다. 시안을 같이 고르면 지금 것 옆에 나란히 돈다.
+- 파일: `pnpm gallery film <이름> --clips act-duet/embrace1,act-walk/step --draft motion`은 동작마다 `dist/gallery/<이름>/act-duet-embrace1.webp`를 남긴다. 한 장씩 그려서 이어 붙여서 기기가 느려도 빠르기가 실제와 같다.
+  - `--fps 30`: 초당 장수다. `--format gif`나 `--format mp4`로 바꿀 수 있다. WebP는 `img2webp`(`brew install webp`), 나머지는 `ffmpeg`가 있어야 한다.
+  - `--draft`, `--who`, `--painter`, `--scale`은 `shoot`과 같다.
 
 ## 시안 나란히 보기
 

@@ -2,9 +2,11 @@
 //   pnpm gallery
 //   pnpm gallery shoot <이름>
 //   pnpm gallery diff <앞 이름> <뒤 이름>
+//   pnpm gallery film <이름> --clips <동작>
 
 import { parseArgs } from "node:util";
 import { compare } from "./compare.mjs";
+import { film } from "./film.mjs";
 import { startGallery } from "./server.mjs";
 import { shoot } from "./shoot.mjs";
 
@@ -18,6 +20,11 @@ const { positionals, values } = parseArgs({
     scale: { type: "string", default: "2" },
     out: { type: "string" },
     all: { type: "boolean", default: false },
+    frames: { type: "string" },
+    rows: { type: "string" },
+    clips: { type: "string" },
+    fps: { type: "string", default: "30" },
+    format: { type: "string", default: "webp" },
   },
 });
 const [command = "open", ...names] = positionals;
@@ -31,7 +38,13 @@ const commands = {
   async shoot() {
     if (names.length !== 1) throw new Error("찍은 것을 둘 이름을 하나 적어 주세요. 예: pnpm gallery shoot before");
     if (!["gpu", "2d"].includes(values.painter)) throw new Error("--painter는 gpu나 2d예요");
-    await shoot(names[0], { only: listOf(values.only), drafts: listOf(values.draft), painter: values.painter, who: values.who, scale: Number(values.scale) });
+    await shoot(names[0], { only: listOf(values.only), drafts: listOf(values.draft), painter: values.painter, who: values.who, scale: Number(values.scale), frames: values.frames, rows: listOf(values.rows) });
+  },
+  async film() {
+    if (names.length !== 1) throw new Error("찍은 것을 둘 이름을 하나 적어 주세요. 예: pnpm gallery film motion --clips act-duet/embrace1");
+    if (!values.clips) throw new Error("--clips에 찍을 동작을 적어 주세요. 예: --clips act-duet/embrace1,act-walk/step");
+    if (!["gpu", "2d"].includes(values.painter)) throw new Error("--painter는 gpu나 2d예요");
+    await film(names[0], { clips: listOf(values.clips), drafts: listOf(values.draft), painter: values.painter, who: values.who, scale: Number(values.scale), fps: Number(values.fps), format: values.format });
   },
   async diff() {
     if (names.length !== 2) throw new Error("견줄 이름을 두 개 적어 주세요. 예: pnpm gallery diff before after");
