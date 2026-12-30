@@ -150,12 +150,7 @@ func PetStatsOf(cares []petCare, now time.Time) PetStats {
 	for _, c := range cares {
 		meter.add(c, since(c.At))
 	}
-	at := since(now)
-	return PetStats{
-		Fullness:  clampStat(meter.fullnessAt(at)),
-		Energy:    clampStat(math.Max(meter.floorAt(at, petEnergySpan), meter.sleep.leftAt(at))),
-		Happiness: clampStat(meter.floorAt(at, petHappyWindow) + boostsAt(meter.joys, at)),
-	}
+	return meter.statsAt(since(now))
 }
 
 // petMeter는 돌봄 기록을 시간순으로 따라가며 게이지를 센다. 시각은 첫 기록부터 캐릭터가 깨어 있던 시간이다.
@@ -186,6 +181,14 @@ func boostsAt(boosts []petBoost, at time.Duration) float64 {
 		total += b.leftAt(at)
 	}
 	return total
+}
+
+func (m *petMeter) statsAt(at time.Duration) PetStats {
+	return PetStats{
+		Fullness:  clampStat(m.fullnessAt(at)),
+		Energy:    clampStat(math.Max(m.floorAt(at, petEnergySpan), m.sleep.leftAt(at))),
+		Happiness: clampStat(m.floorAt(at, petHappyWindow) + boostsAt(m.joys, at)),
+	}
 }
 
 func (m *petMeter) fullnessAt(at time.Duration) float64 {

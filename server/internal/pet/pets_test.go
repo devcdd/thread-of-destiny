@@ -213,10 +213,25 @@ func TestPetLowGaugesOf(t *testing.T) {
 	}
 	fed := now.Add(-14 * time.Hour)
 	slept := now.Add(-2 * time.Hour)
-	got := petLowGaugesOf([]petCare{cared("feed", fed), cared("pat", now.Add(-11*time.Hour)), cared("sleep", slept)}, now)
+	hugged := now.Add(-11 * time.Hour)
+	got := petLowGaugesOf([]petCare{cared("feed", fed), cared("hug", hugged), cared("sleep", slept)}, now)
 	// 배부름은 10시간이 지나 0이라 알리고, 기운은 90이라 알리지 않는다. 기분은 6시간이 지나 0이라 알린다.
-	if len(got) != 2 || !got["fullness"].Equal(fed) || got["happiness"].IsZero() {
+	if len(got) != 2 || !got["fullness"].Equal(fed) || !got["happiness"].Equal(hugged) {
 		t.Fatalf("petLowGaugesOf = %v", got)
+	}
+	// 바닥난 뒤에 조금 올린 돌보기는 올린 때로 세지 않아서, 앞서 보낸 알림이 다시 가지 않는다.
+	got = petLowGaugesOf([]petCare{cared("feed", fed), cared("hug", hugged), cared("snack", now.Add(-5*time.Minute)), {"pat", now.Add(-time.Minute), 3}}, now)
+	if len(got) != 2 || !got["fullness"].Equal(fed) || !got["happiness"].Equal(hugged) {
+		t.Fatalf("낮은 채로 조금 올린 돌보기를 올린 때로 셌습니다: %v", got)
+	}
+	// 한 번도 petAlertBelow 위로 올려 준 적이 없는 게이지로는 알리지 않는다.
+	if got := petLowGaugesOf([]petCare{cared("pat", hugged), cared("love", now.Add(-time.Hour))}, now); len(got) != 0 {
+		t.Fatalf("쓰다듬기만 한 게이지로 알렸습니다: %v", got)
+	}
+	// 다시 petAlertBelow 위로 올렸다가 떨어지면 그때를 돌려줘서 새로 알린다.
+	walked := now.Add(-5 * time.Hour)
+	if got := petLowGaugesOf([]petCare{cared("hug", hugged), cared("walk", walked)}, now); !got["happiness"].Equal(walked) {
+		t.Fatalf("다시 올렸다가 떨어진 게이지 = %v", got)
 	}
 	for gauge := range petGaugeActions {
 		if petAlertMessages[gauge] == "" {
