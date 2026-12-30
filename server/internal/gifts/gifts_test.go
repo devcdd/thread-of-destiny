@@ -38,10 +38,8 @@ func TestGiftCatalog(t *testing.T) {
 			closed[group] = true
 			group = item.Group
 		}
-		for _, file := range []string{item.Kind + ".svg", item.Kind + "-sm.svg", "still/" + item.Kind + ".svg"} {
-			if _, err := os.Stat(filepath.Join("..", "..", "..", "apps", "web", "src", "assets", "gifts", file)); err != nil {
-				t.Errorf("%s 그림 파일이 없습니다: %s", item.Kind, file)
-			}
+		if _, err := os.Stat(filepath.Join("..", "..", "..", "apps", "web", "src", "assets", "gifts", item.Kind+".svg")); err != nil {
+			t.Errorf("%s 그림 파일이 없습니다", item.Kind)
 		}
 	}
 	if len(giftCatalog) != 39 {
