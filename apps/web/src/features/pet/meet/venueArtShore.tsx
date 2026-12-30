@@ -376,10 +376,6 @@ export const CliffVines = (
   </>
 );
 
-/** 폭포 아래 소의 물가. 물은 bathWater가 덮어 그린다. 가운데가 (0, 0)이다 */
-export const FallsPool = ({ rx, ry }: { rx: number; ry: number }) => <ellipse cx="0" cy="0" rx={rx} ry={ry} fill="#4fb6d2" data-mat="water" />;
-
-;
 
 /** 돌탑. stage 0은 밑돌 하나고 3이면 다 쌓은 것이다 */
 export const Cairn = ({ stage }: { stage: number }) => {

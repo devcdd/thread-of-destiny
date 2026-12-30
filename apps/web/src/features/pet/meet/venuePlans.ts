@@ -53,7 +53,7 @@ const PARK: IVenue = {
   scale: SCALE,
   pace: PACE,
   blocks: [
-    { x: 1450, ground: 716, rx: 222, ry: 60 },
+    { x: 1450, ground: 716, rx: 244, ry: 74 },
     { x: 1450, ground: 604, rx: 72, ry: 10 },
     { x: 1020, ground: 606, rx: 150, ry: 9 },
     { x: 1900, ground: 598, rx: 34, ry: 12 },
@@ -479,7 +479,7 @@ const FALLS: IVenue = {
   scale: SCALE,
   pace: PACE,
   blocks: [
-    { x: 1100, ground: 664, rx: 330, ry: 58 },
+    { x: 1100, ground: 664, rx: 356, ry: 72 },
     { x: 560, ground: 672, rx: 76, ry: 10 },
     { x: 420, ground: 760, rx: 22, ry: 8 },
     { x: 1560, ground: 644, rx: 18, ry: 8 },

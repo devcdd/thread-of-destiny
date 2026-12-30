@@ -613,7 +613,10 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
 
   const followSeat = (actor: TActor, held: NonNullable<typeof mySeat>) => {
     if (!held.isDown) {
-      if (actor.isSeated) held.isDown = true;
+      if (actor.isSeated) {
+        held.isDown = true;
+        if (held.seat.kind === "bath") for (let i = 0; i < 6; i++) marks.emit("bubble", actor.x + (i - 2.5) * 15, held.seat.ground - 10, { vx: (i - 2.5) * 34, vy: -90 - (i % 3) * 36, size: 0.45 + (i % 2) * 0.2 });
+      }
       return true;
     }
     if (!actor.isSeated) return false;
@@ -767,6 +770,9 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     });
   };
 
+  /** 앉은 사람의 턱 아래에 물이 닿는다 */
+  const waterlineOf = (held: typeof mySeat) => (held?.isDown && held.seat.kind === "bath" ? held.seat.ground - 5 : undefined);
+
   const spokenBy = (who: "me" | "mate") => {
     const said = lines[who];
     return said && said.until > time ? { line: said.text, lineAge: time - said.from, lineLeft: said.until - time } : undefined;
@@ -779,8 +785,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   const draw = () => {
     if (!input || css.width === 0) return;
     const actors: IShownActor[] = [];
-    if (input.me) actors.push({ actor: me, spec: dressed(input.me, me), name: input.names.me, ...spokenBy("me"), isMine: true });
-    if (input.mate && isMateHere()) actors.push({ actor: mate, spec: dressed(input.mate, mate), name: input.names.mate, ...spokenBy("mate"), isMine: false });
+    if (input.me) actors.push({ actor: me, spec: dressed(input.me, me), name: input.names.me, ...spokenBy("me"), waterline: waterlineOf(mySeat), isMine: true });
+    if (input.mate && isMateHere()) actors.push({ actor: mate, spec: dressed(input.mate, mate), name: input.names.mate, ...spokenBy("mate"), waterline: waterlineOf(mateSeat), isMine: false });
     const target = nearby && !mySeat ? (nearby.kind === "portal" ? nearby.portal : nearby.kind === "seat" ? nearby.seat : scene.toyAt(nearby.toy)) : undefined;
     const next: IMeetFrame = {
       ...lensOf(),

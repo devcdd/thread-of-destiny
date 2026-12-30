@@ -29,9 +29,16 @@ out vec4 o_color;
 uniform sampler2D u_from;
 /** 어둠이 가장 옅은 자리, 그 자리와 먼 자리의 어둠 */
 uniform vec4 u_dusk;
+/** 물이 몸에 닿는 높이와 물결의 시각. 물 밖에 있으면 높이가 화면보다 아래다 */
+uniform vec2 u_water;
 ${COMMON}
 void main() {
-  vec4 from = texture(u_from, v_uv);
+  float depth = v_at.y - u_water.x - sin(v_at.x * 0.2 + u_water.y * 2.2) * 0.9;
+  float under = smoothstep(-0.7, 0.7, depth);
+  // 물에 잠긴 데는 물살에 흔들리고 깊을수록 흐려진다.
+  vec2 bend = vec2(sin(v_at.y * 0.34 + u_water.y * 2.6) * 0.006 * under, 0.0);
+  vec4 from = texture(u_from, v_uv + bend);
+  from *= 1.0 - under * (1.0 - 0.42 * (1.0 - smoothstep(0.0, 26.0, depth)));
   if (from.a < 0.003) discard;
   vec3 c = from.rgb / from.a;
   const float KNEE = 0.8;
@@ -234,13 +241,13 @@ export const createMeetGpu = async (canvas: HTMLCanvasElement, top: HTMLCanvasEl
         pose.boil = 0;
         const layerView = [2 / span, 2 / span, (-2 * left) / span - 1, (-2 * upper) / span - 1];
         figures.draw(layer, shown.isMine ? 0 : 1, shown.spec, pose, place, { ...lightAt(middle), u_view: layerView });
-        if (hasCast) {
+        if (hasCast && shown.waterline === undefined) {
           const { ground } = shown.actor;
           const tall = Math.max(0, ground - upper);
           const area = [left - tall * CAST_SLANT.skew, ground - 3, span + tall * CAST_SLANT.skew, tall * CAST_SLANT.flat + 3];
           gpu.draw(programs.cast, undefined, { u_view: screen, u_area: area, u_from: layer, u_fromView: layerView, u_ground: ground, u_tint: CAST_TINT, u_strength: 0.26 * (1 - frame.darkness * 0.5) }, { blend: "over", mesh: gpu.quad });
         }
-        gpu.draw(programs.print, undefined, { u_view: screen, u_area: [left, upper, span, span], u_from: layer, u_dusk: dusk }, { blend: "over", mesh: gpu.quad });
+        gpu.draw(programs.print, undefined, { u_view: screen, u_area: [left, upper, span, span], u_from: layer, u_dusk: dusk, u_water: [shown.waterline ?? 1e5, frame.isStill ? 0 : frame.time] }, { blend: "over", mesh: gpu.quad });
       }
       isBlank = false;
       end();

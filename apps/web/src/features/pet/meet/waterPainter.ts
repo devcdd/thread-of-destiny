@@ -175,8 +175,11 @@ export const paintPool = (ctx: TPen, { x, y, rx, ry, shallow, deep }: IPool, tim
   for (const [layer, alpha] of [[0, 0.32], [1, 0.22]] as const) {
     const [dx, dy] = [(layer ? -1 : 1) * time * 5 + layer * 90, Math.sin(time * 0.4 + layer * 2) * 6 + layer * 40];
     ctx.globalAlpha = alpha * (isNight ? 0.5 : 1);
-    const [startX, startY] = [x - rx - NET.width + (((dx % NET.width) + NET.width) % NET.width), y - ry - NET.height + (((dy % NET.height) + NET.height) % NET.height)];
-    for (let left = startX; left < x + rx; left += NET.width) for (let top = startY; top < y + ry; top += NET.height) ctx.drawImage(image, left, top, NET.width, NET.height);
+    // 한 장씩 이어 그리면 맞닿는 자리에 가는 줄이 보여서 무늬로 채운다.
+    const net = ctx.createPattern(image, "repeat")!;
+    net.setTransform(new DOMMatrix([NET.width / image.width, 0, 0, NET.height / image.height, x + dx, y + dy]));
+    ctx.fillStyle = net;
+    ctx.fillRect(x - rx, y - ry, rx * 2, ry * 2);
   }
   ctx.globalAlpha = 1;
   // 뒤쪽 물가가 드리우는 그늘과 앞쪽 물가에 비치는 하늘

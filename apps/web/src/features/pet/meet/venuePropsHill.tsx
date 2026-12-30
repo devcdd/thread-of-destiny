@@ -368,22 +368,15 @@ export const stamp =
     };
   };
 
-/** 들어가 앉는 물. line 아래는 한 번 더 그려서 들어간 사람의 아랫몸을 가린다. 둘레에 얹은 돌이 물 위로 와야 하면 isUnder를 켠다 */
+/** 들어가 앉는 물. 둘레에 얹은 돌이 물 위로 와야 하면 isUnder를 켜고, bank를 넘기면 물을 그린 뒤에 바로 얹는다 */
 export const bathWater =
-  (pool: IPool, line: number, isUnder = false): TPropMaker =>
-  kit => ({
-    [isUnder ? "ground" : "back"]: (ctx: CanvasRenderingContext2D) => paintPool(ctx, pool, kit.now(), kit.isNight),
-    drawables: () => [
-      {
-        ground: line + 8,
-        draw(ctx) {
-          ctx.save();
-          ctx.beginPath();
-          ctx.rect(pool.x - pool.rx - 4, line, pool.rx * 2 + 8, pool.y + pool.ry - line + 4);
-          ctx.clip();
-          paintPool(ctx, pool, kit.now(), kit.isNight);
-          ctx.restore();
-        },
+  (pool: IPool, { isUnder = false, bank }: { isUnder?: boolean; bank?: ReactNode } = {}): TPropMaker =>
+  kit => {
+    const rim = bank ? flat(bank, pool.x, pool.y) : undefined;
+    return {
+      [isUnder ? "ground" : "back"](ctx: CanvasRenderingContext2D) {
+        paintPool(ctx, pool, kit.now(), kit.isNight);
+        if (rim) drawPiece(ctx, kit.kiln, rim, 0);
       },
-    ],
-  });
+    };
+  };

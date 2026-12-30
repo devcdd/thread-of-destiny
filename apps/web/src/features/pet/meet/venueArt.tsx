@@ -373,30 +373,56 @@ export const Cat = () => (
   </>
 );
 
-/** 연못. 가운데가 (0, 0)이고 바닥에 깔린다 */
-export const Pond = () => (
-  <>
-    <ellipse cx="0" cy="0" rx="218" ry="58" fill={WATER} data-mat="water" />
-    <ellipse cx="-104" cy="16" rx="24" ry="9" fill={LEAF} />
-    <path d="M-104 16 l14 -6" strokeWidth={2} />
-    <ellipse cx="-70" cy="26" rx="16" ry="6" fill={LEAF_DARK} />
-    <circle cx="-108" cy="10" r="6" fill={PINK} strokeWidth={2} />
-    <ellipse cx="128" cy="-22" rx="20" ry="7" fill={LEAF} />
-    <path d="M-178 -30 l-4 -52 M-166 -34 l2 -44 M-190 -24 l-8 -40" stroke={STEM} strokeWidth={3} />
-    <path d="M-182 -82 v-16 M-164 -78 v-14" stroke="#8a5f41" strokeWidth={6} />
-    <path d="M176 -28 l4 -46 M188 -24 l8 -38" stroke={STEM} strokeWidth={3} />
-    <path d="M180 -74 v-14" stroke="#8a5f41" strokeWidth={6} />
-  </>
-);
+export const POND = { rx: 216, ry: 58 };
+const PEBBLE_TONES = ["#c5cad6", "#d9dde6", "#b9c2b0", "#cfc8bd"];
+
+interface IPoolBank {
+  rx: number;
+  ry: number;
+  /** 둘레를 두르는 돌의 수 */
+  count?: number;
+  soil?: string;
+}
+
+/** 연못과 폭포 웅덩이 둘레의 젖은 흙과 돌. 물은 paintPool이 그 밑에 그린다. 물 가운데가 (0, 0)이다 */
+export const PoolBank = ({ rx, ry, count = 34, soil = "#b79a6a" }: IPoolBank) => {
+  const pebbles = Array.from({ length: count }, (_, index) => {
+    const angle = (index / count) * Math.PI * 2 + Math.sin(index * 5.3) * 0.07;
+    const away = 4 + Math.sin(index * 2.7) * 4;
+    // 앞쪽 돌이 더 커 보인다.
+    const size = 0.72 + 0.28 * Math.sin(angle) + Math.abs(Math.sin(index * 3.9)) * 0.42;
+    return { x: Math.cos(angle) * (rx + away), y: Math.sin(angle) * (ry + away * 0.5), size, tone: PEBBLE_TONES[index % 4], isGap: index % 7 === 3 };
+  });
+  const [wide, tall] = [rx + 23, ry + 14];
+  const [inX, inY] = [rx - 8, ry - 5];
+  return (
+    <>
+      <path
+        d={`M${-wide} 2 C${-wide} ${-tall * 0.5} ${-wide * 0.63} ${-tall * 0.97} -10 ${-tall * 0.96} C${wide * 0.6} ${-tall} ${wide} ${-tall * 0.56} ${wide} 0 C${wide} ${tall * 0.56} ${wide * 0.59} ${tall * 1.02} 6 ${tall} C${-wide * 0.59} ${tall * 1.02} ${-wide} ${tall * 0.56} ${-wide} 2 Z M${-inX} 0 A${inX} ${inY} 0 0 0 ${inX} 0 A${inX} ${inY} 0 0 0 ${-inX} 0 Z`}
+        fill={soil}
+        fillRule="evenodd"
+        stroke="none"
+      />
+      {pebbles
+        .filter(pebble => !pebble.isGap)
+        .sort((a, b) => a.y - b.y)
+        .map(({ x, y, size, tone }) => (
+          <ellipse key={x} cx={x} cy={y} rx={17 * size} ry={9.5 * size} fill={tone} strokeWidth={2} />
+        ))}
+    </>
+  );
+};
 
 /** 오리. 몸 가운데 물에 닿는 곳이 (0, 0)이고 오른쪽을 본다 */
 export const Duck = ({ body = "#ffffff" }: { body?: string }) => (
   <>
-    <path d="M-18 -2 C-22 -16 8 -20 16 -8 C18 2 -12 6 -18 -2 Z" fill={body} />
-    <path d="M-12 -8 c6 -3 12 -3 16 0" strokeWidth={2} strokeOpacity={0.4} />
-    <circle cx="12" cy="-20" r="8.4" fill={body} />
-    <path d="M19 -21 l9 2 l-9 4 Z" fill="#f6a94a" strokeWidth={2} />
-    <path d="M13 -22 v-1" strokeWidth={3} />
+    <path d="M4 -18 C-4 -12 -14 -16 -25 -19 C-27 -11 -24 1 -12 3 C-2 5 10 5 16 1 C24 -5 22 -14 18 -18 Z" fill={body} strokeWidth={2} />
+    <path d="M-15 -10 C-8 -15 4 -14 7 -9 C5 -1 -8 0 -15 -10 Z" fill={body} strokeWidth={1.8} strokeOpacity={0.55} />
+    <path d="M-9 -7 c4 2 8 2 11 0" strokeWidth={1.4} strokeOpacity={0.35} />
+    <circle cx="12" cy="-22" r="10" fill={body} strokeWidth={2} />
+    <path d="M20 -23 C25 -24 30 -22 30 -20 C29 -17 24 -16 19 -18 Z" fill="#f6a94a" strokeWidth={1.8} />
+    <circle cx="10" cy="-18" r="2.6" fill="#f7a8a0" fillOpacity={0.7} stroke="none" />
+    <circle cx="15" cy="-24" r="1.9" fill="#2d2b28" stroke="none" />
   </>
 );
 

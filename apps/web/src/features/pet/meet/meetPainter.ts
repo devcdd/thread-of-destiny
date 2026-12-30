@@ -29,6 +29,8 @@ export interface IShownActor {
   /** 말풍선이 나온 지, 사라지기까지 남은 시간(초) */
   lineAge?: number;
   lineLeft?: number;
+  /** 물에 몸을 담갔을 때 물이 몸에 닿는 높이. 이 아래의 몸은 물에 비쳐 흐리게 보인다 */
+  waterline?: number;
   isMine: boolean;
 }
 
@@ -328,10 +330,40 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
     ctx.restore();
   };
 
-  const drawActor = (ctx: CanvasRenderingContext2D, { actor, spec }: IShownActor, isStill: boolean) => {
-    drawShadow(ctx, actor);
+  const drawActor = (ctx: CanvasRenderingContext2D, { actor, spec, waterline }: IShownActor, isStill: boolean) => {
+    if (waterline === undefined) drawShadow(ctx, actor);
     actor.pose.boil = isStill ? 0 : 0.28;
+    ctx.save();
+    if (waterline !== undefined) {
+      const reach = 260 * actor.place.scale;
+      ctx.beginPath();
+      ctx.rect(actor.place.x - reach, waterline - reach * 2, reach * 2, reach * 2);
+      ctx.clip();
+    }
     drawFigure(ctx, figureOf(spec), actor.pose, actor.place);
+    ctx.restore();
+  };
+
+  /** 물에 담근 몸 둘레의 물결. 뒤쪽 반은 몸보다 먼저, 앞쪽 반은 나중에 그린다 */
+  const drawRipples = (ctx: CanvasRenderingContext2D, { place }: TActor, waterline: number, time: number, isFront: boolean) => {
+    const [from, to] = isFront ? [0, Math.PI] : [Math.PI, Math.PI * 2];
+    ctx.save();
+    ctx.lineCap = "round";
+    for (const phase of [0, 0.5]) {
+      const t = (time * 0.32 + phase) % 1;
+      const rx = (46 + t * 38) * place.scale;
+      ctx.strokeStyle = `rgba(255, 255, 255, ${(1 - t) * Math.min(1, t * 6) * 0.6})`;
+      ctx.lineWidth = 2.4 - t * 1.2;
+      ctx.beginPath();
+      ctx.ellipse(place.x, waterline + 1, rx, rx * 0.26, 0, from, to);
+      ctx.stroke();
+    }
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.5)";
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.ellipse(place.x, waterline, 46 * place.scale, 9.5 * place.scale, 0, from, to);
+    ctx.stroke();
+    ctx.restore();
   };
 
   /** only 안이면서 except 밖인 데만 그린다 */
@@ -414,17 +446,26 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
 
         footsteps.draw(under, view);
 
-        const list: (IDrawable & { onGpu?: TActor })[] = scene.drawables(view);
+        const list: (IDrawable & { onGpu?: TActor; isWet?: boolean })[] = scene.drawables(view);
         // 앉은 자리와 깊이가 같은 의자보다 캐릭터를 나중에 그린다.
-        for (const shown of actors) list.push({ ground: shown.actor.ground + 0.5 + shown.actor.front, onGpu: onGpu?.has(shown) ? shown.actor : undefined, draw: ctx => drawActor(ctx, shown, isStill) });
+        for (const shown of actors) {
+          const { actor, waterline } = shown;
+          const ground = actor.ground + 0.5 + actor.front;
+          list.push({ ground, onGpu: onGpu?.has(shown) ? actor : undefined, isWet: waterline !== undefined, draw: ctx => drawActor(ctx, shown, isStill) });
+          if (waterline === undefined) continue;
+          // 움직임 줄이기에서는 물결이 가장 고르게 퍼진 때로 멈춰 둔다.
+          const at = isStill ? 0.8 : time;
+          for (const isFront of [false, true]) list.push({ ground: ground + (isFront ? 0.1 : -0.1), draw: ctx => drawRipples(ctx, actor, waterline, at, isFront) });
+        }
         list.push(...umbrellas.drawables(scene.kiln, time));
         list.sort((a, b) => a.ground - b.ground);
         const layers = layersOf(list.map(each => !!each.onGpu));
         const boxes = list.map(each => each.onGpu && boxOf(each.onGpu));
         for (const [index, each] of list.entries()) {
           const layer = layers[index];
-          if (each.onGpu) drawShadow(under, each.onGpu, shot?.hasCast);
-          else each.draw(layer === "over" ? front : under);
+          if (each.onGpu) {
+            if (!each.isWet) drawShadow(under, each.onGpu, shot?.hasCast);
+          } else each.draw(layer === "over" ? front : under);
           if (layer !== "between") continue;
           const behind = boxes.slice(0, index).filter(box => !!box);
           const ahead = boxes.slice(index + 1).filter(box => !!box);

@@ -3,10 +3,11 @@ import { canvasOf } from "@/features/pet/gpu/lightOnce";
 import { drawSoftly } from "@/features/pet/gpu/soften";
 import { springTo, type ISpring, type IWorld } from "@/features/pet/actor";
 import type { TStillKiln } from "./stillKiln";
-import { Butterfly, Campfire, Crab, Duck, SWING_ROPE, SwingFrame, SwingSeat } from "./venueArt";
+import { Butterfly, Campfire, Crab, Duck, POND, SWING_ROPE, SwingFrame, SwingSeat } from "./venueArt";
 import { seeded } from "./random";
 import { drawPiece, flat, glow, runsOf, stand, type IDrawable, type IGlow, type ILook, type IPiece, type ISceneView } from "./venuePieces";
 import type { ISeat, ISpotAt, IToy, IVenue } from "./venues";
+import { paintPool } from "./waterPainter";
 
 /**
  * 만나기 바깥 장소에서 움직이거나 만지면 답하는 것. 장소 배치(venueLayouts)가 골라 놓으면 장면(venueScene)이 때맞춰 부른다.
@@ -208,6 +209,7 @@ export const pond =
         },
       },
       update: dt => ripples.update(dt),
+      ground: ctx => paintPool(ctx, { x: toy.x, y: toy.ground, ...POND, shallow: "#a6e6dc", deep: "#3f9fd2" }, kit.now(), kit.isNight),
       back: ctx => ripples.draw(ctx),
     };
   };
@@ -226,9 +228,27 @@ export const ducks =
           return {
             ground: y,
             draw: ctx => {
+              const side = Math.sin(time * 0.22 + phase) < 0 ? 1 : -1;
+              const bob = Math.sin(time * 3 + phase) * 1.5;
               ctx.save();
-              ctx.translate(x, y + Math.sin(time * 3 + phase) * 1.5);
-              ctx.scale(Math.sin(time * 0.22 + phase) < 0 ? 1 : -1, 1);
+              ctx.translate(x, y);
+              ctx.save();
+              ctx.globalAlpha *= 0.26;
+              ctx.transform(side, 0, Math.sin(time * 2.2 + phase) * 0.05, -0.72, 0, -bob);
+              kit.kiln.draw(ctx, inks);
+              ctx.restore();
+              // 헤엄치는 뒤로 벌어지는 물살
+              ctx.lineCap = "round";
+              for (let i = 0; i < 3; i++) {
+                const t = (time * 0.5 + i / 3) % 1;
+                ctx.strokeStyle = `rgba(255, 255, 255, ${Math.sin(t * Math.PI) * 0.5})`;
+                ctx.lineWidth = 1.7;
+                ctx.beginPath();
+                ctx.ellipse(-side * (4 + t * 22), 1, 17 + t * 16, 4 + t * 4, 0, side > 0 ? Math.PI - 1.1 : -1.1, side > 0 ? Math.PI + 1.1 : 1.1);
+                ctx.stroke();
+              }
+              ctx.translate(0, bob);
+              ctx.scale(side, 1);
               kit.kiln.draw(ctx, inks);
               ctx.restore();
             },

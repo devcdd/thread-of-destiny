@@ -1,5 +1,5 @@
 import { isLampTime } from "@/features/pet/stageRoom";
-import { Basket, Bench, BigTree, Bloom, Boat, Bush, Lamp, PicnicMat, Pond, Rock, Sign, TrailGate } from "./venueArt";
+import { Basket, Bench, BigTree, Bloom, Boat, Bush, Lamp, PicnicMat, POND, PoolBank, Rock, Sign, TrailGate } from "./venueArt";
 import {
   Barn,
   CherryTree,
@@ -53,6 +53,7 @@ const onParkPath = (x: number, y: number) => {
   return Math.abs(y - at) < 44 || (Math.abs(x - 1590) < 36 && y < 640);
 };
 const inPond = (x: number, y: number) => ((x - 1450) / 250) ** 2 + ((y - 716) / 80) ** 2 < 1;
+const POND_LILIES = [[1340, 734, true], [1380, 746, false], [1572, 700, false], [1312, 712, false]] as const;
 const onMat = (x: number, y: number) => Math.abs(x - 640) < 140 && Math.abs(y - 740) < 44;
 const isParkGrass = (x: number, y: number) => !onParkPath(x, y) && !inPond(x, y) && !onMat(x, y);
 
@@ -63,7 +64,7 @@ export const PARK: ILayout = {
   horizon: 520,
   ground: ["#c6e6b4", "#b4dba2"],
   far: () => [flat(HILLS, 0, 0), flat(FAR_TREES, 0, 0)],
-  flats: () => [flat(PARK_GROUND, 0, 0), flat(<Pond />, 1450, 716), flat(<PicnicMat />, 640, 740), ...tufts(52, 17, { left: 20, right: 2180, top: 596, bottom: 1040 }, isParkGrass)],
+  flats: () => [flat(PARK_GROUND, 0, 0), flat(<PoolBank {...POND} />, 1450, 716), ...POND_LILIES.map(([x, y, hasBloom]) => flat(<LilyPad hasBloom={hasBloom} />, x, y)), flat(<PicnicMat />, 640, 740), ...tufts(52, 17, { left: 20, right: 2180, top: 596, bottom: 1040 }, isParkGrass)],
   stands: ({ sky }) => [
     ...wildBlooms(18, 41, { left: 480, right: 2180, top: 600, bottom: 1030 }, isParkGrass),
     grow(<BigTree />, 106, 600, 60),
@@ -80,6 +81,9 @@ export const PARK: ILayout = {
     stand(<Lamp isLit={isLampTime(sky)} />, 690, 578, 16),
     stand(<Bench />, 1450, 604, 66),
     stand(<TrailGate icon="forest" />, 1590, 584),
+    grow(<Reeds k={0.62} />, 1262, 686),
+    grow(<Reeds k={0.52} />, 1288, 676),
+    grow(<Reeds k={0.58} />, 1640, 688),
     stand(<Basket />, 742, 730, 22),
     stand(<Sign icon="village" />, 2106, 640, 10),
     stand(<Sign icon="blossom" isLeft />, 136, 710, 10),

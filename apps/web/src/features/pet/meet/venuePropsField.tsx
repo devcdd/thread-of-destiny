@@ -215,6 +215,13 @@ export const swanBoat =
         {
           ground: water - 1,
           draw(ctx) {
+            ctx.save();
+            ctx.globalAlpha *= 0.24;
+            ctx.translate(seat.x + driftOf(), water + bobOf() + 4);
+            ctx.transform(1, 0, Math.sin(kit.now() * 1.3) * 0.03, -0.5, 0, 0);
+            kit.kiln.draw(ctx, back);
+            kit.kiln.draw(ctx, front);
+            ctx.restore();
             ctx.strokeStyle = "rgba(255, 255, 255, 0.8)";
             ctx.lineWidth = 2.4;
             ctx.beginPath();

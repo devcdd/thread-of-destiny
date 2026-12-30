@@ -500,8 +500,12 @@ export const Penguin = () => (
 /** 얼어붙은 연못 */
 export const IcePond = () => (
   <>
-    <ellipse cx="0" cy="0" rx="130" ry="36" fill="#d3ecf7" strokeWidth={2.6} />
-    <path d="M-80 -8 c20 -8 44 -8 60 0 M10 10 c20 -6 40 -6 60 2 M-40 14 c10 -3 22 -3 30 0" stroke={SNOW} strokeWidth={3} />
+    <path d="M-150 4 C-156 -20 -112 -42 -52 -43 C-10 -50 54 -48 92 -38 C134 -34 158 -14 148 8 C150 30 98 44 46 45 C6 52 -56 49 -92 41 C-130 38 -152 24 -150 4 Z" fill={SNOW} strokeWidth={2.2} strokeOpacity={0.5} />
+    <path d="M-129 2 C-132 -16 -92 -33 -44 -34 C-6 -39 50 -37 82 -29 C116 -25 136 -10 128 6 C128 22 86 33 42 34 C4 39 -50 37 -80 31 C-112 28 -130 18 -129 2 Z" fill="#8fc4de" strokeWidth={2} strokeOpacity={0.5} />
+    <path d="M-124 7 C-124 -9 -88 -25 -42 -27 C-4 -31 48 -30 78 -22 C108 -18 128 -5 123 9 C122 22 84 32 42 33 C4 38 -50 36 -79 30 C-108 27 -124 19 -124 7 Z" fill="#cdeaf7" stroke="none" />
+    <path d="M-88 14 L-42 -20 M-66 20 L-18 -22 M34 26 L88 -14" stroke={SNOW} strokeWidth={7} strokeOpacity={0.55} />
+    <path d="M-16 6 L10 -4 L30 2 L54 -8 M10 -4 L4 -16 M30 2 L38 14 M-16 6 L-34 10 M-16 6 L-10 18" stroke="#7fb4d2" strokeWidth={1.6} strokeOpacity={0.75} />
+    <path d="M-104 0 c14 -8 26 -12 40 -14 M60 24 c18 -3 32 -7 44 -13" stroke={SNOW} strokeWidth={3} />
   </>
 );
 

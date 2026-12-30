@@ -392,13 +392,15 @@ export const Reeds = ({ k = 1 }: { k?: number }) => (
 
 export const LilyPad = ({ hasBloom = false }: { hasBloom?: boolean }) => (
   <>
-    <path d="M-18 0 C-18 -9 18 -9 18 0 C18 9 -18 9 -18 0 Z" fill={LEAF_DARK} strokeWidth={2.2} />
-    <path d="M0 0 L16 -5" strokeWidth={2} strokeOpacity={0.5} />
+    <path d="M1 0 L12 -7.4 C4 -10.4 -19 -9.6 -20 0 C-20 9.6 20 10 20 0.6 C20 -2 18.6 -4 16.4 -5.4 Z" fill={LEAF_DARK} strokeWidth={1.8} />
+    <path d="M1 0 L-16 -2 M1 0 L-11 6 M1 0 L4 8 M1 0 L15 4 M1 0 L-6 -7" strokeWidth={1.1} strokeOpacity={0.35} />
     {hasBloom && (
-      <>
-        <path d="M-7 -1 C-10 -13 10 -13 7 -1 Z" fill={PINK} strokeWidth={2} />
-        <circle cx="0" cy="-5" r="2.6" fill={YELLOW} strokeWidth={1.4} />
-      </>
+      <g strokeWidth={1.5}>
+        <path d="M-12 -4 C-16 -10 -12 -14 -8 -13 C-4 -10 -2 -4 -1 0 Z M12 -4 C16 -10 12 -14 8 -13 C4 -10 2 -4 1 0 Z" fill="#f49ab4" />
+        <path d="M-7 -2 C-12 -11 -7 -18 -3 -18 C1 -14 1 -6 0 0 Z M7 -2 C12 -11 7 -18 3 -18 C-1 -14 -1 -6 0 0 Z" fill={PINK} />
+        <path d="M0 1 C-6 -5 -5 -13 0 -16 C5 -13 6 -5 0 1 Z" fill="#fde0e8" />
+        <ellipse cx="0" cy="-3" rx="3" ry="2.2" fill={YELLOW} strokeWidth={1} />
+      </g>
     )}
   </>
 );

@@ -384,7 +384,7 @@ export const SPA: ILayout = {
     [1460, 563, 54],
   ],
   props: [
-    bathWater({ x: 1180, y: 716, rx: POOL_RX, ry: POOL_RY, shallow: "#c8f3e6", deep: "#6cc9c8" }, 728, true),
+    bathWater({ x: 1180, y: 716, rx: POOL_RX, ry: POOL_RY, shallow: "#c8f3e6", deep: "#6cc9c8" }, { isUnder: true }),
     pet("capybara"),
     burst("bucket", (toy, _, world) => {
       for (let i = 0; i < 5; i++) world.emit("bubble", toy.x + (i - 2) * 16, toy.ground - 70, { vx: (i - 2) * 30, vy: -120 - (i % 2) * 40, size: 0.8 });
