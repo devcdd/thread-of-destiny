@@ -664,7 +664,11 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     }
     myWorld.hasMusic = mateWorld.hasMusic = scene.hasMusic;
     // 조이스틱은 방향이 바뀔 때만 steer를 부른다. 한 방향으로 밀고 있는 동안에도 내가 모는 중이다.
-    if (!iris && (push.dx || push.dy)) steerAt = time;
+    if (!iris && (push.dx || push.dy)) {
+      steerAt = time;
+      // 스틱을 민 채로 놀거나 인사하면 그 동작이 걸음을 멈춘다. 동작이 끝나면 밀고 있던 쪽으로 마저 걷는다.
+      if (!mySeat && !me.act && !me.isWalking && me.mode === "free") me.steer(push.dx, push.dy, venue.pace);
+    }
 
     if (mySeat && !followSeat(me, mySeat)) {
       mySeat = undefined;

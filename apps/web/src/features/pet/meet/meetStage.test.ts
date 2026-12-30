@@ -1,0 +1,70 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { sanitizeCharacter } from "@/features/pet/components/Character";
+import { DEFAULT_HOME } from "@/features/pet/home";
+import { EMPTY_ROOM } from "@/features/pet/room/roomPlan";
+import { createMeetStage } from "./meetStage";
+import { stubCanvas, stubPage } from "./stubCanvas";
+
+let frames: ((now: number) => void)[] = [];
+let now = 0;
+
+/** seconds만큼 화면을 돌린다 */
+const run = (seconds: number) => {
+  for (let i = 0; i < seconds * 60; i++) {
+    now += 1000 / 60;
+    for (const frame of frames.splice(0)) frame(now);
+  }
+};
+
+const enter = () => {
+  const stage = createMeetStage(stubCanvas(), { onHud() {}, onSend() {}, onFlush() {}, onCare() {}, onHaptic() {} }, "market", false, false);
+  const weather = { kind: "clear", night: false } as const;
+  stage.set({
+    me: sanitizeCharacter(undefined),
+    mate: undefined,
+    names: { me: "나", mate: "상대" },
+    givesWay: false,
+    homes: { mine: DEFAULT_HOME, partner: DEFAULT_HOME, ours: EMPTY_ROOM },
+    weather: { mine: weather, partner: weather },
+    isLoaded: true,
+  } as never);
+  // 들어올 때 닫혀 있던 화면이 다 열릴 때까지 기다린다.
+  run(12);
+  return stage;
+};
+
+beforeEach(() => {
+  frames = [];
+  now = 0;
+  stubPage();
+  vi.stubGlobal("performance", { now: () => now });
+  vi.stubGlobal("requestAnimationFrame", (frame: (now: number) => void) => frames.push(frame));
+  vi.stubGlobal("cancelAnimationFrame", () => {});
+});
+afterEach(() => vi.unstubAllGlobals());
+
+describe("createMeetStage의 조이스틱", () => {
+  it("민 채로 인사하면 인사하는 동안 섰다가 밀고 있던 쪽으로 마저 걷는다", () => {
+    const stage = enter();
+    stage.steer(1, 0);
+    run(0.5);
+    const stopped = stage.state().x;
+    stage.emote("wave");
+    run(0.3);
+    expect(stage.state().x - stopped).toBeLessThan(5);
+    run(4);
+    expect(stage.state().x - stopped).toBeGreaterThan(100);
+  });
+
+  it("인사하는 동안 손을 떼면 인사가 끝나도 걷지 않는다", () => {
+    const stage = enter();
+    stage.steer(1, 0);
+    run(0.5);
+    stage.emote("wave");
+    run(0.3);
+    const stopped = stage.state().x;
+    stage.steer(0, 0);
+    run(4);
+    expect(Math.abs(stage.state().x - stopped)).toBeLessThan(5);
+  });
+});

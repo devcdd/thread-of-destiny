@@ -207,11 +207,15 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
     return () => clearTimeout(timer);
   }, []);
 
+  const hasDock = !minigame.isOpen && !isTalkOpen;
+  useLayoutEffect(() => {
+    // 조이스틱을 쥔 채 조작부가 사라지면 손을 떼도 멈추라는 말을 듣지 못한다.
+    if (!hasDock) stageRef.current?.steer(0, 0);
+  }, [hasDock]);
+
   useLayoutEffect(() => {
     if (!isTalkOpen) return;
     const stage = stageRef.current;
-    // 걷다가 대화를 열면 조이스틱이 사라져서 멈추라는 말을 듣지 못한다.
-    stage?.steer(0, 0);
     stage?.setClose(true);
     return () => stage?.setClose(false);
   }, [isTalkOpen]);
@@ -357,7 +361,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
           </p>
         )}
 
-        {!minigame.isOpen && !isTalkOpen && (
+        {hasDock && (
           <MeetDock
             hud={hud}
             partnerName={partnerName}
