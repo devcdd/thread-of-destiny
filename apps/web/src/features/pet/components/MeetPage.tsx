@@ -422,10 +422,9 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
 
       {isPicking && (
         <VenueSheet
-          here={hud.venue}
+          me={{ at: hud.venue, name: input.names.me, spec: input.me, color: colors.mine }}
           // 상대가 들어와 있지 않으면 상대 캐릭터는 제집에 있다.
-          mateAt={hud.mateAt ?? "partnerHome"}
-          mateName={input.names.mate}
+          mate={{ at: hud.mateAt ?? "partnerHome", name: input.names.mate, spec: input.mate, color: colors.partner }}
           partnerName={partnerName}
           homes={input.homes}
           isNight={!!weather?.mine?.night}
