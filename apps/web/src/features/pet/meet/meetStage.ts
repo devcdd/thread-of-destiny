@@ -195,6 +195,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   let fidgetAt = 0;
   /** 손을 잡은 상대가 다른 장소에 가 있은 시간(초) */
   let awayFor = 0;
+  /** 들어오거나 도착해서 화면이 닫혀 있는 동안 고른 장소. 화면이 열리면 간다 */
+  let wanted: TVenueId | undefined;
   let caredAt: Partial<Record<TDuo, number>> = {};
   let lastVariant: Partial<Record<TDuo, number>> = {};
   let greetedAt = -100;
@@ -646,7 +648,10 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       }
       if (iris.t >= 1) {
         iris = undefined;
-        if (push.dx || push.dy) me.steer(push.dx, push.dy, venue.pace);
+        const next = wanted;
+        wanted = undefined;
+        if (next && next !== venueId) travel(next);
+        else if (push.dx || push.dy) me.steer(push.dx, push.dy, venue.pace);
       }
     }
     if (past) {
@@ -1002,7 +1007,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     },
     /** 장소 목록에서 골라 바로 간다 */
     travel(to: TVenueId) {
-      if (to !== venueId) travel(to);
+      if (iris) wanted = to;
+      else if (to !== venueId) travel(to);
     },
     /** 화면이 가려져서 상대에게 나갔다고 알릴 때 부른다. 상대 화면은 내가 나가면 손을 놓아서, 잡은 채로 두면 돌아왔을 때 내 화면만 잡고 있다 */
     letGo() {
