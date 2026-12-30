@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type UIEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type UIEvent } from "react";
 import { flushSync } from "react-dom";
 import { ApiError } from "@/shared/api/client";
 import { type TPetGender, type IPet, type IPetAffection, type IPetHistory, type IPetMakeover, type IPetMood, type TPetAction, type TPetMood, type TPetMoodReply } from "@/features/pet/api";
@@ -239,7 +239,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
       </div>
       {mine && (
         // 캐릭터 이름은 이름표에만 두고, 탭은 누구 캐릭터인지 알게 상대 이름과 "나"로 쓴다. 이름이 길면 상대 이름이 줄어든다.
-        <div role="tablist" aria-label="누구의 캐릭터를 볼지" className="ml-2 flex min-w-0 gap-0.5 rounded-full border border-ink/10 bg-white/85 p-0.5 shadow-sm backdrop-blur">
+        <div role="tablist" aria-label="누구의 캐릭터를 볼지" className="game-key ml-2 flex min-w-0 gap-0.5 rounded-full p-1">
           {(
             [
               ["partner", partnerName],
@@ -257,7 +257,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
                 TAP_AREA_Y,
                 // "나"는 한 글자라 좁아서 화면 끝까지 누르는 자리를 넓힌다.
                 value === "partner" ? "min-w-0" : "shrink-0 after:-right-3.5",
-                view === value ? "bg-[#2d2b28] font-bold text-white" : "text-[#2d2b28]/70",
+                view === value ? "bg-[#6b4839] font-bold text-white shadow-[inset_0_2px_3px_rgb(40_20_12/0.5)]" : "text-[#4a332b]/75",
               )}
             >
               {/* 고른 탭만 굵게 바뀌어도 폭이 그대로이게 굵은 글씨 폭을 늘 잡아 둔다. */}
@@ -273,7 +273,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
   return (
     // 화면 높이에 맞춰 방과 탭은 고정하고, 아래 패널만 안에서 스크롤한다. 하단 탭이 없어서 방이 맨 위부터 화면 끝까지 채운다.
     // --room은 평소 방 높이, --bar는 크게 보기에서도 남는 경험치 막대와 게이지 줄의 높이다.
-    <main className="relative mx-auto flex h-dvh max-w-3xl flex-col overflow-hidden [--bar:calc(2.875rem+env(safe-area-inset-bottom))] [--room:calc(min(390px,max(250px,100dvh-460px))+env(safe-area-inset-top))]">
+    <main className="relative mx-auto flex h-dvh max-w-3xl flex-col overflow-hidden game-page [--bar:calc(3.625rem+env(safe-area-inset-bottom))] [--room:calc(min(390px,max(250px,100dvh-460px))+env(safe-area-inset-top))]">
       <h1 className="sr-only">{view === "mine" ? "내 캐릭터" : `${pet?.name || partnerName} 키우기`}</h1>
       {pet && view === "mine" && mine ? (
         <MyPetStatus
@@ -801,7 +801,7 @@ const PetGame = ({
         <div
           role="tablist"
           aria-label="돌보기와 꾸미기"
-          className={cx("flex shrink-0 gap-1 border-y border-line bg-card px-2 transition-[padding] duration-200", isTabsCompact ? "py-0.5" : "py-1")}
+          className={cx("mx-3 mb-1.5 flex shrink-0 gap-1 rounded-2xl bg-ink/8 px-1 shadow-[inset_0_1.5px_3px_rgb(58_34_24/0.2)] transition-[padding] duration-200", isTabsCompact ? "py-0.5" : "py-1")}
         >
           {MODES.map(({ mode: value, label, icon: Icon }) => (
             <IconTab
@@ -1401,92 +1401,28 @@ const XP_GREEN = "#7cc576";
 
 const levelProgressOf = ({ xp, levelXp, nextXp }: IPetAffection) => (nextXp > levelXp ? Math.min(1, Math.max(0, (xp - levelXp) / (nextXp - levelXp))) : 0);
 
-// 경험치 바 테두리. 100 x 10 판에 손으로 그은 듯 위아래 선을 살짝 출렁이게 그리고, 바 크기에 맞춰 늘린다.
-const XP_TRACK_PATH = "M1.4 2.4C18 1.2 42 2.8 66 1.8 80 1.3 92 2.1 98.6 2.5 99.5 4.4 99.4 6.3 98.5 8 82 8.9 56 7.7 31 8.5 18 8.8 8 8.2 1.5 7.8.6 6 .6 4.1 1.4 2.4Z";
-
-/**
- * 애정 경험치 바. 다음 레벨까지 얼마나 남았는지 눈으로 세기 쉽게 10칸으로 나눠 긋는다.
- * 말풍선처럼 테두리와 칸 선을 손으로 그은 듯 삐뚤빼뚤하게 그린다
- */
+/** 애정 경험치 바. 다음 레벨까지 얼마나 남았는지 눈으로 세기 쉽게 10칸으로 나눈다 */
 const XpTrack = ({ affection, className }: { affection: IPetAffection; className: string }) => {
   const percent = Math.round(levelProgressOf(affection) * 100);
-  const id = `xp${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   return (
-    <div role="meter" aria-label={`애정 레벨 ${affection.level} 경험치`} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} className={className}>
-      <svg viewBox="0 0 100 10" preserveAspectRatio="none" className="block size-full overflow-visible text-ink" aria-hidden>
-        <defs>
-          <clipPath id={`${id}clip`}>
-            <path d={XP_TRACK_PATH} />
-          </clipPath>
-          <filter id={`${id}wobble`} x="-2%" y="-40%" width="104%" height="180%">
-            <feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves={2} seed={7} result="n" />
-            <feDisplacementMap in="SourceGraphic" in2="n" scale={1.2} xChannelSelector="R" yChannelSelector="G" />
-          </filter>
-        </defs>
-        <path d={XP_TRACK_PATH} fill="var(--color-paper)" />
-        <g clipPath={`url(#${id}clip)`}>
-          <rect x={0} y={0} height={10} width={percent} fill={XP_GREEN} className="transition-[width] duration-700" />
-          <path
-            d={XP_DIVIDERS}
-            stroke="currentColor"
-            strokeOpacity={0.3}
-            strokeWidth={1.4}
-            strokeLinecap="round"
-            vectorEffect="non-scaling-stroke"
-          />
-        </g>
-        <path d={XP_TRACK_PATH} fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinejoin="round" vectorEffect="non-scaling-stroke" filter={`url(#${id}wobble)`} />
-      </svg>
+    <div role="meter" aria-label={`애정 레벨 ${affection.level} 경험치`} aria-valuenow={percent} aria-valuemin={0} aria-valuemax={100} className={cx("game-track relative overflow-hidden p-0.5", className)}>
+      {percent > 0 && <div className="game-fill h-full min-w-2 transition-[width] duration-700" style={{ width: `${percent}%`, "--fill": XP_GREEN } as CSSProperties} />}
+      <div aria-hidden className="absolute inset-0 grid grid-cols-10 *:border-r *:border-ink/20 *:last:border-0">
+        {Array.from({ length: 10 }, (_, i) => (
+          <span key={i} />
+        ))}
+      </div>
     </div>
   );
 };
 
-// 칸 선 9개. 위아래 끝을 조금씩 엇갈려 손으로 그은 것처럼 기울인다.
-const XP_DIVIDERS = Array.from({ length: 9 }, (_, i) => `M${(i + 1) * 10 + (i % 2 ? 0.3 : -0.3)} 0 L${(i + 1) * 10 + (i % 2 ? -0.2 : 0.3)} 10`).join(" ");
-
-/**
- * 방 아래, 게이지 칸 바로 위에 여백 없이 붙는 애정 경험치 바. 바깥 모양은 반듯하게 두고,
- * 채워진 끝과 칸 선만 손으로 그은 듯 삐뚤빼뚤하다. 팝업의 바는 XpTrack처럼 테두리까지 그린다
- */
-// 경험치 바 안을 흐르는 물결. 한 마루가 10칸이라 10칸 흘러가면 처음 모양과 같아져서 끊기지 않고 되풀이된다.
-const XP_RIPPLE = "M-20 5 q2.5 -1.6 5 0 t5 0 q2.5 -1.6 5 0 t5 0 q2.5 -1.6 5 0 t5 0 q2.5 -1.6 5 0 t5 0 q2.5 -1.6 5 0 t5 0 q2.5 -1.6 5 0 t5 0 q2.5 -1.6 5 0 t5 0 q2.5 -1.6 5 0 t5 0 q2.5 -1.6 5 0 t5 0 q2.5 -1.6 5 0 t5 0 q2.5 -1.6 5 0 t5 0 q2.5 -1.6 5 0 t5 0 q2.5 -1.6 5 0 t5 0 q2.5 -1.6 5 0 t5 0";
-
-/** 누르면 레벨 팝업을 연다. 막대가 얇아서 누르는 자리를 위아래로 넓힌다 */
-const AffectionBar = ({ affection, onOpen }: { affection?: IPetAffection; onOpen: () => void }) => {
-  const id = `xpbar${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
-  if (!affection) return null;
-  const percent = Math.round(levelProgressOf(affection) * 100);
-  const fillPath = `M-2 -1 H${percent} C${percent + 0.5} 3 ${percent - 0.5} 7 ${percent + 0.3} 11 H-2 Z`;
-  return (
-    <button
-      type="button"
-      onClick={onOpen}
-      aria-label={`애정 레벨 ${affection.level}, 경험치 ${percent}%. 눌러서 레벨 보기`}
-      className={cx("block h-2.5 w-full shrink-0 border-b border-ink/30 bg-ink/10", TAP_AREA_Y)}
-    >
-      <svg viewBox="0 0 100 10" preserveAspectRatio="none" className="block size-full text-ink" aria-hidden>
-        <defs>
-          <filter id={id} x="-2%" y="-20%" width="104%" height="140%">
-            <feTurbulence type="fractalNoise" baseFrequency="0.08" numOctaves={2} seed={3} result="n" />
-            <feDisplacementMap in="SourceGraphic" in2="n" scale={1.4} xChannelSelector="R" yChannelSelector="G" />
-          </filter>
-        </defs>
-        {percent > 0 && (
-          <>
-            <clipPath id={`${id}fill`}>
-              <path d={fillPath} />
-            </clipPath>
-            <path d={fillPath} fill={XP_GREEN} filter={`url(#${id})`} />
-            <g clipPath={`url(#${id}fill)`}>
-              <path d={XP_RIPPLE} stroke="#ffffff" strokeOpacity={0.35} strokeWidth={1.5} vectorEffect="non-scaling-stroke" className="motion-safe:animate-[xp-ripple_2.8s_linear_infinite]" />
-            </g>
-          </>
-        )}
-        <path d={XP_DIVIDERS} stroke="currentColor" strokeOpacity={0.3} strokeWidth={1.4} strokeLinecap="round" vectorEffect="non-scaling-stroke" filter={`url(#${id})`} />
-      </svg>
+/** 시트 맨 위의 경험치 바. 누르면 레벨 팝업을 연다. 막대가 얇아서 누르는 자리를 위아래로 넓힌다 */
+const AffectionBar = ({ affection, onOpen }: { affection?: IPetAffection; onOpen: () => void }) =>
+  affection ? (
+    <button type="button" onClick={onOpen} aria-label={`애정 레벨 ${affection.level}, 경험치 ${Math.round(levelProgressOf(affection) * 100)}%. 눌러서 레벨 보기`} className={cx("block w-full shrink-0 px-4 pt-2.5", TAP_AREA_Y)}>
+      <XpTrack affection={affection} className="h-3" />
     </button>
-  );
-};
+  ) : null;
 
 /**
  * 나가기 버튼 오른쪽에 묶어 둔 애정 레벨과 내 실타래. 레벨은 레벨 팝업을, 실타래는 실타래 창을 연다.
@@ -1510,7 +1446,7 @@ const StatusCard = ({
   const yarn = points.toLocaleString("ko-KR");
   const part = cx("flex h-full items-center", TAP_AREA_Y, "active:scale-95");
   return (
-    <div className="flex h-10 shrink-0 items-center rounded-full border border-ink/10 bg-white/85 text-[0.85rem] font-bold whitespace-nowrap text-[#2d2b28] shadow-sm backdrop-blur">
+    <div className="game-key flex h-10 shrink-0 items-center rounded-full text-[0.9rem] font-bold whitespace-nowrap">
       {level !== undefined && (
         <>
           <button
@@ -1526,7 +1462,7 @@ const StatusCard = ({
             {/* 레벨 옆에 두면 좁은 화면에서 상대 이름이 밀려 사라져서, 자리를 차지하지 않게 모서리에 겹친다. */}
             {isFever && <span className="absolute -top-2 left-3 rounded-full px-1.5 text-[0.68rem] leading-4 text-white" style={{ background: XP_GREEN }}>×2</span>}
           </button>
-          <span className="h-4 w-px shrink-0 bg-[#2d2b28]/15" aria-hidden />
+          <span className="h-4 w-px shrink-0 bg-[#4a332b]/20" aria-hidden />
         </>
       )}
       <button type="button" onClick={onOpenWallet} aria-label={`내 실타래 ${yarn}개`} className={cx(part, "gap-1 pr-3", level === undefined ? "pl-3" : "pl-2")}>

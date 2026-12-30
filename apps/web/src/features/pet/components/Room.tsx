@@ -123,11 +123,11 @@ export const Room = ({
         style={{ transitionDuration: `${FULL_VIEW_MS}ms` }}
       >
         {badge && (
-          <div inert={isFull} className={cx("pointer-events-auto absolute bottom-3 left-3", chrome)}>
+          <div inert={isFull} className={cx("pointer-events-auto absolute bottom-6 left-3", chrome)}>
             {badge}
           </div>
         )}
-        <div className="absolute right-3 bottom-3 flex flex-col items-center gap-2 *:pointer-events-auto">
+        <div className="absolute right-3 bottom-6 flex flex-col items-center gap-2 *:pointer-events-auto">
           {corner && (
             <div inert={isFull} className={chrome}>
               {corner}

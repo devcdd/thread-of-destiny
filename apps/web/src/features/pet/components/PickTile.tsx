@@ -28,7 +28,7 @@ export const PickTile = ({
     aria-pressed={isOn}
     onClick={onClick}
     className={cx(
-      "relative flex min-w-0 flex-col overflow-hidden rounded-2xl border bg-paper active:scale-95",
+      "game-tile relative flex min-w-0 flex-col overflow-hidden rounded-2xl border active:scale-95",
       // 어두운 화면에서는 밝은 테두리가 크림색 그림에 섞여서 사이를 띄운다.
       isOn ? "border-ink ring-2 ring-ink dark:border-paper dark:ring-offset-2 dark:ring-offset-paper" : "border-line hover:border-ink/30",
     )}

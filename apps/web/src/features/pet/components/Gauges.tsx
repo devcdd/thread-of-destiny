@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type CSSProperties } from "react";
 import type { IPet } from "@/features/pet/api";
 import { GAUGES, PET_STAT_LOW, type TGaugeKey } from "@/features/pet/gauges";
 import { cx } from "@/shared/ui/ui";
@@ -16,9 +16,9 @@ export const Gauges = ({ stats, warnsLow = true, onDrain }: { stats: IPet["stats
       return (
         <div key={key} className="relative flex min-w-0 items-center gap-1.5">
           <span className={cx("shrink-0 font-bold whitespace-nowrap", isLow && "text-thread")}>{isLow ? bottom : label}</span>
-          <div className="h-2 min-w-0 flex-1 overflow-hidden rounded-full bg-ink/10" role="meter" aria-label={label} aria-valuenow={stats[key]} aria-valuemin={0} aria-valuemax={100}>
+          <div className="game-track h-3.5 min-w-0 flex-1 overflow-hidden p-0.5" role="meter" aria-label={label} aria-valuenow={stats[key]} aria-valuemin={0} aria-valuemax={100}>
             {/* 0이어도 색이 조금 보여야 어느 게이지인지 알아서 최소 폭을 둔다. */}
-            <div className={cx("h-full min-w-2 rounded-full transition-[width] duration-700", isLow && "bg-thread")} style={{ width: `${stats[key]}%`, background: isLow ? undefined : color }} />
+            <div className="game-fill h-full min-w-2.5 transition-[width] duration-700" style={{ width: `${stats[key]}%`, "--fill": isLow ? "var(--color-thread)" : color } as CSSProperties} />
           </div>
           {onDrain ? (
             <button type="button" onClick={() => onDrain(key)} disabled={stats[key] <= 0} aria-label={`${label} 0으로`} className="shrink-0 rounded border border-dashed border-line px-1 text-[0.7rem] tabular-nums disabled:opacity-40">

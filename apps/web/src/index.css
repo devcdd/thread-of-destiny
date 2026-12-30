@@ -415,16 +415,60 @@ body {
   transition: none;
 }
 
-/* diary-page가 바꾸는 색의 원래 값. html에서 값이 정해진 채 내려가서, 색을 바꾼 칸 안에서도 테마의 색을 읽을 수 있다. */
-@layer base {
-  html {
-    --base-line: var(--color-line);
-    --base-muted: var(--color-muted);
-    --base-thread: var(--color-thread);
+/* 연인 키우기와 만나기 화면. 앱의 회색 바탕 대신 크림색과 갈색을 써서 방 그림과 아래 패널이 한 화면처럼 이어진다 */
+@utility game-page {
+  --color-paper: #f8ead7;
+  --color-card: #fffaf2;
+  --color-line: #ead6bb;
+  --color-ink: #4a332b;
+  --color-muted: #7f6250;
+  color: var(--color-ink);
+  @variant dark {
+    --color-paper: #2b2229;
+    --color-card: #3a2f38;
+    --color-line: #51434d;
+    --color-ink: #f7ecdf;
+    --color-muted: #c0aca6;
   }
 }
 
-/* 끄적끄적의 글 칸과 고른 탭을 같은 색으로 칠해 공책 한 장처럼 잇는다. 사람 색은 인라인 --owner로 준다. */
+/* 패널 위에 놓는 두툼한 칸. 돌보기 버튼과 고른 탭, 상품 칸이 쓴다. 색은 --tile로 바꾼다 */
+@utility game-tile {
+  --tile-face: var(--tile, var(--color-card));
+  --tile-edge: color-mix(in oklab, var(--tile-face) 80%, #8a5a41);
+  background: linear-gradient(180deg, color-mix(in oklab, var(--tile-face) 60%, #fff) 0%, var(--tile-face) 38%);
+  box-shadow:
+    inset 0 1.5px 0 rgb(255 255 255 / 0.9),
+    0 3px 0 var(--tile-edge),
+    0 5px 9px -2px rgb(74 42 26 / 0.22);
+  @variant dark {
+    background: var(--tile-face);
+    box-shadow:
+      inset 0 1.5px 0 rgb(255 255 255 / 0.12),
+      0 3px 0 color-mix(in oklab, var(--tile-face) 62%, #000),
+      0 5px 9px -2px rgb(0 0 0 / 0.4);
+  }
+}
+
+/* 게이지. 홈을 파고(track) 그 안을 윤기 나는 색(fill)으로 채운다. 색은 --fill로 준다 */
+@utility game-track {
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--color-ink) 20%, var(--color-paper));
+  box-shadow:
+    inset 0 1.5px 2.5px rgb(58 34 24 / 0.4),
+    0 1px 0 rgb(255 255 255 / 0.55);
+  @variant dark {
+    box-shadow: inset 0 1.5px 2.5px rgb(0 0 0 / 0.5);
+  }
+}
+@utility game-fill {
+  border-radius: 999px;
+  background: linear-gradient(180deg, color-mix(in oklab, var(--fill) 55%, #fff) 0%, var(--fill) 46%, color-mix(in oklab, var(--fill) 86%, #6b3a2a) 100%);
+  box-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.6),
+    0 0 0 0.5px color-mix(in oklab, var(--fill) 60%, #6b3a2a);
+}
+
 /* 연인 키우기와 지도 위에 뜨는 볼록한 버튼. 위에서 빛을 받고 아래에 두께가 있어서 누르면 내려앉는다. 색은 --key로 바꾼다 */
 @utility game-key {
   --key-face: var(--key, #fff7ea);
@@ -457,6 +501,16 @@ body {
   text-shadow: 0 2px 3px rgb(46 26 18 / 0.35);
 }
 
+/* diary-page가 바꾸는 색의 원래 값. html에서 값이 정해진 채 내려가서, 색을 바꾼 칸 안에서도 테마의 색을 읽을 수 있다. */
+@layer base {
+  html {
+    --base-line: var(--color-line);
+    --base-muted: var(--color-muted);
+    --base-thread: var(--color-thread);
+  }
+}
+
+/* 끄적끄적의 글 칸과 고른 탭을 같은 색으로 칠해 공책 한 장처럼 잇는다. 사람 색은 인라인 --owner로 준다. */
 @utility diary-page {
   --page-mix: 11%;
   --page-line-mix: 22%;
@@ -634,16 +688,6 @@ body {
   }
   100% {
     transform: scale(1);
-  }
-}
-
-/* 경험치 바 안의 물결선이 한 마루(10칸)씩 오른쪽으로 흘러 일렁여 보인다. */
-@keyframes xp-ripple {
-  from {
-    transform: translateX(0);
-  }
-  to {
-    transform: translateX(10px);
   }
 }
 

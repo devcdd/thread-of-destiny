@@ -9,7 +9,7 @@ import { cx } from "@/shared/ui/ui";
 export const PetSheet = ({ isFull, bar, children }: { isFull: boolean; bar?: ReactNode; children: ReactNode }) => (
   <div
     className={cx(
-      "absolute inset-x-0 top-(--room) bottom-0 flex flex-col bg-paper transition-transform ease-[cubic-bezier(0.32,0.72,0,1)]",
+      "absolute inset-x-0 top-[calc(var(--room)-0.875rem)] bottom-0 flex flex-col rounded-t-3xl bg-paper shadow-[inset_0_2px_0_rgb(255_255_255/0.75),0_-5px_16px_rgb(58_34_24/0.22)] transition-transform dark:shadow-[inset_0_2px_0_rgb(255_255_255/0.1),0_-5px_16px_rgb(0_0_0/0.4)] ease-[cubic-bezier(0.32,0.72,0,1)]",
       isFull && "translate-y-[calc(100%-var(--bar))]",
     )}
     style={{ transitionDuration: `${FULL_VIEW_MS}ms` }}

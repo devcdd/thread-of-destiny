@@ -1,4 +1,4 @@
-import type { ReactNode } from "react";
+import type { CSSProperties, ReactNode } from "react";
 import type { IPet, TPetAction } from "@/features/pet/api";
 import { CARE_RULES, gainOf, suggestCare, waitTextOf } from "@/features/pet/careRules";
 import { GAUGES, type TGaugeKey } from "@/features/pet/gauges";
@@ -134,8 +134,7 @@ const WANTS: Record<TGaugeKey, string> = { fullness: "배고파해요", energy: 
 
 /**
  * 돌보기 칸. 앱은 위아래 안전 영역만큼 패널이 낮아져서 남은 높이에 맞춰 두 줄을 늘이거나 줄이고, 큰 화면에서는 정해 둔 높이까지만 늘린다.
- * 휴대폰을 세워 들면 스크롤이 생기지 않는다. 눕히거나 창이 낮으면 글자가 겹치지 않는 높이까지만 줄이고 스크롤한다.
- * 칸끼리 1px 선만 두고 붙인다. 선은 칸 사이 gap으로 비치는 배경색이다
+ * 휴대폰을 세워 들면 스크롤이 생기지 않는다. 눕히거나 창이 낮으면 글자가 겹치지 않는 높이까지만 줄이고 스크롤한다
  */
 export const CarePanel = ({
   stats,
@@ -152,9 +151,9 @@ export const CarePanel = ({
   const suggested = playing ? undefined : suggestCare(stats, waitOf);
   return (
     <div className="flex min-h-0 flex-1 flex-col overflow-y-auto pb-[env(safe-area-inset-bottom)]">
-      <ul className="grid max-h-[18rem] min-h-[10.5rem] flex-1 grid-cols-4 grid-rows-2 gap-px overflow-hidden border-b border-line bg-line sm:max-h-[24rem]">
+      <ul className="grid max-h-[19.5rem] min-h-[11.5rem] flex-1 grid-cols-4 grid-rows-2 gap-x-2 gap-y-3.5 px-3 pt-2 pb-3 sm:max-h-[24rem]">
         {ACTIONS.map(info => (
-          <li key={info.action} className="min-h-0 bg-card">
+          <li key={info.action} className="min-h-0">
             <CareButton
               info={info}
               gain={gainOf(info.action, stats)}
@@ -197,14 +196,14 @@ const CareButton = ({
       disabled={isBlocked}
       onClick={onClick}
       className={cx(
-        "relative flex size-full flex-col items-center justify-center px-1 pt-4 pb-2 transition-opacity hover:bg-paper active:bg-paper disabled:pointer-events-none disabled:opacity-45",
+        "game-tile relative flex size-full flex-col items-center justify-center rounded-2xl px-1 pt-4 pb-2 transition-[opacity,translate] active:translate-y-0.5 disabled:pointer-events-none disabled:opacity-45",
         // 낮은 화면은 칸도 낮아서 배지가 아이콘을 덮는다.
         isSuggested && "[@media(max-height:620px)]:pt-6.5",
       )}
-      style={isSuggested ? { background: `color-mix(in srgb, ${color} 16%, var(--color-card))` } : undefined}
+      style={isSuggested ? ({ "--tile": `color-mix(in srgb, ${color} 34%, var(--color-card))` } as CSSProperties) : undefined}
     >
       {isSuggested && (
-        <span className="absolute top-1.5 rounded-full px-2 py-0.5 text-[0.7rem] leading-tight font-bold whitespace-nowrap text-[#2d2b28]" style={{ background: color }}>
+        <span className="absolute -top-1.5 rounded-full px-2 py-0.5 text-[0.7rem] leading-tight font-bold whitespace-nowrap text-[#3b2620] shadow-[inset_0_1px_0_rgb(255_255_255/0.6),0_2px_4px_rgb(58_34_24/0.3)]" style={{ background: color }}>
           {WANTS[gauge]}
         </span>
       )}
@@ -213,10 +212,9 @@ const CareButton = ({
           ×{count}
         </span>
       )}
-      <span className={cx("relative flex max-h-12 min-h-0 w-12 flex-1 items-center justify-center transition-transform sm:max-h-16 sm:w-16", wait > 0 ? "[button:active_&]:-rotate-6" : "[button:active_&]:scale-90")}>
+      <span className={cx("relative flex max-h-14 min-h-0 w-14 flex-1 items-center justify-center transition-transform sm:max-h-16 sm:w-16", wait > 0 ? "[button:active_&]:-rotate-6" : "[button:active_&]:scale-90")}>
         {wait > 0 && <WaitRing done={1 - wait / cooldown} color={color} />}
-        {/* 아이콘 선이 짙은 색이라 어두운 화면에서는 흰 테두리를 둘러 보이게 한다. */}
-        <span className={cx("flex h-full dark:[filter:drop-shadow(0_0_1px_rgb(255_255_255/0.8))]", wait > 0 && "scale-75 opacity-40")}>{info.icon}</span>
+        <span className={cx("flex h-full", wait > 0 && "scale-75 opacity-40")}>{info.icon}</span>
       </span>
       <span className="mt-1 text-center text-[0.82rem] leading-tight font-bold break-keep">{info.label}</span>
       {/* 권하는 칸은 바탕에 색이 깔려서 흐린 글씨가 잘 안 읽힌다. */}

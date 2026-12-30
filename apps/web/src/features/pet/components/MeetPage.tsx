@@ -62,7 +62,7 @@ export const MeetPage = ({ me, startAt }: { me: IMe; startAt?: TVenueId }) => {
   const leave = goBackOr("/gifts/pet");
   return (
     // 대화의 키보드가 올라오면 --kb만큼 줄여서 입력칸이 키보드 바로 위에 오고 두 캐릭터도 그 위에 남는다.
-    <main className="relative mx-auto h-[calc(100dvh-var(--kb,0px))] max-w-3xl overflow-hidden bg-[#bfe0f6]">
+    <main className="game-page relative mx-auto h-[calc(100dvh-var(--kb,0px))] max-w-3xl overflow-hidden bg-[#bfe0f6]">
       <h1 className="sr-only">만나기</h1>
       {pet ? (
         <MeetGame pet={pet} me={me} startAt={startAt ?? "myHome"} onLeave={leave} />
