@@ -173,6 +173,17 @@ func TestMeetLeaveAndSweepTellPartner(t *testing.T) {
 	}
 }
 
+func TestMeetVenuesAllHaveCallBodies(t *testing.T) {
+	for _, venue := range meetVenues {
+		if _, ok := meetCallBodies[venue]; !ok {
+			t.Errorf("%s로 부르는 알림 문구가 없습니다", venue)
+		}
+	}
+	if len(meetCallBodies) != len(meetVenues) {
+		t.Errorf("알림 문구는 %d개인데 장소는 %d곳입니다", len(meetCallBodies), len(meetVenues))
+	}
+}
+
 func TestCallMeetNotifiesPartnerOnce(t *testing.T) {
 	a := newDBApp(t)
 	a.MeetCallLimiter = ratelimit.New(1, time.Minute)

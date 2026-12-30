@@ -5,7 +5,29 @@ import { createMarks } from "@/features/pet/stageMarks";
 import type { TSky } from "@/features/pet/stageRoom";
 import { createMeetPainter, type IMeetFrame, type IShownActor } from "./meetPainter";
 import { createScene, type IScene } from "./venueScene";
-import { approachOf, arrivalOf, besideOf, DEPTH, distanceOf, fitTo, freeSlotOf, nearbyOf, pickedOf, PORTAL_REACH, scaleAt, SEAT_REACH, venueOf, type IHomes, type ISeat, type ISpotAt, type IVenue, type TNearby, type TVenueId } from "./venues";
+import {
+  approachOf,
+  arrivalOf,
+  besideOf,
+  DEPTH,
+  distanceOf,
+  fitTo,
+  freeSlotOf,
+  isMovingSeat,
+  nearbyOf,
+  pickedOf,
+  PORTAL_REACH,
+  scaleAt,
+  SEAT_REACH,
+  venueOf,
+  type IHomes,
+  type ISeat,
+  type ISpotAt,
+  type IVenue,
+  type TNearby,
+  type TToyKind,
+  type TVenueId,
+} from "./venues";
 
 /**
  * 만나기 화면을 움직인다. 내 캐릭터는 조이스틱과 손가락으로 몰고, 상대 캐릭터는 상대가 들어와 있으면 받은 자리를 따라가고 없으면 제집에서 혼자 논다.
@@ -75,6 +97,7 @@ const DUO_ACTS: Record<TDuo, readonly [mine: Parameters<TActor["begin"]>[0], the
   stroke: ["caress", "petted"],
   five: ["five", "five"],
 };
+const TOY_ACTS: Record<Exclude<TToyKind, "ball">, Parameters<TActor["begin"]>[0]> = { pet: "stroke", build: "stroke", pick: "admire", look: "admire", eat: "eat", play: "cheer", touch: "wave" };
 const DUO_CARE: Partial<Record<TDuo, "hug" | "pat" | "love">> = { embrace: "hug", kiss: "love", stroke: "pat" };
 /** 같은 돌보기를 이 간격(초)보다 자주 세지 않는다 */
 const CARE_GAP = 4;
@@ -354,7 +377,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     const at = scene.toyAt(toy);
     me.lookAt(at.x, at.ground - 40, 2);
     if (toy.kind === "ball") return kick(560, me, true);
-    me.begin(toy.kind === "cat" || toy.kind === "castle" ? "stroke" : toy.kind === "shell" || toy.kind === "flowers" ? "admire" : "wave", 1.2, at.x >= me.place.x ? 1 : -1);
+    me.begin(TOY_ACTS[toy.kind], 1.2, at.x >= me.place.x ? 1 : -1);
     const value = scene.use(toy, myWorld);
     events.onHaptic("soft");
     events.onSend({ k: "toy", id: toy.id, v: value });
@@ -500,7 +523,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     }
     if (!actor.isSeated) return false;
     const shift = scene.seatShift(held.seat.id, held.slot, true);
-    if (held.seat.kind === "swing") actor.moveTo(held.seat.x + held.seat.slots[held.slot]! + shift.dx, held.seat.ground, held.seat.lift + shift.lift);
+    if (isMovingSeat(held.seat)) actor.moveTo(held.seat.x + held.seat.slots[held.slot]! + shift.dx, held.seat.ground + (shift.dg ?? 0), held.seat.lift + shift.lift);
     return true;
   };
 
@@ -529,7 +552,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     }
     if (mateSeat && isMateHere() && !followSeat(mate, mateSeat)) mateSeat = undefined;
     for (const seat of venue.seats) {
-      if (seat.kind !== "swing") continue;
+      if (!isMovingSeat(seat)) continue;
       for (const slot of seat.slots.keys()) {
         const isTaken = (mySeat?.isDown && mySeat.seat.id === seat.id && mySeat.slot === slot) || (isMateHere() && mateSeat?.isDown && mateSeat.seat.id === seat.id && mateSeat.slot === slot);
         if (!isTaken) scene.seatShift(seat.id, slot, false);

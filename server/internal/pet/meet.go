@@ -29,7 +29,7 @@ const (
 )
 
 // 장소 이름은 apps/web의 features/pet/meet/venues.ts와 같다. myHome과 partnerHome은 보내는 사람 기준이라 상대에게 넘길 때 뒤집는다.
-var meetVenues = []string{"myHome", "partnerHome", "village", "park", "beach"}
+var meetVenues = []string{"myHome", "partnerHome", "village", "park", "beach", "market", "fair", "blossom", "farm", "forest", "camp", "lake", "lookout", "snow", "spa"}
 
 func flipVenue(venue string) string {
 	switch venue {
@@ -251,6 +251,16 @@ var meetCallBodies = map[string]string{
 	"village":     "님이 동네에서 기다려요",
 	"park":        "님이 공원에서 기다려요",
 	"beach":       "님이 바닷가에서 기다려요",
+	"market":      "님이 시장에서 기다려요",
+	"fair":        "님이 놀이공원에서 기다려요",
+	"blossom":     "님이 벚꽃길에서 기다려요",
+	"farm":        "님이 목장에서 기다려요",
+	"forest":      "님이 숲속에서 기다려요",
+	"camp":        "님이 캠핑장에서 기다려요",
+	"lake":        "님이 호숫가에서 기다려요",
+	"lookout":     "님이 전망대에서 기다려요",
+	"snow":        "님이 눈밭에서 기다려요",
+	"spa":         "님이 온천에서 기다려요",
 }
 
 // POST /api/pet/meet/call — 상대를 만나기로 부른다. 상대가 이미 와 있으면 알리지 않는다.

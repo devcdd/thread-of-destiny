@@ -17,7 +17,7 @@ describe("장소", () => {
     }
   });
 
-  it("동네에서 다섯 곳을 모두 걸어서 갈 수 있다", () => {
+  it("동네에서 모든 장소를 걸어서 갈 수 있다", () => {
     const seen = new Set(["village"]);
     const queue = ["village"];
     while (queue.length > 0) {

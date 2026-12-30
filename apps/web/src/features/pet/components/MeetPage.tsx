@@ -8,7 +8,7 @@ import { createMeetStage, type IMeetHud, type IMeetInput, type TMeetStage } from
 import { bubbleTextOf } from "@/features/pet/meet/talk";
 import { useMeetTalk } from "@/features/pet/meet/useMeetTalk";
 import { useMinigame } from "@/features/pet/meet/useMinigame";
-import { VENUE_IDS, venueLabelOf, type TVenueId } from "@/features/pet/meet/venues";
+import { venueLabelOf, type TVenueId } from "@/features/pet/meet/venues";
 import { useCallMeetMutation, useCarePetMutation } from "@/features/pet/mutations";
 import { usePet } from "@/features/pet/queries";
 import type { IMe } from "@/shared/api/types";
@@ -18,7 +18,6 @@ import { errorText } from "@/shared/lib/errorText";
 import { haptic } from "@/shared/lib/haptics";
 import { isTextField, useKeyboardOpen } from "@/shared/lib/keyboard";
 import { usePageScrollLock } from "@/shared/lib/pageScrollLock";
-import { BottomSheet } from "@/shared/ui/BottomSheet";
 import { LoadState } from "@/shared/ui/LoadState";
 import { goBackOr } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
@@ -30,6 +29,7 @@ import { MinigameChip, MinigameInvite, MinigameSheet } from "./MinigameInvite";
 import { MinigamePanel } from "./MinigamePanel";
 import { DoodleButton, DoorIcon } from "./PetIcons";
 import { TalkPanel } from "./TalkPanel";
+import { VenueSheet } from "./VenueSheet";
 
 const reducesMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -48,7 +48,7 @@ const KEY_DIRECTIONS: Record<string, readonly [number, number]> = {
 const HINT_MS = 5000;
 
 /**
- * 만나기. 내 캐릭터를 조이스틱으로 몰아 집과 동네, 공원, 바닷가를 다니고, 상대가 들어와 있으면 상대 캐릭터와 같은 장소에서 논다.
+ * 만나기. 내 캐릭터를 조이스틱으로 몰아 집과 동네, 공원, 바닷가 같은 장소를 다니고, 상대가 들어와 있으면 상대 캐릭터와 같은 장소에서 논다.
  * 상대가 없으면 상대 캐릭터는 제집에서 혼자 놀고 있다
  */
 export const MeetPage = ({ me, startAt }: { me: IMe; startAt?: TVenueId }) => {
@@ -385,37 +385,15 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
       )}
 
       {isPicking && (
-        <BottomSheet label="어디로 갈까요" onClose={() => setIsPicking(false)}>
-          {close => (
-            <div className="flex flex-col gap-1 px-4 pt-1 pb-[max(1rem,env(safe-area-inset-bottom))]">
-              <h2 className="px-1 pb-1 text-[1.05rem] font-bold">어디로 갈까요</h2>
-              {VENUE_IDS.map(id => {
-                const isHere = id === hud.venue;
-                // 상대가 들어와 있지 않으면 상대 캐릭터는 제집에 있다.
-                const hasMate = hud.mateAt === undefined ? id === "partnerHome" : id === hud.mateAt;
-                return (
-                  <button
-                    key={id}
-                    type="button"
-                    disabled={isHere}
-                    onClick={() => {
-                      haptic("selection");
-                      stageRef.current?.travel(id);
-                      close();
-                    }}
-                    className={cx("flex items-center justify-between gap-3 rounded-2xl px-3 py-3.5 text-left", isHere ? "bg-ink/5" : "active:bg-ink/5")}
-                  >
-                    <span className="min-w-0 truncate text-[1rem] font-bold">{venueLabelOf(id, partnerName)}</span>
-                    <span className="flex shrink-0 items-center gap-1.5 text-[0.8rem]">
-                      {hasMate && <span className="rounded-full bg-[#ffe1e8] px-2 py-0.5 font-bold text-[#2d2b28]">{input.names.mate}</span>}
-                      {isHere && <span className="text-muted">지금 여기</span>}
-                    </span>
-                  </button>
-                );
-              })}
-            </div>
-          )}
-        </BottomSheet>
+        <VenueSheet
+          here={hud.venue}
+          // 상대가 들어와 있지 않으면 상대 캐릭터는 제집에 있다.
+          mateAt={hud.mateAt ?? "partnerHome"}
+          mateName={input.names.mate}
+          partnerName={partnerName}
+          onPick={id => stageRef.current?.travel(id)}
+          onClose={() => setIsPicking(false)}
+        />
       )}
     </div>
   );

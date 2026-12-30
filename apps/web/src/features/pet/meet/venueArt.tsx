@@ -45,9 +45,11 @@ export const Bench = () => (
   </>
 );
 
-type TSignIcon = "park" | "beach" | "village";
+/** 표지판과 샛길 문에 그리는 가는 곳의 그림. 장소 이름과 같다 */
+export type TSignIcon = "park" | "beach" | "village" | "market" | "fair" | "blossom" | "farm" | "forest" | "camp" | "lake" | "lookout" | "snow" | "spa";
 
-const SIGN_ICONS: Record<TSignIcon, ReactNode> = {
+/** 표지판에 그리는 장소 그림. 팻말 가운데인 (-4, -127) 둘레에 그린다 */
+export const SIGN_ICONS: Record<TSignIcon, ReactNode> = {
   park: (
     <>
       <path d="M-2 -112 v-10" strokeWidth={3} />
@@ -66,7 +68,105 @@ const SIGN_ICONS: Record<TSignIcon, ReactNode> = {
       <path d="M-18 -126 l16 -16 l16 16" strokeWidth={2.6} stroke={CORAL} />
     </>
   ),
+  market: (
+    <>
+      <path d="M-18 -126 v14 h24 v-14" fill={CREAM} strokeWidth={2.2} />
+      <path d="M-20 -142 h28 l5 12 c-4 5 -9 5 -12 0 c-3 5 -9 5 -13 0 c-3 5 -9 5 -13 0 Z" fill={CORAL} strokeWidth={2.2} />
+    </>
+  ),
+  fair: (
+    <>
+      <path d="M-6 -128 l-9 17 M-6 -128 l9 17" strokeWidth={2.6} />
+      <circle cx="-6" cy="-130" r="12" fill={CREAM} strokeWidth={2.2} />
+      <path d="M-6 -142 v24 M-18 -130 h24" strokeWidth={1.8} />
+      <circle cx="-6" cy="-142" r="3" fill={CORAL} strokeWidth={1.6} />
+      <circle cx="6" cy="-130" r="3" fill={BLUE} strokeWidth={1.6} />
+      <circle cx="-18" cy="-130" r="3" fill={YELLOW} strokeWidth={1.6} />
+    </>
+  ),
+  blossom: (
+    <>
+      {[0, 72, 144, 216, 288].map(turn => (
+        <ellipse key={turn} cx="-6" cy="-136" rx="5.4" ry="7" fill={PINK} strokeWidth={1.8} transform={`rotate(${turn} -6 -127)`} />
+      ))}
+      <circle cx="-6" cy="-127" r="3.6" fill={YELLOW} strokeWidth={1.6} />
+    </>
+  ),
+  farm: (
+    <>
+      <path d="M-20 -112 v-16 l6 -10 h16 l6 10 v16 Z" fill={CORAL} strokeWidth={2.2} />
+      <path d="M-11 -112 v-12 h10 v12 M-11 -124 l10 12 M-1 -124 l-10 12" stroke={CREAM} strokeWidth={2} />
+    </>
+  ),
+  forest: (
+    <>
+      <path d="M-6 -112 v-8" strokeWidth={3.4} stroke="#8a5f41" />
+      <path d="M-6 -146 l9 12 h-5 l9 14 h-26 l9 -14 h-5 Z" fill={LEAF_DARK} strokeWidth={2.2} />
+    </>
+  ),
+  camp: (
+    <>
+      <path d="M-24 -112 L-6 -144 L12 -112 Z" fill="#f6a94a" strokeWidth={2.2} />
+      <path d="M-6 -112 l-6 -12 l6 -10 l6 10 Z" fill={CREAM} strokeWidth={2} />
+      <path d="M-9 -146 l6 6" strokeWidth={2} />
+    </>
+  ),
+  lake: (
+    <>
+      <path d="M-22 -127 c7 -11 18 -11 25 0 c-7 11 -18 11 -25 0 Z" fill={BLUE} strokeWidth={2.2} />
+      <path d="M3 -127 l10 -8 v16 Z" fill={BLUE} strokeWidth={2.2} />
+      <path d="M-14 -129 v-1" strokeWidth={3} />
+    </>
+  ),
+  lookout: <path d="M-6 -146 l5 11 l12 1 l-9 8 l3 12 l-11 -6 l-11 6 l3 -12 l-9 -8 l12 -1 Z" fill={YELLOW} strokeWidth={2.2} />,
+  snow: (
+    <>
+      <path d="M-6 -144 v34 M-21 -136 l30 18 M-21 -118 l30 -18" stroke="#5b9fd0" strokeWidth={3} />
+      <path d="M-10 -140 l4 4 l4 -4 M-10 -114 l4 -4 l4 4" stroke="#5b9fd0" strokeWidth={2} />
+    </>
+  ),
+  spa: (
+    <>
+      <path d="M-22 -124 c0 16 32 16 32 0 Z" fill={CREAM} strokeWidth={2.2} />
+      <path d="M-14 -130 c-3 -4 3 -7 0 -12 M-6 -130 c-3 -4 3 -7 0 -12 M2 -130 c-3 -4 3 -7 0 -12" stroke={CORAL} strokeWidth={2.4} />
+    </>
+  ),
 };
+
+/** 동네와 시장을 잇는 문. 줄무늬 차양 아래로 지나간다. 문턱 가운데가 (0, 0)이다 */
+export const Gate = ({ isLit }: { isLit: boolean }) => (
+  <>
+    <path d="M-68 0 L-66 -138 L-50 -138 L-48 0 Z M48 0 L50 -138 L66 -138 L68 0 Z" fill={WOOD} />
+    <path d="M-74 0 h32 M42 0 h32" strokeWidth={5} />
+    <path d="M-86 -136 C-60 -164 60 -164 86 -136 L80 -112 C70 -104 60 -104 52 -112 C44 -104 34 -104 26 -112 C18 -104 8 -104 0 -112 C-8 -104 -18 -104 -26 -112 C-34 -104 -44 -104 -52 -112 C-60 -104 -70 -104 -80 -112 Z" fill={CORAL} />
+    <path d="M-52 -150 L-52 -112 L-26 -112 L-26 -156 Z M0 -158 L0 -112 L26 -112 L26 -156 Z M52 -150 L52 -112 L80 -112 L86 -136 Z" fill={CREAM} strokeWidth={2.2} />
+    <g data-part="hang@-34,-106" transform="translate(-34 -106)">
+      <path d="M0 0 v10" strokeWidth={2.2} />
+      <ellipse cx="0" cy="22" rx="10" ry="13" fill={isLit ? "#ffe08a" : YELLOW} strokeWidth={2.4} />
+      <path d="M-5 10 h10 M-5 34 h10" strokeWidth={2.6} />
+    </g>
+    <g data-part="hang@34,-106" transform="translate(34 -106)">
+      <path d="M0 0 v10" strokeWidth={2.2} />
+      <ellipse cx="0" cy="22" rx="10" ry="13" fill={isLit ? "#ffe08a" : PINK} strokeWidth={2.4} />
+      <path d="M-5 10 h10 M-5 34 h10" strokeWidth={2.6} />
+    </g>
+  </>
+);
+
+/** 샛길 어귀의 통나무 문. 가는 곳의 그림을 나무판에 걸어 둔다 */
+export const TrailGate = ({ icon }: { icon: TSignIcon }) => (
+  <>
+    <path d="M-62 0 L-59 -138 L-44 -138 L-42 0 Z M42 0 L44 -138 L59 -138 L62 0 Z" fill={TRUNK} />
+    <path d="M-54 -40 c4 5 4 11 0 16 M52 -84 c-3 5 -3 10 0 15" strokeWidth={2.2} strokeOpacity={0.5} />
+    <path d="M-76 -152 L76 -152 C80 -146 80 -138 76 -132 L-76 -132 C-80 -138 -80 -146 -76 -152 Z" fill={WOOD_LIGHT} />
+    <path d="M-60 -142 h40 M10 -142 h46" strokeWidth={2} strokeOpacity={0.4} />
+    <path d="M-22 -132 v10 M22 -132 v10" strokeWidth={2.4} />
+    <path d="M-34 -122 h68 v40 h-68 Z" fill="#ecd6bb" />
+    <g transform="translate(6 25)">{SIGN_ICONS[icon]}</g>
+    <path d="M-60 -118 c-12 -2 -17 -11 -10 -19 c10 1 14 10 10 19 Z M60 -100 c12 -2 17 -11 10 -19 c-10 1 -14 10 -10 19 Z" fill={LEAF} strokeWidth={2.2} />
+    <path d="M-56 -92 c-10 0 -15 -8 -10 -15 c9 0 13 7 10 15 Z" fill={LEAF_DARK} strokeWidth={2.2} />
+  </>
+);
 
 /** 길목의 화살표 팻말. isLeft면 왼쪽을 가리킨다 */
 export const Sign = ({ icon, isLeft = false }: { icon: TSignIcon; isLeft?: boolean }) => (
@@ -156,9 +256,9 @@ export const Bloom = ({ color, k = 1 }: { color: string; k?: number }) => (
   </g>
 );
 
-export const Tuft = ({ k = 1 }: { k?: number }) => (
+export const Tuft = ({ k = 1, color = STEM }: { k?: number; color?: string }) => (
   <g transform={`scale(${k})`}>
-    <path d="M-8 0 l4 -12 l4 12 M2 0 l4 -9 l4 9" stroke={STEM} strokeWidth={2.6 / k} />
+    <path d="M-8 0 l4 -12 l4 12 M2 0 l4 -9 l4 9" stroke={color} strokeWidth={2.6 / k} />
   </g>
 );
 

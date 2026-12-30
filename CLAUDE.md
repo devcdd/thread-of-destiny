@@ -40,10 +40,11 @@
   폰 일정도 같은 메뉴로 올리지만 서버에 보내지 않는다. 일정의 id에서 회차를 뗀 것만 기기에 두고(`features/calendar/phonePriority.ts`) 본인에게만 보인다. 달력 칸에서는 우선순위로 올린 우리 일정 바로 아래에 놓는다. iOS 위젯은 폰 일정의 우선순위를 모른다.
   꾹 눌러 여는 메뉴는 시트가 아니라 누른 자리 옆에 뜨는 `@/shared/ui/ContextMenu`로 그리고, 누른 자리는 `@/shared/hooks/useLongPress`가 넘겨준다.
 - 외형: 연인 키우기에서 캐릭터에 입히는 옷과 방을 꾸미는 물건이다. 화면 문구에서 옷장이나 장착이라고 하지 않는다. 옷은 "입히기", 방 물건은 "놓기"라고 한다.
-- 만나기: 연인 키우기에서 캐릭터를 조이스틱으로 직접 움직여 여러 곳을 다니고 상대 캐릭터와 노는 화면이다. 코드에서는 meet(`features/pet/meet`, `pet/meet.go`)이고 주소는 `/gifts/pet/meet`이다. 다니는 곳 하나하나는 장소고 코드에서는 venue(`TVenueId`)다. 내 집, 상대 집, 동네, 공원, 바닷가가 있고, 장소를 잇는 문과 길목은 portal이다.
+- 만나기: 연인 키우기에서 캐릭터를 조이스틱으로 직접 움직여 여러 곳을 다니고 상대 캐릭터와 노는 화면이다. 코드에서는 meet(`features/pet/meet`, `pet/meet.go`)이고 주소는 `/gifts/pet/meet`이다. 다니는 곳 하나하나는 장소고 코드에서는 venue(`TVenueId`)다. 내 집과 상대 집이 있고, 그 밖은 동네, 공원, 바닷가, 시장 같은 바깥 장소다. 장소를 잇는 문과 길목은 portal이고, 어느 장소든 길목을 따라 걸어서 갈 수 있어야 한다.
   집의 id(`myHome`, `partnerHome`)는 보는 사람 기준이라 서버가 상대에게 넘길 때 뒤집는다(`flipVenue`). 화면 문구에서 내 집은 "내 집", 상대 집은 "{이름}네 집"이라고 한다. 상대가 만나기에 들어와 있지 않으면 상대 캐릭터는 상대 집에서 혼자 논다.
   자리는 저장하지 않는다. 화면이 `POST /api/pet/meet`로 자리와 한 일을 주기마다 올리면 서버는 변경 스트림의 `meet:` 줄로 상대 화면에 넘기고, 마지막 자리만 메모리에 둔다(`pet.Service.meet`). 12초 동안 오지 않으면 나간 것으로 본다. 상대가 어느 장소에 들어와 있는지는 `GET /api/pet`의 `meet.partnerAt`에 싣는다.
-  상대에게 오라고 알리는 것은 부르기(`POST /api/pet/meet/call`)다. 둘이 하는 안아주기, 뽀뽀, 쓰다듬기는 돌보기 횟수로 센다. 장소를 더하면 웹의 `venueIds.ts`, `venues.ts`, `venueScene.tsx`와 서버 `meet.go`의 `meetVenues`, `meetCallBodies`를 같이 고친다.
+  상대에게 오라고 알리는 것은 부르기(`POST /api/pet/meet/call`)다. 둘이 하는 안아주기, 뽀뽀, 쓰다듬기는 돌보기 횟수로 센다. 바깥 장소는 바닥(`venuePlans.ts`), 그림 배치(`venueLayouts*.tsx`), 그림 조각(`venueArt*.tsx`), 움직이는 것과 놀 것의 동작(`venueProps*.tsx`)으로 나뉘고 장면(`venueScene.tsx`)은 장소를 가리지 않고 배치만 돌린다.
+  장소를 더하면 웹의 `venueIds.ts`에 id를, `venuePlans.ts`에 바닥과 길목을, `venueLayouts.ts`에 배치를 넣고, 이름(`venues.ts`의 `OUTDOOR_LABELS`)과 표지판 그림(`venueArt.tsx`의 `SIGN_ICONS`), 서버 `meet.go`의 `meetVenues`, `meetCallBodies`를 같이 고친다.
 - 대화: 만나기의 말하기 버튼으로 여는 미니 채팅방이다. 캐릭터가 한 말이 말풍선으로 뜨면서 여기에 남고, 상대가 만나기에 없을 때 한 말도 남아서 들어오면 본다. 코드에서 남은 말 하나는 talk(`meet_talks`, `pet/meet_talk.go`, `features/pet/meet/talk.ts`)다.
   소곤소곤 채팅과는 따로 남기고 섞어 보여 주지 않는다. 푸시를 보내지 않고, 어디까지 봤는지는 기기에만 둬서 말하기 버튼의 숫자로 보인다. 화면 문구에서 여기에 남은 것은 메시지가 아니라 말이라고 한다.
   말은 `POST /api/pet/meet/talks`로 먼저 남기고, 남은 뒤에 만나기 소식의 `say`로 말풍선을 띄운다. 상대의 목록은 변경 영역 `meetTalk`로 다시 받는다. 말은 100자까지 쓰고 말풍선에는 앞 30자만 띄운다.

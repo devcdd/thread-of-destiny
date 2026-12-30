@@ -1,0 +1,380 @@
+import { Balloon, BALLOON_COLORS, CarouselBase, CarouselHorse, CarouselPole, CarouselTop, WHEEL_CARS, WHEEL_HUB, WHEEL_RADIUS, WheelCar, WheelLegs, WheelRim } from "./venueArtTown";
+import { drawPiece, glow, runsOf, seeded, stand, type ISceneView } from "./venuePieces";
+import type { TPropMaker } from "./venueProps";
+
+/** 시장과 놀이공원에서만 쓰는 움직이는 것 */
+
+const INK = "#2d2b28";
+const TURN = Math.PI * 2;
+
+/** 천천히 도는 관람차. x와 ground는 다리가 선 자리다 */
+export const wheel =
+  (x: number, ground: number): TPropMaker =>
+  kit => {
+    const legs = stand(<WheelLegs />, x, ground);
+    const rim = runsOf(<WheelRim />).inks;
+    const cars = Array.from({ length: WHEEL_CARS }, (_, index) => runsOf(<WheelCar color={BALLOON_COLORS[index % BALLOON_COLORS.length]!} />).inks);
+    const hub = ground - WHEEL_HUB;
+    const angleOf = (index: number) => kit.now() * 0.12 + (index / WHEEL_CARS) * TURN;
+    return {
+      drawables: () => [
+        {
+          ground,
+          draw(ctx) {
+            drawPiece(ctx, kit.kiln, legs, 0);
+            ctx.save();
+            ctx.translate(x, hub);
+            ctx.rotate(angleOf(0));
+            kit.kiln.draw(ctx, rim);
+            ctx.restore();
+            for (const [index, car] of cars.entries()) {
+              ctx.save();
+              ctx.translate(x + Math.cos(angleOf(index)) * WHEEL_RADIUS, hub + Math.sin(angleOf(index)) * WHEEL_RADIUS);
+              kit.kiln.draw(ctx, car);
+              ctx.restore();
+            }
+          },
+        },
+      ],
+      lights(ctx, darkness) {
+        if (darkness < 0.05) return;
+        glow(ctx, x, hub, 150, "255, 226, 150", 0.25 + darkness * 0.5);
+        for (let index = 0; index < WHEEL_CARS; index++) {
+          const angle = angleOf(index);
+          glow(ctx, x + Math.cos(angle) * WHEEL_RADIUS, hub + Math.sin(angle) * WHEEL_RADIUS + 26, 46, index % 2 ? "255, 190, 200" : "255, 226, 150", 0.3 + darkness * 0.7);
+        }
+      },
+    };
+  };
+
+const RIDE_X = 96;
+const RIDE_Y = 22;
+const RIDE_PACE = 0.9;
+/** 말 네 마리가 처음 서 있는 자리. 앞의 두 마리가 앉는 칸이다 */
+const HORSE_HOMES = [0.75, 0.25, -0.25, -0.75].map(turn => turn * Math.PI);
+const SADDLES = ["#e8695a", "#8fb4e3", "#b9a4e6", "#a8dcc8"] as const;
+
+/** 회전목마. 누가 타면 돌고, 다 내리면 말이 처음 자리에 올 때까지 돌다가 선다 */
+export const carousel =
+  (seatId: string): TPropMaker =>
+  kit => {
+    const seat = kit.seat(seatId);
+    const x = seat.x;
+    const ground = seat.ground - RIDE_Y * Math.SQRT1_2;
+    const base = stand(<CarouselBase />, x, ground);
+    const pole = stand(<CarouselPole />, x, ground);
+    const top = stand(<CarouselTop isLit={kit.isNight} />, x, ground);
+    const horses = SADDLES.map(saddle => runsOf(<CarouselHorse saddle={saddle} />).inks);
+    const taken = seat.slots.map(() => false);
+    let angle = 0;
+    let speed = 0;
+    const phaseOf = (index: number) => angle + HORSE_HOMES[index]!;
+    const bobOf = (index: number) => Math.sin(angle * 3 + index * 1.7) * 6 * (speed / RIDE_PACE);
+    return {
+      update(dt) {
+        const isRiding = taken.some(Boolean);
+        const quarter = Math.PI / 2;
+        if (isRiding) speed += (RIDE_PACE - speed) * Math.min(1, dt * 1.4);
+        else if (angle !== 0) speed = Math.max(0.3, speed - dt * 0.5);
+        const before = angle;
+        angle += speed * dt;
+        // 말 네 마리가 똑같이 생겨서, 빈 채로 4분의 1바퀴를 채우면 처음 자리로 보고 세운다.
+        if (!isRiding && speed <= 0.45 && Math.floor(angle / quarter) !== Math.floor(before / quarter)) angle = speed = 0;
+      },
+      drawables: () => [
+        { ground: ground - RIDE_Y - 8, draw: ctx => drawPiece(ctx, kit.kiln, base, 0) },
+        { ground, draw: ctx => drawPiece(ctx, kit.kiln, pole, 0) },
+        ...horses.map((inks, index) => {
+          const phase = phaseOf(index);
+          const depth = ground + Math.sin(phase) * RIDE_Y;
+          return {
+            ground: depth,
+            draw: (ctx: CanvasRenderingContext2D) => {
+              ctx.save();
+              ctx.translate(x + Math.cos(phase) * RIDE_X, depth - bobOf(index));
+              // 도는 쪽으로 머리를 둔다.
+              ctx.scale(Math.sin(phase) > 0 ? -1 : 1, 1);
+              kit.kiln.draw(ctx, inks);
+              ctx.restore();
+            },
+          };
+        }),
+        { ground: ground + RIDE_Y + 4, draw: ctx => drawPiece(ctx, kit.kiln, top, kit.now()) },
+      ],
+      lights(ctx, darkness) {
+        if (darkness < 0.05) return;
+        for (const side of [-1, 0, 1]) glow(ctx, x + side * 110, ground - 206, 90, "255, 226, 150", 0.25 + darkness * 0.6);
+      },
+      seatShift(id, slot, isTaken) {
+        if (id !== seatId || taken[slot] === undefined) return undefined;
+        taken[slot] = isTaken;
+        const phase = phaseOf(slot);
+        return { dx: Math.cos(phase) * RIDE_X - seat.slots[slot]!, dg: (Math.sin(phase) - Math.SQRT1_2) * RIDE_Y, lift: bobOf(slot) };
+      },
+    };
+  };
+
+const STRIKE_RISE = 0.4;
+const STRIKE_FALL = 0.9;
+
+/** 힘자랑 기계. 망치로 친 힘만큼 추가 올라가고, 끝까지 올라가면 종이 울린다 */
+export const striker =
+  (id: string): TPropMaker =>
+  kit => {
+    const toy = kit.toy(id);
+    let power = 0;
+    let age = 10;
+    let isJudged = true;
+    const heightOf = () => {
+      if (age >= STRIKE_RISE + STRIKE_FALL) return 0;
+      const top = power * 1.9;
+      if (age < STRIKE_RISE) return top * (1 - (1 - age / STRIKE_RISE) ** 2);
+      return top * (1 - ((age - STRIKE_RISE) / STRIKE_FALL) ** 2);
+    };
+    return {
+      toys: {
+        [id]: {
+          roll: world => 52 + Math.round(world.random() * 48),
+          apply(value, world) {
+            power = Math.min(100, Math.max(0, value));
+            age = 0;
+            isJudged = false;
+            world.emit("dust", toy.x + 58, toy.ground - 12, { size: 0.7 });
+          },
+        },
+      },
+      update(dt, world) {
+        age += dt;
+        if (isJudged || age < STRIKE_RISE) return;
+        isJudged = true;
+        if (power >= 86) {
+          world.emit("star", toy.x, toy.ground - 280, { vy: -180 });
+          world.emit("note", toy.x + 24, toy.ground - 262);
+          world.emit("sparkle", toy.x - 22, toy.ground - 250);
+        } else if (power < 68) world.emit("sweat", toy.x + 30, toy.ground - 60 - power * 1.9);
+      },
+      drawables: () => [
+        {
+          ground: toy.ground - 1,
+          draw(ctx) {
+            const y = toy.ground - 48 - heightOf();
+            ctx.beginPath();
+            ctx.roundRect(toy.x - 13, y - 7, 26, 13, 4);
+            ctx.fillStyle = "#e8695a";
+            ctx.fill();
+            ctx.strokeStyle = INK;
+            ctx.lineWidth = 2.6;
+            ctx.stroke();
+          },
+        },
+      ],
+    };
+  };
+
+const CLAW_SECONDS = 1.7;
+
+/** 인형 뽑기. 집게가 내려갔다 올라오고, 뽑았는지는 누른 쪽이 정한 값(1이면 뽑음)을 따른다. top은 집게를 매단 높이다 */
+export const clawGame =
+  (id: string, top: number): TPropMaker =>
+  kit => {
+    const toy = kit.toy(id);
+    let age = 10;
+    let isWin = false;
+    let isJudged = true;
+    const ropeOf = () => {
+      const t = age / CLAW_SECONDS;
+      if (t >= 1) return 14;
+      return 14 + Math.sin(Math.min(1, t * 1.25) * Math.PI) * 44;
+    };
+    return {
+      toys: {
+        [id]: {
+          roll: world => (world.random() < 0.55 ? 1 : 0),
+          apply(value) {
+            age = 0;
+            isWin = value > 0;
+            isJudged = false;
+          },
+        },
+      },
+      update(dt, world) {
+        age += dt;
+        if (isJudged || age < CLAW_SECONDS * 0.8) return;
+        isJudged = true;
+        if (isWin) {
+          world.emit("star", toy.x - 14, top + 30, { vy: -200 });
+          world.emit("heart", toy.x + 12, top + 10, { size: 1.1 });
+          world.emit("sparkle", toy.x, top - 10);
+        } else {
+          world.emit("sweat", toy.x + 34, top + 40);
+          world.emit("question", toy.x - 30, top + 10);
+        }
+      },
+      drawables: () => [
+        {
+          ground: toy.ground - 1,
+          draw(ctx) {
+            const sway = age < CLAW_SECONDS ? Math.sin(age * 9) * 3 : 0;
+            const end = top + ropeOf();
+            ctx.strokeStyle = INK;
+            ctx.lineCap = "round";
+            ctx.lineJoin = "round";
+            ctx.lineWidth = 2.4;
+            ctx.beginPath();
+            ctx.moveTo(toy.x, top);
+            ctx.lineTo(toy.x + sway, end);
+            ctx.moveTo(toy.x + sway - 9, end + 13);
+            ctx.lineTo(toy.x + sway - 6, end + 1);
+            ctx.lineTo(toy.x + sway + 6, end + 1);
+            ctx.lineTo(toy.x + sway + 9, end + 13);
+            ctx.stroke();
+            if (isWin && age > CLAW_SECONDS * 0.5 && age < CLAW_SECONDS) {
+              ctx.beginPath();
+              ctx.arc(toy.x + sway, end + 16, 9, 0, TURN);
+              ctx.fillStyle = "#f7b2c4";
+              ctx.fill();
+              ctx.lineWidth = 2.2;
+              ctx.stroke();
+            }
+          },
+        },
+      ],
+    };
+  };
+
+/** 사진 부스. 찍으면 화면이 번쩍인다 */
+export const photoFlash =
+  (id: string): TPropMaker =>
+  kit => {
+    const toy = kit.toy(id);
+    let flash = 0;
+    return {
+      toys: {
+        [id]: {
+          apply(_, world) {
+            flash = 1;
+            world.emit("sparkle", toy.x - 30, toy.ground - 150);
+            world.emit("sparkle", toy.x + 34, toy.ground - 120);
+            world.emit("heart", toy.x, toy.ground - 190, { size: 1.1 });
+          },
+        },
+      },
+      update(dt) {
+        flash = Math.max(0, flash - dt * 2.2);
+      },
+      lights(ctx) {
+        if (flash <= 0) return;
+        ctx.fillStyle = `rgba(255, 255, 255, ${flash * 0.7})`;
+        ctx.fillRect(toy.x - 1400, toy.ground - 1400, 2800, 2400);
+      },
+    };
+  };
+
+const BALLOON_SECONDS = 9;
+
+/** 풍선 수레. 누를 때마다 풍선 하나가 하늘로 날아간다. 값은 풍선의 색이다 */
+export const balloons =
+  (id: string): TPropMaker =>
+  kit => {
+    const toy = kit.toy(id);
+    const arts = BALLOON_COLORS.map(color => runsOf(<Balloon color={color} />).inks);
+    const flying: { tint: number; age: number }[] = [];
+    return {
+      toys: {
+        [id]: {
+          roll: world => Math.floor(world.random() * arts.length),
+          apply(value, world) {
+            flying.push({ tint: ((Math.round(value) % arts.length) + arts.length) % arts.length, age: 0 });
+            world.emit("sparkle", toy.x + 8, toy.ground - 170);
+          },
+        },
+      },
+      update(dt) {
+        for (const each of flying) each.age += dt;
+        while (flying[0] && flying[0].age > BALLOON_SECONDS) flying.shift();
+      },
+      front(ctx) {
+        for (const { tint, age } of flying) {
+          const x = toy.x + 8 + Math.sin(age * 1.3 + tint) * 26 + age * 9;
+          const y = toy.ground - 150 - age * 74 - age * age * 2;
+          ctx.globalAlpha = Math.min(1, (BALLOON_SECONDS - age) / 2);
+          ctx.strokeStyle = INK;
+          ctx.lineWidth = 1.8;
+          ctx.beginPath();
+          ctx.moveTo(x, y);
+          ctx.quadraticCurveTo(x + Math.sin(age * 3) * 8, y + 22, x - Math.sin(age * 2) * 6, y + 44);
+          ctx.stroke();
+          ctx.save();
+          ctx.translate(x, y);
+          ctx.rotate(Math.sin(age * 1.3 + tint) * 0.12);
+          kit.kiln.draw(ctx, arts[tint]!);
+          ctx.restore();
+        }
+        ctx.globalAlpha = 1;
+      },
+    };
+  };
+
+const FIREWORK_SECONDS = 2.8;
+const FIREWORK_TINTS = ["255, 170, 180", "255, 226, 150", "170, 210, 255", "200, 180, 255", "170, 235, 200"] as const;
+
+/** 밤하늘에 터지는 불꽃. 화면 폭에 맞춰 뜨고, 두 줄이 엇갈려 터진다 */
+export const fireworks = (): TPropMaker => kit => {
+  let view: ISceneView | undefined;
+  const burstsAt = (time: number) =>
+    [0, 1].map(lane => {
+      const at = time + lane * (FIREWORK_SECONDS / 2);
+      const index = Math.floor(at / FIREWORK_SECONDS);
+      const random = seeded(index * 2 + lane + 11);
+      return { age: at % FIREWORK_SECONDS, x: 0.12 + random() * 0.76, y: kit.horizon - 470 + random() * 210, tint: FIREWORK_TINTS[Math.floor(random() * FIREWORK_TINTS.length)]!, size: 70 + random() * 50 };
+    });
+  return {
+    sky(ctx, seen) {
+      view = seen;
+      if (!kit.isNight) return;
+      const width = seen.right - seen.left;
+      ctx.lineCap = "round";
+      for (const { age, x, y, tint, size } of burstsAt(kit.now())) {
+        const at = seen.left + x * width;
+        if (age < 0.5) {
+          const rise = age / 0.5;
+          ctx.strokeStyle = `rgba(${tint}, 0.8)`;
+          ctx.lineWidth = 3;
+          ctx.beginPath();
+          ctx.moveTo(at, kit.horizon - (kit.horizon - y) * rise + 26);
+          ctx.lineTo(at, kit.horizon - (kit.horizon - y) * rise);
+          ctx.stroke();
+          continue;
+        }
+        const t = (age - 0.5) / (FIREWORK_SECONDS - 0.5);
+        const spread = size * (1 - Math.exp(-t * 5));
+        ctx.globalAlpha = Math.max(0, 1 - t * t);
+        ctx.strokeStyle = `rgb(${tint})`;
+        ctx.fillStyle = "#fff6c8";
+        ctx.lineWidth = 3.4;
+        for (let ray = 0; ray < 14; ray++) {
+          const angle = (ray / 14) * TURN;
+          const reach = spread * (ray % 2 ? 1 : 0.62);
+          const fall = t * t * 26;
+          ctx.beginPath();
+          ctx.moveTo(at + Math.cos(angle) * reach * 0.55, y + Math.sin(angle) * reach * 0.55 + fall);
+          ctx.lineTo(at + Math.cos(angle) * reach, y + Math.sin(angle) * reach + fall);
+          ctx.stroke();
+          ctx.beginPath();
+          ctx.arc(at + Math.cos(angle) * (reach + 9), y + Math.sin(angle) * (reach + 9) + fall, 2.6, 0, TURN);
+          ctx.fill();
+        }
+        ctx.globalAlpha = 1;
+      }
+    },
+    lights(ctx, darkness) {
+      if (!view || !kit.isNight || darkness < 0.05) return;
+      const width = view.right - view.left;
+      for (const { age, x, y, tint, size } of burstsAt(kit.now())) {
+        if (age < 0.5) continue;
+        const t = (age - 0.5) / (FIREWORK_SECONDS - 0.5);
+        glow(ctx, view.left + x * width, y, size * 2.4, tint, Math.max(0, 1 - t * 1.4) * 0.55);
+      }
+    },
+  };
+};
