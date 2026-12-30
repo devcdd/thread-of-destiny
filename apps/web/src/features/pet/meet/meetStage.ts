@@ -4,7 +4,7 @@ import { FACES, holdingOf } from "@/features/pet/petStage";
 import { createMarks } from "@/features/pet/stageMarks";
 import { createFootsteps } from "./footsteps";
 import type { TSky } from "@/features/pet/stageRoom";
-import { createMeetPainter, type IMeetFrame, type IMeetGpu, type IShownActor } from "./meetPainter";
+import { createMeetPainter, TITLE_DELAY, type IMeetFrame, type IMeetGpu, type IShownActor } from "./meetPainter";
 import { createScene, type IScene } from "./venueScene";
 import {
   approachOf,
@@ -21,6 +21,7 @@ import {
   PORTAL_REACH,
   scaleAt,
   SEAT_REACH,
+  venueLabelOf,
   venueOf,
   type IHomes,
   type ISeat,
@@ -68,6 +69,8 @@ export interface IMeetInput {
   givesWay: boolean;
   homes: IHomes;
   weather: { mine?: TSky | null; partner?: TSky | null };
+  /** 날씨와 우리 방을 다 받았는지. 받기 전에 열면 장면이 한 번 더 바뀐다 */
+  isLoaded: boolean;
 }
 
 /** 화면의 버튼이 지금 보여 줄 것 */
@@ -127,10 +130,16 @@ const CLOSE_HEIGHT = 300;
 const SIT_SECONDS = 3600;
 const IDLE_FRAME_MS = 31;
 const IRIS_SECONDS = 0.28;
+/** 새 장소를 닫은 채 준비하는 시간의 상한(초). 그림이 많거나 느린 기기에서도 이만큼만 기다리고 연다 */
+const DRESS_SECONDS = 1.8;
+/** 처음 들어와서 GPU를 켜고 날씨와 우리 방을 받는 동안 기다리는 시간의 상한(초) */
+const ENTER_SECONDS = 3.2;
+/** 장소 이름을 띄웠으면 적어도 이때까지는 둔다 */
+const TITLE_SECONDS = 0.7;
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
-export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, start: TVenueId, isStill: boolean) => {
+export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, start: TVenueId, isStill: boolean, awaitsGpu: boolean) => {
   const painter = createMeetPainter(canvas);
   const marks = createMarks();
   const footsteps = createFootsteps();
@@ -179,7 +188,13 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   let greetedAt = -100;
   const lines: Partial<Record<"me" | "mate", { text: string; from: number; until: number }>> = {};
   /** 장소를 옮길 때 화면을 동그랗게 닫았다 연다. t가 0.5를 지날 때 장소를 바꾼다 */
-  let iris: { t: number; to?: { venue: TVenueId; portal?: string }; x: number; y: number } | undefined;
+  let iris: { t: number; to?: { venue: TVenueId; portal?: string }; x: number; y: number; /** 다 닫고 새 장소의 그림이 준비되기를 기다린 시간(초) */ held?: number } | undefined;
+  /** GPU로 그리는 쪽이 아직 오지 않아서, 지금 그리면 곧 다른 모습으로 바뀐다 */
+  let isGpuComing = awaitsGpu;
+  /** 만나기에 처음 들어와서 아직 화면을 열지 않았다 */
+  let isEntering = true;
+  /** 마지막으로 그린 프레임에서 빠진 그림이 없었는지 */
+  let isDressed = false;
   let lastHud = "";
   let nearby: TNearby | undefined;
 
@@ -265,6 +280,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     myWorld = worldOf(true);
     mateWorld = worldOf(false);
     footsteps.enter(id, scene.surface);
+    if (iris?.held !== undefined) scene.kiln.hurry(true);
   };
 
   const isMateHere = () => !!input?.mate && mateAt === venueId;
@@ -340,6 +356,13 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     }
     events.onFlush();
     if (isMateLive && isMateHere()) events.onSend({ k: "sync", s: scene.states() });
+  };
+
+  /** 화면을 닫은 채 지금 장소의 그림을 굽는다 */
+  const cover = () => {
+    iris = { t: 0.5, held: 0, x: me.place.x, y: me.place.y - 60 };
+    isDressed = false;
+    scene.kiln.hurry(true);
   };
 
   const travel = (to: TVenueId, portal?: string) => {
@@ -548,11 +571,20 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     time += dt;
     if (!input) return;
     if (iris) {
-      const before = iris.t;
-      iris.t += dt / (IRIS_SECONDS * 2);
-      if (before < 0.5 && iris.t >= 0.5 && iris.to) {
+      if (iris.held === undefined) iris.t += dt / (IRIS_SECONDS * 2);
+      else {
+        iris.held += dt;
+        // 이름이 뜨기 전에 준비되면 바로 열고, 이름을 띄웠으면 읽을 만큼은 둔다.
+        const isRead = iris.held < TITLE_DELAY || iris.held > TITLE_SECONDS;
+        if ((isDressed && isRead) || iris.held > (isEntering ? ENTER_SECONDS : DRESS_SECONDS)) {
+          iris = { t: isStill ? 1 : 0.5, x: me.place.x, y: me.place.y - 60 };
+          isEntering = false;
+          scene.kiln.hurry(false);
+        }
+      }
+      if (iris.to && iris.t >= 0.5) {
         arrive(iris.to.venue, iris.to.portal);
-        iris = { ...iris, to: undefined, x: me.place.x, y: me.place.y - 60 };
+        cover();
       }
       if (iris.t >= 1) {
         iris = undefined;
@@ -683,11 +715,13 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       partnerName: input.names.mate,
       time,
       darkness: scene.isNight ? (venue.isHome ? 0.34 : 0.46) : 0,
-      iris: iris && { t: iris.t, x: iris.x, y: iris.y },
+      iris: iris && { t: iris.t, x: iris.x, y: iris.y, held: iris.held },
+      title: venueLabelOf(venueId, input.names.mate),
       target,
       isStill,
     };
-    painter.draw(next);
+    const isComplete = painter.draw(next);
+    isDressed = !scene.kiln.takeWaiting() && isComplete && !(isEntering && (isGpuComing || !input.isLoaded));
   };
 
   const isQuick = () =>
@@ -728,6 +762,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         me.moveTo(at.x, at.ground);
         snapCamera();
         restMate();
+        cover();
       } else {
         use(venueId);
         checkSeats();
@@ -753,9 +788,14 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     },
     /** 캐릭터와 집 안을 GPU로 그리는 쪽을 끼우거나 뺀다 */
     setGpu(next: IMeetGpu | undefined) {
+      isGpuComing = false;
       painter.setGpu(next);
       draw();
       wake();
+    },
+    /** GPU를 쓸 수 없는 기기라 기다리지 않는다 */
+    giveUpGpu() {
+      isGpuComing = false;
     },
     /** 두 캐릭터를 당겨 비춘다. 켜고 끌 때 canvas 크기도 함께 바뀌어서 배율은 resize가 맞춘다 */
     setClose(next: boolean) {

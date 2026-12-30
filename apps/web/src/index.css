@@ -655,6 +655,44 @@ body {
   }
 }
 
+/* 방을 덮었다가 둥글게 걷히는 하트 무늬 천. 걷힌 가장자리에 밝은 단이 보인다 */
+@property --curtain {
+  syntax: "<length>";
+  inherits: false;
+  initial-value: -12px;
+}
+@utility stage-curtain {
+  --cloth: #f7b9a6;
+  --hem: #fff3dc;
+  --print: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='58' height='116' fill='%23fbcbb9'%3E%3Cpath d='M0 8C-7 3-9.5-.5-9.5-4.2-9.5-7.6-7-9.5-4.6-9.5-2.5-9.5-.9-8.3 0-6.6.9-8.3 2.5-9.5 4.6-9.5 7-9.5 9.5-7.6 9.5-4.2 9.5-.5 7 3 0 8Z' transform='translate(15 29) rotate(-12)'/%3E%3Cpath d='M0 8C-7 3-9.5-.5-9.5-4.2-9.5-7.6-7-9.5-4.6-9.5-2.5-9.5-.9-8.3 0-6.6.9-8.3 2.5-9.5 4.6-9.5 7-9.5 9.5-7.6 9.5-4.2 9.5-.5 7 3 0 8Z' transform='translate(44 87) rotate(-12)'/%3E%3C/svg%3E");
+  background:
+    radial-gradient(circle at 50% 66%, transparent calc(var(--curtain) + 1px), var(--hem) calc(var(--curtain) + 1px), var(--hem) calc(var(--curtain) + 9px), transparent calc(var(--curtain) + 10px)),
+    var(--print),
+    var(--cloth);
+  mask-image: radial-gradient(circle at 50% 66%, transparent var(--curtain), #000 calc(var(--curtain) + 1px));
+  &[data-night] {
+    --cloth: #4b3d63;
+    --hem: #ffd98a;
+    --print: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='58' height='116' fill='%23594a74'%3E%3Cpath d='M0 8C-7 3-9.5-.5-9.5-4.2-9.5-7.6-7-9.5-4.6-9.5-2.5-9.5-.9-8.3 0-6.6.9-8.3 2.5-9.5 4.6-9.5 7-9.5 9.5-7.6 9.5-4.2 9.5-.5 7 3 0 8Z' transform='translate(15 29) rotate(-12)'/%3E%3Cpath d='M0 8C-7 3-9.5-.5-9.5-4.2-9.5-7.6-7-9.5-4.6-9.5-2.5-9.5-.9-8.3 0-6.6.9-8.3 2.5-9.5 4.6-9.5 7-9.5 9.5-7.6 9.5-4.2 9.5-.5 7 3 0 8Z' transform='translate(44 87) rotate(-12)'/%3E%3C/svg%3E");
+  }
+  &[data-open] {
+    --curtain: 640px;
+    transition: --curtain 480ms cubic-bezier(0.5, 0, 0.8, 0.6);
+    @media (prefers-reduced-motion: reduce) {
+      transition: none;
+    }
+  }
+}
+@keyframes curtain-hop {
+  0%,
+  55%,
+  100% {
+    transform: translateY(0);
+  }
+  25% {
+    transform: translateY(-9px);
+  }
+}
 @keyframes fade-in {
   from {
     opacity: 0;

@@ -120,6 +120,7 @@ export const createHomeShell = ({ span: [left, right], doorX, floorEdge, roof: r
   };
 
   return {
+    kiln,
     resize: (ratio: number) => kiln.setRatio(ratio),
     release() {
       kiln.release();

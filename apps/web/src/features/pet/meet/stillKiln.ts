@@ -9,6 +9,8 @@ const SHEET_AREA = 1_600_000;
 const BUDGET_PIXELS = 18_000_000;
 /** 한 프레임에 굽는 데 쓰는 시간. 넘으면 다음 프레임으로 미루고 그동안 빛 없이 그린다 */
 const FRAME_BUDGET_MS = 12;
+/** 화면이 가려진 동안에는 멈칫해도 보이지 않아서 한 프레임에 이만큼 굽는다 */
+const HURRY_BUDGET_MS = 44;
 /** 이만큼 지나면 다음 프레임으로 본다 */
 const FRAME_MS = 12;
 /** 드리운 그림자는 번져 있어서 이만큼 줄여 굽는다 */
@@ -60,6 +62,9 @@ export const createStillKiln = ({ isSnowy = false }: { /** 눈이 내리는 장�
   let pixels = 0;
   let frameAt = 0;
   let spent = 0;
+  let budget = FRAME_BUDGET_MS;
+  /** 이번 프레임에 아직 굽지 못해 빛 없이 그린 것이 있는지 */
+  let isWaiting = false;
   /** undefined는 자리가 모자라 굽지 못한 그림이다 */
   const sheets = new Map<IInk[], ISheet | undefined>();
   const shadows = new Map<IInk[], ISheet>();
@@ -78,7 +83,7 @@ export const createStillKiln = ({ isSnowy = false }: { /** 눈이 내리는 장�
       frameAt = now;
       spent = 0;
     }
-    return spent < FRAME_BUDGET_MS;
+    return spent < budget;
   };
 
   const bake = (inks: IInk[], isFlat: boolean, catchesSnow: boolean): ISheet | undefined => {
@@ -114,8 +119,26 @@ export const createStillKiln = ({ isSnowy = false }: { /** 눈이 내리는 장�
     /** isFlat이면 바닥에 깔린 그림이라 부풀리지 않는다. catchesSnow면 눈이 올 때 윗변에 눈이 쌓인다 */
     draw(ctx: CanvasRenderingContext2D, inks: IInk[], isFlat = false, catchesSnow = false) {
       const sheet = sheetOf(inks, isFlat, catchesSnow);
-      if (sheet) stamp(ctx, sheet);
-      else sketch(ctx, inks);
+      if (sheet) return stamp(ctx, sheet);
+      if (!sheets.has(inks)) isWaiting = true;
+      sketch(ctx, inks);
+    },
+    /** 곧 보일 그림을 시간이 남을 때 미리 굽는다. 시간이 없으면 false를 돌려준다 */
+    warm(inks: IInk[], isFlat: boolean, catchesSnow: boolean) {
+      if (sheets.has(inks)) return true;
+      if (isWaiting || ratio === 0 || !hasTime()) return false;
+      sheetOf(inks, isFlat, catchesSnow);
+      return true;
+    },
+    /** 앞서 물은 뒤로 굽지 못한 채 그린 것이 있었는지 */
+    takeWaiting() {
+      const was = isWaiting;
+      isWaiting = false;
+      return was;
+    },
+    /** 화면이 가려진 동안 서둘러 굽는다 */
+    hurry(isOn: boolean) {
+      budget = isOn ? HURRY_BUDGET_MS : FRAME_BUDGET_MS;
     },
     /** 그림의 모양대로 번진 그림자. 아직 굽지 않은 그림은 건너뛴다 */
     drawShadow(ctx: CanvasRenderingContext2D, inks: IInk[]) {

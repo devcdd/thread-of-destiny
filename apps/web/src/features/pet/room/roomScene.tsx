@@ -29,6 +29,9 @@ export const createOurHome = (first: IVenue, room: IRoom, sky: TSky | null | und
     when: whenOf(sky),
     weather: sky?.kind ?? "clear",
     room: painter.shell,
+    get kiln() {
+      return shell.kiln;
+    },
     get inside() {
       return { home: { ...shown.look, furniture: [] }, extras: shell.extras, drawOutside: shell.drawOutside, windows: ROOM_WINDOWS, placed: painter.placedOnGpu };
     },

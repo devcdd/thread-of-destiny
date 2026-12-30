@@ -1,9 +1,10 @@
 import type { TActor } from "@/features/pet/actor";
 import { bubbleLinesOf } from "./bubbleLines";
 import { layersOf } from "./meetLayers";
+import { HEART_PATH } from "@/features/pet/heartPath";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { drawFigure, figureOf, toStage } from "@/features/pet/rig";
-import type { TMarks } from "@/features/pet/stageMarks";
+import { stampMark, type TMarks } from "@/features/pet/stageMarks";
 import { createNight, veilNight } from "./nightPainter";
 import { contactShadow } from "./venuePieces";
 import type { TFootsteps } from "./footsteps";
@@ -40,8 +41,10 @@ export interface IMeetFrame {
   footsteps: TFootsteps;
   time: number;
   darkness: number;
-  /** 장소를 옮길 때 화면을 동그랗게 닫았다 여는 정도. 0.5에서 다 닫힌다 */
-  iris?: { t: number; x: number; y: number };
+  /** 장소를 옮길 때 화면을 동그랗게 닫았다 여는 정도. 0.5에서 다 닫힌다. held는 새 장소의 그림이 준비되기를 닫은 채 기다린 시간(초)이다 */
+  iris?: { t: number; x: number; y: number; held?: number };
+  /** 닫혀 있는 동안 띄우는 장소 이름 */
+  title: string;
   /** 버튼을 누르면 쓸 것이 있는 자리 */
   target?: ISpotAt;
   partnerName: string;
@@ -86,6 +89,56 @@ const BARE_CROWN = 6;
 const smooth = (v: number) => {
   const t = Math.min(1, Math.max(0, v));
   return t * t * (3 - 2 * t);
+};
+
+/** 이만큼(초) 기다려도 준비되지 않으면 장소 이름을 띄운다. 금방 준비되는 기기에서 이름이 번쩍이지 않게 한다 */
+export const TITLE_DELAY = 0.12;
+
+/** 장소를 옮길 때 화면을 덮는 천 */
+const CURTAIN = {
+  day: { cloth: "#f7b9a6", print: "#fbcbb9", hem: "#fff3dc" },
+  night: { cloth: "#4b3d63", print: "#594a74", hem: "#ffd98a" },
+} as const;
+
+/** 천에 찍힌 하트 무늬. 비스듬히 천천히 흐른다 */
+const drawPrint = (ctx: CanvasRenderingContext2D, view: ISceneView, color: string, time: number, px: number) => {
+  const gap = 58 * px;
+  const slide = (time * 16 * px) % (gap * 2);
+  const heart = new Path2D(HEART_PATH);
+  ctx.fillStyle = color;
+  for (let row = -2, y = view.top - gap * 2 + slide; y < view.bottom + gap; row++, y += gap)
+    for (let x = view.left - gap * 2 + slide + (row % 2 === 0 ? 0 : gap / 2); x < view.right + gap; x += gap) {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.scale(px * 1.1, px * 1.1);
+      ctx.rotate(-0.2);
+      ctx.fill(heart);
+      ctx.restore();
+    }
+};
+
+/** 새 장소를 준비하는 동안 가운데에 띄우는 장소 이름과 통통 튀는 하트 */
+const drawTitle = (ctx: CanvasRenderingContext2D, family: string, view: ISceneView, title: string, held: number, zoom: number, isStill: boolean) => {
+  const shown = Math.min(1, Math.max(0, (held - TITLE_DELAY) / 0.16));
+  if (shown <= 0) return;
+  const px = 1 / zoom;
+  const [x, y] = [(view.left + view.right) / 2, (view.top + view.bottom) / 2 - 10 * px];
+  ctx.save();
+  ctx.globalAlpha = shown;
+  ctx.textAlign = "center";
+  ctx.textBaseline = "middle";
+  ctx.lineJoin = "round";
+  ctx.font = `700 ${30 * px}px ${family}`;
+  ctx.lineWidth = 7 * px;
+  ctx.strokeStyle = "#5a3a34";
+  ctx.strokeText(title, x, y);
+  ctx.fillStyle = "#fffaf0";
+  ctx.fillText(title, x, y);
+  for (let i = 0; i < 3; i++) {
+    const hop = isStill ? 0 : Math.max(0, Math.sin(held * 7 - i * 0.8)) * 9 * px;
+    stampMark(ctx, "heart", ["#ff9db0", "#ffd98a", "#a8ddd0"][i]!, x + (i - 1) * 25 * px, y + 40 * px - hop, 18 * px);
+  }
+  ctx.restore();
 };
 
 export const createMeetPainter = (canvas: HTMLCanvasElement) => {
@@ -310,8 +363,9 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
       gpu.top.height = canvas.height;
       gpu.resize(canvas.width, canvas.height);
     },
+    /** 한 장면을 그린다. GPU로 그릴 것을 다 그렸으면 true를 돌려준다 */
     draw(frame: IMeetFrame) {
-      const { zoom, ratio, view, scene, actors, marks, footsteps, time, darkness, iris, target, partnerName, isStill } = frame;
+      const { zoom, ratio, view, scene, actors, marks, footsteps, time, darkness, iris, title, target, partnerName, isStill } = frame;
       const shot = gpu?.draw(frame);
       const onGpu = shot?.actors;
       wipeOver();
@@ -427,9 +481,23 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
         const hole = new Path2D();
         hole.rect(view.left - 2, view.top - 2, view.right - view.left + 4, view.bottom - view.top + 4);
         hole.arc(iris.x, iris.y, open * Math.hypot(view.right - view.left, view.bottom - view.top), 0, Math.PI * 2);
-        front.fillStyle = INK;
+        const look = CURTAIN[scene.isNight ? "night" : "day"];
+        front.fillStyle = look.cloth;
         front.fill(hole, "evenodd");
+        front.save();
+        front.clip(hole, "evenodd");
+        drawPrint(front, view, look.print, isStill ? 0 : time, px);
+        front.restore();
+        if (open > 0.01 && open < 0.99) {
+          front.beginPath();
+          front.arc(iris.x, iris.y, open * Math.hypot(view.right - view.left, view.bottom - view.top), 0, Math.PI * 2);
+          front.lineWidth = 8 * px;
+          front.strokeStyle = look.hem;
+          front.stroke();
+        }
+        if (iris.held !== undefined) drawTitle(front, family, view, title, iris.held, zoom, isStill);
       }
+      return !gpu || (scene.inside ? !!shot?.hasRoom : (onGpu?.size ?? 0) === actors.length);
     },
   };
 };

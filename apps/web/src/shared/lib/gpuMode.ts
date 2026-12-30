@@ -18,7 +18,9 @@ const subscribe = (listener: () => void) => {
   return () => listeners.delete(listener);
 };
 
-export const useGpuMode = () => useSyncExternalStore(subscribe, () => isOn);
+export const isGpuModeOn = () => isOn;
+
+export const useGpuMode = () => useSyncExternalStore(subscribe, isGpuModeOn);
 
 let isSupported: boolean | undefined;
 

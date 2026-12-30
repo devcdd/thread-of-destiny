@@ -7,7 +7,7 @@ import { isGreen, shiftOf } from "@/features/pet/gpu/tint";
 import { createGround, settledOf, type TSurface } from "./groundPainter";
 import { daylightOf, paintCloud, paintHaze, paintLowSun, paintMoon, paintSky, paintSun } from "./skyPainter";
 import { paintWater } from "./waterPainter";
-import { createStillKiln } from "./stillKiln";
+import { createStillKiln, type TStillKiln } from "./stillKiln";
 import { createOurHome } from "@/features/pet/room/roomScene";
 import { CEILING, createHomeShell } from "./homeShell";
 import { seeded } from "./random";
@@ -58,6 +58,8 @@ export interface IScene {
   };
   /** 화면에 꼭 보여야 하는 세로 범위. 이보다 길게 보이는 화면은 위쪽 하늘이나 천장을 더 보여 준다 */
   frame: { top: number; bottom: number };
+  /** 장면의 그림을 굽는 곳. 우리 방은 꾸미기를 바꾸면 새로 만든다 */
+  readonly kiln: TStillKiln;
   /** 화면 크기나 배율이 바뀌면 구워 둔 그림을 다시 만든다 */
   resize: (ratio: number) => void;
   /** 구워 둔 그림을 버린다. 다른 장소에 가 있는 동안 메모리를 잡고 있지 않게 한다 */
@@ -126,6 +128,9 @@ const LAKE_FOAM = [[-6, 12, "rgba(206, 246, 232, 0.4)"], [0, 3.4, "rgba(255, 255
 /** 물결이 물가를 밀고 당기는 정도 */
 const SWELLS = { sea: 1, lake: 0.3 } as const;
 
+/** 화면 끝에서 이만큼 바깥까지 미리 굽는다 */
+const AHEAD = 460;
+
 /** 노을이 질 때 불빛이 보이는 만큼의 어둠 */
 const GOLDEN_DIM = 0.12;
 
@@ -141,6 +146,7 @@ const createOutdoor = (venue: IVenue, look: ILook): IScene => {
   const flats = layout.flats(look);
   const stands = layout.stands(look);
   const fronts = layout.fronts();
+  const still = [...stands, ...flats, ...fronts];
   const { water } = layout;
   const light = daylightOf(look.sky);
   const clouds = [0.95, 1.35, 0.7, 1.15, 0.82].map((k, index) => ({ k, x: 140 + index * 330, y: 150 + ((index * 67) % 150), speed: 5 + index * 1.7 }));
@@ -308,6 +314,7 @@ const createOutdoor = (venue: IVenue, look: ILook): IScene => {
     weather: look.sky?.kind ?? "clear",
     surface: settled === "snowy" ? "snow" : (layout.surface ?? "grass"),
     frame: { top: 0, bottom: 1070 },
+    kiln,
     resize: ratio => kiln.setRatio(Math.min(ratio, BAKE_RATIO)),
     release() {
       kiln.release();
@@ -360,6 +367,12 @@ const createOutdoor = (venue: IVenue, look: ILook): IScene => {
     drawFront(ctx, view) {
       for (const prop of props) prop.front?.(ctx, view);
       for (const piece of fronts) if (isSeen(piece, view)) drawPiece(ctx, kiln, piece, time);
+      // 걸어가면 곧 보일 것. 화면 끝에서 납작한 그림이 입체로 바뀌는 것이 보이지 않게 한다.
+      const ahead = { ...view, left: view.left - AHEAD, right: view.right + AHEAD };
+      for (const piece of still) {
+        if (!isSeen(piece, ahead)) continue;
+        for (const run of piece.runs) if (!kiln.warm(run.inks, piece.isFlat, piece.catchesSnow)) return;
+      }
     },
     drawLights(ctx, darkness, blend = "screen") {
       ctx.save();
@@ -430,6 +443,7 @@ const createHome = (venue: IVenue, home: IHome, sky: TSky | null | undefined): I
     when: whenOf(sky),
     weather: sky?.kind ?? "clear",
     room,
+    kiln: shell.kiln,
     inside: { home, extras: shell.extras, drawOutside: shell.drawOutside },
     frame: { top: CEILING - 240, bottom: 560 },
     resize(ratio) {

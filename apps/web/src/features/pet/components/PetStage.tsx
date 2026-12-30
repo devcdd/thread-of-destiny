@@ -7,6 +7,7 @@ import { createPetStage, type IStageAnchor, type IStageInput, type TPetStage } f
 import { ART_HEIGHT, fullShot, restShot } from "@/features/pet/stageView";
 import { useGpuPainter } from "@/features/pet/useGpuPainter";
 import { CharacterPlaceholder } from "./Character";
+import { StageCurtain } from "./StageCurtain";
 
 const PLAY_LINE_MS = 1700;
 /** 이름표와 말풍선이 화면 옆에 붙지 않게 두는 틈 */
@@ -61,7 +62,7 @@ export const PetStage = ({
   const [playLine, setPlayLine] = useState<{ text: string }>();
   const [zoom, setZoom] = useState(1);
   const isActive = useIsScreenActive();
-  const gpuHostRef = useGpuPainter(stageRef, useGpuMode());
+  const { hostRef: gpuHostRef, isSettled } = useGpuPainter(stageRef, useGpuMode());
 
   useLayoutEffect(() => {
     handlers.current = { onTap, onRub, isFull };
@@ -206,6 +207,7 @@ export const PetStage = ({
           )}
         </div>
       </div>
+      <StageCurtain isReady={isSettled} isNight={!!input.weather?.night} />
     </>
   );
 };

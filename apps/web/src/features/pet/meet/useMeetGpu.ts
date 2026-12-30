@@ -15,7 +15,10 @@ export const useMeetGpu = (stageRef: RefObject<TMeetStage | undefined>, isOn: bo
       const top = document.createElement("canvas");
       for (const each of [canvas, top]) each.className = "absolute inset-0 size-full";
       const { createMeetGpu } = await import("./meetGpu");
-      const gpu = await createMeetGpu(canvas, top, onLost);
+      const gpu = await createMeetGpu(canvas, top, onLost).catch((reason: unknown) => {
+        stageRef.current?.giveUpGpu();
+        throw reason;
+      });
       if (isStale()) return () => gpu.destroy();
       hostRef.current?.append(canvas, top);
       stageRef.current?.setGpu(gpu);

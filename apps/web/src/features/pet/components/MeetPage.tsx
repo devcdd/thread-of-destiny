@@ -17,7 +17,7 @@ import type { IMe } from "@/shared/api/types";
 import { usePageVisible } from "@/shared/hooks/usePageVisible";
 import { colorsOf } from "@/shared/lib/colors";
 import { errorText } from "@/shared/lib/errorText";
-import { useGpuMode } from "@/shared/lib/gpuMode";
+import { isGpuModeOn, useGpuMode } from "@/shared/lib/gpuMode";
 import { haptic } from "@/shared/lib/haptics";
 import { isTextField, useKeyboardOpen } from "@/shared/lib/keyboard";
 import { usePageScrollLock } from "@/shared/lib/pageScrollLock";
@@ -137,9 +137,10 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
       givesWay: !!me.partner && me.user.id > me.partner.id,
       homes: { mine: sanitizeHome(mine?.home), partner: sanitizeHome(pet.home), ours: room },
       weather: { mine: weather?.mine, partner: weather?.partner },
+      isLoaded: !!weather && !!ours.query.data,
     }),
     // 연인 키우기 정보는 다시 받을 때마다 새 객체라서, 그림에 쓰는 값이 바뀌었을 때만 장면을 다시 만든다.
-    [JSON.stringify([mine?.character, mine?.gender, mine?.name, mine?.home, pet.character, pet.gender, pet.name, pet.home, weather]), room, me.user.id, me.user.nickname, me.partner?.id, partnerName],
+    [JSON.stringify([mine?.character, mine?.gender, mine?.name, mine?.home, pet.character, pet.gender, pet.name, pet.home, weather]), room, !!ours.query.data, me.user.id, me.user.nickname, me.partner?.id, partnerName],
   );
 
   const handlers = useRef({ care: care.mutate, onGame: minigame.receive });
@@ -160,6 +161,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
       },
       startAt,
       reducesMotion(),
+      isGpuModeOn(),
     );
     stageRef.current = stage;
     const measure = () => stage.resize(canvas.clientWidth, canvas.clientHeight);
