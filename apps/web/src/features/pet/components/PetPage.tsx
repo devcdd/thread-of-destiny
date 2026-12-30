@@ -1,10 +1,9 @@
-import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type UIEvent } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { flushSync } from "react-dom";
 import { ApiError } from "@/shared/api/client";
 import { type IPet, type IPetAffection, type IPetHistory, type IPetMakeover, type IPetMood, type TPetAction, type TPetMood, type TPetMoodReply } from "@/features/pet/api";
 import { type IMe } from "@/shared/api/types";
 import { haptic } from "@/shared/lib/haptics";
-import { startHeaderCollapse, stepHeaderCollapse } from "@/shared/lib/headerCollapse";
 import { josa } from "@/shared/lib/josa";
 import {
   useAskPetMutation,
@@ -46,8 +45,9 @@ import { LevelUpSplash, type ILevelUp } from "./LevelUpSplash";
 import { AcquiredSplash, type IAcquired } from "./shop/AcquiredSplash";
 import { MoodReplyModal } from "./MoodReplyModal";
 import { UnlockColorsModal } from "./UnlockColorsModal";
-import { IconTab } from "./IconTab";
 import { MeetButton } from "./MeetButton";
+import { ModePanel } from "./ModePanel";
+import { PanelScroll } from "./PanelScroll";
 import { bottomedGaugeOf, isCollapsed, MOOD_CROP, MOOD_REPLIES, moodFaceOf, MOODS, moodInfoOf, type IMoodInfo } from "@/features/pet/mood";
 import { useDraftHistory } from "@/features/pet/draftHistory";
 import { savableLookOf, triedColorsOf } from "@/features/pet/lookTabs";
@@ -428,7 +428,6 @@ const PetGame = ({
   const walkMate = pet.mine?.gender ? withGender(sanitizeCharacter(pet.mine.character), pet.mine.gender) : undefined;
   const partnerMood = moodInfoOf(pet.mood?.mood);
   const [mode, setMode] = useState<TMode>(modeOfTab(startTab));
-  const [isTabsCompact, onPanelScroll, expandTabs] = usePanelCollapse();
   const [picks, setPicks] = useState<string[]>([]);
   const [shopStart, setShopStart] = useState<IShopStart>();
   const [isStatsOpen, setIsStatsOpen] = useState(false);
@@ -633,11 +632,7 @@ const PetGame = ({
   const checkout = usePetCheckoutMutation();
   const isSaving = putHome.isPending || putCharacter.isPending || swapGenderMutation.isPending || renameMutation.isPending || checkout.isPending;
 
-  /** 돌보기 칸은 스크롤하지 않아서, 꾸미다가 접힌 탭 이름은 돌아갈 때 펼쳐 둔다 */
-  const backToCare = () => {
-    setMode("care");
-    expandTabs();
-  };
+  const backToCare = () => setMode("care");
 
   const saveHome = async () => {
     try {
@@ -828,87 +823,70 @@ const PetGame = ({
           </>
         }
       >
-        <div
-          role="tablist"
-          aria-label="돌보기와 꾸미기"
-          className={cx("mx-3 mb-1.5 flex shrink-0 gap-1 rounded-2xl bg-ink/8 px-1 shadow-[inset_0_1.5px_3px_rgb(58_34_24/0.2)] transition-[padding] duration-200", isTabsCompact ? "py-0.5" : "py-1")}
+        <ModePanel
+          modes={MODES}
+          mode={mode}
+          onPick={value => {
+            // 저장이 끝나면 돌보기로 돌아가서, 그사이 옮겨 간 탭에서 하던 일이 끊긴다.
+            if (value !== mode && !isSaving) onAskDiscard(() => changeMode(value));
+          }}
+          isScrollable={mode !== "care"}
         >
-          {MODES.map(({ mode: value, label, icon: Icon }) => (
-            <IconTab
-              key={value}
-              label={label}
-              isOn={mode === value}
-              isCompact={isTabsCompact}
-              onClick={() => {
-                // 저장이 끝나면 돌보기로 돌아가서, 그사이 옮겨 간 탭에서 하던 일이 끊긴다.
-                if (isSaving) return;
-                expandTabs();
-                if (value !== mode) onAskDiscard(() => changeMode(value));
-              }}
-            >
-              <Icon className={cx("transition-[width,height] duration-200", isTabsCompact ? "size-6" : "size-8")} />
-            </IconTab>
-          ))}
-        </div>
-
-        {mode === "care" ? (
-          <CarePanel stats={pet.stats} playing={reaction && { action: reaction.info.action, count: reaction.count }} waitOf={waitOf} onCare={info => void care(info)} />
-        ) : (
-          <PanelScroll onScroll={onPanelScroll} hasCategoryBar>
-            {mode === "shop" ? (
-              <ShopPanel
-                spec={saved}
-                home={savedHome}
-                mine={mineLook}
-                partnerName={partnerName}
-                shop={pet.shop ?? []}
-                owned={owned}
-                giftOwned={giftOwned}
-                points={points}
-                picks={picks}
-                isBusy={isSaving}
-                start={shopStart}
-                onToggle={togglePick}
-                onBuy={buyPicks}
-                onOpenLevel={onOpenLevel}
-                rename={canRename ? { price: pet.renamePrice ?? 0, onOpen: openRename } : undefined}
-                genderSwap={
-                  pet.gender && pet.genderSwapPrice
-                    ? {
-                        gender: pet.gender,
-                        price: pet.genderSwapPrice,
-                        onSwap: swapGender,
-                      }
-                    : undefined
-                }
+          {mode === "care" ? (
+            <CarePanel stats={pet.stats} playing={reaction && { action: reaction.info.action, count: reaction.count }} waitOf={waitOf} onCare={info => void care(info)} />
+          ) : mode === "shop" ? (
+            <ShopPanel
+              spec={saved}
+              home={savedHome}
+              mine={mineLook}
+              partnerName={partnerName}
+              shop={pet.shop ?? []}
+              owned={owned}
+              giftOwned={giftOwned}
+              points={points}
+              picks={picks}
+              isBusy={isSaving}
+              start={shopStart}
+              onToggle={togglePick}
+              onBuy={buyPicks}
+              onOpenLevel={onOpenLevel}
+              rename={canRename ? { price: pet.renamePrice ?? 0, onOpen: openRename } : undefined}
+              genderSwap={
+                pet.gender && pet.genderSwapPrice
+                  ? {
+                      gender: pet.gender,
+                      price: pet.genderSwapPrice,
+                      onSwap: swapGender,
+                    }
+                  : undefined
+              }
+            />
+          ) : mode === "home" ? (
+            <section>
+              <HomeEditor key={gifted.join()} home={room.draft} onChange={room.change} canUse={canWear} gifted={gifted} openShop={pet.shop && openShop} onOurRoom={() => onAskDiscard(() => navigate("/gifts/pet/meet?at=ourRoom"))} />
+              <DraftBar history={room} isSaving={isSaving} saveLabel="이렇게 꾸미기" onSave={() => void saveHome()} />
+            </section>
+          ) : (
+            <section>
+              <CharacterEditor
+                key={gifted.join()}
+                spec={look.draft}
+                onChange={look.change}
+                canWear={canWear}
+                gifted={gifted}
+                openShop={pet.shop && openShop}
+                hasBackHair={pet.gender !== "male"}
               />
-            ) : mode === "home" ? (
-              <section>
-                <HomeEditor key={gifted.join()} home={room.draft} onChange={room.change} canUse={canWear} gifted={gifted} openShop={pet.shop && openShop} onOurRoom={() => onAskDiscard(() => navigate("/gifts/pet/meet?at=ourRoom"))} />
-                <DraftBar history={room} isSaving={isSaving} saveLabel="이렇게 꾸미기" onSave={() => void saveHome()} />
-              </section>
-            ) : (
-              <section>
-                <CharacterEditor
-                  key={gifted.join()}
-                  spec={look.draft}
-                  onChange={look.change}
-                  canWear={canWear}
-                  gifted={gifted}
-                  openShop={pet.shop && openShop}
-                  hasBackHair={pet.gender !== "male"}
-                />
-                <DraftBar
-                  history={look}
-                  isSaving={isSaving}
-                  saveLabel={triedColors.length > 0 ? "색 열고 저장하기" : "저장하기"}
-                  cost={triedColors.reduce((sum, id) => sum + priceOf(id), 0)}
-                  onSave={() => (triedColors.length > 0 ? setIsUnlocking(true) : void save())}
-                />
-              </section>
-            )}
-          </PanelScroll>
-        )}
+              <DraftBar
+                history={look}
+                isSaving={isSaving}
+                saveLabel={triedColors.length > 0 ? "색 열고 저장하기" : "저장하기"}
+                cost={triedColors.reduce((sum, id) => sum + priceOf(id), 0)}
+                onSave={() => (triedColors.length > 0 ? setIsUnlocking(true) : void save())}
+              />
+            </section>
+          )}
+        </ModePanel>
       </PetSheet>
       {acquired && <AcquiredSplash {...acquired} {...((acquired.isGift && mineLook) || { spec: saved, home: savedHome })} key={acquired.key} onClose={() => setAcquired(undefined)} />}
       {isUnlocking && triedColors.length > 0 && (
@@ -999,50 +977,6 @@ const withHomeItem = (home: IHome, id: string) => {
   const { slot, part } = splitItem(id);
   return isHomeSlot(slot) ? applyHomeItem(home, slot, part) : home;
 };
-
-/** 방 아래 패널. 이 안에서만 스크롤해서 방과 게이지, 모드 탭은 늘 보인다 */
-/** 탭 높이가 바뀌는 동안(transition 200ms) 패널 높이도 같이 바뀌어 스크롤 위치가 저절로 움직인다 */
-const TABS_RESIZE_MS = 250;
-
-/**
- * 아래 패널을 내리면 모드 탭을 줄여 패널 자리를 넓힌다. 페이지 머리가 창 스크롤로 줄어드는 것과 같은 규칙을 패널 스크롤에 쓴다.
- * expand는 스크롤과 상관없이 바로 펼친다
- */
-const usePanelCollapse = () => {
-  const [isCompact, setIsCompact] = useState(false);
-  const stateRef = useRef(startHeaderCollapse(0));
-  const settleUntilRef = useRef(0);
-  const onScroll = (event: UIEvent<HTMLElement>) => {
-    const panel = event.currentTarget;
-    const maxY = panel.scrollHeight - panel.clientHeight;
-    // 탭이 줄거나 커지면서 저절로 움직인 것을 위나 아래로 민 것으로 세면, 맨 아래에서 줄자마자 다시 펼쳐진다.
-    // 맨 아래에서 튕기는 동안은 끝보다 큰 값이 와서, 그대로 두면 튕김이 끝날 때 위로 민 것으로 센다. 끝 안으로 잘라 둔다.
-    if (performance.now() < settleUntilRef.current) {
-      stateRef.current = { ...stateRef.current, y: Math.min(Math.max(panel.scrollTop, 0), Math.max(maxY, 0)), travel: 0 };
-      return;
-    }
-    const next = stepHeaderCollapse(stateRef.current, panel.scrollTop, maxY, panel.clientHeight / 2);
-    if (next.isCompact !== stateRef.current.isCompact) settleUntilRef.current = performance.now() + TABS_RESIZE_MS;
-    stateRef.current = next;
-    setIsCompact(next.isCompact);
-  };
-  const expand = () => {
-    if (stateRef.current.isCompact) settleUntilRef.current = performance.now() + TABS_RESIZE_MS;
-    stateRef.current = { ...stateRef.current, isCompact: false, travel: 0 };
-    setIsCompact(false);
-  };
-  return [isCompact, onScroll, expand] as const;
-};
-
-/** hasCategoryBar면 분류 탭 줄이 맨 위에 붙게 위 여백을 두지 않는다 */
-const PanelScroll = ({ children, onScroll, hasCategoryBar = false }: { children: ReactNode; onScroll?: (event: UIEvent<HTMLElement>) => void; hasCategoryBar?: boolean }) => (
-  <div
-    onScroll={onScroll}
-    className={cx("min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable_both-edges] px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] sm:px-6", !hasCategoryBar && "pt-4")}
-  >
-    {children}
-  </div>
-);
 
 /** 하루에 한 번 상대를 부르는 버튼. 상대가 아직 내 캐릭터를 키우지 않으면 키워 달라고 한다 */
 const AskPartner = ({ partnerName, asked, isQuiet, isRaised }: { partnerName: string; asked: boolean; isQuiet: boolean; isRaised: boolean }) => {
