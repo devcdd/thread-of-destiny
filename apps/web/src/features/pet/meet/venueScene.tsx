@@ -455,7 +455,7 @@ const createOutdoor = (venue: IVenue, look: ILook, isStill: boolean): IScene => 
       }
     },
     drawAir(ctx, view) {
-      for (const prop of props) prop.air?.(ctx, view);
+      if (!isStill) for (const prop of props) prop.air?.(ctx, view);
       motes?.draw(ctx, view, air);
     },
     drawLights(ctx, darkness, blend = "screen") {
