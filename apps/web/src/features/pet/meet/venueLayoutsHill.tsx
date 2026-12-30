@@ -34,13 +34,13 @@ import {
   pineWall,
   POOL_RX,
   POOL_RY,
-  POOL_WATER,
   PoolBack,
   PoolFront,
   Rabbit,
   Railing,
   Scope,
   Sled,
+  SNOW_HILLS,
   SNOW_PEAKS,
   SnowAngel,
   Snowball,
@@ -225,7 +225,7 @@ export const SNOW: ILayout = {
   horizon: 520,
   ground: ["#f6f9fd", "#e4edf8"],
   surface: "snow",
-  far: () => [flat(SNOW_PEAKS, 0, 0), flat(pineWall("#8fc0a8", "#a2ceb6", "#ffffff"), 0, 0)],
+  far: () => [flat(SNOW_PEAKS, 0, 0), flat(SNOW_HILLS, 0, 0), flat(pineWall("#8fc0a8", "#a2ceb6", "#ffffff"), 0, 0)],
   flats: () => [
     flat(road(["M-80 704 C300 730 800 740 1100 704 C1400 668 1900 680 2280 704"], SNOW_TRAIL), 0, 0),
     flat(<IcePond />, 1820, 742),
@@ -318,7 +318,7 @@ export const SPA: ILayout = {
     [1460, 563, 54],
   ],
   props: [
-    bathWater({ x: 1180, ground: 716 }, POOL_RX, POOL_RY, 728, POOL_WATER),
+    bathWater({ x: 1180, y: 716, rx: POOL_RX, ry: POOL_RY, shallow: "#c8f3e6", deep: "#6cc9c8" }, 728, true),
     pet("capybara"),
     burst("bucket", (toy, _, world) => {
       for (let i = 0; i < 5; i++) world.emit("bubble", toy.x + (i - 2) * 16, toy.ground - 70, { vx: (i - 2) * 30, vy: -120 - (i % 2) * 40, size: 0.8 });

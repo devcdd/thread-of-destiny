@@ -1,3 +1,5 @@
+import { frondPath } from "./frond";
+
 /**
  * 숲속, 캠핑장, 전망대, 눈밭, 온천에 놓는 그림 조각. venueArt.tsx와 같은 손그림 선으로 읽는다.
  * 조각마다 바닥에 닿는 가운데가 (0, 0)이고 위쪽이 음수다. 따로 움직이는 부분은 data-part에 이름과 축을 단다
@@ -152,10 +154,19 @@ export const Acorn = () => (
   </>
 );
 
+const FERN_LEAVES = [
+  [[-6, -34], [-10, -56], "#5f9f62"],
+  [[10, -34], [22, -52], "#5f9f62"],
+  [[-20, -34], [-44, -34], "#74b46e"],
+  [[24, -30], [48, -26], "#74b46e"],
+  [[-24, -18], [-50, -8], "#8fcb80"],
+  [[26, -14], [50, -2], "#8fcb80"],
+] as const;
+
 export const Fern = ({ k = 1 }: { k?: number }) => (
-  <g transform={`scale(${k})`} strokeWidth={2.4 / k}>
-    {[-56, -24, 12, 44].map(angle => (
-      <path key={angle} d="M0 0 C-3 -16 3 -30 0 -46 C9 -30 9 -14 0 0 Z" fill={angle % 8 ? LEAF_DARK : LEAF} transform={`rotate(${angle})`} />
+  <g transform={`scale(${k})`} stroke="none">
+    {FERN_LEAVES.map(([bend, to, fill], index) => (
+      <path key={index} d={frondPath([0, 0], bend, to, 11, 10)} fill={fill} />
     ))}
   </g>
 );
@@ -277,12 +288,7 @@ export const Cooler = () => (
 export const Pillow = ({ color = LAVENDER }: { color?: string }) => <path d="M-22 -2 C-26 -16 26 -16 22 -2 C26 6 -26 6 -22 -2 Z" fill={color} strokeWidth={2.4} />;
 
 /** 멀리 겹쳐 보이는 산줄기 한 줄. line은 M으로 시작하는 윗선이고, 이어 붙는 자리에 세로 선이 생기지 않게 채움과 선을 따로 그린다 */
-export const ridge = (line: string, fill: string, foot = 600) => (
-  <>
-    <path d={`${line} L1700 ${foot} L-40 ${foot} Z`} fill={fill} stroke="none" />
-    <path d={line} strokeWidth={2.6} />
-  </>
-);
+const ridge = (line: string, fill: string) => <path d={`${line} L1700 600 L-40 600 Z`} fill={fill} stroke="none" />;
 
 const RIDGE_FAR = "M-40 378 C80 350 160 300 260 280 C340 300 420 360 520 380 C640 330 720 260 820 240 C920 270 1000 340 1100 370 C1200 330 1300 290 1380 300 C1480 320 1580 380 1700 396";
 const RIDGE_MID = "M-40 432 C100 420 200 390 320 400 C440 420 520 450 640 440 C760 420 860 380 960 390 C1080 410 1160 450 1280 446 C1400 430 1520 420 1700 440";
@@ -291,20 +297,22 @@ const RIDGE_NEAR = "M-40 496 C120 480 260 470 400 486 C540 500 640 510 780 496 C
 /** 전망대에서 내려다보는 산줄기 세 겹 */
 export const PANORAMA = (
   <>
-    {ridge(RIDGE_FAR, "#d9d6f0")}
-    {ridge(RIDGE_MID, "#bcd3ea")}
-    {ridge(RIDGE_NEAR, "#a9d6a6")}
+    <g data-mat="ridge">
+      {ridge(RIDGE_FAR, "#c3bfe8")}
+      {ridge(RIDGE_MID, "#a9c6e8")}
+    </g>
+    <g data-mat="hill">{ridge(RIDGE_NEAR, "#a9d6a6")}</g>
   </>
 );
 
-/** 눈 덮인 먼 산 */
-export const SNOW_PEAKS = (
-  <>
-    {ridge(RIDGE_FAR, "#d3e0f2")}
-    <path d="M214 296 C232 286 246 282 260 280 C276 284 290 290 306 300 C290 306 276 296 260 304 C244 296 230 306 214 296 Z M772 258 C790 248 806 242 820 240 C836 244 852 252 870 262 C852 270 838 258 820 268 C804 258 790 270 772 258 Z M1336 308 C1352 302 1366 300 1380 300 C1396 302 1412 306 1426 312 C1410 318 1396 310 1380 318 C1364 310 1350 318 1336 308 Z" fill={SNOW} strokeWidth={2} />
-    {ridge(RIDGE_MID, "#e9f1fa")}
-    {ridge(RIDGE_NEAR, "#f6fafe")}
-  </>
+/** 눈 덮인 먼 산. 굽는 데 오래 걸려서 언덕과 따로 둔다 */
+export const SNOW_PEAKS = <g data-mat="peak">{ridge(RIDGE_FAR, "#a4bbdf")}</g>;
+
+export const SNOW_HILLS = (
+  <g data-mat="drift">
+    {ridge(RIDGE_MID, "#dbe7f6")}
+    {ridge(RIDGE_NEAR, "#ecf3fb")}
+  </g>
 );
 
 const TOWN_ROOFS = [CORAL, BLUE, "#c98f76", LAVENDER, CORAL, MINT, BLUE, "#c98f76"] as const;
@@ -574,14 +582,8 @@ const rimRocks = (isFront: boolean) =>
     return <ellipse key={index} cx={Math.cos(angle) * (POOL_RX + 4)} cy={Math.sin(angle) * (POOL_RY + 4)} rx={30 + (index % 3) * 5} ry={15 + (index % 2) * 4} fill={tone} strokeWidth={2.6} />;
   });
 
-/** 노천탕의 물과 뒤쪽 돌. 탕 가운데가 (0, 0)이다 */
-export const PoolBack = () => (
-  <>
-    <ellipse cx="0" cy="0" rx={POOL_RX} ry={POOL_RY} fill={POOL_WATER} strokeWidth={2.6} />
-    <path d="M-150 -18 c16 -6 34 -6 48 0 M40 -30 c16 -6 34 -6 48 0 M-40 -6 c12 -4 26 -4 36 0" stroke={SNOW} strokeWidth={3} strokeOpacity={0.8} />
-    {rimRocks(false)}
-  </>
-);
+/** 노천탕의 뒤쪽 돌. 물은 bathWater가 그 밑에 그린다. 탕 가운데가 (0, 0)이다 */
+export const PoolBack = () => <>{rimRocks(false)}</>;
 
 /** 노천탕의 앞쪽 돌. 탕에 들어간 사람 앞을 가린다 */
 export const PoolFront = () => <>{rimRocks(true)}</>;

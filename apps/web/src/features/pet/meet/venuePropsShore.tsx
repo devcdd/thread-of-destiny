@@ -3,6 +3,7 @@ import { KITE_PATH, TandemBike } from "./venueArtShore";
 import { seeded } from "./random";
 import { runsOf } from "./venuePieces";
 import type { TPropMaker } from "./venueProps";
+import { paintFalls } from "./waterPainter";
 
 /** 항구, 강변, 폭포에서만 쓰는 움직이는 것 */
 
@@ -282,37 +283,18 @@ const RAINBOW = ["#f08a7c", "#f6cf5f", "#9ccf9a", "#8fb4e3", "#b9a4e6"] as const
 export const cascade =
   (left: number, right: number, top: number, bottom: number): TPropMaker =>
   kit => {
-    const random = seeded(31);
-    const streaks = Array.from({ length: 28 }, () => ({ at: random(), phase: random(), speed: 0.5 + random() * 0.4, length: 50 + random() * 70 }));
-    const middle = (left + right) / 2;
     return {
       back(ctx) {
         const time = kit.now();
-        ctx.lineCap = "round";
-        ctx.lineWidth = 4;
-        for (const { at, phase, speed, length } of streaks) {
-          const t = (time * speed + phase) % 1;
-          const y = top + t * (bottom - top);
-          const x = middle + (at - 0.5) * (right - left - 26) * (1 + t * 0.14);
-          ctx.strokeStyle = `rgba(255, 255, 255, ${0.5 + 0.4 * Math.sin(t * Math.PI)})`;
-          ctx.beginPath();
-          ctx.moveTo(x, y);
-          ctx.lineTo(x, Math.min(bottom, y + length));
-          ctx.stroke();
-        }
-        ctx.fillStyle = "#ffffff";
-        for (let puff = 0; puff < 8; puff++) {
-          const t = (time * 0.3 + puff / 8) % 1;
-          ctx.globalAlpha = Math.sin(t * Math.PI) * 0.55;
-          ctx.beginPath();
-          ctx.arc(left - 40 + ((puff * 61) % (right - left + 80)), bottom + 8 - t * 50, 20 + t * 24, 0, TURN);
-          ctx.fill();
-        }
+        paintFalls(ctx, { left, right, top, bottom }, time, kit.isNight);
         if (!kit.isNight) {
           ctx.globalAlpha = 0.42;
           ctx.lineWidth = 7;
           for (const [index, color] of RAINBOW.entries()) {
-            ctx.strokeStyle = color;
+            // 양 끝은 물보라와 하늘에 스며든다.
+            const fade = ctx.createLinearGradient(right - 16, 0, right + 290, 0);
+            for (const [at, alpha] of [[0, "00"], [0.24, "ff"], [0.6, "ff"], [1, "00"]] as const) fade.addColorStop(at, `${color}${alpha}`);
+            ctx.strokeStyle = fade;
             ctx.beginPath();
             ctx.arc(right + 170, bottom + 20, 190 - index * 7, Math.PI * 1.06, Math.PI * 1.72);
             ctx.stroke();

@@ -4,6 +4,7 @@ import { layersOf } from "./meetLayers";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { drawFigure, figureOf, toStage } from "@/features/pet/rig";
 import type { TMarks } from "@/features/pet/stageMarks";
+import { createNight, veilNight } from "./nightPainter";
 import { contactShadow } from "./venuePieces";
 import type { IDrawable, IScene, ISceneView } from "./venueScene";
 import { venueLabelOf, type ISpotAt } from "./venues";
@@ -83,6 +84,7 @@ const smooth = (v: number) => {
 };
 
 export const createMeetPainter = (canvas: HTMLCanvasElement) => {
+  const night = createNight();
   const under = canvas.getContext("2d")!;
   const family = getComputedStyle(canvas).fontFamily || "system-ui, sans-serif";
   let gpu: IMeetGpu | undefined;
@@ -336,7 +338,11 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
       if (darkness > 0.005) {
         const mine = actors.find(shown => shown.isMine) ?? actors[0];
         const face = mine ? toStage(mine.actor.place, 100, 90) : { x: (view.left + view.right) / 2, y: (view.top + view.bottom) / 2 };
-        for (const ctx of inside ? [front] : isLayered ? [under, front] : [under]) {
+        const isOutside = !scene.venue.isHome;
+        if (isOutside) {
+          night.cover(under, view, darkness, face, scene.glows(darkness));
+          if (isLayered) veilNight(front, view, darkness, face);
+        } else for (const ctx of inside ? [front] : isLayered ? [under, front] : [under]) {
           const dusk = ctx.createRadialGradient(face.x, face.y, 40, face.x, face.y, 420);
           dusk.addColorStop(0, `rgba(30, 26, 74, ${darkness * 0.3})`);
           dusk.addColorStop(1, `rgba(30, 26, 74, ${darkness})`);

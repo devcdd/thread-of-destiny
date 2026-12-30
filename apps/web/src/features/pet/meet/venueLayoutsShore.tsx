@@ -10,10 +10,9 @@ import {
   Buoy,
   Cairn,
   CitySkyline,
+  CliffVines,
   CliffWall,
-  FALLS_POOL,
   FallsPool,
-  FallsWater,
   FishCrates,
   FishingBoat,
   FishStall,
@@ -161,7 +160,7 @@ export const FALLS: ILayout = {
   far: () => [flat(hills("#c4e2b6", "#a9d6a0"), 0, 0)],
   flats: () => [
     flat(CliffWall, 0, 0),
-    flat(FallsWater, 0, 0),
+    flat(CliffVines, 0, 0),
     flat(<FallsPool rx={POOL_RX} ry={POOL_RY} />, POOL.x, POOL.ground),
     flat(road(["M2280 704 C2000 706 1800 770 1560 782 C1300 794 900 794 640 784 C480 776 380 730 300 700"], ["#c9b08c", "#dcc6a4"]), 0, 0),
     ...tufts(56, 93, FIELD, isFallsGrass, "#4f8a55"),
@@ -198,8 +197,8 @@ export const FALLS: ILayout = {
   lamps: [],
   windows: [[1560, 571, 54]],
   props: [
+    bathWater({ x: POOL.x, y: POOL.ground, rx: POOL_RX, ry: POOL_RY, shallow: "#b6f0e4", deep: "#4fb6d2" }, 678),
     cascade(1004, 1196, 284, 640),
-    bathWater(POOL, POOL_RX, POOL_RY, 678, FALLS_POOL),
     staged(
       "cairn",
       [0, 1, 2, 3].map(stage => <Cairn key={stage} stage={stage} />),

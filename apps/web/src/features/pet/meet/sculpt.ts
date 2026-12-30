@@ -2,7 +2,7 @@ import { bakeInks } from "@/features/pet/gpu/bake";
 import { canvasOf, lightOnce, smoothstep, type TSunFrom } from "@/features/pet/gpu/lightOnce";
 import { isGreen, lineOf, shiftOf } from "@/features/pet/gpu/tint";
 import { boxOf, pathOf, type IBox, type IInk } from "@/features/pet/ink";
-import { fillWater, paveRoad, raiseHills, type ISheet } from "./landPainter";
+import { fillWater, paveRoad, raiseCity, raiseCliff, raiseHills, type ISheet } from "./landPainter";
 import { seeded } from "./random";
 
 /**
@@ -279,11 +279,13 @@ interface ISculptOptions {
   isPlain?: boolean;
 }
 
+/** 부풀리지 않고 통째로 칠하는 넓은 그림 */
+const SPREADS: Record<string, (inks: IInk[], ratio: number) => ISheet> = { road: paveRoad, hill: raiseHills, peak: raiseHills, ridge: raiseHills, drift: raiseHills, water: fillWater, city: raiseCity, cliff: raiseCliff };
+
 /** 그림 한 묶음을 빛까지 비춰 굽는다 */
 export const sculpt = (inks: IInk[], ratio: number, { isFlat = false, sunFrom = SUN, roundness = ROUNDNESS, isPlain = false }: ISculptOptions = {}): ISheet => {
-  if (inks[0]?.material === "road") return paveRoad(inks, ratio);
-  if (inks[0]?.material === "hill") return raiseHills(inks, ratio);
-  if (inks[0]?.material === "water") return fillWater(inks, ratio);
+  const spread = SPREADS[inks[0]?.material ?? ""];
+  if (spread) return spread(inks, ratio);
   const tight = boxOf(inks);
   const isSmall = Math.max(tight.right - tight.left, tight.bottom - tight.top) < SMALL;
   // 잎은 가장자리를 잎 모양으로 흩트려서 매끈한 바깥선이 남으면 테두리가 겹쳐 보인다.

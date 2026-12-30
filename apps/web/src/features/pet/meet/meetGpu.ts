@@ -18,7 +18,7 @@ import type { IGlow } from "./venuePieces";
 
 /**
  * 따로 그려 둔 캐릭터 한 장을 화면 색으로 바꿔 얹는다. 밝은 데는 POST_FRAGMENT와 같은 굽은 선으로 누른다.
- * 밤의 어둠은 meetPainter가 장소에 덮는 것과 같은 색과 세기로 덮어서 캐릭터만 밝거나 어둡게 뜨지 않는다
+ * 밤의 어둠은 nightPainter의 veilNight와 같은 색과 세기로 덮어서 캐릭터만 밝거나 어둡게 뜨지 않는다
  */
 const PRINT_FRAGMENT = `
 in vec2 v_uv;
@@ -35,7 +35,7 @@ void main() {
   const float KNEE = 0.8;
   c = min(c, KNEE) + (1.0 - KNEE) * (1.0 - exp(-max(c - KNEE, 0.0) / (1.0 - KNEE)));
   float far = clamp((length(v_at - u_dusk.xy) - 40.0) / 380.0, 0.0, 1.0);
-  c = mix(toGamma(c), vec3(30.0, 26.0, 74.0) / 255.0, u_dusk.z * mix(0.3, 1.0, far));
+  c = mix(toGamma(c), vec3(10.0, 16.0, 82.0) / 255.0, u_dusk.z * mix(0.26, 1.0, far));
   o_color = vec4(c * from.a, from.a);
 }`;
 

@@ -3,7 +3,7 @@ import { springTo, type ISpring } from "@/features/pet/actor";
 import { CampLantern, LoveBell } from "./venueArtHill";
 import { drawPiece, flat, runsOf, type ISceneView } from "./venuePieces";
 import type { TPropMaker } from "./venueProps";
-import type { ISpotAt } from "./venues";
+import { paintPool, type IPool } from "./waterPainter";
 
 /** 숲속, 캠핑장, 전망대, 눈밭, 온천에서만 쓰는 움직이는 것 */
 
@@ -394,34 +394,21 @@ export const stamp =
     };
   };
 
-/** 탕에 들어간 사람의 아랫몸을 가리는 물. at과 rx, ry는 탕의 가운데와 반지름이고 line은 물에 잠기는 높이다 */
+/** 들어가 앉는 물. line 아래는 한 번 더 그려서 들어간 사람의 아랫몸을 가린다. 둘레에 얹은 돌이 물 위로 와야 하면 isUnder를 켠다 */
 export const bathWater =
-  (at: ISpotAt, rx: number, ry: number, line: number, color: string): TPropMaker =>
+  (pool: IPool, line: number, isUnder = false): TPropMaker =>
   kit => ({
+    [isUnder ? "ground" : "back"]: (ctx: CanvasRenderingContext2D) => paintPool(ctx, pool, kit.now(), kit.isNight),
     drawables: () => [
       {
         ground: line + 8,
         draw(ctx) {
           ctx.save();
           ctx.beginPath();
-          ctx.rect(at.x - rx - 4, line, rx * 2 + 8, at.ground + ry - line + 4);
+          ctx.rect(pool.x - pool.rx - 4, line, pool.rx * 2 + 8, pool.y + pool.ry - line + 4);
           ctx.clip();
-          ctx.beginPath();
-          ctx.ellipse(at.x, at.ground, rx, ry, 0, 0, TURN);
-          ctx.fillStyle = color;
-          ctx.fill();
+          paintPool(ctx, pool, kit.now(), kit.isNight);
           ctx.restore();
-          ctx.strokeStyle = "rgba(255, 255, 255, 0.8)";
-          ctx.lineWidth = 2.6;
-          ctx.lineCap = "round";
-          for (let index = 0; index < 4; index++) {
-            const x = at.x - rx * 0.6 + index * rx * 0.4 + Math.sin(kit.now() * 0.8 + index * 2) * 14;
-            const y = line + 10 + (index % 2) * 14;
-            ctx.beginPath();
-            ctx.moveTo(x - 20, y);
-            ctx.quadraticCurveTo(x, y - 5, x + 20, y);
-            ctx.stroke();
-          }
         },
       },
     ],

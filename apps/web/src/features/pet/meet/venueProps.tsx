@@ -32,6 +32,8 @@ export interface IProp {
   update?: (dt: number, world: IWorld) => void;
   /** 하늘에 그린다. 구름보다 뒤다 */
   sky?: (ctx: CanvasRenderingContext2D, view: ISceneView) => void;
+  /** 맨땅 바로 위, 바닥에 깔린 그림 아래에 그린다 */
+  ground?: (ctx: CanvasRenderingContext2D, view: ISceneView) => void;
   /** 바닥에 깔린 그림 위, 서 있는 것 아래에 그린다 */
   back?: (ctx: CanvasRenderingContext2D, view: ISceneView) => void;
   drawables?: (view: ISceneView) => IDrawable[];

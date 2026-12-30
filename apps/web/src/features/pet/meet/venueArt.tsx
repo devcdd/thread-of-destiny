@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { frondPath } from "./frond";
 import type { TOutdoorId } from "./venueIds";
 
 /**
@@ -445,16 +446,25 @@ export const Castle = ({ stage }: { stage: number }) => (
   </>
 );
 
+/** 뒤에 있는 잎부터 적는다. 굽는 점, 끝, 작은 잎의 길이, 색이다 */
+const PALM_FRONDS = [
+  [[70, -340], [40, -388], 24, "#5f9f62"],
+  [[116, -350], [178, -330], 30, "#6aac68"],
+  [[-14, -350], [-82, -322], 30, "#6aac68"],
+  [[136, -318], [206, -236], 32, "#84c078"],
+  [[-34, -316], [-100, -228], 32, "#84c078"],
+  [[92, -306], [126, -206], 26, "#9ad283"],
+  [[10, -300], [-22, -204], 26, "#9ad283"],
+] as const;
+
 export const Palm = () => (
   <>
     <path d="M-14 0 C-6 -92 8 -184 40 -262 L60 -256 C32 -178 22 -90 16 0 Z" fill={WOOD} />
     <path d="M-8 -50 c8 -3 16 -3 22 -1 M-2 -106 c8 -3 16 -3 22 0 M8 -160 c8 -3 16 -2 22 1 M22 -210 c8 -2 14 -1 20 2" strokeWidth={2.2} strokeOpacity={0.5} />
-    <g data-part="frond">
-      <path d="M50 -262 C92 -306 156 -298 186 -246 C146 -270 104 -268 50 -262 Z" fill={LEAF_DARK} />
-      <path d="M50 -262 C70 -322 122 -350 172 -338 C128 -326 92 -300 50 -262 Z" fill={LEAF} />
-      <path d="M50 -262 C20 -322 -34 -344 -84 -326 C-40 -320 0 -298 50 -262 Z" fill={LEAF} />
-      <path d="M50 -262 C8 -300 -52 -292 -82 -240 C-42 -266 0 -266 50 -262 Z" fill={LEAF_DARK} />
-      <path d="M50 -262 C52 -312 44 -348 26 -376 C66 -352 70 -308 50 -262 Z" fill={LEAF} />
+    <g data-part="frond" stroke="none">
+      {PALM_FRONDS.map(([bend, to, width, fill], index) => (
+        <path key={index} d={frondPath([50, -262], bend, to, width, 13)} fill={fill} />
+      ))}
     </g>
     <circle cx="42" cy="-252" r="9" fill="#8a5f41" strokeWidth={2.4} />
     <circle cx="58" cy="-248" r="9" fill="#8a5f41" strokeWidth={2.4} />
@@ -530,12 +540,13 @@ export const Sailboat = () => (
 /** 섬과 등대. 수평선에 닿는 가운데가 (0, 0)이다 */
 export const Island = ({ isLit }: { isLit: boolean }) => (
   <>
-    <path d="M-150 0 C-120 -40 -50 -56 0 -44 C40 -62 110 -44 150 0 Z" fill="#a8d6a0" strokeWidth={2.6} />
+    <path d="M-158 0 C-120 -12 120 -12 158 0 Z" fill="#ecd6a4" stroke="none" />
+    <path d="M-146 -3 C-120 -40 -50 -58 0 -46 C40 -64 110 -46 146 -3 C90 -9 -90 -9 -146 -3 Z" fill="#8fc98a" stroke="none" data-mat="leaf" />
     <path d="M36 -46 L42 -124 L62 -124 L68 -46 Z" fill={CREAM} strokeWidth={2.6} />
     <path d="M39 -80 h26 M40 -100 h24" stroke={CORAL} strokeWidth={6} />
     <path d="M38 -124 h28 v-18 h-28 Z" fill={isLit ? "#ffe08a" : "#cfe6f7"} strokeWidth={2.4} />
     <path d="M34 -142 L52 -160 L70 -142 Z" fill={CORAL} strokeWidth={2.4} />
-    <path d="M-70 -42 c-12 0 -16 -14 -6 -18 c0 -10 16 -10 16 0 c10 4 6 18 -10 18 Z" fill={LEAF_DARK} strokeWidth={2.2} />
+    <path d="M-92 -36 c-18 0 -22 -22 -8 -28 c2 -16 28 -16 30 0 c18 6 10 30 -10 28 Z" fill={LEAF} stroke="none" data-mat="leaf" />
   </>
 );
 

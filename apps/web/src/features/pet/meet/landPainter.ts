@@ -1,5 +1,6 @@
 import { lineOf, shiftOf } from "@/features/pet/gpu/tint";
 import { boxOf, pathOf, type IBox, type IInk } from "@/features/pet/ink";
+import { isRidge, paintCity, paintCliff, paintRidge } from "./farPainter";
 import { seeded } from "./random";
 
 /** 만나기의 길과 먼 언덕을 굽는다. 넓게 깔린 것이라 부풀리지 않고 색과 결로만 깊이를 낸다 */
@@ -223,6 +224,10 @@ export const raiseHills = (inks: IInk[], ratio: number): ISheet => {
   const random = seeded(inks.length * 11 + Math.round(box.bottom));
   const hills = inks.filter(ink => ink.fill);
   for (const [index, ink] of hills.entries()) {
+    if (isRidge(ink)) {
+      paintRidge(ctx, ink, index + 1, ink.material as "peak" | "ridge" | "drift");
+      continue;
+    }
     const own = boxOf([ink]);
     const path = pathOf(ink);
     const near = hills.length > 1 ? index / (hills.length - 1) : 1;
@@ -281,5 +286,17 @@ export const raiseHills = (inks: IInk[], ratio: number): ISheet => {
       ctx.globalAlpha = 1;
     }
   }
+  return { box, image };
+};
+
+export const raiseCity = (inks: IInk[], ratio: number): ISheet => {
+  const { box, image, ctx } = sheetOf(inks, ratio, 20);
+  paintCity(ctx, inks);
+  return { box, image };
+};
+
+export const raiseCliff = (inks: IInk[], ratio: number): ISheet => {
+  const { box, image, ctx } = sheetOf(inks, ratio, 16);
+  paintCliff(ctx, inks);
   return { box, image };
 };

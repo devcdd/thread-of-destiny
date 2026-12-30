@@ -192,7 +192,7 @@ const TOWERS: readonly (readonly [x: number, width: number, height: number, colo
 
 /** 강 건너 도시. 옆으로 이어 붙어서 양 끝에 건물을 걸치지 않는다 */
 export const CitySkyline = ({ isLit }: { isLit: boolean }) => (
-  <>
+  <g data-mat="city">
     <path d="M440 478 C456 440 492 440 508 478 Z" fill="#b6dea6" strokeWidth={2.6} />
     <path d="M474 446 V396" strokeWidth={3.4} />
     <path d="M466 418 h16 l-3 -12 h-10 Z" fill={CREAM} strokeWidth={2.2} />
@@ -213,7 +213,7 @@ export const CitySkyline = ({ isLit }: { isLit: boolean }) => (
     ))}
     <path d="M0 478 H1660 V486 H0 Z" fill="#b6dea6" stroke="none" />
     <path d="M0 478 H1660" strokeWidth={2.6} strokeOpacity={0.6} />
-  </>
+  </g>
 );
 
 /** 강을 가로지르는 다리. 옆으로 이어 붙는다 */
@@ -326,27 +326,18 @@ const Vine = ({ x, y, length }: { x: number; y: number; length: number }) => (
 
 /** 폭포가 떨어지는 절벽. 장소 좌표로 그리고 폭포는 x 990에서 1210 사이로 떨어진다 */
 export const CliffWall = (
-  <>
-    <path d={`${CLIFF_TOPS[0]} L1210 280 ${CLIFF_TOPS[1].slice(10)} V620 H-80 Z`} fill={ROCK} />
-    <path d="M-80 560 C160 548 400 570 700 556 C820 550 920 560 990 556 V620 H-80 Z M1210 554 C1400 546 1640 570 1900 558 C2060 552 2200 564 2280 560 V620 H1210 Z" fill={ROCK_DARK} stroke="none" fillOpacity={0.55} />
-    <path
-      d="M-80 440 C60 430 160 452 300 440 C420 430 520 410 640 420 C760 430 860 400 980 408 M1220 404 C1340 396 1440 420 1560 412 C1700 402 1800 436 1940 430 C2060 424 2180 444 2280 438 M-80 500 C80 490 200 510 360 498 C520 486 640 506 800 494 C880 488 940 496 990 492 M1210 490 C1300 484 1400 504 1540 494 C1700 482 1840 506 2000 496 C2120 488 2220 502 2280 498"
-      strokeWidth={2.4}
-      strokeOpacity={0.26}
-    />
-    <path
-      d="M250 344 l-12 56 l16 44 l-8 50 M600 312 l10 66 l-14 44 M880 290 l-8 60 l12 62 l-6 80 M1330 292 l10 70 l-12 50 M1620 316 l-10 66 l14 50 l-8 60 M1960 340 l10 60 l-12 44 M110 452 l8 60 M430 436 l-8 64 M760 428 l8 70 M1460 420 l-8 76 M1800 440 l8 62 M2130 444 l-8 60"
-      strokeWidth={2.2}
-      strokeOpacity={0.22}
-    />
-    <path d="M300 470 c30 -6 60 -4 84 2 c-24 8 -60 8 -84 -2 Z M1640 450 c30 -6 60 -4 84 2 c-24 8 -60 8 -84 -2 Z M700 520 c26 -5 52 -3 72 2 c-20 7 -52 7 -72 -2 Z M1900 520 c26 -5 52 -3 72 2 c-20 7 -52 7 -72 -2 Z M90 404 c24 -5 48 -3 66 2 c-18 6 -48 6 -66 -2 Z" fill={MOSS} strokeWidth={2} />
-    <path d="M990 280 C984 400 970 520 950 620 H1250 C1230 520 1216 400 1210 280 Z" fill={ROCK_DARK} stroke="none" />
+  <g data-mat="cliff">
+    <path d={`${CLIFF_TOPS[0]} L1210 280 ${CLIFF_TOPS[1].slice(10)} V620 H-80 Z`} fill={ROCK} stroke="none" />
+    <path d="M960 280 C954 400 940 520 910 620 H1290 C1260 520 1246 400 1240 280 Z" fill={ROCK_DARK} stroke="none" />
     {CLIFF_TOPS.map(d => (
-      <g key={d}>
-        <path d={d} stroke={INK} strokeWidth={17} />
-        <path d={d} stroke={LEAF} strokeWidth={11.6} />
-      </g>
+      <path key={d} d={d} stroke={LEAF} strokeWidth={12} />
     ))}
+  </g>
+);
+
+/** 절벽에 늘어진 덩굴들 */
+export const CliffVines = (
+  <>
     <Vine x={340} y={334} length={90} />
     <Vine x={812} y={290} length={120} />
     <Vine x={930} y={286} length={70} />
@@ -356,25 +347,10 @@ export const CliffWall = (
   </>
 );
 
-/** 떨어지는 물줄기의 바탕 */
-export const FALLS_WATER = "#dff3fb";
-export const FallsWater = (
-  <>
-    <path d="M1010 280 C1004 400 992 520 976 632 H1224 C1208 520 1196 400 1190 280 Z" fill={FALLS_WATER} stroke="none" />
-    <path d="M1010 280 C1004 400 992 520 976 632 M1190 280 C1196 400 1208 520 1224 632" strokeWidth={2.6} strokeOpacity={0.5} />
-  </>
-);
+/** 폭포 아래 소의 물가. 물은 bathWater가 덮어 그린다. 가운데가 (0, 0)이다 */
+export const FallsPool = ({ rx, ry }: { rx: number; ry: number }) => <ellipse cx="0" cy="0" rx={rx} ry={ry} fill="#4fb6d2" data-mat="water" />;
 
-export const FALLS_POOL = "#a8dfe8";
-
-/** 폭포 아래 소. 가운데가 (0, 0)이다 */
-export const FallsPool = ({ rx, ry }: { rx: number; ry: number }) => (
-  <>
-    <ellipse cx="0" cy="0" rx={rx} ry={ry} fill={FALLS_POOL} />
-    <ellipse cx="0" cy={-ry * 0.5} rx={rx * 0.46} ry={ry * 0.3} fill="#ffffff" fillOpacity={0.7} stroke="none" />
-    <path d={`M${-rx * 0.6} ${ry * 0.2} c14 -7 28 -7 42 0 M${rx * 0.3} ${ry * 0.34} c14 -7 28 -7 42 0 M${-rx * 0.14} ${ry * 0.58} c14 -7 28 -7 42 0`} stroke="#ffffff" strokeWidth={2.6} />
-  </>
-);
+;
 
 /** 돌탑. stage 0은 밑돌 하나고 3이면 다 쌓은 것이다 */
 export const Cairn = ({ stage }: { stage: number }) => {
