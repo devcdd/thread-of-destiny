@@ -42,7 +42,7 @@ export interface IPhoneCalendar {
 /** 휴대폰 캘린더에 저장할 때. 종일 일정의 endsOn은 마지막 날이다 */
 export type TNativeEventWhen = { isAllDay: false; startAt: number; endAt: number } | { isAllDay: true; startsOn: string; endsOn: string };
 
-/** 휴대폰 캘린더의 일정. 반복하는 일정은 회차마다 다른 id로 온다. startAt과 endAt은 밀리초 epoch고, 종일 일정의 endsOn은 마지막 날이다. memo와 url은 calendarDetails가 있는 앱만 준다 */
+/** 휴대폰 캘린더의 일정. id는 `<일정의 id>:<회차가 시작하는 때>` 꼴이라 반복하는 일정은 회차마다 다르고 앞부분만 같다. startAt과 endAt은 밀리초 epoch고, 종일 일정의 endsOn은 마지막 날이다. memo와 url은 calendarDetails가 있는 앱만 준다 */
 export type INativeCalendarEvent = { id: string; calendarId: string; uid: string; title: string; location: string; memo?: string; url?: string; isEditable?: boolean; isRepeating?: boolean } & TNativeEventWhen;
 
 export type TRepeat = "daily" | "weekly" | "monthly" | "yearly";

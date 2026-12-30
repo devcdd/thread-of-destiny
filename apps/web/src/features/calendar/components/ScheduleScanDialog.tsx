@@ -48,11 +48,18 @@ const Check = ({ isOn }: { isOn: boolean }) => (
 
 const whenLinesOf = (draft: TScanDraft, today: string) => upcomingTimeLines({ ...draft, startTime: draft.startTime || null, endTime: draft.endTime || null }, today);
 
+interface IScheduleScanDialogProps {
+  me: IMe;
+  /** 폰 캘린더에 우선순위로 넣은 일정의 id를 받는다. 폰 일정의 우선순위는 달력 화면이 이 기기에 남긴다 */
+  onRaisePhoneEvents: (eventIds: string[]) => void;
+  onClose: () => void;
+}
+
 /**
  * 사진으로 일정 등록. 슈퍼 프리미엄이 사진과 요청 글을 올리면 AI가 일정을 읽고, 확실하지 않은 것은 선택지를 붙여 되묻는다.
  * 읽은 일정은 미리 보여 주고, 넣을 캘린더와 우선순위로 올릴지를 고른 뒤에 한꺼번에 등록한다. 서버가 묻고 답한 것을 기억하지 않아서 사진과 답을 이 창이 들고 있다
  */
-export const ScheduleScanDialog = ({ me, onClose }: { me: IMe; onClose: () => void }) => {
+export const ScheduleScanDialog = ({ me, onRaisePhoneEvents, onClose }: IScheduleScanDialogProps) => {
   const toast = useToast();
   const fileRef = useRef<HTMLInputElement>(null);
   const topRef = useRef<HTMLDivElement>(null);
@@ -70,7 +77,7 @@ export const ScheduleScanDialog = ({ me, onClose }: { me: IMe; onClose: () => vo
   /** 읽은 일정마다 등록할지 */
   const [checked, setChecked] = useState<boolean[]>([]);
   const [calendarId, setCalendarId] = useState(ourCalendarId("mine"));
-  /** 고른 일정을 모두 우선순위로 올려서 등록할지. 폰 캘린더에 넣을 때는 보지 않는다 */
+  /** 고른 일정을 모두 우선순위로 올려서 등록할지 */
   const [isPriority, setIsPriority] = useState(false);
   /** 휴대폰 캘린더에 넣다가 멈췄을 때 그때까지 넣은 수 */
   const [phoneSaved, setPhoneSaved] = useState<number>();
@@ -147,22 +154,28 @@ export const ScheduleScanDialog = ({ me, onClose }: { me: IMe; onClose: () => vo
   const register = () => {
     if (phoneCalendar) {
       const events = selected.map(draft => ({ calendarId: phoneCalendar.id, title: draft.title, location: "", memo: draft.memo, ...toNativeWhen(draft, !draft.startTime) }));
-      createPhoneMutation.mutate(events, {
-        onSuccess: saved => {
-          if (saved === events.length) {
-            haptic("success");
-            toast(`폰 캘린더에 일정 ${saved}개를 추가했어요`);
-            if (firstDay) focusCalendarDay(firstDay);
-            return onClose();
-          }
-          haptic("error");
-          // 이미 들어간 것은 목록에서 빼서, 다시 누르면 남은 것만 넣는다.
-          const savedDrafts = new Set(selected.slice(0, saved));
-          setResult(current => current && { ...current, drafts: current.drafts.filter(draft => !savedDrafts.has(draft)) });
-          setChecked(drafts.flatMap((draft, index) => (savedDrafts.has(draft) ? [] : [checked[index] ?? false])));
-          setPhoneSaved(saved);
+      createPhoneMutation.mutate(
+        { events, findsIds: isPriority },
+        {
+          onSuccess: ({ saved, ids }) => {
+            if (isPriority) onRaisePhoneEvents(ids);
+            if (saved === events.length) {
+              haptic("success");
+              // 추가한 일정을 휴대폰 캘린더에서 다시 찾지 못하면 올리지 못한다.
+              const isRaiseMissed = isPriority && ids.length === 0;
+              toast(`폰 캘린더에 일정 ${saved}개를 추가했어요${isRaiseMissed ? ". 우선순위는 그날 일정 창에서 일정을 꾹 눌러 올려 주세요" : ""}`);
+              if (firstDay) focusCalendarDay(firstDay);
+              return onClose();
+            }
+            haptic("error");
+            // 이미 들어간 것은 목록에서 빼서, 다시 누르면 남은 것만 넣는다.
+            const savedDrafts = new Set(selected.slice(0, saved));
+            setResult(current => current && { ...current, drafts: current.drafts.filter(draft => !savedDrafts.has(draft)) });
+            setChecked(drafts.flatMap((draft, index) => (savedDrafts.has(draft) ? [] : [checked[index] ?? false])));
+            setPhoneSaved(saved);
+          },
         },
-      });
+      );
       return;
     }
     const inputs = selected.map(
@@ -382,15 +395,17 @@ export const ScheduleScanDialog = ({ me, onClose }: { me: IMe; onClose: () => vo
               )}
               {isRepeatBlocked && <p className={WARNING}>반복하는 일정은 폰 캘린더에 넣을 수 없어요. 반복하는 일정을 빼거나 다른 캘린더를 골라 주세요.</p>}
             </div>
-            {!phoneCalendar && (
-              <Toggle
-                label="우선순위로 등록하기"
-                hint="달력 칸에서 다른 일정보다 윗줄에 보여요. 등록한 뒤에도 그날 일정 창에서 일정을 꾹 눌러 바꿀 수 있어요"
-                checked={isPriority}
-                disabled={isSaving}
-                onChange={() => setIsPriority(!isPriority)}
-              />
-            )}
+            <Toggle
+              label="우선순위로 등록하기"
+              hint={
+                phoneCalendar
+                  ? "달력 칸에서 다른 일정보다 윗줄에 보여요. 폰 일정의 우선순위는 이 휴대폰에만 남아요"
+                  : "달력 칸에서 다른 일정보다 윗줄에 보여요. 등록한 뒤에도 그날 일정 창에서 일정을 꾹 눌러 바꿀 수 있어요"
+              }
+              checked={isPriority}
+              disabled={isSaving}
+              onChange={() => setIsPriority(!isPriority)}
+            />
             {phoneSaved !== undefined && (
               <p role="alert" className={WARNING}>
                 {phoneSaved > 0 ? `${phoneSaved}개만 넣고 멈췄어요. 남은 일정을 다시 넣어 주세요.` : "폰 캘린더에 넣지 못했어요. 다시 해 주세요."}

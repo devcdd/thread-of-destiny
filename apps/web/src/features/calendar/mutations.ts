@@ -19,6 +19,7 @@ import {
 } from "./api";
 import { queryKeys, useInvalidate } from "@/shared/api/queryClient";
 import { nativeApp } from "@/shared/lib/nativeApp";
+import { daysOfCreated, idsOfCreated } from "./phoneEvents";
 
 /** id가 있으면 고치고, 없으면 새로 등록한다 */
 export const useSaveScheduleMutation = () => {
@@ -130,15 +131,30 @@ export const useDeletePhoneEventMutation = () => {
   });
 };
 
+type TNewPhoneEvent = Parameters<typeof nativeApp.createPhoneEvent>[0];
+
+/** 방금 추가한 일정의 id. 찾지 못하면 빈 배열이다 */
+const findCreatedPhoneEvents = async (created: TNewPhoneEvent[]) => {
+  const days = daysOfCreated(created);
+  if (!days) return [];
+  try {
+    const listed = await nativeApp.listPhoneEvents(days.from, days.to, [...new Set(created.map(event => event.calendarId))]);
+    return idsOfCreated(listed ?? [], created);
+  } catch {
+    return [];
+  }
+};
+
 /**
  * 휴대폰 캘린더에 일정 여러 개를 차례로 추가하고 추가한 수를 돌려준다. 하나가 실패하면 거기서 멈춘다.
- * 앞의 것은 이미 들어가서 되돌릴 수 없으니, 실패로 끝내지 않고 몇 개까지 들어갔는지 알려 화면이 남은 것만 다시 보내게 한다
+ * 앞의 것은 이미 들어가서 되돌릴 수 없으니, 실패로 끝내지 않고 몇 개까지 들어갔는지 알려 화면이 남은 것만 다시 보내게 한다.
+ * findsIds를 켜면 추가한 일정을 다시 읽어 그 id도 돌려준다
  */
 export const useCreatePhoneEventsMutation = () => {
   const client = useQueryClient();
   return useMutation({
     networkMode: "always",
-    mutationFn: async (events: Parameters<typeof nativeApp.createPhoneEvent>[0][]) => {
+    mutationFn: async ({ events, findsIds }: { events: TNewPhoneEvent[]; findsIds: boolean }) => {
       let saved = 0;
       try {
         for (const event of events) {
@@ -146,9 +162,9 @@ export const useCreatePhoneEventsMutation = () => {
           saved += 1;
         }
       } catch {
-        return saved;
+        // 아래에서 들어간 것까지만 돌려준다.
       }
-      return saved;
+      return { saved, ids: findsIds ? await findCreatedPhoneEvents(events.slice(0, saved)) : [] };
     },
     onSettled: () => client.invalidateQueries({ queryKey: queryKeys.phoneCalendar }),
   });

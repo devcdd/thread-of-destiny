@@ -44,6 +44,8 @@ interface IDayDialogProps {
   flashId?: string;
   onOpenSchedule: (schedule: ISchedule) => void;
   onOpenPhoneEvent: (event: IPhoneEvent) => void;
+  /** 폰 일정의 우선순위는 서버가 아니라 이 기기에 남긴다 */
+  onSetPhonePriority: (event: IPhoneEvent, isOn: boolean) => void;
   onOpenFood: (id: string) => void;
   /** 이 창을 닫고 다른 화면으로 간다 */
   onLeave: (path: string) => void;
@@ -67,7 +69,7 @@ const sectionOf = (row: TDayRow): TSection => {
 
 /**
  * 달력에서 고른 날을 한 번 더 누르면 뜨는 창. 그날의 일정과 기념일, 먹은 음식, 선물을 묶어서 보여 주고 누르면 하나씩 연다.
- * 일정을 길게 누르면 우선순위로 올리거나 내리는 메뉴가 뜬다
+ * 일정이나 폰 일정을 길게 누르면 우선순위로 올리거나 내리는 메뉴가 뜬다
  */
 export const DayDialog = ({
   day,
@@ -83,6 +85,7 @@ export const DayDialog = ({
   flashId,
   onOpenSchedule,
   onOpenPhoneEvent,
+  onSetPhonePriority,
   onOpenFood,
   onLeave,
   hasDiary,
@@ -95,8 +98,12 @@ export const DayDialog = ({
     if (row) flashIntoView(row);
   }, [flashId]);
   const toast = useToast();
-  const [menu, setMenu] = useState<{ schedule: ISchedule; spot: IMenuSpot }>();
+  const [menu, setMenu] = useState<{ row: Exclude<TDayRow, { kind: "food" }>; spot: IMenuSpot }>();
   const priorityMutation = useSetSchedulePriorityMutation();
+  const setPriority = (row: Exclude<TDayRow, { kind: "food" }>, isOn: boolean) => {
+    if (row.kind === "phone") return onSetPhonePriority(row.event, isOn);
+    priorityMutation.mutate({ id: row.schedule.id, priority: isOn }, { onError: reason => toast(errorText(reason), "error") });
+  };
 
   const rowOf = (row: TDayRow) => {
     if (row.kind === "schedule") {
@@ -110,7 +117,7 @@ export const DayDialog = ({
           {...paint}
           onOpen={() => onOpenSchedule(row.schedule)}
           // 본 작품의 일정은 놀도감을 따라 다시 만들어져서 올려도 남지 않는다.
-          onHold={row.schedule.fromSeen ? undefined : spot => setMenu({ schedule: row.schedule, spot })}
+          onHold={row.schedule.fromSeen ? undefined : spot => setMenu({ row, spot })}
         />
       );
     }
@@ -123,7 +130,9 @@ export const DayDialog = ({
           detail={row.event.location}
           dot={row.event.color}
           owner={{ name: row.event.calendarTitle, label: `내 폰 캘린더 ${row.event.calendarTitle}`, ink: "var(--color-muted)", isTogether: false }}
+          isPriority={row.event.isPriority}
           onOpen={() => onOpenPhoneEvent(row.event)}
+          onHold={spot => setMenu({ row, spot })}
         />
       );
     }
@@ -222,20 +231,19 @@ export const DayDialog = ({
       </Modal>
       {menu && (
         <ContextMenu
-          label={`${menu.schedule.title} 메뉴`}
+          label={`${menuItem(menu.row).title} 메뉴`}
           spot={menu.spot}
-          items={[
-            {
-              label: menu.schedule.priority ? "우선순위 제거" : "우선순위 추가",
-              act: () => priorityMutation.mutate({ id: menu.schedule.id, priority: !menu.schedule.priority }, { onError: reason => toast(errorText(reason), "error") }),
-            },
-          ]}
+          items={[{ label: menuItem(menu.row).isPriority ? "우선순위 제거" : "우선순위 추가", act: () => setPriority(menu.row, !menuItem(menu.row).isPriority) }]}
           onClose={() => setMenu(undefined)}
         />
       )}
     </>
   );
 };
+
+/** 메뉴를 연 줄의 이름과 지금 우선순위인지 */
+const menuItem = (row: Exclude<TDayRow, { kind: "food" }>) =>
+  row.kind === "phone" ? { title: row.event.title, isPriority: Boolean(row.event.isPriority) } : { title: row.schedule.title, isPriority: Boolean(row.schedule.priority) };
 
 /** 누르면 창이나 다른 화면을 열거나 펼치는 줄. 높이는 쓰는 곳에서 정한다 */
 const ROW = "flex w-full items-center gap-3 py-2 text-left leading-snug active:opacity-60";

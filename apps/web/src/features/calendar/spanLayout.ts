@@ -28,10 +28,11 @@ type TWeek = readonly (string | null)[];
 
 /** 여러 날 일정이 한 주에서 차지하는 칸 */
 interface ISpan {
-  item: Pick<ISchedule, "startsOn" | "endsOn" | "priority">;
+  item: Pick<ISchedule, "startsOn" | "endsOn">;
   from: number;
   to: number;
   isOurs: boolean;
+  isPriority: boolean;
   slotOf: (piece: ISpanPiece) => ISpanSlot | IPhoneSlot;
 }
 
@@ -40,8 +41,8 @@ interface IPin<T> extends Pick<ISpan, "from" | "to" | "isOurs"> {
   label: T;
 }
 
-/** 이 주에 걸친 여러 날 일정과 그 칸. 우선순위로 올린 것이 앞에 오고, 그 안에서는 일찍 시작하고 긴 것이 앞에 온다 */
-const spansIn = <T extends ISpan["item"]>(week: TWeek, items: readonly T[], rest: (item: T) => Pick<ISpan, "isOurs" | "slotOf">): ISpan[] =>
+/** 이 주에 걸친 여러 날 일정과 그 칸. 일찍 시작하고 긴 것이 앞에 온다 */
+const spansIn = <T extends ISpan["item"]>(week: TWeek, items: readonly T[], rest: (item: T) => Pick<ISpan, "isOurs" | "isPriority" | "slotOf">): ISpan[] =>
   items
     .filter(isMultiDay)
     .map(item => {
@@ -49,10 +50,7 @@ const spansIn = <T extends ISpan["item"]>(week: TWeek, items: readonly T[], rest
       return { item, from: covered[0] ?? -1, to: covered.at(-1) ?? -1, ...rest(item) };
     })
     .filter(span => span.from >= 0)
-    .sort(
-      (a, b) =>
-        Number(Boolean(b.item.priority)) - Number(Boolean(a.item.priority)) || a.from - b.from || b.to - b.from - (a.to - a.from) || a.item.startsOn.localeCompare(b.item.startsOn),
-    );
+    .sort((a, b) => a.from - b.from || b.to - b.from - (a.to - a.from) || a.item.startsOn.localeCompare(b.item.startsOn));
 
 const daysOf = ({ from, to }: Pick<ISpan, "from" | "to">) => Array.from({ length: to - from + 1 }, (_, offset) => from + offset);
 
@@ -91,7 +89,8 @@ export const dayTitlesOf = ({ schedules, anniversaries }: { schedules: ISchedule
  * 달력 한 주의 칸마다 그릴 줄을 정한다. rows는 다 펼쳤을 때의 줄이고 접었을 때는 앞의 limit줄만 보인다. null은 이웃 칸 막대와 줄을 맞추려고 비워 둔 줄이다.
  * 여러 날 막대는 이 주의 첫날부터 끝날까지 한 줄로 이을 수 있을 때만 limit줄 안에 놓고 하루짜리 이름표보다 먼저 줄을 준다. 폰 일정의 막대는 그날 우리 일정이 한 줄은 보이게 남긴다.
  * labelsOf는 이름표를 칸에 보일 순서대로 준다. 줄이 모자라면 ours의 rank가 작은 것부터 남기고 others는 그다음에 남긴다. 남긴 것은 받은 순서대로 놓는다.
- * ours에서 isPriority인 이름표는 막대보다 먼저 그날의 윗줄을 받고, 막대도 우선순위로 올린 일정부터 줄을 받는다.
+ * isPriority인 이름표는 막대보다 먼저 그날의 윗줄을 받고, 막대도 우선순위로 올린 일정부터 줄을 받는다. 올린 것끼리는 우리 일정이 폰 일정보다 위다.
+ * 우선순위로 올린 폰 일정은 우리 일정의 줄을 남겨 두지 않는다.
  * 이을 수 없는 막대는 limit 아래에 두고, 이름표까지 넣고도 줄이 남는 날에만 조각으로 꺼내 보인다.
  * optional인 이름표는 그러고도 자리가 남을 때만 보이고, 넘쳐도 hiddenCount에 세지 않는다
  */
@@ -120,22 +119,22 @@ export const layoutWeek = <T extends { optional?: boolean; rank?: number; isPrio
   };
 
   // limit줄을 넘는 우선순위 이름표는 다른 이름표처럼 순위대로 남긴다.
-  const pins = labels.flatMap(({ ours }, index) =>
-    ours
-      .filter(label => label.isPriority)
-      .slice(0, limit)
-      .map((label): IPin<T> => ({ label, from: index, to: index, isOurs: true })),
+  const pins = labels.flatMap(({ ours, others }, index) =>
+    [ours, others]
+      .flatMap((group, order) => group.filter(label => label.isPriority).map((label): IPin<T> => ({ label, from: index, to: index, isOurs: order === 0 })))
+      .slice(0, limit),
   );
   const pinned = new Set(pins.map(pin => pin.label));
   const whole: (ISpan | IPin<T>)[] = [...pins];
   const folded: ISpan[] = [];
-  for (const span of [
-    ...spansIn(week, schedules, schedule => ({ isOurs: true, slotOf: piece => ({ schedule, ...piece }) })),
-    ...spansIn(week, phoneEvents, event => ({ isOurs: false, slotOf: piece => ({ event, ...piece }) })),
-  ]) {
+  const spans = [
+    ...spansIn(week, schedules, schedule => ({ isOurs: true, isPriority: Boolean(schedule.priority), slotOf: piece => ({ schedule, ...piece }) })),
+    ...spansIn(week, phoneEvents, event => ({ isOurs: false, isPriority: Boolean(event.isPriority), slotOf: piece => ({ event, ...piece }) })),
+  ].sort((a, b) => Number(b.isPriority) - Number(a.isPriority));
+  for (const span of spans) {
     const fits = daysOf(span).every(index => {
       const above = whole.filter(each => each.from <= index && index <= each.to);
-      const reserved = !span.isOurs && labels[index]?.ours.length && !above.some(each => each.isOurs) ? 1 : 0;
+      const reserved = !span.isOurs && !span.isPriority && labels[index]?.ours.length && !above.some(each => each.isOurs) ? 1 : 0;
       return above.length + reserved < limit;
     });
     (fits ? whole : folded).push(span);

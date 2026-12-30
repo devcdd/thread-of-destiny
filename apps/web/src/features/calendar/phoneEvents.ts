@@ -23,6 +23,8 @@ export interface IPhoneEvent {
   isRepeating: boolean;
   /** 일정의 길이(밀리초). 종일이면 0이다 */
   lengthMs: number;
+  /** 이 기기에서 우선순위로 올린 일정인지. 읽을 때는 비어 있고 markPhonePriority가 붙인다 */
+  isPriority?: boolean;
 }
 
 // 서버 schedules.go가 .ics와 구독에 넣는 UID의 끝. 우리 일정을 구독하는 휴대폰에서 같은 일정이 두 번 보이지 않게 거른다.
@@ -72,6 +74,27 @@ export const phoneEventsOf = (
     })
     .filter(event => event.startsOn <= to && from <= event.endsOn)
     .sort((a, b) => a.startsOn.localeCompare(b.startsOn) || (a.startTime ?? "").localeCompare(b.startTime ?? ""));
+};
+
+type TNewPhoneEvent = Pick<INativeCalendarEvent, "calendarId" | "title"> & TNativeEventWhen;
+
+const startsTogether = (a: TNativeEventWhen, b: TNativeEventWhen) => {
+  if (a.isAllDay || b.isAllDay) return a.isAllDay && b.isAllDay && a.startsOn === b.startsOn;
+  // 휴대폰 캘린더는 초 아래를 버리기도 한다.
+  return Math.abs(a.startAt - b.startAt) < 1000;
+};
+
+/** 휴대폰 캘린더에서 읽은 일정 가운데 방금 추가한 것의 id. 앱이 추가한 일정의 id를 돌려주지 않아서 캘린더와 제목, 시작하는 때가 같은 것으로 찾는다 */
+export const idsOfCreated = (listed: readonly INativeCalendarEvent[], created: readonly TNewPhoneEvent[]) =>
+  listed
+    .filter(event => created.some(made => made.calendarId === event.calendarId && made.title.trim() === event.title.trim() && startsTogether(made, event)))
+    .map(event => event.id);
+
+/** 추가한 일정을 다시 읽을 기간. 하나도 없으면 undefined다 */
+export const daysOfCreated = (created: readonly TNewPhoneEvent[]) => {
+  const days = created.map(event => (event.isAllDay ? event.startsOn : koreanDayOf(new Date(event.startAt).toISOString()))).sort();
+  const [from, to] = [days[0], days.at(-1)];
+  return from && to ? { from, to } : undefined;
 };
 
 const titleOf = (title: string) => Array.from(title.trim()).slice(0, TITLE_MAX).join("").trim();

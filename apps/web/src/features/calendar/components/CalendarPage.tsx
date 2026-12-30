@@ -54,6 +54,7 @@ import { MonthPickerDialog } from "./MonthPickerDialog";
 import { PhoneCalendarPicker } from "./PhoneCalendarPicker";
 import { PhoneEventDialog } from "./PhoneEventDialog";
 import { holdPhoneEvent, withoutMoved, type IPhoneEvent } from "@/features/calendar/phoneEvents";
+import { markPhonePriority, usePhonePriorities } from "@/features/calendar/phonePriority";
 import { MOVED_DRAFT_KEY } from "@/features/calendar/scheduleForm";
 import { clearDraft } from "@/shared/lib/drafts";
 import { splitEmoji } from "@/shared/lib/emoji";
@@ -200,7 +201,8 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
   const schedules = monthQuery.data?.schedules ?? [];
   const canReadPhone = Boolean(usePhoneCalendarStatus().data);
   const [phoneCalendarIds, setPhoneCalendarIds] = usePhoneCalendarPicks(user.id);
-  const phoneEvents = withoutMoved(usePhoneEvents(range.from, range.to, phoneCalendarIds), schedules);
+  const phonePriorities = usePhonePriorities(user.id);
+  const phoneEvents = markPhonePriority(withoutMoved(usePhoneEvents(range.from, range.to, phoneCalendarIds), schedules), phonePriorities.raised);
   const anniversaries = monthQuery.data?.anniversaries ?? [];
   const gifts = marks.gifts ? (monthQuery.data?.gifts ?? []) : [];
   const foodItems = useFoods().data?.items;
@@ -344,7 +346,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
       .finally(() => setIsDownloading(false));
   };
 
-  /** 그날 칸에 넣을 하루짜리 이름표. 줄이 모자라면 기념일, 일정, 먹은 음식 순으로 남긴다. 우리 일정이 +n으로 밀리지 않게 ours가 폰 일정보다 먼저 줄을 차지한다. 우선순위로 올린 일정은 기념일보다도 위에 놓인다 */
+  /** 그날 칸에 넣을 하루짜리 이름표. 줄이 모자라면 기념일, 일정, 먹은 음식 순으로 남긴다. 우리 일정이 +n으로 밀리지 않게 ours가 폰 일정보다 먼저 줄을 차지한다. 우선순위로 올린 일정은 폰 일정이어도 기념일보다 위에 놓인다 */
   const labelsOf = (day: string): { ours: ICellLabel[]; others: ICellLabel[] } => {
     const items = itemsOf(day);
     return {
@@ -357,7 +359,10 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
         ...items.foods.map(f => ({ key: `food:${f.id}`, text: f.name, color: "var(--color-ink)", background: "transparent", rank: Number.MAX_SAFE_INTEGER, Icon: FoodBookIcon })),
       ],
       others: [
-        ...items.phoneEvents.filter(event => !isMultiDay(event)).map(event => ({ key: `phone:${event.id}`, text: event.title, ...chipOf(event.color) })),
+        ...items.phoneEvents
+          .filter(event => !isMultiDay(event))
+          .sort((a, b) => Number(Boolean(b.isPriority)) - Number(Boolean(a.isPriority)))
+          .map(event => ({ key: `phone:${event.id}`, text: event.title, isPriority: event.isPriority, ...chipOf(event.color) })),
         // 공휴일과 챙기는 날은 일정과 헷갈리지 않게 배경 없이 글자로만 쓴다. 공휴일은 날짜 숫자가 이미 빨개서 이름은 자리가 남을 때만 넣는다.
         ...(marks.holidays ? items.holidays : []).map(h => ({ key: `holiday:${h.name}`, text: h.name, color: RED_INK, background: "transparent", optional: true })),
         ...items.specialDays.map(h => ({ key: `special:${h.name}`, text: h.name, color: "var(--color-muted)", background: "transparent", optional: true })),
@@ -607,6 +612,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
           flashId={flashId}
           onOpenSchedule={openSchedule}
           onOpenPhoneEvent={event => setDialog({ kind: "phone", event })}
+          onSetPhonePriority={(event, isOn) => phonePriorities.set([event.id], isOn)}
           onOpenFood={id => setDialog({ kind: "food", id })}
           onLeave={leaveTo}
           hasDiary={hasDiary}
@@ -658,7 +664,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
       {dialog?.kind === "new" && (
         <ScheduleDialog newDay={dialog.day} newEndsOn={dialog.endsOn} viewerId={user.id} togetherColor={togetherText} authorOf={authorOf} onClose={() => setDialog(undefined)} />
       )}
-      {dialog?.kind === "scan" && <ScheduleScanDialog me={me} onClose={() => setDialog(undefined)} />}
+      {dialog?.kind === "scan" && <ScheduleScanDialog me={me} onRaisePhoneEvents={ids => phonePriorities.set(ids, true)} onClose={() => setDialog(undefined)} />}
       {dialog?.kind === "subscribe" && <SubscribeDialog partnerName={partner?.nickname} onClose={() => setDialog(undefined)} />}
       {dialog?.kind === "settings" && (
         <CalendarSettingsDialog

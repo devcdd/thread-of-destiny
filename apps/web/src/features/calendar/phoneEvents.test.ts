@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { INativeCalendarEvent } from "@/shared/lib/nativeApp";
 import type { ISchedule } from "./api";
-import { phoneEventPatch, phoneEventsOf, toEventUrl, toMovedInput, toNativeWhen, toPhoneInput, withoutMoved, type IPhoneEvent } from "./phoneEvents";
+import { daysOfCreated, idsOfCreated, phoneEventPatch, phoneEventsOf, toEventUrl, toMovedInput, toNativeWhen, toPhoneInput, withoutMoved, type IPhoneEvent } from "./phoneEvents";
 
 const calendars = [{ id: "work", title: "회사", account: "Google", color: "#3366ff" }];
 const december = { from: "2026-12-01", to: "2026-12-31" };
@@ -46,6 +46,33 @@ describe("phoneEventsOf", () => {
 const event = (patch: Partial<IPhoneEvent> = {}): IPhoneEvent => ({
   id: "e1", title: "치과", location: "", startsOn: "2026-12-10", endsOn: "2026-12-10", startTime: "10:00", endTime: "11:00", calendarTitle: "개인", color: "#000000",
   isEditable: true, isRepeating: false, lengthMs: 3_600_000, ...patch,
+});
+
+describe("idsOfCreated", () => {
+  const dayOff = { calendarId: "work", title: "휴무", isAllDay: true as const, startsOn: "2026-12-31", endsOn: "2026-12-31" };
+  const night = { calendarId: "work", title: "야간", isAllDay: false as const, startAt: Date.parse("2027-01-02T22:00:00+09:00"), endAt: Date.parse("2027-01-03T07:00:00+09:00") };
+
+  it("캘린더와 제목, 시작하는 때가 같은 일정의 id를 준다", () => {
+    const listed: INativeCalendarEvent[] = [
+      { ...base, id: "a:1", ...dayOff },
+      { ...base, id: "b:2", ...night, startAt: night.startAt + 400 },
+      { ...base, id: "c:3", ...dayOff, title: "회식" },
+      { ...base, id: "d:4", ...dayOff, calendarId: "home" },
+      { ...base, id: "e:5", ...dayOff, startsOn: "2026-12-30" },
+      { ...base, id: "f:6", ...night, startAt: night.startAt + 3_600_000 },
+    ];
+    expect(idsOfCreated(listed, [dayOff, night])).toEqual(["a:1", "b:2"]);
+  });
+
+  it("같은 날 같은 제목이어도 종일 일정과 시간이 있는 일정은 다른 것으로 본다", () => {
+    const listed: INativeCalendarEvent[] = [{ ...base, id: "a:1", title: "휴무", isAllDay: false, startAt: Date.parse("2026-12-31T00:00:00+09:00"), endAt: Date.parse("2026-12-31T01:00:00+09:00") }];
+    expect(idsOfCreated(listed, [dayOff])).toEqual([]);
+  });
+
+  it("다시 읽을 기간은 추가한 일정이 시작하는 한국 날짜의 처음과 끝이다", () => {
+    expect(daysOfCreated([night, dayOff])).toEqual({ from: "2026-12-31", to: "2027-01-02" });
+    expect(daysOfCreated([])).toBeUndefined();
+  });
 });
 
 describe("toEventUrl", () => {
