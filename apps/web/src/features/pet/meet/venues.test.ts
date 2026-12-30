@@ -1,6 +1,25 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_HOME } from "@/features/pet/home";
-import { approachOf, arrivalOf, besideOf, distanceOf, fitTo, freeSlotOf, nearbyOf, pickedOf, PORTAL_REACH, scaleAt, VENUE_IDS, venueLabelOf, venueOf, type IHomes } from "./venues";
+import {
+  approachOf,
+  arrivalOf,
+  besideOf,
+  detourOf,
+  distanceOf,
+  fitTo,
+  freeSlotOf,
+  nearbyOf,
+  pickedOf,
+  PORTAL_REACH,
+  scaleAt,
+  SEAT_REACH,
+  VENUE_IDS,
+  venueLabelOf,
+  venueOf,
+  type IHomes,
+  type ISpotAt,
+  type IVenue,
+} from "./venues";
 
 const homes: IHomes = { mine: { ...DEFAULT_HOME, furniture: ["sofa", "rug"] }, partner: DEFAULT_HOME };
 const venues = VENUE_IDS.map(id => venueOf(id, homes));
@@ -138,6 +157,44 @@ describe("approachOf", () => {
         expect(distanceOf(approachOf(venue, from, portal, PORTAL_REACH), portal), `${venue.id}의 ${portal.id}`).toBeLessThanOrEqual(PORTAL_REACH);
         const near = arrivalOf(venue, portal.id);
         expect(approachOf(venue, near, portal, PORTAL_REACH)).toEqual(near);
+      }
+    }
+  });
+});
+
+describe("detourOf", () => {
+  const spa = venueOf("spa", homes);
+  const pool = spa.blocks.reduce((big, block) => (block.rx > big.rx ? block : big));
+
+  /** a에서 b로 곧게 걷는 동안 막힌 곳 안으로 들어가지 않는지 */
+  const isClear = (venue: IVenue, a: ISpotAt, b: ISpotAt) =>
+    Array.from({ length: 41 }, (_, i) => i / 40).every(t =>
+      venue.blocks.every(block => Math.hypot((a.x + (b.x - a.x) * t - block.x) / block.rx, (a.ground + (b.ground - a.ground) * t - block.ground) / block.ry) > 0.9),
+    );
+
+  it("곧게 갈 수 있으면 돌아가지 않는다", () => {
+    expect(detourOf(spa, { x: 300, ground: spa.floor.front }, { x: 1700, ground: spa.floor.front })).toEqual([]);
+  });
+
+  it("탕 건너편으로 갈 때는 탕을 돌아서 간다", () => {
+    const from = { x: pool.x - pool.rx - 60, ground: pool.ground + 10 };
+    const to = { x: pool.x + pool.rx + 60, ground: pool.ground - 10 };
+    const way = detourOf(spa, from, to);
+    expect(way.length).toBeGreaterThan(0);
+    const route = [from, ...way, to];
+    for (let i = 1; i < route.length; i++) expect(isClear(spa, route[i - 1]!, route[i]!), JSON.stringify(route)).toBe(true);
+  });
+
+  it("어느 장소에서든 처음 서는 자리에서 문과 앉는 자리, 놀 것 앞까지 막힌 곳을 가로지르지 않고 간다", () => {
+    for (const venue of venues) {
+      const targets = [
+        ...venue.portals.map(portal => [portal.id, approachOf(venue, venue.spawn, portal, PORTAL_REACH)] as const),
+        ...venue.seats.map(seat => [seat.id, approachOf(venue, venue.spawn, seat, SEAT_REACH)] as const),
+        ...venue.toys.map(toy => [toy.id, approachOf(venue, venue.spawn, toy, toy.reach)] as const),
+      ];
+      for (const [id, to] of targets) {
+        const route = [venue.spawn, ...detourOf(venue, venue.spawn, to), to];
+        for (let i = 1; i < route.length; i++) expect(isClear(venue, route[i - 1]!, route[i]!), `${venue.id}의 ${id}`).toBe(true);
       }
     }
   });

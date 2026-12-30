@@ -148,6 +148,24 @@ describe("actor", () => {
     expect(arrivedAt).toBeCloseTo(90, -1);
   });
 
+  it("거쳐 가는 자리를 서지 않고 지나서 끝까지 간다", () => {
+    const { world } = createWorld({ left: -2000, right: 2000, back: 0, front: 900 });
+    const actor = createActor(START);
+    const corner = { x: 480, ground: 420 };
+    let isArrived = false;
+    let nearest = Infinity;
+    let speedAtCorner = 0;
+    actor.walkTo({ x: 780, ground: 296 }, () => (isArrived = true), true, 200, [corner]);
+    run(actor, world, 8, () => {
+      const apart = Math.hypot(actor.place.x - corner.x, (actor.ground - corner.ground) * 1.8);
+      if (apart < nearest) [nearest, speedAtCorner] = [apart, actor.speed];
+    });
+    expect(isArrived).toBe(true);
+    expect(nearest).toBeLessThan(16);
+    expect(speedAtCorner).toBeGreaterThan(150);
+    expect(actor.place.x).toBeCloseTo(780, -1);
+  });
+
   it("걸을 때 한 발씩 들고 두 신발이 겹치지 않는다", () => {
     const { world } = createWorld({ left: -2000, right: 2000 });
     for (const [x, isHurry] of [

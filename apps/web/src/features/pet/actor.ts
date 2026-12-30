@@ -306,7 +306,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
   let phase = start.phase ?? 0;
   let isSeated = false;
   let act: { name: TAct; t: number; seconds: number; side: -1 | 1; duet?: IDuet } | undefined;
-  let goal: { x: number; ground: number; then?: () => void; isHurry?: boolean; pace?: number; stuckFor: number } | undefined;
+  let goal: { x: number; ground: number; then?: () => void; isHurry?: boolean; pace?: number; stuckFor: number; via: { x: number; ground: number }[] } | undefined;
   /** 조이스틱으로 미는 방향과 가장 빠를 때의 빠르기. 크기가 1보다 작으면 그만큼 천천히 걷는다 */
   let drive: { x: number; y: number; pace: number } | undefined;
   let heading = { x: 1, y: 0 };
@@ -378,13 +378,14 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     goal = undefined;
   };
 
-  /** pace를 주면 그 빠르기로 걷는다. 넓은 맵에서는 방에서 걷던 빠르기로 한참 걸린다 */
-  const walkTo = (to: { x: number; ground: number }, then?: () => void, isHurry = false, pace?: number) => {
+  /** pace를 주면 그 빠르기로 걷는다. 넓은 맵에서는 방에서 걷던 빠르기로 한참 걸린다. via를 주면 그 자리들을 서지 않고 차례로 지나서 간다 */
+  const walkTo = (to: { x: number; ground: number }, then?: () => void, isHurry = false, pace?: number, via: readonly { x: number; ground: number }[] = []) => {
     act = undefined;
     isSeated = false;
     drive = undefined;
-    const next = { ...to, then, isHurry, pace, stuckFor: 0 };
-    if (lift !== 0) return jumpTo({ x, ground: Math.max(ground, to.ground), lift: 0 }, 14, 0.38, () => (goal = next));
+    const [first = to, ...rest] = [...via, to];
+    const next = { ...first, then, isHurry, pace, stuckFor: 0, via: rest };
+    if (lift !== 0) return jumpTo({ x, ground: Math.max(ground, first.ground), lift: 0 }, 14, 0.38, () => (goal = next));
     goal = next;
   };
 
@@ -929,13 +930,15 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
 
   const stepWalk = (dt: number, world: IWorld) => {
     if (!goal) return 0;
+    // 거쳐 가는 자리는 가까이만 가면 다음 자리로 넘겨서 모퉁이마다 서지 않는다.
+    if (goal.via.length && Math.hypot(goal.x - x, (goal.ground - ground) * 1.8) < 14) Object.assign(goal, goal.via.shift());
     const dx = goal.x - x;
     // 바닥은 비스듬히 누워 보여서 앞뒤로는 옆보다 짧게 걸어도 같은 거리다.
     const dy = (goal.ground - ground) * 1.8;
     const distance = Math.hypot(dx, dy);
     const isTired = mind.energy < 35 || mind.fullness < 20;
     const top = goal.pace ?? (goal.isHurry ? 118 : isTired ? 34 : 56);
-    speed += clamp(Math.min(top, distance * 3.4 + 12) - speed, -260 * dt, Math.max(170, top * 2.2) * dt);
+    speed += clamp((goal.via.length ? top : Math.min(top, distance * 3.4 + 12)) - speed, -260 * dt, Math.max(170, top * 2.2) * dt);
     if (distance < 1.5) {
       const { then } = goal;
       goal = undefined;

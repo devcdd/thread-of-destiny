@@ -10,6 +10,7 @@ import {
   arrivalOf,
   besideOf,
   DEPTH,
+  detourOf,
   distanceOf,
   fitTo,
   freeSlotOf,
@@ -396,6 +397,9 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     events.onFlush();
   };
 
+  /** 누른 데로 걸어간다. 곧게 가면 연못이나 탕에 막혀 서 버려서 돌아간다 */
+  const walkMe = (to: ISpotAt, then?: () => void) => me.walkTo(to, then, true, venue.pace, detourOf(venue, spotOf(me), to));
+
   /** 화면에서 누른 것까지 걸어가서 쓴다. 이미 손이 닿으면 바로 쓴다 */
   const goUse = (thing: TNearby) => {
     if (thing.kind === "seat" && mySeat?.seat.id === thing.seat.id) return standUp();
@@ -408,7 +412,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       // 공은 걸어가는 사이에 굴러갈 수 있다.
       if (thing.kind !== "toy" || distanceOf(spotOf(me), scene.toyAt(thing.toy)) <= reach) useThing(thing);
     };
-    me.walkTo(approachOf(venue, from, at, reach), arrived, true, venue.pace);
+    walkMe(approachOf(venue, from, at, reach), arrived);
   };
 
   /** 상대 옆자리. 내가 지금 있는 쪽에 선다 */
@@ -735,7 +739,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       if (!input?.me || iris || !isMateHere() || mySeat || me.mode !== "free") return;
       const apart = distanceOf(spotOf(me), spotOf(mate)) / gapOf(ASIDE_GAP);
       if (apart > 0.85 && apart < 1.6) return;
-      me.walkTo(besideMate(ASIDE_GAP), () => me.lookAt(mate.place.x, mate.place.y - 90 * scaleAt(venue, mate.ground), 2), true, venue.pace);
+      walkMe(besideMate(ASIDE_GAP), () => me.lookAt(mate.place.x, mate.place.y - 90 * scaleAt(venue, mate.ground), 2));
       wake();
     },
     setPaused(next: boolean) {
@@ -772,7 +776,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       steerAt = time;
       if (isMateHere() && mate.contains(x, y)) {
         leaveSeat();
-        me.walkTo(besideMate(ASIDE_GAP), () => me.lookAt(mate.place.x, mate.place.y - 90 * scaleAt(venue, mate.ground), 2), true, venue.pace);
+        walkMe(besideMate(ASIDE_GAP), () => me.lookAt(mate.place.x, mate.place.y - 90 * scaleAt(venue, mate.ground), 2));
         return;
       }
       const thing = pickedOf(venue, x, y, scene.toyAt);
@@ -789,7 +793,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       leaveSeat();
       const to = fitTo(venue, x, y);
       marks.emit("sparkle", to.x, to.ground - 4, { vx: 0, vy: -14, size: 0.7 });
-      me.walkTo(to, undefined, true, venue.pace);
+      walkMe(to);
     },
     act,
     emote(name: TEmote) {

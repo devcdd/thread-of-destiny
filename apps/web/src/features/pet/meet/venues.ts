@@ -207,6 +207,62 @@ export const approachOf = (venue: IVenue, from: ISpotAt, to: ISpotAt, reach: num
   return fitTo(venue, to.x + (from.x - to.x) * share, to.ground + (from.ground - to.ground) * share);
 };
 
+/** a에서 b로 곧게 가면 막힌 곳을 가로지르는지. 둘레를 스치는 것은 가로지르는 것이 아니다 */
+const crosses = (block: IBlock, a: ISpotAt, b: ISpotAt) => {
+  const ax = (a.x - block.x) / block.rx;
+  const ay = (a.ground - block.ground) / block.ry;
+  const dx = (b.x - block.x) / block.rx - ax;
+  const dy = (b.ground - block.ground) / block.ry - ay;
+  const length = dx * dx + dy * dy;
+  const t = length < 1e-9 ? 0 : clamp(-(ax * dx + ay * dy) / length, 0, 1);
+  return Math.hypot(ax + dx * t, ay + dy * t) < 0.96;
+};
+
+const CORNERS = [
+  [-1, -1],
+  [1, -1],
+  [1, 1],
+  [-1, 1],
+] as const;
+
+/** 막힌 곳 하나를 돌아가는 가장 짧은 길. 막힌 곳을 감싼 네모의 모서리를 차례로 지난다 */
+const aroundOf = ({ floor, blocks }: IVenue, block: IBlock, from: ISpotAt, to: ISpotAt): ISpotAt[] => {
+  const corners = CORNERS.map(([sx, sy]) => ({ x: block.x + sx * (block.rx * 1.08 + 6), ground: block.ground + sy * (block.ry * 1.08 + 3) }));
+  const isOpen = corners.map(
+    at => at.x >= floor.left && at.x <= floor.right && at.ground >= floor.back && at.ground <= floor.front && !blocks.some(each => Math.hypot((at.x - each.x) / each.rx, (at.ground - each.ground) / each.ry) < 1),
+  );
+  let best: ISpotAt[] = [];
+  let shortest = Infinity;
+  for (let start = 0; start < 4; start++) {
+    for (const turn of [1, 3]) {
+      const way: ISpotAt[] = [];
+      for (let step = 0; step < 3; step++) {
+        const index = (start + step * turn) % 4;
+        if (!isOpen[index]) break;
+        way.push(corners[index]!);
+        if (crosses(block, from, way[0]!) || crosses(block, way.at(-1)!, to)) continue;
+        const length = [from, ...way, to].reduce((sum, at, i, all) => (i ? sum + distanceOf(all[i - 1]!, at) : 0), 0);
+        if (length < shortest) [best, shortest] = [[...way], length];
+      }
+    }
+  }
+  return best;
+};
+
+/** 막힌 곳을 돌아서 가려면 거쳐야 하는 자리들. 곧게 갈 수 있거나 돌아갈 길이 없으면 비어 있다 */
+export const detourOf = (venue: IVenue, from: ISpotAt, to: ISpotAt): ISpotAt[] => {
+  const route = [from, to];
+  for (let turn = 0; turn < 6; turn++) {
+    const index = route.findIndex((at, i) => i > 0 && venue.blocks.some(block => crosses(block, route[i - 1]!, at)));
+    if (index < 0) break;
+    const block = venue.blocks.find(each => crosses(each, route[index - 1]!, route[index]!))!;
+    const way = aroundOf(venue, block, route[index - 1]!, route[index]!);
+    if (!way.length) return [];
+    route.splice(index, 0, ...way);
+  }
+  return route.slice(1, -1);
+};
+
 /** 둘이 포개져 섰을 때 비켜설 자리. 지금 있는 쪽으로 비키고, 벽이나 연못에 막히면 반대쪽으로 비킨다. fallback은 똑같은 자리에 섰을 때 비킬 쪽이다 */
 export const besideOf = (venue: IVenue, at: ISpotAt, other: ISpotAt, gap: number, fallback: -1 | 1): ISpotAt => {
   const side = Math.abs(at.x - other.x) < 1 ? fallback : at.x < other.x ? -1 : 1;
