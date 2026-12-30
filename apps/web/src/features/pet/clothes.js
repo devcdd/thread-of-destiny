@@ -63,6 +63,12 @@ const BARE = {
   hold: "M72 134 C62 137 52 141 46 144 L51.5 157.5 C58 155 66 151 72.6 146",
   front: "M64 140 C54 146 53 160 64 164.5 L76 164.5 L76 151 L72.6 146",
 };
+/** 짧은 소매 밑으로 보이는 맨팔. 위쪽 끝이 소매 안에서 끝나야 겨드랑이로 삐져나오지 않는다 */
+const UNDER = {
+  down: "M66 138.6 C59.6 144 54 151 51.5 160 C49 170 62 173.5 65.5 164.5 C66.6 160 67.6 156 68.8 151.6",
+  hold: "M66 135.6 C58 138.6 51 142 46 144 L51.5 157.5 C55.6 155.6 59.6 153.4 63.4 151",
+  front: BARE.front,
+};
 const flip = (inner) => `<g transform="translate(200 0) scale(-1 1)">${inner}</g>`;
 const open = (d, fill) => `<path d="${d}" fill="${fill}"/>`;
 // 몸판의 어깨 테두리를 소매 색으로 덮어서 어깨선이 팔 바깥선으로 이어지게 한다. 끝이 잘린(butt) 선이라는 것으로 rig.ts가 알아본다.
@@ -92,7 +98,7 @@ const sleeveOf = (pose, c, skin, pit, { cut = "regular", short, bare, rib, cuff,
   const size = SLEEVE[cut];
   if (bare) return open(pose === "down" ? BARE.down : LONG[pose](pit, size), c);
   // 짧은 소매는 겨드랑이를 깊게 파서 소매 밑단과 옆선이 한 줄로 만난다
-  if (short) return open(BARE[pose], skin) + open(SHORT[pose]([pit[0] - 0.2, pit[1] + 2.6], size), c) + (hem ? thin(hemline(pose, size), ...hem) : "") + (drop ? seam(DROP[pose], c, 1.8, 0.4) : "");
+  if (short) return open(UNDER[pose], skin) + open(SHORT[pose]([pit[0] - 0.2, pit[1] + 2.6], size), c) + (hem ? thin(hemline(pose, size), ...hem) : "") + (drop ? seam(DROP[pose], c, 1.8, 0.4) : "");
   const half = 7 + size.w * 0.5;
   return (
     (pose === "down" ? C(rib ? 56.9 : 57.5, rib ? 165.4 : 163.5, 7.5, skin) : "") +
