@@ -212,11 +212,12 @@ const CareButton = ({
           ×{count}
         </span>
       )}
-      <span className={cx("relative flex max-h-14 min-h-9 w-14 flex-1 items-center justify-center transition-transform sm:max-h-16 sm:w-16", wait > 0 ? "[button:active_&]:-rotate-6" : "[button:active_&]:scale-90")}>
+      <span className={cx("relative flex aspect-square max-h-[4.1rem] min-h-9 flex-1 items-center justify-center transition-transform sm:max-h-[4.6rem]", wait > 0 ? "[button:active_&]:-rotate-6" : "[button:active_&]:scale-90")}>
+        <span className={cx("game-plate absolute", wait > 0 ? "inset-[9%] opacity-45" : "inset-0")} style={{ "--plate": color } as CSSProperties} aria-hidden />
         {wait > 0 && <WaitRing done={1 - wait / cooldown} color={color} />}
-        <span className={cx("flex h-full", wait > 0 && "scale-75 opacity-40")}>{info.icon}</span>
+        <span className={cx("relative flex h-[74%] justify-center", wait > 0 && "scale-[0.8] opacity-50")}>{info.icon}</span>
       </span>
-      <span className="mt-1 text-center text-[0.82rem] leading-tight font-bold break-keep">{info.label}</span>
+      <span className="mt-1.5 text-center text-[0.82rem] leading-tight font-bold break-keep">{info.label}</span>
       {/* 권하는 칸은 바탕에 색이 깔려서 흐린 글씨가 잘 안 읽힌다. */}
       <span className={cx("mt-1 flex h-4 items-center gap-1 text-[0.72rem] leading-4 whitespace-nowrap tabular-nums", isSuggested ? "text-ink/80" : "text-muted")}>
         <span className="sr-only">, </span>
