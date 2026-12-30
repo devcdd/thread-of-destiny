@@ -19,7 +19,7 @@ interface IFace {
 }
 
 /** 옆을 보는 동물의 눈 하나 */
-const Eye = ({ x, y, r = 2.8 }: { x: number; y: number; r?: number }) => (
+export const Eye = ({ x, y, r = 2.8 }: { x: number; y: number; r?: number }) => (
   <g stroke="none">
     <ellipse cx={x} cy={y} rx={r} ry={r * 1.18} fill={INK} />
     <circle cx={x - r * 0.3} cy={y - r * 0.46} r={r * 0.4} fill={SNOW} />

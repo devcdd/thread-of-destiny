@@ -59,11 +59,22 @@ export const GroundLantern = ({ isLit }: { isLit: boolean }) => (
 
 export const Bench = () => (
   <>
-    <path d="M-62 0 L-60 -34 M62 0 L60 -34" strokeWidth={5} />
-    <path d="M-66 -58 L-66 -44 M66 -58 L66 -44 M0 -58 L0 -44" strokeWidth={4} />
-    <path d="M-74 -94 C-40 -98 40 -98 74 -94 C76 -84 76 -72 74 -62 C40 -59 -40 -59 -74 -62 C-76 -72 -76 -84 -74 -94 Z" fill={WOOD_LIGHT} />
-    <path d="M-70 -78 C-40 -80 40 -80 70 -78" strokeWidth={2.2} strokeOpacity={0.45} />
-    <path d="M-78 -46 C-40 -50 40 -50 78 -46 C80 -41 80 -36 78 -31 C40 -28 -40 -28 -78 -31 C-80 -36 -80 -41 -78 -46 Z" fill={WOOD} />
+    {[-62, 62].map(x => {
+      const side = Math.sign(x);
+      const leg = `M${x + side * 5} 0 C${x - side * 6} -8 ${x + side * 7} -22 ${x} -34 V-90 M${x - side * 11} 1 C${x - side * 5} -8 ${x - side * 9} -20 ${x} -33`;
+      return (
+        <g key={x}>
+          <path d={leg} strokeWidth={7.4} />
+          <path d={leg} stroke="#6f6a78" strokeWidth={4} />
+        </g>
+      );
+    })}
+    {[-94, -78, -62].map((y, index) => (
+      <path key={y} d={`M-75 ${y} C-40 ${y - 3} 40 ${y - 3} 75 ${y} C78 ${y + 4} 78 ${y + 9} 75 ${y + 13} C40 ${y + 10} -40 ${y + 10} -75 ${y + 13} C-78 ${y + 9} -78 ${y + 4} -75 ${y} Z`} fill={index % 2 ? WOOD : WOOD_LIGHT} strokeWidth={2.2} />
+    ))}
+    <path d="M-62 -87 v.1 M62 -87 v.1 M-62 -71 v.1 M62 -71 v.1 M-62 -55 v.1 M62 -55 v.1" stroke="#6f6a78" strokeWidth={4} />
+    <path d="M-79 -46 C-40 -49 40 -49 79 -46 L82 -38 C40 -41 -40 -41 -82 -38 Z" fill={WOOD_LIGHT} strokeWidth={2.2} />
+    <path d="M-82 -38 C-40 -41 40 -41 82 -38 C84 -35 84 -32 81 -29 C40 -26 -40 -26 -81 -29 C-84 -32 -84 -35 -82 -38 Z" fill={WOOD} strokeWidth={2.2} />
   </>
 );
 
@@ -365,11 +376,18 @@ export const Fountain = () => (
 
 export const Mailbox = () => (
   <>
-    <path d="M-5 0 L-4 -62 L4 -62 L5 0 Z" fill={TRUNK} />
-    <path d="M-28 -60 L-28 -94 C-28 -116 28 -116 28 -94 L28 -60 Z" fill={CORAL} />
-    <path d="M-15 -88 h30" strokeWidth={4} />
-    <path d="M28 -84 L42 -84 L42 -100 L34 -100" fill={YELLOW} />
-    <path d="M-8 -72 c-5 -3 -7 -6 -7 -9 c0 -2 2 -4 4 -4 c1 0 3 1 3 3 c1 -2 2 -3 4 -3 c2 0 4 2 4 4 c0 3 -3 6 -8 9 Z" fill={CREAM} strokeWidth={1.8} />
+    <path d="M-5.6 -1 L-4.4 -62 L4.4 -62 L5.6 -1 Z" fill={TRUNK} />
+    <path d="M-20 2 C-18 -8 -8 -8 -5 -2 C0 -9 10 -8 12 -2 C16 -5 20 -3 20 2 Z" fill={LEAF_DARK} strokeWidth={1.8} />
+    <path d="M-31 -60 L-31 -92 C-31 -122 31 -122 31 -92 L31 -60 C16 -56 -16 -56 -31 -60 Z" fill={CORAL} />
+    <path d="M-23 -64 L-23 -91 C-23 -112 23 -112 23 -91 L23 -64 C12 -61 -12 -61 -23 -64 Z" fill="#f28a7b" strokeWidth={2} />
+    <path d="M-16 -94 C-8 -96 8 -96 16 -94" strokeWidth={5.6} />
+    <path d="M-13 -96 L-10 -108 L12 -106 L10 -95 Z" fill="#fffaf2" strokeWidth={1.8} />
+    <path d="M-10 -107 L0 -100 L12 -105" strokeWidth={1.4} />
+    <path d="M0 -66 c-8 -5.6 -12 -9 -12 -14 c0 -4 2.8 -6 5.6 -6 c3 0 5.2 1.6 6.4 4 c1.2 -2.4 3.4 -4 6.4 -4 c2.8 0 5.6 2 5.6 6 c0 5 -4 8.4 -12 14 Z" fill={CREAM} strokeWidth={1.8} />
+    <path d="M-26 -98 C-24 -106 -18 -111 -10 -113" stroke="#ffb9ac" strokeWidth={3} />
+    <path d="M31 -76 h7 V-98" strokeWidth={6} />
+    <path d="M31 -76 h7 V-98" stroke={YELLOW} strokeWidth={3.2} />
+    <path d="M36 -98 L36 -110 L50 -104 L36 -97 Z" fill={YELLOW} strokeWidth={2} />
   </>
 );
 

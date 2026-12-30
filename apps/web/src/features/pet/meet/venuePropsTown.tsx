@@ -150,6 +150,18 @@ export const carousel =
     const phaseOf = (index: number) => angle + HORSE_HOMES[index]!;
     const bobOf = (index: number) => Math.sin(angle * 3 + index * 1.7) * 6 * (speed / RIDE_PACE);
     return {
+      ground(ctx) {
+        // 발판은 앞뒤로 나눠 그려서 다른 그림처럼 그림자를 굽지 못한다. 해가 오른쪽에 있어 그림자는 왼쪽 앞으로 눕는다.
+        ctx.save();
+        ctx.translate(x - 34, ground + 34);
+        ctx.scale(1, 0.3);
+        const shade = ctx.createRadialGradient(0, 0, 110, 0, 0, 212);
+        shade.addColorStop(0, "rgba(96, 68, 104, 0.34)");
+        shade.addColorStop(1, "rgba(96, 68, 104, 0)");
+        ctx.fillStyle = shade;
+        ctx.fillRect(-212, -212, 424, 424);
+        ctx.restore();
+      },
       update(dt) {
         const isRiding = taken.some(Boolean);
         const quarter = Math.PI / 2;
