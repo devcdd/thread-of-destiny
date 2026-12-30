@@ -90,10 +90,11 @@ type TButtonVariant = "primary" | "thread" | "ghost" | "line";
 /** 꺼진 검은 버튼. 켜려면 무엇을 해야 하는지 적기도 하는 자리라, 바탕만 옅게 하고 글자는 읽히게 둔다 */
 export const INK_BUTTON_OFF = "disabled:bg-ink/10 disabled:text-ink/70";
 
+// btn-primary와 btn-line은 index.css의 game-page가 게임 버튼으로 바꿔 입힐 때 찾는 이름이다.
 const BUTTON_VARIANTS: Record<TButtonVariant, string> = {
-  primary: cx("bg-ink text-paper hover:bg-ink/85", INK_BUTTON_OFF),
+  primary: cx("btn-primary bg-ink text-paper hover:bg-ink/85", INK_BUTTON_OFF),
   thread: "bg-thread text-paper hover:bg-thread/85 disabled:bg-thread/15 disabled:text-ink/70",
-  line: "border border-line bg-card hover:border-ink/40 disabled:text-muted",
+  line: "btn-line border border-line bg-card hover:border-ink/40 disabled:text-muted",
   ghost: "text-muted hover:text-ink disabled:text-muted/70",
 };
 

@@ -4,6 +4,7 @@ import { VENUE_IDS, venueLabelOf, type TOutdoorId, type TVenueId } from "@/featu
 import { haptic } from "@/shared/lib/haptics";
 import { BottomSheet } from "@/shared/ui/BottomSheet";
 import { cx } from "@/shared/ui/ui";
+import { Doodle } from "./PetIcons";
 
 const HOUSE = "M-18 -112 v-18 l14 -13 l14 13 v18 Z";
 const ROOF = "M-23 -128 l19 -18 l19 18";
@@ -34,9 +35,9 @@ const HOME_ICONS: Record<Exclude<TVenueId, TOutdoorId>, ReactNode> = {
 };
 
 const VenueIcon = ({ id }: { id: TVenueId }) => (
-  <svg viewBox="-31 -154 54 54" className="h-11 w-11" fill="none" stroke="#2d2b28" strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
-    {id === "myHome" || id === "partnerHome" || id === "ourRoom" ? HOME_ICONS[id] : SIGN_ICONS[id]}
-  </svg>
+  <Doodle className="size-12">
+    <g transform="scale(0.89) translate(31 154)">{id === "myHome" || id === "partnerHome" || id === "ourRoom" ? HOME_ICONS[id] : SIGN_ICONS[id]}</g>
+  </Doodle>
 );
 
 /** 만나기에서 갈 곳을 고르는 시트. mateAt은 상대 캐릭터가 있는 장소고, 상대 이름을 그 칸에 붙인다 */
@@ -59,7 +60,7 @@ export const VenueSheet = ({
     {close => (
       <div className="px-4 pt-1 pb-[max(1rem,env(safe-area-inset-bottom))]">
         <h2 className="px-1 pb-2 text-[1.05rem] font-bold">어디로 갈까요</h2>
-        <div className="grid max-h-[64dvh] grid-cols-3 gap-2 overflow-y-auto overscroll-contain">
+        <div className="grid max-h-[64dvh] grid-cols-3 gap-2.5 overflow-y-auto overscroll-contain px-1 pt-1 pb-3">
           {VENUE_IDS.map(id => {
             const isHere = id === here;
             return (
@@ -72,7 +73,7 @@ export const VenueSheet = ({
                   onPick(id);
                   close();
                 }}
-                className={cx("flex min-w-0 flex-col items-center rounded-2xl px-1 pt-2 pb-1.5", isHere ? "bg-ink/10" : "bg-ink/[0.04] active:bg-ink/10")}
+                className={cx("flex min-w-0 flex-col items-center rounded-2xl px-1 pt-2 pb-1.5", isHere ? "bg-ink/10" : "game-tile active:translate-y-0.5")}
               >
                 <VenueIcon id={id} />
                 <span className="mt-0.5 w-full truncate text-center text-[0.9rem] font-bold">{venueLabelOf(id, partnerName)}</span>
