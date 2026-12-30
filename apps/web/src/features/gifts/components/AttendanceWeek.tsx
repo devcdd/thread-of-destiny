@@ -1,8 +1,9 @@
+import type { CSSProperties } from "react";
 import { type IAttendance } from "@/features/gifts/api";
 import { useAttendance } from "@/features/gifts/queries";
-import { ClaimedIcon } from "@/features/pet/components/PetIcons";
+import { ClaimedIcon, YarnBallIcon } from "@/features/pet/components/PetIcons";
 import { LoadState } from "@/shared/ui/LoadState";
-import { cx, YarnIcon } from "@/shared/ui/ui";
+import { cx } from "@/shared/ui/ui";
 
 type TAttendanceDay = IAttendance["week"][number];
 
@@ -22,12 +23,12 @@ export const AttendanceWeek = () => {
   const { week } = attendance.data;
   const today = week.find(day => day.isToday)?.day ?? "";
   return (
-    <ol className="grid grid-cols-7 gap-1">
+    <ol className="grid grid-cols-7 gap-1.5">
       {week.map(day => (
-        <li key={day.day} className={cx("flex flex-col items-center rounded-xl border px-0.5 py-1.5", day.isToday ? "border-thread bg-thread/10" : "border-line")}>
+        <li key={day.day} className={cx("game-tile flex flex-col items-center rounded-xl px-0.5 py-1.5", day.isToday && "game-picked")} style={day.isToday ? ({ "--tile": "color-mix(in srgb, #ffcf6b 38%, var(--color-card))" } as CSSProperties) : undefined}>
           <span className={cx("text-[0.8rem]", day.isToday ? "font-bold" : "text-muted")}>{day.label}</span>
           {/* 놓친 날은 실타래만 흐리게 한다. 글자까지 흐리면 읽기 어렵다. */}
-          {day.claimed ? <ClaimedIcon className={ICON} /> : <YarnIcon className={cx(ICON, day.day < today && "opacity-40 grayscale")} />}
+          {day.claimed ? <ClaimedIcon className={ICON} /> : <YarnBallIcon className={cx(ICON, day.day < today && "opacity-40 grayscale")} />}
           <span className={cx("text-[0.75rem] tabular-nums", day.isToday ? "font-bold" : "text-muted")}>{day.points}</span>
           <span className="sr-only">{stateOf(day, today)}</span>
         </li>

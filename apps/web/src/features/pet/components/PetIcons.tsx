@@ -419,6 +419,27 @@ export const ClaimedIcon = ({ className }: { className?: string }) => (
   </Doodle>
 );
 
+/** 끄적끄적. 줄을 그은 공책 위의 연필 */
+export const DiaryIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M9 9.6c0-1.6 1.2-2.8 2.8-2.8h21.4c1.6 0 2.8 1.2 2.8 2.8v28.8c0 1.6-1.2 2.8-2.8 2.8H11.8c-1.6 0-2.8-1.2-2.8-2.8Z" fill="#fff6ec" />
+    <path d="M9 9.6c0-1.6 1.2-2.8 2.8-2.8h3.4v34.4h-3.4c-1.6 0-2.8-1.2-2.8-2.8Z" fill="#f3a6b8" />
+    <path d="M19.4 15h12M19.4 21.4h10M19.4 27.8h6" strokeWidth={2} opacity={0.4} />
+    <path d="M40.2 15.4 44 19.2 28.6 36.4 22.6 38.2 24 32.2Z" fill="#f6cf5f" />
+    <path d="M40.2 15.4 44 19.2 41.6 21.8 37.8 18Z" fill="#e8695a" />
+    <path d="M24 32.2 28.6 36.4 22.6 38.2Z" fill="#f3d3b0" />
+  </Doodle>
+);
+
+/** 이용권. 가운데를 뜯어 쓰는 표 */
+export const TicketIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M5.4 14.6h37.2v6c-2.2.2-3.6 1.6-3.6 3.4s1.4 3.2 3.6 3.4v6H5.4v-6c2.2-.2 3.6-1.6 3.6-3.4s-1.4-3.2-3.6-3.4Z" fill="#b9a4e6" />
+    <path d="M31 15.8v16.4" stroke="#ffffff" strokeWidth={2.2} strokeDasharray="2.6 3.4" />
+    <path d="M20 30c-4-2.6-6-4.8-6-7.4 0-2 1.4-3.2 3-3.2 1.4 0 2.4.8 3 2 .6-1.2 1.6-2 3-2 1.6 0 3 1.2 3 3.2 0 2.6-2 4.8-6 7.4Z" fill="#fff6ec" strokeWidth={2} />
+  </Doodle>
+);
+
 /** 상점 기타: 이름 변경권. 구멍에 끈을 꿴 이름표 */
 export const TagIcon = ({ className }: { className?: string }) => (
   <Doodle className={className}>

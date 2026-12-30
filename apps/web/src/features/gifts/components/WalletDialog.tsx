@@ -1,4 +1,4 @@
-import { type ReactNode } from "react";
+import { type ComponentType, type CSSProperties, type ReactNode } from "react";
 import { navigate } from "@/app/router";
 import { BOOTH_SHEET_PRICE } from "@/features/booth/api";
 import { type IGifts } from "@/features/gifts/api";
@@ -7,6 +7,8 @@ import { claimableRewardOf } from "@/features/gifts/levelReward";
 import { pointMoveLabel } from "@/features/gifts/pointMove";
 import { usePointHistory } from "@/features/gifts/queries";
 import { useMapState } from "@/features/map/queries";
+import { MapIcon } from "@/features/pet/components/MeetIcons";
+import { CameraIcon, CareIcon, DiaryIcon, GiftIcon, ShopIcon, TicketIcon } from "@/features/pet/components/PetIcons";
 import { usePet } from "@/features/pet/queries";
 import { formatRelativeTime } from "@/shared/lib/dates";
 import { HAS_KAKAO_MAP } from "@/shared/lib/kakaoMap";
@@ -40,12 +42,14 @@ export const WalletDialog = ({
   return (
     <Modal label="내 실타래" title={`내 실타래 ${formatNumber(gifts.points)}개`} onClose={onClose}>
       <Group title="받는 곳">
-        <div className="px-3 py-3">
+        <div className="game-tile rounded-2xl px-3 py-3">
           <p className="text-[0.95rem] font-bold">출석</p>
           <p className="mb-2 text-[0.85rem] break-keep text-muted">앱을 열면 하루에 한 번 저절로 받아요</p>
           <AttendanceWeek />
         </div>
         <PlaceRow
+          icon={DiaryIcon}
+          plate="#f6cf5f"
           title="끄적끄적 쓰기"
           caption={`하루에 한 번 ${gifts.pointsPerEntry}개, 기념일과 생일에는 ${gifts.pointsPerFever}개`}
           onClick={goTo("/?side=mine&write=1")}
@@ -64,13 +68,15 @@ export const WalletDialog = ({
       </Group>
       <Group title="쓰는 곳">
         <PlaceRow
+          icon={GiftIcon}
+          plate="#f5a55a"
           title="선물 상점"
           caption={cheapest === undefined ? "상대에게 보낼 선물을 골라요" : `${formatNumber(cheapest)}개부터 상대에게 선물할 수 있어요`}
           onClick={goTo("/gifts/shop")}
         />
-        <PlaceRow title="이용권" caption="지난 날짜에 쓰거나 슈퍼 찌르기를 더 해요" onClick={goTo("/gifts/shop?view=pass")} />
-        <PlaceRow title="연인 키우기 상점" caption="캐릭터의 옷과 방 물건을 사거나 선물해요" onClick={goTo("/gifts/pet?tab=shop")} />
-        <PlaceRow title="네컷" caption={`한 장에 ${formatNumber(BOOTH_SHEET_PRICE)}개로 둘만의 네컷을 만들어요`} onClick={goTo("/gifts/booth")} />
+        <PlaceRow icon={TicketIcon} plate="#8fb4e3" title="이용권" caption="지난 날짜에 쓰거나 슈퍼 찌르기를 더 해요" onClick={goTo("/gifts/shop?view=pass")} />
+        <PlaceRow icon={ShopIcon} plate="#9ccf9a" title="연인 키우기 상점" caption="캐릭터의 옷과 방 물건을 사거나 선물해요" onClick={goTo("/gifts/pet?tab=shop")} />
+        <PlaceRow icon={CameraIcon} plate="#b9a4e6" title="네컷" caption={`한 장에 ${formatNumber(BOOTH_SHEET_PRICE)}개로 둘만의 네컷을 만들어요`} onClick={goTo("/gifts/booth")} />
       </Group>
       <PointHistory />
     </Modal>
@@ -80,12 +86,24 @@ export const WalletDialog = ({
 const Group = ({ title, children }: { title: string; children: ReactNode }) => (
   <section className="mt-5 first:mt-0">
     <h3 className="mb-2 text-[0.95rem] font-bold">{title}</h3>
-    <div className="divide-y divide-line rounded-2xl border border-line">{children}</div>
+    <div className="flex flex-col gap-2.5">{children}</div>
   </section>
 );
 
-const PlaceRow = ({ title, caption, onClick }: { title: string; caption: string; onClick: () => void }) => (
-  <button type="button" onClick={onClick} className="flex w-full items-center gap-2 px-3 py-2.5 text-left active:opacity-60">
+interface IPlaceRowProps {
+  icon: ComponentType<{ className?: string }>;
+  /** 아이콘 밑 받침의 색 */
+  plate: string;
+  title: string;
+  caption: string;
+  onClick: () => void;
+}
+
+const PlaceRow = ({ icon: Icon, plate, title, caption, onClick }: IPlaceRowProps) => (
+  <button type="button" onClick={onClick} className="game-tile flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-[translate] active:translate-y-0.5">
+    <span className="game-plate flex size-11 shrink-0 items-center justify-center" style={{ "--plate": plate } as CSSProperties}>
+      <Icon className="size-8" />
+    </span>
     <span className="min-w-0 flex-1">
       <span className="block text-[0.95rem] font-bold">{title}</span>
       <span className="block text-[0.85rem] break-keep text-muted">{caption}</span>
@@ -99,13 +117,13 @@ const PlaceRow = ({ title, caption, onClick }: { title: string; caption: string;
 const PetRow = ({ onClick }: { onClick: () => void }) => {
   const reward = claimableRewardOf(usePet().data?.affection);
   const caption = reward > 0 ? `애정 레벨 보상으로 ${formatNumber(reward)}개를 받을 수 있어요` : "애정 레벨이 오를 때마다 보상을 받아요";
-  return <PlaceRow title="연인 키우기" caption={caption} onClick={onClick} />;
+  return <PlaceRow icon={CareIcon} plate="#f3a6b8" title="연인 키우기" caption={caption} onClick={onClick} />;
 };
 
 const TripRow = ({ onClick }: { onClick: () => void }) => {
   const map = useMapState().data;
   const caption = map ? `길에서 만나면 ${map.meetPoints}개(하루 ${map.meetRewardsPerDay ?? 3}번), 상대에게 닿으면 거리만큼` : "길에서 만나거나 상대에게 닿으면 받아요";
-  return <PlaceRow title="찾아가기" caption={caption} onClick={onClick} />;
+  return <PlaceRow icon={MapIcon} plate="#a8ddd0" title="찾아가기" caption={caption} onClick={onClick} />;
 };
 
 const PointHistory = () => {
@@ -121,7 +139,7 @@ const PointHistory = () => {
       ) : moves.length === 0 ? (
         <p className="text-[0.85rem] text-muted">아직 받거나 쓴 실타래가 없어요</p>
       ) : (
-        <ul className="divide-y divide-line rounded-2xl border border-line">
+        <ul className="game-tile divide-y divide-line rounded-2xl">
           {moves.map(move => (
             <li key={`${move.at} ${move.reason}`} className="flex items-center gap-3 px-3 py-2">
               <span className="min-w-0 flex-1">
