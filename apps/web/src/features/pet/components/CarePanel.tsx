@@ -196,7 +196,11 @@ const CareButton = ({
       type="button"
       disabled={isBlocked}
       onClick={onClick}
-      className="relative flex size-full flex-col items-center justify-center px-1 pt-4 pb-2 transition-opacity hover:bg-paper active:bg-paper disabled:pointer-events-none disabled:opacity-45"
+      className={cx(
+        "relative flex size-full flex-col items-center justify-center px-1 pt-4 pb-2 transition-opacity hover:bg-paper active:bg-paper disabled:pointer-events-none disabled:opacity-45",
+        // 낮은 화면은 칸도 낮아서 배지가 아이콘을 덮는다.
+        isSuggested && "[@media(max-height:620px)]:pt-6.5",
+      )}
       style={isSuggested ? { background: `color-mix(in srgb, ${color} 16%, var(--color-card))` } : undefined}
     >
       {isSuggested && (
