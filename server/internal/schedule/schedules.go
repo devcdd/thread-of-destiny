@@ -273,6 +273,23 @@ func (a *Service) scheduleOwner(ctx context.Context, u core.User, ownerID *strin
 	return partner, err
 }
 
+// insertSchedule은 u가 등록하는 owner의 일정 한 건과 그 장소를 넣는다.
+func insertSchedule(ctx context.Context, tx pgx.Tx, u, owner core.User, f scheduleFields, now time.Time) (Schedule, error) {
+	unit, weekdays, until := f.repeatArgs()
+	s, err := scanSchedule(tx.QueryRow(ctx, `
+		insert into schedules (couple_id, author_id, title, starts_on, ends_on, start_time, end_time, location, memo, together,
+			remind_minutes, remind_at, reminded_at, repeat_unit, repeat_weekdays, repeat_until, registered_by, play_id)
+		values ($1, $2, $3, $4, $5, $6::time, $7::time, $8, $9, $10, $11, $12, `+remindedAtExpr+`, $13, $14, $15, nullif($16::uuid, $2::uuid),
+			(select id from play_items where id::text = $17::text and couple_id = $1)) returning `+scheduleCols,
+		u.CoupleID, owner.ID, f.Title, f.StartsOn, f.EndsOn, f.StartTime, f.EndTime, schedulePlacesLabel(f.Places), f.Memo, f.Together, f.RemindMinutes,
+		f.nextRemindAt(now), unit, weekdays, until, u.ID, f.PlayID))
+	if err != nil {
+		return s, err
+	}
+	s.Places, err = replaceSchedulePlaces(ctx, tx, s.ID, f.Places)
+	return s, err
+}
+
 // POST /api/schedules — 새 일정을 넣고 상대에게 알린다.
 func (a *Service) HandleCreateSchedule(w http.ResponseWriter, r *http.Request) error {
 	_, f, err := readScheduleInput(r)
@@ -285,36 +302,31 @@ func (a *Service) HandleCreateSchedule(w http.ResponseWriter, r *http.Request) e
 	if err != nil {
 		return err
 	}
-	unit, weekdays, until := f.repeatArgs()
 	tx, err := a.DB.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback(ctx)
-	s, err := scanSchedule(tx.QueryRow(ctx, `
-		insert into schedules (couple_id, author_id, title, starts_on, ends_on, start_time, end_time, location, memo, together,
-			remind_minutes, remind_at, reminded_at, repeat_unit, repeat_weekdays, repeat_until, registered_by, play_id)
-		values ($1, $2, $3, $4, $5, $6::time, $7::time, $8, $9, $10, $11, $12, `+remindedAtExpr+`, $13, $14, $15, nullif($16::uuid, $2::uuid),
-			(select id from play_items where id::text = $17::text and couple_id = $1)) returning `+scheduleCols,
-		u.CoupleID, owner.ID, f.Title, f.StartsOn, f.EndsOn, f.StartTime, f.EndTime, schedulePlacesLabel(f.Places), f.Memo, f.Together, f.RemindMinutes,
-		f.nextRemindAt(a.Now()), unit, weekdays, until, u.ID, f.PlayID))
+	s, err := insertSchedule(ctx, tx, u, owner, f, a.Now())
 	if err != nil {
-		return err
-	}
-	if s.Places, err = replaceSchedulePlaces(ctx, tx, s.ID, f.Places); err != nil {
 		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
 		return err
 	}
-	noteTitle := u.Nickname + "님의 새 일정"
-	if f.Together {
-		noteTitle = u.Nickname + "님이 등록한 함께하는 일정"
-	} else if owner.ID != u.ID {
-		noteTitle = u.Nickname + "님이 " + owner.Nickname + "님의 일정을 등록했어요"
-	}
-	a.NotifyPartner(u, core.PushNote{Kind: core.PushSchedule, Title: noteTitle, Body: core.Clip(scheduleNoteBody(f)), Path: schedulePath(s.StartsOn, s.ID), Thread: "calendar"})
+	a.NotifyPartner(u, core.PushNote{Kind: core.PushSchedule, Title: newScheduleNoteTitle(u, owner, f.Together), Body: core.Clip(scheduleNoteBody(f)), Path: schedulePath(s.StartsOn, s.ID), Thread: "calendar"})
 	return httpx.WriteJSON(w, http.StatusCreated, s)
+}
+
+// newScheduleNoteTitle은 u가 owner의 일정 한 건을 등록했을 때의 알림 제목이다.
+func newScheduleNoteTitle(u, owner core.User, together bool) string {
+	switch {
+	case together:
+		return u.Nickname + "님이 등록한 함께하는 일정"
+	case owner.ID != u.ID:
+		return u.Nickname + "님이 " + owner.Nickname + "님의 일정을 등록했어요"
+	}
+	return u.Nickname + "님의 새 일정"
 }
 
 // schedulePath는 일정 알림 주소다. 캘린더가 day를 열고 그날 목록에서 그 일정까지 내려가 잠깐 강조한다.

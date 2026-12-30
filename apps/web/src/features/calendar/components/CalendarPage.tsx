@@ -36,6 +36,7 @@ import { CalendarSettingsDialog } from "./CalendarSettingsDialog";
 import { decoLabel, DecoPiece, DecorateScreen, GHOST_ID, TapeIcon, type IDecorating } from "./DecorateScreen";
 import { DOWNLOAD_NOTE, downloadICS } from "@/features/calendar/download";
 import { ScheduleDialog, repeatLabel } from "./ScheduleDialog";
+import { CameraIcon, ScheduleScanDialog } from "./ScheduleScanDialog";
 import { ScheduleLegend } from "./ScheduleLegend";
 import { dayCellLabel } from "@/features/calendar/dayCellLabel";
 import { decoPiecesOf } from "@/features/calendar/decos";
@@ -108,7 +109,7 @@ type TDialog =
   | { kind: "food"; id: string; eatenAt?: TEatenAt }
   | { kind: "play"; id: string }
   | { kind: "new"; day: string; endsOn?: string } | { kind: "subscribe" } | { kind: "settings" }
-  | { kind: "phone"; event: IPhoneEvent } | { kind: "phoneCalendars" } | { kind: "month" };
+  | { kind: "phone"; event: IPhoneEvent } | { kind: "phoneCalendars" } | { kind: "month" } | { kind: "scan" };
 
 const scheduleElementId = (id: string) => `schedule-${id}`;
 
@@ -621,9 +622,16 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
               </span>
             )}
           </h2>
-          <Button variant="primary" onClick={openNew}>
-            일정 추가
-          </Button>
+          <div className="flex shrink-0 items-center gap-1">
+            {hasPremiumLevel(user, "super") && (
+              <button type="button" aria-label="사진으로 일정 등록" title="사진으로 일정 등록" aria-haspopup="dialog" onClick={() => setDialog({ kind: "scan" })} className={HEADER_ICON_BUTTON}>
+                <CameraIcon />
+              </button>
+            )}
+            <Button variant="primary" onClick={openNew}>
+              일정 추가
+            </Button>
+          </div>
         </div>
         {/* 달을 넘긴 직후에는 앞 달 목록이 잠깐 남아 있어서, 새 달을 받기 전에는 비었다고 하지 않는다. */}
         {!monthQuery.data || monthQuery.isPlaceholderData ? (
@@ -771,6 +779,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
       {dialog?.kind === "new" && (
         <ScheduleDialog newDay={dialog.day} newEndsOn={dialog.endsOn} viewerId={user.id} togetherColor={togetherText} authorOf={authorOf} onClose={() => setDialog(undefined)} />
       )}
+      {dialog?.kind === "scan" && <ScheduleScanDialog me={me} onClose={() => setDialog(undefined)} />}
       {dialog?.kind === "subscribe" && <SubscribeDialog partnerName={partner?.nickname} onClose={() => setDialog(undefined)} />}
       {dialog?.kind === "settings" && (
         <CalendarSettingsDialog

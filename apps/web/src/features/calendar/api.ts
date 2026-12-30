@@ -122,6 +122,43 @@ export const showSchedulePlaceOnMap = (placeId: string) => request<void>(`/api/s
 
 export const deleteSchedule = (id: string) => request<void>(`/api/schedules/${id}`, { method: "DELETE" });
 
+/** 사진으로 일정 등록에서 AI가 되묻는 것 하나 */
+export interface IScanQuestion {
+  text: string;
+  /** 사진에서 읽은 선택지. 화면은 여기에 직접 적는 칸을 더한다 */
+  options: string[];
+}
+
+export interface IScanAnswer {
+  question: string;
+  answer: string;
+}
+
+/** 사진에서 읽은 일정 하나. 종일이면 startTime과 endTime이 빈 문자열이다 */
+export type TScanDraft = Pick<IScheduleInput, "title" | "startsOn" | "endsOn" | "startTime" | "endTime" | "memo" | "repeat">;
+
+export interface IScanResult {
+  /** questions면 답을 받아 다시 보내야 하고, drafts면 미리 보여 줄 초안이 있고, none이면 넣을 일정이 없다 */
+  kind: "questions" | "drafts" | "none";
+  /** AI가 무엇을 읽었는지, 왜 묻는지 적은 한두 문장 */
+  message: string;
+  questions: IScanQuestion[];
+  /** AI가 짐작한 주인. 캘린더를 미리 골라 두는 데만 쓴다 */
+  owner: TScheduleOwner;
+  /** 날짜순이다 */
+  drafts: TScanDraft[];
+  /** 날짜나 시각이 일정 규칙에 맞지 않아 서버가 뺀 초안의 수 */
+  dropped: number;
+}
+
+/** 슈퍼 프리미엄만 쓴다. 서버는 묻고 답한 것을 기억하지 않아서 사진과 지금까지의 답을 매번 다시 보낸다. image는 base64로 적은 사진이다 */
+export const scanSchedules = (input: { image: string; script: string; answers: IScanAnswer[] }) =>
+  request<IScanResult>("/api/schedules/scan", { method: "POST", body: JSON.stringify(input) });
+
+/** 슈퍼 프리미엄만 쓴다. 한꺼번에 넣고 상대에게는 알림이 하나만 간다. 하나라도 규칙에 맞지 않으면 아무것도 넣지 않는다 */
+export const createSchedules = (schedules: IScheduleInput[]) =>
+  request<{ schedules: ISchedule[] }>("/api/schedules/batch", { method: "POST", body: JSON.stringify({ schedules }) }).then(({ schedules: saved }) => saved);
+
 /** 몇 분만 열리는 ics 내려받기 주소. scheduleId를 빼면 일정 전체와 기념일이다 */
 export const getScheduleDownloadLink = (scheduleId?: string) =>
   request<{ url: string }>("/api/schedules/download-link", { method: "POST", body: JSON.stringify({ scheduleId: scheduleId ?? "" }) });

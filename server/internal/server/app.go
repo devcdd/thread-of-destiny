@@ -56,7 +56,7 @@ func newServices(c *core.App) *Service {
 		AskLimiter:     ratelimit.New(1, 24*time.Hour),
 	}
 	gf := &gifts.Service{App: c, Chat: ch}
-	sc := &schedule.Service{App: c, Gifts: gf}
+	sc := &schedule.Service{App: c, Gifts: gf, ScanLimiter: ratelimit.New(20, time.Hour)}
 	f := &food.Service{App: c, Media: m}
 	pl := &play.Service{
 		App:                c,

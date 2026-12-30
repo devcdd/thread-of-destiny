@@ -1,6 +1,21 @@
 import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/shared/api/client";
-import { createSchedule, deleteCalendarFeed, deleteDecoPreset, deleteSchedule, putDecoPreset, renewCalendarFeed, saveDecoChanges, showSchedulePlaceOnMap, updateSchedule, type ICalendarFeeds, type IFillPaint, type IScheduleInput } from "./api";
+import {
+  createSchedule,
+  createSchedules,
+  deleteCalendarFeed,
+  deleteDecoPreset,
+  deleteSchedule,
+  putDecoPreset,
+  renewCalendarFeed,
+  saveDecoChanges,
+  scanSchedules,
+  showSchedulePlaceOnMap,
+  updateSchedule,
+  type ICalendarFeeds,
+  type IFillPaint,
+  type IScheduleInput,
+} from "./api";
 import { queryKeys, useInvalidate } from "@/shared/api/queryClient";
 import { nativeApp } from "@/shared/lib/nativeApp";
 
@@ -16,6 +31,15 @@ export const useSaveScheduleMutation = () => {
       if (reason instanceof ApiError && (reason.status === 409 || reason.status === 404)) void invalidate.schedules();
     },
   });
+};
+
+/** 사진과 요청 글에서 일정 초안을 읽어 낸다. 서버에 남는 것이 없어서 캐시는 건드리지 않는다 */
+export const useScanSchedulesMutation = () => useMutation({ mutationFn: scanSchedules });
+
+/** 사진에서 읽은 일정들을 한꺼번에 등록한다 */
+export const useCreateSchedulesMutation = () => {
+  const invalidate = useInvalidate();
+  return useMutation({ mutationFn: createSchedules, onSuccess: () => void invalidate.schedules() });
 };
 
 /** 상대가 먼저 지운 일정이면 서버가 404로 답한다. 지우려던 일정이 없어진 것은 같아서 실패로 보지 않고 "gone"을 돌려준다 */
@@ -82,6 +106,30 @@ export const useSavePhoneEventMutation = () => {
   return useMutation({
     networkMode: "always",
     mutationFn: (save: TPhoneEventSave) => (save.kind === "create" ? nativeApp.createPhoneEvent(save.event) : nativeApp.updatePhoneEvent(save.event)),
+    onSettled: () => client.invalidateQueries({ queryKey: queryKeys.phoneCalendar }),
+  });
+};
+
+/**
+ * 휴대폰 캘린더에 일정 여러 개를 차례로 추가하고 추가한 수를 돌려준다. 하나가 실패하면 거기서 멈춘다.
+ * 앞의 것은 이미 들어가서 되돌릴 수 없으니, 실패로 끝내지 않고 몇 개까지 들어갔는지 알려 화면이 남은 것만 다시 보내게 한다
+ */
+export const useCreatePhoneEventsMutation = () => {
+  const client = useQueryClient();
+  return useMutation({
+    networkMode: "always",
+    mutationFn: async (events: Parameters<typeof nativeApp.createPhoneEvent>[0][]) => {
+      let saved = 0;
+      try {
+        for (const event of events) {
+          await nativeApp.createPhoneEvent(event);
+          saved += 1;
+        }
+      } catch {
+        return saved;
+      }
+      return saved;
+    },
     onSettled: () => client.invalidateQueries({ queryKey: queryKeys.phoneCalendar }),
   });
 };
