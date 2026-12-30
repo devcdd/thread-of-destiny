@@ -999,12 +999,19 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     return bob;
   };
 
+  /** 꾸미는 동안 서 있을 방 가운데로 걸어가고, 닿으면 then을 부른다. 이미 가운데면 걷지 않고 false다 */
+  const walkToMiddle = (world: IWorld, then?: () => void) => {
+    const middle = (world.left + world.right) / 2;
+    if (Math.abs(x - middle) <= 12) return false;
+    walkTo({ x: middle, ground: Math.max(ground, 290) }, then, true);
+    return true;
+  };
+
   /** 가만히 있는 시간이 차면 다음에 할 일을 고른다 */
   const think = (world: IWorld) => {
     if (mind.isDown || isStill || isDriven) return;
     if (mind.staysPut) {
-      const middle = (world.left + world.right) / 2;
-      if (Math.abs(x - middle) > 12) return walkTo({ x: middle, ground: Math.max(ground, 290) }, undefined, true);
+      if (walkToMiddle(world)) return;
       nextIdle = 3 + world.random() * 3;
       begin(pick(["look", "wave"] as const, world.random));
       return;
@@ -1488,6 +1495,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       act = undefined;
     },
     walkTo,
+    walkToMiddle,
     jumpTo,
     /** 조이스틱이 미는 방향(화면에서 오른쪽과 아래가 양수)과 가장 빠를 때의 빠르기를 넘긴다. 밀기 시작하면 하던 행동을 멈추고, 앉아 있었으면 일어난다 */
     steer(dx: number, dy: number, pace: number) {

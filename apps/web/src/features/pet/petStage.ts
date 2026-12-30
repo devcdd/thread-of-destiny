@@ -304,7 +304,15 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
         if (isDone && action === "sleep") actor.begin("yawn");
         else if (isDone && (action === "walk" || action === "feed" || action === "snack")) actor.begin("cheer");
       } else if (actor.mode === "pinched") actor.dropAct();
-    } else if (!next.reaction && previous?.spec && next.spec && next.staysPut && !next.spec.collapsed && actor.mode === "free" && lookKeyOf(previous.spec) !== lookKeyOf(next.spec)) actor.begin("show");
+    } else if (!next.reaction && next.spec && next.staysPut && !next.spec.collapsed && actor.mode === "free") {
+      // 구석에 서 있으면 입혀 본 옷이 모서리 버튼에 가려서, 꾸미기 시작하면 다음 한가한 때를 기다리지 않고 가운데로 온다.
+      const isNewLook = !!previous?.spec && lookKeyOf(previous.spec) !== lookKeyOf(next.spec);
+      // 걸어오는 사이에 돌보기로 돌아갔으면 보여 주지 않는다.
+      const show = () => void (isNewLook && input?.staysPut && actor.begin("show"));
+      if (isNewLook || !previous?.staysPut) {
+        if (isStill || !actor.walkToMiddle(world, show)) show();
+      }
+    }
     if (!previous) {
       // 첫 화면은 다음 프레임을 기다리지 않고 바로 그려서 빈 방이 번쩍이지 않게 한다.
       darkness.p = darknessGoal();
