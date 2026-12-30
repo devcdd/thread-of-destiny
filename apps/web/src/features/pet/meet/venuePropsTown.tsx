@@ -1,6 +1,7 @@
 import { Balloon, BALLOON_COLORS, CarouselBase, CarouselHorse, CarouselPole, CarouselTop, WHEEL_CARS, WHEEL_HUB, WHEEL_RADIUS, WheelCar, WheelLegs, WheelRim } from "./venueArtTown";
 import { Puck } from "./venueArtBits";
 import { seeded } from "./random";
+import { canvasOf, fillWith, SKY_TOP } from "./skyPainter";
 import { drawPiece, glow, runsOf, stand, type ISceneView } from "./venuePieces";
 import type { TPropMaker } from "./venueProps";
 
@@ -389,7 +390,23 @@ export const balloons =
   };
 
 const FIREWORK_SECONDS = 2.8;
-const FIREWORK_TINTS = ["255, 170, 180", "255, 226, 150", "170, 210, 255", "200, 180, 255", "170, 235, 200"] as const;
+const FIREWORK_TINTS = ["255, 96, 120", "255, 200, 72", "88, 200, 255", "206, 128, 255", "112, 236, 140"] as const;
+
+/** 불꽃의 고리. 바깥 고리가 먼저 멀리 퍼지고 안쪽 고리가 속을 채운다 */
+const FIREWORK_RINGS = [{ count: 24, reach: 1, tail: 0.36 }, { count: 14, reach: 0.6, tail: 0.3 }] as const;
+
+/** 불씨 하나. 매번 그라데이션을 만들지 않게 색마다 한 번만 그려 둔다 */
+const sparks = new Map<string, HTMLCanvasElement>();
+const sparkOf = (tint: string) => {
+  const kept = sparks.get(tint);
+  if (kept) return kept;
+  const canvas = canvasOf(32, 32);
+  const ctx = canvas.getContext("2d")!;
+  ctx.fillStyle = fillWith(ctx.createRadialGradient(16, 16, 0, 16, 16, 16), [[0, "rgba(255, 250, 230, 1)"], [0.18, "rgba(255, 246, 214, 0.95)"], [0.34, `rgba(${tint}, 0.95)`], [0.6, `rgba(${tint}, 0.34)`], [1, `rgba(${tint}, 0)`]]);
+  ctx.fillRect(0, 0, 32, 32);
+  sparks.set(tint, canvas);
+  return canvas;
+};
 
 /** 밤하늘에 터지는 불꽃. 화면 폭에 맞춰 뜨고, 두 줄이 엇갈려 터진다 */
 export const fireworks = (): TPropMaker => kit => {
@@ -399,46 +416,61 @@ export const fireworks = (): TPropMaker => kit => {
       const at = time + lane * (FIREWORK_SECONDS / 2);
       const index = Math.floor(at / FIREWORK_SECONDS);
       const random = seeded(index * 2 + lane + 11);
-      return { age: at % FIREWORK_SECONDS, x: 0.12 + random() * 0.76, y: kit.horizon - 470 + random() * 210, tint: FIREWORK_TINTS[Math.floor(random() * FIREWORK_TINTS.length)]!, size: 70 + random() * 50 };
+      return { age: at % FIREWORK_SECONDS, x: 0.12 + random() * 0.76, y: Math.max(kit.horizon - 470, SKY_TOP + 104) + random() * 130, tint: FIREWORK_TINTS[Math.floor(random() * FIREWORK_TINTS.length)]!, size: 82 + random() * 56 };
     });
-  return {
-    sky(ctx, seen) {
-      view = seen;
-      if (!kit.isNight) return;
-      const width = seen.right - seen.left;
-      ctx.lineCap = "round";
-      for (const { age, x, y, tint, size } of burstsAt(kit.now())) {
-        const at = seen.left + x * width;
-        if (age < 0.5) {
-          const rise = age / 0.5;
-          ctx.strokeStyle = `rgba(${tint}, 0.8)`;
-          ctx.lineWidth = 3;
-          ctx.beginPath();
-          ctx.moveTo(at, kit.horizon - (kit.horizon - y) * rise + 26);
-          ctx.lineTo(at, kit.horizon - (kit.horizon - y) * rise);
-          ctx.stroke();
-          continue;
+  const paintSparks = (ctx: CanvasRenderingContext2D, seen: ISceneView) => {
+    const width = seen.right - seen.left;
+    const now = kit.now();
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.globalCompositeOperation = "source-over";
+    for (const { age, x, y, tint, size } of burstsAt(now)) {
+      const at = seen.left + x * width;
+      const spark = sparkOf(tint);
+      if (age < 0.5) {
+        const head = kit.horizon - (kit.horizon - y) * (1 - (1 - age / 0.5) ** 2);
+        for (let step = 0; step < 7; step++) {
+          ctx.globalAlpha = 0.9 * (1 - step / 7);
+          const r = 7 - step * 0.7;
+          ctx.drawImage(spark, at + Math.sin(head * 0.05 + step) * step * 0.4 - r, head + step * 8 - r, r * 2, r * 2);
         }
-        const t = (age - 0.5) / (FIREWORK_SECONDS - 0.5);
-        const spread = size * (1 - Math.exp(-t * 5));
-        ctx.globalAlpha = Math.max(0, 1 - t * t);
-        ctx.strokeStyle = `rgb(${tint})`;
-        ctx.fillStyle = "#fff6c8";
-        ctx.lineWidth = 3.4;
-        for (let ray = 0; ray < 14; ray++) {
-          const angle = (ray / 14) * TURN;
-          const reach = spread * (ray % 2 ? 1 : 0.62);
-          const fall = t * t * 26;
-          ctx.beginPath();
-          ctx.moveTo(at + Math.cos(angle) * reach * 0.55, y + Math.sin(angle) * reach * 0.55 + fall);
-          ctx.lineTo(at + Math.cos(angle) * reach, y + Math.sin(angle) * reach + fall);
-          ctx.stroke();
-          ctx.beginPath();
-          ctx.arc(at + Math.cos(angle) * (reach + 9), y + Math.sin(angle) * (reach + 9) + fall, 2.6, 0, TURN);
-          ctx.fill();
-        }
-        ctx.globalAlpha = 1;
+        continue;
       }
+      const t = (age - 0.5) / (FIREWORK_SECONDS - 0.5);
+      const spread = size * (1 - Math.exp(-t * 5));
+      const flash = Math.max(0, 1 - t * 9);
+      if (flash > 0) {
+        ctx.globalAlpha = flash * 0.8;
+        ctx.drawImage(spark, at - size * 0.7, y - size * 0.7, size * 1.4, size * 1.4);
+      }
+      ctx.strokeStyle = `rgb(${tint})`;
+      for (const [ring, { count, reach, tail }] of FIREWORK_RINGS.entries())
+        for (let i = 0; i < count; i++) {
+          const angle = ((i + ring * 0.5) / count) * TURN;
+          const own = 0.88 + (((i * 37 + ring * 11) % 13) / 13) * 0.24;
+          const far = spread * reach * own;
+          const fall = t * t * 40 * own;
+          const [sin, cos] = [Math.sin(angle), Math.cos(angle)];
+          // 꺼지기 전에 불씨마다 따로 깜빡인다.
+          const fade = Math.max(0, 1 - t ** 3) * (t > 0.5 ? 0.55 + 0.45 * Math.sin(now * 26 + i * 2.1) : 1);
+          const from = far * (1 - tail * (1 - t));
+          ctx.globalAlpha = fade * 0.72 * Math.min(1, t * 7);
+          ctx.lineWidth = 2.6 - t * 1.4;
+          ctx.beginPath();
+          ctx.moveTo(at + cos * from, y + sin * from + fall * 0.7);
+          ctx.lineTo(at + cos * far, y + sin * far + fall);
+          ctx.stroke();
+          const r = (ring ? 6.4 : 8.4) * (1 - t * 0.4);
+          ctx.globalAlpha = fade;
+          ctx.drawImage(spark, at + cos * far - r, y + sin * far + fall - r, r * 2, r * 2);
+        }
+    }
+    ctx.restore();
+  };
+
+  return {
+    sky(_, seen) {
+      view = seen;
     },
     lights(ctx, darkness) {
       if (!view || !kit.isNight || darkness < 0.05) return;
@@ -448,6 +480,8 @@ export const fireworks = (): TPropMaker => kit => {
         const t = (age - 0.5) / (FIREWORK_SECONDS - 0.5);
         glow(ctx, view.left + x * width, y, size * 2.4, tint, Math.max(0, 1 - t * 1.4) * 0.55);
       }
+      // 하늘에 그리면 밤의 어둠이 덮여 색이 죽어서, 빛을 얹을 때 같이 그린다. source-atop은 캐릭터에만 빛을 비추는 차례다.
+      if (ctx.globalCompositeOperation === "screen") paintSparks(ctx, view);
     },
   };
 };
