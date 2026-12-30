@@ -67,7 +67,7 @@ export const farBushes = (colors: readonly [string, string]) => (
 
 export const FAR_TREES = farBushes(["#8cc68f", "#9ccf9a"]);
 
-export const houseLookOf = (home: IHome, isNight: boolean) => ({ wall: WALLS[home.wall].color, roof: CURTAINS[home.curtain].color === "#ffffff" ? "#e9e4f2" : CURTAINS[home.curtain].color, isLit: isNight });
+export const houseLookOf = (home: Pick<IHome, "wall" | "curtain">, isNight: boolean) => ({ wall: WALLS[home.wall].color, roof: CURTAINS[home.curtain].color === "#ffffff" ? "#e9e4f2" : CURTAINS[home.curtain].color, isLit: isNight });
 
 const BLOOM_COLORS = ["#f7b2c4", "#fff6ec", "#b9a4e6", "#f6cf5f", "#e8695a"] as const;
 export const bloomColorOf = (roll: number, colors: readonly string[] = BLOOM_COLORS) => colors[Math.floor(roll * colors.length)]!;

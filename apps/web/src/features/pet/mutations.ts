@@ -1,7 +1,8 @@
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { askPet, callMeet, carePet, checkoutPetItems, claimPetLevelReward, drainPetGauge, pickPetGender, postMinigame, putPartnerCharacter, putPartnerHome, renamePet, replyPetMood, sendMeetTalk, setPetMood, swapPetGender, thankPetMakeover, type IMeetTalk, type IPet, type TPetAction, type TPetGender, type TPetMood, type TPetMoodReply } from "./api";
+import { askPet, callMeet, carePet, checkoutPetItems, claimPetLevelReward, drainPetGauge, editSharedRoom, pickPetGender, postMinigame, putPartnerCharacter, putPartnerHome, renamePet, replyPetMood, sendMeetTalk, setPetMood, swapPetGender, thankPetMakeover, type IMeetTalk, type IPet, type TPetAction, type TPetGender, type TPetMood, type TPetMoodReply } from "./api";
 import { type IGifts } from "@/features/gifts/api";
 import { withTalk, type TTalkPages } from "@/features/pet/meet/talk";
+import { sanitizeRoom, type IRoom, type IRoomEdit } from "@/features/pet/room/roomPlan";
 import { queryKeys } from "@/shared/api/queryClient";
 
 /**
@@ -165,6 +166,31 @@ export const useSendMeetTalkMutation = ({ onSaid, onFailed }: { onSaid: (talk: I
       onSaid(talk);
     },
     onError: (error, { body }) => onFailed(error, body),
+  });
+};
+
+export const EDIT_ROOM_KEY = ["edit-shared-room"] as const;
+
+/** 우리 방에서 바꾼 것을 저장한다. 가구를 놓을 때마다 부르고, 꾸미기를 닫은 뒤에 실패해도 알려야 해서 onFailed를 훅에 받는다 */
+export const useEditRoomMutation = ({ onFailed }: { onFailed: (error: Error) => void }) => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationKey: EDIT_ROOM_KEY,
+    mutationFn: async (edit: IRoomEdit) => sanitizeRoom(await editSharedRoom(edit)),
+    // 같은 가구를 잇달아 옮겨도 마지막에 놓은 자리가 남게 차례로 보낸다.
+    scope: { id: "shared-room" },
+    onSuccess: async room => {
+      // 저장하기 전에 시작된 다시 받기는 방금 바꾼 것을 빼고 와서 덮을 수 있다. 버리고 아래에서 새로 받는다.
+      const wasFetching = client.isFetching({ queryKey: queryKeys.sharedRoom }) > 0;
+      if (wasFetching) await client.cancelQueries({ queryKey: queryKeys.sharedRoom });
+      client.setQueryData<IRoom>(queryKeys.sharedRoom, room);
+      if (wasFetching) void client.invalidateQueries({ queryKey: queryKeys.sharedRoom });
+    },
+    onError: error => {
+      // 상대가 먼저 놓았거나 치운 것이라, 지금 방을 다시 받아야 다음에 무엇을 할 수 있는지 안다.
+      void client.invalidateQueries({ queryKey: queryKeys.sharedRoom });
+      onFailed(error);
+    },
   });
 };
 

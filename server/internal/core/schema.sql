@@ -534,6 +534,27 @@ create table if not exists meet_talks (
     created_at timestamptz not null
 );
 create unique index if not exists meet_talks_couple on meet_talks (couple_id, seq);
+-- 우리 방. 둘이 함께 꾸미는 방의 벽지, 무늬, 바닥, 커튼이다. 처음 열 때 기본 가구와 같이 생긴다.
+create table if not exists shared_rooms (
+    couple_id uuid primary key references couples(id) on delete cascade,
+    wall text not null default 'cream',
+    pattern text not null default 'none',
+    floor text not null default 'wood',
+    curtain text not null default 'pink'
+);
+-- 우리 방에 놓은 가구. x와 y는 방 그림의 좌표이고 무엇을 뜻하는지는 화면(apps/web의 features/pet/room/roomPlan.ts)이 안다.
+-- 나중에 만진 것(seq)이 겹친 것 가운데 위에 온다.
+create table if not exists shared_room_items (
+    -- 화면이 만든 id. 답을 못 받아 다시 보내도 하나만 놓인다.
+    id uuid primary key,
+    couple_id uuid not null references couples(id) on delete cascade,
+    name text not null,
+    x int not null,
+    y int not null,
+    is_flipped boolean not null default false,
+    seq bigserial not null
+);
+create index if not exists shared_room_items_couple on shared_room_items (couple_id, seq);
 -- 연인 키우기 돌보기 기록. to_user_id가 캐릭터 주인이고 from_user_id가 돌봐 준 사람(상대)이다. 게이지는 최근 petCareWindow의 기록으로 계산한다.
 create table if not exists pet_cares (
     id bigserial primary key,

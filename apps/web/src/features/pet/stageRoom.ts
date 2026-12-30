@@ -23,14 +23,14 @@ interface ISprite {
 }
 
 const ROOM_WIDTH = 3;
-const FURNITURE_SHADE = "rgba(48, 38, 82, 0.12)";
+export const FURNITURE_SHADE = "rgba(48, 38, 82, 0.12)";
 /** 벽을 그려 두는 끝. 그 아래는 바닥이 덮는다 */
 const WALL_END = 232;
 /** 바닥을 그려 두는 끝. 크게 보기에서 보이는 데보다 조금 더 그려서 시트보다 방이 먼저 움직여도 끝이 보이지 않는다 */
 export const FLOOR_END = 490;
 
 /** 움직이지 않는 그림은 한 번만 그려 두고 옮겨 찍는다 */
-const bake = (box: IBox, ratio: number, draw: (ctx: CanvasRenderingContext2D) => void): ISprite => {
+export const bake = (box: IBox, ratio: number, draw: (ctx: CanvasRenderingContext2D) => void): ISprite => {
   const left = Math.floor(box.left - 2);
   const top = Math.floor(box.top - 2);
   const width = Math.ceil(box.right + 2) - left;
@@ -249,7 +249,7 @@ export const SEATS: Record<string, Pick<ISpot, "x" | "ground" | "seat" | "faces"
 
 const bakeItem = ({ box, still }: Pick<IItem, "box" | "still">, ratio: number) => bake(box, ratio, ctx => drawInks(ctx, still, { shade: FURNITURE_SHADE }));
 
-const buildItem = (name: string): IItem | undefined => {
+export const buildItem = (name: string): IItem | undefined => {
   const zone = FURNITURE_ZONES[name];
   const node = furnitureArtOf(name);
   if (!zone || !node) return undefined;
@@ -308,7 +308,139 @@ export const WALL_HEARTS: readonly (readonly [number, number, number])[] = [
   [330, -96, 0.7],
 ];
 
+export const isItemLit = (item: IItem, isNight: boolean) => !!LIGHTS[item.name] && (item.isLit ?? (isNight || BURNING.has(item.name)));
+
+/** 시계는 지금 시각을 가리킨다 */
+const drawHands = (ctx: CanvasRenderingContext2D, [x, y, hourLength, minuteLength]: (typeof CLOCKS)[string]) => {
+  const now = new Date();
+  const minute = (now.getMinutes() / 60) * Math.PI * 2;
+  const hour = ((now.getHours() % 12) / 12) * Math.PI * 2 + minute / 12;
+  ctx.strokeStyle = "#2d2b28";
+  ctx.lineCap = "round";
+  for (const [angle, length, width] of [
+    [hour, hourLength, 3],
+    [minute, minuteLength, 2.2],
+  ] as const) {
+    ctx.lineWidth = width;
+    ctx.beginPath();
+    ctx.moveTo(x, y);
+    ctx.lineTo(x + Math.sin(angle) * length, y - Math.cos(angle) * length);
+    ctx.stroke();
+  }
+};
+
+/** 가구 하나를 그릴 때의 지금 상태 */
+export interface IItemView {
+  time: number;
+  isNight: boolean;
+  /** 크게 키워 그리는 가구의 선이 굵어지지 않게 줄이는 배율 */
+  lines?: number;
+  /** 좌우를 뒤집어 그리는 중인지. 시계는 뒤집어도 바늘이 바로 돈다 */
+  isFlipped?: boolean;
+}
+
+const drawMoving = (ctx: CanvasRenderingContext2D, item: IItem, isBehind: boolean, { time, isNight, lines = 1, isFlipped }: IItemView) => {
+  for (const { part, inks, box } of item.moving) {
+    if (BEHIND.has(part) !== isBehind || (part.startsWith("flame") && !isItemLit(item, isNight))) continue;
+    ctx.save();
+    const clock = CLOCKS[item.name];
+    if (part === "hands" && clock) {
+      if (isFlipped) {
+        ctx.translate(clock[0] * 2, 0);
+        ctx.scale(-1, 1);
+      }
+      drawHands(ctx, clock);
+    } else {
+      MOTIONS[part]!(ctx, box, time, item.playing > 0);
+      drawInks(ctx, inks, { scale: lines });
+    }
+    ctx.restore();
+  }
+};
+
+/** 가구 하나를 제자리(360 x 330 방 그림의 좌표)에 그린다 */
+export const drawItem = (ctx: CanvasRenderingContext2D, item: IItem, view: IItemView) => {
+  ctx.save();
+  ctx.translate(item.pivotX, item.pivotY - item.drop.p);
+  ctx.rotate(item.swing.p);
+  ctx.scale(1 - item.squash.p * 0.7, 1 + item.squash.p);
+  ctx.translate(-item.pivotX, -item.pivotY);
+  drawMoving(ctx, item, true, view);
+  if (item.sprite) stamp(ctx, item.sprite);
+  drawMoving(ctx, item, false, view);
+  ctx.restore();
+};
+
+/** 가구 하나의 흔들림과 연주를 dt만큼 나아가게 한다. 떨어지는 가구는 바닥에 닿으면 먼지를 낸다 */
+export const updateItem = (item: IItem, dt: number, time: number, world: IWorld) => {
+  const wasPlaying = item.playing;
+  item.playing = Math.max(0, item.playing - dt);
+  if (item.drop.p > 0) {
+    item.drop.v -= 1500 * dt;
+    item.drop.p += item.drop.v * dt;
+    if (item.drop.p <= 0) {
+      item.squash.v = Math.max(-4.4, item.drop.v / 90);
+      item.drop.p = 0;
+      item.drop.v = 0;
+      world.haptic("soft");
+      for (const side of [-1, 1]) world.emit("dust", item.pivotX + side * 26, item.box.bottom - 2, { vx: side * 44 });
+    }
+  }
+  if (wasPlaying > 0 && MUSIC.has(item.name)) {
+    item.squash.p += (Math.abs(Math.sin(time * 6.6)) * 0.05 - 0.025 - item.squash.p) * Math.min(1, dt * 14);
+    if (Math.floor(time / 0.42) !== Math.floor((time - dt) / 0.42)) world.emit("note", item.pivotX + (world.random() - 0.5) * 50, item.box.top + 14);
+    return;
+  }
+  if (wasPlaying > 0 && item.name === "fishbowl" && Math.floor(time / 0.24) !== Math.floor((time - dt) / 0.24)) world.emit("bubble", item.pivotX + (world.random() - 0.5) * 24, 226, { size: 0.5 });
+  springTo(item.swing, 0, item.isHung ? 1.15 : 3, item.isHung ? 0.1 : 0.2, dt);
+  springTo(item.squash, 0, 3.6, 0.2, dt);
+};
+
+export const isPlayingMusic = (item: IItem) => item.playing > 0 && MUSIC.has(item.name);
+
+/** 켜 둔 조명 하나의 번짐 */
+export const lightItem = (ctx: CanvasRenderingContext2D, item: IItem, time: number, darkness: number) => {
+  for (const [i, light] of LIGHTS[item.name]!.entries()) {
+    const twinkle = TWINKLING.has(item.name) ? 0.72 + Math.sin(time * 3 + i * 1.9) * 0.28 : 0.94 + Math.sin(time * 1.7) * 0.06;
+    const glow = ctx.createRadialGradient(light.x, light.y, 0, light.x, light.y, light.r);
+    const strength = (0.26 + darkness * 0.42) * twinkle;
+    const tint = light.tint ?? "255, 210, 126";
+    glow.addColorStop(0, `rgba(${tint}, ${strength})`);
+    glow.addColorStop(0.45, `rgba(${tint}, ${strength * 0.42})`);
+    glow.addColorStop(1, `rgba(${tint}, 0)`);
+    ctx.fillStyle = glow;
+    ctx.fillRect(light.x - light.r, light.y - light.r, light.r * 2, light.r * 2);
+  }
+};
+
+/** 누른 가구가 저마다 다르게 답한다 */
+export const pokeItem = (item: IItem, isNight: boolean, world: IWorld) => {
+  world.haptic("light");
+  if (item.isHung) item.swing.v += (world.random() < 0.5 ? -1 : 1) * (item.name === "garland" || item.name === "lights" ? 0.5 : 2);
+  else item.squash.v -= SOFT.has(item.name) ? 3 : 1.9;
+  const x = item.pivotX;
+  const top = Math.max(0, item.box.top) + 8;
+  if (LIGHTS[item.name]) {
+    item.isLit = !isItemLit(item, isNight);
+    if (item.isLit) world.emit("sparkle", x, top);
+    return;
+  }
+  if (MUSIC.has(item.name)) {
+    item.playing = item.playing > 0 ? 0 : MUSIC_SECONDS;
+    return;
+  }
+  item.playing = PLAY_SECONDS[item.name] ?? 0;
+  const mark = REPLY_OF[item.name] ?? "sparkle";
+  if (item.name === "fishbowl") return;
+  if (SCATTERED.has(mark)) for (let i = 0; i < 3; i++) world.emit(mark, x + (i - 1) * 12, top + 14, { vx: (i - 1) * 46, vy: -50 });
+  else if (mark === "note") for (const side of [-1, 1]) world.emit("note", x + side * 24, top);
+  else world.emit(mark, item.name === "cat" ? x - 14 : x, top, { size: 0.95 });
+};
+
 export type TRoomSpot = { kind: "item"; name: string } | { kind: "window" };
+
+/** 창문을 낼 자리. 벽 그림에 있는 창에서 옆으로 벗어난 거리다 */
+const ONE_WINDOW: readonly number[] = [0];
 
 export const createRoom = () => {
   let backdrop: IBackdrop | undefined;
@@ -319,6 +451,7 @@ export const createRoom = () => {
   let wall: ISprite | undefined;
   let floor: ISprite | undefined;
   let back: IInk[] = [];
+  let glass: IInk[] = [];
   let ground: IInk[] = [];
   let frame: IInk[] = [];
   let sky: IInk[] = [];
@@ -335,7 +468,8 @@ export const createRoom = () => {
     sky = inkOfNode(node.scenery, { width: ROOM_WIDTH, wobble: 0.8 });
     falling = node.falling;
     frame = inkOfNode(createElement(WindowFrame, { curtain: CURTAINS[next.curtain].color }), { width: ROOM_WIDTH, seed: 7, wobble: 1.4 });
-    back = [...inkOfNode(createElement(Wall, { home: next }), { width: ROOM_WIDTH, wobble: 0.6 }), ...inkOfNode(createElement(WindowGlass, { sky: node }), { width: ROOM_WIDTH, wobble: 0 })];
+    glass = inkOfNode(createElement(WindowGlass, { sky: node }), { width: ROOM_WIDTH, wobble: 0 });
+    back = [...inkOfNode(createElement(Wall, { home: next }), { width: ROOM_WIDTH, wobble: 0.6 }), ...glass];
     ground = inkOfNode(createElement(Floor, { y: 224 - ROOM_LIFT, bottom: FLOOR_END, ...FLOORS[next.floor] }), { width: ROOM_WIDTH, wobble: 0.8 });
   };
 
@@ -363,53 +497,6 @@ export const createRoom = () => {
     if (isBaked) item.sprite = bakeItem(item, ratio);
   };
 
-  const isLit = (item: IItem) => !!LIGHTS[item.name] && (item.isLit ?? (isNight || BURNING.has(item.name)));
-
-  /** 시계는 지금 시각을 가리킨다 */
-  const drawHands = (ctx: CanvasRenderingContext2D, [x, y, hourLength, minuteLength]: (typeof CLOCKS)[string]) => {
-    const now = new Date();
-    const minute = (now.getMinutes() / 60) * Math.PI * 2;
-    const hour = ((now.getHours() % 12) / 12) * Math.PI * 2 + minute / 12;
-    ctx.strokeStyle = "#2d2b28";
-    ctx.lineCap = "round";
-    for (const [angle, length, width] of [
-      [hour, hourLength, 3],
-      [minute, minuteLength, 2.2],
-    ] as const) {
-      ctx.lineWidth = width;
-      ctx.beginPath();
-      ctx.moveTo(x, y);
-      ctx.lineTo(x + Math.sin(angle) * length, y - Math.cos(angle) * length);
-      ctx.stroke();
-    }
-  };
-
-  const drawMoving = (ctx: CanvasRenderingContext2D, item: IItem, isBehind: boolean) => {
-    for (const { part, inks, box } of item.moving) {
-      if (BEHIND.has(part) !== isBehind || (part.startsWith("flame") && !isLit(item))) continue;
-      ctx.save();
-      const clock = CLOCKS[item.name];
-      if (part === "hands" && clock) drawHands(ctx, clock);
-      else {
-        MOTIONS[part]!(ctx, box, time, item.playing > 0);
-        drawInks(ctx, inks);
-      }
-      ctx.restore();
-    }
-  };
-
-  const drawItem = (ctx: CanvasRenderingContext2D, item: IItem) => {
-    ctx.save();
-    ctx.translate(item.pivotX, item.pivotY - item.drop.p);
-    ctx.rotate(item.swing.p);
-    ctx.scale(1 - item.squash.p * 0.7, 1 + item.squash.p);
-    ctx.translate(-item.pivotX, -item.pivotY);
-    drawMoving(ctx, item, true);
-    if (item.sprite) stamp(ctx, item.sprite);
-    drawMoving(ctx, item, false);
-    ctx.restore();
-  };
-
   const drawShadow = (ctx: CanvasRenderingContext2D, item: IItem) => {
     const half = ((item.box.right - item.box.left) / 2) * 0.96;
     ctx.fillStyle = `rgba(48, 38, 60, ${0.13 / (1 + item.drop.p / 60)})`;
@@ -422,7 +509,7 @@ export const createRoom = () => {
     for (const item of items) {
       if (item.layer !== layer) continue;
       if (layer === "back" || layer === "floor") drawShadow(ctx, item);
-      drawItem(ctx, item);
+      drawItem(ctx, item, { time, isNight });
     }
   };
 
@@ -486,7 +573,7 @@ export const createRoom = () => {
     get state() {
       return { items, time, kind: weather?.kind ?? "clear", curtain: curtainSway.p, fade: Math.max(0, fading?.left ?? 0) };
     },
-    isLit,
+    isLit: (item: IItem) => isItemLit(item, isNight),
     /** 방을 GPU로 그리는 동안에는 canvas 2D용 그림을 굽지 않는다 */
     setBaked(next: boolean) {
       if (isBaked === next) return;
@@ -502,7 +589,7 @@ export const createRoom = () => {
       }
     },
     get hasMusic() {
-      return items.some(item => MUSIC.has(item.name) && item.playing > 0);
+      return items.some(isPlayingMusic);
     },
     /** 방이나 날씨, 화면 크기가 바뀌면 다시 그려 둔다. 새로 놓은 가구는 위에서 떨어진다 */
     set(next: IBackdrop, nextHome: IHome, nextWeather: TSky | null | undefined, isAnimated: boolean) {
@@ -548,31 +635,10 @@ export const createRoom = () => {
         if (fading.left <= 0) fading = undefined;
       }
       springTo(curtainSway, 0, 0.9, 0.16, dt);
-      for (const item of items) {
-        const wasPlaying = item.playing;
-        item.playing = Math.max(0, item.playing - dt);
-        if (item.drop.p > 0) {
-          item.drop.v -= 1500 * dt;
-          item.drop.p += item.drop.v * dt;
-          if (item.drop.p <= 0) {
-            item.squash.v = Math.max(-4.4, item.drop.v / 90);
-            item.drop.p = 0;
-            item.drop.v = 0;
-            world.haptic("soft");
-            for (const side of [-1, 1]) world.emit("dust", item.pivotX + side * 26, item.box.bottom - 2, { vx: side * 44 });
-          }
-        }
-        if (wasPlaying > 0 && MUSIC.has(item.name)) {
-          item.squash.p += (Math.abs(Math.sin(time * 6.6)) * 0.05 - 0.025 - item.squash.p) * Math.min(1, dt * 14);
-          if (Math.floor(time / 0.42) !== Math.floor((time - dt) / 0.42)) world.emit("note", item.pivotX + (world.random() - 0.5) * 50, item.box.top + 14);
-          continue;
-        }
-        if (wasPlaying > 0 && item.name === "fishbowl" && Math.floor(time / 0.24) !== Math.floor((time - dt) / 0.24)) world.emit("bubble", item.pivotX + (world.random() - 0.5) * 24, 226, { size: 0.5 });
-        springTo(item.swing, 0, item.isHung ? 1.15 : 3, item.isHung ? 0.1 : 0.2, dt);
-        springTo(item.squash, 0, 3.6, 0.2, dt);
-      }
+      for (const item of items) updateItem(item, dt, time, world);
     },
-    drawBack(ctx: CanvasRenderingContext2D, isLove: boolean) {
+    /** windows는 창문을 낼 자리다. 넓은 방은 같은 창을 여럿 낸다 */
+    drawBack(ctx: CanvasRenderingContext2D, isLove: boolean, windows = ONE_WINDOW) {
       if (!wall || !floor) return;
       stamp(ctx, wall);
       if (fading?.wall) {
@@ -589,18 +655,25 @@ export const createRoom = () => {
           drawInks(ctx, WALL_HEART);
           ctx.restore();
         }
-      drawSky(ctx);
-      for (const ink of frame)
-        drawInks(ctx, [ink], {
-          warp:
-            ink.part === "curtain"
-              ? (x, y, out) => {
-                  const hem = Math.max(0, (y - 58) / 98);
-                  out.x = x + (Math.sin(time * 0.8 + y * 0.045) * 1.3 + curtainSway.p * 7) * hem;
-                  out.y = y;
-                }
-              : undefined,
-        });
+      for (const dx of windows) {
+        ctx.save();
+        ctx.translate(dx, 0);
+        // 제자리 창의 유리는 벽에 같이 구워 두었다.
+        if (dx !== 0) drawInks(ctx, glass);
+        drawSky(ctx);
+        for (const ink of frame)
+          drawInks(ctx, [ink], {
+            warp:
+              ink.part === "curtain"
+                ? (x, y, out) => {
+                    const hem = Math.max(0, (y - 58) / 98);
+                    out.x = x + (Math.sin(time * 0.8 + y * 0.045) * 1.3 + curtainSway.p * 7) * hem;
+                    out.y = y;
+                  }
+                : undefined,
+          });
+        ctx.restore();
+      }
       drawLayer(ctx, "wall");
       stamp(ctx, floor);
       if (fading?.floor) {
@@ -610,7 +683,12 @@ export const createRoom = () => {
       }
       if (!isNight && !falling && weather?.kind !== "cloudy") {
         ctx.fillStyle = "rgba(255, 249, 214, 0.42)";
-        ctx.fill(pathOf(LIGHT_PATCH[0]!));
+        for (const dx of windows) {
+          ctx.save();
+          ctx.translate(dx, 0);
+          ctx.fill(pathOf(LIGHT_PATCH[0]!));
+          ctx.restore();
+        }
       }
       drawLayer(ctx, "rug");
       drawLayer(ctx, "back");
@@ -624,18 +702,7 @@ export const createRoom = () => {
       ctx.save();
       ctx.globalCompositeOperation = blend;
       for (const item of items) {
-        if (!isLit(item)) continue;
-        for (const [i, light] of LIGHTS[item.name]!.entries()) {
-          const twinkle = TWINKLING.has(item.name) ? 0.72 + Math.sin(time * 3 + i * 1.9) * 0.28 : 0.94 + Math.sin(time * 1.7) * 0.06;
-          const glow = ctx.createRadialGradient(light.x, light.y, 0, light.x, light.y, light.r);
-          const strength = (0.26 + darkness * 0.42) * twinkle;
-          const tint = light.tint ?? "255, 210, 126";
-          glow.addColorStop(0, `rgba(${tint}, ${strength})`);
-          glow.addColorStop(0.45, `rgba(${tint}, ${strength * 0.42})`);
-          glow.addColorStop(1, `rgba(${tint}, 0)`);
-          ctx.fillStyle = glow;
-          ctx.fillRect(light.x - light.r, light.y - light.r, light.r * 2, light.r * 2);
-        }
+        if (isItemLit(item, isNight)) lightItem(ctx, item, time, darkness);
       }
       ctx.restore();
     },
@@ -646,7 +713,6 @@ export const createRoom = () => {
           if (item.layer === layer && x > item.box.left - 6 && x < item.box.right + 6 && y > Math.max(item.box.top, -40) - 6 && y < item.box.bottom + 6) return { kind: "item", name: item.name };
       return x > 18 && x < 146 && y > 52 && y < 160 ? { kind: "window" } : undefined;
     },
-    /** 누른 가구가 저마다 다르게 답한다 */
     poke(spot: TRoomSpot, world: IWorld) {
       if (spot.kind === "window") {
         curtainSway.v += 6;
@@ -655,27 +721,7 @@ export const createRoom = () => {
         return;
       }
       const item = items.find(each => each.name === spot.name);
-      if (!item) return;
-      world.haptic("light");
-      if (item.isHung) item.swing.v += (world.random() < 0.5 ? -1 : 1) * (item.name === "garland" || item.name === "lights" ? 0.5 : 2);
-      else item.squash.v -= SOFT.has(item.name) ? 3 : 1.9;
-      const x = item.pivotX;
-      const top = Math.max(0, item.box.top) + 8;
-      if (LIGHTS[item.name]) {
-        item.isLit = !isLit(item);
-        if (item.isLit) world.emit("sparkle", x, top);
-        return;
-      }
-      if (MUSIC.has(item.name)) {
-        item.playing = item.playing > 0 ? 0 : MUSIC_SECONDS;
-        return;
-      }
-      item.playing = PLAY_SECONDS[item.name] ?? 0;
-      const mark = REPLY_OF[item.name] ?? "sparkle";
-      if (item.name === "fishbowl") return;
-      if (SCATTERED.has(mark)) for (let i = 0; i < 3; i++) world.emit(mark, x + (i - 1) * 12, top + 14, { vx: (i - 1) * 46, vy: -50 });
-      else if (mark === "note") for (const side of [-1, 1]) world.emit("note", x + side * 24, top);
-      else world.emit(mark, item.name === "cat" ? x - 14 : x, top, { size: 0.95 });
+      if (item) pokeItem(item, isNight, world);
     },
     /** 캐릭터가 밟거나 앉으면 가구도 눌린다 */
     press(name: string) {

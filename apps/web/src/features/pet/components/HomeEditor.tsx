@@ -68,6 +68,7 @@ export const HomeEditor = ({
   canUse,
   gifted,
   openShop,
+  onOurRoom,
 }: {
   home: IHome;
   onChange: (home: IHome) => void;
@@ -76,6 +77,8 @@ export const HomeEditor = ({
   gifted: string[];
   /** 상점의 같은 분류와 자리를 연다. 상점이 없는 예전 서버면 넘기지 않는다 */
   openShop?: (start: IShopStart) => void;
+  /** 만나기의 우리 방으로 간다 */
+  onOurRoom: () => void;
 }) => {
   const firstGift = gifted.find(id => tabLabelOf(id, HOME_TABS));
   const [tab, setTab] = useState(() => tabOf(firstGift && tabLabelOf(firstGift, HOME_TABS)));
@@ -101,7 +104,7 @@ export const HomeEditor = ({
         {zones.length > 0 && <ChipRow<TFurnitureZone | "all"> key={tab.label} label={`${tab.label} 자리`} items={[{ key: "all", label: "전체" }, ...zones]} value={zone} onChange={setZone} />}
       </CategoryBar>
       <div key={`${tab.label} ${zone}`} ref={bodyRef} className="min-h-56 space-y-4 pt-3">
-        {tab === NOW && <NowPanel home={home} onRemove={name => onChange(without(home, name))} onGo={goTo} />}
+        {tab === NOW && <NowPanel home={home} onRemove={name => onChange(without(home, name))} onGo={goTo} onOurRoom={onOurRoom} />}
         {zones.length > 0 && <p className="px-0.5 text-[0.8rem] break-keep text-muted">자리마다 하나씩 놓여요. 놓은 것을 다시 누르면 치워져요</p>}
         {fields.map(({ slot, label, zone: fieldZone, parts }) => {
           const used = fieldZone ? placedIn(home, fieldZone) : parts.find(part => isUsed(home, slot, part));
@@ -144,7 +147,7 @@ export const HomeEditor = ({
 };
 
 /** 지금 방에 쓰는 것을 모은 첫 분류. 벽지, 바닥, 커튼은 누르면 그 분류로 가고, 놓은 것은 누르면 치워진다 */
-const NowPanel = ({ home, onRemove, onGo }: { home: IHome; onRemove: (name: string) => void; onGo: (label: string) => void }) => {
+const NowPanel = ({ home, onRemove, onGo, onOurRoom }: { home: IHome; onRemove: (name: string) => void; onGo: (label: string) => void; onOurRoom: () => void }) => {
   const surfaces: { tab: string; slot: THomeSlot; part: string; name: string }[] = [
     { tab: "벽지", slot: "pattern", part: home.pattern, name: home.pattern === "none" ? WALLS[home.wall].label : `${WALLS[home.wall].label}, ${PATTERNS[home.pattern]}` },
     { tab: "바닥", slot: "floor", part: home.floor, name: FLOORS[home.floor].label },
@@ -156,6 +159,14 @@ const NowPanel = ({ home, onRemove, onGo }: { home: IHome; onRemove: (name: stri
   });
   return (
     <>
+      <button type="button" onClick={onOurRoom} className="flex w-full items-center gap-2.5 rounded-2xl border border-line bg-card py-2 pr-3 pl-2.5 text-left active:scale-[0.98]">
+        <RoomIcon className="size-9 shrink-0" />
+        <span className="min-w-0 flex-1 leading-snug">
+          <span className="block text-[0.9rem] font-bold">우리 방 꾸미러 가기</span>
+          <span className="block truncate text-[0.75rem] text-muted">둘이 함께 쓰는 방에 가구를 끌어다 놓아요</span>
+        </span>
+        <ChevronIcon direction="right" />
+      </button>
       <div role="group" aria-label="벽지, 바닥, 커튼">
         <Title text="벽지, 바닥, 커튼" hint="누르면 바꾸러 가요" />
         <div className="grid grid-cols-3 gap-2 sm:grid-cols-5">

@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_HOME } from "@/features/pet/home";
+import { EMPTY_ROOM } from "@/features/pet/room/roomPlan";
 import {
   approachOf,
   arrivalOf,
@@ -21,7 +22,7 @@ import {
   type IVenue,
 } from "./venues";
 
-const homes: IHomes = { mine: { ...DEFAULT_HOME, furniture: ["sofa", "rug"] }, partner: DEFAULT_HOME };
+const homes: IHomes = { mine: { ...DEFAULT_HOME, furniture: ["sofa", "rug"] }, partner: DEFAULT_HOME, ours: { ...EMPTY_ROOM, items: [{ id: "7d5f0c1e-0000-4000-8000-000000000000", name: "sofa", x: 100, y: 300, flip: false }] } };
 const venues = VENUE_IDS.map(id => venueOf(id, homes));
 
 describe("장소", () => {
@@ -229,6 +230,7 @@ describe("집", () => {
   it("집 이름에는 사는 사람을 붙인다", () => {
     expect(venueLabelOf("myHome", "서연")).toBe("내 집");
     expect(venueLabelOf("partnerHome", "서연")).toBe("서연네 집");
+    expect(venueLabelOf("ourRoom", "서연")).toBe("우리 방");
     expect(venueLabelOf("beach", "서연")).toBe("바닷가");
   });
 });

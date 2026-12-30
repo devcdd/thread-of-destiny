@@ -852,7 +852,7 @@ const PetGame = ({
               />
             ) : mode === "home" ? (
               <section>
-                <HomeEditor key={gifted.join()} home={room.draft} onChange={room.change} canUse={canWear} gifted={gifted} openShop={pet.shop && openShop} />
+                <HomeEditor key={gifted.join()} home={room.draft} onChange={room.change} canUse={canWear} gifted={gifted} openShop={pet.shop && openShop} onOurRoom={() => onAskDiscard(() => navigate("/gifts/pet/meet?at=ourRoom"))} />
                 <DraftBar history={room} isSaving={isSaving} saveLabel="이렇게 꾸미기" onSave={() => void saveHome()} />
               </section>
             ) : (

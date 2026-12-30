@@ -1,4 +1,5 @@
 import type { TMinigame } from "@/features/pet/meet/minigame";
+import type { IRoomEdit } from "@/features/pet/room/roomPlan";
 import { request } from "@/shared/api/client";
 
 /** 상대의 캐릭터를 바꾼다. 내 캐릭터는 상대가 꾸며 준다 */
@@ -146,6 +147,12 @@ export const getMeetTalks = (before?: number) => request<IMeetTalkPage>(`/api/pe
 
 /** 만나기에서 한 말을 남긴다. 상대에게 푸시는 가지 않는다 */
 export const sendMeetTalk = ({ id, body }: { id: string; body: string }) => request<IMeetTalk>("/api/pet/meet/talks", { method: "POST", body: JSON.stringify({ id, body }) });
+
+/** 둘이 함께 꾸미는 우리 방. 그리기 전에 sanitizeRoom으로 거른다 */
+export const getSharedRoom = () => request<unknown>("/api/pet/room");
+
+/** 우리 방에서 바꾼 것만 보내고 바뀐 방을 받는다. 남은 가구가 없으면 409와 함께 이유가 온다 */
+export const editSharedRoom = (edit: IRoomEdit) => request<unknown>("/api/pet/room", { method: "POST", body: JSON.stringify(edit) });
 
 /** 상대 캐릭터의 방을 꾸민다. 가구는 상대 옷장에 있는 것만 놓을 수 있다 */
 export const putPartnerHome = (home: unknown) =>

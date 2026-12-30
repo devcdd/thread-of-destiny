@@ -10,42 +10,38 @@ import { balloons, carousel, clawGame, fireworks, photoFlash, striker, wheel } f
 const VILLAGE_ROAD = (
   <>
     <path d="M-80 708 C400 698 720 716 1000 706 S1640 698 2080 708" stroke={ROAD_EDGE} strokeWidth={106} />
-    <path d="M500 600 V700 M1000 596 V640 M1500 600 V700" stroke={ROAD_EDGE} strokeWidth={74} />
+    <path d="M500 600 V700 M750 596 V700 M1000 600 V640 M1500 600 V700" stroke={ROAD_EDGE} strokeWidth={74} />
     <ellipse cx="1000" cy="690" rx="212" ry="88" fill={ROAD_EDGE} stroke="none" />
     <path d="M-80 708 C400 698 720 716 1000 706 S1640 698 2080 708" stroke={ROAD} strokeWidth={98} />
-    <path d="M500 598 V700 M1000 594 V640 M1500 598 V700" stroke={ROAD} strokeWidth={66} />
+    <path d="M500 598 V700 M750 594 V700 M1000 598 V640 M1500 598 V700" stroke={ROAD} strokeWidth={66} />
     <ellipse cx="1000" cy="690" rx="206" ry="83" fill={ROAD} stroke="none" />
     <path d="M150 716 h34 M330 696 h26 M640 724 h30 M1310 692 h30 M1620 722 h28 M1820 700 h30" stroke={ROAD_EDGE} strokeWidth={4} />
   </>
 );
 
 const onVillageRoad = (x: number, y: number) =>
-  (y > 646 && y < 770) || ([500, 1000, 1500].some(at => Math.abs(x - at) < 50) && y < 700) || ((x - 1000) / 230) ** 2 + ((y - 690) / 100) ** 2 < 1;
+  (y > 646 && y < 770) || ([500, 750, 1000, 1500].some(at => Math.abs(x - at) < 50) && y < 700) || ((x - 1000) / 230) ** 2 + ((y - 690) / 100) ** 2 < 1;
 
 export const VILLAGE: ILayout = {
   horizon: 520,
   ground: ["#c6e6b4", "#b4dba2"],
   far: () => [flat(HILLS, 0, 0), flat(FAR_TREES, 0, 0)],
   flats: () => [flat(VILLAGE_ROAD, 0, 0), ...tufts(46, 11, { left: 20, right: 1980, top: 596, bottom: 1040 }, (x, y) => !onVillageRoad(x, y))],
-  stands: ({ mine, partner, sky }) => [
+  stands: ({ mine, partner, ours, sky }) => [
     ...wildBlooms(22, 29, { left: 20, right: 1980, top: 600, bottom: 1030 }, (x, y) => !onVillageRoad(x, y)),
     stand(<House {...houseLookOf(mine, !!sky?.night)} />, 500, 580),
+    stand(<House {...houseLookOf(ours.look, !!sky?.night)} />, 1000, 580),
     stand(<House {...houseLookOf(partner, !!sky?.night)} />, 1500, 580),
     stand(<BigTree />, 150, 572, 56),
-    stand(<BigTree leaf="#8cc68f" />, 860, 566, 56),
-    stand(<BigTree />, 1140, 568, 56),
+    stand(<BigTree />, 1250, 562, 56),
     stand(<BigTree leaf="#8cc68f" />, 1850, 572, 56),
-    stand(<Bush k={0.9} />, 262, 578, 34),
-    stand(<Bush leaf="#9ccf9a" />, 738, 576, 38),
-    stand(<Bush />, 1262, 578, 38),
     stand(<Bush leaf="#9ccf9a" k={0.9} />, 1738, 576, 34),
-    stand(<Fence />, 884, 574),
-    stand(<Fence />, 1116, 574),
-    stand(<Gate isLit={!!sky?.night} />, 1000, 580),
+    stand(<Fence />, 1250, 574),
+    stand(<Gate isLit={!!sky?.night} />, 750, 580),
     stand(<Lamp isLit={!!sky?.night} />, 236, 600, 16),
     stand(<Lamp isLit={!!sky?.night} />, 1776, 600, 16),
-    stand(<Mailbox />, 790, 596, 14),
-    stand(<Bench />, 1212, 604, 66),
+    stand(<Mailbox />, 276, 596, 14),
+    stand(<Bench />, 1250, 604, 66),
     stand(<Cat />, 1360, 640, 20, "cat"),
     pieceOf(<Fountain />, 1000, 668, { y: 692, id: "fountain" }),
     stand(<Sign icon="park" isLeft />, 112, 640, 10),
@@ -65,11 +61,14 @@ export const VILLAGE: ILayout = {
     [394, 463, 70],
     [606, 463, 70],
     [500, 318, 46],
+    [894, 463, 70],
+    [1106, 463, 70],
+    [1000, 318, 46],
     [1394, 463, 70],
     [1606, 463, 70],
     [1500, 318, 46],
-    [966, 496, 40],
-    [1034, 496, 40],
+    [716, 496, 40],
+    [784, 496, 40],
   ],
   props: [
     pet("cat"),

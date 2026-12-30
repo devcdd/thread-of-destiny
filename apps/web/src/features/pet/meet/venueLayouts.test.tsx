@@ -1,12 +1,13 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_HOME } from "@/features/pet/home";
+import { EMPTY_ROOM } from "@/features/pet/room/roomPlan";
 import { LAYOUTS } from "./venueLayouts";
 import type { ILook } from "./venuePieces";
 import type { IPropKit } from "./venueProps";
 import { VENUE_IDS, venueOf, type IHomes } from "./venues";
 
-const homes: IHomes = { mine: DEFAULT_HOME, partner: DEFAULT_HOME };
-const outdoorIds = VENUE_IDS.filter(id => id !== "myHome" && id !== "partnerHome");
+const homes: IHomes = { mine: DEFAULT_HOME, partner: DEFAULT_HOME, ours: EMPTY_ROOM };
+const outdoorIds = VENUE_IDS.filter(id => id !== "myHome" && id !== "partnerHome" && id !== "ourRoom");
 
 const sceneOf = (id: (typeof outdoorIds)[number], isNight: boolean) => {
   const venue = venueOf(id, homes);

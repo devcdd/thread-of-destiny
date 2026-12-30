@@ -1,11 +1,14 @@
 import { type IWorld, type ISpot } from "@/features/pet/actor";
 import type { IHome } from "@/features/pet/home";
+import type { IRoom } from "@/features/pet/room/roomPlan";
 import { createRoom, FLOOR_END, type TRoom, type TSky } from "@/features/pet/stageRoom";
 import { createStillKiln } from "./stillKiln";
-import { Ball, BigTree, Bush, Cloud, DoorMat, HomeDoor, LAMP_GLASS_Y } from "./venueArt";
+import { createOurHome } from "@/features/pet/room/roomScene";
+import { CEILING, createHomeShell } from "./homeShell";
+import { Ball, Cloud, LAMP_GLASS_Y } from "./venueArt";
 import { houseLookOf } from "./venueLayout";
 import { LAYOUTS } from "./venueLayouts";
-import { drawPiece, flat, glow, isSeen, pieceOf, runsOf, seeded, stand, type IDrawable, type IGlow, type ILook, type ISceneView } from "./venuePieces";
+import { BAKE_RATIO, drawPiece, flat, glow, isSeen, runsOf, seeded, SKIES, type IDrawable, type IGlow, type ILook, type ISceneView } from "./venuePieces";
 import type { IToyPlay } from "./venueProps";
 import { DEPTH, fitTo, HOME_DOOR, type ISpotAt, type IToy, type IVenue, type TOutdoorId } from "./venues";
 
@@ -43,7 +46,7 @@ export interface IScene {
   drawFront: (ctx: CanvasRenderingContext2D, view: ISceneView) => void;
   /** 불빛이 번진 자리를 밝힌다. 그림이 있는 데만 밝힐 때는 blend를 source-atop으로 넘긴다 */
   drawLights: (ctx: CanvasRenderingContext2D, darkness: number, blend?: GlobalCompositeOperation) => void;
-  /** 바깥 장소에 켜진 불빛. 방의 조명은 room에서 읽는다 */
+  /** 바깥 장소와 우리 방에 켜진 불빛. 두 사람의 집에 켠 조명은 room에서 읽는다 */
   glows: (darkness: number) => IGlow[];
   /** 공처럼 움직이는 것은 지금 자리를 준다 */
   toyAt: (toy: IToy) => ISpotAt;
@@ -63,13 +66,9 @@ export interface IScene {
   pokeNamed: (name: string, world: IWorld) => void;
   spots: (world: IWorld) => ISpot[];
   hasMusic: boolean;
+  /** 우리 방만 있다. 가구를 옮길 때마다 장면을 새로 만들지 않고 바뀐 것만 반영한다 */
+  setRoom?: (room: IRoom) => void;
 }
-
-const SKIES = {
-  day: ["#a9d6f5", "#eaf6fb"],
-  cloudy: ["#c6d2dc", "#eef1f4"],
-  night: ["#232a55", "#56598f"],
-} as const;
 
 /** 화면 폭과 하늘 높이를 1로 본 자리다. scatter는 자리를 정수로 맞춰서 별이 화면 양 끝에만 뜬다 */
 const STARS = (() => {
@@ -96,9 +95,6 @@ const moonPath = (x: number, y: number) => {
 /** 멀리 있는 것은 화면이 움직인 거리의 이만큼만 따라온다 */
 const FAR_DRAG = 0.55;
 const CLOUD_DRAG = 0.75;
-
-/** 그림을 구워 두는 화소 배율의 상한. 넓은 방과 큰 나무를 기기 배율대로 구우면 메모리를 너무 쓴다 */
-const BAKE_RATIO = 2.6;
 
 const WATERS = {
   sea: { day: ["#7cc4e6", "#c4ecf6"], night: ["#3d5a8c", "#6b8fb8"], swell: 1 },
@@ -404,57 +400,15 @@ const createOutdoor = (venue: IVenue, look: ILook): IScene => {
   };
 };
 
-const WALL_CUT = "#fff6ec";
-/** 벽과 바닥이 만나는 높이 */
-const WALL_FOOT = 206;
-const CEILING = -150;
-/** 방바닥이 끝나는 높이. 그 아래는 집을 잘라 본 단면과 마당이다 */
+/** 방바닥이 끝나는 높이 */
 const FLOOR_EDGE = 404;
-const YARD = 452;
 
 /** 집 안. 방 그림 둘레에 지붕과 벽 두께, 마당을 덧그려서 집을 잘라 본 단면처럼 보인다 */
 const createHome = (venue: IVenue, home: IHome, sky: TSky | null | undefined): IScene => {
   const room = createRoom();
-  const kiln = createStillKiln();
-  const door = pieceOf(<HomeDoor />, HOME_DOOR.x, WALL_FOOT + 2, { isFlat: true });
-  const mat = pieceOf(<DoorMat />, HOME_DOOR.x, WALL_FOOT + 6, { isFlat: true });
   const [left, right] = venue.span;
-  const middle = (left + right) / 2;
-  const roofColor = houseLookOf(home, false).roof;
-  const roof = pieceOf(
-    <>
-      <path d={`M${middle + 150} -318 L${middle + 150} -420 L${middle + 206} -420 L${middle + 206} -262 Z`} fill="#e3b9a0" />
-      <path d={`M${middle + 142} -420 h72 v-16 h-72 Z`} fill="#c98f76" />
-      <path d={`M${left - 70} ${CEILING + 4} L${middle} ${CEILING - 372} L${right + 70} ${CEILING + 4} Z`} fill={roofColor} />
-      <path d={`M${middle - 180} -252 c50 -12 100 -12 140 -2 M${middle + 50} -250 c50 -10 100 -8 150 4 M${middle - 70} -370 c40 -8 100 -8 140 0`} strokeWidth={2.6} strokeOpacity={0.35} />
-      <circle cx={middle} cy="-262" r="30" fill="#cfe6f7" />
-      <path d={`M${middle} -292 v60 M${middle - 30} -262 h60`} strokeWidth={2.6} />
-    </>,
-    0,
-    0,
-    { isFlat: true },
-  );
-  const yard = [
-    stand(<Bush k={1.1} />, left - 86, YARD + 6),
-    stand(<Bush leaf="#9ccf9a" k={1.2} />, right + 92, YARD + 6),
-    stand(<BigTree />, left - 230, YARD + 2),
-    stand(<BigTree leaf="#8cc68f" />, right + 240, YARD + 2),
-  ];
+  const shell = createHomeShell({ span: venue.span, doorX: HOME_DOOR.x, floorEdge: FLOOR_EDGE, roof: houseLookOf(home, false).roof, sky });
   let hasMusic = false;
-  let time = 0;
-
-  const paintOutside = (ctx: CanvasRenderingContext2D, view: ISceneView) => {
-    const x = view.left - 2;
-    const width = view.right - view.left + 4;
-    const [top, bottom] = SKIES[sky?.night ? "night" : sky?.kind === "clear" || !sky ? "day" : "cloudy"];
-    const fill = ctx.createLinearGradient(0, Math.min(view.top, CEILING - 420), 0, YARD);
-    fill.addColorStop(0, top);
-    fill.addColorStop(1, bottom);
-    ctx.fillStyle = fill;
-    ctx.fillRect(x, view.top - 2, width, YARD - view.top + 2);
-    ctx.fillStyle = "#b4dba2";
-    ctx.fillRect(x, YARD, width, view.bottom - YARD + 2);
-  };
 
   return {
     venue,
@@ -467,46 +421,22 @@ const createHome = (venue: IVenue, home: IHome, sky: TSky | null | undefined): I
     resize(ratio) {
       const baked = Math.min(ratio, BAKE_RATIO);
       room.set({ ratio: baked, box: { left: left - 30, right: right + 30, top: CEILING - 70, bottom: FLOOR_END } }, home, sky, false);
-      kiln.setRatio(baked);
+      shell.resize(baked);
     },
-    release: () => kiln.release(),
+    release: () => shell.release(),
     update(dt, world) {
-      time += dt;
+      shell.update(dt);
       room.update(dt, world);
       hasMusic = room.hasMusic;
     },
     drawBack(ctx) {
       room.drawBack(ctx, false);
-      drawPiece(ctx, kiln, door, 0);
-      drawPiece(ctx, kiln, mat, 0);
+      shell.drawDoor(ctx);
     },
     drawables: () => [{ ground: room.floorBase, draw: ctx => room.drawFloorItems(ctx) }],
     drawFront(ctx, view) {
       room.drawCeiling(ctx);
-      // 방 그림은 벽 밖으로도 이어져 있어서, 집 밖은 하늘과 마당으로 덮는다.
-      // 옆과 위아래를 따로 칠하면 맞닿은 자리에 가는 금이 보여서, 방만 도려내고 한 번에 칠한다.
-      ctx.save();
-      ctx.beginPath();
-      ctx.rect(view.left - 2, view.top - 2, view.right - view.left + 4, view.bottom - view.top + 4);
-      ctx.rect(left, CEILING, right - left, FLOOR_EDGE - CEILING);
-      ctx.clip("evenodd");
-      paintOutside(ctx, view);
-      ctx.restore();
-      for (const piece of yard) if (isSeen(piece, view)) drawPiece(ctx, kiln, piece, time);
-      ctx.strokeStyle = "#2d2b28";
-      ctx.lineWidth = 3;
-      for (const [x, y, width, height, fill] of [
-        [left - 16, FLOOR_EDGE + 18, right - left + 32, YARD - FLOOR_EDGE - 14, "#c5cad6"],
-        [left - 16, FLOOR_EDGE, right - left + 32, 18, "#c9966b"],
-        [left - 16, CEILING - 8, 16, FLOOR_EDGE - CEILING + 8, WALL_CUT],
-        [right, CEILING - 8, 16, FLOOR_EDGE - CEILING + 8, WALL_CUT],
-        [left - 16, CEILING - 16, right - left + 32, 16, WALL_CUT],
-      ] as const) {
-        ctx.fillStyle = fill;
-        ctx.fillRect(x, y, width, height);
-        ctx.strokeRect(x, y, width, height);
-      }
-      drawPiece(ctx, kiln, roof, 0);
+      shell.drawOutside(ctx, view);
     },
     drawLights: (ctx, darkness, blend) => room.drawLights(ctx, darkness, blend),
     glows: () => [],
@@ -533,4 +463,4 @@ const createHome = (venue: IVenue, home: IHome, sky: TSky | null | undefined): I
 };
 
 export const createScene = (venue: IVenue, look: ILook): IScene =>
-  venue.id === "myHome" ? createHome(venue, look.mine, look.sky) : venue.id === "partnerHome" ? createHome(venue, look.partner, look.sky) : createOutdoor(venue, look);
+  venue.id === "ourRoom" ? createOurHome(venue, look.ours, look.sky) : venue.id === "myHome" ? createHome(venue, look.mine, look.sky) : venue.id === "partnerHome" ? createHome(venue, look.partner, look.sky) : createOutdoor(venue, look);

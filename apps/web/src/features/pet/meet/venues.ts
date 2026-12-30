@@ -1,10 +1,11 @@
 import type { IHome } from "@/features/pet/home";
+import { ROOM, ROOM_DOOR, roomSeatsOf, settle, type IRoom } from "@/features/pet/room/roomPlan";
 import { SEATS } from "@/features/pet/stageRoom";
 import type { TOutdoorId, TVenueId } from "./venueIds";
 import { OUTDOORS } from "./venuePlans";
 
 /**
- * 만나기에서 다니는 장소. 집 두 채는 방 그림(360 x 330) 좌표를 그대로 쓰고, 바깥 장소는 걷는 바닥이 y = 560부터 830 사이인 좌표를 쓴다.
+ * 만나기에서 다니는 장소. 집 두 채와 우리 방은 방 그림(360 x 330) 좌표를 그대로 쓰고, 바깥 장소는 걷는 바닥이 y = 560부터 830 사이인 좌표를 쓴다.
  * 그림은 모르고 걸을 수 있는 곳과 할 수 있는 일만 적어서 canvas 없이 시험할 수 있다. 바깥 장소의 바닥은 venuePlans.ts에 있고, 그림은 venueLayouts가 같은 좌표로 그린다
  */
 export { isVenueId, VENUE_IDS, type TOutdoorId, type TVenueId } from "./venueIds";
@@ -110,12 +111,29 @@ const homeOf = (id: "myHome" | "partnerHome", home: IHome): IVenue => ({
   rest: id === "partnerHome" ? { x: 190, ground: 300 } : undefined,
 });
 
+/** 둘이 함께 꾸미는 방. 두 사람의 집보다 넓고, 앉을 자리가 가구를 놓은 데를 따라간다 */
+const ourRoomOf = ({ items }: IRoom): IVenue => ({
+  id: "ourRoom",
+  isHome: true,
+  floor: { left: ROOM.left + 36, right: ROOM.right - 36, back: 240, front: ROOM.edge - 22 },
+  span: [ROOM.left, ROOM.right],
+  scale: [0.75, 1],
+  pace: 170,
+  blocks: [],
+  portals: [{ id: "door", ...ROOM_DOOR, to: "village", at: "ourDoor", verb: "동네로 나가기", label: { x: ROOM_DOOR.x, y: 44 } }],
+  seats: roomSeatsOf(settle(items)),
+  toys: [],
+  spawn: { x: 600, ground: 400 },
+});
+
 export interface IHomes {
   mine: IHome;
   partner: IHome;
+  ours: IRoom;
 }
 
-export const venueOf = (id: TVenueId, homes: IHomes): IVenue => (id === "myHome" ? homeOf(id, homes.mine) : id === "partnerHome" ? homeOf(id, homes.partner) : OUTDOORS[id]);
+export const venueOf = (id: TVenueId, homes: IHomes): IVenue => 
+  id === "myHome" ? homeOf(id, homes.mine) : id === "partnerHome" ? homeOf(id, homes.partner) : id === "ourRoom" ? ourRoomOf(homes.ours) : OUTDOORS[id];
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
 
@@ -297,4 +315,5 @@ const OUTDOOR_LABELS: Record<TOutdoorId, string> = {
 };
 
 /** 화면에 보일 장소 이름. 집은 사는 사람 이름을 붙인다 */
-export const venueLabelOf = (id: TVenueId, partnerName: string) => (id === "myHome" ? "내 집" : id === "partnerHome" ? `${partnerName}네 집` : OUTDOOR_LABELS[id]);
+export const venueLabelOf = (id: TVenueId, partnerName: string) => 
+  id === "myHome" ? "내 집" : id === "partnerHome" ? `${partnerName}네 집` : id === "ourRoom" ? "우리 방" : OUTDOOR_LABELS[id];

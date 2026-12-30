@@ -15,6 +15,7 @@ const (
 	dailyAskPlay  = "ask-play"
 	dailyAskRaise = "ask-raise"
 	dailyDress    = "dress"
+	dailyRoom     = "room"
 )
 
 // askKindOf는 상대를 부를 때 보내는 소식의 종류다. 상대가 내 캐릭터를 키우기 시작하기 전이면 놀아 달라는 대신 키워 달라고 한다.

@@ -12,6 +12,7 @@ import { useMinigame } from "@/features/pet/meet/useMinigame";
 import { venueLabelOf, type TVenueId } from "@/features/pet/meet/venues";
 import { useCallMeetMutation, useCarePetMutation } from "@/features/pet/mutations";
 import { usePet } from "@/features/pet/queries";
+import { useSharedRoom } from "@/features/pet/room/useSharedRoom";
 import type { IMe } from "@/shared/api/types";
 import { usePageVisible } from "@/shared/hooks/usePageVisible";
 import { colorsOf } from "@/shared/lib/colors";
@@ -29,7 +30,8 @@ import { MeetDock } from "./MeetDock";
 import { BellIcon, MapIcon } from "./MeetIcons";
 import { MinigameChip, MinigameInvite, MinigameSheet } from "./MinigameInvite";
 import { MinigamePanel } from "./MinigamePanel";
-import { DoodleButton, DoorIcon } from "./PetIcons";
+import { DoodleButton, DoorIcon, RoomIcon } from "./PetIcons";
+import { RoomEditor } from "./RoomEditor";
 import { TalkPanel } from "./TalkPanel";
 import { VenueSheet } from "./VenueSheet";
 
@@ -87,6 +89,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
   const [isTalking, setIsTalking] = useState(false);
   const [isPicking, setIsPicking] = useState(false);
   const [isChoosing, setIsChoosing] = useState(false);
+  const [isDecorating, setIsDecorating] = useState(false);
   const [line, setLine] = useState("");
   const [hasHint, setHasHint] = useState(true);
   const isActive = useIsScreenActive();
@@ -118,17 +121,25 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
     },
   });
 
+  const ours = useSharedRoom({
+    onFailed: error => {
+      haptic("error");
+      toast(errorText(error), "error");
+    },
+  });
+  const { room } = ours;
+
   const input = useMemo<IMeetInput>(
     () => ({
       me: withGender(sanitizeCharacter(mine?.character), mine?.gender),
       mate: withGender(sanitizeCharacter(pet.character), pet.gender),
       names: { me: mine?.name || me.user.nickname, mate: pet.name || partnerName },
       givesWay: !!me.partner && me.user.id > me.partner.id,
-      homes: { mine: sanitizeHome(mine?.home), partner: sanitizeHome(pet.home) },
+      homes: { mine: sanitizeHome(mine?.home), partner: sanitizeHome(pet.home), ours: room },
       weather: { mine: weather?.mine, partner: weather?.partner },
     }),
     // 연인 키우기 정보는 다시 받을 때마다 새 객체라서, 그림에 쓰는 값이 바뀌었을 때만 장면을 다시 만든다.
-    [JSON.stringify([mine?.character, mine?.gender, mine?.name, mine?.home, pet.character, pet.gender, pet.name, pet.home, weather]), me.user.id, me.user.nickname, me.partner?.id, partnerName],
+    [JSON.stringify([mine?.character, mine?.gender, mine?.name, mine?.home, pet.character, pet.gender, pet.name, pet.home, weather]), room, me.user.id, me.user.nickname, me.partner?.id, partnerName],
   );
 
   const handlers = useRef({ care: care.mutate, onGame: minigame.receive });
@@ -165,11 +176,13 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
   useLayoutEffect(() => stageRef.current?.set(input), [input]);
   const gpuHostRef = useMeetGpu(stageRef, useGpuMode(), startAt);
 
+  // 우리 방을 꾸미는 동안에는 꾸미기 화면이 덮고 있어서 그리지 않는다. 나간 것은 아니라서 소식은 계속 주고받는다.
+  useEffect(() => stageRef.current?.setPaused(!isOn || isDecorating), [isOn, isDecorating]);
+
   // 가려진 화면은 자리를 올리지 않고 나간 것으로 알린다. 돌아오면 다시 들어간다.
   useEffect(() => {
     const stage = stageRef.current;
     if (!stage) return;
-    stage.setPaused(!isOn);
     if (!isOn) return;
     const link = openMeetLink(stage, raw => handlers.current.onGame(raw));
     linkRef.current = link;
@@ -193,7 +206,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
     return () => stage?.setClose(false);
   }, [isTalkOpen]);
 
-  const isCovered = isPicking || isChoosing || minigame.isOpen;
+  const isCovered = isPicking || isChoosing || isDecorating || minigame.isOpen;
   useEffect(() => {
     if (isCovered || !isOn) return;
     const held = new Set<string>();
@@ -282,6 +295,21 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
               <span className="truncate">{venueLabelOf(hud.venue, partnerName)}</span>
             </button>
             <div className="ml-auto flex shrink-0 items-center gap-2">
+              {hud.venue === "ourRoom" && (
+                <button
+                  type="button"
+                  onClick={() => {
+                    haptic("selection");
+                    ours.forget();
+                    setIsTalking(false);
+                    setIsDecorating(true);
+                  }}
+                  className={cx("flex shrink-0 items-center gap-1 rounded-full border border-ink/10 bg-white/90 py-1 pr-3.5 pl-1.5 text-[0.9rem] font-bold text-[#2d2b28] shadow-sm backdrop-blur max-[359px]:pr-1.5", TAP_AREA)}
+                >
+                  <RoomIcon className="size-7 shrink-0" />
+                  <span className="max-[359px]:sr-only">꾸미기</span>
+                </button>
+              )}
               {isMateElsewhere ? (
                 <button
                   type="button"
@@ -387,6 +415,8 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
           onClose={() => setIsChoosing(false)}
         />
       )}
+
+      {isDecorating && <RoomEditor ours={ours} sky={weather?.mine} isOn={isOn} hasShop={!!pet.shop} onClose={() => setIsDecorating(false)} />}
 
       {isPicking && (
         <VenueSheet

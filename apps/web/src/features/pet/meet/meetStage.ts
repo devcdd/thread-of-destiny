@@ -201,11 +201,14 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   const sceneOf = (id: TVenueId) => {
     const homes = input!.homes;
     const sky = skyOf(id);
-    // 동네의 두 집은 그 집 방의 벽지와 커튼 색으로 칠한다.
-    const look = id === "myHome" ? homes.mine : id === "partnerHome" ? homes.partner : id === "village" ? [homes.mine.wall, homes.mine.curtain, homes.partner.wall, homes.partner.curtain] : 0;
+    // 동네의 집들은 그 집 방의 벽지와 커튼 색으로 칠한다.
+    const look = id === "myHome" ? homes.mine : id === "partnerHome" ? homes.partner : id === "village" ? [homes.mine.wall, homes.mine.curtain, homes.partner.wall, homes.partner.curtain, homes.ours.look.wall, homes.ours.look.curtain] : 0;
     const key = JSON.stringify([sky?.kind, sky?.night, look]);
     const kept = scenes.get(id);
-    if (kept?.key === key) return kept.scene;
+    if (kept?.key === key) {
+      if (id === "ourRoom") kept.scene.setRoom?.(homes.ours);
+      return kept.scene;
+    }
     kept?.scene.release();
     const made = createScene(venueOf(id, homes), { ...homes, sky });
     made.resize(css.ratio * zoomOf(made));
@@ -382,6 +385,13 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     const value = scene.use(toy, myWorld);
     events.onHaptic("soft");
     events.onSend({ k: "toy", id: toy.id, v: value });
+  };
+
+  /** 앉아 있는 동안 우리 방의 가구가 옮겨지거나 치워지면 일어난다. 상대는 제 화면에서 일어난 자리를 곧 보내온다 */
+  const checkSeats = () => {
+    const isGone = ({ seat }: { seat: ISeat }) => !venue.seats.some(each => each.id === seat.id && each.x === seat.x && each.ground === seat.ground);
+    if (mySeat && isGone(mySeat)) standUp();
+    if (mateSeat && isMateHere() && isGone(mateSeat)) settleMate();
   };
 
   /** 가까이 있는 것에 할 일을 한다. 화면의 큰 버튼과 스페이스가 부른다 */
@@ -709,7 +719,10 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         me.moveTo(at.x, at.ground);
         snapCamera();
         restMate();
-      } else use(venueId);
+      } else {
+        use(venueId);
+        checkSeats();
+      }
       if (isFirst) {
         advance(0);
         draw();

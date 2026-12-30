@@ -2,6 +2,7 @@ import { isValidElement, type ReactNode } from "react";
 import type { ISpring } from "@/features/pet/actor";
 import type { IHome } from "@/features/pet/home";
 import { boxOf, inkOfNode, type IInk } from "@/features/pet/ink";
+import type { IRoom } from "@/features/pet/room/roomPlan";
 import type { TSky } from "@/features/pet/stageRoom";
 import type { TStillKiln } from "./stillKiln";
 
@@ -25,8 +26,18 @@ export interface IDrawable {
 export interface ILook {
   mine: IHome;
   partner: IHome;
+  ours: IRoom;
   sky: TSky | null | undefined;
 }
+
+export const SKIES = {
+  day: ["#a9d6f5", "#eaf6fb"],
+  cloudy: ["#c6d2dc", "#eef1f4"],
+  night: ["#232a55", "#56598f"],
+} as const;
+
+/** 그림을 구워 두는 화소 배율의 상한. 넓은 방과 큰 나무를 기기 배율대로 구우면 메모리를 너무 쓴다 */
+export const BAKE_RATIO = 2.6;
 
 const INK_WIDTH = 3.4;
 const SHADE = "rgba(48, 38, 82, 0.12)";
