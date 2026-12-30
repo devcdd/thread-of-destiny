@@ -54,6 +54,8 @@ export interface IPiece {
   /** 발밑 그림자의 반지름. 0이면 그리지 않는다 */
   shadow: number;
   isFlat: boolean;
+  /** 눈이 오면 윗변에 쌓인다 */
+  catchesSnow: boolean;
   /** 바람에 기우는 정도. 높이 1마다 옆으로 밀리는 거리다 */
   sway?: number;
   isHidden?: boolean;
@@ -98,10 +100,10 @@ const readArt = (node: ReactNode, seed: number): IArt => {
   return { runs, inks };
 };
 
-export const pieceOf = (node: ReactNode, x: number, ground: number, { y = ground, shadow = 0, id, isFlat = false }: { y?: number; shadow?: number; id?: string; isFlat?: boolean } = {}): IPiece => {
+export const pieceOf = (node: ReactNode, x: number, ground: number, { y = ground, shadow = 0, id, isFlat = false, catchesSnow = !isFlat }: { y?: number; shadow?: number; id?: string; isFlat?: boolean; catchesSnow?: boolean } = {}): IPiece => {
   const { runs, inks } = runsOf(node);
   const box = boxOf(inks);
-  return { id, x, y, ground, runs, left: x + box.left, right: x + box.right, shadow, isFlat };
+  return { id, x, y, ground, runs, left: x + box.left, right: x + box.right, shadow, isFlat, catchesSnow };
 };
 
 export const stand = (node: ReactNode, x: number, ground: number, shadow = 0, id?: string) => pieceOf(node, x, ground, { shadow, id });
@@ -191,7 +193,7 @@ export const drawPiece = (ctx: CanvasRenderingContext2D, kiln: TStillKiln, piece
     if (hidden?.has(run.part)) continue;
     const sway = SWAYS[run.part];
     if (!sway) {
-      kiln.draw(ctx, run.inks, piece.isFlat);
+      kiln.draw(ctx, run.inks, piece.isFlat, piece.catchesSnow);
       continue;
     }
     ctx.save();

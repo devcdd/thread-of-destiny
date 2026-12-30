@@ -55,7 +55,7 @@ const shadowOf = ({ box, image }: ISheet): ISheet => {
  * 모양이 바뀌지 않는 그림을 처음 그릴 때 빛까지 비춰 구워 두고, 다음부터는 구운 그림을 찍는다.
  * 넓은 장소의 나무와 집을 매 프레임 선으로 다시 그리면 휴대폰에서 프레임이 밀려서, 방(stageRoom)처럼 한 번만 그린다
  */
-export const createStillKiln = () => {
+export const createStillKiln = ({ isSnowy = false }: { /** 눈이 내리는 장소. 눈을 받는 그림마다 눈을 얹어 굽는다 */ isSnowy?: boolean } = {}) => {
   let ratio = 0;
   let pixels = 0;
   let frameAt = 0;
@@ -81,7 +81,7 @@ export const createStillKiln = () => {
     return spent < FRAME_BUDGET_MS;
   };
 
-  const bake = (inks: IInk[], isFlat: boolean): ISheet | undefined => {
+  const bake = (inks: IInk[], isFlat: boolean, catchesSnow: boolean): ISheet | undefined => {
     const box = boxOf(inks);
     if (!Number.isFinite(box.left)) return undefined;
     const own = sheetRatioOf(box, ratio);
@@ -90,7 +90,7 @@ export const createStillKiln = () => {
     const from = performance.now();
     pixels += size;
     try {
-      return sculpt(inks, own, { isFlat });
+      return sculpt(inks, own, { isFlat, isSnowy, catchesSnow });
     } catch {
       // 메모리가 모자라면 canvas를 못 만든다. 선으로 그린다.
       return undefined;
@@ -99,8 +99,8 @@ export const createStillKiln = () => {
     }
   };
 
-  const sheetOf = (inks: IInk[], isFlat: boolean) => {
-    if (!sheets.has(inks) && ratio > 0 && hasTime()) sheets.set(inks, bake(inks, isFlat));
+  const sheetOf = (inks: IInk[], isFlat: boolean, catchesSnow: boolean) => {
+    if (!sheets.has(inks) && ratio > 0 && hasTime()) sheets.set(inks, bake(inks, isFlat, catchesSnow));
     return sheets.get(inks);
   };
 
@@ -111,9 +111,9 @@ export const createStillKiln = () => {
       ratio = next;
       drop();
     },
-    /** isFlat이면 바닥에 깔린 그림이라 부풀리지 않는다 */
-    draw(ctx: CanvasRenderingContext2D, inks: IInk[], isFlat = false) {
-      const sheet = sheetOf(inks, isFlat);
+    /** isFlat이면 바닥에 깔린 그림이라 부풀리지 않는다. catchesSnow면 눈이 올 때 윗변에 눈이 쌓인다 */
+    draw(ctx: CanvasRenderingContext2D, inks: IInk[], isFlat = false, catchesSnow = false) {
+      const sheet = sheetOf(inks, isFlat, catchesSnow);
       if (sheet) stamp(ctx, sheet);
       else sketch(ctx, inks);
     },

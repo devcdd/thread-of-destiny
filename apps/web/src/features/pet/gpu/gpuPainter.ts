@@ -3,6 +3,7 @@ import { GLASS } from "@/features/pet/components/Scenery";
 import { CURTAINS, FLOORS, WALLS, type IHome, type TFloorMaterial } from "@/features/pet/home";
 import type { IInk } from "@/features/pet/ink";
 import { castsShadow, type IPainter, type IStageExtra, type IStageFrame, type IStagePlaced, type IView } from "@/features/pet/painter";
+import { settledOf, type TSettled } from "@/features/pet/meet/groundPainter";
 import { bakePark, PARK_AREAS, PARK_LAMPS, PARK_TILE, releaseSheets, type TParkLayer, type TParkSheets } from "@/features/pet/parkPainter";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { toStage } from "@/features/pet/rig";
@@ -512,10 +513,20 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
   const tiles = new Map<TParkLayer, ITexture>();
   const bakes = new Map<TParkLayer, ReturnType<typeof bakePark>>();
   const parkSheets: TParkSheets = new Map();
+  let parkSettled: TSettled | undefined;
+  /** 비나 눈이 오거나 그치면 산책길을 다시 굽는다 */
+  const settlePark = (settled: TSettled | undefined) => {
+    if (settled === parkSettled) return;
+    parkSettled = settled;
+    for (const tile of tiles.values()) gpu.dropTexture(tile);
+    tiles.clear();
+    bakes.clear();
+    releaseSheets(parkSheets);
+  };
   const tileOf = (layer: TParkLayer) => {
     const cached = tiles.get(layer);
     if (cached) return cached;
-    const bake = bakes.get(layer) ?? bakePark(layer, ratio, parkSheets);
+    const bake = bakes.get(layer) ?? bakePark(layer, ratio, parkSheets, parkSettled);
     bakes.set(layer, bake);
     let step: ReturnType<typeof bake.next> | undefined;
     do {
@@ -553,6 +564,7 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
     const { isNight, when } = room;
     const { kind } = room.state;
     const { tint, figure } = parkLight(kind, when);
+    settlePark(settledOf(kind));
     const treesWalked = strolled * 0.6;
     const left = -view.originX;
     const lamps = isNight ? PARK_LAMPS.map(({ x, y }) => parkLamp(left - 200 + ((((x - treesWalked - left + 200) % PARK_TILE) + PARK_TILE) % PARK_TILE), y)) : [];

@@ -1,5 +1,5 @@
 import type { TActor } from "@/features/pet/actor";
-import type { TSurface } from "./skyPainter";
+import type { TSurface } from "./groundPainter";
 import type { ISceneView } from "./venuePieces";
 import type { TVenueId } from "./venueIds";
 

@@ -3,7 +3,7 @@ import { CURTAINS, WALLS, type IHome } from "@/features/pet/home";
 import { Bloom, Bush, Tuft } from "./venueArt";
 import { flat, scatter, sprout, type ILook, type IPiece, type ISceneView } from "./venuePieces";
 import type { TPropMaker } from "./venueProps";
-import type { TSurface } from "./skyPainter";
+import type { TSurface } from "./groundPainter";
 import type { ISpotAt } from "./venues";
 
 /** 만나기 바깥 장소 한 곳에 무엇을 어디에 그릴지 적는 틀과, 여러 장소가 같이 쓰는 배경 */

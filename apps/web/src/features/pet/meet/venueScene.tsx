@@ -4,7 +4,8 @@ import type { IStageExtra, IStagePlaced } from "@/features/pet/painter";
 import type { IRoom } from "@/features/pet/room/roomPlan";
 import { createRoom, FLOOR_END, whenOf, type TRoom, type TSky, type TWhen } from "@/features/pet/stageRoom";
 import { isGreen, shiftOf } from "@/features/pet/gpu/tint";
-import { createGround, daylightOf, paintCloud, paintHaze, paintLowSun, paintMoon, paintSky, paintSun, type TSurface } from "./skyPainter";
+import { createGround, settledOf, type TSurface } from "./groundPainter";
+import { daylightOf, paintCloud, paintHaze, paintLowSun, paintMoon, paintSky, paintSun } from "./skyPainter";
 import { paintWater } from "./waterPainter";
 import { createStillKiln } from "./stillKiln";
 import { createOurHome } from "@/features/pet/room/roomScene";
@@ -130,7 +131,8 @@ const GOLDEN_DIM = 0.12;
 
 const createOutdoor = (venue: IVenue, look: ILook): IScene => {
   const layout = LAYOUTS[venue.id as TOutdoorId];
-  const kiln = createStillKiln();
+  const settled = settledOf(look.sky?.kind);
+  const kiln = createStillKiln({ isSnowy: settled === "snowy" });
   const isNight = !!look.sky?.night;
   const when = whenOf(look.sky);
   /** 구름이 하늘을 덮어 달과 별이 흐린 날 */
@@ -144,7 +146,7 @@ const createOutdoor = (venue: IVenue, look: ILook): IScene => {
   const clouds = [0.95, 1.35, 0.7, 1.15, 0.82].map((k, index) => ({ k, x: 140 + index * 330, y: 150 + ((index * 67) % 150), speed: 5 + index * 1.7 }));
   const soil = [shiftOf(layout.ground[0], -0.01, 1.35, isGreen(layout.ground[0]) ? -6 : 0), shiftOf(layout.ground[1], isGreen(layout.ground[1]) ? -0.075 : -0.03, 1.45, isGreen(layout.ground[1]) ? 5 : -4)] as const;
   const landTop = water ? 586 : layout.horizon + 36;
-  const land = createGround(layout.surface ?? "grass", soil, landTop);
+  const land = createGround(layout.surface ?? "grass", soil, landTop, settled);
 
   let time = 0;
   const find = <T extends { id: string }>(list: readonly T[], id: string, what: string) => {
@@ -198,7 +200,7 @@ const createOutdoor = (venue: IVenue, look: ILook): IScene => {
       ctx.globalAlpha = 1;
     }
     else if (when === "golden") paintLowSun(ctx, orbX, orbY, time);
-    else paintSun(ctx, orbX, orbY, time, light === "cloudy");
+    else if (look.sky?.kind !== "rain") paintSun(ctx, orbX, orbY, time, light === "cloudy");
     for (const prop of props) prop.sky?.(ctx, view);
     const span = venue.span[1] - venue.span[0] + 600;
     ctx.save();
@@ -304,7 +306,7 @@ const createOutdoor = (venue: IVenue, look: ILook): IScene => {
     when,
     orbAt: view => ({ x: orbXOf(view), y: orbYOf() }),
     weather: look.sky?.kind ?? "clear",
-    surface: layout.surface ?? "grass",
+    surface: settled === "snowy" ? "snow" : (layout.surface ?? "grass"),
     frame: { top: 0, bottom: 1070 },
     resize: ratio => kiln.setRatio(Math.min(ratio, BAKE_RATIO)),
     release() {

@@ -5,7 +5,7 @@ import type { IInk } from "./ink";
 import { growTree, type ISheet } from "./meet/landPainter";
 import { seeded } from "./meet/random";
 import { sculpt } from "./meet/sculpt";
-import { createGround } from "./meet/skyPainter";
+import { createGround, type TSettled } from "./meet/groundPainter";
 import { Bench, BigTree, Bloom, Bush, Fence, Lamp, LAMP_GLASS_Y, Rock, Tuft } from "./meet/venueArt";
 import { contactShadow, runsOf } from "./meet/venuePieces";
 
@@ -93,16 +93,17 @@ interface IWork {
   pen: TPen;
   ratio: number;
   sheets: TParkSheets;
+  settled: TSettled | undefined;
 }
 
 /** 조각 하나를 굽는 데도 오래 걸려서 하나를 심을 때마다 쉬어 간다 */
-function* plant({ pen, ratio, sheets }: IWork, list: readonly IStanding[]) {
+function* plant({ pen, ratio, sheets, settled }: IWork, list: readonly IStanding[]) {
   for (const { node, x, ground, k, shadow = 0 } of [...list].sort((a, b) => a.ground - b.ground)) {
     const { inks } = runsOf(node);
     let sheet = sheets.get(inks);
     if (!sheet) {
       yield;
-      sheets.set(inks, (sheet = sculpt(inks, ratio * (SHEET_SCALES.get(node.type) ?? 1))));
+      sheets.set(inks, (sheet = sculpt(inks, ratio * (SHEET_SCALES.get(node.type) ?? 1), { isSnowy: settled === "snowy", catchesSnow: true })));
     }
     const { box, image } = sheet;
     wrap(x, Math.max(box.right, -box.left) * k + 20, at => {
@@ -117,8 +118,10 @@ const HILLS = [
   { edge: waveOf(204, [2, 11, 3.4], [5, 6, 1], [9, 1.6, 2]), fill: "#a5d68c", seed: 11, size: 1.25 },
 ] as const;
 
-const paintHills = (pen: TPen) => {
-  for (const { edge, fill, seed, size } of HILLS) {
+const paintHills = ({ pen, settled }: IWork) => {
+  const isSnowy = settled === "snowy";
+  for (const { edge, fill: green, seed, size } of HILLS) {
+    const fill = isSnowy ? shiftOf(green, 0.12, 0.28, 40) : green;
     const random = seeded(seed);
     pen.save();
     fillUnder(pen, edge, PARK_AREAS.hills.bottom);
@@ -151,8 +154,8 @@ const paintHills = (pen: TPen) => {
 };
 
 /** 잔디를 물결 모양의 가장자리 아래에만 깐다 */
-const layLawn = (pen: TPen, edge: TWave, top: number, bottom: number, colors: readonly [string, string]) => {
-  const lawn = createGround("grass", colors, top);
+const layLawn = ({ pen, settled }: IWork, edge: TWave, top: number, bottom: number, colors: readonly [string, string]) => {
+  const lawn = createGround("grass", colors, top, settled);
   pen.save();
   fillUnder(pen, edge, bottom);
   pen.clip();
@@ -162,11 +165,12 @@ const layLawn = (pen: TPen, edge: TWave, top: number, bottom: number, colors: re
 };
 
 /** 가장자리를 따라 난 짧은 풀. 땅과 길이 맞닿은 줄을 흩트린다 */
-const fringe = (pen: TPen, edge: TWave, random: () => number, tall: number, step: number) => {
+const fringe = ({ pen, settled }: IWork, edge: TWave, random: () => number, tall: number, step: number) => {
+  const [light, middle, deep] = settled === "snowy" ? ["#ffffff", "#e3ecf8", "#9dbd9a"] : ["#c3e58c", "#7dbd6b", "#569a58"];
   pen.lineCap = "round";
   for (let x = 0; x < PARK_TILE; x += step * (0.5 + random())) {
     const [height, lean, roll, y] = [tall * (0.5 + random() * 0.8), (random() - 0.5) * tall * 0.9, random(), edge(x) + 1.4 + random() * 1.6];
-    pen.strokeStyle = roll > 0.66 ? "#c3e58c" : roll > 0.3 ? "#7dbd6b" : "#569a58";
+    pen.strokeStyle = roll > 0.66 ? light! : roll > 0.3 ? middle! : deep!;
     pen.lineWidth = 0.9 + roll * 0.7;
     wrap(x, tall, at => {
       pen.beginPath();
@@ -217,12 +221,13 @@ const PATH_FOOT = waveOf(317, [3, 2, 2], [7, 1.2, 0]);
 const DIRT = "#ecd2ab";
 
 function* paintPath(work: IWork) {
-  const { pen } = work;
+  const { pen, settled } = work;
+  const soil = settled === "snowy" ? shiftOf(DIRT, 0.05, 0.4) : settled === "wet" ? shiftOf(DIRT, -0.07, 0.8) : DIRT;
   const random = seeded(29);
   const { bottom } = PARK_AREAS.path;
   const verge = waveOf(256, [2, 2, 1], [5, 1.4, 3]);
-  layLawn(pen, verge, 240, bottom, ["#a5d584", "#82c070"]);
-  fringe(pen, verge, random, 8, 2.2);
+  layLawn(work, verge, 240, bottom, ["#a5d584", "#82c070"]);
+  fringe(work, verge, random, 8, 2.2);
   yield;
 
   pen.save();
@@ -232,11 +237,11 @@ function* paintPath(work: IWork) {
   pen.closePath();
   pen.clip();
   const dirt = pen.createLinearGradient(0, 262, 0, 319);
-  for (const [at, light] of [[0, -0.09], [0.16, -0.01], [0.55, 0.035], [1, -0.03]] as const) dirt.addColorStop(at, shiftOf(DIRT, light, 1.05));
+  for (const [at, light] of [[0, -0.09], [0.16, -0.01], [0.55, 0.035], [1, -0.03]] as const) dirt.addColorStop(at, shiftOf(soil, light, 1.05));
   pen.fillStyle = dirt;
   pen.fillRect(-4, 258, PARK_TILE + 8, 66);
   for (let i = 0; i < 46; i++) stain(pen, random() * PARK_TILE, 266 + random() * 48, 24 + random() * 60, random() > 0.5 ? "255, 246, 222" : "178, 128, 80", 0.24);
-  const deep = lineOf(DIRT);
+  const deep = lineOf(soil);
   for (let i = 0; i < 1500; i++) {
     const [y, roll] = [262 + random() * 56, random()];
     pen.globalAlpha = 0.14 + roll * 0.24;
@@ -246,7 +251,7 @@ function* paintPath(work: IWork) {
   for (let i = 0; i < 80; i++) {
     const [x, y, r, tone] = [random() * PARK_TILE, 267 + random() * 47, 1.4 + random() * 2.8, random()];
     wrap(x, 8, at => {
-      for (const [dy, size, color, alpha] of [[1, 1.1, deep, 0.34], [0, 1, shiftOf(DIRT, -0.05 + tone * 0.1, 0.6), 1], [-r * 0.16, 0.5, "#fffaf0", 0.4]] as const) {
+      for (const [dy, size, color, alpha] of [[1, 1.1, deep, 0.34], [0, 1, shiftOf(soil, -0.05 + tone * 0.1, 0.6), 1], [-r * 0.16, 0.5, "#fffaf0", 0.4]] as const) {
         pen.globalAlpha = alpha;
         pen.fillStyle = color;
         pen.beginPath();
@@ -258,8 +263,8 @@ function* paintPath(work: IWork) {
   pen.globalAlpha = 1;
   pen.restore();
 
-  fringe(pen, PATH_TOP, random, 5, 2.6);
-  fringe(pen, PATH_FOOT, random, 9, 2);
+  fringe(work, PATH_TOP, random, 5, 2.6);
+  fringe(work, PATH_FOOT, random, 9, 2);
   yield* plant(work, [
     ...[88, 330, 604, 700, 934].map((x, i) => ({ node: <Tuft />, x, ground: 266, k: 0.4 + (i % 3) * 0.08 })),
     ...[40, 168, 262, 402, 520, 668, 812, 986].map((x, i) => ({ node: <Tuft />, x, ground: 326 + (i % 3) * 5, k: 0.62 + (i % 3) * 0.1 })),
@@ -287,14 +292,13 @@ const NEAR: readonly IStanding[] = [
 ];
 
 const LAYERS: Record<TParkLayer, (work: IWork) => Iterable<void>> = {
-  *hills({ pen }) {
-    paintHills(pen);
+  *hills(work) {
+    paintHills(work);
   },
   *trees(work) {
-    const { pen } = work;
     const edge = waveOf(229, [2, 3, 0], [3, 2, 1]);
-    layLawn(pen, edge, 218, PARK_AREAS.trees.bottom, ["#c0e29a", "#8cc877"]);
-    fringe(pen, edge, seeded(17), 4.6, 2.4);
+    layLawn(work, edge, 218, PARK_AREAS.trees.bottom, ["#c0e29a", "#8cc877"]);
+    fringe(work, edge, seeded(17), 4.6, 2.4);
     yield* plant(work, TREES);
   },
   path: paintPath,
@@ -303,14 +307,14 @@ const LAYERS: Record<TParkLayer, (work: IWork) => Iterable<void>> = {
 };
 
 /** 산책길 한 층을 굽는다. 폭은 PARK_TILE이고 높이는 PARK_AREAS를 따른다. 한 번에 다 구우면 화면이 멈춰서, next를 부를 때마다 조금씩 굽는다 */
-export function* bakePark(layer: TParkLayer, ratio: number, sheets: TParkSheets): Generator<void, HTMLCanvasElement> {
+export function* bakePark(layer: TParkLayer, ratio: number, sheets: TParkSheets, settled: TSettled | undefined): Generator<void, HTMLCanvasElement> {
   const { top, bottom } = PARK_AREAS[layer];
   const baked = Math.min(ratio, RATIO);
   const image = canvasOf(Math.round(PARK_TILE * baked), Math.round((bottom - top) * baked));
   const pen = image.getContext("2d")!;
   pen.setTransform(image.width / PARK_TILE, 0, 0, image.height / (bottom - top), 0, 0);
   pen.translate(0, -top);
-  yield* LAYERS[layer]({ pen, ratio: baked, sheets });
+  yield* LAYERS[layer]({ pen, ratio: baked, sheets, settled });
   return image;
 }
 

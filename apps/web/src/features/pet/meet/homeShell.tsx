@@ -1,6 +1,7 @@
 import type { IStageExtra } from "@/features/pet/painter";
 import { isLampTime, whenOf, type TSky } from "@/features/pet/stageRoom";
-import { createGround, daylightOf, paintCloud, paintSky } from "./skyPainter";
+import { createGround, settledOf } from "./groundPainter";
+import { daylightOf, paintCloud, paintSky } from "./skyPainter";
 import { createStillKiln } from "./stillKiln";
 import { BigTree, Bush, DoorMat, HomeDoor } from "./venueArt";
 import { tufts, wildBlooms } from "./venueLayout";
@@ -23,7 +24,8 @@ const FOOTING = 48;
 
 /** 방 그림 둘레에 덧그리는 지붕과 벽 두께, 마당, 문. 집을 잘라 본 단면처럼 보이게 한다. 두 사람의 집과 우리 방이 같이 쓴다 */
 export const createHomeShell = ({ span: [left, right], doorX, floorEdge, roof: roofColor, sky }: { span: readonly [left: number, right: number]; doorX: number; floorEdge: number; roof: string; sky: TSky | null | undefined }) => {
-  const kiln = createStillKiln();
+  const settled = settledOf(sky?.kind);
+  const kiln = createStillKiln({ isSnowy: settled === "snowy" });
   const door = pieceOf(<HomeDoor />, doorX, WALL_FOOT + 2, { isFlat: true });
   const mat = pieceOf(<DoorMat />, doorX, WALL_FOOT + 6, { isFlat: true });
   const middle = (left + right) / 2;
@@ -38,7 +40,7 @@ export const createHomeShell = ({ span: [left, right], doorX, floorEdge, roof: r
     </>,
     0,
     0,
-    { isFlat: true },
+    { isFlat: true, catchesSnow: true },
   );
   // 한 장으로 구우면 방만 한 빈자리까지 구워서 들어올 때 화면이 멈춘다.
   const cuts = [
@@ -50,7 +52,7 @@ export const createHomeShell = ({ span: [left, right], doorX, floorEdge, roof: r
       <rect x={left - 16} y={floorEdge} width={right - left + 32} height="18" fill="#c9966b" />
     </>,
   ].map(node => pieceOf(node, 0, 0, { isFlat: true }));
-  const lawn = createGround("grass", ["#b3dc92", "#93cb7c"], ground);
+  const lawn = createGround("grass", ["#b3dc92", "#93cb7c"], ground, settled);
   const garden = { left: left - 420, right: right + 420, top: ground + 22, bottom: ground + 190 };
   const yard = [
     grow(<Bush k={1.1} />, left - 86, ground + 6),

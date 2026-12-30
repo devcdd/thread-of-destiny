@@ -4,6 +4,7 @@ import { parkLight, skyColors } from "./gpu/light";
 import { tintPicture } from "./gpu/tint";
 import { FLOORS } from "./home";
 import { drawInks, inkOfNode } from "./ink";
+import { settledOf } from "./meet/groundPainter";
 import { seeded } from "./meet/random";
 import { drawWeather } from "./meet/weatherPainter";
 import { castsShadow, type IPainter, type IStageFrame, type IView } from "./painter";
@@ -54,8 +55,11 @@ export const createCanvasPainter = (canvas: HTMLCanvasElement): IPainter => {
     const key = `${layer} ${state.kind} ${when}`;
     const cached = tiles.get(key);
     if (cached) return cached;
-    if ([...tiles.keys()].some(each => each.startsWith(`${layer} `))) tiles.clear();
-    const bake = bakePark(layer, view.ratio, parkSheets);
+    if ([...tiles.keys()].some(each => each.startsWith(`${layer} `))) {
+      tiles.clear();
+      releaseSheets(parkSheets);
+    }
+    const bake = bakePark(layer, view.ratio, parkSheets, settledOf(state.kind));
     let step = bake.next();
     while (!step.done) step = bake.next();
     const image = step.value;
