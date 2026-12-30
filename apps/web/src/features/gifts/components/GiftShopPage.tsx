@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { type IGiftItem } from "@/features/gifts/api";
 import { type IMe } from "@/shared/api/types";
 import { cheapestGiftPrice, groupGifts } from "@/features/gifts/giftGroups";
@@ -6,6 +6,7 @@ import { josa } from "@/shared/lib/josa";
 import { useSendGiftMutation } from "@/features/gifts/mutations";
 import { useGifts } from "@/features/gifts/queries";
 import { navigate } from "@/app/router";
+import { ShirtIcon } from "@/features/pet/components/PetIcons";
 import { useFocusItem } from "@/shared/hooks/useFocusItem";
 import { FIELD } from "@/shared/ui/form";
 import { LoadState } from "@/shared/ui/LoadState";
@@ -128,8 +129,11 @@ export const GiftShopPage = ({
           <button
             type="button"
             onClick={() => navigate("/gifts/pet?tab=shop")}
-            className="game-tile mt-4 flex w-full items-center gap-3 rounded-3xl px-5 py-4 text-left transition-[translate] active:translate-y-0.5"
+            className="game-tile mt-4 flex w-full items-center gap-3 rounded-3xl py-4 pr-5 pl-3.5 text-left transition-[translate] active:translate-y-0.5"
           >
+            <span className="game-plate flex size-14 shrink-0 items-center justify-center" style={{ "--plate": "#f6cf5f" } as CSSProperties}>
+              <ShirtIcon className="size-10" />
+            </span>
             <span className="min-w-0 flex-1">
               <span className="block font-bold break-keep">옷과 방 물건도 선물할 수 있어요</span>
               <span className="block text-[0.85rem] break-keep text-muted">연인 키우기의 상점에서 골라요.</span>

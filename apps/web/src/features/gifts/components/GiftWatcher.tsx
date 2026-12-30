@@ -168,7 +168,10 @@ const PetGiftItems = ({ items, isSmall }: { items: string[]; isSmall: boolean })
     <ul className="flex flex-wrap justify-center gap-2">
       {shown.map(item => (
         <li key={item}>
-          <PetGiftThumb item={item} className={shown.length > 1 ? "w-24" : "w-36"} />
+          {/* 섬네일의 네모난 바탕이 뒤의 빛줄기에 그대로 비치지 않게 액자처럼 두른다. */}
+          <span className="game-tile block rounded-3xl p-2">
+            <PetGiftThumb item={item} className={cx("rounded-[1.1rem]", shown.length > 1 ? "w-24" : "w-36")} />
+          </span>
         </li>
       ))}
     </ul>

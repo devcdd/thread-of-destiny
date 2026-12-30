@@ -461,6 +461,18 @@ export const TicketIcon = ({ className }: { className?: string }) => (
   </Doodle>
 );
 
+/** 슈퍼 찌르기 초기화권. 콕 찌르는 손가락 */
+export const PokeIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M12.4 14.2 8.2 12.6M14.4 8 11.4 4.8M31.4 8 34.4 4.8M33.4 14.2 37.6 12.6" stroke="#e8695a" strokeWidth={3} />
+    <path
+      d="M19.6 28.2V13.2c0-2 1.5-3.3 3.3-3.3s3.3 1.3 3.3 3.3v8.6c.8-1.4 4.6-1.4 5.2.8.9-1.1 4-.9 4.6 1.2.9-.8 3.6-.3 3.6 2.2v5.6c0 6.4-4.2 10.8-10.6 10.8-4.6 0-7.6-1.8-9.8-5.4l-4.6-7.2c-.9-1.5-.5-3 .7-3.8 1.2-.8 2.7-.4 3.6.7Z"
+      fill="#ffe3cf"
+    />
+    <path d="M26.2 21.8v5M31.4 22.6v4.6M36 23.8v3.8" strokeWidth={1.8} opacity={0.5} />
+  </Doodle>
+);
+
 /** 상점 기타: 이름 변경권. 구멍에 끈을 꿴 이름표 */
 export const TagIcon = ({ className }: { className?: string }) => (
   <Doodle className={className}>

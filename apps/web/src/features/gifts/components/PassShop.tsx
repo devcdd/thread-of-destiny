@@ -1,12 +1,14 @@
-import { useState, type ReactNode } from "react";
+import { useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
 import { useBuyPassesMutation } from "@/features/gifts/mutations";
 import { useGifts } from "@/features/gifts/queries";
+import { PokeIcon, TicketIcon } from "@/features/pet/components/PetIcons";
 import { useBuySuperPokeResetMutation } from "@/features/poke/mutations";
 import { useSuperPoke } from "@/features/poke/queries";
 import { errorText } from "@/shared/lib/errorText";
 import { LoadState, type ILoadQuery } from "@/shared/ui/LoadState";
 import { useToast } from "@/shared/ui/Toast";
 import { Button, cx, Modal, YarnIcon } from "@/shared/ui/ui";
+import { GiftStage } from "./GiftStage";
 import { PointsShortage } from "./PointsShortage";
 
 const formatNumber = (n: number) => n.toLocaleString("ko-KR");
@@ -30,6 +32,8 @@ export const PassShop = ({ points, pass }: { points: number; pass?: { price: num
 
 // 실타래가 모자라면(isShort) 선물 상점의 선물 칸처럼 그림만 흐리게 두고 누를 수 있게 한다. 창에서 몇 개가 모자라고 어떻게 모으는지 보여 준다.
 const PassRow = ({
+  icon: Icon,
+  plate,
   title,
   caption,
   price,
@@ -37,6 +41,8 @@ const PassRow = ({
   disabled = false,
   onBuy,
 }: {
+  icon: ComponentType<{ className?: string }>;
+  plate: string;
   title: string;
   caption: ReactNode;
   price: number;
@@ -44,7 +50,10 @@ const PassRow = ({
   disabled?: boolean;
   onBuy: () => void;
 }) => (
-  <div className="game-tile flex items-center gap-3 rounded-3xl px-5 py-4">
+  <div className="game-tile flex items-center gap-3 rounded-3xl py-4 pr-4 pl-3.5">
+    <span className="game-plate flex size-14 shrink-0 items-center justify-center" style={{ "--plate": plate } as CSSProperties}>
+      <Icon className={cx("size-10", isShort && "opacity-60")} />
+    </span>
     <span className="min-w-0 flex-1">
       <span className="block font-bold break-keep">{title}</span>
       <span className="block text-[0.85rem] break-keep text-muted">{caption}</span>
@@ -61,6 +70,8 @@ const PastDayPassRow = ({ left, price, isShort }: { left: number; price: number;
   return (
     <>
       <PassRow
+        icon={TicketIcon}
+        plate="#8fb4e3"
         title="지난 날짜 쓰기 이용권"
         caption={`그제보다 지난 날에도 끄적끄적을 남길 수 있어요. 지금 ${left}장 있어요.`}
         price={price}
@@ -128,6 +139,9 @@ const PastDayPassBuyForm = ({ price, points, passesLeft, onClose }: { price: num
 
   return (
     <Modal label="이용권 사기" title="지난 날짜 쓰기 이용권 사기" onClose={onClose}>
+      <GiftStage className="mb-3">
+        <TicketIcon className="size-32" />
+      </GiftStage>
       <div className="flex items-center justify-center gap-4">
         <Button aria-label="한 장 덜" disabled={count <= 1} onClick={() => setCount(value => value - 1)}>
           −
@@ -183,6 +197,9 @@ export const SuperPokeResetBuyModal = ({
 
   return (
     <Modal label="초기화권 사기" title="슈퍼 찌르기 초기화권 사기" onClose={onClose}>
+      <GiftStage className="mb-3">
+        <PokeIcon className="size-32" />
+      </GiftStage>
       <p className="text-center text-[0.9rem] break-keep">사면 오늘 슈퍼 찌르기를 한 번 더 할 수 있어요.</p>
       <PointsAfterBuying points={points} cost={price} after={`사고 나면 실타래 ${formatNumber(points - price)}개가 남아요`} onLeave={onLeave} />
       {buyReset.error && <p className="mt-3 text-center text-[0.85rem] break-keep text-thread">{errorText(buyReset.error)}</p>}
@@ -210,6 +227,8 @@ const SuperPokeResetRow = ({ points }: { points: number }) => {
     <>
       {/* 다 쓰기 전에 막는 이유는 설명에 적혀 있다. */}
       <PassRow
+        icon={PokeIcon}
+        plate="#f3a6b8"
         title="슈퍼 찌르기 초기화권"
         caption={isUsedUp ? "오늘 슈퍼 찌르기를 다 썼어요. 사면 바로 한 번 더 할 수 있어요." : "오늘 슈퍼 찌르기를 다 쓴 뒤에 사면 한 번 더 할 수 있어요."}
         price={resetPrice}
