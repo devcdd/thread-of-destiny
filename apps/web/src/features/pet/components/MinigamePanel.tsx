@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from "react";
 import { isMyTurn, MINIGAME_LABELS, outcomeOf, pairsOf, type IMinigame, type TOutcome } from "@/features/pet/meet/minigame";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
+import { useEscapeKey } from "@/shared/hooks/useEscapeKey";
 import { haptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
@@ -82,6 +83,8 @@ export const MinigamePanel = ({
   // 접었다 편 끝난 판에서는 결과를 다시 터뜨리지 않는다.
   const [playedId, setPlayedId] = useState<number>();
   if (game.status === "playing" && playedId !== game.id) setPlayedId(game.id);
+  // 받는 곳이 없으면 Android의 뒤로 가기가 판을 둔 채 만나기에서 나가 버린다.
+  useEscapeKey(outcome && !invite ? onClose : onFold);
   const isMine = isMyTurn(game);
   // 상대가 두고 나면 잡아 둔 자리에 이미 돌이 있을 수 있다.
   const aim = isMine && spot !== undefined && game.cells[spot] === 0 ? spot : undefined;
