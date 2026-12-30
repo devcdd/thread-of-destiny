@@ -7,6 +7,7 @@ import { lineOf } from "./tint";
 const INK = "#2d2b28";
 const FACE_LINE = "#6d3533";
 const BLUSH = "255, 122, 142";
+const TEAR_LINE = "#7cc0e8";
 
 /** 빛을 따로 받지 않는 납작한 텍스처. 높이는 얼굴 것을 같이 쓴다 */
 const flatSheet = (box: IBox, ratio: number, draw: (ctx: CanvasRenderingContext2D) => void): ISheet => {
@@ -30,64 +31,106 @@ const oval = (ctx: CanvasRenderingContext2D, x: number, y: number, rx: number, r
   ctx.ellipse(x, y, rx, ry, angle, 0, Math.PI * 2);
 };
 
+/** 눈동자를 키운 가로 반지름. 점 눈은 많이, 원래 큰 눈은 조금만 키워서 표정끼리 크기가 너무 벌어지지 않게 한다 */
+const reachOf = (r: number) => 7.9 + (r - 4.8) * 0.8;
+
 /** 눈동자 하나. 위는 짙고 아래로 갈수록 밝아지다가 바닥에 빛이 고인다 */
 const drawPupil = (ctx: CanvasRenderingContext2D, pupil: IInk, isLashed: boolean) => {
   const { left, right, top, bottom } = boxOf([pupil]);
   const cx = (left + right) / 2;
   const isOpen = bottom - top > (right - left) * 0.8;
-  // 반쯤 감은 눈은 눈꺼풀 선이 제자리에 있게 위쪽을 붙잡고 키운다.
-  const cy = isOpen ? (top + bottom) / 2 : top;
-  const [kx, ky] = isOpen ? [1.38, 1.7] : [1.38, 1.5];
+  const r = (right - left) / 2;
+  // 반쯤 감은 눈은 눈꺼풀 선이 제자리에 있게 위쪽을 붙잡고 키운다. 뜬 눈은 앞머리에 가리지 않게 조금 내린다.
+  const base = isOpen ? (top + bottom) / 2 : top;
+  const cy = isOpen ? base + 1.4 : top;
+  const kx = isOpen ? reachOf(r) / r : 1.52;
+  const ky = isOpen ? kx * 1.24 : 1.7;
   const grow: TWarp = (x, y, out) => {
     out.x = cx + (x - cx) * kx;
-    out.y = cy + (y - cy) * ky;
+    out.y = cy + (y - base) * ky;
   };
   const path = pathOf(pupil, grow);
-  const rx = ((right - left) / 2) * kx;
+  const rx = r * kx;
   const ry = isOpen ? ((bottom - top) / 2) * ky : (bottom - top) * ky;
   const from = isOpen ? cy - ry : cy - ry * 0.5;
   const to = cy + ry;
 
   const iris = ctx.createLinearGradient(0, from, 0, to);
-  iris.addColorStop(0, "#1c1012");
-  iris.addColorStop(0.42, "#2f1a1a");
-  iris.addColorStop(1, "#7d4a39");
+  iris.addColorStop(0, "#170c0f");
+  iris.addColorStop(0.36, "#2c1718");
+  iris.addColorStop(0.7, "#6b3b2d");
+  iris.addColorStop(1, "#b26d4c");
   ctx.fillStyle = iris;
   ctx.fill(path);
 
   ctx.save();
-  ctx.globalCompositeOperation = "source-atop";
-  const pool = ctx.createRadialGradient(cx, to - ry * 0.28, 0, cx, to - ry * 0.28, rx * 1.05);
-  pool.addColorStop(0, "rgba(255, 190, 140, 0.85)");
-  pool.addColorStop(0.55, "rgba(222, 130, 92, 0.42)");
+  ctx.clip(path);
+  const pool = ctx.createRadialGradient(cx, to - ry * 0.2, 0, cx, to - ry * 0.2, rx * 1.05);
+  pool.addColorStop(0, "rgba(255, 206, 150, 0.95)");
+  pool.addColorStop(0.5, "rgba(236, 148, 98, 0.5)");
   pool.addColorStop(1, "rgba(160, 84, 60, 0)");
   ctx.fillStyle = pool;
   ctx.fillRect(cx - rx, from, rx * 2, to - from);
-  ctx.strokeStyle = "#1c1012";
-  ctx.lineWidth = 1.3;
+  if (isOpen) {
+    ctx.strokeStyle = "rgba(255, 226, 180, 0.24)";
+    ctx.lineWidth = 0.5;
+    ctx.beginPath();
+    for (let i = 0; i < 9; i++) {
+      const angle = Math.PI * (0.12 + (i / 8) * 0.76);
+      ctx.moveTo(cx + Math.cos(angle) * rx * 0.5, cy + Math.sin(angle) * ry * 0.5);
+      ctx.lineTo(cx + Math.cos(angle) * rx * 0.86, cy + Math.sin(angle) * ry * 0.86);
+    }
+    ctx.stroke();
+    const core = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
+    core.addColorStop(0, "rgba(18, 8, 11, 0.96)");
+    core.addColorStop(0.62, "rgba(18, 8, 11, 0.82)");
+    core.addColorStop(1, "rgba(18, 8, 11, 0)");
+    ctx.save();
+    ctx.translate(cx, cy - ry * 0.04);
+    ctx.scale(rx * 0.62, ry * 0.6);
+    ctx.fillStyle = core;
+    ctx.fillRect(-1, -1, 2, 2);
+    ctx.restore();
+  }
+  ctx.strokeStyle = "#1c0f12";
+  ctx.lineWidth = 2.2;
   ctx.stroke(path);
   ctx.fillStyle = "#ffffff";
   if (isOpen) {
-    oval(ctx, cx - rx * 0.26, cy - ry * 0.4, rx * 0.36, ry * 0.27, -0.35);
+    oval(ctx, cx - rx * 0.3, cy - ry * 0.4, rx * 0.36, ry * 0.28, -0.3);
     ctx.fill();
-    ctx.globalAlpha = 0.85;
-    oval(ctx, cx + rx * 0.36, cy + ry * 0.36, rx * 0.15, ry * 0.12);
+    ctx.globalAlpha = 0.92;
+    oval(ctx, cx + rx * 0.38, cy + ry * 0.34, rx * 0.17, ry * 0.14);
+    ctx.fill();
+    ctx.globalAlpha = 0.5;
+    oval(ctx, cx + rx * 0.1, cy - ry * 0.68, rx * 0.12, ry * 0.08);
     ctx.fill();
   } else {
     oval(ctx, cx - rx * 0.3, cy + ry * 0.3, rx * 0.22, ry * 0.16);
     ctx.fill();
   }
   ctx.restore();
+  if (!isOpen) return;
 
-  if (!isLashed || !isOpen) return;
-  // 바깥 눈꼬리로 살짝 빠지는 속눈썹 한 가닥
+  // 윗눈꺼풀 선. 바깥 눈꼬리로 갈수록 두꺼워지고 끝이 살짝 빠진다.
   const side = cx < 100 ? -1 : 1;
-  ctx.strokeStyle = "#1c1012";
-  ctx.lineWidth = 1.7;
+  const at = (angle: number, k: number): [number, number] => [cx + side * Math.cos(angle) * rx * k, cy - Math.sin(angle) * ry * k];
+  const thick = isLashed ? 1.24 : 1.15;
+  ctx.fillStyle = "#1c0f12";
   ctx.beginPath();
-  ctx.moveTo(cx - side * rx * 0.55, cy - ry * 0.86);
-  ctx.quadraticCurveTo(cx + side * rx * 0.5, cy - ry * 1.16, cx + side * rx * 1.02, cy - ry * 0.42);
-  ctx.lineTo(cx + side * (rx * 1.02 + 2.5), cy - ry * 0.62);
+  ctx.moveTo(...at(2.62, 0.98));
+  for (let angle = 2.5; angle > 0.36; angle -= 0.12) ctx.lineTo(...at(angle, 1.02 + (thick - 1.02) * ((2.62 - angle) / 2.3)));
+  const [tipX, tipY] = at(0.36, 1);
+  ctx.lineTo(tipX + side * (isLashed ? 3.6 : 1.7), tipY - (isLashed ? 2.4 : 0.9));
+  ctx.lineTo(...at(0.16, 0.98));
+  for (let angle = 0.3; angle < 2.6; angle += 0.12) ctx.lineTo(...at(angle, 0.94));
+  ctx.fill();
+  if (!isLashed) return;
+  ctx.strokeStyle = "#1c0f12";
+  ctx.lineWidth = 1.3;
+  ctx.beginPath();
+  ctx.moveTo(...at(0.72, 1.12));
+  ctx.quadraticCurveTo(...at(0.72, 1.3), at(0.72, 1.36)[0] + side * 1.6, at(0.72, 1.36)[1] - 0.6);
   ctx.stroke();
 };
 
@@ -105,7 +148,7 @@ export const plainSheet = (inks: IInk[], ratio: number) =>
 
 export const eyeSheet = (inks: IInk[], ratio: number, isLashed: boolean) => {
   const box = boxOf(inks);
-  return flatSheet({ left: box.left - 6, right: box.right + 6, top: box.top - 6, bottom: box.bottom + 6 }, ratio, ctx => {
+  return flatSheet({ left: box.left - 11, right: box.right + 11, top: box.top - 11, bottom: box.bottom + 11 }, ratio, ctx => {
     for (const ink of inks) if (ink.fill === INK) drawPupil(ctx, ink, isLashed);
   });
 };
@@ -158,6 +201,8 @@ export const faceSheet = (inks: IInk[], ratio: number) =>
     for (const ink of inks) {
       const path = pathOf(ink);
       ctx.save();
+      // 눈동자를 키운 만큼 눈 밑에 고인 눈물도 내려야 눈을 가로지르지 않는다.
+      if (ink.part === "eye" && ink.stroke === TEAR_LINE && !ink.fill) ctx.translate(0, 3);
       if (ink.fill && ink.part === "mouth" && ink.fill === "#e8695a") drawMouth(ctx, ink);
       else if (ink.fill && !ink.stroke && ink.fillOpacity < 0.9) drawBlush(ctx, ink, ink.fillOpacity);
       else {
@@ -170,7 +215,7 @@ export const faceSheet = (inks: IInk[], ratio: number) =>
           const isInk = ink.stroke === INK;
           ctx.globalAlpha = ink.strokeOpacity;
           ctx.strokeStyle = isInk ? (ink.fill ? lineOf(ink.fill) : FACE_LINE) : ink.stroke;
-          ctx.lineWidth = ink.width * (isInk ? 0.68 : 0.85);
+          ctx.lineWidth = ink.width * (isInk ? (ink.part === "eye" ? 0.8 : 0.68) : 0.85);
           ctx.lineCap = ink.cap;
           ctx.stroke(path);
         }

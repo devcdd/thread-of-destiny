@@ -49,13 +49,21 @@ const strandAt = (x: number, y: number) => {
   const along = Math.hypot((x - 100) * 0.72, dy);
   const broad = noise(across * 6 + 40, along * 0.022);
   const fine = noise(across * 22 + 90, along * 0.03);
-  const crown = Math.exp(-(((along - 27 - (broad - 0.5) * 5 + across * across * 5) / (4.6 + 4.2 * broad + 2.4 * fine)) ** 2)) * smoothstep(-1, -0.45, -Math.abs(across + 0.1));
-  const sheen = Math.exp(-(((along - 32) / 17) ** 2)) * 0.2;
-  const tips = Math.exp(-(((along - 122 - (broad - 0.5) * 16) / 13) ** 2)) * 0.22;
+  const lock = across * 4.6 + (noise(across * 2.1 + 9, along * 0.018) - 0.5) * 1.1 + 0.5;
+  const place = lock - Math.floor(lock);
+  const own = noise(Math.floor(lock) * 3.7 + 20, 0.5);
+  const parted = smoothstep(16, 62, along);
+  const crease = (1 - smoothstep(0, 0.13, Math.min(place, 1 - place))) * parted;
+  const bow = 1 - (2 * place - 1) ** 2;
+  const middle = along - 37 - (own - 0.5) * 7 - (1 - bow) * 5 + across * across * 6;
+  const reach = 1.2 + (4.4 + 2.6 * own) * bow;
+  const crown = (1 - smoothstep(0.2, 1, Math.abs(middle) / reach)) * (1 - smoothstep(0.68, 1.12, Math.abs(across + 0.06))) * (0.72 + 0.4 * fine);
+  const sheen = Math.exp(-(((along - 36) / 17) ** 2)) * 0.16;
+  const tips = Math.exp(-(((along - 122 - (own - 0.5) * 22) / 12) ** 2)) * 0.26 * bow;
   return {
-    tone: (0.86 + 0.2 * broad + 0.1 * fine) * (0.9 + 0.32 * smoothstep(10, 150, along)),
-    lean: (broad - 0.5) * 0.42 + (fine - 0.5) * 0.2,
-    gleam: crown * (0.62 + 0.38 * broad) + sheen + tips,
+    tone: (0.88 + 0.14 * broad + 0.1 * fine) * (0.92 + 0.16 * own) * (1 - 0.3 * crease) * (0.9 + 0.32 * smoothstep(10, 150, along)),
+    lean: (0.5 - place) * 0.7 * parted + (broad - 0.5) * 0.24 + (fine - 0.5) * 0.2,
+    gleam: crown * 0.95 + sheen + tips,
   };
 };
 
@@ -98,7 +106,7 @@ const lightMapsOf = ({ width, height, data }: ICells<Float32Array>, { sunFrom, p
       const light = (shade + (SUNLIT[c]! - shade) * sun) * tone + edge * edge * 0.16 * (1 - hair * 0.7) + bounce * [1, 0.86, 0.6][c]!;
       const shown = toScreen(light);
       multiply.data[i * 4 + c] = Math.min(255, shown * 255);
-      add.data[i * 4 + c] = Math.min(255, (Math.max(0, shown - 1) * 0.7 + spec + rim * [0.1, 0.13, 0.18][c]! + gleam * [0.34, 0.27, 0.22][c]!) * 255);
+      add.data[i * 4 + c] = Math.min(255, (Math.max(0, shown - 1) * 0.7 + spec + rim * [0.1, 0.13, 0.18][c]! + gleam * [0.42, 0.36, 0.29][c]!) * 255);
     }
     multiply.data[i * 4 + 3] = 255;
     add.data[i * 4 + 3] = 255;
@@ -116,7 +124,8 @@ export const lightOnce = (paint: HTMLCanvasElement, relief: ICells<Float32Array>
   const ctx = image.getContext("2d")!;
   ctx.imageSmoothingQuality = "high";
   const [multiply, add] = lightMapsOf(relief, options);
-  ctx.drawImage(paint, 0, 0);
+  // 반투명한 가장자리에 빛 그림의 흰색이 섞이면 밝은 테가 남아서, 겹쳐 그려 제 색으로 채워 둔다.
+  for (let i = 0; i < 4; i++) ctx.drawImage(paint, 0, 0);
   ctx.globalCompositeOperation = "multiply";
   ctx.drawImage(multiply, 0, 0, image.width, image.height);
   ctx.globalCompositeOperation = "lighter";

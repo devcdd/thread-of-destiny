@@ -163,16 +163,23 @@ void main() {
     vec2 strand = strandOf(v_rest);
     float broad = noise(vec2(strand.x * 6.0 + 40.0, strand.y * 0.022));
     float fine = noise(vec2(strand.x * 22.0 + 90.0, strand.y * 0.03));
-    albedo *= mix(1.0, 0.86 + 0.2 * broad + 0.1 * fine, hair);
+    // 머리카락은 가닥이 뭉친 덩어리로 갈라진다. 덩어리마다 가운데가 볼록하고 사이에 골이 진다.
+    float lock = strand.x * 4.6 + (noise(vec2(strand.x * 2.1 + 9.0, strand.y * 0.018)) - 0.5) * 1.1 + 0.5;
+    float place = fract(lock);
+    float own = noise(vec2(floor(lock) * 3.7 + 20.0, 0.5));
+    float parted = smoothstep(16.0, 62.0, strand.y);
+    float crease = smoothstep(0.13, 0.0, min(place, 1.0 - place)) * parted;
+    albedo *= mix(1.0, (0.88 + 0.14 * broad + 0.1 * fine) * (0.92 + 0.16 * own) * (1.0 - 0.3 * crease), hair);
     albedo *= mix(1.0, mix(0.9, 1.22, smoothstep(10.0, 150.0, strand.y)), hair);
-    slope.x += hair * ((broad - 0.5) * 0.42 + (fine - 0.5) * 0.2);
-    // 정수리 둘레에 맺히는 윤기. 가닥마다 길이가 조금씩 달라서 끝이 들쭉날쭉하다.
-    float reach = 4.6 + 4.2 * broad + 2.4 * fine;
-    float middle = strand.y - 27.0 - (broad - 0.5) * 5.0 + strand.x * strand.x * 5.0;
-    float crown = exp(-pow(middle / reach, 2.0)) * smoothstep(1.0, 0.45, abs(strand.x + 0.1));
-    float sheen = exp(-pow((strand.y - 32.0) / 17.0, 2.0)) * 0.2;
-    float tips = exp(-pow((strand.y - 122.0 - (broad - 0.5) * 16.0) / 13.0, 2.0)) * 0.22;
-    ring = hair * (crown * (0.62 + 0.38 * broad) + sheen + tips) * u_shine;
+    slope.x += hair * ((0.5 - place) * 0.7 * parted + (broad - 0.5) * 0.24 + (fine - 0.5) * 0.2);
+    // 머리를 두르는 윤기 띠. 덩어리마다 높이가 다르고 끝으로 갈수록 가늘어져서 톱니처럼 맺힌다.
+    float bow = 1.0 - pow(2.0 * place - 1.0, 2.0);
+    float middle = strand.y - 37.0 - (own - 0.5) * 7.0 - (1.0 - bow) * 5.0 + strand.x * strand.x * 6.0;
+    float reach = 1.2 + (4.4 + 2.6 * own) * bow;
+    float crown = smoothstep(1.0, 0.2, abs(middle) / reach) * smoothstep(1.12, 0.68, abs(strand.x + 0.06)) * (0.72 + 0.4 * fine);
+    float sheen = exp(-pow((strand.y - 36.0) / 17.0, 2.0)) * 0.16;
+    float tips = exp(-pow((strand.y - 122.0 - (own - 0.5) * 22.0) / 12.0, 2.0)) * 0.26 * bow;
+    ring = hair * (crown * 0.95 + sheen + tips) * u_shine;
   }
 
   float cloth = (1.0 - skin) * (1.0 - hair);
@@ -209,7 +216,7 @@ void main() {
   color += u_sunColor * spec * (u_gloss + skin * 0.05 + shiny * 0.3);
   // 가죽과 나일론은 창문이 비친 것처럼 넓은 빛이 한 줄 더 맺힌다.
   color += (albedo * 0.6 + 0.12) * u_sunColor * shiny * smoothstep(0.86, 0.97, dot(n, normalize(vec3(-0.5, -0.36, 0.78)))) * 0.55;
-  color += (albedo * 1.5 + vec3(0.07, 0.055, 0.05)) * u_sunColor * ring;
+  color += (albedo * 1.35 + vec3(0.19, 0.16, 0.13)) * u_sunColor * ring;
   color += albedo * u_glow;
   color = mix(color, u_haze.rgb, u_haze.a);
 
