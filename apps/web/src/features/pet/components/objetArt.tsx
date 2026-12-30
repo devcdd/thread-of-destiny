@@ -25,6 +25,18 @@ export const ZONE_ANCHORS: Record<TFurnitureZone, readonly [number, number]> = {
 const HEART = "M0 10 c-8-5-13-9-13-15 0-4 3-7 6-7 3 0 5 2 7 5 2-3 4-5 7-5 3 0 6 3 6 7 0 6-5 10-13 15Z";
 const STAR = "M0 -10 l3 6.4 7 .8 -5.2 4.7 1.5 6.9 -6.3 -3.6 -6.3 3.6 1.5 -6.9 -5.2 -4.7 7 -.8 Z";
 
+/** 올리브 나무의 잎. 가장자리 잎부터 그려서 가운데 잎이 위로 온다 */
+const OLIVE_LEAVES = Array.from({ length: 46 }, (_, index) => {
+  const angle = index * 2.4;
+  const away = Math.sqrt(1 - (index + 0.5) / 46);
+  return {
+    x: +(Math.cos(angle) * away * 24 - 1).toFixed(1),
+    y: +(Math.sin(angle) * away * 15.5 - 62).toFixed(1),
+    turn: +((angle * 180) / Math.PI + 90 + Math.sin(index * 3.7) * 40).toFixed(1),
+    fill: ["#a9c79a", "#8fb585", "#c2d8ae"][index % 3],
+  };
+});
+
 const Heart = ({ x, y, k = 1, fill = "#e8695a", turn = 0, line = 2 }: { x: number; y: number; k?: number; fill?: string; turn?: number; line?: number }) => (
   <path d={HEART} transform={`translate(${x} ${y}) rotate(${turn}) scale(${k})`} fill={fill} strokeWidth={line / k} />
 );
@@ -38,7 +50,11 @@ const Flame = ({ x, y, k = 1, part = "flame" }: { x: number; y: number; k?: numb
   </g>
 );
 const Tulip = ({ x, y, k = 1, fill, turn = 0 }: { x: number; y: number; k?: number; fill: string; turn?: number }) => (
-  <path d="M-5 0 C-8 -4 -7 -10 -6 -13 L-2.6 -9 L0 -14 L2.6 -9 L6 -13 C7 -10 8 -4 5 0 C2 2 -2 2 -5 0 Z" transform={`translate(${x} ${y}) rotate(${turn}) scale(${k})`} fill={fill} strokeWidth={2 / k} />
+  <g transform={`translate(${x} ${y}) rotate(${turn}) scale(${k})`} strokeWidth={1.7 / k}>
+    <path d="M0 1.4 C-7.6 1.4 -9.4 -6 -6.8 -13 C-2.4 -10.4 0 -5 0 1.4 Z M0 1.4 C7.6 1.4 9.4 -6 6.8 -13 C2.4 -10.4 0 -5 0 1.4 Z" fill={fill} />
+    <path d="M0 1.6 C-5.6 0 -5.4 -9 0 -14.6 C5.4 -9 5.6 0 0 1.6 Z" fill={fill} />
+    <path d="M-1.6 -3 C-2 -6 -1.2 -8.6 0 -10.4" stroke="#ffffff" strokeOpacity={0.55} strokeWidth={1.5} />
+  </g>
 );
 const Daisy = ({ x, y, k = 1, fill = "#ffffff" }: { x: number; y: number; k?: number; fill?: string }) => (
   <g transform={`translate(${x} ${y}) scale(${k})`} strokeWidth={1.6 / k}>
@@ -64,10 +80,17 @@ const MonsteraLeaf = ({ x, y, k = 1, turn = 0, fill }: { x: number; y: number; k
     <path d="M0 -1 V-22" strokeWidth={1.4 / k} strokeOpacity={0.55} />
   </g>
 );
+/** 이삭의 잔털. 좌우로 번갈아 뻗고 가운데가 가장 길다 */
+const PLUME_HAIRS = Array.from({ length: 34 }, (_, index) => {
+  const rise = index / 33;
+  const reach = (index % 2 ? 1 : -1) * 9.4 * Math.sin(Math.PI * (0.16 + rise * 0.72));
+  return `M0 ${(-1 - rise * 28).toFixed(1)} q${(reach * 0.55).toFixed(1)} -1.6 ${reach.toFixed(1)} -${(5.4 + rise * 2).toFixed(1)}`;
+});
 const Plume = ({ x, y, k = 1, turn = 0 }: { x: number; y: number; k?: number; turn?: number }) => (
   <g transform={`translate(${x} ${y}) rotate(${turn}) scale(${k})`}>
-    <path d="M0 0 C-6 -2 -8 -8 -5.4 -11 C-9.4 -14 -8.6 -20 -5 -21.6 C-7.4 -26 -4 -31 1 -35 C5 -31 7.4 -27 5.4 -22 C9 -20 9.4 -14 5.6 -11 C8 -7 6 -2 0 0 Z" fill="#efdfc0" strokeWidth={2.2 / k} />
-    <path d="M0 -4 C.6 -12 0 -20 1 -28 M-3 -13 l3 3 M4 -17 l-3.4 3 M-2 -23 l2.6 2.6" stroke="#c9a574" strokeWidth={1.5 / k} />
+    <path d="M0 1 C-8 -5 -9.4 -16 -5 -26 C-3.4 -30 -1.4 -32 0 -34 C1.4 -32 3.4 -30 5 -26 C9.4 -16 8 -5 0 1 Z" fill="#e6cfa4" stroke="#c4a06c" strokeWidth={1.6} />
+    <path d={PLUME_HAIRS.join(" ")} stroke="#c4a06c" strokeWidth={2.6} strokeOpacity={0.55} />
+    <path d={PLUME_HAIRS.join(" ")} stroke="#fbeed2" strokeWidth={1.5} />
   </g>
 );
 const Crane = ({ y, fill, isLeft }: { y: number; fill: string; isLeft: boolean }) => (
@@ -81,11 +104,12 @@ const SILL: Record<string, ReactNode> = {
   mushroom: (
     <>
       <circle data-part="glow" cx="0" cy="-26" r="25" fill="#ffe2a8" opacity="0.5" stroke="none" />
-      <path d="M-8 0 C-9 -7 -7 -14 -5 -19 L5 -19 C7 -14 9 -7 8 0 C3 1.6 -3 1.6 -8 0 Z" fill="#fff6ec" />
-      <path d="M-21 -18 C-22 -32 -12 -41 0 -41 C12 -41 22 -32 21 -18 C11 -14 -11 -14 -21 -18 Z" fill="#e8695a" />
-      <g fill="#fff6ec" stroke="none">
-        <circle cx="-10" cy="-27" r="3.6" /><circle cx="3" cy="-34" r="3.2" /><circle cx="12" cy="-24" r="3.4" /><circle cx="-1" cy="-22" r="2.2" />
-      </g>
+      <path d="M-9 0 C-11.4 -7 -8 -14 -6 -21 L6 -21 C8 -14 11.4 -7 9 0 C4 1.8 -4 1.8 -9 0 Z" fill="#fff6ec" strokeWidth={2.4} />
+      <path d="M-16 -18.4 C-12 -14.6 12 -14.6 16 -18.4 C10 -22 -10 -22 -16 -18.4 Z" fill="#f6dcc2" strokeWidth={1.8} />
+      <path d="M-9 -20 l-2.4 3.4 M-3.4 -21 l-1 5 M3.4 -21 l1 5 M9 -20 l2.4 3.4" stroke="#d9b594" strokeWidth={1.3} />
+      <path d="M-23 -19 C-26 -34 -12 -43 0 -43 C12 -43 26 -34 23 -19 C21 -15.6 16 -17.6 13 -19.6 C6 -21.8 -6 -21.8 -13 -19.6 C-16 -17.6 -21 -15.6 -23 -19 Z" fill="#e8695a" strokeWidth={2.6} />
+      <path d="M-16 -30 C-16 -34 -10 -35 -8.6 -31 C-8 -27.4 -14.6 -26 -16 -30 Z M-1 -37.4 C0 -41 8 -41 8 -36.4 C8 -32.4 0 -33 -1 -37.4 Z M11 -27 C11 -31 17.4 -31 18 -27 C18 -23.4 12.4 -23 11 -27 Z M-3.4 -26 C-3 -29 3 -29 3 -25.6 C2.6 -22.8 -3 -23 -3.4 -26 Z" fill="#fff6ec" stroke="none" />
+      <path d="M-14 -37.6 C-11 -39.6 -8 -40.6 -5.4 -41" stroke="#ffb3a4" strokeWidth={2.4} />
     </>
   ),
   lava: (
@@ -163,7 +187,7 @@ const SILL: Record<string, ReactNode> = {
       <path d="M-13 0 C-17 -9 -14 -20 -8 -22 L8 -22 C14 -20 17 -9 13 0 C5 2 -5 2 -13 0 Z" fill="#ffffff" />
       <path d="M-14 -29 C-15 -35 -15 -40 -13 -45 L-6.6 -40.6 C-3 -42 3 -42 6.6 -40.6 L13 -45 C15 -40 15 -35 14 -29 C12 -20 -12 -20 -14 -29 Z" fill="#ffffff" />
       <path d="M-12.4 -42 l3.6 2.4 -3.4 2.4 Z M12.4 -42 l-3.6 2.4 3.4 2.4 Z" fill="#f7b2c4" stroke="none" />
-      <path d="M-8.6 -31 c1.4 -1.8 3.2 -1.8 4.6 0 M4 -31 c1.4 -1.8 3.2 -1.8 4.6 0 M-2 -28 c1 1.4 3 1.4 4 0" strokeWidth={1.8} />
+      <path d="M-9.6 -31 c1.6 -2.4 4 -2.4 5.6 0 M4 -31 c1.6 -2.4 4 -2.4 5.6 0 M-2.6 -28 c.6 1.4 2 1.4 2.6 0 c.6 1.4 2 1.4 2.6 0" strokeWidth={1.8} /><path d="M-1.4 -29.6 h2.8 l-1.4 1.6 Z" fill="#f08a9c" strokeWidth={0.9} /><ellipse cx="-9.6" cy="-27.2" rx="2.4" ry="1.5" fill="#f79aa6" opacity="0.7" stroke="none" /><ellipse cx="9.6" cy="-27.2" rx="2.4" ry="1.5" fill="#f79aa6" opacity="0.7" stroke="none" />
       <path d="M-10 -21.4 C-4 -18.6 4 -18.6 10 -21.4" stroke="#e8695a" strokeWidth={3.4} />
       <circle cx="0" cy="-17.6" r="2.8" fill="#f6cf5f" strokeWidth={1.6} />
       <path d="M-6 -12 C-2 -13 2 -13 6 -12 C7 -8 7 -5 6 -2 C2 -1 -2 -1 -6 -2 C-7 -5 -7 -8 -6 -12 Z" fill="#f6cf5f" strokeWidth={2} />
@@ -232,7 +256,7 @@ const UNDER: Record<string, ReactNode> = {
       <path d="M-7 -7 v6 m-4 1 h7 M4 -7 v6 m-4 1 h7" stroke="#e8923f" strokeWidth={3} />
       <path d="M-23 -17 C-20 -30 -6 -31 4 -28 C8 -33 7 -40 6.6 -46 C6 -55 15 -59 21 -54 C25 -50 24 -45 20.6 -42 C18 -36 20 -28 18 -19 C15 -6 -13 -3 -23 -17 Z" fill="#ffffff" />
       <path d="M22 -52 C26 -52 30 -50 32 -47.6 C29 -45.6 25 -45 22.4 -46 Z" fill="#f5a55a" strokeWidth={2.2} />
-      <circle cx="16.4" cy="-49.6" r="1.8" fill="#2d2b28" stroke="none" />
+      <ellipse cx="16.4" cy="-49.8" rx="2.2" ry="2.55" fill="#2d2b28" stroke="none"/><circle cx="15.74" cy="-50.79" r="0.88" fill="#ffffff" stroke="none"/><ellipse cx="13.6" cy="-45" rx="2.4" ry="1.5" fill="#f79aa6" opacity="0.6" stroke="none" />
       <path d="M-14 -21 C-7 -26 3 -24 7 -17 C1 -11 -9 -12 -14 -21 Z" fill="#fff6ec" strokeWidth={2.2} />
       <path d="M8 -37.4 C12 -35.4 16 -35.6 19.6 -37.6" stroke="#8fb4e3" strokeWidth={3.6} />
       <path d="M13 -35.4 l-7 -2.6 1 7 Z M13 -35.4 l7 -1.6 -2.4 6.6 Z" fill="#8fb4e3" strokeWidth={1.8} />
@@ -292,7 +316,7 @@ const UNDER: Record<string, ReactNode> = {
       <path d="M-18 -1 C-26 -10 -18 -26 0 -26 C18 -26 26 -10 18 -1 C6 1.6 -6 1.6 -18 -1 Z" fill="#ffffff" />
       <circle cx="0" cy="-34" r="13" fill="#ffffff" />
       <path d="M-11.6 -27 C-4 -23 4 -23 11.6 -27 L12.4 -22.6 C4 -18.4 -4 -18.4 -12.4 -22.6 Z" fill="#e8695a" strokeWidth={2.2} /><path d="M6 -21.4 l1.6 10 5 -1.6 -2.4 -9.6 Z" fill="#e8695a" strokeWidth={2.2} />
-      <circle cx="-4.6" cy="-36" r="1.7" fill="#2d2b28" stroke="none" /><circle cx="4.6" cy="-36" r="1.7" fill="#2d2b28" stroke="none" />
+      <ellipse cx="-5" cy="-36.4" rx="2.1" ry="2.44" fill="#2d2b28" stroke="none"/><circle cx="-5.63" cy="-37.34" r="0.84" fill="#ffffff" stroke="none"/><ellipse cx="5" cy="-36.4" rx="2.1" ry="2.44" fill="#2d2b28" stroke="none"/><circle cx="4.37" cy="-37.34" r="0.84" fill="#ffffff" stroke="none"/><ellipse cx="-8.4" cy="-32.4" rx="2" ry="1.3" fill="#f79aa6" opacity="0.7" stroke="none" /><ellipse cx="8.8" cy="-32.4" rx="2" ry="1.3" fill="#f79aa6" opacity="0.7" stroke="none" />
       <path d="M0 -33.4 l8 1.8 -7.6 1.6 Z" fill="#f5a55a" strokeWidth={1.6} />
       <path d="M0 -14 v.1 M0 -8 v.1" strokeWidth={3.4} />
       <path d="M-15 -43 C-6 -46 6 -46 15 -43 L14.4 -39.6 C6 -42.4 -6 -42.4 -14.4 -39.6 Z" fill="#44567a" strokeWidth={2.2} /><path d="M-9 -44.4 C-10 -50 -9.6 -55 -8.6 -58 L8.6 -58 C9.6 -55 10 -50 9 -44.4 C3 -46 -3 -46 -9 -44.4 Z" fill="#44567a" strokeWidth={2.4} />
@@ -529,7 +553,7 @@ const CORNER: Record<string, ReactNode> = {
       <path d="M0 -170 V10" strokeWidth={2} /><circle cx="0" cy="12" r="3" fill="#f6cf5f" strokeWidth={1.8} />
       <path d="M-17 62 V34 C-17 21 -9 15 0 15 C9 15 17 21 17 34 V62 Z" fill="#fff6ec" fillOpacity={0.3} strokeWidth={2.6} />
       <path d="M-12 50 H12" stroke="#c9966b" strokeWidth={2.6} />
-      <g data-part="bird"><path d="M-8 43 C-8 35 0 33 4 37 C10 38 9 46 4 48 C-1 50 -7 49 -8 43 Z" fill="#8fb4e3" strokeWidth={2} /><path d="M7.4 40 l4.6 1.6 -4.4 1.6 Z" fill="#f5a55a" strokeWidth={1.3} /><circle cx="3.4" cy="40" r="1.2" fill="#2d2b28" stroke="none" /><path d="M-8 44 l-5 4 6 0" fill="#8fb4e3" strokeWidth={1.7} /></g>
+      <g data-part="bird"><path d="M-7 43 C-11 44 -14 47 -14.6 49.4 C-11 50.4 -7 49.6 -4 47.6 Z" fill="#7ba4d8" strokeWidth={1.7} /><path d="M-9 41 C-9.4 32.6 0 30 5 33.6 C11 35.4 11.4 44.6 5.6 48 C0 50.6 -8 49 -9 41 Z" fill="#a4c4ec" strokeWidth={2} /><path d="M0 48.8 C6 48.6 10 44.6 9.4 40.6 C5 40.6 1 44 0 48.8 Z" fill="#fff6ec" stroke="none" /><path d="M-6.4 41 C-3 38.6 1 40 1.6 43.4 C-1 46.6 -5.6 45.6 -6.4 41 Z" fill="#7ba4d8" strokeWidth={1.5} /><path d="M9.4 38.4 l4.8 1.8 -4.8 1.8 Z" fill="#f5a55a" strokeWidth={1.3} /><ellipse cx="5.4" cy="37.6" rx="1.5" ry="1.74" fill="#2d2b28" stroke="none"/><circle cx="4.95" cy="36.93" r="0.6" fill="#ffffff" stroke="none"/></g>
       <path d="M-9 62 V24 C-8 19 -4 16 0 15 C4 16 8 19 9 24 V62 M0 15 V34" stroke="#c9a24a" strokeWidth={1.7} />
       <path d="M-20 62 C-7 60 7 60 20 62 L18.6 68 C7 70 -7 70 -18.6 68 Z" fill="#f6cf5f" strokeWidth={2.4} />
     </>
@@ -567,12 +591,14 @@ const STAND: Record<string, ReactNode> = {
   kokeshi: (
     <>
       <circle data-part="glow" cx="0" cy="-74" r="26" fill="#fff3c4" opacity="0.5" stroke="none" />
-      <path d="M-13 0 C-18 -14 -17 -38 -9 -56 L9 -56 C17 -38 18 -14 13 0 C4 2 -4 2 -13 0 Z" fill="#a8ddd0" />
-      <path d="M-15.6 -22 C-5 -19 5 -19 15.6 -22 M-15.4 -28 C-5 -25 5 -25 15.4 -28" stroke="#e8695a" strokeWidth={3} />
-      <Daisy x={0} y={-41} k={0.72} fill="#fff6ec" />
-      <circle cx="0" cy="-71" r="16.4" fill="#fffaf0" />
-      <path d="M-6.4 -70 c1.2 1.4 3 1.4 4.2 0 M2.2 -70 c1.2 1.4 3 1.4 4.2 0 M-1.6 -65.6 c1 1 2.2 1 3.2 0" strokeWidth={1.7} />
-      <path d="M-10 -80 c2 -3 4.6 -4.6 7 -5" stroke="#ffffff" strokeWidth={2.6} />
+      <path d="M-13 0 C-19 -14 -18 -38 -9 -56 L9 -56 C18 -38 19 -14 13 0 C4 2 -4 2 -13 0 Z" fill="#a8ddd0" />
+      <path d="M-9.6 -55 L0 -44 L9.6 -55" stroke="#fff6ec" strokeWidth={4} /><path d="M-9.6 -55 L0 -44 L9.6 -55" stroke="#e8695a" strokeWidth={1.8} />
+      <path d="M-16.6 -27 C-5 -24 5 -24 16.6 -27 L16.8 -18 C5 -15 -5 -15 -16.8 -18 Z" fill="#e8695a" strokeWidth={2} /><path d="M-16 -22.6 C-5 -19.6 5 -19.6 16 -22.6" stroke="#f6cf5f" strokeWidth={2} />
+      <Daisy x={-6} y={-35} k={0.52} fill="#fff6ec" /><Daisy x={6.4} y={-9} k={0.62} fill="#f7b2c4" /><Daisy x={-7} y={-7} k={0.46} fill="#fff6ec" />
+      <circle cx="0" cy="-71" r="16.8" fill="#fff4e2" />
+      <path d="M-17.4 -68 C-21 -86 -10 -91.6 0 -91.6 C10 -91.6 21 -86 17.4 -68 C15 -70 13.4 -74 13 -78 C5 -75 -5 -75 -13 -78 C-13.4 -74 -15 -70 -17.4 -68 Z" fill="#4c3a38" strokeWidth={2.4} /><path d="M-9 -85.6 C-5 -88 1 -88.4 5 -87.4" stroke="#8a6d66" strokeWidth={2.4} />
+      <path d="M-8.6 -69 c1.4 2 3.8 2 5.2 0 M3.4 -69 c1.4 2 3.8 2 5.2 0" strokeWidth={1.8} /><path d="M-1.8 -63.6 c1 1.2 2.6 1.2 3.6 0" stroke="#d9574a" strokeWidth={2} />
+      <ellipse cx="-9.6" cy="-64" rx="2.8" ry="1.7" fill="#f79aa6" opacity="0.75" stroke="none" /><ellipse cx="9.6" cy="-64" rx="2.8" ry="1.7" fill="#f79aa6" opacity="0.75" stroke="none" />
     </>
   ),
   tuliplamp: (
@@ -680,11 +706,21 @@ const GREEN: Record<string, ReactNode> = {
   ),
   olive: (
     <>
-      <path d="M0 -17 C1 -30 -2 -38 0 -48 M0 -36 C5 -42 9 -44 11 -50 M-.6 -40 C-6 -45 -9 -48 -11 -54" stroke="#8a6a4c" strokeWidth={3} />
-      <path d="M-20 -50 C-26 -62 -14 -74 -4 -70 C2 -82 20 -78 20 -66 C27 -58 20 -44 10 -46 C4 -40 -4 -42 -6 -46 C-12 -43 -18 -45 -20 -50 Z" fill="#a9c29a" strokeWidth={2.6} />
-      <path d="M-14 -58 c3 -2 5 -2 7 0 M-3 -64 c3 -2 5 -2 7 0 M8 -56 c3 -2 5 -2 7 0 M-4 -52 c3 -2 5 -2 7 0 M10 -68 c2 -1 4 -1 5 0" stroke="#5f8a5c" strokeWidth={2} />
-      <g fill="#5b6b45" strokeWidth={1.3}><circle cx="-10" cy="-52" r="2.2" /><circle cx="4" cy="-58" r="2.2" /><circle cx="15" cy="-60" r="2.2" /></g>
-      <path d="M-14 -17 C-15 -11 -13 -4 -10 0 C-3 1.6 3 1.6 10 0 C13 -4 15 -11 14 -17 C5 -15.4 -5 -15.4 -14 -17 Z" fill="#e8a27a" /><path d="M-15 -20 h30 v4 h-30 Z" fill="#e8a27a" strokeWidth={2.4} />
+      <path d="M-.4 -17 C1 -30 -2 -38 0 -50 M0 -34 C5 -41 10 -44 12 -52 M-.6 -38 C-6 -44 -10 -47 -12 -54" stroke="#8a6a4c" strokeWidth={4.4} />
+      <path d="M-23 -52 C-31 -62 -20 -77 -9 -74 C-4 -86 17 -84 18 -72 C29 -70 30 -52 20 -48 C13 -41 5 -43 1 -46 C-6 -41 -19 -43 -23 -52 Z" fill="#7d9f73" strokeWidth={2.2} />
+      {OLIVE_LEAVES.map(({ x, y, turn, fill }) => (
+        <path key={turn} d="M0 5 C-3.6 1 -3.6 -4 0 -8 C3.6 -4 3.6 1 0 5 Z" transform={`translate(${x} ${y}) rotate(${turn})`} fill={fill} strokeWidth={1.1} strokeOpacity={0.45} />
+      ))}
+      <g fill="#5b6b45" strokeWidth={1.2}>
+        <ellipse cx="-13" cy="-53" rx="2.3" ry="3" />
+        <ellipse cx="3" cy="-50" rx="2.3" ry="3" />
+        <ellipse cx="16" cy="-58" rx="2.3" ry="3" />
+        <ellipse cx="-4" cy="-67" rx="2.3" ry="3" />
+      </g>
+      <path d="M-13.6 -53.8 v.1 M2.4 -50.8 v.1 M15.4 -58.8 v.1 M-4.6 -67.8 v.1" stroke="#c7d6a6" strokeWidth={1.4} />
+      <path d="M-14 -17 C-15 -11 -13 -4 -10 0 C-3 1.6 3 1.6 10 0 C13 -4 15 -11 14 -17 C5 -15.4 -5 -15.4 -14 -17 Z" fill="#e8a27a" />
+      <path d="M-12.6 -9 C-4 -7 4 -7 12.6 -9" stroke="#f7c9a8" strokeWidth={2.2} />
+      <path d="M-15.4 -20 C-5 -18.6 5 -18.6 15.4 -20 L15 -15.4 C5 -14 -5 -14 -15 -15.4 Z" fill="#eeb08a" strokeWidth={2.2} />
     </>
   ),
   bigcactus: (
@@ -758,7 +794,7 @@ const RUG: Record<string, ReactNode> = {
       <ellipse cx="-56" cy="-14" rx="22" ry="8" fill="#d9a877" /><ellipse cx="56" cy="-14" rx="22" ry="8" fill="#d9a877" /><ellipse cx="-56" cy="-13" rx="11" ry="4" fill="#f3d3b0" stroke="none" /><ellipse cx="56" cy="-13" rx="11" ry="4" fill="#f3d3b0" stroke="none" />
       <ellipse cx="0" cy="2" rx="88" ry="21" fill="#d9a877" />
       <ellipse cx="0" cy="9" rx="36" ry="9.6" fill="#f3d3b0" strokeWidth={2.2} /><ellipse cx="0" cy="4.4" rx="9" ry="3" fill="#2d2b28" stroke="none" /><path d="M0 7 v4 M-10 12.6 c4 3 16 3 20 0" strokeWidth={2} />
-      <ellipse cx="-50" cy="-1" rx="6" ry="3" fill="#2d2b28" stroke="none" /><ellipse cx="50" cy="-1" rx="6" ry="3" fill="#2d2b28" stroke="none" /><ellipse cx="-62" cy="7" rx="10" ry="3.4" fill="#f7b2c4" stroke="none" /><ellipse cx="62" cy="7" rx="10" ry="3.4" fill="#f7b2c4" stroke="none" />
+      <ellipse cx="-50" cy="-1" rx="7.4" ry="3.8" fill="#2d2b28" stroke="none" /><ellipse cx="-52.4" cy="-2.4" rx="2.8" ry="1.3" fill="#ffffff" stroke="none" /><ellipse cx="50" cy="-1" rx="7.4" ry="3.8" fill="#2d2b28" stroke="none" /><ellipse cx="47.6" cy="-2.4" rx="2.8" ry="1.3" fill="#ffffff" stroke="none" /><ellipse cx="-62" cy="7" rx="10" ry="3.4" fill="#f7b2c4" stroke="none" /><ellipse cx="62" cy="7" rx="10" ry="3.4" fill="#f7b2c4" stroke="none" />
     </>
   ),
 };
@@ -774,7 +810,7 @@ const LEFT: Record<string, ReactNode> = {
         <path d="M0 -58 L-20 -57 C-23 -46 -23 -34 -21 -23 L0 -23 Z" fill="#f7b2c4" /><path d="M0 -58 L20 -57 C23 -46 23 -34 21 -23 L0 -23 Z" fill="#8fb4e3" />
         <path d="M0 -102 C-18 -102 -26 -94 -26 -79 C-26 -64 -18 -57 0 -57 Z" fill="#f7b2c4" /><path d="M0 -102 C18 -102 26 -94 26 -79 C26 -64 18 -57 0 -57 Z" fill="#8fb4e3" />
       </g>
-      <circle cx="-11" cy="-81" r="2.6" fill="#2d2b28" stroke="none" /><circle cx="11" cy="-81" r="2.6" fill="#2d2b28" stroke="none" />
+      <ellipse cx="-11" cy="-81" rx="3.2" ry="3.71" fill="#2d2b28" stroke="none"/><circle cx="-11.96" cy="-82.44" r="1.28" fill="#ffffff" stroke="none"/><ellipse cx="11" cy="-81" rx="3.2" ry="3.71" fill="#2d2b28" stroke="none"/><circle cx="10.04" cy="-82.44" r="1.28" fill="#ffffff" stroke="none"/><ellipse cx="-16.6" cy="-73" rx="3.6" ry="2.3" fill="#f2849a" opacity="0.6" stroke="none" /><ellipse cx="16.6" cy="-73" rx="3.6" ry="2.3" fill="#f7a6b6" opacity="0.7" stroke="none" />
       <ellipse cx="0" cy="-73" rx="8.4" ry="6" fill="#fff6ec" strokeWidth={2} /><path d="M-2.4 -75.4 h4.8 l-2.4 2.8 Z" fill="#2d2b28" strokeWidth={1.4} />
       <path d="M-18 -92 c2 -3 5 -5 8 -5.6 M14 -48 c2 .6 3 2 3.4 4 M-16 -46 c.4 -2 1.4 -3.4 3 -4" stroke="#ffffff" strokeWidth={2.8} /><Heart x={0} y={-40} k={0.62} line={2} />
     </>
@@ -837,14 +873,18 @@ const LEFT: Record<string, ReactNode> = {
 const RIGHT: Record<string, ReactNode> = {
   dachshund: (
     <>
-      <path d="M-42 -4 C-42 -12 -24 -14 0 -14 C24 -14 42 -12 42 -4 C40 2 -40 2 -42 -4 Z" fill="#a8ddd0" />
-      <g data-part="wag"><path d="M34 -22 C42 -26 43 -34 40 -39" strokeWidth={8} /><path d="M34 -22 C42 -26 43 -34 40 -39" stroke="#a9693f" strokeWidth={3.6} /></g>
-      <path d="M-20 -8 v-12 M-10 -7 v-12 M20 -7 v-12 M30 -8 v-12" strokeWidth={9} /><path d="M-20 -8 v-12 M-10 -7 v-12 M20 -7 v-12 M30 -8 v-12" stroke="#a9693f" strokeWidth={4.4} />
-      <path d="M-24 -16 C-28 -32 -14 -36 2 -34 C18 -36 38 -34 38 -22 C38 -12 26 -12 12 -13 C-4 -11 -20 -10 -24 -16 Z" fill="#a9693f" />
-      <path d="M-16 -29 C-13 -42 -21 -50 -31 -47 C-37 -46 -41 -41 -46 -38 C-50 -36 -50 -31 -45 -30 C-37 -28 -28 -26 -20 -22 Z" fill="#a9693f" />
-      <path d="M-20 -46 C-12 -46 -8 -36 -11 -27 C-16 -24 -21 -28 -22 -35 Z" fill="#7d4a2c" strokeWidth={2.4} />
-      <circle cx="-47.6" cy="-34.6" r="2.8" fill="#2d2b28" stroke="none" /><circle cx="-31.6" cy="-39.4" r="2" fill="#2d2b28" stroke="none" /><path d="M-41 -31.6 c2 -1 4 -2.4 5 -4" strokeWidth={1.8} />
-      <path d="M-25 -23.6 C-19 -26 -15 -26 -10.6 -23.6" stroke="#e8695a" strokeWidth={4} /><circle cx="-18.4" cy="-20.6" r="2.6" fill="#f6cf5f" strokeWidth={1.6} />
+      <path d="M-42 -5 C-42 2 -24 3 0 3 C24 3 42 2 42 -5 C40 -11 -40 -11 -42 -5 Z" fill="#82c2b2" /><path d="M-41 -7 C-41 -13 -24 -15 0 -15 C24 -15 41 -13 41 -7 C39 -1 -39 -1 -41 -7 Z" fill="#b4e4d8" strokeWidth={2.2} />
+      <g data-part="wag"><path d="M34 -22 C44 -26 45 -34 41 -41" strokeWidth={8.4} /><path d="M34 -22 C44 -26 45 -34 41 -41" stroke="#a9693f" strokeWidth={4.4} /></g>
+      <path d="M-20 -8 v-12 M-10 -7 v-12 M20 -7 v-12 M30 -8 v-12" strokeWidth={10} /><path d="M-20 -8 v-12 M-10 -7 v-12 M20 -7 v-12 M30 -8 v-12" stroke="#a9693f" strokeWidth={5.8} /><path d="M-20 -8 v-1 M-10 -7 v-1 M20 -7 v-1 M30 -8 v-1" stroke="#e8b98c" strokeWidth={5.8} />
+      <path d="M-24 -17 C-29 -32 -14 -37 2 -35 C18 -37 40 -36 40 -23 C40 -12 26 -11 12 -12 C-4 -10 -20 -9 -24 -17 Z" fill="#a9693f" />
+      <path d="M-16 -14.6 C-4 -12.4 14 -13.4 28 -14.6 C16 -19 -6 -19 -16 -14.6 Z" fill="#dca678" stroke="none" />
+      <path d="M-15 -28 C-10 -42 -19 -52 -31 -49.6 C-38 -48 -41 -42 -46 -39.6 C-52 -37 -51 -30.6 -45 -29.6 C-37 -28 -28 -25 -19 -20 Z" fill="#a9693f" />
+      <path d="M-49.6 -33 C-46 -37.4 -39 -36.6 -34 -32.6 C-34 -29 -36 -28 -38 -28.2 C-42 -29.2 -48 -29.4 -49.6 -33 Z" fill="#dca678" stroke="none" />
+      <path d="M-22 -47.6 C-12 -48.6 -6 -37 -10 -26 C-15 -21.6 -21.6 -26 -22.6 -34 Z" fill="#7d4a2c" strokeWidth={2.4} />
+      <ellipse cx="-48.4" cy="-37" rx="3.4" ry="2.8" fill="#2d2b28" stroke="none" /><circle cx="-49.4" cy="-38" r="0.9" fill="#ffffff" stroke="none" />
+      <ellipse cx="-32" cy="-40.6" rx="2.7" ry="3.13" fill="#2d2b28" stroke="none"/><circle cx="-32.81" cy="-41.82" r="1.08" fill="#ffffff" stroke="none"/><path d="M-34.6 -46 c1.4 -1 3 -1 4.4 -.4" stroke="#dca678" strokeWidth={2} /><ellipse cx="-28" cy="-34" rx="3" ry="1.9" fill="#f79aa6" opacity="0.55" stroke="none" />
+      <path d="M-42 -31.4 c2.4 0 4.6 -1.4 5.8 -3.4" strokeWidth={1.8} />
+      <path d="M-25 -22.6 C-19 -25.6 -15 -25.6 -10 -22.6" stroke="#e8695a" strokeWidth={4.4} /><circle cx="-18.4" cy="-19" r="3" fill="#f6cf5f" strokeWidth={1.6} />
     </>
   ),
   fireplace: (
