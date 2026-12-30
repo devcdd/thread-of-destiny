@@ -61,7 +61,7 @@ export const BottomBar = ({ route, waiting, unopened }: { route: TRoute; waiting
   );
 };
 
-/** 캘린더를 만지는 동안 하단 앱바 대신 왼쪽 아래에 뜨는 버튼. 누르면 앱바가 다시 펴진다 */
+/** 캘린더에서 하단 앱바 대신 왼쪽 아래에 뜨는 버튼. 누르면 앱바가 다시 펴진다 */
 export const MiniBar = ({ route, waiting, unopened }: { route: TRoute; waiting: number; unopened: number }) => {
   const active = activeTabOf(route);
   const badge = APP_TABS.reduce((sum, { path }) => sum + tabBadgeOf(path, { waiting, unopened }), 0);

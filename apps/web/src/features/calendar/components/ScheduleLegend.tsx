@@ -3,7 +3,7 @@ const STRAND = "M1.5 6q6.5-7 13 0t13 0";
 const FLIPPED_STRAND = "M1.5 6q6.5 7 13 0t13 0";
 
 const Yarn = ({ strands }: { strands: { path: string; color: string }[] }) => (
-  <svg viewBox="0 0 29 12" fill="none" strokeWidth={3} strokeLinecap="round" className="h-3 w-[1.8125rem] shrink-0">
+  <svg viewBox="0 0 29 12" fill="none" strokeWidth={3} strokeLinecap="round" className="h-2 w-[1.2rem] shrink-0">
     {strands.map(({ path, color }) => (
       <path key={path} d={path} stroke={color} />
     ))}
@@ -15,8 +15,8 @@ const Yarn = ({ strands }: { strands: { path: string; color: string }[] }) => (
  * 화면 읽기 프로그램은 칸마다 누구의 일정인지 따로 읽어서 범례는 숨긴다
  */
 export const ScheduleLegend = ({ colors, myName, partnerName }: { colors: { mine: string; partner: string }; myName: string; partnerName: string }) => (
-  <p aria-hidden className="flex justify-center gap-5 px-2 text-[0.85rem] leading-tight">
-    <span className="flex shrink-0 items-center gap-1.5">
+  <p aria-hidden className="flex justify-end gap-3 text-[0.7rem] leading-tight text-muted">
+    <span className="flex shrink-0 items-center gap-1">
       <Yarn
         strands={[
           { path: STRAND, color: colors.mine },
@@ -25,11 +25,11 @@ export const ScheduleLegend = ({ colors, myName, partnerName }: { colors: { mine
       />
       함께
     </span>
-    <span className="flex min-w-0 items-center gap-1.5">
+    <span className="flex min-w-0 items-center gap-1">
       <Yarn strands={[{ path: STRAND, color: colors.mine }]} />
       <span className="truncate">{myName}</span>
     </span>
-    <span className="flex min-w-0 items-center gap-1.5">
+    <span className="flex min-w-0 items-center gap-1">
       <Yarn strands={[{ path: STRAND, color: colors.partner }]} />
       <span className="truncate">{partnerName}</span>
     </span>

@@ -350,9 +350,10 @@ const AppBody = () => {
   const isMinimized = useIsBarMinimized();
   const isBarMini = isMinimized && canMinimizeBar && route.name === "calendar" && !hidesTabBar;
   const activeTab = activeTabOf(route);
-  // 채팅은 캘린더 위에 쌓였다가 돌아와서 줄여 둔 채로 두고, 다른 탭으로 가면 편다.
-  useEffect(() => {
-    if (activeTab !== "/calendar" && activeTab !== "/decide") setBarMinimized(false);
+  // 캘린더에 들어오면 바로 줄이고, 다른 탭으로 가면 편다. 채팅은 캘린더 위에 쌓였다가 돌아와서 그대로 둔다.
+  // 앱바가 펴진 채로 한 번 그려졌다가 줄지 않게 화면을 그리기 전에 바꾼다.
+  useLayoutEffect(() => {
+    if (activeTab !== "/decide") setBarMinimized(activeTab === "/calendar");
   }, [activeTab]);
   const nativeBar = isNativeBarScreen && !isOverlayOpen && !isBarMini ? "shown" : "hidden";
   // 1.1.2 앱은 웹뷰가 떠 있는 탭바 밑까지 깔리고, 탭바 높이가 safe area 아래 여백에 들어온다.

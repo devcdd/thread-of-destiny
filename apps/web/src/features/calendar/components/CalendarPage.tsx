@@ -580,9 +580,9 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
       {/* 앱바가 줄어들면 드러나는 자리. 왼쪽에는 줄어든 앱바가 뜬다. */}
       <div className="relative flex-1" style={{ minHeight: `calc(${BELOW})` }}>
         {isBarMinimized && (
-          <div className="absolute inset-x-0 bottom-(--mini-bar-bottom) flex h-12 flex-col justify-center gap-1 pl-14">
+          <div className="absolute inset-x-0 bottom-(--mini-bar-bottom) flex h-12 flex-col justify-center gap-1 pl-14 text-right">
             {partner && <ScheduleLegend colors={colors} myName={user.nickname} partnerName={partner.nickname} />}
-            {isAwayFromKorea() && <p className="text-center text-[0.75rem] text-muted">날짜와 시각은 모두 한국 시간이에요</p>}
+            {isAwayFromKorea() && <p className="text-[0.7rem] text-muted">날짜와 시각은 모두 한국 시간이에요</p>}
           </div>
         )}
       </div>
