@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { springTo, type ISpring } from "@/features/pet/actor";
 import { CampLantern, LoveBell } from "./venueArtHill";
-import { drawPiece, flat, glow, runsOf, type ISceneView } from "./venuePieces";
+import { drawPiece, flat, runsOf, type ISceneView } from "./venuePieces";
 import type { TPropMaker } from "./venueProps";
 import type { ISpotAt } from "./venues";
 
@@ -167,9 +167,7 @@ export const hangingLantern =
           },
         },
       ],
-      lights(ctx, darkness) {
-        if (isLit) glow(ctx, x, y + 24, 170, "255, 226, 150", 0.25 + darkness * 0.7);
-      },
+      glows: darkness => (isLit ? [{ x, y: y + 24, r: 170, tint: "255, 226, 150", strength: 0.25 + darkness * 0.7 }] : []),
     };
   };
 

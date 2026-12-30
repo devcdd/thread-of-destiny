@@ -6,6 +6,7 @@ import { sanitizeHome } from "@/features/pet/home";
 import { openMeetLink, type TMeetLink } from "@/features/pet/meet/meetLink";
 import { createMeetStage, type IMeetHud, type IMeetInput, type TMeetStage } from "@/features/pet/meet/meetStage";
 import { bubbleTextOf } from "@/features/pet/meet/talk";
+import { useMeetGpu } from "@/features/pet/meet/useMeetGpu";
 import { useMeetTalk } from "@/features/pet/meet/useMeetTalk";
 import { useMinigame } from "@/features/pet/meet/useMinigame";
 import { venueLabelOf, type TVenueId } from "@/features/pet/meet/venues";
@@ -15,6 +16,7 @@ import type { IMe } from "@/shared/api/types";
 import { usePageVisible } from "@/shared/hooks/usePageVisible";
 import { colorsOf } from "@/shared/lib/colors";
 import { errorText } from "@/shared/lib/errorText";
+import { useGpuMode } from "@/shared/lib/gpuMode";
 import { haptic } from "@/shared/lib/haptics";
 import { isTextField, useKeyboardOpen } from "@/shared/lib/keyboard";
 import { usePageScrollLock } from "@/shared/lib/pageScrollLock";
@@ -161,6 +163,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
   }, [startAt]);
 
   useLayoutEffect(() => stageRef.current?.set(input), [input]);
+  const gpuHostRef = useMeetGpu(stageRef, useGpuMode(), startAt);
 
   // 가려진 화면은 자리를 올리지 않고 나간 것으로 알린다. 돌아오면 다시 들어간다.
   useEffect(() => {
@@ -258,6 +261,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
             stageRef.current?.tap(event.clientX - rect.left, event.clientY - rect.top);
           }}
         />
+        <div ref={gpuHostRef} aria-hidden className="pointer-events-none absolute inset-0" />
         <p className="sr-only">방향키나 W, A, S, D로 움직이고 스페이스로 가까이 있는 것을 써요.</p>
 
         {/* 키보드가 올라오면 장면이 낮아져서 말풍선이 이 버튼들 뒤로 들어간다. */}

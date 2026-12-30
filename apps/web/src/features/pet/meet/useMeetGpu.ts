@@ -1,0 +1,32 @@
+import { useEffect, useRef, type RefObject } from "react";
+import { keepGpu } from "@/features/pet/keepGpu";
+import type { TMeetStage } from "./meetStage";
+
+/**
+ * GPU 모드가 켜져 있으면 만나기의 캐릭터를 WebGL로 그린다. 준비하는 동안과 쓸 수 없는 기기에서는 canvas 2D가 그대로 그린다.
+ * stageKey는 무대를 새로 만들게 하는 값이다. canvas를 넣을 자리의 ref를 돌려준다
+ */
+export const useMeetGpu = (stageRef: RefObject<TMeetStage | undefined>, isOn: boolean, stageKey: string) => {
+  const hostRef = useRef<HTMLDivElement>(null);
+  useEffect(() => {
+    if (!isOn) return;
+    return keepGpu(async onLost => {
+      const canvas = document.createElement("canvas");
+      const top = document.createElement("canvas");
+      for (const each of [canvas, top]) each.className = "absolute inset-0 size-full";
+      const { createMeetGpu } = await import("./meetGpu");
+      const gpu = await createMeetGpu(canvas, top, onLost);
+      hostRef.current?.append(canvas, top);
+      stageRef.current?.setGpu(gpu);
+      return () => {
+        stageRef.current?.setGpu(undefined);
+        gpu.destroy();
+        canvas.remove();
+        top.remove();
+        // 크기를 0으로 줄여야 iOS가 canvas 메모리를 바로 돌려준다.
+        top.width = top.height = 0;
+      };
+    });
+  }, [isOn, stageRef, stageKey]);
+  return hostRef;
+};

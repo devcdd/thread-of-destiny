@@ -36,13 +36,13 @@ export const wheel =
           },
         },
       ],
-      lights(ctx, darkness) {
-        if (darkness < 0.05) return;
-        glow(ctx, x, hub, 150, "255, 226, 150", 0.25 + darkness * 0.5);
-        for (let index = 0; index < WHEEL_CARS; index++) {
+      glows(darkness) {
+        if (darkness < 0.05) return [];
+        const cars = Array.from({ length: WHEEL_CARS }, (_, index) => {
           const angle = angleOf(index);
-          glow(ctx, x + Math.cos(angle) * WHEEL_RADIUS, hub + Math.sin(angle) * WHEEL_RADIUS + 26, 46, index % 2 ? "255, 190, 200" : "255, 226, 150", 0.3 + darkness * 0.7);
-        }
+          return { x: x + Math.cos(angle) * WHEEL_RADIUS, y: hub + Math.sin(angle) * WHEEL_RADIUS + 26, r: 46, tint: index % 2 ? "255, 190, 200" : "255, 226, 150", strength: 0.3 + darkness * 0.7 };
+        });
+        return [{ x, y: hub, r: 150, tint: "255, 226, 150", strength: 0.25 + darkness * 0.5 }, ...cars];
       },
     };
   };
@@ -101,10 +101,7 @@ export const carousel =
         }),
         { ground: ground + RIDE_Y + 4, draw: ctx => drawPiece(ctx, kit.kiln, top, kit.now()) },
       ],
-      lights(ctx, darkness) {
-        if (darkness < 0.05) return;
-        for (const side of [-1, 0, 1]) glow(ctx, x + side * 110, ground - 206, 90, "255, 226, 150", 0.25 + darkness * 0.6);
-      },
+      glows: darkness => (darkness < 0.05 ? [] : [-1, 0, 1].map(side => ({ x: x + side * 110, y: ground - 206, r: 90, tint: "255, 226, 150", strength: 0.25 + darkness * 0.6 }))),
       seatShift(id, slot, isTaken) {
         if (id !== seatId || taken[slot] === undefined) return undefined;
         taken[slot] = isTaken;

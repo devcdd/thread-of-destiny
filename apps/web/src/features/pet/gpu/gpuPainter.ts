@@ -15,6 +15,7 @@ import { Gpu, type ITarget, type TUniforms } from "./gl";
 import { HALL_LIGHT, lampsIn, lampUniforms, PARK_LIGHT, roomLight, skyUniforms, type ILamp } from "./light";
 import { BEHIND_FRAGMENT, BRIGHT_FRAGMENT, LAYER_FRAGMENT, PICTURE_FRAGMENT, POST_FRAGMENT, SPOT_FRAGMENT, SPREAD_FRAGMENT } from "./lightShaders";
 import { Pen } from "./pen";
+import { createPace, QUALITIES } from "./pace";
 import { HALL_FRAGMENT, PARK_SKY_FRAGMENT } from "./placeShaders";
 import { BED, CHAIR_INKS, CURTAIN_ROD, curtainInks, furnitureInks, HAND_INKS, handInks, lookOf, parkInks, WINDOW_FRAME, type ILook } from "./props";
 import { AIR_FRAGMENT, PATCH_VERTEX, PLACE_VERTEX, ROOM_FRAGMENT, SKY_FRAGMENT } from "./roomShaders";
@@ -47,11 +48,6 @@ const BLOOM_STEPS = 4;
 /** 뒤쪽 장면을 다시 그리는 간격(초). 비와 눈, 벽의 하트는 움직임이 커서 더 자주 그린다 */
 const BEHIND_SECONDS = 0.06;
 const BEHIND_SECONDS_LIVELY = 0.03;
-/** 기기가 못 따라가면 한 단계씩 낮추는 해상도 */
-const QUALITIES = [1, 0.8, 0.66, 0.5];
-/** GPU가 이 시간(ms) 안에 한 프레임을 못 끝내면 늦은 것으로 보고, 늦은 프레임이 TOO_LATE만큼 쌓이면 해상도를 낮춘다 */
-const FRAME_MS = 14;
-const TOO_LATE = 12;
 /** 비칠 캐릭터가 없을 때의 바닥 높이 */
 const NO_GROUND = 1e5;
 
@@ -179,34 +175,11 @@ export const createGpuPainter = async (canvas: HTMLCanvasElement, onLost: () => 
 
   const layerAt = (index: number) => (layers[index] ??= gpu.target(canvas.width, canvas.height, false));
 
-  /** 앞 프레임을 GPU가 다 그렸는지 본다. 밀리는 일이 이어지면 해상도를 낮춘다 */
-  const pace = (() => {
-    const { gl } = gpu;
-    let fence: WebGLSync | null = null;
-    let markedAt = 0;
-    let late = 0;
-    return {
-      check() {
-        if (!fence) return;
-        const isDone = gl.getSyncParameter(fence, gl.SYNC_STATUS) === gl.SIGNALED;
-        // 초당 120번 그리는 화면에서는 다음 프레임이 일찍 온다. 아직 늦은 것이 아니니 더 기다려 본다.
-        if (!isDone && performance.now() - markedAt < FRAME_MS) return;
-        gl.deleteSync(fence);
-        fence = null;
-        late = isDone ? Math.max(0, late - 0.5) : late + 1;
-        if (late < TOO_LATE || quality === QUALITIES.length - 1) return;
-        late = 0;
-        quality += 1;
-        makeTargets();
-      },
-      mark() {
-        if (fence) return;
-        fence = gl.fenceSync(gl.SYNC_GPU_COMMANDS_COMPLETE, 0);
-        markedAt = performance.now();
-        gl.flush();
-      },
-    };
-  })();
+  const pace = createPace(gpu, () => {
+    if (quality === QUALITIES.length - 1) return;
+    quality += 1;
+    makeTargets();
+  });
 
   const spriteOf = (key: string, inks: () => IInk[], look: ILook, bakeRatio = ratio) =>
     props.get(key, () => createSprite(gpu, bakeInks(inks(), { ratio: bakeRatio, roundness: look.roundness, line: PROP_LINE, hasSeams: true }), Infinity));

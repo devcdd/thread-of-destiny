@@ -62,7 +62,7 @@ const WARM: TRgb = [1, 0.7, 0.34];
 const TINTS: Record<string, TRgb> = { "255, 140, 178": [1, 0.3, 0.5], "140, 190, 255": [0.35, 0.58, 1] };
 
 /** 켜 둔 조명. 어두울수록 세게 빛난다 */
-export const lampsIn = ({ room, time, darkness }: IStageFrame): ILamp[] =>
+export const lampsIn = ({ room, time, darkness }: Pick<IStageFrame, "room" | "time" | "darkness">): ILamp[] =>
   room.state.items.flatMap(item =>
     room.isLit(item)
       ? LIGHTS[item.name]!.map(({ x, y, r, tint }, i) => ({
@@ -89,7 +89,7 @@ export const lampUniforms = (lamps: ILamp[]): TUniforms => {
 
 const FROM_WINDOW = [-0.46, -0.62, 0.635] as const;
 
-export const roomLight = ({ room, darkness }: IStageFrame) => {
+export const roomLight = ({ room, darkness }: Pick<IStageFrame, "room" | "darkness">) => {
   const { sun, beam } = DAYS[room.state.kind];
   const night = clamp01(darkness / NIGHT_DARKNESS);
   const deep = clamp01((darkness - NIGHT_DARKNESS) / (1 - NIGHT_DARKNESS));
@@ -105,5 +105,10 @@ export const roomLight = ({ room, darkness }: IStageFrame) => {
   };
 };
 
-export const PARK_LIGHT = { u_sunColor: [1.04, 1.01, 0.95], u_shade: [0.6, 0.62, 0.8], u_sunFrom: [0.46, -0.62, 0.635] } satisfies TUniforms;
+const PARK_SUN: TRgb = [1.04, 1.01, 0.95];
+const PARK_SHADE: TRgb = [0.6, 0.62, 0.8];
+export const PARK_LIGHT = { u_sunColor: PARK_SUN, u_shade: PARK_SHADE, u_sunFrom: [0.46, -0.62, 0.635] } satisfies TUniforms;
+
+/** 만나기의 바깥 장소를 비추는 빛. 해가 산책길처럼 오른쪽 위에 떠 있다 */
+export const outdoorLight = (kind: TKind) => ({ ...PARK_LIGHT, u_sunColor: kind === "clear" ? PARK_SUN : DAYS[kind].sun }) satisfies TUniforms;
 export const HALL_LIGHT = { u_sunColor: [0.78, 0.7, 0.84], u_shade: [0.44, 0.36, 0.62], u_sunFrom: [-0.2, -0.78, 0.593] } satisfies TUniforms;

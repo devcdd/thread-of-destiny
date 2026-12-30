@@ -186,6 +186,12 @@ export const createFigurePainter = (gpu: Gpu, programs: { sprite: IProgram; shad
 
   return {
     figureOf: (spec: ICharacterSpec) => figureOf(spec, 0),
+    /** slot의 캐릭터를 그릴 그림이 구워졌는지. 새 차림을 굽는 동안에도 앞서 입은 차림이 남아 있으면 그릴 수 있다 */
+    isReady(slot: number, next: ICharacterSpec) {
+      const look = { figure: figureOf(next, 0), spec: next };
+      if (gather(look)) worn[slot] = look;
+      return !!worn[slot] && !!gather(worn[slot]);
+    },
     /** slot은 캐릭터마다 하나씩 쓰는 번호다 */
     draw(target: ITarget, slot: number, next: ICharacterSpec, pose: IPose, place: IPlace, uniforms: TUniforms) {
       const look = { figure: figureOf(next, 0), spec: next };

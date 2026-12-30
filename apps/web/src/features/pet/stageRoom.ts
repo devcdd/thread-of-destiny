@@ -619,10 +619,10 @@ export const createRoom = () => {
     floorBase: FLOOR_BASE,
     drawFloorItems: (ctx: CanvasRenderingContext2D) => drawLayer(ctx, "floor"),
     drawCeiling: (ctx: CanvasRenderingContext2D) => drawLayer(ctx, "ceiling"),
-    /** 켜 둔 조명의 번짐. 어두울수록 진하다 */
-    drawLights(ctx: CanvasRenderingContext2D, darkness: number) {
+    /** 켜 둔 조명의 번짐. 어두울수록 진하다. 그림이 있는 데만 밝힐 때는 blend를 source-atop으로 넘긴다 */
+    drawLights(ctx: CanvasRenderingContext2D, darkness: number, blend: GlobalCompositeOperation = "screen") {
       ctx.save();
-      ctx.globalCompositeOperation = "screen";
+      ctx.globalCompositeOperation = blend;
       for (const item of items) {
         if (!isLit(item)) continue;
         for (const [i, light] of LIGHTS[item.name]!.entries()) {

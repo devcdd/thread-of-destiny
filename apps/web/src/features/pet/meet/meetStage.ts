@@ -3,7 +3,7 @@ import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { FACES, holdingOf } from "@/features/pet/petStage";
 import { createMarks } from "@/features/pet/stageMarks";
 import type { TSky } from "@/features/pet/stageRoom";
-import { createMeetPainter, type IMeetFrame, type IShownActor } from "./meetPainter";
+import { createMeetPainter, type IMeetFrame, type IMeetGpu, type IShownActor } from "./meetPainter";
 import { createScene, type IScene } from "./venueScene";
 import {
   approachOf,
@@ -726,6 +726,12 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       for (const kept of scenes.values()) kept.scene.resize(ratio * zoomOf(kept.scene));
       zoom = zoomOf(scene);
       snapCamera();
+      draw();
+      wake();
+    },
+    /** 캐릭터를 GPU로 그리는 쪽을 끼우거나 뺀다 */
+    setGpu(next: IMeetGpu | undefined) {
+      painter.setGpu(next);
       draw();
       wake();
     },

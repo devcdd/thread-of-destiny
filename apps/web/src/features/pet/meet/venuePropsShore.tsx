@@ -1,6 +1,6 @@
 import { springTo, type ISpring } from "@/features/pet/actor";
 import { KITE_PATH, TandemBike } from "./venueArtShore";
-import { glow, runsOf, seeded } from "./venuePieces";
+import { runsOf, seeded } from "./venuePieces";
 import type { TPropMaker } from "./venueProps";
 
 /** 항구, 강변, 폭포에서만 쓰는 움직이는 것 */
@@ -53,9 +53,9 @@ export const beacon =
           state: () => (isOn ? 1 : 0),
         },
       },
+      glows: darkness => (isOn ? [{ x: toy.x, y, r: 130, tint: "255, 236, 170", strength: 0.3 + darkness * 0.6 }] : []),
       lights(ctx, darkness) {
         if (!isOn) return;
-        glow(ctx, toy.x, y, 130, "255, 236, 170", 0.3 + darkness * 0.6);
         const turn = kit.now() * 0.6;
         for (const side of [0, Math.PI]) {
           const facing = Math.cos(turn + side);

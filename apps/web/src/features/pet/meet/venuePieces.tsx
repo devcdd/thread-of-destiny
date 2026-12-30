@@ -174,6 +174,15 @@ export const scatter = (count: number, seed: number, area: ISceneView, isFree: (
   return found;
 };
 
+/** 번지는 불빛 하나. tint는 "r, g, b"다 */
+export interface IGlow {
+  x: number;
+  y: number;
+  r: number;
+  tint: string;
+  strength: number;
+}
+
 export const glow = (ctx: CanvasRenderingContext2D, x: number, y: number, r: number, tint: string, strength: number) => {
   const light = ctx.createRadialGradient(x, y, 0, x, y, r);
   light.addColorStop(0, `rgba(${tint}, ${strength})`);

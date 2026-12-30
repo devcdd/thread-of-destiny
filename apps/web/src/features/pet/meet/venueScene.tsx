@@ -1,11 +1,11 @@
 import { type IWorld, type ISpot } from "@/features/pet/actor";
 import type { IHome } from "@/features/pet/home";
-import { createRoom, FLOOR_END, type TSky } from "@/features/pet/stageRoom";
+import { createRoom, FLOOR_END, type TRoom, type TSky } from "@/features/pet/stageRoom";
 import { createStillKiln } from "./stillKiln";
 import { Ball, BigTree, Bush, Cloud, DoorMat, HomeDoor, LAMP_GLASS_Y } from "./venueArt";
 import { houseLookOf } from "./venueLayout";
 import { LAYOUTS } from "./venueLayouts";
-import { drawPiece, flat, glow, isSeen, pieceOf, runsOf, seeded, stand, type IDrawable, type ILook, type ISceneView } from "./venuePieces";
+import { drawPiece, flat, glow, isSeen, pieceOf, runsOf, seeded, stand, type IDrawable, type IGlow, type ILook, type ISceneView } from "./venuePieces";
 import type { IToyPlay } from "./venueProps";
 import { DEPTH, fitTo, HOME_DOOR, type ISpotAt, type IToy, type IVenue, type TOutdoorId } from "./venues";
 
@@ -15,7 +15,7 @@ import { DEPTH, fitTo, HOME_DOOR, type ISpotAt, type IToy, type IVenue, type TOu
  * 캐릭터는 모른다. 캐릭터와 앞뒤를 견줘 그릴 것은 깊이(ground)를 붙여 넘기고, 순서는 그리는 쪽(meetPainter)이 정한다
  */
 
-export type { IDrawable, ILook, ISceneView } from "./venuePieces";
+export type { IDrawable, IGlow, ILook, ISceneView } from "./venuePieces";
 
 export interface IBall extends ISpotAt {
   vx: number;
@@ -28,6 +28,9 @@ export interface IBall extends ISpotAt {
 export interface IScene {
   venue: IVenue;
   isNight: boolean;
+  weather: TSky["kind"];
+  /** 집 안이면 그 방이다 */
+  room?: TRoom;
   /** 화면에 꼭 보여야 하는 세로 범위. 이보다 길게 보이는 화면은 위쪽 하늘이나 천장을 더 보여 준다 */
   frame: { top: number; bottom: number };
   /** 화면 크기나 배율이 바뀌면 구워 둔 그림을 다시 만든다 */
@@ -38,7 +41,10 @@ export interface IScene {
   drawBack: (ctx: CanvasRenderingContext2D, view: ISceneView) => void;
   drawables: (view: ISceneView) => IDrawable[];
   drawFront: (ctx: CanvasRenderingContext2D, view: ISceneView) => void;
-  drawLights: (ctx: CanvasRenderingContext2D, darkness: number) => void;
+  /** 불빛이 번진 자리를 밝힌다. 그림이 있는 데만 밝힐 때는 blend를 source-atop으로 넘긴다 */
+  drawLights: (ctx: CanvasRenderingContext2D, darkness: number, blend?: GlobalCompositeOperation) => void;
+  /** 바깥 장소에 켜진 불빛. 방의 조명은 room에서 읽는다 */
+  glows: (darkness: number) => IGlow[];
   /** 공처럼 움직이는 것은 지금 자리를 준다 */
   toyAt: (toy: IToy) => ISpotAt;
   /** 지금 만질 수 있으면 버튼에 쓸 말을 준다. 주운 조개처럼 없어진 것은 undefined다 */
@@ -283,9 +289,21 @@ const createOutdoor = (venue: IVenue, look: ILook): IScene => {
     ctx.restore();
   };
 
+  const glowsAt = (darkness: number) => {
+    const glows: IGlow[] = [];
+    if (darkness >= 0.05) {
+      const strength = 0.2 + darkness * 0.9;
+      for (const lamp of layout.lamps) glows.push({ x: lamp.x, y: lamp.ground + LAMP_GLASS_Y, r: 170, tint: "255, 226, 150", strength });
+      for (const [x, y, r] of layout.windows) glows.push({ x, y, r, tint: "255, 214, 126", strength: strength * 0.8 });
+    }
+    for (const prop of props) if (prop.glows) glows.push(...prop.glows(darkness));
+    return glows;
+  };
+
   return {
     venue,
     isNight,
+    weather: look.sky?.kind ?? "clear",
     frame: { top: 0, bottom: 1070 },
     resize: ratio => kiln.setRatio(Math.min(ratio, BAKE_RATIO)),
     release: () => kiln.release(),
@@ -335,17 +353,14 @@ const createOutdoor = (venue: IVenue, look: ILook): IScene => {
       for (const prop of props) prop.front?.(ctx, view);
       for (const piece of fronts) if (isSeen(piece, view)) drawPiece(ctx, kiln, piece, time);
     },
-    drawLights(ctx, darkness) {
+    drawLights(ctx, darkness, blend = "screen") {
       ctx.save();
-      ctx.globalCompositeOperation = "screen";
-      if (darkness >= 0.05) {
-        const strength = 0.2 + darkness * 0.9;
-        for (const lamp of layout.lamps) glow(ctx, lamp.x, lamp.ground + LAMP_GLASS_Y, 170, "255, 226, 150", strength);
-        for (const [x, y, r] of layout.windows) glow(ctx, x, y, r, "255, 214, 126", strength * 0.8);
-      }
+      ctx.globalCompositeOperation = blend;
+      for (const each of glowsAt(darkness)) glow(ctx, each.x, each.y, each.r, each.tint, each.strength);
       for (const prop of props) prop.lights?.(ctx, darkness);
       ctx.restore();
     },
+    glows: glowsAt,
     toyAt: toy => (toy.kind === "ball" && ball ? ball : toy),
     verbOf(toy) {
       const play = plays.get(toy.id);
@@ -446,6 +461,8 @@ const createHome = (venue: IVenue, home: IHome, sky: TSky | null | undefined): I
     get isNight() {
       return room.isNight;
     },
+    weather: sky?.kind ?? "clear",
+    room,
     frame: { top: CEILING - 240, bottom: 560 },
     resize(ratio) {
       const baked = Math.min(ratio, BAKE_RATIO);
@@ -491,7 +508,8 @@ const createHome = (venue: IVenue, home: IHome, sky: TSky | null | undefined): I
       }
       drawPiece(ctx, kiln, roof, 0);
     },
-    drawLights: (ctx, darkness) => room.drawLights(ctx, darkness),
+    drawLights: (ctx, darkness, blend) => room.drawLights(ctx, darkness, blend),
+    glows: () => [],
     toyAt: toy => toy,
     verbOf: toy => toy.verb,
     use: () => 0,

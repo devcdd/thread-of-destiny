@@ -2,7 +2,7 @@ import type { ReactNode } from "react";
 import { springTo, type ISpring, type IWorld } from "@/features/pet/actor";
 import type { TStillKiln } from "./stillKiln";
 import { Butterfly, Campfire, Crab, Duck, SWING_ROPE, SwingFrame, SwingSeat } from "./venueArt";
-import { drawPiece, flat, glow, runsOf, seeded, stand, type IDrawable, type ILook, type IPiece, type ISceneView } from "./venuePieces";
+import { drawPiece, flat, glow, runsOf, seeded, stand, type IDrawable, type IGlow, type ILook, type IPiece, type ISceneView } from "./venuePieces";
 import type { ISeat, ISpotAt, IToy, IVenue } from "./venues";
 
 /**
@@ -35,6 +35,9 @@ export interface IProp {
   back?: (ctx: CanvasRenderingContext2D, view: ISceneView) => void;
   drawables?: (view: ISceneView) => IDrawable[];
   front?: (ctx: CanvasRenderingContext2D, view: ISceneView) => void;
+  /** 번지는 불빛. GPU로 그리는 캐릭터는 이 빛을 조명으로 받는다 */
+  glows?: (darkness: number) => IGlow[];
+  /** 빛줄기나 반딧불처럼 번지는 불빛으로 나타낼 수 없는 빛을 그린다 */
   lights?: (ctx: CanvasRenderingContext2D, darkness: number) => void;
   seatShift?: (seatId: string, slot: number, isTaken: boolean) => ISeatShift | undefined;
   hasMusic?: () => boolean;
@@ -119,9 +122,7 @@ export const campfire =
         world.emit("sparkle", toy.x + (world.random() - 0.5) * 30, toy.ground - 48, { vy: -90, size: 0.5 });
       },
       drawables: () => [{ ground: piece.ground, draw: ctx => drawPiece(ctx, kit.kiln, piece, kit.now(), isLit ? undefined : UNLIT) }],
-      lights(ctx, darkness) {
-        if (isLit) glow(ctx, toy.x, toy.ground - 38, 190 + Math.sin(kit.now() * 9) * 10, "255, 170, 90", 0.3 + darkness * 0.6);
-      },
+      glows: darkness => (isLit ? [{ x: toy.x, y: toy.ground - 38, r: 190 + Math.sin(kit.now() * 9) * 10, tint: "255, 170, 90", strength: 0.3 + darkness * 0.6 }] : []),
     };
   };
 
@@ -338,10 +339,7 @@ export const swing =
 export const lanterns =
   (spots: readonly (readonly [x: number, y: number, r: number])[], tint = "255, 196, 140"): TPropMaker =>
   kit => ({
-    lights(ctx, darkness) {
-      if (darkness < 0.05) return;
-      for (const [x, y, r] of spots) glow(ctx, x, y, r, tint, (0.2 + darkness * 0.8) * (0.9 + Math.sin(kit.now() * 2.1 + x * 0.05) * 0.1));
-    },
+    glows: darkness => (darkness < 0.05 ? [] : spots.map(([x, y, r]) => ({ x, y, r, tint, strength: (0.2 + darkness * 0.8) * (0.9 + Math.sin(kit.now() * 2.1 + x * 0.05) * 0.1) }))),
   });
 
 const TURN = Math.PI * 2;

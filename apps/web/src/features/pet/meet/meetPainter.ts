@@ -1,12 +1,16 @@
 import type { TActor } from "@/features/pet/actor";
 import { bubbleLinesOf } from "./bubbleLines";
+import { layersOf } from "./meetLayers";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { drawFigure, figureOf, toStage } from "@/features/pet/rig";
 import type { TMarks } from "@/features/pet/stageMarks";
 import type { IDrawable, IScene, ISceneView } from "./venueScene";
 import { venueLabelOf, type ISpotAt } from "./venues";
 
-/** 만나기 한 장면을 canvas 2D로 그린다. 장소와 캐릭터를 깊이 순서로 겹치고, 이름과 말풍선은 어두운 밤에도 읽히게 맨 위에 쓴다 */
+/**
+ * 만나기 한 장면을 canvas 2D로 그린다. 장소와 캐릭터를 깊이 순서로 겹치고, 이름과 말풍선은 어두운 밤에도 읽히게 맨 위에 쓴다.
+ * GPU 모드에서는 캐릭터만 WebGL canvas에 그려서, 캐릭터보다 뒤에 오는 것은 이 canvas에, 앞에 오는 것은 그 위의 canvas에 나눠 그린다
+ */
 
 export interface IShownActor {
   actor: TActor;
@@ -38,12 +42,28 @@ export interface IMeetFrame {
   isStill: boolean;
 }
 
+/** 캐릭터를 GPU로 그려 주는 쪽 */
+export interface IMeetGpu {
+  /** 캐릭터보다 앞에 오는 것을 그리는 canvas. WebGL canvas 위에 놓인다 */
+  top: HTMLCanvasElement;
+  resize: (width: number, height: number) => void;
+  /** 이번 프레임에 그린 캐릭터를 돌려준다. 그림을 아직 굽고 있는 캐릭터는 빠진다 */
+  draw: (frame: IMeetFrame) => ReadonlySet<IShownActor>;
+}
+
 interface IBox {
   left: number;
   right: number;
   top: number;
   bottom: number;
 }
+
+/** 캐릭터가 화면에서 차지하는 네모. 팔을 벌리거나 뛰어올라도 들어가게 잡는다 */
+const boxOf = ({ place }: TActor): IBox => {
+  const size = place.scale * Math.max(1, place.stretchX, place.stretchY);
+  const middle = toStage(place, 100, 105);
+  return { left: middle.x - 120 * size, right: middle.x + 120 * size, top: middle.y - 140 * size, bottom: middle.y + 125 * size };
+};
 
 const INK = "#2d2b28";
 /** 모자를 안 쓴 머리의 맨 위 */
@@ -55,17 +75,27 @@ const smooth = (v: number) => {
 };
 
 export const createMeetPainter = (canvas: HTMLCanvasElement) => {
-  const ctx = canvas.getContext("2d")!;
+  const under = canvas.getContext("2d")!;
   const family = getComputedStyle(canvas).fontFamily || "system-ui, sans-serif";
+  let gpu: IMeetGpu | undefined;
+  let over: CanvasRenderingContext2D | undefined;
+  let isOverUsed = false;
 
-  const pillWidth = (text: string, zoom: number, size = 12.5) => {
+  const wipeOver = () => {
+    if (!over || !isOverUsed) return;
+    over.setTransform(1, 0, 0, 1, 0, 0);
+    over.clearRect(0, 0, over.canvas.width, over.canvas.height);
+    isOverUsed = false;
+  };
+
+  const pillWidth = (ctx: CanvasRenderingContext2D, text: string, zoom: number, size = 12.5) => {
     ctx.font = `700 ${size / zoom}px ${family}`;
     return ctx.measureText(text).width + 16 / zoom;
   };
 
-  const pill = (x: number, y: number, text: string, zoom: number, { fill, color, size = 12.5 }: { fill: string; color: string; size?: number }) => {
+  const pill = (ctx: CanvasRenderingContext2D, x: number, y: number, text: string, zoom: number, { fill, color, size = 12.5 }: { fill: string; color: string; size?: number }) => {
     const px = 1 / zoom;
-    const width = pillWidth(text, zoom, size);
+    const width = pillWidth(ctx, text, zoom, size);
     const height = (size + 9) * px;
     ctx.beginPath();
     ctx.roundRect(x - width / 2, y - height, width, height, height / 2);
@@ -82,7 +112,7 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
   };
 
   /** 머리 위의 말풍선. 꼬리가 몸통에서 부드럽게 이어지게 한 선으로 그린다. y는 꼬리 끝이고, under와 겹치면 그 위로 올린다. 차지한 자리를 돌려준다 */
-  const bubble = (x: number, y: number, { line = "", lineAge = 1, lineLeft = 1, isMine }: IShownActor, { zoom, ratio, view, isStill }: IMeetFrame, under?: IBox) => {
+  const bubble = (ctx: CanvasRenderingContext2D, x: number, y: number, { line = "", lineAge = 1, lineLeft = 1, isMine }: IShownActor, { zoom, ratio, view, isStill }: IMeetFrame, below?: IBox) => {
     const px = 1 / zoom;
     ctx.font = `700 ${15 * px}px ${family}`;
     const rows = bubbleLinesOf(line, text => ctx.measureText(text).width, Math.min(230 * px, view.right - view.left - 56 * px));
@@ -93,9 +123,9 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
     const r = Math.min(18 * px, height / 2);
     const edge = half + 8 * px;
     const at = Math.min(Math.max(x, view.left + edge), Math.max(view.left + edge, view.right - edge));
-    const isStacked = under && at - half < under.right && at + half > under.left && y > under.top && y - tail - height < under.bottom;
+    const isStacked = below && at - half < below.right && at + half > below.left && y > below.top && y - tail - height < below.bottom;
     // 화면이 낮아 머리 위가 모자라면 글이 잘리지 않는 데까지만 올린다.
-    const tip = Math.max(isStacked ? under.top - 4 * px : y, view.top + height + tail + 6 * px);
+    const tip = Math.max(isStacked ? below.top - 4 * px : y, view.top + height + tail + 6 * px);
     // 화면 끝에서 말풍선이 밀려도 꼬리는 말한 사람을 가리킨다.
     const tailX = Math.min(Math.max(x - at, r + 9 * px - half), half - r - 9 * px);
     const pop = isStill ? 1 : 0.7 + 0.3 * smooth(lineAge / 0.16);
@@ -129,80 +159,139 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
     return { left: at - half, right: at + half, top: tip - tail - height, bottom: tip };
   };
 
-  const drawActor = ({ actor, spec }: IShownActor, isStill: boolean) => {
-    const { place, pose } = actor;
-    const near = 1 / (1 + Math.max(0, actor.lift) / 110);
+  const drawShadow = (ctx: CanvasRenderingContext2D, { place, lift, ground }: TActor) => {
+    const near = 1 / (1 + Math.max(0, lift) / 110);
     ctx.fillStyle = `rgba(48, 38, 60, ${0.17 * near})`;
     ctx.beginPath();
-    ctx.ellipse(place.x, actor.ground + 1, 46 * place.scale * (0.62 + near * 0.38), 7 * place.scale * (0.6 + near * 0.4), 0, 0, Math.PI * 2);
+    ctx.ellipse(place.x, ground + 1, 46 * place.scale * (0.62 + near * 0.38), 7 * place.scale * (0.6 + near * 0.4), 0, 0, Math.PI * 2);
     ctx.fill();
-    pose.boil = isStill ? 0 : 0.28;
-    drawFigure(ctx, figureOf(spec), pose, place);
+  };
+
+  const drawActor = (ctx: CanvasRenderingContext2D, { actor, spec }: IShownActor, isStill: boolean) => {
+    drawShadow(ctx, actor);
+    actor.pose.boil = isStill ? 0 : 0.28;
+    drawFigure(ctx, figureOf(spec), actor.pose, actor.place);
+  };
+
+  /** only 안이면서 except 밖인 데만 그린다 */
+  const drawWithin = (ctx: CanvasRenderingContext2D, only: IBox[], except: IBox[], view: ISceneView, draw: () => void) => {
+    const add = ({ left, top, right, bottom }: IBox) => ctx.rect(left, top, right - left, bottom - top);
+    ctx.save();
+    ctx.beginPath();
+    only.forEach(add);
+    ctx.clip();
+    if (except.length > 0) {
+      ctx.beginPath();
+      add({ left: view.left - 2, top: view.top - 2, right: view.right + 2, bottom: view.bottom + 2 });
+      except.forEach(add);
+      ctx.clip("evenodd");
+    }
+    draw();
+    ctx.restore();
   };
 
   return {
     resize(width: number, height: number) {
       canvas.width = width;
       canvas.height = height;
+      if (!gpu) return;
+      gpu.top.width = width;
+      gpu.top.height = height;
+      gpu.resize(width, height);
+      isOverUsed = false;
+    },
+    /** 캐릭터를 GPU로 그리는 쪽을 끼우거나 뺀다 */
+    setGpu(next: IMeetGpu | undefined) {
+      wipeOver();
+      over = next?.top.getContext("2d") ?? undefined;
+      gpu = over ? next : undefined;
+      if (!gpu) return;
+      gpu.top.width = canvas.width;
+      gpu.top.height = canvas.height;
+      gpu.resize(canvas.width, canvas.height);
     },
     draw(frame: IMeetFrame) {
       const { zoom, ratio, view, scene, actors, marks, time, darkness, iris, target, partnerName, isStill } = frame;
+      const onGpu = gpu?.draw(frame);
+      wipeOver();
+      const isLayered = !!over && !!onGpu && onGpu.size > 0;
+      /** 캐릭터보다 앞에 오는 것을 그릴 곳 */
+      const front = isLayered ? over! : under;
+      isOverUsed = isLayered;
       const k = ratio * zoom;
       const px = 1 / zoom;
-      ctx.setTransform(k, 0, 0, k, -view.left * k, -view.top * k);
-      ctx.globalAlpha = 1;
-      scene.drawBack(ctx, view);
+      for (const ctx of isLayered ? [under, front] : [under]) {
+        ctx.setTransform(k, 0, 0, k, -view.left * k, -view.top * k);
+        ctx.globalAlpha = 1;
+      }
+      scene.drawBack(under, view);
 
       const pulse = isStill ? 0.5 : (Math.sin(time * 3.2) + 1) / 2;
       for (const portal of scene.venue.portals) {
         // 손이 닿는 문에는 아래의 노란 고리만 그린다.
         if (portal === target || portal.x < view.left - 80 || portal.x > view.right + 80) continue;
-        ctx.strokeStyle = `rgba(255, 255, 255, ${0.55 + pulse * 0.35})`;
-        ctx.lineWidth = 4;
-        ctx.beginPath();
-        ctx.ellipse(portal.x, portal.ground + 4, 40 + pulse * 5, 12 + pulse * 1.5, 0, 0, Math.PI * 2);
-        ctx.stroke();
+        under.strokeStyle = `rgba(255, 255, 255, ${0.55 + pulse * 0.35})`;
+        under.lineWidth = 4;
+        under.beginPath();
+        under.ellipse(portal.x, portal.ground + 4, 40 + pulse * 5, 12 + pulse * 1.5, 0, 0, Math.PI * 2);
+        under.stroke();
       }
       if (target) {
-        ctx.strokeStyle = `rgba(255, 211, 107, ${0.7 + pulse * 0.3})`;
-        ctx.lineWidth = 4.5;
-        ctx.setLineDash([10, 9]);
-        ctx.lineDashOffset = isStill ? 0 : -time * 22;
-        ctx.beginPath();
-        ctx.ellipse(target.x, target.ground + 3, 50, 15, 0, 0, Math.PI * 2);
-        ctx.stroke();
-        ctx.setLineDash([]);
+        under.strokeStyle = `rgba(255, 211, 107, ${0.7 + pulse * 0.3})`;
+        under.lineWidth = 4.5;
+        under.setLineDash([10, 9]);
+        under.lineDashOffset = isStill ? 0 : -time * 22;
+        under.beginPath();
+        under.ellipse(target.x, target.ground + 3, 50, 15, 0, 0, Math.PI * 2);
+        under.stroke();
+        under.setLineDash([]);
       }
 
-      const list: IDrawable[] = scene.drawables(view);
+      const list: (IDrawable & { onGpu?: TActor })[] = scene.drawables(view);
       // 앉은 자리와 깊이가 같은 의자보다 캐릭터를 나중에 그린다.
-      for (const shown of actors) list.push({ ground: shown.actor.ground + 0.5 + shown.actor.front, draw: () => drawActor(shown, isStill) });
+      for (const shown of actors) list.push({ ground: shown.actor.ground + 0.5 + shown.actor.front, onGpu: onGpu?.has(shown) ? shown.actor : undefined, draw: ctx => drawActor(ctx, shown, isStill) });
       list.sort((a, b) => a.ground - b.ground);
-      for (const each of list) each.draw(ctx);
-      marks.draw(ctx);
-      scene.drawFront(ctx, view);
+      const layers = layersOf(list.map(each => !!each.onGpu));
+      const boxes = list.map(each => each.onGpu && boxOf(each.onGpu));
+      for (const [index, each] of list.entries()) {
+        const layer = layers[index];
+        if (each.onGpu) drawShadow(under, each.onGpu);
+        else each.draw(layer === "over" ? front : under);
+        if (layer !== "between") continue;
+        const behind = boxes.slice(0, index).filter(box => !!box);
+        const ahead = boxes.slice(index + 1).filter(box => !!box);
+        drawWithin(front, behind, ahead, view, () => each.draw(front));
+      }
+      marks.draw(front);
+      scene.drawFront(front, view);
 
       if (darkness > 0.005) {
         const mine = actors.find(shown => shown.isMine) ?? actors[0];
         const face = mine ? toStage(mine.actor.place, 100, 90) : { x: (view.left + view.right) / 2, y: (view.top + view.bottom) / 2 };
-        const dusk = ctx.createRadialGradient(face.x, face.y, 40, face.x, face.y, 420);
-        dusk.addColorStop(0, `rgba(30, 26, 74, ${darkness * 0.3})`);
-        dusk.addColorStop(1, `rgba(30, 26, 74, ${darkness})`);
-        ctx.fillStyle = dusk;
-        ctx.fillRect(view.left, view.top, view.right - view.left, view.bottom - view.top);
+        for (const ctx of isLayered ? [under, front] : [under]) {
+          const dusk = ctx.createRadialGradient(face.x, face.y, 40, face.x, face.y, 420);
+          dusk.addColorStop(0, `rgba(30, 26, 74, ${darkness * 0.3})`);
+          dusk.addColorStop(1, `rgba(30, 26, 74, ${darkness})`);
+          // 위 canvas는 그림이 있는 데만 어둡게 해서 비어 있는 자리로 아래 그림과 캐릭터가 그대로 보이게 한다.
+          ctx.globalCompositeOperation = ctx === under ? "source-over" : "source-atop";
+          ctx.fillStyle = dusk;
+          ctx.fillRect(view.left, view.top, view.right - view.left, view.bottom - view.top);
+          ctx.globalCompositeOperation = "source-over";
+        }
       }
-      scene.drawLights(ctx, darkness);
+      scene.drawLights(under, darkness);
+      if (isLayered) scene.drawLights(front, darkness, "source-atop");
 
       for (const portal of scene.venue.portals) {
         const at = portal.label ?? { x: portal.x, y: portal.ground - 172 };
         if (at.x < view.left - 80 || at.x > view.right + 80) continue;
         const bob = isStill ? 0 : Math.sin(time * 2.4 + portal.x) * 3 * px;
         const x = Math.min(Math.max(at.x, view.left + 44 * px), view.right - 44 * px);
-        pill(x, at.y + bob, venueLabelOf(portal.to, partnerName), zoom, { fill: "#fff6ec", color: INK, size: 13 });
+        pill(front, x, at.y + bob, venueLabelOf(portal.to, partnerName), zoom, { fill: "#fff6ec", color: INK, size: 13 });
       }
       const tags = actors.map(shown => {
         const top = toStage(shown.actor.place, 100, Math.min(BARE_CROWN, figureOf(shown.spec).crown));
-        return { shown, x: top.x, y: top.y - 7 * px, width: pillWidth(shown.name, zoom) };
+        return { shown, x: top.x, y: top.y - 7 * px, width: pillWidth(front, shown.name, zoom) };
       });
       const [first, second] = tags;
       if (first && second && Math.abs(first.y - second.y) < 24 * px) {
@@ -216,9 +305,9 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
       }
       let spoken: IBox | undefined;
       for (const { shown, x, y } of tags) {
-        const height = pill(x, y, shown.name, zoom, shown.isMine ? { fill: "#f7b2c4", color: INK } : { fill: "#ffffff", color: INK });
+        const height = pill(front, x, y, shown.name, zoom, shown.isMine ? { fill: "#f7b2c4", color: INK } : { fill: "#ffffff", color: INK });
         if (!shown.line) continue;
-        spoken = bubble(x, y - height - 3 * px, shown, frame, spoken);
+        spoken = bubble(front, x, y - height - 3 * px, shown, frame, spoken);
       }
 
       if (iris) {
@@ -226,8 +315,8 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
         const hole = new Path2D();
         hole.rect(view.left - 2, view.top - 2, view.right - view.left + 4, view.bottom - view.top + 4);
         hole.arc(iris.x, iris.y, open * Math.hypot(view.right - view.left, view.bottom - view.top), 0, Math.PI * 2);
-        ctx.fillStyle = INK;
-        ctx.fill(hole, "evenodd");
+        front.fillStyle = INK;
+        front.fill(hole, "evenodd");
       }
     },
   };
