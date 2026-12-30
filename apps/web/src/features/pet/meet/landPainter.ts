@@ -237,6 +237,21 @@ export const growTree = (ctx: CanvasRenderingContext2D, { x, y, size, isPointed,
   ctx.globalAlpha = 1;
 };
 
+/** 옆으로 이어 붙이는 그림은 왼쪽 끝을 흐려서 앞 장과 겹치는 자리에 세로 선이 생기지 않게 한다 */
+const SEAM = 72;
+const fadeSeam = (ctx: CanvasRenderingContext2D, { left, right, top, bottom }: IBox) => {
+  if (right - left < 1200) return;
+  const fade = ctx.createLinearGradient(left, 0, left + SEAM, 0);
+  fade.addColorStop(0, "rgba(0, 0, 0, 1)");
+  fade.addColorStop(0.12, "rgba(0, 0, 0, 1)");
+  fade.addColorStop(1, "rgba(0, 0, 0, 0)");
+  ctx.save();
+  ctx.globalCompositeOperation = "destination-out";
+  ctx.fillStyle = fade;
+  ctx.fillRect(left, top, SEAM, bottom - top);
+  ctx.restore();
+};
+
 /** 먼 언덕. 멀수록 하늘색이 섞이고, 능선에는 볕과 작은 숲이 얹힌다 */
 export const raiseHills = (inks: IInk[], ratio: number): ISheet => {
   const { box, image, ctx } = sheetOf(inks, ratio, 6);
@@ -291,6 +306,7 @@ export const raiseHills = (inks: IInk[], ratio: number): ISheet => {
       growTree(ctx, { x, y, size, isPointed, shade: tones[random() > 0.45 ? 0 : 1]!, light: tones[2]! });
     }
   }
+  fadeSeam(ctx, box);
   return { box, image };
 };
 

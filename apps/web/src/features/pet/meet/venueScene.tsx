@@ -292,7 +292,7 @@ const createOutdoor = (venue: IVenue, look: ILook, isStill: boolean): IScene => 
     // 언덕 그림 한 장이 화면보다 좁으면 옆으로 이어 붙인다.
     for (const piece of far) {
       const isTiled = piece.right - piece.left > 1200;
-      for (let at = 0; at < (isTiled ? 2 : 1); at++) {
+      for (let at = isTiled ? -1 : 0; at < (isTiled ? 2 : 1); at++) {
         const shifted = { ...piece, x: piece.x + at * 1660, left: piece.left + at * 1660, right: piece.right + at * 1660 };
         if (isSeen(shifted, seen)) drawPiece(ctx, kiln, shifted, air);
       }

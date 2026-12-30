@@ -95,6 +95,35 @@ const paintField = (ctx: TPen, ink: IInk, area: IBox, colorOf: (x: number, y: nu
   sheet.width = sheet.height = 0;
 };
 
+/** 먼 산비탈을 덮은 숲. 능선 가까이는 촘촘하고 아래로 갈수록 안개에 묻혀 사라진다 */
+const plantSlope = (ctx: TPen, own: IBox, topAt: (x: number) => number, seed: number, [shade, middle, light]: readonly [string, string, string]) => {
+  const random = seeded(seed * 71 + 5);
+  const trees: { x: number; y: number; depth: number; wood: number }[] = [];
+  for (let i = 0; i < 3400; i++) {
+    const x = own.left + random() * (own.right - own.left);
+    const depth = random() ** 1.7 * 105;
+    const wood = noise(x / 86 + seed * 5, depth / 44 + seed) - 0.36;
+    if (wood > 0) trees.push({ x, y: topAt(x) + depth, depth, wood });
+  }
+  trees.sort((a, b) => a.y - b.y);
+  for (const { x, y, depth, wood } of trees) {
+    const size = (1.7 + random() * 1.9) * (0.7 + Math.min(0.5, wood * 1.6)) * (1 + depth / 190);
+    ctx.globalAlpha = (1 - depth / 112) * Math.min(1, wood * 5) * 0.8;
+    ctx.fillStyle = random() > 0.5 ? shade : middle;
+    ctx.beginPath();
+    ctx.moveTo(x - size, y + size * 0.9);
+    ctx.quadraticCurveTo(x - size * 0.4, y - size * 0.4, x, y - size * 2.1);
+    ctx.quadraticCurveTo(x + size * 0.4, y - size * 0.4, x + size, y + size * 0.9);
+    ctx.fill();
+    ctx.globalAlpha *= 0.55;
+    ctx.fillStyle = light;
+    ctx.beginPath();
+    ctx.ellipse(x + size * 0.34, y - size * 0.4, size * 0.3, size * 0.8, 0.2, 0, Math.PI * 2);
+    ctx.fill();
+  }
+  ctx.globalAlpha = 1;
+};
+
 /** 산줄기 한 겹. 뾰족한 산(peak)에는 눈이 덮이고, 눈 언덕(drift)은 굴곡이 완만하다. 아래로 갈수록 안개에 묻힌다 */
 export const paintRidge = (ctx: TPen, ink: IInk, seed: number, look: "peak" | "ridge" | "drift") => {
   const own = boxOf([ink]);
@@ -102,7 +131,7 @@ export const paintRidge = (ctx: TPen, ink: IInk, seed: number, look: "peak" | "r
   const area = { ...own, top: own.top - 4, bottom: Math.min(own.bottom, own.top + 250) };
   const [base, lit, shade, haze] = [ink.fill!, shiftOf(ink.fill!, 0.075, 0.8, -14), shiftOf(ink.fill!, look === "drift" ? -0.1 : -0.17, look === "drift" ? 1.7 : 1.5, 8), shiftOf(ink.fill!, 0.07, 0.6)].map(rgbOf) as [TRgb, TRgb, TRgb, TRgb];
   const [snow, coldSnow] = [[1, 1, 1] as TRgb, rgbOf("#b4c8ea") as TRgb];
-  const relief = look === "drift" ? 0.5 : look === "ridge" ? 0.62 : 1.1;
+  const relief = look === "drift" ? 0.5 : look === "ridge" ? 0.34 : 0.7;
   const isSnowy = look === "peak";
   let lowest = own.top;
   for (let i = 0; i < line.length; i++) if (line[i]! < own.bottom) lowest = Math.max(lowest, line[i]!);
@@ -110,7 +139,10 @@ export const paintRidge = (ctx: TPen, ink: IInk, seed: number, look: "peak" | "r
   const topAt = (x: number) => line[Math.min(line.length - 1, Math.max(0, Math.round(x - own.left)))]!;
   const heightAt = (x: number, y: number, depth: number) => {
     const bend = (noise(x / 90 + seed, y / 80) - 0.5) * 60 * clamp(depth / 60);
-    return ridged((x + bend) / (look === "drift" ? 150 : 74) + seed * 3.7, depth / (look === "drift" ? 120 : 130) + seed, look === "peak" ? 4 : 2);
+    if (!isSnowy) return ridged((x + bend) / 150 + seed * 3.7, depth / 120 + seed, 2);
+    // 뾰족한 산은 등줄기가 꼭대기에서 양옆으로 갈라져 내려와야 바위산으로 보인다.
+    const fall = Math.max(-1, Math.min(1, (topAt(x + 60) - topAt(x - 60)) / 70));
+    return ridged((x - fall * depth * 0.85 + bend * 0.7) / 84 + seed * 3.7, (depth + bend) / 230 + seed, 3);
   };
   paintField(ctx, ink, area, (x, y) => {
     const top = topAt(x);
@@ -132,6 +164,7 @@ export const paintRidge = (ctx: TPen, ink: IInk, seed: number, look: "peak" | "r
   });
   ctx.save();
   ctx.clip(pathOf(ink), ink.rule);
+  if (look === "ridge") plantSlope(ctx, own, topAt, seed, [shiftOf(ink.fill!, -0.13, 1.5, 6), shiftOf(ink.fill!, -0.07, 1.35, 2), shiftOf(ink.fill!, 0.05, 1, -10)]);
   ctx.fillStyle = `rgb(${haze.map(each => Math.round(each * 255)).join()})`;
   if (own.bottom > area.bottom) ctx.fillRect(own.left, area.bottom - 1, own.right - own.left, own.bottom - area.bottom + 1);
   ctx.restore();
@@ -139,6 +172,56 @@ export const paintRidge = (ctx: TPen, ink: IInk, seed: number, look: "peak" | "r
 
 /** 먼 겹인지에 따라 산과 언덕을 가른다. 초록은 숲이 있는 언덕이라 부르는 쪽이 칠한다 */
 export const isRidge = (ink: IInk) => !!ink.fill && !isGreen(ink.fill) && (ink.material === "peak" || ink.material === "ridge" || ink.material === "drift");
+
+/** 옥상에 얹은 것. 물탱크, 첨탑, 뾰족지붕, 정원 가운데 하나라 건물마다 윗선이 다르다 */
+const crownTower = (ctx: TPen, own: IBox, face: CanvasGradient, random: () => number) => {
+  const [middle, width, top] = [(own.left + own.right) / 2, own.right - own.left, own.top];
+  const kind = Math.floor(random() * 5);
+  ctx.fillStyle = face;
+  if (kind === 0) {
+    ctx.fillRect(own.left + width * 0.16, top - 9, width * 0.36, 10);
+    ctx.fillRect(own.left + width * 0.62, top - 15, width * 0.2, 16);
+  } else if (kind === 1) {
+    ctx.fillRect(middle - width * 0.28, top - 12, width * 0.56, 13);
+    ctx.fillRect(middle - width * 0.14, top - 22, width * 0.28, 11);
+    ctx.fillRect(middle - 1.4, top - 46, 2.8, 26);
+    ctx.fillStyle = "#f08a7c";
+    ctx.beginPath();
+    ctx.arc(middle, top - 47, 2.6, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (kind === 2) {
+    ctx.beginPath();
+    ctx.moveTo(own.left, top + 1);
+    ctx.lineTo(middle, top - width * 0.34);
+    ctx.lineTo(own.right, top + 1);
+    ctx.fill();
+  } else if (kind === 3) {
+    for (const [share, size] of [[0.2, 6], [0.42, 8], [0.66, 7], [0.84, 5]] as const) {
+      ctx.fillStyle = "#a5cfae";
+      ctx.beginPath();
+      ctx.arc(own.left + width * share, top - size * 0.4, size, Math.PI, 0);
+      ctx.fill();
+    }
+  } else {
+    ctx.beginPath();
+    ctx.arc(middle, top + 1, width * 0.34, Math.PI, 0);
+    ctx.fill();
+  }
+};
+
+/** 강가에 줄지어 선 나무. 도시 발치를 덮는다 */
+const lineBank = (ctx: TPen, { left, right }: IBox, foot: number) => {
+  const random = seeded(133);
+  for (let x = left + 26; x < right - 26; x += 9 + random() * 15) {
+    const size = 6 + random() * 7;
+    for (const [dx, dy, r, color] of [[0, 0, 1, "#8fc3a4"], [0.24, -0.3, 0.68, "#abd8ae"], [0.4, -0.52, 0.32, "#cdeab8"]] as const) {
+      ctx.fillStyle = color;
+      ctx.beginPath();
+      ctx.ellipse(x + size * dx, foot - size * 0.66 + size * dy, size * r, size * 0.92 * r, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+  }
+};
 
 /** 강 건너 도시. 건물마다 해가 드는 오른쪽 면과 그늘진 왼쪽 면을 가르고, 뒤에 흐린 건물을 한 줄 더 세운다 */
 export const paintCity = (ctx: TPen, inks: IInk[]) => {
@@ -180,6 +263,7 @@ export const paintCity = (ctx: TPen, inks: IInk[]) => {
       ctx.fillStyle = "rgba(64, 84, 146, 0.2)";
       ctx.fillRect(own.left, own.top + 3, width, 3.5);
       ctx.restore();
+      crownTower(ctx, own, face, random);
       continue;
     }
     if (ink.fill) {
@@ -202,6 +286,7 @@ export const paintCity = (ctx: TPen, inks: IInk[]) => {
       ctx.globalAlpha = 1;
     }
   }
+  lineBank(ctx, box, foot);
 };
 
 /** 절벽. 첫 면은 바위, 그다음 면은 물이 흘러 젖은 골이고, 선은 위에 덮인 풀이다 */

@@ -323,8 +323,9 @@ export const SNOW: ILayout = {
   lamps: [{ x: 1180, ground: 602 }],
   windows: [
     [380, 556, 110],
-    [1640, 510, 90],
-    [1610, 426, 36],
+    [1640, 510, 140],
+    [1610, 432, 90],
+    [1523, 540, 70],
   ],
   ball: { node: <Snowball />, radius: 18 },
   props: [
