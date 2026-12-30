@@ -538,7 +538,8 @@ export const SnowDrift = ({ k = 1 }: { k?: number }) => (
 /** 온천 건물. 밤에는 창에 불이 켜진다 */
 export const Bathhouse = ({ isLit }: { isLit: boolean }) => (
   <>
-    <path d="M96 -196 L96 -262 L122 -262 L122 -180 Z" fill={STONE} />
+    <path d="M96 -160 L96 -262 L122 -262 L122 -160 Z" fill={STONE} />
+    <path d="M91 -270 h36 v12 h-36 Z" fill={STONE} />
     <path d="M-150 0 L-150 -150 L150 -150 L150 0 Z" fill="#f3e2c8" />
     <path d="M-150 -40 H150" strokeWidth={2} strokeOpacity={0.35} />
     <path d="M-150 0 V-150 M-62 0 V-150 M62 0 V-150 M150 0 V-150" stroke={INK} strokeWidth={9} />
