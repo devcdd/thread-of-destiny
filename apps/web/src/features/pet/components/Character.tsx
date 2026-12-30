@@ -1,7 +1,7 @@
-import { useId, useMemo, type CSSProperties } from "react";
+import { useEffect, useId, useMemo, useRef, type CSSProperties } from "react";
 import { cx } from "@/shared/ui/ui";
 import { CLOTH_COLOR_HEX } from "@/features/pet/options";
-import { BOTTOM, character, EFFECT, FACE, FOOD, FRONT, GLASSES, HAIR_BACK, HAIR_FRONT, HAT, HELD, INK, svgOf, TOP, type ICharacterSpec, type TPart } from "@/features/pet/parts.js";
+import { BOTTOM, character, EFFECT, FACE, FOOD, FRONT, GLASSES, HAIR_BACK, HAIR_FRONT, HAT, HELD, INK, TOP, type ICharacterSpec, type TPart } from "@/features/pet/parts.js";
 
 /** 아직 캐릭터를 고르지 않은 사람에게 보여 주는 기본 차림 */
 export const DEFAULT_CHARACTER: ICharacterSpec = {
@@ -50,8 +50,11 @@ export const sanitizeCharacter = (raw: unknown): ICharacterSpec => {
   };
 };
 
-// 상점 썸네일처럼 여러 명을 한꺼번에 그릴 때 쓴다. 손그림 흔들림 필터가 모바일에서 무거워서 뺀다.
-export const plainSvgOf = (spec: ICharacterSpec, size: number, crop = "-10 -44 220 264") => {
+/** 온몸이 들어오는 자리 */
+const WHOLE = "-10 -44 220 264";
+
+// 위젯과 네이티브 지도처럼 그림 문자열이 필요한 자리에 쓴다. 손그림 흔들림 필터가 모바일에서 무거워서 뺀다.
+export const plainSvgOf = (spec: ICharacterSpec, size: number, crop = WHOLE) => {
   const [, , w = 220, h = 264] = crop.split(" ").map(Number);
   return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${crop}" width="${size}" height="${Math.round((size * h) / w)}" aria-hidden="true"><g stroke="${INK}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">${character(spec)}</g></svg>`;
 };
@@ -59,13 +62,41 @@ export const plainSvgOf = (spec: ICharacterSpec, size: number, crop = "-10 -44 2
 // 캐릭터마다 다른 id로 깜빡임 시작을 0~4.5초 사이로 흩어 둔다.
 const blinkOffsetOf = (id: string) => ([...id].reduce((sum, ch) => sum + ch.charCodeAt(0), 0) % 46) / 10;
 
+/** 구운 캐릭터. 굽는 코드는 커서 그릴 때 따로 받는다 */
+const Portrait = ({ spec, size, crop, isFill, blinkDelay }: { spec: ICharacterSpec; size: number; crop: string; isFill: boolean; blinkDelay?: number }) => {
+  const openRef = useRef<HTMLCanvasElement>(null);
+  const shutRef = useRef<HTMLCanvasElement>(null);
+  const look = JSON.stringify(spec);
+  useEffect(() => {
+    let stop: (() => void) | undefined;
+    let isGone = false;
+    void import("@/features/pet/portraitMount").then(({ mountPortrait }) => {
+      if (!isGone && openRef.current) stop = mountPortrait(openRef.current, shutRef.current, JSON.parse(look) as ICharacterSpec, crop.split(" ").map(Number), size);
+    });
+    return () => {
+      isGone = true;
+      stop?.();
+    };
+  }, [look, size, crop]);
+  const [, , width = 1, height = 1] = crop.split(" ").map(Number);
+  const box = isFill ? undefined : { width: size, height: Math.round((size * height) / width) };
+  return (
+    <span className={cx("relative block", isFill && "size-full")} style={box}>
+      <canvas ref={openRef} className="size-full object-contain" />
+      {blinkDelay !== undefined && <canvas ref={shutRef} className="character-lids absolute inset-0 size-full object-contain" style={{ animationDelay: `-${blinkDelay}s` }} />}
+    </span>
+  );
+};
+
 /** 연인 키우기 캐릭터 한 명. spec은 서버에서 받은 그대로 넘기면 여기서 걸러 그린다 */
 export const Character = ({
   spec,
   label,
   size = 140,
   plain = false,
-  crop,
+  crop = WHOLE,
+  isFill = false,
+  isVector = false,
   className,
   style,
   collapsed = false,
@@ -73,23 +104,28 @@ export const Character = ({
   spec: unknown;
   label: string;
   size?: number;
-  /** 흔들림 필터 없이 그린다 */
+  /** 눈을 깜빡이지 않는다 */
   plain?: boolean;
-  /** plain일 때 그림판에서 잘라 보일 영역(SVG viewBox). 꾸미기 아이콘이 머리나 몸만 크게 보여 줄 때 쓴다 */
+  /** 그림판에서 잘라 보일 영역(SVG viewBox). 꾸미기 아이콘이 머리나 몸만 크게 보여 줄 때 쓴다 */
   crop?: string;
+  /** size 대신 바깥 요소의 크기에 맞춘다 */
+  isFill?: boolean;
+  /** 앱의 네이티브 지도처럼 HTML 문자열로 떠서 쓰는 자리는 canvas를 그릴 수 없어서 SVG로 둔다 */
+  isVector?: boolean;
   className?: string;
   style?: CSSProperties;
   /** 엎어진 모습으로 그린다. 저장된 캐릭터 값이 아니라서 sanitizeCharacter를 거치지 않고 따로 받는다 */
   collapsed?: boolean;
 }) => {
-  const filterId = `ch${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  const id = useId();
   // 그림판 기본 이름(name)은 SVG aria-label에 들어가서, 사용자 닉네임 대신 빈 값을 넣고 바깥 요소에 라벨을 단다.
-  const html = useMemo(() => {
-    const safe = { ...sanitizeCharacter(spec), name: "", collapsed };
-    // 상점 썸네일처럼 plain으로 여러 명을 그릴 때는 깜빡이지 않는다.
-    return plain ? plainSvgOf(safe, size, crop) : svgOf({ ...safe, blink: blinkOffsetOf(filterId) }, size, filterId);
-  }, [spec, size, plain, crop, filterId, collapsed]);
-  return <div role="img" aria-label={label} className={className} style={style} dangerouslySetInnerHTML={{ __html: html }} />;
+  const safe = useMemo(() => ({ ...sanitizeCharacter(spec), name: "", collapsed }), [spec, collapsed]);
+  if (isVector) return <div role="img" aria-label={label} className={className} style={style} dangerouslySetInnerHTML={{ __html: plainSvgOf(safe, size, crop) }} />;
+  return (
+    <div role="img" aria-label={label} className={className} style={style}>
+      <Portrait spec={safe} size={size} crop={crop} isFill={isFill} blinkDelay={plain ? undefined : blinkOffsetOf(id)} />
+    </div>
+  );
 };
 
 /** 여자는 늘 속눈썹을 달고, 남자는 뒷머리 없이 그린다 */

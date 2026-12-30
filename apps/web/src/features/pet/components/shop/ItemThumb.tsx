@@ -24,7 +24,7 @@ export const ItemThumb = memo(({ id, spec, home, className }: { id: string; spec
       {isHomeSlot(slot) ? (
         <HomeItemArt home={home} slot={slot} part={part} />
       ) : (
-        <Character spec={thumbLookOf(spec, id)} label={itemLabelOf(id)} plain crop={WEAR_CROPS[slot]} className="size-full [&>svg]:size-full" />
+        <Character spec={thumbLookOf(spec, id)} label={itemLabelOf(id)} plain isFill crop={WEAR_CROPS[slot]} className="size-full" />
       )}
     </span>
   );

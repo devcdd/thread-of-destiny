@@ -25,26 +25,18 @@ const DUOS: readonly { name: TDuo; label: string; Icon: TIcon }[] = [
   { name: "five", label: "하이파이브", Icon: FiveIcon },
 ];
 
-const CARD = "rounded-3xl border border-ink/10 bg-white/90 p-1 shadow-sm backdrop-blur";
-
-/** 아이콘 아래에 이름을 적은 칸 */
+/** 볼록한 동그라미 버튼. 이름은 풍경 위에 바로 얹는다 */
 const DockButton = ({ label, isOn, isExpanded, onPress, className, children }: { label: string; isOn?: boolean; isExpanded?: boolean; onPress: () => void; className?: string; children: ReactNode }) => (
-  <button
-    type="button"
-    aria-pressed={isOn}
-    aria-expanded={isExpanded}
-    className={cx("flex h-14 flex-col items-center justify-center gap-0.5 rounded-2xl active:scale-90", (isOn || isExpanded) && "bg-[#ffe1e8]", className)}
-    {...usePress(onPress)}
-  >
-    {children}
-    <span className="flex w-full justify-center text-[0.65rem] leading-tight font-bold whitespace-nowrap text-[#2d2b28] max-[374px]:text-[0.6rem]">{label}</span>
+  <button type="button" aria-pressed={isOn} aria-expanded={isExpanded} className={cx("group flex h-15 flex-col items-center", className)} {...usePress(onPress)}>
+    <span className={cx("game-key relative flex size-12 items-center justify-center rounded-full group-active:translate-y-0.5", (isOn || isExpanded) && "[--key:#ffb9c9]")}>{children}</span>
+    <span className="game-label relative -mt-2 text-[0.7rem] leading-tight font-bold whitespace-nowrap max-[374px]:text-[0.64rem]">{label}</span>
   </button>
 );
 
 const VerbButton = ({ verb, onPress }: { verb: string; onPress: () => void }) => (
   <button
     type="button"
-    className="max-w-full truncate rounded-full border-2 border-[#2d2b28] bg-[#f6cf5f] px-5 py-3 text-[1rem] leading-tight font-bold text-[#2d2b28] shadow-sm active:scale-95"
+    className="game-key max-w-full truncate rounded-full px-6 py-3 text-[1.05rem] leading-tight font-bold [--key:#ffcb4f]"
     {...usePress(onPress)}
   >
     {verb}
@@ -96,7 +88,7 @@ export const MeetDock = ({
         {hud.verb && <VerbButton verb={hud.verb} onPress={onAct} />}
         <div className="pointer-events-none! flex w-full items-end justify-end gap-1.5 *:pointer-events-auto">
           {shown && (
-            <div key={shown} role="group" aria-label={label} className={cx(CARD, "flex max-w-45 min-w-0 flex-1 flex-wrap justify-center motion-safe:animate-[gift-open_160ms_ease-out]")}>
+            <div key={shown} role="group" aria-label={label} className="flex max-w-45 min-w-0 flex-1 flex-wrap justify-center gap-y-1 motion-safe:animate-[gift-open_160ms_ease-out]">
               {shown === "duo" && (
                 <>
                   {DUOS.map(({ name, label, Icon }) => (
@@ -120,7 +112,7 @@ export const MeetDock = ({
                 ))}
             </div>
           )}
-          <div className={cx(CARD, "flex shrink-0 flex-col")}>
+          <div className="flex shrink-0 flex-col gap-1">
             <DockButton
               label="표현"
               isExpanded={isEmoting}
@@ -128,11 +120,11 @@ export const MeetDock = ({
                 haptic("selection");
                 setIsEmoting(prev => !prev);
               }}
-              className="w-12"
+              className="w-13"
             >
               <EmoteIcon className="size-8" />
             </DockButton>
-            <DockButton label="말하기" onPress={onTalk} className="relative w-12">
+            <DockButton label="말하기" onPress={onTalk} className="relative w-13">
               <TalkIcon className="size-8" />
               {unread > 0 && (
                 <span className="absolute top-0 right-0 min-w-4.5 rounded-full bg-thread px-1 text-center font-sans text-[11px] leading-[18px] font-semibold text-paper">

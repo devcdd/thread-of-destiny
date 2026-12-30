@@ -45,7 +45,7 @@ const MARGIN = 9;
 /** 그늘이 번지는 폭. 높이 칸의 두 배인 칸으로 잰다 */
 const SOFTNESS = 2;
 const INK = "#2d2b28";
-const LINE = 1.4;
+const LINE = 1.05;
 const BARE_LINE = "#5b4644";
 /** 그림보다 훨씬 큰 네모. 도형 바깥만 남기고 자를 때 쓴다 */
 const FAR = 4000;

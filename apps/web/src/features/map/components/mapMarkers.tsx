@@ -28,7 +28,7 @@ export const PinFace = ({ pin }: { pin: IPin }) =>
     <span className="relative block" style={{ width: PIN_SIZE + 8 }}>
       {/* 발밑에 그 사람 색 그림자를 깔아 누구 자리인지 가린다. */}
       <span aria-hidden className="absolute bottom-0.5 left-1/2 h-2.5 w-9 -translate-x-1/2 rounded-full opacity-70" style={{ background: pin.color }} />
-      <Character spec={pin.character} label={`${pin.user.nickname} 캐릭터`} size={PIN_SIZE + 8} plain className="relative drop-shadow-[0_2px_3px_rgb(0_0_0/0.3)]" />
+      <Character spec={pin.character} label={`${pin.user.nickname} 캐릭터`} size={PIN_SIZE + 8} isVector className="relative drop-shadow-[0_2px_3px_rgb(0_0_0/0.3)]" />
       {pin.falling && <PinFalling kind={pin.falling} />}
     </span>
   ) : (

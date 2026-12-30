@@ -1,29 +1,57 @@
-import { useId, type ComponentProps, type ReactNode } from "react";
+import { isValidElement, useEffect, useId, useRef, useState, type ComponentProps, type ReactNode } from "react";
+import { cx } from "@/shared/ui/ui";
 
-// 캐릭터와 같은 손그림 느낌이 나게 선을 둥글게 끝내고 살짝 흔든다. 색은 parts.js 팔레트에서 골랐다.
 export const INK = "#2d2b28";
 
+/** 같은 그림인지 알아보는 글. 부모가 다시 그려질 때마다 children이 새로 만들어져서 내용으로 견준다 */
+const markOf = (node: ReactNode): string => {
+  if (Array.isArray(node)) return node.map(markOf).join();
+  if (!isValidElement<Record<string, unknown>>(node)) return String(node ?? "");
+  const { children, ...props } = node.props;
+  return `${typeof node.type === "string" ? node.type : ""}${JSON.stringify(props)}${markOf(children as ReactNode)}`;
+};
+
+/**
+ * 앱에서 쓰는 손그림 아이콘. 처음에는 SVG로 두고, 볼록하게 구운 그림이 나오면 바꾼다.
+ * 위젯과 네이티브 지도는 HTML 문자열로 떠서 쓰기 때문에 SVG 그대로 나간다
+ */
 export const Doodle = ({ children, className = "size-10" }: { children: ReactNode; className?: string }) => {
   const id = `doodle${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  const svgRef = useRef<SVGSVGElement>(null);
+  const canvasRef = useRef<HTMLCanvasElement>(null);
+  const [baked, setBaked] = useState<{ mark: string; icon: HTMLCanvasElement }>();
+  const mark = markOf(children);
+  const childrenRef = useRef(children);
+  useEffect(() => {
+    childrenRef.current = children;
+  });
+  useEffect(() => {
+    let isGone = false;
+    let stop: (() => void) | void;
+    const width = (svgRef.current ?? canvasRef.current)?.clientWidth ?? 0;
+    void import("@/features/pet/doodleBaker").then(({ bakeDoodle }) => {
+      if (!isGone) stop = bakeDoodle(childrenRef.current, width, icon => !isGone && setBaked({ mark, icon }));
+    });
+    return () => {
+      isGone = true;
+      stop?.();
+    };
+  }, [mark]);
+  const icon = baked?.mark === mark ? baked.icon : undefined;
+  useEffect(() => {
+    if (icon) canvasRef.current?.getContext("2d")?.drawImage(icon, 0, 0);
+  }, [icon]);
+  if (icon) return <canvas ref={canvasRef} width={icon.width} height={icon.height} className={className} aria-hidden />;
   return (
-  <svg
-    viewBox="0 0 48 48"
-    className={className}
-    fill="none"
-    stroke={INK}
-    strokeWidth={2.6}
-    strokeLinecap="round"
-    strokeLinejoin="round"
-    aria-hidden
-  >
-    <defs>
-      <filter id={id} x="-10%" y="-10%" width="120%" height="120%">
-        <feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves={2} seed={4} result="n" />
-        <feDisplacementMap in="SourceGraphic" in2="n" scale={1.6} xChannelSelector="R" yChannelSelector="G" />
-      </filter>
-    </defs>
-    <g filter={`url(#${id})`}>{children}</g>
-  </svg>
+    <svg ref={svgRef} viewBox="0 0 48 48" className={className} fill="none" stroke={INK} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+      <defs>
+        <filter id={id} x="-10%" y="-10%" width="120%" height="120%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves={2} seed={4} result="n" />
+          <feDisplacementMap in="SourceGraphic" in2="n" scale={1.6} xChannelSelector="R" yChannelSelector="G" />
+        </filter>
+      </defs>
+      <g filter={`url(#${id})`}>{children}</g>
+    </svg>
   );
 };
 
@@ -332,17 +360,9 @@ export const ShrinkIcon = ({ className }: { className?: string }) => (
   </Doodle>
 );
 
-/** 방 위에 띄우는 손그림 동그라미 버튼의 바탕. 테두리를 살짝 흔들어 그린다 */
-export const DoodleBlob = ({ className, fill = "#ffffff" }: { className?: string; fill?: string }) => (
-  <Doodle className={className}>
-    <path d="M24 3.6c8.4-.4 16.6 4 19.2 11.6 2.6 7.8.4 17-5.6 22.2-6 5.2-15.8 6.6-23 3.2C7.4 37.2 3.4 29.6 3.8 22 4.2 13.4 9.6 6.2 17 4.4c2.2-.6 4.6-.8 7-.8Z" fill={fill} strokeWidth={2.2} />
-  </Doodle>
-);
-
-/** 방 위에 띄우는 삐뚤빼뚤한 동그라미 버튼. 연인 키우기와 지도 위 동그라미 버튼이 같이 쓴다. fill로 켜진 상태를 칠한다 */
-export const DoodleButton = ({ label, fill, className = "", children, ...props }: { label: string; fill?: string } & Omit<ComponentProps<"button">, "type" | "aria-label">) => (
-  <button type="button" aria-label={label} className={`relative flex size-12 items-center justify-center drop-shadow-sm active:scale-90 ${className}`} {...props}>
-    <DoodleBlob className="absolute inset-0 size-full" fill={fill} />
+/** 방 위에 띄우는 볼록한 동그라미 버튼. 연인 키우기와 지도 위 동그라미 버튼이 같이 쓴다. fill로 켜진 상태를 칠한다 */
+export const DoodleButton = ({ label, fill, className, style, children, ...props }: { label: string; fill?: string } & Omit<ComponentProps<"button">, "type" | "aria-label">) => (
+  <button type="button" aria-label={label} className={cx("game-key relative flex size-12 items-center justify-center rounded-full", className)} style={fill ? ({ ...style, "--key": fill } as ComponentProps<"button">["style"]) : style} {...props}>
     <span className="relative">{children}</span>
   </button>
 );

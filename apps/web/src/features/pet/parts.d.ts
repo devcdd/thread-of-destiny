@@ -19,8 +19,6 @@ export interface ICharacterSpec {
   glasses?: TPart;
   /** 머리와 모자 위에 덧그리는 효과(EFFECT). 저장하는 값이 아니고 캐릭터의 기분 표정에만 쓴다 */
   effect?: string;
-  /** 있으면 눈을 깜빡인다. 값(초)만큼 깜빡임을 앞당겨 여러 명이 같이 깜빡이지 않게 한다 */
-  blink?: number;
   /** 두 손으로 입에 대고 먹는 음식(FOOD). 팔을 입까지 올리는 것은 rig.ts가 해서 canvas에서만 쓴다 */
   nibble?: string;
   /** 눈물 웅덩이에 엎어진 모습. 연인 키우기 게이지가 모두 0일 때만 쓴다 */

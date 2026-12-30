@@ -57,7 +57,7 @@ export const lineOf = (fill: string) => {
   const { light, chroma, hue } = lchOf(fill);
   const isGray = chroma < 0.02;
   const isWarm = hue > 40 && hue < 115;
-  const made = hexOfLch(Math.min(0.34 + (light - 0.3) * 0.36, light * 0.66), isGray ? 0.03 : Math.min(0.105, chroma * 0.8 + 0.022), isGray ? NEUTRAL_HUE : isWarm ? hue - 20 : hue);
+  const made = hexOfLch(Math.min(0.4 + (light - 0.3) * 0.38, light * 0.71), isGray ? 0.03 : Math.min(0.118, chroma * 0.9 + 0.022), isGray ? NEUTRAL_HUE : isWarm ? hue - 20 : hue);
   lines.set(fill, made);
   return made;
 };

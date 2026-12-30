@@ -425,6 +425,38 @@ body {
 }
 
 /* 끄적끄적의 글 칸과 고른 탭을 같은 색으로 칠해 공책 한 장처럼 잇는다. 사람 색은 인라인 --owner로 준다. */
+/* 연인 키우기와 지도 위에 뜨는 볼록한 버튼. 위에서 빛을 받고 아래에 두께가 있어서 누르면 내려앉는다. 색은 --key로 바꾼다 */
+@utility game-key {
+  --key-face: var(--key, #fff7ea);
+  --key-edge: color-mix(in oklab, var(--key-face) 66%, #8a5a41);
+  color: #4a332b;
+  background: linear-gradient(180deg, color-mix(in oklab, var(--key-face) 45%, #fff) 0%, var(--key-face) 52%, color-mix(in oklab, var(--key-face) 88%, #c98f62) 100%);
+  box-shadow:
+    inset 0 1.5px 0 rgb(255 255 255 / 0.95),
+    inset 0 -2px 3px rgb(140 82 50 / 0.16),
+    0 3px 0 var(--key-edge),
+    0 7px 12px -1px rgb(58 34 24 / 0.34);
+  transition:
+    translate 90ms ease-out,
+    box-shadow 90ms ease-out;
+  &:active:not(:disabled) {
+    translate: 0 2.5px;
+    box-shadow:
+      inset 0 1.5px 0 rgb(255 255 255 / 0.7),
+      inset 0 -1px 2px rgb(140 82 50 / 0.16),
+      0 0.5px 0 var(--key-edge),
+      0 2px 5px -1px rgb(58 34 24 / 0.4);
+  }
+}
+
+/* 풍경 위에 바로 얹는 흰 글자. 밝은 하늘에서도 읽히게 갈색 테두리를 두른다 */
+@utility game-label {
+  color: #fff;
+  -webkit-text-stroke: 3.5px #56392f;
+  paint-order: stroke fill;
+  text-shadow: 0 2px 3px rgb(46 26 18 / 0.35);
+}
+
 @utility diary-page {
   --page-mix: 11%;
   --page-line-mix: 22%;
@@ -615,25 +647,23 @@ body {
   }
 }
 
-/* 캐릭터가 몇 초에 한 번 눈을 깜빡인다. 눈만 위아래로 접었다 편다. */
-.character-blink {
-  transform-box: fill-box;
-  transform-origin: center;
-  animation: character-blink 4.6s ease-in-out infinite;
+/* 캐릭터가 몇 초에 한 번 눈을 깜빡인다. 눈을 감은 그림을 위에 겹쳐 두고 잠깐만 보인다. */
+.character-lids {
+  opacity: 0;
+  animation: character-lids 4.6s steps(1) infinite;
 }
 @media (prefers-reduced-motion: reduce) {
-  .character-blink {
+  .character-lids {
     animation: none;
   }
 }
-@keyframes character-blink {
+@keyframes character-lids {
   0%,
-  92%,
-  100% {
-    transform: scaleY(1);
+  97% {
+    opacity: 0;
   }
-  95% {
-    transform: scaleY(0.1);
+  94% {
+    opacity: 1;
   }
 }
 

@@ -54,7 +54,7 @@ import { useToast } from "@/shared/ui/Toast";
 import { FlagColorSettings } from "./FlagColorSettings";
 import { EyeIcon, FlagGearIcon, LocateIcon, SneakerIcon, TRAVELER_ICONS } from "./TravelIcons";
 import { WeatherBadge } from "./WeatherBadge";
-import { DoodleBlob, DoodleButton, DoorIcon } from "@/features/pet/components/PetIcons";
+import { DoodleButton, DoorIcon } from "@/features/pet/components/PetIcons";
 import { Avatar, Button, ChevronIcon, CloseIcon, cx, HeartIcon, Modal, TAP_AREA, TAP_AREA_Y, YarnIcon } from "@/shared/ui/ui";
 import { errorText } from "@/shared/lib/errorText";
 import { ApiError } from "@/shared/api/client";
@@ -712,13 +712,11 @@ const SwitchTraveler = ({ current, reward, next, onConfirm, onClose }: ISwitchin
 
 /** 오른쪽 아래에서 찾아가기 창을 여는 버튼. 신발 그림만으로는 무엇인지 알 수 없어서 이름을 아래에 겹쳐 붙인다 */
 const TravelButton = ({ label, onPress }: { label: string; onPress: () => void }) => (
-  <button type="button" data-map-block aria-haspopup="dialog" onClick={onPress} className="absolute right-2 bottom-2 z-10 flex flex-col items-center drop-shadow-sm active:scale-90">
-    <span className="relative flex size-11 items-center justify-center">
-      <DoodleBlob className="absolute inset-0 size-full" />
-      <SneakerIcon className="relative size-7" />
+  <button type="button" data-map-block aria-haspopup="dialog" onClick={onPress} className="absolute right-2 bottom-2 z-10 flex flex-col items-center active:scale-95">
+    <span className="game-key relative flex size-11 items-center justify-center rounded-full">
+      <SneakerIcon className="size-7" />
     </span>
-    {/* 바탕이 늘 흰색이라 어두운 테마에서도 글씨는 어둡게 쓴다. */}
-    <span className="relative -mt-2 rounded-full border-[1.5px] border-[#2d2b28] bg-white px-1.5 text-[0.75rem] leading-[1.4] font-bold whitespace-nowrap text-[#2d2b28]">{label}</span>
+    <span className="game-label relative -mt-1.5 text-[0.78rem] leading-[1.4] font-bold whitespace-nowrap">{label}</span>
   </button>
 );
 

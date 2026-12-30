@@ -1,4 +1,5 @@
 import { bakeInks } from "@/features/pet/gpu/bake";
+import { canvasOf, lightOnce, smoothstep, type TSunFrom } from "@/features/pet/gpu/lightOnce";
 import { isGreen, lineOf, shiftOf } from "@/features/pet/gpu/tint";
 import { boxOf, pathOf, type IBox, type IInk } from "@/features/pet/ink";
 import { fillWater, paveRoad, raiseHills, type ISheet } from "./landPainter";
@@ -9,12 +10,8 @@ import { seeded } from "./random";
  * 구운 뒤에는 그림 한 장이라서 GPU가 없는 기기에서도 매 프레임 드는 값이 늘지 않는다
  */
 
-type TSunFrom = readonly [number, number, number];
-
 /** 해가 있는 쪽. 캐릭터를 비추는 빛(light의 PARK_LIGHT)과 같다 */
 const SUN: TSunFrom = [0.46, -0.62, 0.635];
-const SHADE = [0.6, 0.6, 0.8] as const;
-const SUNLIT = [1.1, 1.07, 0.99] as const;
 const INK = "#2d2b28";
 /** 그림 조각들이 같은 재료에 같은 색을 써서, 재질을 따로 적지 않은 면은 칠한 색으로 알아본다. 잎과 지붕은 색이 여러 가지라 그림에 data-mat으로 적는다 */
 const MATERIAL_OF: Record<string, string> = {
@@ -36,56 +33,6 @@ const LINE = 1.1;
 const ROUNDNESS = 17;
 /** 이보다 작은 그림은 칸을 촘촘히 나눠야 둥근 면이 각져 보이지 않는다 */
 const SMALL = 130;
-
-const clamp01 = (v: number) => Math.min(1, Math.max(0, v));
-const smoothstep = (from: number, to: number, v: number) => {
-  const t = clamp01((v - from) / (to - from));
-  return t * t * (3 - 2 * t);
-};
-/** 빛은 선형으로 셈하고 그림에는 화면 색으로 곱한다 */
-const toScreen = (v: number) => Math.max(0, v) ** (1 / 2.2);
-
-const canvasOf = (width: number, height: number) => {
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.max(1, width);
-  canvas.height = Math.max(1, height);
-  return canvas;
-};
-
-/** 기울기마다 받는 빛. 곱할 몫과 더할 몫을 따로 담는다 */
-const lightMapsOf = ({ width, height, data }: { width: number; height: number; data: Float32Array }, sunFrom: TSunFrom) => {
-  const multiply = new ImageData(width, height);
-  const add = new ImageData(width, height);
-  for (let i = 0; i < width * height; i++) {
-    const sx = data[i * 4]! * 0.92;
-    const sy = data[i * 4 + 1]! * 0.92;
-    const size = Math.hypot(sx, sy, 1);
-    const nx = -sx / size;
-    const ny = -sy / size;
-    const nz = 1 / size;
-    const facing = nx * sunFrom[0] + ny * sunFrom[1] + nz * sunFrom[2];
-    const sun = smoothstep(-0.35, 0.86, facing);
-    const edge = 1 - nz;
-    // 뒤에서 넘어온 하늘빛이 해의 반대쪽 테두리에 맺힌다.
-    const rim = smoothstep(0.3, 0.85, edge) * smoothstep(0.1, 0.9, nx * -Math.sign(sunFrom[0]) * 0.78 + ny * -0.62);
-    const spec = clamp01(nx * Math.sign(sunFrom[0]) * 0.254 + ny * -0.343 + nz * 0.904) ** 38 * 0.05;
-    // 땅에서 되비친 빛이 아래쪽 그늘을 데운다.
-    const bounce = Math.max(0, ny) * (1 - sun) * 0.16;
-    for (let c = 0; c < 3; c++) {
-      const light = SHADE[c]! + (SUNLIT[c]! - SHADE[c]!) * sun + edge * edge * 0.16 + bounce * [1, 0.86, 0.6][c]!;
-      const shown = toScreen(light);
-      multiply.data[i * 4 + c] = Math.min(255, shown * 255);
-      add.data[i * 4 + c] = Math.min(255, (Math.max(0, shown - 1) * 0.7 + spec + rim * [0.1, 0.13, 0.18][c]!) * 255);
-    }
-    multiply.data[i * 4 + 3] = 255;
-    add.data[i * 4 + 3] = 255;
-  }
-  return [multiply, add].map(image => {
-    const canvas = canvasOf(width, height);
-    canvas.getContext("2d")!.putImageData(image, 0, 0);
-    return canvas;
-  }) as [HTMLCanvasElement, HTMLCanvasElement];
-};
 
 type TToneAt = (x: number, y: number) => number;
 
@@ -326,10 +273,14 @@ interface ISculptOptions {
   /** 바닥에 깔린 것이라 부풀리지 않고 가장자리만 살짝 눌러 준다 */
   isFlat?: boolean;
   sunFrom?: TSunFrom;
+  /** 넓은 조각의 가장자리를 둥글리는 반지름. 아이콘처럼 그림판이 작으면 줄인다 */
+  roundness?: number;
+  /** 나뭇결이나 잎 같은 결을 넣지 않는다 */
+  isPlain?: boolean;
 }
 
 /** 그림 한 묶음을 빛까지 비춰 굽는다 */
-export const sculpt = (inks: IInk[], ratio: number, { isFlat = false, sunFrom = SUN }: ISculptOptions = {}): ISheet => {
+export const sculpt = (inks: IInk[], ratio: number, { isFlat = false, sunFrom = SUN, roundness = ROUNDNESS, isPlain = false }: ISculptOptions = {}): ISheet => {
   if (inks[0]?.material === "road") return paveRoad(inks, ratio);
   if (inks[0]?.material === "hill") return raiseHills(inks, ratio);
   if (inks[0]?.material === "water") return fillWater(inks, ratio);
@@ -337,7 +288,7 @@ export const sculpt = (inks: IInk[], ratio: number, { isFlat = false, sunFrom = 
   const isSmall = Math.max(tight.right - tight.left, tight.bottom - tight.top) < SMALL;
   // 잎은 가장자리를 잎 모양으로 흩트려서 매끈한 바깥선이 남으면 테두리가 겹쳐 보인다.
   const bare = inks.map(ink => (ink.material === "leaf" ? { ...ink, stroke: undefined } : ink));
-  const { box, paint, relief } = bakeInks(bare, { ratio, roundness: isFlat ? 5 : ROUNDNESS, line: LINE, hasSeams: true, cells: isSmall ? 2 : 1 });
+  const { box, paint, relief } = bakeInks(bare, { ratio, roundness: isFlat ? 5 : roundness, line: LINE, hasSeams: true, cells: isSmall ? 2 : 1 });
   const cells = relief.width / (box.right - box.left);
   const toneAt: TToneAt = (x, y) => {
     const at = (Math.min(relief.height - 1, Math.max(0, Math.round((y - box.top) * cells))) * relief.width + Math.min(relief.width - 1, Math.max(0, Math.round((x - box.left) * cells)))) * 4;
@@ -345,20 +296,7 @@ export const sculpt = (inks: IInk[], ratio: number, { isFlat = false, sunFrom = 
     const sy = relief.data[at + 1]!;
     return smoothstep(-0.35, 0.95, (-sx * sunFrom[0] - sy * sunFrom[1] + sunFrom[2]) / Math.hypot(sx, sy, 1));
   };
-  paintMaterials(paint, box, inks, toneAt);
+  if (!isPlain) paintMaterials(paint, box, inks, toneAt);
 
-  const image = canvasOf(paint.width, paint.height);
-  const ctx = image.getContext("2d")!;
-  ctx.imageSmoothingQuality = "high";
-  const [multiply, add] = lightMapsOf(relief, sunFrom);
-  ctx.drawImage(paint, 0, 0);
-  ctx.globalCompositeOperation = "multiply";
-  ctx.drawImage(multiply, 0, 0, image.width, image.height);
-  ctx.globalCompositeOperation = "lighter";
-  ctx.drawImage(add, 0, 0, image.width, image.height);
-  // 곱하고 더한 빛은 그림이 없는 자리에도 칠해져서 그림 모양대로 다시 잘라 낸다.
-  ctx.globalCompositeOperation = "destination-in";
-  ctx.drawImage(paint, 0, 0);
-  for (const each of [paint, multiply, add]) each.width = each.height = 0;
-  return { box, image };
+  return { box, image: lightOnce(paint, relief, { sunFrom }) };
 };

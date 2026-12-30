@@ -289,7 +289,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
                 haptic("selection");
                 setIsPicking(true);
               }}
-              className={cx("flex min-w-0 items-center gap-1 rounded-full border border-ink/10 bg-white/90 py-1 pr-3.5 pl-1.5 text-[0.9rem] font-bold text-[#2d2b28] shadow-sm backdrop-blur", TAP_AREA)}
+              className={cx("game-key flex h-10 min-w-0 items-center gap-1 rounded-full pr-4 pl-1.5 text-[0.95rem] font-bold", TAP_AREA)}
             >
               <MapIcon className="size-7 shrink-0" />
               <span className="truncate">{venueLabelOf(hud.venue, partnerName)}</span>
@@ -304,7 +304,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
                     setIsTalking(false);
                     setIsDecorating(true);
                   }}
-                  className={cx("flex shrink-0 items-center gap-1 rounded-full border border-ink/10 bg-white/90 py-1 pr-3.5 pl-1.5 text-[0.9rem] font-bold text-[#2d2b28] shadow-sm backdrop-blur max-[359px]:pr-1.5", TAP_AREA)}
+                  className={cx("game-key flex h-10 shrink-0 items-center gap-1 rounded-full pr-4 pl-1.5 text-[0.95rem] font-bold max-[359px]:pr-1.5", TAP_AREA)}
                 >
                   <RoomIcon className="size-7 shrink-0" />
                   <span className="max-[359px]:sr-only">꾸미기</span>
@@ -317,7 +317,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
                     haptic("light");
                     stageRef.current?.travel(hud.mateAt!);
                   }}
-                  className={cx("max-w-40 truncate rounded-full border border-ink/10 bg-[#ffe1e8] px-3 py-1.5 text-[0.8rem] font-bold text-[#2d2b28] shadow-sm", TAP_AREA)}
+                  className={cx("game-key h-10 max-w-40 truncate rounded-full px-3.5 text-[0.85rem] font-bold [--key:#ffc2d1]", TAP_AREA)}
                 >
                   {partnerName}에게 가기
                 </button>
@@ -339,7 +339,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
         )}
 
         {hasHint && !isTalking && !invite && !board && (
-          <p className="pointer-events-none absolute inset-x-0 top-[calc(max(0.75rem,env(safe-area-inset-top))+4rem)] z-10 mx-auto w-fit max-w-[calc(100%-1.5rem)] rounded-full bg-[#2d2b28]/75 px-3.5 py-1.5 text-center text-[0.8rem] text-white">
+          <p className="pointer-events-none absolute inset-x-0 top-[calc(max(0.75rem,env(safe-area-inset-top))+4rem)] z-10 mx-auto w-fit max-w-[calc(100%-1.5rem)] rounded-full bg-[#4a2f28]/80 px-4 py-2 text-center text-[0.82rem] text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.25),0_4px_10px_rgb(58_34_24/0.3)]">
             조이스틱으로 걷거나, 가고 싶은 곳을 눌러요
           </p>
         )}

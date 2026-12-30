@@ -148,6 +148,6 @@ const LookGroup = ({
 
 // 연인 키우기 화면은 1초마다 다시 그려진다. 모습이 그대로인 칸까지 SVG를 새로 만들지 않게 모습이 바뀐 칸만 그린다.
 const LookArt = memo(
-  ({ spec, crop }: { spec: ICharacterSpec; crop: string }) => <Character spec={spec} label="" plain crop={crop} className="size-full [&>svg]:size-full" />,
+  ({ spec, crop }: { spec: ICharacterSpec; crop: string }) => <Character spec={spec} label="" plain isFill crop={crop} className="size-full" />,
   (prev, next) => prev.crop === next.crop && isSameLook(prev.spec, next.spec),
 );

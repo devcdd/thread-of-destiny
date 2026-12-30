@@ -55,8 +55,16 @@ export const Joystick = ({ onSteer }: { onSteer: (dx: number, dy: number) => voi
       onPointerCancel={release}
       onLostPointerCapture={release}
     >
-      <div ref={baseRef} className="relative size-[7.25rem] rounded-full border-2 border-[#2d2b28]/55 bg-white/40 shadow-sm backdrop-blur-[2px] max-[359px]:size-24">
-        <span ref={knobRef} className="absolute top-1/2 left-1/2 -mt-[1.625rem] -ml-[1.625rem] size-[3.25rem] rounded-full border-2 border-[#2d2b28] bg-white shadow-sm" />
+      <div
+        ref={baseRef}
+        className="relative size-[7.25rem] rounded-full bg-[radial-gradient(circle_at_50%_42%,rgb(74_47_40/0.2)_0%,rgb(74_47_40/0.42)_68%,rgb(74_47_40/0.52)_100%)] shadow-[inset_0_4px_10px_rgb(46_26_18/0.4),inset_0_-1.5px_0_rgb(255_255_255/0.4),0_0_0_3px_rgb(255_247_234/0.7),0_6px_14px_rgb(46_26_18/0.28)] max-[359px]:size-24"
+      >
+        <svg viewBox="0 0 100 100" className="absolute inset-0 size-full fill-white/75">
+          {[0, 90, 180, 270].map(turn => (
+            <path key={turn} d="M50 6.5 55.4 13.6a1 1 0 0 1-.8 1.6h-9.2a1 1 0 0 1-.8-1.6Z" transform={`rotate(${turn} 50 50)`} />
+          ))}
+        </svg>
+        <span ref={knobRef} className="absolute top-1/2 left-1/2 -mt-[1.75rem] -ml-[1.75rem] size-14 rounded-full bg-[radial-gradient(circle_at_36%_26%,#fff_0%,#fff3e0_34%,#f6d3a8_78%,#dba678_100%)] shadow-[inset_0_-3px_5px_rgb(150_88_52/0.35),inset_0_2px_1px_#fff,0_3px_0_#b98058,0_8px_14px_rgb(46_26_18/0.42)]" />
       </div>
     </div>
   );
