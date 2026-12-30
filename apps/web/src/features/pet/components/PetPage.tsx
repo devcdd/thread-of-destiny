@@ -1174,7 +1174,7 @@ const MyPetStatus = ({
       await setMood.mutateAsync(next);
       haptic("success");
       // 같은 상태를 다시 고르면 서버가 알림 없이 보이는 시간만 새로 센다.
-      toast(!next ? "상태를 지웠어요" : next === mood?.mood ? "지금 상태를 4시간 더 보여 줘요" : `${partnerName}에게 지금 상태를 알려 줬어요`, "success");
+      toast(!next ? "상태를 지웠어요" : next === mood?.mood ? "지금 상태를 4시간 더 보여 줘요" : isQuiet ? "살금살금 모드라 알림 없이 상태만 바꿨어요" : `${partnerName}에게 지금 상태를 알려 줬어요`, "success");
       setIsPickingMood(false);
     } catch (error) {
       toast(error instanceof Error ? error.message : "상태를 고르지 못했어요", "error");
@@ -1253,7 +1253,7 @@ const MyPetStatus = ({
         </PanelScroll>
       </PetSheet>
       {isPickingMood && (
-        <MoodPicker character={character} current={moodInfo?.mood} partnerName={partnerName} onPick={pickMood} isSaving={setMood.isPending} onClose={() => setIsPickingMood(false)} />
+        <MoodPicker character={character} current={moodInfo?.mood} partnerName={partnerName} isQuiet={isQuiet} onPick={pickMood} isSaving={setMood.isPending} onClose={() => setIsPickingMood(false)} />
       )}
     </>
   );
@@ -1267,6 +1267,7 @@ const MoodPicker = ({
   character,
   current,
   partnerName,
+  isQuiet,
   onPick,
   isSaving,
   onClose,
@@ -1274,6 +1275,8 @@ const MoodPicker = ({
   character: ICharacterSpec;
   current?: TPetMood;
   partnerName: string;
+  /** 살금살금 모드라 알림이 가지 않는다 */
+  isQuiet: boolean;
   onPick: (mood: TPetMood | null) => Promise<void>;
   isSaving: boolean;
   onClose: () => void;
@@ -1282,7 +1285,7 @@ const MoodPicker = ({
   return (
     <Modal label="지금 내 상태 고르기" title="지금 내 상태를 골라 주세요" onClose={onClose} dismissible={!isSaving}>
       <p className="mb-3 text-[0.85rem] break-keep text-muted">
-        고른 상태는 {josa(partnerName, "이", "가")} 키우는 내 캐릭터의 표정과 말로 4시간 동안 보여요. 골라서 알려 주면 {partnerName}에게 알림이 가요.
+        고른 상태는 {josa(partnerName, "이", "가")} 키우는 내 캐릭터의 표정과 말로 4시간 동안 보여요. {isQuiet ? "살금살금 모드라 알림은 가지 않아요." : `골라서 알려 주면 ${partnerName}에게 알림이 가요.`}
       </p>
       <div role="radiogroup" aria-label="지금 상태" className="grid grid-cols-4 gap-2">
         {MOODS.map(info => (
@@ -1313,7 +1316,7 @@ const MoodPicker = ({
           </Button>
         )}
         <Button variant="primary" onClick={() => selected && void onPick(selected)} disabled={!selected || isSaving} className="h-12 flex-[2]">
-          {isSaving ? "알려 주는 중" : "알려 주기"}
+          {isSaving ? (isQuiet ? "바꾸는 중" : "알려 주는 중") : isQuiet ? "상태 바꾸기" : "알려 주기"}
         </Button>
       </div>
     </Modal>
