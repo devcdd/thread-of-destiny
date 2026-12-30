@@ -1,13 +1,14 @@
 import type { ReactNode } from "react";
 import { springTo, type ISpring } from "@/features/pet/actor";
 import { CampLantern, LoveBell } from "./venueArtHill";
+import { BLUEBIRD, paintBird } from "./birdPainter";
+import { LoveLock } from "./venueArtBits";
 import { drawPiece, flat, runsOf, type ISceneView } from "./venuePieces";
 import type { TPropMaker } from "./venueProps";
 import { paintPool, type IPool } from "./waterPainter";
 
 /** 숲속, 캠핑장, 전망대, 눈밭, 온천에서만 쓰는 움직이는 것 */
 
-const INK = "#2d2b28";
 const TURN = Math.PI * 2;
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, Math.round(value)));
 
@@ -43,35 +44,22 @@ export const hammock =
     const right = seat.x + half;
     const end = seat.ground - tie;
     const dipOf = (height: number) => seat.ground - height * 2 + tie;
-    const cloth = (ctx: CanvasRenderingContext2D, top: number, bottom: number, fill: string) => {
-      ctx.beginPath();
-      ctx.moveTo(left, end);
-      ctx.quadraticCurveTo(seat.x, dipOf(top), right, end);
-      ctx.quadraticCurveTo(seat.x, dipOf(bottom), left, end);
-      ctx.closePath();
-      ctx.fillStyle = fill;
-      ctx.fill();
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 3;
-      ctx.lineJoin = "round";
-      ctx.stroke();
-    };
+    const clothOf = (top: number, bottom: number) => `M${left} ${end} Q${seat.x} ${dipOf(top)} ${right} ${end} Q${seat.x} ${dipOf(bottom)} ${left} ${end} Z`;
+    const back = runsOf(<path d={clothOf(sag + 36, sag)} fill="#f1e2cc" />).inks;
+    const front = runsOf(
+      <>
+        <path d={clothOf(sag + 16, sag - 4)} fill="#fff6ec" />
+        {[sag + 2, sag + 9].map(height => (
+          <path key={height} d={`M${left + 8} ${end + 3} Q${seat.x} ${dipOf(height)} ${right - 8} ${end + 3}`} stroke="#e8695a" strokeWidth={3.4} />
+        ))}
+      </>,
+    ).inks;
     return {
       drawables: () => [
-        { ground: seat.ground - 1, draw: ctx => cloth(ctx, sag + 36, sag, "#f1e2cc") },
+        { ground: seat.ground - 1, draw: ctx => kit.kiln.draw(ctx, back) },
         {
           ground: seat.ground + 1,
-          draw(ctx) {
-            cloth(ctx, sag + 16, sag - 4, "#fff6ec");
-            ctx.strokeStyle = "#e8695a";
-            ctx.lineWidth = 3.4;
-            for (const height of [sag + 2, sag + 9]) {
-              ctx.beginPath();
-              ctx.moveTo(left + 8, end + 3);
-              ctx.quadraticCurveTo(seat.x, dipOf(height), right - 8, end + 3);
-              ctx.stroke();
-            }
-          },
+          draw: ctx => kit.kiln.draw(ctx, front),
         },
       ],
     };
@@ -176,6 +164,7 @@ export const locks =
   (id: string, spots: readonly (readonly [x: number, y: number])[], colors: readonly string[]): TPropMaker =>
   kit => {
     const toy = kit.toy(id);
+    const hung = colors.map(color => runsOf(<LoveLock color={color} />).inks);
     let count = 4;
     return {
       toys: {
@@ -194,19 +183,12 @@ export const locks =
         {
           ground: toy.ground + 1,
           draw(ctx) {
-            ctx.strokeStyle = INK;
-            ctx.lineWidth = 2;
             for (let index = 0; index < count; index++) {
               const [x, y] = spots[index]!;
-              const at = { x: toy.x + x, y: toy.ground + y };
-              ctx.beginPath();
-              ctx.arc(at.x, at.y, 4, Math.PI, 0);
-              ctx.stroke();
-              ctx.beginPath();
-              ctx.roundRect(at.x - 6.5, at.y, 13, 11, 3);
-              ctx.fillStyle = colors[index % colors.length]!;
-              ctx.fill();
-              ctx.stroke();
+              ctx.save();
+              ctx.translate(toy.x + x, toy.ground + y);
+              kit.kiln.draw(ctx, hung[index % hung.length]!);
+              ctx.restore();
             }
           },
         },
@@ -306,19 +288,10 @@ export const stargazer =
         }
         const t = age / 3.4;
         if (t >= 1) return;
-        ctx.strokeStyle = INK;
-        ctx.lineWidth = 2.6;
-        ctx.lineCap = "round";
-        ctx.lineJoin = "round";
         for (let bird = 0; bird < 4; bird++) {
-          const x = view.left + (0.12 + t * 0.7 + bird * 0.035) * (view.right - view.left);
+          const x = view.left + (0.02 + t * 0.8 + bird * 0.07) * (view.right - view.left);
           const y = kit.horizon - 360 + ((bird * 37) % 50) - Math.sin(t * Math.PI) * 30;
-          const flap = Math.sin(kit.now() * 9 + bird) * 5;
-          ctx.beginPath();
-          ctx.moveTo(x - 9, y - 4 + flap);
-          ctx.lineTo(x, y);
-          ctx.lineTo(x + 9, y - 4 + flap);
-          ctx.stroke();
+          paintBird(ctx, x, y, 0.72, Math.sin(kit.now() * 11 + bird), BLUEBIRD);
         }
       },
     };

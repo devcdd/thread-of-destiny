@@ -1,5 +1,7 @@
 import { springTo, type ISpring } from "@/features/pet/actor";
-import { KITE_PATH, TandemBike } from "./venueArtShore";
+import { flapOf, GULL, paintBird } from "./birdPainter";
+import { Kite } from "./venueArtBits";
+import { TandemBike } from "./venueArtShore";
 import { seeded } from "./random";
 import { runsOf } from "./venuePieces";
 import type { TPropMaker } from "./venueProps";
@@ -7,7 +9,6 @@ import { paintFalls } from "./waterPainter";
 
 /** 항구, 강변, 폭포에서만 쓰는 움직이는 것 */
 
-const INK = "#2d2b28";
 const TURN = Math.PI * 2;
 
 /** 낮 하늘을 가로질러 나는 갈매기 */
@@ -18,20 +19,11 @@ export const gulls =
       if (kit.isNight) return;
       const width = view.right - view.left;
       const time = kit.now();
-      ctx.strokeStyle = INK;
-      ctx.lineWidth = 2.8;
-      ctx.lineCap = "round";
-      ctx.lineJoin = "round";
       for (let bird = 0; bird < count; bird++) {
         const t = (time * (0.018 + bird * 0.004) + bird * 0.27) % 1;
         const x = view.left + (t * 1.2 - 0.1) * width;
         const y = kit.horizon - 250 - bird * 34 + Math.sin(time * 0.6 + bird * 2) * 18;
-        const flap = Math.sin(time * 5 + bird * 1.7) * 7;
-        ctx.beginPath();
-        ctx.moveTo(x - 15, y - 3 + flap);
-        ctx.quadraticCurveTo(x - 7, y - 8, x, y);
-        ctx.quadraticCurveTo(x + 7, y - 8, x + 15, y - 3 + flap);
-        ctx.stroke();
+        paintBird(ctx, x, y, 1.45 - bird * 0.14, flapOf(time, bird), GULL);
       }
     },
   });
@@ -130,6 +122,7 @@ export const kite =
   kit => {
     const toy = kit.toy(id);
     const piece = kit.piece(id);
+    const art = runsOf(<Kite />).inks;
     const rise: ISpring = { p: 0, v: 0 };
     let isFlying = false;
     return {
@@ -161,7 +154,7 @@ export const kite =
                   const tilt = 0.32 + Math.sin(time * 1.3) * 0.12;
                   ctx.lineCap = "round";
                   ctx.lineJoin = "round";
-                  ctx.strokeStyle = "rgba(45, 43, 40, 0.55)";
+                  ctx.strokeStyle = "rgba(107, 80, 68, 0.7)";
                   ctx.lineWidth = 1.6;
                   ctx.beginPath();
                   ctx.moveTo(toy.x - 20, toy.ground - 14);
@@ -176,17 +169,7 @@ export const kite =
                   ctx.moveTo(0, 44);
                   for (let step = 1; step <= 6; step++) ctx.lineTo(Math.sin(time * 4 + step * 0.9) * 9, 44 + step * 15);
                   ctx.stroke();
-                  const body = new Path2D(KITE_PATH);
-                  ctx.fillStyle = "#e8695a";
-                  ctx.fill(body);
-                  ctx.fillStyle = "#f6cf5f";
-                  ctx.fill(new Path2D("M0 -34 L24 0 L0 0 Z"));
-                  ctx.fill(new Path2D("M0 0 L0 44 L-24 0 Z"));
-                  ctx.strokeStyle = INK;
-                  ctx.lineWidth = 3;
-                  ctx.stroke(body);
-                  ctx.lineWidth = 1.6;
-                  ctx.stroke(new Path2D("M0 -34 V44 M-24 0 H24"));
+                  kit.kiln.draw(ctx, art);
                   ctx.restore();
                 },
               },

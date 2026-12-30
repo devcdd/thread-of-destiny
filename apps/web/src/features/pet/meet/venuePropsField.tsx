@@ -1,12 +1,12 @@
 import { springTo, type ISpring } from "@/features/pet/actor";
 import type { IInk } from "@/features/pet/ink";
 import { Apple, APPLE_SPOTS, AppleTree, Fish, ROD_TIP, SwanBack, SwanFront, WindmillBlades } from "./venueArtField";
+import { Bobber, SkipStone, WishNote } from "./venueArtBits";
 import { drawPiece, runsOf, stand } from "./venuePieces";
 import { createRipples, type TPropMaker } from "./venueProps";
 
 /** 벚꽃길, 목장, 호숫가에서만 쓰는 움직이는 것 */
 
-const INK = "#2d2b28";
 const TURN = Math.PI * 2;
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, Math.round(value)));
 
@@ -15,6 +15,7 @@ export const wishes =
   (id: string, spots: readonly (readonly [x: number, y: number])[], colors: readonly string[]): TPropMaker =>
   kit => {
     const toy = kit.toy(id);
+    const notes = colors.map(color => runsOf(<WishNote color={color} />).inks);
     let count = 3;
     return {
       toys: {
@@ -33,23 +34,12 @@ export const wishes =
         {
           ground: toy.ground + 1,
           draw(ctx) {
-            ctx.strokeStyle = INK;
             for (let index = 0; index < count; index++) {
               const [x, y] = spots[index]!;
               ctx.save();
               ctx.translate(toy.x + x, toy.ground + y);
               ctx.rotate(Math.sin(kit.now() * 1.6 + index * 1.3) * 0.12);
-              ctx.lineWidth = 1.6;
-              ctx.beginPath();
-              ctx.moveTo(0, 0);
-              ctx.lineTo(0, 9);
-              ctx.stroke();
-              ctx.fillStyle = colors[index % colors.length]!;
-              ctx.beginPath();
-              ctx.rect(-5, 9, 10, 24);
-              ctx.fill();
-              ctx.lineWidth = 2;
-              ctx.stroke();
+              kit.kiln.draw(ctx, notes[index % notes.length]!);
               ctx.restore();
             }
           },
@@ -253,6 +243,7 @@ export const fishing =
   kit => {
     const toy = kit.toy(id);
     const fishes = FISH_COLORS.map(color => runsOf(<Fish color={color} />).inks);
+    const float = runsOf(<Bobber />).inks;
     const ripples = createRipples();
     const bobber = { x: toy.x - 78, y: toy.ground - 50 };
     let age = 10;
@@ -287,19 +278,16 @@ export const fishing =
           ground: toy.ground + 1,
           draw(ctx) {
             const dip = age < BITE ? 4 + Math.sin(age * 22) * 3 : Math.sin(kit.now() * 2) * 1.5;
-            ctx.strokeStyle = "rgba(45, 43, 40, 0.7)";
+            ctx.strokeStyle = "rgba(107, 80, 68, 0.75)";
             ctx.lineWidth = 1.4;
             ctx.beginPath();
             ctx.moveTo(toy.x + ROD_TIP[0], toy.ground + ROD_TIP[1]);
             ctx.quadraticCurveTo(bobber.x + 6, bobber.y - 40, bobber.x, bobber.y + dip);
             ctx.stroke();
-            ctx.fillStyle = "#e8695a";
-            ctx.beginPath();
-            ctx.arc(bobber.x, bobber.y + dip, 5, 0, TURN);
-            ctx.fill();
-            ctx.strokeStyle = INK;
-            ctx.lineWidth = 2;
-            ctx.stroke();
+            ctx.save();
+            ctx.translate(bobber.x, bobber.y + dip);
+            kit.kiln.draw(ctx, float);
+            ctx.restore();
             const leap = (age - BITE) / LEAP;
             if (leap <= 0 || leap >= 1) return;
             ctx.save();
@@ -321,6 +309,7 @@ export const skipping =
   (id: string, shore: number): TPropMaker =>
   kit => {
     const toy = kit.toy(id);
+    const pebble = runsOf(<SkipStone />).inks;
     const ripples = createRipples();
     let hops = 0;
     let age = 10;
@@ -361,13 +350,10 @@ export const skipping =
         ripples.draw(ctx);
         const stone = stoneAt();
         if (!stone) return;
-        ctx.fillStyle = "#8d93a3";
-        ctx.strokeStyle = INK;
-        ctx.lineWidth = 1.8;
-        ctx.beginPath();
-        ctx.ellipse(stone.x, stone.y, 6, 3.4, 0, 0, TURN);
-        ctx.fill();
-        ctx.stroke();
+        ctx.save();
+        ctx.translate(stone.x, stone.y);
+        kit.kiln.draw(ctx, pebble);
+        ctx.restore();
       },
     };
   };

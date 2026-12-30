@@ -14,13 +14,13 @@ const LEAF = "#9ccf9a";
 const LEAF_DARK = "#8cc68f";
 const STEM = "#5f9a5c";
 const CREAM = "#fff6ec";
-const STONE = "#c5cad6";
+export const STONE = "#c5cad6";
 const STONE_LIGHT = "#d9dde6";
 const WATER = "#a9dcf0";
-const CORAL = "#e8695a";
+export const CORAL = "#e8695a";
 const PINK = "#f7b2c4";
 const BLUE = "#8fb4e3";
-const YELLOW = "#f6cf5f";
+export const YELLOW = "#f6cf5f";
 const LAVENDER = "#b9a4e6";
 
 export const LAMP_GLASS_Y = -206;

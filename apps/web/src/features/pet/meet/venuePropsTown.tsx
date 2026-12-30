@@ -1,11 +1,13 @@
 import { Balloon, BALLOON_COLORS, CarouselBase, CarouselHorse, CarouselPole, CarouselTop, WHEEL_CARS, WHEEL_HUB, WHEEL_RADIUS, WheelCar, WheelLegs, WheelRim } from "./venueArtTown";
+import { Puck } from "./venueArtBits";
 import { seeded } from "./random";
 import { drawPiece, glow, runsOf, stand, type ISceneView } from "./venuePieces";
 import type { TPropMaker } from "./venueProps";
 
 /** 시장과 놀이공원에서만 쓰는 움직이는 것 */
 
-const INK = "#2d2b28";
+const STEEL = "#6d7688";
+const STRING = "#8a6a5c";
 const TURN = Math.PI * 2;
 
 /** 분수 윗접시에서 물이 뜨는 높이와 아래 못의 수면. 분수 그림(Fountain)의 좌표다 */
@@ -195,6 +197,7 @@ export const striker =
   (id: string): TPropMaker =>
   kit => {
     const toy = kit.toy(id);
+    const puck = runsOf(<Puck />).inks;
     let power = 0;
     let age = 10;
     let isJudged = true;
@@ -231,13 +234,10 @@ export const striker =
           ground: toy.ground - 1,
           draw(ctx) {
             const y = toy.ground - 48 - heightOf();
-            ctx.beginPath();
-            ctx.roundRect(toy.x - 13, y - 7, 26, 13, 4);
-            ctx.fillStyle = "#e8695a";
-            ctx.fill();
-            ctx.strokeStyle = INK;
-            ctx.lineWidth = 2.6;
-            ctx.stroke();
+            ctx.save();
+            ctx.translate(toy.x, y);
+            kit.kiln.draw(ctx, puck);
+            ctx.restore();
           },
         },
       ],
@@ -289,7 +289,7 @@ export const clawGame =
           draw(ctx) {
             const sway = age < CLAW_SECONDS ? Math.sin(age * 9) * 3 : 0;
             const end = top + ropeOf();
-            ctx.strokeStyle = INK;
+            ctx.strokeStyle = STEEL;
             ctx.lineCap = "round";
             ctx.lineJoin = "round";
             ctx.lineWidth = 2.4;
@@ -371,7 +371,7 @@ export const balloons =
           const x = toy.x + 8 + Math.sin(age * 1.3 + tint) * 26 + age * 9;
           const y = toy.ground - 150 - age * 74 - age * age * 2;
           ctx.globalAlpha = Math.min(1, (BALLOON_SECONDS - age) / 2);
-          ctx.strokeStyle = INK;
+          ctx.strokeStyle = STRING;
           ctx.lineWidth = 1.8;
           ctx.beginPath();
           ctx.moveTo(x, y);
