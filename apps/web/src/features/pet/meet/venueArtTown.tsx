@@ -194,30 +194,83 @@ const TOWN_WALLS = ["#fbe3d6", "#e4eefb", "#fdf3e6", "#e3f4ec", "#ece6f8", "#fff
 const TOWN_ROOFS = [CORAL, BLUE, "#c98f76", LEAF_DARK, LAVENDER, "#e3b9a0"] as const;
 const TOWN_HOUSES = [130, 96, 150, 110, 136, 90, 144, 104, 126, 98] as const;
 
-/** 멀리 보이는 가게와 집들. 폭 1660으로 이어 붙는다. 밤에는 창에 불이 켜진다 */
+const FAR_WALL = "#dfe4f2";
+const FAR_ROOF = "#c3c8e4";
+
+/** 창 하나. 흰 창틀에 창살이 있고 hasBox면 꽃 상자가 달린다 */
+const TownWindow = ({ x, y, isOn, hasBox = false }: { x: number; y: number; isOn: boolean; hasBox?: boolean }) => (
+  <g transform={`translate(${x} ${y})`}>
+    <path d="M-4 -4 h42 v40 h-42 Z" fill={CREAM} strokeWidth={2} />
+    <path d="M0 0 h34 v32 h-34 Z" fill={isOn ? LIT : GLASS} strokeWidth={1.8} />
+    <path d="M17 0 v32 M0 15 h34" stroke={CREAM} strokeWidth={3} />
+    {hasBox && (
+      <>
+        {[2, 12, 22, 32].map((dx, index) => (
+          <circle key={dx} cx={dx} cy={33} r="6.4" fill={[PINK, LEAF, YELLOW, LEAF_DARK][index]} strokeWidth={1.6} />
+        ))}
+        <path d="M-7 35 h48 v9 h-48 Z" fill={WOOD} strokeWidth={2} />
+      </>
+    )}
+  </g>
+);
+
+/** 멀리 보이는 가게와 집들. 폭 1660으로 이어 붙는다. 뒤에는 흐린 지붕과 시계탑이 서고, 밤에는 창에 불이 켜진다 */
 export const TownRow = ({ isLit }: { isLit: boolean }) => (
   <>
-    {TOWN_HOUSES.map((height, index) => {
-      const x = -40 + index * 174;
-      const top = 566 - height;
-      const isFlat = index % 3 === 1;
+    {Array.from({ length: 12 }, (_, index) => {
+      const [x, top] = [-70 + index * 150, 392 - ((index * 47) % 54)];
       return (
-        <g key={index}>
-          <path d={`M${x} 566 V${top} H${x + 166} V566 Z`} fill={TOWN_WALLS[index % TOWN_WALLS.length]} strokeWidth={2.6} />
-          {isFlat ? (
-            <path d={`M${x - 6} ${top} h178 v-12 h-178 Z`} fill={TOWN_ROOFS[index % TOWN_ROOFS.length]} strokeWidth={2.6} />
-          ) : (
-            <path d={`M${x - 10} ${top} L${x + 83} ${top - 46} L${x + 176} ${top} Z`} fill={TOWN_ROOFS[index % TOWN_ROOFS.length]} strokeWidth={2.6} />
-          )}
-          {[28, 104].map(dx => (
-            <path key={dx} d={`M${x + dx} ${top + 20} h34 v30 h-34 Z M${x + dx + 17} ${top + 20} v30`} fill={isLit && (index + dx) % 3 !== 0 ? LIT : GLASS} strokeWidth={2.2} />
-          ))}
-          {height > 120 && <path d={`M${x + 66} ${top + 74} h34 v30 h-34 Z`} fill={isLit && index % 2 === 0 ? LIT : GLASS} strokeWidth={2.2} />}
+        <g key={index} strokeOpacity={0.35} strokeWidth={2}>
+          <path d={`M${x} 566 V${top} H${x + 118} V566 Z`} fill={FAR_WALL} />
+          <path d={`M${x - 10} ${top} L${x + 59} ${top - 44} L${x + 128} ${top} Z`} fill={FAR_ROOF} />
+          <path d={`M${x + 48} ${top + 12} h22 v20 h-22 Z`} fill={isLit && index % 2 === 0 ? LIT : "#cfd8ee"} />
         </g>
       );
     })}
+    <g strokeWidth={2.2}>
+      <path d="M742 566 V312 H818 V566 Z" fill="#f1e3da" />
+      <path d="M732 312 h96 v-12 h-96 Z" fill={CREAM} />
+      <path d="M734 300 L780 226 L826 300 Z" fill={CORAL} data-mat="roof" />
+      <path d="M780 226 v-20" strokeWidth={3} />
+      <circle cx="780" cy="204" r="5" fill={YELLOW} />
+      <circle cx="780" cy="344" r="24" fill={isLit ? LIT : CREAM} />
+      <path d="M780 344 v-15 M780 344 l10 6" strokeWidth={3} />
+    </g>
+    {TOWN_HOUSES.map((height, index) => {
+      const x = -40 + index * 174;
+      const top = 566 - height;
+      const roof = TOWN_ROOFS[index % TOWN_ROOFS.length]!;
+      const isFlat = index % 3 === 1;
+      const isTall = height > 120;
+      return (
+        <g key={index}>
+          {!isFlat && index % 2 === 0 && <path d={`M${x + 118} ${top - 14} v-42 h20 v42 Z`} fill="#d99a80" strokeWidth={2.2} />}
+          <path d={`M${x} 566 V${top} H${x + 166} V566 Z`} fill={TOWN_WALLS[index % TOWN_WALLS.length]} strokeWidth={2.6} />
+          {isFlat ? (
+            <>
+              <path d={`M${x - 6} ${top} h178 v-14 h-178 Z`} fill={roof} strokeWidth={2.6} />
+              <path d={`M${x + 42} ${top - 14} v-20 h82 v20 Z`} fill={CREAM} strokeWidth={2.2} />
+              <path d={`M${x + 54} ${top - 24} h58`} stroke={roof} strokeWidth={5} />
+            </>
+          ) : (
+            <path d={`M${x - 12} ${top + 4} L${x + 83} ${top - 54} L${x + 178} ${top + 4} Z`} fill={roof} strokeWidth={2.6} data-mat="roof" />
+          )}
+          {[26, 106].map(dx => (
+            <TownWindow key={dx} x={x + dx} y={top + 18} isOn={isLit && (index + dx) % 3 !== 0} hasBox={isTall} />
+          ))}
+          <path d={`M${x + 66} 566 v-46 c0 -12 34 -12 34 0 v46 Z`} fill={isTall ? WOOD : roof} strokeWidth={2.4} />
+          <circle cx={x + 92} cy={544} r="2.6" fill={YELLOW} strokeWidth={1.4} />
+          {!isTall && <path d={`M${x + 50} 524 h66 l8 16 h-82 Z`} fill={CREAM} strokeWidth={2.2} />}
+          {!isTall && <path d={`M${x + 61} 524 h13 l-1 16 h-16 Z M${x + 87} 524 h13 l4 16 h-16 Z`} fill={roof} strokeWidth={1.8} />}
+        </g>
+      );
+    })}
+    {TOWN_HOUSES.map((_, index) => (
+      <path key={index} d={`M${index * 174 - 66} 568 c-8 -22 10 -36 26 -28 c8 -16 34 -12 36 6 c18 0 20 18 8 22 Z`} fill={index % 2 ? LEAF : LEAF_DARK} strokeWidth={2.2} data-mat="leaf" />
+    ))}
   </>
 );
+
 
 export const WHEEL_RADIUS = 216;
 /** 관람차 바퀴의 가운데가 바닥에서 떨어진 높이 */
@@ -420,29 +473,61 @@ export const TicketBooth = ({ isLit }: { isLit: boolean }) => (
   </>
 );
 
-/** 멀리 보이는 청룡열차와 천막 */
+const COASTER = "M-20 520 C40 440 100 380 150 398 C210 420 220 500 300 520 C380 540 420 470 480 462 C540 410 600 380 640 420 C690 470 720 530 780 548";
+/** 레일이 지나는 높이에 맞춘 기둥 자리 */
+const COASTER_LEGS = [[20, 474], [68, 422], [116, 396], [164, 402], [212, 458], [260, 500], [330, 526], [420, 496], [470, 464], [530, 424], [590, 398], [640, 420], [690, 474], [736, 526]] as const;
+
+/** 성의 탑 하나. 꼭대기에 뾰족한 지붕과 깃발이 있다 */
+const CastleTower = ({ x, top, half, roof }: { x: number; top: number; half: number; roof: string }) => (
+  <g strokeWidth={2.2}>
+    <path d={`M${x - half} 566 V${top} H${x + half} V566 Z`} fill="#f4ecf8" />
+    <path d={`M${x - half - 5} ${top + 10} v-14 h${half * 2 + 10} v14 Z`} fill="#fffaff" />
+    <path d={`M${x - half - 7} ${top - 4} L${x} ${top - 4 - half * 2.7} L${x + half + 7} ${top - 4} Z`} fill={roof} data-mat="roof" />
+    <path d={`M${x} ${top - 4 - half * 2.7} v-20`} strokeWidth={2.6} />
+    <path d={`M${x} ${top - 24 - half * 2.7} l18 6 l-18 7 Z`} fill={YELLOW} strokeWidth={1.8} />
+    <path d={`M${x - 6} ${top + 48} v-14 c0 -9 12 -9 12 0 v14 Z`} fill="#a9b8e4" strokeWidth={1.8} />
+  </g>
+);
+
+/** 멀리 보이는 청룡열차와 성, 천막 */
 export const FairSkyline = () => (
   <>
-    <path d="M40 566 V470 M150 566 V400 M260 566 V452 M370 566 V520 M480 566 V470 M590 566 V410 M700 566 V480" stroke="#c9c3dc" strokeWidth={5} />
-    <path d="M-20 520 C40 440 100 380 150 398 C210 420 220 500 300 520 C380 540 420 470 480 462 C540 410 600 380 640 420 C690 470 720 530 780 548" stroke="#2d2b28" strokeWidth={9} />
-    <path d="M-20 520 C40 440 100 380 150 398 C210 420 220 500 300 520 C380 540 420 470 480 462 C540 410 600 380 640 420 C690 470 720 530 780 548" stroke={LAVENDER} strokeWidth={5} />
-    {[
-      [900, CORAL],
-      [1080, BLUE],
-    ].map(([x, color]) => (
-      <g key={x} transform={`translate(${x} 566)`}>
-        <path d="M-70 0 L-70 -56 L70 -56 L70 0 Z" fill={CREAM} strokeWidth={2.6} />
-        <path d="M-84 -56 L0 -128 L84 -56 Z" fill={color as string} strokeWidth={2.6} />
-        <path d="M0 -128 L-28 -56 L28 -56 Z" fill={CREAM} strokeWidth={2.2} />
-        <path d="M0 -128 v-20" strokeWidth={3} />
-        <path d="M0 -148 L20 -141 L0 -134 Z" fill={YELLOW} strokeWidth={2.2} />
-        <path d="M-14 0 v-34 c0 -14 28 -14 28 0 v34" fill={color as string} strokeWidth={2.4} />
+    <path d={COASTER_LEGS.map(([x, y]) => `M${x} 566 V${y}`).join(" ")} stroke="#d6d0ea" strokeWidth={5} />
+    <path d={COASTER_LEGS.slice(1).map(([x, y], index) => `M${COASTER_LEGS[index]![0]} 562 L${x} ${Math.max(y, COASTER_LEGS[index]![1]) + 12}`).join(" ")} stroke="#e2ddf1" strokeWidth={3} />
+    <path d={COASTER} stroke="#8f7cc4" strokeWidth={11} />
+    <path d={COASTER} transform="translate(0 -2.5)" stroke="#d3c4f6" strokeWidth={5} />
+    {[[556, 404, -34], [584, 390, -18], [613, 389, 14]].map(([x, y, turn], index) => (
+      <g key={x} transform={`translate(${x} ${y}) rotate(${turn})`} strokeWidth={2}>
+        <path d="M-14 0 C-15 -16 -11 -17 -2 -16 L13 -14 C16 -8 15 -2 13 0 Z" fill={[CORAL, YELLOW, BLUE][index]} />
+        <circle cx="0" cy="-20" r="5.5" fill="#ffe3cf" />
       </g>
     ))}
-    {[1260, 1400, 1540].map((x, index) => (
-      <g key={x} transform={`translate(${x} ${560 + (index % 2) * 4}) scale(0.62)`}>
-        <path d="M-52 0 C-66 -30 -42 -56 -16 -46 C-6 -72 36 -70 42 -44 C66 -46 72 -14 52 0 Z" fill={index % 2 ? LEAF : LEAF_DARK} />
+    <CastleTower x={926} top={428} half={22} roof={BLUE} />
+    <CastleTower x={1074} top={428} half={22} roof={BLUE} />
+    <CastleTower x={962} top={380} half={24} roof={PINK} />
+    <CastleTower x={1038} top={380} half={24} roof={PINK} />
+    <CastleTower x={1000} top={330} half={28} roof={CORAL} />
+    <path d="M904 566 V476 h14 v-14 h16 v14 h14 v-14 h16 v14 h16 v-14 h16 v14 h16 v-14 h16 v14 h16 v-14 h16 v14 h16 v-14 h16 v14 h14 V566 Z" fill="#fbf5fd" strokeWidth={2.4} />
+    <path d="M974 566 v-44 c0 -30 52 -30 52 0 v44 Z" fill={WOOD} strokeWidth={2.4} />
+    {[
+      [840, MINT],
+      [1190, CORAL],
+      [1330, BLUE],
+    ].map(([x, color]) => (
+      <g key={x} transform={`translate(${x} 566)`}>
+        <path d="M-60 0 L-60 -50 L60 -50 L60 0 Z" fill={CREAM} strokeWidth={2.4} />
+        <path d="M-60 -50 h24 v50 h-24 Z M-12 -50 h24 v50 h-24 Z M36 -50 h24 v50 h-24 Z" fill={color as string} strokeWidth={0} />
+        <path d="M-72 -50 C-40 -70 -14 -92 0 -116 C14 -92 40 -70 72 -50 Z" fill={color as string} strokeWidth={2.4} />
+        <path d="M0 -116 C-8 -92 -18 -70 -26 -50 L26 -50 C18 -70 8 -92 0 -116 Z" fill={CREAM} strokeWidth={1.8} />
+        <path d="M-72 -50 c0 12 18 12 18 0 c0 12 18 12 18 0 c0 12 18 12 18 0 c0 12 18 12 18 0 c0 12 18 12 18 0 c0 12 18 12 18 0 c0 12 18 12 18 0 c0 12 18 12 18 0 Z" fill={YELLOW} strokeWidth={1.8} />
+        <path d="M0 -116 v-18" strokeWidth={2.6} />
+        <path d="M0 -134 L18 -128 L0 -121 Z" fill={YELLOW} strokeWidth={1.8} />
+        <path d="M-12 0 v-28 c0 -12 24 -12 24 0 v28" fill="#5b4a66" strokeWidth={2} />
       </g>
+    ))}
+    {Array.from({ length: 15 }, (_, index) => (
+      <path key={index} d={`M${index * 116 - 74} 570 c-10 -24 10 -40 28 -30 c8 -18 38 -14 40 6 c20 0 22 20 8 24 Z`} fill={index % 2 ? LEAF : LEAF_DARK} strokeWidth={2.2} data-mat="leaf" />
     ))}
   </>
 );
+

@@ -69,7 +69,7 @@ const isForestMoss = (x: number, y: number) => !onForestTrail(x, y);
 export const FOREST: ILayout = {
   horizon: 520,
   ground: ["#bfe0a8", "#abd396"],
-  far: () => [flat(hills("#c4e2b6", "#a9d6a0"), 0, 0), flat(pineWall("#6aae80", "#7fbf8f"), 0, 0)],
+  far: () => [flat(hills("#c4e2b6", "#a9d6a0"), 0, 0), flat(pineWall("#a6cfc0", "#6aae80", "#7fbf8f"), 0, 0)],
   flats: () => [
     flat(road(["M-80 704 C100 706 220 770 420 780 C700 792 900 790 1100 780 C1300 770 1500 740 1700 720 C1900 706 2060 704 2280 704", "M1100 600 C1096 660 1104 720 1100 780"], ["#c9b08c", "#dcc6a4"]), 0, 0),
     ...tufts(60, 27, FIELD, isForestMoss, "#4f8a55"),
@@ -132,7 +132,7 @@ const CAMP_LINES = [930, 1620] as const;
 export const CAMP: ILayout = {
   horizon: 520,
   ground: ["#c8e4ae", "#b6d89c"],
-  far: () => [flat(hills("#c4e2b6", "#a9d6a0"), 0, 0), flat(pineWall("#6aae80", "#7fbf8f"), 0, 0)],
+  far: () => [flat(hills("#c4e2b6", "#a9d6a0"), 0, 0), flat(pineWall("#a6cfc0", "#6aae80", "#7fbf8f"), 0, 0)],
   flats: () => [
     flat(road(["M-80 704 C200 704 500 700 940 730", "M1360 730 C1700 700 2000 704 2280 704"]), 0, 0),
     flat(<ellipse cx="0" cy="0" rx="236" ry="74" fill="#ecd6bb" stroke="#d9bf9d" strokeWidth={4} />, 1150, 748),
@@ -225,7 +225,7 @@ export const SNOW: ILayout = {
   horizon: 520,
   ground: ["#f6f9fd", "#e4edf8"],
   surface: "snow",
-  far: () => [flat(SNOW_PEAKS, 0, 0), flat(SNOW_HILLS, 0, 0), flat(pineWall("#8fc0a8", "#a2ceb6", "#ffffff"), 0, 0)],
+  far: () => [flat(SNOW_PEAKS, 0, 0), flat(SNOW_HILLS, 0, 0), flat(pineWall("#b2d0d2", "#7fb09f", "#92c2ab", true), 0, 0)],
   flats: () => [
     flat(road(["M-80 704 C300 730 800 740 1100 704 C1400 668 1900 680 2280 704"], SNOW_TRAIL), 0, 0),
     flat(<IcePond />, 1820, 742),

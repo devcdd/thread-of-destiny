@@ -2,7 +2,7 @@ import { bakeInks } from "@/features/pet/gpu/bake";
 import { canvasOf, lightOnce, smoothstep, type TSunFrom } from "@/features/pet/gpu/lightOnce";
 import { isGreen, lineOf, shiftOf } from "@/features/pet/gpu/tint";
 import { boxOf, pathOf, type IBox, type IInk } from "@/features/pet/ink";
-import { fillWater, paveRoad, raiseCity, raiseCliff, raiseHills, type ISheet } from "./landPainter";
+import { fillWater, paveRoad, raiseCity, raiseCliff, raiseForest, raiseHills, type ISheet } from "./landPainter";
 import { seeded } from "./random";
 
 /**
@@ -172,6 +172,35 @@ const paintSoft = (ctx: CanvasRenderingContext2D, ink: IInk, random: () => numbe
   }
 };
 
+/** 쌓인 눈. 볕 드는 오른쪽 위는 희고 그늘진 쪽은 푸르다. 군데군데 반짝인다 */
+const paintSnow = (ctx: CanvasRenderingContext2D, ink: IInk, random: () => number) => {
+  const box = boxOf([ink]);
+  const [width, height] = [box.right - box.left, box.bottom - box.top];
+  const shade = ctx.createLinearGradient(box.left + width * 0.3, box.bottom, box.left + width * 0.62, box.top);
+  shade.addColorStop(0, "#a9c0e6");
+  shade.addColorStop(0.42, "#dbe7f9");
+  shade.addColorStop(0.8, "#ffffff");
+  ctx.fillStyle = shade;
+  ctx.fillRect(box.left, box.top, width, height);
+  for (let i = 0; i < Math.min(9, width / 14); i++) {
+    const r = height * (0.24 + random() * 0.3);
+    const [x, y] = [box.left + random() * width, box.top + height * (0.35 + random() * 0.55)];
+    const puff = ctx.createRadialGradient(x + r * 0.3, y - r * 0.4, 0, x, y, r);
+    puff.addColorStop(0, "rgba(255, 255, 255, 0.85)");
+    puff.addColorStop(0.75, "rgba(226, 237, 252, 0.4)");
+    puff.addColorStop(1, "rgba(150, 178, 224, 0)");
+    ctx.fillStyle = puff;
+    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  }
+  ctx.fillStyle = "#ffffff";
+  for (let i = 0; i < (width * height) / 190; i++) {
+    ctx.globalAlpha = 0.4 + random() * 0.6;
+    ctx.beginPath();
+    ctx.arc(box.left + random() * width, box.top + random() * height, 0.5 + random() * 0.8, 0, Math.PI * 2);
+    ctx.fill();
+  }
+};
+
 /** 지붕. 볕이 드는 기와를 줄마다 어긋나게 얹는다 */
 const paintTiles = (ctx: CanvasRenderingContext2D, ink: IInk, random: () => number) => {
   const box = boxOf([ink]);
@@ -222,6 +251,7 @@ const paintMaterials = (paint: HTMLCanvasElement, box: IBox, inks: IInk[], toneA
       else if (material === "stone") paintStone(sheet, ink, random);
       else if (material === "roof") paintTiles(sheet, ink, random);
       else if (material === "soft") paintSoft(sheet, ink, random);
+      else if (material === "snow") paintSnow(sheet, ink, random);
       sheet.restore();
     }
     sheet.globalAlpha = 1;
@@ -280,7 +310,7 @@ interface ISculptOptions {
 }
 
 /** 부풀리지 않고 통째로 칠하는 넓은 그림 */
-const SPREADS: Record<string, (inks: IInk[], ratio: number) => ISheet> = { road: paveRoad, hill: raiseHills, peak: raiseHills, ridge: raiseHills, drift: raiseHills, water: fillWater, city: raiseCity, cliff: raiseCliff };
+const SPREADS: Record<string, (inks: IInk[], ratio: number) => ISheet> = { road: paveRoad, hill: raiseHills, peak: raiseHills, ridge: raiseHills, drift: raiseHills, water: fillWater, city: raiseCity, cliff: raiseCliff, pines: raiseForest, snowpines: raiseForest };
 
 /** 그림 한 묶음을 빛까지 비춰 굽는다 */
 export const sculpt = (inks: IInk[], ratio: number, { isFlat = false, sunFrom = SUN, roundness = ROUNDNESS, isPlain = false }: ISculptOptions = {}): ISheet => {

@@ -1,6 +1,7 @@
 import { lineOf, shiftOf } from "@/features/pet/gpu/tint";
 import { boxOf, pathOf, type IBox, type IInk } from "@/features/pet/ink";
 import { isRidge, paintCity, paintCliff, paintRidge } from "./farPainter";
+import { paintForest } from "./forestPainter";
 import { seeded } from "./random";
 
 /** 만나기의 길과 먼 언덕을 굽는다. 넓게 깔린 것이라 부풀리지 않고 색과 결로만 깊이를 낸다 */
@@ -292,6 +293,12 @@ export const raiseHills = (inks: IInk[], ratio: number): ISheet => {
 export const raiseCity = (inks: IInk[], ratio: number): ISheet => {
   const { box, image, ctx } = sheetOf(inks, ratio, 20);
   paintCity(ctx, inks);
+  return { box, image };
+};
+
+export const raiseForest = (inks: IInk[], ratio: number): ISheet => {
+  const { box, image, ctx } = sheetOf(inks, ratio, 20);
+  paintForest(ctx, inks);
   return { box, image };
 };
 

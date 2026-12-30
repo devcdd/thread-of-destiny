@@ -36,9 +36,9 @@ export const Pine = ({ leaf = PINE, k = 1, hasSnow = false }: { leaf?: string; k
     <path d="M-54 -190 C-34 -200 -14 -236 0 -276 C14 -236 34 -200 54 -190 C34 -180 -34 -180 -54 -190 Z" fill={leaf} data-mat="leaf" />
     {hasSnow ? (
       <>
-        <path d="M-24 -230 C-12 -246 -4 -262 0 -276 C4 -262 12 -246 24 -230 C12 -236 6 -226 0 -232 C-6 -226 -12 -236 -24 -230 Z" fill={SNOW} strokeWidth={2.2 / k} />
-        <path d="M-44 -148 C-28 -160 -16 -180 -10 -196 L10 -196 C16 -180 28 -160 44 -148 C30 -154 22 -142 12 -150 C4 -142 -6 -142 -14 -150 C-24 -142 -32 -154 -44 -148 Z" fill={SNOW} strokeWidth={2.2 / k} />
-        <path d="M-56 -78 C-38 -92 -22 -112 -14 -130 L14 -130 C22 -112 38 -92 56 -78 C42 -84 34 -72 22 -80 C12 -72 0 -72 -10 -80 C-22 -72 -40 -84 -56 -78 Z" fill={SNOW} strokeWidth={2.2 / k} />
+        <path d="M-24 -230 C-12 -246 -4 -262 0 -276 C4 -262 12 -246 24 -230 C12 -236 6 -226 0 -232 C-6 -226 -12 -236 -24 -230 Z" fill={SNOW} data-mat="snow" strokeWidth={2.2 / k} />
+        <path d="M-44 -148 C-28 -160 -16 -180 -10 -196 L10 -196 C16 -180 28 -160 44 -148 C30 -154 22 -142 12 -150 C4 -142 -6 -142 -14 -150 C-24 -142 -32 -154 -44 -148 Z" fill={SNOW} data-mat="snow" strokeWidth={2.2 / k} />
+        <path d="M-56 -78 C-38 -92 -22 -112 -14 -130 L14 -130 C22 -112 38 -92 56 -78 C42 -84 34 -72 22 -80 C12 -72 0 -72 -10 -80 C-22 -72 -40 -84 -56 -78 Z" fill={SNOW} data-mat="snow" strokeWidth={2.2 / k} />
       </>
     ) : (
       <path d="M-30 -74 c10 6 22 6 30 0 M10 -150 c8 5 18 4 24 -2 M-20 -214 c8 4 16 4 22 0" strokeWidth={2.2 / k} strokeOpacity={0.4} />
@@ -46,31 +46,22 @@ export const Pine = ({ leaf = PINE, k = 1, hasSnow = false }: { leaf?: string; k
   </g>
 );
 
-/** 멀리 줄지어 선 침엽수 두 줄. 폭 1660으로 이어 붙는다. caps를 주면 나무 꼭대기에 눈이 얹힌다 */
-export const pineWall = (back: string, front: string, caps?: string) => (
-  <>
-    {Array.from({ length: 16 }, (_, index) => {
-      const x = index * 110 - 30;
-      const top = 572 - 150 - ((index * 53) % 70);
-      return (
-        <g key={index}>
-          <path d={`M${x - 62} 572 L${x} ${top} L${x + 62} 572 Z`} fill={back} strokeWidth={2.6} />
-          {caps && <path d={`M${x - 20} ${top + 50} L${x} ${top} L${x + 20} ${top + 50} C${x + 10} ${top + 42} ${x - 10} ${top + 58} ${x - 20} ${top + 50} Z`} fill={caps} strokeWidth={2} />}
-        </g>
-      );
-    })}
-    {Array.from({ length: 16 }, (_, index) => {
-      const x = index * 110 + 25;
-      const top = 580 - 96 - ((index * 37) % 50);
-      return (
-        <g key={index}>
-          <path d={`M${x - 54} 580 L${x} ${top} L${x + 54} 580 Z`} fill={front} strokeWidth={2.6} />
-          {caps && <path d={`M${x - 17} ${top + 36} L${x} ${top} L${x + 17} ${top + 36} C${x + 8} ${top + 30} ${x - 8} ${top + 42} ${x - 17} ${top + 36} Z`} fill={caps} strokeWidth={2} />}
-        </g>
-      );
-    })}
-  </>
+/** 멀리 줄지어 선 침엽수 세 줄. 폭 1660으로 이어 붙는다. isSnowy면 가지마다 눈이 얹힌다. 가지는 forestPainter가 그린다 */
+export const pineWall = (far: string, back: string, front: string, isSnowy = false) => (
+  <g data-mat={isSnowy ? "snowpines" : "pines"} stroke="none">
+    {[
+      { count: 21, gap: 82, from: -60, foot: 566, height: 186, spread: 60, step: 41, half: 54, color: far },
+      { count: 17, gap: 104, from: -30, foot: 574, height: 142, spread: 66, step: 53, half: 60, color: back },
+      { count: 18, gap: 99, from: 22, foot: 582, height: 92, spread: 48, step: 37, half: 50, color: front },
+    ].map(({ count, gap, from, foot, height, spread, step, half, color }) =>
+      Array.from({ length: count }, (_, index) => {
+        const x = from + index * gap;
+        return <path key={`${foot}${index}`} d={`M${x - half} ${foot} L${x} ${foot - height - ((index * step) % spread)} L${x + half} ${foot} Z`} fill={color} />;
+      }),
+    )}
+  </g>
 );
+
 
 /** 통통 튀는 큰 버섯 */
 export const GiantMushroom = () => (
@@ -419,7 +410,7 @@ export const Pavilion = () => (
 export const Cabin = ({ isLit }: { isLit: boolean }) => (
   <>
     <path d="M72 -190 L72 -252 L102 -252 L102 -172 Z" fill={CORAL} />
-    <path d="M66 -250 h42 v-11 h-42 Z" fill={SNOW} strokeWidth={2.4} />
+    <path d="M66 -250 h42 v-11 h-42 Z" fill={SNOW} data-mat="snow" strokeWidth={2.4} />
     <path d="M-136 -10 L-136 -150 L0 -226 L136 -150 L136 -10 Z" fill={WOOD} />
     <path d="M-136 -38 H136 M-136 -66 H136 M-136 -94 H136 M-136 -122 H136 M-136 -150 H136" strokeWidth={2} strokeOpacity={0.4} />
     <path d="M-166 -138 L0 -232 L166 -138" stroke={INK} strokeWidth={30} />
@@ -431,7 +422,7 @@ export const Cabin = ({ isLit }: { isLit: boolean }) => (
     <path d="M-70 -52 v-1" strokeWidth={3.6} />
     <path d="M-22 -122 h104 v56 h-104 Z" fill={isLit ? LIT : GLASS} strokeWidth={2.6} />
     <path d="M30 -122 v56 M-22 -94 h104" strokeWidth={2.4} />
-    <path d="M-28 -66 h116 v-9 h-116 Z" fill={SNOW} strokeWidth={2.2} />
+    <path d="M-28 -66 h116 v-9 h-116 Z" fill={SNOW} data-mat="snow" strokeWidth={2.2} />
     <path d="M-154 0 L-154 -10 L154 -10 L154 0 Z" fill={WOOD_LIGHT} />
     <path d="M-22 -10 v-14 M82 -10 v-14" strokeWidth={4.4} />
     <path d="M-32 -24 h124 v-8 h-124 Z" fill={WOOD_LIGHT} strokeWidth={2.4} />
@@ -533,7 +524,7 @@ export const Footprints = () => (
 /** 눈 무더기 */
 export const SnowDrift = ({ k = 1 }: { k?: number }) => (
   <g transform={`scale(${k})`} strokeWidth={3 / k}>
-    <path d="M-70 0 C-74 -26 -40 -40 -14 -30 C0 -50 44 -46 50 -24 C72 -24 78 -8 70 0 Z" fill={SNOW} />
+    <path d="M-70 0 C-74 -26 -40 -40 -14 -30 C0 -50 44 -46 50 -24 C72 -24 78 -8 70 0 Z" fill={SNOW} data-mat="snow" />
     <path d="M-30 -16 c8 -5 18 -5 24 0 M14 -22 c6 -4 14 -4 20 0" stroke="#b9cfe6" strokeWidth={2.2 / k} />
   </g>
 );
