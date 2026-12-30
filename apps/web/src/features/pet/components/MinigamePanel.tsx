@@ -7,6 +7,7 @@ import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { cx } from "@/shared/ui/ui";
 import { CharacterFace } from "./Character";
 import { CardsBoard, FourBoard, OmokBoard, stoneStyleOf } from "./MinigameBoards";
+import { ResultSplash } from "./Splash";
 
 const OUTCOMES: Record<TOutcome, string> = { win: "이겼어요!", lose: "졌어요", draw: "비겼어요" };
 
@@ -78,6 +79,9 @@ export const MinigamePanel = ({
   const [spot, setSpot] = useState<number>();
   const [isQuitting, setIsQuitting] = useState(false);
   const outcome = outcomeOf(game);
+  // 접었다 편 끝난 판에서는 결과를 다시 터뜨리지 않는다.
+  const [playedId, setPlayedId] = useState<number>();
+  if (game.status === "playing" && playedId !== game.id) setPlayedId(game.id);
   const isMine = isMyTurn(game);
   // 상대가 두고 나면 잡아 둔 자리에 이미 돌이 있을 수 있다.
   const aim = isMine && spot !== undefined && game.cells[spot] === 0 ? spot : undefined;
@@ -107,7 +111,7 @@ export const MinigamePanel = ({
         <Player name={names.mate} spec={specs.mate} game={game} isMine={false} />
       </div>
 
-      <div className={cx("w-[min(100%,calc(100dvh-19rem),30rem)]", "lying:w-[calc(100dvh-8.5rem)]")}>
+      <div className={cx("relative w-[min(100%,calc(100dvh-19rem),30rem)]", "lying:w-[calc(100dvh-8.5rem)]")}>
         {game.kind === "omok" && (
           <OmokBoard
             game={game}
@@ -121,6 +125,7 @@ export const MinigamePanel = ({
         )}
         {game.kind === "four" && <FourBoard game={game} onPlace={onPlace} />}
         {game.kind === "cards" && <CardsBoard game={game} rev={rev} onPlace={onPlace} />}
+        {outcome && playedId === game.id && <ResultSplash key={game.id} outcome={outcome} text={OUTCOMES[outcome]} />}
       </div>
 
       <div className="flex min-h-11 w-full max-w-[30rem] items-center justify-between">
