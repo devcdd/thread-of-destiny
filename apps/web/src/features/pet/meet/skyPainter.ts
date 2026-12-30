@@ -10,6 +10,9 @@ import type { ISceneView } from "./venuePieces";
 type TPen = CanvasRenderingContext2D;
 type TStops = readonly (readonly [at: number, color: string])[];
 
+/** 휴대폰에서 화면 위 끝에 걸리는 높이. 하늘에 뜨는 것을 이보다 위에 두면 잘린다. meetStage의 zoomOf가 정하는 배율에서 나온 값이다 */
+export const SKY_TOP = 150;
+
 export const canvasOf = (width: number, height: number) => {
   const canvas = document.createElement("canvas");
   canvas.width = Math.ceil(width);

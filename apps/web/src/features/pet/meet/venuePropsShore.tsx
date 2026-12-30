@@ -3,6 +3,7 @@ import { flapOf, GULL, paintBird } from "./birdPainter";
 import { Kite } from "./venueArtBits";
 import { TandemBike } from "./venueArtShore";
 import { seeded } from "./random";
+import { SKY_TOP } from "./skyPainter";
 import { runsOf } from "./venuePieces";
 import type { TPropMaker } from "./venueProps";
 import { paintFalls } from "./waterPainter";
@@ -22,7 +23,7 @@ export const gulls =
       for (let bird = 0; bird < count; bird++) {
         const t = (time * (0.018 + bird * 0.004) + bird * 0.27) % 1;
         const x = view.left + (t * 1.2 - 0.1) * width;
-        const y = kit.horizon - 250 - bird * 34 + Math.sin(time * 0.6 + bird * 2) * 18;
+        const y = Math.max(kit.horizon - 250, SKY_TOP + 130) - bird * 30 + Math.sin(time * 0.6 + bird * 2) * 18;
         paintBird(ctx, x, y, 1.45 - bird * 0.14, flapOf(time, bird), GULL);
       }
     },

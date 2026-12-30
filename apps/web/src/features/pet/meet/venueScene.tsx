@@ -5,7 +5,7 @@ import type { IRoom } from "@/features/pet/room/roomPlan";
 import { createRoom, FLOOR_END, whenOf, type TRoom, type TSky, type TWhen } from "@/features/pet/stageRoom";
 import { isGreen, shiftOf } from "@/features/pet/gpu/tint";
 import { createGround, settledOf, type TSurface } from "./groundPainter";
-import { daylightOf, paintCloud, paintHaze, paintLowSun, paintMoon, paintSky, paintSun } from "./skyPainter";
+import { daylightOf, paintCloud, paintHaze, paintLowSun, paintMoon, paintSky, paintSun, SKY_TOP } from "./skyPainter";
 import { paintWater } from "./waterPainter";
 import { createStillKiln, type TStillKiln } from "./stillKiln";
 import { createOurHome } from "@/features/pet/room/roomScene";
@@ -188,7 +188,7 @@ const createOutdoor = (venue: IVenue, look: ILook, isStill: boolean): IScene => 
   /** 해와 달이 떠 있는 자리 */
   const orbXOf = (view: ISceneView) => view.left + (view.right - view.left) * 0.78;
 
-  const orbYOf = () => layout.horizon - (when === "golden" ? 74 : 330);
+  const orbYOf = () => (when === "golden" ? layout.horizon - 74 : Math.max(layout.horizon - 330, SKY_TOP + 92));
 
   const drawSky = (ctx: CanvasRenderingContext2D, view: ISceneView) => {
     paintSky(ctx, view, layout.horizon, light);
@@ -219,7 +219,7 @@ const createOutdoor = (venue: IVenue, look: ILook, isStill: boolean): IScene => 
     ctx.globalAlpha = isNight ? 0.6 : 0.96;
     for (const [index, cloud] of clouds.entries()) {
       const x = ((cloud.x + air * cloud.speed) % span) - 200;
-      paintCloud(ctx, x * (1 - CLOUD_DRAG) * 2.4, layout.horizon - 560 + cloud.y, cloud.k * 0.86, index, light);
+      paintCloud(ctx, x * (1 - CLOUD_DRAG) * 2.4, Math.max(layout.horizon - 560, SKY_TOP - 146) + cloud.y, cloud.k * 0.86, index, light);
     }
     ctx.restore();
     ctx.globalAlpha = 1;

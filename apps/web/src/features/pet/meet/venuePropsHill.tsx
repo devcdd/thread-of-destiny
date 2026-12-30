@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { springTo, type ISpring } from "@/features/pet/actor";
 import { CampLantern, LoveBell } from "./venueArtHill";
 import { BLUEBIRD, paintBird } from "./birdPainter";
+import { SKY_TOP } from "./skyPainter";
 import { LoveLock } from "./venueArtBits";
 import { drawPiece, flat, runsOf, type ISceneView } from "./venuePieces";
 import type { TPropMaker } from "./venueProps";
@@ -251,7 +252,7 @@ export const stargazer =
     let age = 10;
     const streak = (ctx: CanvasRenderingContext2D, view: ISceneView, t: number, x: number, y: number) => {
       const headX = view.left + x * (view.right - view.left) + t * 230;
-      const headY = kit.horizon - 480 + y + t * 136;
+      const headY = Math.max(kit.horizon - 480, SKY_TOP + 16) + y + t * 136;
       const tail = ctx.createLinearGradient(headX - 96, headY - 57, headX, headY);
       tail.addColorStop(0, "rgba(255, 246, 200, 0)");
       tail.addColorStop(1, `rgba(255, 246, 200, ${Math.sin(t * Math.PI)})`);
@@ -290,7 +291,7 @@ export const stargazer =
         if (t >= 1) return;
         for (let bird = 0; bird < 4; bird++) {
           const x = view.left + (0.02 + t * 0.8 + bird * 0.07) * (view.right - view.left);
-          const y = kit.horizon - 360 + ((bird * 37) % 50) - Math.sin(t * Math.PI) * 30;
+          const y = Math.max(kit.horizon - 360, SKY_TOP + 84) + ((bird * 37) % 50) - Math.sin(t * Math.PI) * 30;
           paintBird(ctx, x, y, 0.72, Math.sin(kit.now() * 11 + bird), BLUEBIRD);
         }
       },
