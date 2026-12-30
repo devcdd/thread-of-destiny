@@ -1,6 +1,5 @@
 import type { TActor } from "@/features/pet/actor";
 import { bubbleLinesOf } from "./bubbleLines";
-import { layersOf } from "./meetLayers";
 import { HEART_PATH } from "@/features/pet/heartPath";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { drawFigure, figureOf, toStage } from "@/features/pet/rig";
@@ -8,7 +7,7 @@ import { stampMark, type TMarks } from "@/features/pet/stageMarks";
 import { paintVignette } from "./airPainter";
 import { createNight, gloomLight, nightLight, veilNight, type ISceneLight } from "./nightPainter";
 import { createDrawProbe } from "./drawProbe";
-import { createStampList, type TStampList } from "./reliefLight";
+import { createStampList, type ICover, type TStampList } from "./reliefLight";
 import { contactShadow } from "./venuePieces";
 import type { TFootsteps } from "./footsteps";
 import type { TUmbrellas } from "./umbrellas";
@@ -69,8 +68,8 @@ export interface IGpuShot {
   hasRoom: boolean;
   /** 캐릭터의 모습대로 바닥에 눕는 그림자까지 그린다 */
   hasCast: boolean;
-  /** 바깥 장소에서 canvas 2D가 장소를 다 그린 뒤에 부른다. 찍은 그림을 넘기면 그 굴곡을 비추고, covers에 적힌 그림의 모양대로 가려 가며 캐릭터를 그린다 */
-  finish?: (stamps: TStampList, light: ISceneLight | undefined, covers: ReadonlyMap<IShownActor, TStampList>) => void;
+  /** 바깥 장소에서 canvas 2D가 장소를 다 그린 뒤에 부른다. 찍은 그림을 넘기면 그 굴곡을 비추고, covers에 적힌 것의 모양대로 가려 가며 캐릭터를 그린다 */
+  finish?: (stamps: TStampList, light: ISceneLight | undefined, covers: ReadonlyMap<IShownActor, ICover>) => void;
 }
 
 /** 캐릭터와 집 안을 GPU로 그리고 바깥 장소를 비추는 쪽 */
@@ -371,23 +370,6 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
     ctx.restore();
   };
 
-  /** only 안이면서 except 밖인 데만 그린다 */
-  const drawWithin = (ctx: CanvasRenderingContext2D, only: IBox[], except: IBox[], view: ISceneView, draw: () => void) => {
-    const add = ({ left, top, right, bottom }: IBox) => ctx.rect(left, top, right - left, bottom - top);
-    ctx.save();
-    ctx.beginPath();
-    only.forEach(add);
-    ctx.clip();
-    if (except.length > 0) {
-      ctx.beginPath();
-      add({ left: view.left - 2, top: view.top - 2, right: view.right + 2, bottom: view.bottom + 2 });
-      except.forEach(add);
-      ctx.clip("evenodd");
-    }
-    draw();
-    ctx.restore();
-  };
-
   return {
     resize(width: number, height: number) {
       canvas.width = width;
@@ -431,8 +413,8 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
       isOverUsed = isLayered;
       const finish = isLayered ? shot?.finish : undefined;
       const stamps = finish && createStampList(under);
-      /** 캐릭터마다 그 앞에 놓여 몸을 가리는 그림 */
-      const covers = new Map<IShownActor, TStampList>();
+      /** 캐릭터마다 그 앞에 놓여 몸을 가리는 것 */
+      const covers = new Map<IShownActor, ICover>();
       let light: ISceneLight | undefined;
       const k = ratio * zoom;
       const px = 1 / zoom;
@@ -470,29 +452,20 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
         }
         list.push(...umbrellas.drawables(scene.kiln, time));
         list.sort((a, b) => a.ground - b.ground);
-        const layers = layersOf(list.map(each => !!each.onGpu));
-        const boxes = list.map(each => each.onGpu && boxOf(each.onGpu));
-        /** 위 canvas에 그린 것이 있으면 그보다 앞에 오는 것도 위에 그려야 앞뒤가 뒤바뀌지 않는다 */
-        let isFrontTaken = false;
-        for (const [index, each] of list.entries()) {
-          const layer = layers[index];
+        // 캐릭터 앞에 놓인 것도 아래 canvas에 한 번만 그리고, 그 모양대로 GPU가 캐릭터를 가린다. 위 canvas에 또 그리면 받는 빛이 달라서 겹친 자리가 네모나게 어두워진다.
+        for (const each of list) {
           if (each.onGpu) {
             if (!each.isWet) drawShadow(under, each.onGpu, shot?.hasCast);
-            if (stamps) covers.set(each.shown!, []);
+            covers.set(each.shown!, { stamps: [], sketches: [], box: boxOf(each.onGpu) });
             continue;
           }
-          if (stamps && covers.size > 0 && !isFrontTaken && isStampedOnly(each.draw)) {
-            const from = stamps.list.length;
-            each.draw(under);
-            for (const cover of covers.values()) cover.push(...stamps.list.slice(from));
-            continue;
+          const isStamped = covers.size > 0 && isStampedOnly(each.draw);
+          const from = stamps?.list.length ?? 0;
+          each.draw(under);
+          for (const cover of covers.values()) {
+            if (isStamped) cover.stamps.push(...(stamps?.list.slice(from) ?? []));
+            else cover.sketches.push(each.draw);
           }
-          if (layer !== "under") isFrontTaken = true;
-          each.draw(layer === "over" ? front : under);
-          if (layer !== "between") continue;
-          const behind = boxes.slice(0, index).filter(box => !!box);
-          const ahead = boxes.slice(index + 1).filter(box => !!box);
-          drawWithin(front, behind, ahead, view, () => each.draw(front));
         }
         scene.kiln.follow();
         marks.draw(front);

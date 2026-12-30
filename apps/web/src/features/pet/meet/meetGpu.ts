@@ -13,7 +13,7 @@ import type { IScene } from "./venueScene";
 import type { IGlow } from "./venuePieces";
 import { lampCasts } from "./lampCasts";
 import { VEIL, type ISceneLight } from "./nightPainter";
-import { createReliefLight, RELIEF_PROGRAMS, type IOrbLight, type TStampList } from "./reliefLight";
+import { createReliefLight, RELIEF_PROGRAMS, type ICover, type IOrbLight } from "./reliefLight";
 
 /**
  * 만나기를 WebGL2로 그린다. 바깥 장소에서는 canvas 2D가 그린 장소 위에 빛(reliefLight)을 겹치고 캐릭터를 그 사이에 끼우고,
@@ -207,7 +207,7 @@ export const createMeetGpu = async (canvas: HTMLCanvasElement, top: HTMLCanvasEl
     return warm === scene && !gpu.gl.isContextLost();
   };
 
-  const drawActors = (frame: IMeetFrame, ready: IShownActor[], k: number, screen: number[], hasCast: boolean, covers: ReadonlyMap<IShownActor, TStampList>) => {
+  const drawActors = (frame: IMeetFrame, ready: IShownActor[], k: number, screen: number[], hasCast: boolean, covers: ReadonlyMap<IShownActor, ICover>) => {
     const { view, scene } = frame;
     const lightAt = lightOf(frame);
     const lamps = scene.isNight ? scene.glows(frame.darkness).filter(({ ground, r }) => ground !== undefined && r > 40) : [];
@@ -228,7 +228,7 @@ export const createMeetGpu = async (canvas: HTMLCanvasElement, top: HTMLCanvasEl
       // 화소에 맞춰 놓아야 옮겨 얹을 때 흐려지지 않는다.
       const left = view.left + Math.round((middle.x - span / 2 - view.left) * k) / k;
       const upper = view.top + Math.round((middle.y - span / 2 - view.top) * k) / k;
-      const cover = relief.cover(frame, covers.get(shown) ?? []);
+      const cover = relief.cover(frame, covers.get(shown));
       gpu.clear(layer);
       pose.boil = 0;
       const layerView = [2 / span, 2 / span, (-2 * left) / span - 1, (-2 * upper) / span - 1];

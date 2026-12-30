@@ -221,6 +221,15 @@ export interface IOrbLight {
   rim: number;
 }
 
+/** 캐릭터 앞에 놓여 몸을 가리는 것 */
+export interface ICover {
+  stamps: TStampList;
+  /** 굽지 않고 선과 면으로 그리는 것. 모양이 남아 있지 않아서 box만큼 따로 그려 봐야 안다 */
+  sketches: ((ctx: CanvasRenderingContext2D) => void)[];
+  /** 캐릭터가 화면에서 차지하는 네모 */
+  box: { left: number; right: number; top: number; bottom: number };
+}
+
 export interface IReliefFrame {
   view: ISceneView;
   /** 그림 한 칸의 CSS 픽셀 수와 CSS 픽셀 하나의 canvas 화소 수 */
@@ -266,6 +275,8 @@ export const createReliefLight = (gpu: Gpu, programs: Record<keyof typeof RELIEF
   let lit: ITarget | undefined;
   let bloom: ITarget[] = [];
   let shape: ITarget | undefined;
+  const sketchpad = document.createElement("canvas");
+  let sketched: ITexture | undefined;
   let count = 0;
 
   const forget = (sheet: ISheet, { image, bumps, isLevel }: IKept) => {
@@ -311,20 +322,41 @@ export const createReliefLight = (gpu: Gpu, programs: Record<keyof typeof RELIEF
     u_size: size,
   });
 
+  /** sketches를 box만큼만 그려서 올린다. fine은 장면 좌표 1에 드는 화소 수다 */
+  const sketchOf = ({ sketches, box }: ICover, fine: number) => {
+    const [width, height] = [Math.ceil((box.right - box.left) * fine), Math.ceil((box.bottom - box.top) * fine)];
+    // 크기를 다시 넣으면 그림과 펜의 상태가 함께 비워진다.
+    [sketchpad.width, sketchpad.height] = [width, height];
+    const pen = sketchpad.getContext("2d")!;
+    pen.setTransform(fine, 0, 0, fine, -box.left * fine, -box.top * fine);
+    for (const draw of sketches) {
+      pen.save();
+      draw(pen);
+      pen.restore();
+    }
+    sketched = gpu.repicture(sketchpad, sketched);
+    return { image: sketched, area: [box.left, box.top, width / fine, height / fine] };
+  };
+
   return {
-    /** 앞에 놓여 캐릭터를 가리는 그림의 모양을 모은다. 돌려준 값을 캐릭터와 그림자를 그리는 셰이더(COVERED)에 넘긴다 */
-    cover({ view, zoom, ratio }: Pick<IReliefFrame, "view" | "zoom" | "ratio">, stamps: TStampList): TUniforms {
-      if (stamps.length === 0) return { u_covers: level, u_coverSize: [0, 0] };
-      const size = [(view.right - view.left) * zoom * ratio, (view.bottom - view.top) * zoom * ratio];
+    /** 앞에 놓여 캐릭터를 가리는 것의 모양을 모은다. 돌려준 값을 캐릭터와 그림자를 그리는 셰이더(COVERED)에 넘긴다 */
+    cover({ view, zoom, ratio }: Pick<IReliefFrame, "view" | "zoom" | "ratio">, cover: ICover | undefined): TUniforms {
+      if (!cover || cover.stamps.length + cover.sketches.length === 0) return { u_covers: level, u_coverSize: [0, 0] };
+      const k = zoom * ratio;
+      const size = [(view.right - view.left) * k, (view.bottom - view.top) * k];
       const [width, height] = [Math.round(gpu.canvas.width / 2), Math.round(gpu.canvas.height / 2)];
       if (shape?.width !== width || shape.height !== height) {
         gpu.dropTarget(shape);
         shape = gpu.target(width, height, false);
       }
       gpu.clear(shape);
-      for (const each of stamps) {
+      for (const each of cover.stamps) {
         if ("soil" in each || each.sheet.image.width === 0) continue;
         gpu.draw(programs.cover, shape, { ...placeOf(each, size), u_image: (kept.get(each.sheet) ?? upload(each.sheet)).image, u_alpha: each.alpha }, { blend: "over", mesh: gpu.quad });
+      }
+      if (cover.sketches.length > 0) {
+        const { image, area } = sketchOf(cover, k / 2);
+        gpu.draw(programs.cover, shape, { u_box: area, u_linear: [k, 0, 0, k], u_shift: [-view.left * k, -view.top * k], u_size: size, u_image: image, u_alpha: 1 }, { blend: "over", mesh: gpu.quad });
       }
       return { u_covers: shape, u_coverSize: [gpu.canvas.width, gpu.canvas.height] };
     },
@@ -383,6 +415,8 @@ export const createReliefLight = (gpu: Gpu, programs: Record<keyof typeof RELIEF
     /** 집에 들어가 있는 동안 GPU 메모리를 돌려준다 */
     rest() {
       for (const [sheet, own] of kept) forget(sheet, own);
+      if (sketched) gpu.dropTexture(sketched);
+      sketched = undefined;
       dropTargets();
     },
   };

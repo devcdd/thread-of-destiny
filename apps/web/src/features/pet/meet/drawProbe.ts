@@ -4,7 +4,7 @@ type TDraw = (ctx: CanvasRenderingContext2D) => void;
 const STROKES = ["fill", "stroke", "fillRect", "strokeRect", "clearRect", "fillText", "strokeText", "putImageData"] as const;
 
 /**
- * 구운 그림만 찍어서 그리는지 헛그려 본다. 그런 물건은 모양이 구운 그림에 다 있어서, GPU가 그 모양대로 캐릭터를 가릴 수 있다.
+ * 구운 그림만 찍어서 그리는지 헛그려 본다. 그런 물건은 모양이 구운 그림에 다 있어서, 따로 그려 보지 않고도 GPU가 그 모양대로 캐릭터를 가릴 수 있다.
  * 선이나 면을 바로 그리는 물건과 아직 굽지 못해 선으로 그리는 물건은 아니라고 답한다
  */
 export const createDrawProbe = (canvas = document.createElement("canvas")) => {

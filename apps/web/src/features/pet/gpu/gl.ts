@@ -215,6 +215,18 @@ export class Gpu {
     return { texture };
   }
 
+  /** 매 프레임 다시 그리는 canvas. into가 있으면 그 자리에 덮어 올린다. picture와 달리 줄여 볼 때 쓰는 mipmap을 만들지 않는다 */
+  repicture(image: HTMLCanvasElement, into?: ITexture): ITexture {
+    const gl = this.gl;
+    const texture = into?.texture ?? gl.createTexture();
+    gl.bindTexture(gl.TEXTURE_2D, texture);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, true);
+    gl.texImage2D(gl.TEXTURE_2D, 0, gl.RGBA8, gl.RGBA, gl.UNSIGNED_BYTE, image);
+    gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
+    this.filter(gl.LINEAR);
+    return into ?? { texture };
+  }
+
   /** 계산한 값. 실수 배열은 반정밀도로, 바이트 배열은 채널 수에 맞춰 올린다 */
   values({ width, height, data }: ICells<Float32Array | Uint8Array>): ITexture {
     const gl = this.gl;
