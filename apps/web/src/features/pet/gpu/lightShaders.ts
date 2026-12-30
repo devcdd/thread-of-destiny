@@ -24,6 +24,37 @@ uniform sampler2D u_layer;
 uniform vec4 u_view;
 void main() { o_color = texture(u_layer, (v_at * u_view.xy + u_view.zw) * 0.5 + 0.5); }`;
 
+/**
+ * 따로 그려 둔 캐릭터의 모습대로 해를 등진 바닥에 눕는 그림자. 눕는 방향과 길이는 나무와 집의 그림자(venuePieces의 drawCast)와 같다.
+ * 뛰어오르면 그림자가 발에서 떨어지고, 머리 쪽으로 갈수록 번진다
+ */
+export const CAST_SLANT = { skew: 0.52, flat: 0.34 };
+export const CAST_FRAGMENT = `
+in vec2 v_at;
+out vec4 o_color;
+uniform sampler2D u_from;
+/** 장면 좌표를 u_from의 자리로 옮기는 값 */
+uniform vec4 u_fromView;
+uniform float u_ground;
+uniform vec3 u_tint;
+uniform float u_strength;
+float solid(vec2 p) {
+  vec2 uv = (p * u_fromView.xy + u_fromView.zw) * 0.5 + 0.5;
+  return uv.x < 0.0 || uv.y < 0.0 || uv.x > 1.0 || uv.y > 1.0 ? 0.0 : texture(u_from, uv).a;
+}
+void main() {
+  float up = (v_at.y - u_ground) / ${CAST_SLANT.flat.toFixed(2)};
+  vec2 from = vec2(v_at.x + up * ${CAST_SLANT.skew.toFixed(2)}, u_ground - up);
+  float blur = 1.6 + max(up, 0.0) * 0.045;
+  float sum = 0.0;
+  for (int i = 0; i < 12; i++) {
+    float a = float(i) * 2.39996;
+    sum += solid(from + vec2(cos(a), sin(a)) * blur * sqrt((float(i) + 0.5) / 12.0) * vec2(1.0, 1.7));
+  }
+  float shade = sum / 12.0 * u_strength * smoothstep(-6.0, 4.0, up) * (1.0 - 0.35 * smoothstep(0.0, 200.0, up));
+  o_color = vec4(u_tint * shade, shade);
+}`;
+
 /** canvas에 칠한 그림을 네모에 맞춰 얹는다. 장면은 선형 색이라 바꿔서 얹고, 밤에는 가로등 둘레만 제 색으로 밝힌다 */
 export const PAINTED_FRAGMENT = `
 in vec2 v_at;
@@ -55,13 +86,14 @@ void main() {
   float down = v_at.y - u_ground;
   if (down > 0.0 && down < 130.0 && behind.a < 0.995) {
     vec2 from = vec2(v_at.x, u_ground - down);
-    float blur = 0.5 + down * 0.05;
-    vec4 sum = texture(u_layer, uvAt(from)) * 0.28;
-    for (int i = 0; i < 6; i++) {
-      float a = float(i) * 1.0472;
-      sum += texture(u_layer, uvAt(from + vec2(cos(a), sin(a) * 1.6) * blur)) * 0.12;
+    // 발에서 멀어질수록 넓게 흩어야 옷의 각진 밑단이 네모난 얼룩으로 남지 않는다.
+    float blur = 0.6 + down * 0.17;
+    vec4 sum = texture(u_layer, uvAt(from)) * 0.08;
+    for (int i = 0; i < 14; i++) {
+      float a = float(i) * 2.39996;
+      sum += texture(u_layer, uvAt(from + vec2(cos(a), sin(a) * 1.5) * blur * sqrt((float(i) + 0.5) / 14.0))) * 0.0657;
     }
-    sum *= (1.0 - behind.a) * exp(-down / 38.0);
+    sum *= (1.0 - behind.a) * exp(-down / 24.0);
     color = color * (1.0 - sum.a) + sum.rgb;
   }
   o_color = vec4(color, 1.0);

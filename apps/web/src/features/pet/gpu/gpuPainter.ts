@@ -13,7 +13,7 @@ import { bakeInks } from "./bake";
 import { createFigurePainter } from "./figure";
 import { Gpu, type IProgram, type ITarget, type ITexture, type TUniforms } from "./gl";
 import { HALL_LIGHT, lampsIn, lampUniforms, parkLamp, parkLight, roomLight, skyUniforms, type ILamp } from "./light";
-import { BEHIND_FRAGMENT, BRIGHT_FRAGMENT, LAYER_FRAGMENT, PAINTED_FRAGMENT, POST_FRAGMENT, SPOT_FRAGMENT, SPREAD_FRAGMENT } from "./lightShaders";
+import { BEHIND_FRAGMENT, BRIGHT_FRAGMENT, CAST_FRAGMENT, CAST_SLANT, LAYER_FRAGMENT, PAINTED_FRAGMENT, POST_FRAGMENT, SPOT_FRAGMENT, SPREAD_FRAGMENT } from "./lightShaders";
 import { Pen } from "./pen";
 import { createPace, QUALITIES } from "./pace";
 import { HALL_FRAGMENT, PARK_FALL_FRAGMENT, PARK_SKY_FRAGMENT } from "./placeShaders";
@@ -40,6 +40,7 @@ const FLOOR_LOOKS: Record<TFloorMaterial, { id: number; gloss: number; rows: rea
 /** 창 유리를 덮는 네모 */
 const GLASS_AREA = [28, 58, 108, 98] as const;
 const SHADOW = [0.34, 0.23, 0.4] as const;
+const CAST_TINT = linearOf("#262c54");
 const PROP_LIMIT = 100;
 /** 물건은 캐릭터보다 바깥선을 가늘게 둘러서 캐릭터가 먼저 눈에 띄게 한다 */
 const PROP_LINE = 1.15;
@@ -117,6 +118,7 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
     hall: gpu.program(HALL_FRAGMENT, PLACE_VERTEX),
     spot: gpu.program(SPOT_FRAGMENT, PATCH_VERTEX),
     layer: gpu.program(LAYER_FRAGMENT, PATCH_VERTEX),
+    cast: gpu.program(CAST_FRAGMENT, PATCH_VERTEX),
     behind: gpu.program(BEHIND_FRAGMENT, PLACE_VERTEX),
     painted: gpu.program(PAINTED_FRAGMENT, PATCH_VERTEX),
     bright: gpu.program(BRIGHT_FRAGMENT),
@@ -283,7 +285,10 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
   const placeActor = (index: number, who: TActor) => {
     if (castsShadow(frame)) {
       const near = 1 / (1 + Math.max(0, who.lift) / 110);
-      groundShadow(who.place.x, who.ground + 1, 44 * who.place.scale * (0.62 + near * 0.38), 7.5 * who.place.scale * (0.6 + near * 0.4), 0.8 * near);
+      const { x, scale } = who.place;
+      groundShadow(x, who.ground - 2 * scale, 44 * scale * (0.62 + near * 0.38), 7.5 * scale * (0.6 + near * 0.4), 0.8 * near);
+      // 신발이 바닥에 닿는 자리는 좁고 짙어야 떠 있어 보이지 않는다.
+      spot(x + scale, who.ground - 2.4 * scale, 40 * scale * near, 6.4 * scale * near, 1.15 * near * near);
     }
     placeFigure(index, who);
   };
@@ -536,6 +541,13 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
       gpu.draw(programs.painted, scene, { ...place, ...light, u_area: [i * PARK_TILE - offset, top, PARK_TILE, bottom - top], u_from: tile, u_tint: tint }, { blend: "over", mesh: gpu.quad });
   };
 
+  /** 그려 둔 캐릭터의 모습대로 해를 등진 바닥에 그림자를 눕힌다 */
+  const castFigure = (index: number, { place: at, ground }: TActor) => {
+    const tall = 250 * at.scale;
+    const area = [at.x - 120 * at.scale - tall * CAST_SLANT.skew, ground - 3, 240 * at.scale + tall * CAST_SLANT.skew, tall * CAST_SLANT.flat + 3];
+    gpu.draw(programs.cast, scene, { ...place, u_area: area, u_from: layerAt(index), u_fromView: place.u_view!, u_ground: ground, u_tint: CAST_TINT, u_strength: 0.3 }, { blend: "over", mesh: gpu.quad });
+  };
+
   const drawPark = () => {
     const { actor, spec, mate, mateSpec, strolled, time, room } = frame;
     const { isNight } = room;
@@ -556,6 +568,10 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
     for (const { x, y, r, color, strength } of lamps)
       for (const [size, bright] of [[1.1, 0.4], [0.3, 0.9]] as const)
         gpu.draw(programs.spot, scene, { ...place, u_area: [x - r * size, y - r * size, r * size * 2, r * size * 2], u_tint: color, u_strength: strength * bright, u_isShadow: 0 }, { blend: "screen", mesh: gpu.quad });
+    if (!isNight && (kind === "clear" || kind === "partly") && castsShadow(frame)) {
+      if (mateSpec) castFigure(1, mate);
+      if (spec) castFigure(0, actor);
+    }
     if (mateSpec) placeActor(1, mate);
     if (spec) placeActor(0, actor);
     drawTiled("front", strolled * 1.1, tint);

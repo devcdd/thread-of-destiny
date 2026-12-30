@@ -1,6 +1,7 @@
 import type { ITarget, TUniforms } from "@/features/pet/gpu/gl";
 import { createGpuPainter } from "@/features/pet/gpu/gpuPainter";
 import { lampsIn, lampUniforms, outdoorLight, roomLight, type ILamp } from "@/features/pet/gpu/light";
+import { CAST_FRAGMENT, CAST_SLANT } from "@/features/pet/gpu/lightShaders";
 import { PATCH_VERTEX } from "@/features/pet/gpu/roomShaders";
 import { COMMON } from "@/features/pet/gpu/shaders";
 import { inkOfSvg } from "@/features/pet/ink";
@@ -38,6 +39,9 @@ void main() {
   c = mix(toGamma(c), vec3(10.0, 16.0, 82.0) / 255.0, u_dusk.z * mix(0.26, 1.0, far));
   o_color = vec4(c * from.a, from.a);
 }`;
+
+/** 나무와 집의 그림자(stillKiln)와 같은 색 */
+const CAST_TINT = [38, 44, 84].map(v => v / 255);
 
 /** 캐릭터 한 장이 덮는 반지름(인형 좌표). 팔을 벌리고 뛰어도 들어간다 */
 const REACH = 215;
@@ -92,7 +96,7 @@ const signsOf = ({ scene, target, view, time, isStill }: IMeetFrame): IStageExtr
 /** 셰이더를 다 만들 때까지 기다린다. 쓸 수 없는 기기면 던진다. onLost는 그리다가 GPU를 잃었을 때 부른다 */
 export const createMeetGpu = async (canvas: HTMLCanvasElement, top: HTMLCanvasElement, onLost: () => void): Promise<IMeetGpu & { destroy: () => void }> => {
   // 만나기의 캐릭터는 방에서보다 작게 보여서 연인 키우기보다 낮은 배율로 굽는다.
-  const painter = await createGpuPainter(canvas, onLost, { ratio: Math.min(3.2, Math.max(2, (window.devicePixelRatio || 1) * 1.1)), programs: { print: [PRINT_FRAGMENT, PATCH_VERTEX] } });
+  const painter = await createGpuPainter(canvas, onLost, { ratio: Math.min(3.2, Math.max(2, (window.devicePixelRatio || 1) * 1.1)), programs: { print: [PRINT_FRAGMENT, PATCH_VERTEX], cast: [CAST_FRAGMENT, PATCH_VERTEX] } });
   const { gpu, programs, figures, begin, end, quality, rest } = painter.kit;
   /** 캐릭터 한 명을 그려 두는 장. 부위끼리 드리우는 그늘이 뒤에 선 캐릭터에 묻지 않게 한다 */
   let layer: ITarget | undefined;
@@ -100,7 +104,7 @@ export const createMeetGpu = async (canvas: HTMLCanvasElement, top: HTMLCanvasEl
   let wasInside = false;
   /** 방을 빠진 그림 없이 그려 본 장면. 그 뒤로는 새 그림을 굽느라 잠깐 빠져도 canvas 2D로 되돌리지 않는다 */
   let warm: IScene | undefined;
-  const none: IGpuShot = { actors: new Set(), hasRoom: false };
+  const none: IGpuShot = { actors: new Set(), hasRoom: false, hasCast: false };
 
   const wipe = () => {
     if (isBlank) return;
@@ -150,7 +154,7 @@ export const createMeetGpu = async (canvas: HTMLCanvasElement, top: HTMLCanvasEl
       if (scene.inside && scene.room) {
         wasInside = true;
         isBlank = false;
-        if (drawInside(frame, scene.room, scene.inside)) return { actors: new Set(frame.actors), hasRoom: true };
+        if (drawInside(frame, scene.room, scene.inside)) return { actors: new Set(frame.actors), hasRoom: true, hasCast: false };
         wipe();
         return none;
       }
@@ -173,6 +177,8 @@ export const createMeetGpu = async (canvas: HTMLCanvasElement, top: HTMLCanvasEl
       const mine = frame.actors.find(shown => shown.isMine) ?? frame.actors[0]!;
       const face = toStage(mine.actor.place, 100, 90);
       const dusk = [face.x, face.y, frame.darkness];
+      const { weather } = scene;
+      const hasCast = weather === "clear" || weather === "partly";
       // 장소에서 가장 크게 보일 때에 맞춰 두면 걸어 다니는 동안 장을 다시 만들지 않는다.
       const side = Math.ceil(REACH * 2 * scene.venue.scale[1] * k);
       if (layer?.width !== side) {
@@ -190,12 +196,19 @@ export const createMeetGpu = async (canvas: HTMLCanvasElement, top: HTMLCanvasEl
         const upper = view.top + Math.round((middle.y - span / 2 - view.top) * k) / k;
         gpu.clear(layer);
         pose.boil = 0;
-        figures.draw(layer, shown.isMine ? 0 : 1, shown.spec, pose, place, { ...lightAt(middle), u_view: [2 / span, 2 / span, (-2 * left) / span - 1, (-2 * upper) / span - 1] });
+        const layerView = [2 / span, 2 / span, (-2 * left) / span - 1, (-2 * upper) / span - 1];
+        figures.draw(layer, shown.isMine ? 0 : 1, shown.spec, pose, place, { ...lightAt(middle), u_view: layerView });
+        if (hasCast) {
+          const { ground } = shown.actor;
+          const tall = Math.max(0, ground - upper);
+          const area = [left - tall * CAST_SLANT.skew, ground - 3, span + tall * CAST_SLANT.skew, tall * CAST_SLANT.flat + 3];
+          gpu.draw(programs.cast, undefined, { u_view: screen, u_area: area, u_from: layer, u_fromView: layerView, u_ground: ground, u_tint: CAST_TINT, u_strength: 0.26 * (1 - frame.darkness * 0.5) }, { blend: "over", mesh: gpu.quad });
+        }
         gpu.draw(programs.print, undefined, { u_view: screen, u_area: [left, upper, span, span], u_from: layer, u_dusk: dusk }, { blend: "over", mesh: gpu.quad });
       }
       isBlank = false;
       end();
-      return { actors: new Set(ready), hasRoom: false };
+      return { actors: new Set(ready), hasRoom: false, hasCast };
     },
     destroy: painter.destroy,
   };

@@ -51,6 +51,8 @@ export interface IGpuShot {
   actors: ReadonlySet<IShownActor>;
   /** 집 안의 벽과 가구까지 그렸다. 이때 GPU canvas는 뒤가 비치지 않는다 */
   hasRoom: boolean;
+  /** 캐릭터의 모습대로 바닥에 눕는 그림자까지 그렸다 */
+  hasCast: boolean;
 }
 
 /** 캐릭터와 집 안을 GPU로 그려 주는 쪽 */
@@ -224,11 +226,13 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
     ctx.restore();
   };
 
-  const drawShadow = (ctx: CanvasRenderingContext2D, { place, lift, ground }: TActor) => {
+  /** hasCast면 눕는 그림자를 GPU가 그려서 발밑 그늘만 그린다 */
+  const drawShadow = (ctx: CanvasRenderingContext2D, { place, lift, ground }: TActor, hasCast = false) => {
     const near = 1 / (1 + Math.max(0, lift) / 110);
     const size = place.scale * (0.62 + near * 0.38);
     // 발밑의 짙은 그늘에 해를 등지고 왼쪽 아래로 눕는 그림자를 겹친다.
     contactShadow(ctx, place.x, ground + 1, 50 * size, 10 * size, 0.5 * near);
+    if (hasCast) return;
     ctx.save();
     ctx.translate(place.x - 24 * size, ground + 10 * size);
     ctx.rotate(-0.16);
@@ -325,7 +329,7 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
         const boxes = list.map(each => each.onGpu && boxOf(each.onGpu));
         for (const [index, each] of list.entries()) {
           const layer = layers[index];
-          if (each.onGpu) drawShadow(under, each.onGpu);
+          if (each.onGpu) drawShadow(under, each.onGpu, shot?.hasCast);
           else each.draw(layer === "over" ? front : under);
           if (layer !== "between") continue;
           const behind = boxes.slice(0, index).filter(box => !!box);
