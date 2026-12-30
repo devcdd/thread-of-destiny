@@ -91,6 +91,7 @@ export const createPartsOf = (ratio: number) => {
         add(part, inks.slice(1));
       } else add(part, inks);
     }
+    for (const { part, inks } of figure.lifted) add(part, inks);
     if (figure.lids.length > 0) parts.push({ part: "lids", key: keyOf("lids", figure.lids), bake: () => faceSheet(figure.lids, ratio * 1.4) });
     figures.set(figure, parts);
     return parts;

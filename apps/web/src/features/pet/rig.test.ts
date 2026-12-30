@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { armTo, figureOf, restPose, toRest, toStage, warpOf, type IPlace, type IPose } from "./rig";
+import { armTo, figureOf, liftsOf, restPose, toRest, toStage, warpOf, type IPlace, type IPose } from "./rig";
 import * as parts from "./parts.js";
 import type { ICharacterSpec } from "./parts.js";
 
@@ -67,23 +67,29 @@ describe("rig", () => {
     }
   });
 
-  it("손을 흔들어도 모든 상의의 소매가 겨드랑이에 붙어 있고 어깨 쪽 끝이 턱 위로 올라오지 않는다", () => {
+  it("팔을 높이 들면 어느 상의든 소매를 둥글게 닫은 팔로 바꾸고, 모양 그대로 어깨에서 돌린다", () => {
     for (const name of Object.keys(parts.TOP)) {
       const spec: ICharacterSpec = { ...SPEC, top: [name, "#a9c8ef", "#ffffff"] };
-      const { groups, head } = figureOf(spec);
-      for (const part of ["arm-l", "arm-r"]) {
-        const sleeve = groups.filter(group => group.part === part).flatMap(group => group.inks).findLast(ink => ink.fill && !ink.ops.includes(2))!;
-        const [topX, topY] = sleeve.points as unknown as [number, number];
-        const [pitX, pitY] = sleeve.points.slice(-2) as unknown as [number, number];
-        const chin = Math.max(...Array.from({ length: head!.points.length / 2 }, (_, i) => (Math.abs(head!.points[i * 2]! - topX) < 8 ? head!.points[i * 2 + 1]! : 0)));
-        for (const angle of [1.15, 1.35, 1.6]) {
-          const pose = { armL: angle, armR: angle, reachL: 1.5, reachR: 1.5 };
-          const pit = moved(part, spec, pose, pitX, pitY);
-          expect(Math.hypot(pit.x - pitX, pit.y - pitY), `${name} ${part} ${angle} 겨드랑이`).toBeLessThan(1);
-          expect(moved(part, spec, pose, topX, topY).y, `${name} ${part} ${angle} 어깨`).toBeGreaterThan(chin - 2);
+      const figure = figureOf(spec);
+      for (const angle of [0.9, 1.35, 1.9]) {
+        const pose = { armL: angle, armR: angle };
+        const lifts = liftsOf(figure, { ...restPose(), ...pose });
+        expect([...lifts.keys()], name).toEqual(["arm-l", "arm-r"]);
+        for (const [part, { arm, isInFront }] of lifts) {
+          expect(isInFront, `${name} ${angle}`).toBe(angle > 1.15);
+          const open = figure.groups.filter(group => group.part === part).flatMap(group => group.inks).findLast(ink => ink.fill && !ink.ops.includes(2))!;
+          const [topX, topY] = [open.points[0]!, open.points[1]!];
+          const [pitX, pitY] = [open.points.at(-2)!, open.points.at(-1)!];
+          expect(arm.inks.some(ink => ink.ops.includes(2) && ink.points[0] === topX && ink.points.length === open.points.length + 6), `${name} ${part}`).toBe(true);
+          const top = moved(arm.part, spec, pose, topX, topY);
+          const pit = moved(arm.part, spec, pose, pitX, pitY);
+          expect(Math.hypot(top.x - pit.x, top.y - pit.y), `${name} ${part} ${angle} 소매 폭`).toBeCloseTo(Math.hypot(topX - pitX, topY - pitY), 3);
+          expect(Math.hypot((top.x + pit.x - topX - pitX) / 2, (top.y + pit.y - topY - pitY) / 2), `${name} ${part} ${angle} 어깨`).toBeLessThan(15);
         }
       }
+      expect(liftsOf(figure, { ...restPose(), armL: 0.7, armR: 0.7 }).size, name).toBe(0);
     }
+    expect(liftsOf(figureOf({ ...SPEC, both: [Object.keys(parts.FRONT)[0]!, "#e8695a"] }), { ...restPose(), armL: 1.4, armR: 1.4 }).size).toBe(0);
   });
 
   it("두 손으로 든 물건은 손을 흔들어도 소매 끝, 주먹과 같이 움직인다", () => {

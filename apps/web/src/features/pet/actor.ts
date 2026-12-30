@@ -463,8 +463,8 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         const isLeft = holding === "right" || shelter > 0;
         const lean = isLeft ? -1 : 1;
         // 팔이 볼 앞뒤를 오가며 깜빡이지 않게 ARM_FRONT보다 늘 높이 들고 흔든다.
-        target[isLeft ? "armL" : "armR"] = (1.42 + swing * 0.2) * fade;
-        target[isLeft ? "reachL" : "reachR"] = 1 + 0.5 * fade;
+        target[isLeft ? "armL" : "armR"] = (1.38 + swing * 0.2) * fade;
+        target[isLeft ? "reachL" : "reachR"] = 1 + 0.56 * fade;
         target.tilt = 0.09 * lean * fade;
         target.bend = -3 * lean * fade;
         break;
@@ -477,8 +477,10 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         if (isCrouching) target.stretch = -0.17;
         if (passed(0.18, dt)) jumpTo({ x, ground, lift: 0 }, name === "show" ? 15 : 24, 0.44, () => (channels.stretch.v -= 1.8));
         const up = clamp((t - 0.14) / 0.12, 0, 1) * clamp(left / 0.2, 0, 1);
-        target.armL = target.armR = t < 0.16 ? -0.16 : 0.92 * up;
-        target.reachL = target.reachR = 1 + 0.3 * up;
+        // 만세는 손이 볼 옆으로 나오게 높이 든다. 새 옷을 보여 줄 때는 옷이 가리지 않게 옆으로만 벌린다.
+        const [height, reach] = name === "cheer" ? [1.46, 0.6] : [0.92, 0.3];
+        target.armL = target.armR = t < 0.16 ? -0.16 : height * up;
+        target.reachL = target.reachR = 1 + reach * up;
         if (name === "show" && passed(0.45, dt)) for (const dx of [-46, 44]) world.emit("sparkle", at.x + dx * place.scale, at.y + 26 * place.scale);
         if (name === "cheer" && passed(0.76, dt)) jumpTo({ x, ground, lift: 0 }, 24, 0.44, () => (channels.stretch.v -= 1.8));
         break;

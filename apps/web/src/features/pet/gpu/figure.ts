@@ -1,5 +1,5 @@
 import type { ICharacterSpec } from "@/features/pet/parts.js";
-import { ARM_FRONT, BITES, figureOf, LID_AT, warpOf, type IFigure, type IPlace, type IPose } from "@/features/pet/rig";
+import { BITES, figureOf, LID_AT, liftsOf, warpOf, type IFigure, type IPlace, type IPose } from "@/features/pet/rig";
 import { createPartsOf, ON_FACE, type IPart } from "./figureParts";
 import type { Gpu, IProgram, ITarget, TUniforms } from "./gl";
 import { bendSprite, createSprite, createSpriteCache, drawSprite, rectOf, type ISprite, type TKiln } from "./sprite";
@@ -39,6 +39,8 @@ const CASTS: Record<string, ICast> = {
   bottom: { dx: 0.4, dy: 3.4, strength: 0.6, tint: ON_SKIN },
   "arm-l": { dx: 1.8, dy: 2.4, strength: 0.42, tint: ON_CLOTH },
   "arm-r": { dx: 1.8, dy: 2.4, strength: 0.42, tint: ON_CLOTH },
+  "lift-l": { dx: 1.8, dy: 2.4, strength: 0.42, tint: ON_SKIN },
+  "lift-r": { dx: 1.8, dy: 2.4, strength: 0.42, tint: ON_SKIN },
   "held-l": { dx: 1.6, dy: 2.8, strength: 0.45, tint: ON_CLOTH },
   "held-r": { dx: 1.6, dy: 2.8, strength: 0.45, tint: ON_CLOTH },
   front: { dx: 1, dy: 3, strength: 0.5, tint: ON_CLOTH },
@@ -56,7 +58,7 @@ const FABRICS: Record<string, number> = {
   fleece: 4, shearling: 4, fur: 4, tweed: 4, bearhood: 4,
 };
 const fabricOf = (part: string, { top, bottom, hat }: ICharacterSpec) => {
-  if (part === "torso" || part.startsWith("arm")) return FABRICS[top[0]] ?? 0;
+  if (part === "torso" || part.startsWith("arm") || part.startsWith("lift")) return FABRICS[top[0]] ?? 0;
   if (part === "bottom") return FABRICS[bottom[0]] ?? 0;
   if (part === "hat" || part.startsWith("hood")) return FABRICS[hat?.[0] ?? ""] ?? 0;
   return -1;
@@ -89,7 +91,7 @@ export const createFigurePainter = (gpu: Gpu, programs: { sprite: IProgram; shad
     const pieces: IPiece[] = [];
     const parts = partsOf(look.figure, look.spec);
     for (const { part, role, key, bake } of parts) {
-      const sprite = sprites.get(key, () => createSprite(gpu, bake(), part.startsWith("arm") || part.startsWith("leg") ? LIMB_GRID : undefined));
+      const sprite = sprites.get(key, () => createSprite(gpu, bake(), /^(arm|lift|leg)/.test(part) ? LIMB_GRID : undefined));
       if (sprite) pieces.push({ part, role, sprite });
     }
     return pieces.length === parts.length ? pieces : undefined;
@@ -112,7 +114,9 @@ export const createFigurePainter = (gpu: Gpu, programs: { sprite: IProgram; shad
       if (!all) return;
       const { figure, spec } = worn[slot]!;
       const spriteAt = (name: string) => all.find(({ part, role }) => part === name && !role)?.sprite;
-      const pieces = all.filter(({ part }) => part !== "lids");
+      const lifts = liftsOf(figure, pose);
+      const liftedOf = (part: string) => all.find(piece => piece.part === part);
+      const pieces = all.filter(({ part }) => part !== "lids" && !part.startsWith("lift"));
       const [lids, head, torso] = ["lids", "head", "torso"].map(spriteAt);
       // 앞머리가 얼굴에 그늘을 드리운다.
       const fringe = spriteAt("hair-front");
@@ -122,9 +126,6 @@ export const createFigurePainter = (gpu: Gpu, programs: { sprite: IProgram; shad
         u_castShift: fringeShiftOf(figure, pose),
         u_castTint: ON_SKIN,
       };
-      const raised = new Set<string>();
-      if (pose.armL > ARM_FRONT && figure.arms[0] !== "front") raised.add("arm-l");
-      if (pose.armR > ARM_FRONT && figure.arms[1] !== "front") raised.add("arm-r");
       const isSeated = pose.sit > 0.5 && !figure.isCollapsed;
       const isLeg = (part: string) => part.startsWith("leg");
 
@@ -156,13 +157,15 @@ export const createFigurePainter = (gpu: Gpu, programs: { sprite: IProgram; shad
       };
 
       for (const piece of pieces) {
-        if (raised.has(piece.part) || (isSeated && isLeg(piece.part))) continue;
-        drawPiece(piece);
+        if (isSeated && isLeg(piece.part)) continue;
+        const lift = lifts.get(piece.part);
+        if (!lift) drawPiece(piece);
+        else if (!lift.isInFront && !piece.role) drawPiece(liftedOf(lift.arm.part)!);
         const isLastTorso = piece.part === "torso" && pieces.findLast(({ part }) => part === "torso") === piece;
         // 앉으면 앞으로 뻗은 신발이 옷자락 위로 올라온다.
         if (isSeated && isLastTorso) for (const leg of pieces) if (isLeg(leg.part) && !(figure.coversShins && leg.role === "shin")) drawPiece(leg);
       }
-      for (const piece of pieces) if (raised.has(piece.part) && piece.role !== "cover") drawPiece(piece);
+      for (const { arm, isInFront } of lifts.values()) if (isInFront) drawPiece(liftedOf(arm.part)!);
     },
     sweep: () => sprites.sweep(),
   };
