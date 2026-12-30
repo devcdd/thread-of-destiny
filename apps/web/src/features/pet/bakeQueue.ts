@@ -29,3 +29,27 @@ export const bakeLater = (job: TJob, isUrgent = false) => {
   frame ||= requestAnimationFrame(run);
   return () => void jobs.delete(job);
 };
+
+/** 화면에 보이기 시작하면 start를 부른다. 상점 목록은 수십 칸이라 한꺼번에 구우면 휴대폰이 버벅인다. 돌려주는 함수는 기다리던 것과 굽던 것을 멈춘다 */
+export const whenSeen = (element: Element, start: () => (() => void)[]) => {
+  let stops: (() => void)[] = [];
+  const watcher = new IntersectionObserver(
+    entries => {
+      if (!entries.some(entry => entry.isIntersecting)) return;
+      watcher.disconnect();
+      stops = start();
+    },
+    { rootMargin: "120px" },
+  );
+  watcher.observe(element);
+  return () => {
+    watcher.disconnect();
+    for (const stop of stops) stop();
+  };
+};
+
+/** 화면에 보이는 폭에 맞춘 canvas의 화소 수. 아직 폭이 없으면 width로 친다 */
+export const fitCanvas = (canvas: HTMLCanvasElement, width: number, [, , w = 1, h = 1]: readonly number[]) => {
+  canvas.width = Math.round((canvas.clientWidth || width) * Math.min(3, window.devicePixelRatio || 1));
+  canvas.height = Math.round((canvas.width * h) / w);
+};

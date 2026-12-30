@@ -1,6 +1,7 @@
 import { memo, useLayoutEffect, useRef } from "react";
+import { bakeLater } from "@/features/pet/bakeQueue";
 import type { IBox } from "@/features/pet/ink";
-import { artOf, bakeArt, linesOf } from "@/features/pet/room/roomArt";
+import { artOf, bakeArt, linesOf, sculptArt } from "@/features/pet/room/roomArt";
 import { drawItem } from "@/features/pet/stageRoom";
 
 /** 매단 것은 줄이 길어서 다 담으면 정작 볼 것이 작아진다. 아래쪽 가운데만 담는다 */
@@ -27,7 +28,12 @@ export const FurnitureThumb = memo(({ name, size }: { name: string; size: number
     ctx.translate(size / 2, size / 2);
     ctx.scale(k, k);
     ctx.translate(-(left + right) / 2, -(top + bottom) / 2);
-    drawItem(ctx, { ...art, sprite: bakeArt(art, ratio, k) }, { time: 0, isNight: false, lines: linesOf(k) });
+    const draw = (sprite: typeof art.sprite) => {
+      ctx.clearRect(left - size, top - size, right - left + size * 2, bottom - top + size * 2);
+      drawItem(ctx, { ...art, sprite }, { time: 0, isNight: false, lines: linesOf(k) });
+    };
+    draw(bakeArt(art, ratio, k));
+    return bakeLater(() => (draw(sculptArt(art, ratio * k)), false));
   }, [name, size]);
   return <canvas ref={ref} aria-hidden className="pointer-events-none" style={{ width: size, height: size }} />;
 });
