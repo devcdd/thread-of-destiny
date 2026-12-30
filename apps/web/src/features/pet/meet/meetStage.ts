@@ -258,7 +258,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     if (css.height === 0) return 1;
     if (isClose) return Math.max(clamp(css.height / CLOSE_HEIGHT, 0.55, 1.25), isHome ? 0 : css.width / width);
     // 집은 방이 화면보다 좁아도 마당을 보여 주면 되지만, 바깥 장소는 그림이 끝나는 데가 보이지 않게 폭에 맞춰 당긴다.
-    return isHome ? clamp(css.height / 950, 0.6, 1.4) : Math.max(clamp(css.height / 920, 0.5, 1.3), css.width / width);
+    return isHome ? clamp(css.height / 800, 0.6, 1.5) : Math.max(clamp(css.height / 920, 0.5, 1.3), css.width / width);
   };
 
   const viewOf = () => {
