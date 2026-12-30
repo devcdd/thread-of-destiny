@@ -7,7 +7,7 @@ export const Chip = ({ isOn, onClick, role, children }: { isOn: boolean; onClick
     role={role}
     {...(role ? { "aria-checked": isOn } : { "aria-pressed": isOn })}
     onClick={onClick}
-    className={cx("flex h-8 shrink-0 items-center gap-1 rounded-full px-3 text-[0.82rem] whitespace-nowrap", TAP_AREA_Y, isOn ? "game-key font-bold [--key:#ffb65c]" : "border border-line bg-card text-muted")}
+    className={cx("flex h-8 shrink-0 items-center gap-1 rounded-full px-3 text-[0.82rem] whitespace-nowrap", TAP_AREA_Y, isOn ? "game-key font-bold [--key:#ffb65c]" : "game-tile text-muted")}
   >
     {children}
   </button>

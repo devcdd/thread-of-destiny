@@ -20,13 +20,13 @@ export const ShopExtras = ({ rename, genderSwap, points, isBusy, onOpenLevel }: 
     <>
       <ul className="mt-3 space-y-2">
         {rename && (
-          <Ticket icon={<TagIcon className="size-8 shrink-0" />} title="이름 변경권" description="캐릭터에게 새 이름을 지어 줘요" onClick={rename.onOpen}>
+          <Ticket icon={<TagIcon className="size-9 shrink-0" />} title="이름 변경권" description="캐릭터에게 새 이름을 지어 줘요" onClick={rename.onOpen}>
             {rename.price === 0 ? <span className="text-thread">처음 한 번 무료</span> : <YarnCount value={rename.price} />}
           </Ticket>
         )}
         {genderSwap && (
           <Ticket
-            icon={<SwapIcon className="size-8 shrink-0" />}
+            icon={<SwapIcon className="size-9 shrink-0" />}
             title="성별 교환권"
             description={`${nextGender}로 바꾸고 기본 옷으로 갈아입어요`}
             onClick={() => setIsSwapConfirming(true)}
@@ -63,7 +63,7 @@ const Ticket = ({ icon, title, description, onClick, children }: { icon: ReactNo
     <button
       type="button"
       onClick={onClick}
-      className="flex w-full items-center gap-3 rounded-2xl border border-line bg-card px-3 py-2.5 text-left hover:border-ink/30 active:scale-[0.98]"
+      className="game-tile flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-[translate] active:translate-y-0.5"
     >
       {icon}
       <span className="min-w-0 flex-1">

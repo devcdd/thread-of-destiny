@@ -26,7 +26,7 @@ export const DraftBar = <T,>({
         aria-label="되돌리기"
         disabled={!history.canUndo || isSaving}
         onClick={history.undo}
-        className={cx("flex size-11 shrink-0 items-center justify-center rounded-full border border-line bg-card hover:border-ink/40 enabled:active:opacity-60 disabled:cursor-not-allowed disabled:text-muted/50", TAP_AREA)}
+        className={cx("flex size-11 shrink-0 items-center justify-center game-key rounded-full disabled:cursor-not-allowed disabled:opacity-45", TAP_AREA)}
       >
         <UndoIcon className="size-7" />
       </button>

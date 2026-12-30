@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { Button, ChevronIcon, cx } from "@/shared/ui/ui";
 import {
   applyHomeItem,
@@ -159,8 +159,10 @@ const NowPanel = ({ home, onRemove, onGo, onOurRoom }: { home: IHome; onRemove: 
   });
   return (
     <>
-      <button type="button" onClick={onOurRoom} className="flex w-full items-center gap-2.5 rounded-2xl border border-line bg-card py-2 pr-3 pl-2.5 text-left active:scale-[0.98]">
-        <RoomIcon className="size-9 shrink-0" />
+      <button type="button" onClick={onOurRoom} className="game-tile flex w-full items-center gap-3 rounded-2xl py-2 pr-3 pl-2.5 text-left transition-[translate] active:translate-y-0.5">
+        <span className="game-plate flex size-11 shrink-0 items-center justify-center" style={{ "--plate": "#a8ddd0" } as CSSProperties}>
+          <RoomIcon className="size-8" />
+        </span>
         <span className="min-w-0 flex-1 leading-snug">
           <span className="block text-[0.9rem] font-bold">우리 방 꾸미러 가기</span>
           <span className="block truncate text-[0.75rem] text-muted">둘이 함께 쓰는 방에 가구를 끌어다 놓아요</span>

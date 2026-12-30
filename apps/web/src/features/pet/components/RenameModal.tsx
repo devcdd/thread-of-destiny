@@ -54,7 +54,7 @@ export const RenameModal = ({
           autoFocus
           placeholder={partnerName}
           onChange={event => setName(event.target.value)}
-          className="h-12 w-full rounded-xl border border-line bg-paper px-4 outline-none focus:border-ink/40"
+          className="game-track h-12 w-full rounded-full px-4 outline-none placeholder:text-ink/65 focus-visible:ring-2 focus-visible:ring-[#f5a55a]"
         />
         <p className="mt-1.5 px-0.5 text-[0.8rem] text-muted break-keep">
           {NAME_MAX}자까지 지을 수 있어요. {partnerName}님 화면에도 이 이름이 보여요.

@@ -27,7 +27,7 @@ export const FloatingBar = ({ children }: { children: ReactNode }) => {
       onFocus={() => (hasFocusRef.current = true)}
       // 저장하는 동안 꺼진 버튼은 누르지 않아도 초점을 잃는다. 그때는 막대에 있던 것으로 친다.
       onBlur={({ target }) => (hasFocusRef.current = target.matches(":disabled"))}
-      className="absolute inset-x-3 -top-2.5 z-20 flex h-14 items-center gap-2 rounded-full border border-line bg-card p-1.5 shadow-lg shadow-black/20 motion-safe:animate-[gift-open_220ms_ease-out]"
+      className="game-tile absolute inset-x-2 -top-2.5 z-20 flex h-[3.9rem] items-center gap-2 rounded-[1.7rem] px-2 py-1.5 motion-safe:animate-[gift-open_220ms_ease-out]"
     >
       {children}
     </div>
