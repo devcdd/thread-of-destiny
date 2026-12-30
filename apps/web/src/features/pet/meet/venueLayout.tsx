@@ -3,6 +3,7 @@ import { CURTAINS, WALLS, type IHome } from "@/features/pet/home";
 import { Bloom, Bush, Tuft } from "./venueArt";
 import { flat, scatter, type ILook, type IPiece, type ISceneView } from "./venuePieces";
 import type { TPropMaker } from "./venueProps";
+import type { TSurface } from "./skyPainter";
 import type { ISpotAt } from "./venues";
 
 /** 만나기 바깥 장소 한 곳에 무엇을 어디에 그릴지 적는 틀과, 여러 장소가 같이 쓰는 배경 */
@@ -11,6 +12,8 @@ export interface ILayout {
   /** 하늘과 땅이 만나는 높이 */
   horizon: number;
   ground: readonly [far: string, near: string];
+  /** 땅에 까는 결. 비우면 잔디다 */
+  surface?: TSurface;
   /** 뒤쪽이 물인 곳. 바다는 파도가 치고 호수는 잔잔하다 */
   water?: "sea" | "lake";
   /** 멀리 있어서 화면보다 천천히 따라오는 것. 폭이 1200보다 넓은 그림은 옆으로 이어 붙인다 */
@@ -34,22 +37,22 @@ export const ROAD = "#ecd6bb";
 
 /** 바닥에 난 길. 여러 갈래를 주면 테두리를 먼저 다 그려서 갈림목에 선이 남지 않는다 */
 export const road = (paths: readonly string[], [edge, fill]: readonly [string, string] = [ROAD_EDGE, ROAD]) => (
-  <>
+  <g data-mat="road">
     {paths.map(d => (
       <path key={d} d={d} stroke={edge} strokeWidth={50} />
     ))}
     {paths.map(d => (
       <path key={d} d={d} stroke={fill} strokeWidth={43} />
     ))}
-  </>
+  </g>
 );
 
 /** 멀리 겹쳐 보이는 언덕 두 줄. 폭 1660으로 이어 붙는다 */
 export const hills = (back: string, front: string) => (
-  <>
+  <g data-mat="hill">
     <path d="M-40 560 C120 440 300 430 480 500 C600 440 760 452 900 520 C1040 450 1200 440 1360 512 C1480 456 1600 462 1700 540 L1700 620 L-40 620 Z" fill={back} />
     <path d="M-40 580 C80 520 240 510 380 548 C520 500 700 506 840 556 C980 512 1180 508 1320 552 C1460 520 1600 524 1700 566 L1700 640 L-40 640 Z" fill={front} />
-  </>
+  </g>
 );
 
 export const HILLS = hills("#cfe9bf", "#b6dea6");

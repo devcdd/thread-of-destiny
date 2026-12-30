@@ -181,7 +181,7 @@ export const Crates = () => (
 /** 꽃을 심은 나무 화분 */
 export const Planter = ({ k = 1, leaf = LEAF_DARK }: { k?: number; leaf?: string }) => (
   <g transform={`scale(${k})`} strokeWidth={3 / k}>
-    <path d="M-46 -36 C-58 -62 -38 -84 -14 -76 C-6 -98 32 -96 38 -72 C60 -72 64 -46 48 -36 Z" fill={leaf} />
+    <path d="M-46 -36 C-58 -62 -38 -84 -14 -76 C-6 -98 32 -96 38 -72 C60 -72 64 -46 48 -36 Z" fill={leaf} data-mat="leaf" />
     <circle cx="-22" cy="-58" r="7" fill={PINK} strokeWidth={2.2 / k} />
     <circle cx="8" cy="-70" r="7" fill={CREAM} strokeWidth={2.2 / k} />
     <circle cx="30" cy="-54" r="7" fill={YELLOW} strokeWidth={2.2 / k} />
@@ -217,11 +217,6 @@ export const TownRow = ({ isLit }: { isLit: boolean }) => (
       );
     })}
   </>
-);
-
-/** 바닥에 깔린 돌 하나 */
-export const Paver = ({ k = 1, color }: { k?: number; color: string }) => (
-  <path d={`M${-14 * k} ${-5 * k} C${-14 * k} ${-9 * k} ${14 * k} ${-9 * k} ${14 * k} ${-5 * k} L${14 * k} ${5 * k} C${14 * k} ${9 * k} ${-14 * k} ${9 * k} ${-14 * k} ${5 * k} Z`} fill={color} strokeWidth={1.8} strokeOpacity={0.3} />
 );
 
 export const WHEEL_RADIUS = 216;

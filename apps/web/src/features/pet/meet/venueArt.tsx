@@ -214,8 +214,7 @@ export const House = ({ wall, roof, isLit }: IHouseLook) => {
       <path d="M86 -372 h52 v-12 h-52 Z" fill="#c98f76" />
       <path d="M-172 0 C-174 -70 -174 -140 -172 -214 L172 -214 C174 -140 174 -70 172 0 Z" fill={wall} />
       <path d="M-172 -16 C-60 -20 60 -20 172 -16 L172 0 L-172 0 Z" fill="#ffffff" fillOpacity={0.6} strokeWidth={2.2} strokeOpacity={0.5} />
-      <path d="M-212 -200 C-150 -262 -70 -326 0 -368 C70 -326 150 -262 212 -200 C150 -214 -150 -214 -212 -200 Z" fill={roof} />
-      <path d="M-120 -250 c30 -8 60 -8 80 -2 M40 -252 c30 -6 60 -4 84 2 M-50 -300 c30 -6 70 -6 100 0" strokeWidth={2.4} strokeOpacity={0.35} />
+      <path d="M-212 -200 C-150 -262 -70 -326 0 -368 C70 -326 150 -262 212 -200 C150 -214 -150 -214 -212 -200 Z" fill={roof} data-mat="roof" />
       <circle cx="0" cy="-262" r="22" fill={glass} />
       <path d="M0 -284 v44 M-22 -262 h44" strokeWidth={2.4} />
       <path d="M-44 0 L-44 -122 C-44 -152 44 -152 44 -122 L44 0 Z" fill={TRUNK} />
@@ -242,15 +241,13 @@ export const BigTree = ({ leaf = LEAF }: { leaf?: string }) => (
   <>
     <path d="M-20 0 C-14 -40 -16 -92 -12 -132 L12 -132 C16 -92 14 -40 22 0 Z" fill={TRUNK} />
     <path d="M-6 -40 c4 6 4 14 0 20 M6 -90 c-3 6 -3 12 0 18" strokeWidth={2.2} strokeOpacity={0.5} />
-    <path d="M0 -122 C-70 -112 -118 -150 -106 -202 C-132 -246 -86 -302 -30 -290 C-10 -332 70 -328 86 -284 C136 -278 144 -208 110 -184 C124 -134 62 -106 0 -122 Z" fill={leaf} />
-    <path d="M-44 -206 c12 8 26 8 34 0 M30 -244 c10 6 22 4 30 -4 M40 -168 c8 5 18 4 24 -2" strokeWidth={2.4} strokeOpacity={0.55} />
+    <path d="M0 -122 C-70 -112 -118 -150 -106 -202 C-132 -246 -86 -302 -30 -290 C-10 -332 70 -328 86 -284 C136 -278 144 -208 110 -184 C124 -134 62 -106 0 -122 Z" fill={leaf} data-mat="leaf" />
   </>
 );
 
 export const Bush = ({ leaf = LEAF_DARK, k = 1 }: { leaf?: string; k?: number }) => (
   <g transform={`scale(${k})`} strokeWidth={3 / k}>
-    <path d="M-52 0 C-66 -30 -42 -56 -16 -46 C-6 -72 36 -70 42 -44 C66 -46 72 -14 52 0 Z" fill={leaf} />
-    <path d="M-18 -28 c6 4 12 4 16 0 M16 -24 c5 3 10 2 14 -2" strokeWidth={2.2 / k} strokeOpacity={0.55} />
+    <path d="M-52 0 C-66 -30 -42 -56 -16 -46 C-6 -72 36 -70 42 -44 C66 -46 72 -14 52 0 Z" fill={leaf} data-mat="leaf" />
   </g>
 );
 
@@ -277,8 +274,9 @@ export const Bloom = ({ color, k = 1 }: { color: string; k?: number }) => (
 );
 
 export const Tuft = ({ k = 1, color = STEM }: { k?: number; color?: string }) => (
-  <g transform={`scale(${k})`}>
-    <path d="M-8 0 l4 -12 l4 12 M2 0 l4 -9 l4 9" stroke={color} strokeWidth={2.6 / k} />
+  <g transform={`scale(${k})`} stroke="none" fill={color}>
+    <path d="M-3 1 C-6 -6 -10 -11 -15 -13 C-11 -7 -9 -3 -7 1 Z M2 1 C2 -8 0 -16 -5 -21 C-5 -12 -4 -5 -2 1 Z M5 1 C6 -7 8 -13 12 -18 C6 -14 1 -7 0 1 Z M8 1 C10 -5 14 -9 18 -10 C13 -11 6 -5 4 1 Z" />
+    <path d="M1 1 C2 -7 2 -13 1 -18 C-1 -11 -2 -5 -1 1 Z M6 1 C7 -4 10 -8 13 -11 C8 -9 4 -4 3 1 Z M-4 1 C-5 -4 -7 -8 -10 -10 C-8 -6 -7 -2 -6 1 Z" fill="#a9dc7c" />
   </g>
 );
 
@@ -334,8 +332,7 @@ export const Cat = () => (
 /** 연못. 가운데가 (0, 0)이고 바닥에 깔린다 */
 export const Pond = () => (
   <>
-    <ellipse cx="0" cy="0" rx="218" ry="58" fill={WATER} />
-    <path d="M-150 -14 c30 -10 64 -10 90 -2 M20 18 c30 -8 70 -8 104 2 M-60 30 c16 -5 34 -5 50 0" stroke="#ffffff" strokeWidth={3} strokeOpacity={0.75} />
+    <ellipse cx="0" cy="0" rx="218" ry="58" fill={WATER} data-mat="water" />
     <ellipse cx="-104" cy="16" rx="24" ry="9" fill={LEAF} />
     <path d="M-104 16 l14 -6" strokeWidth={2} />
     <ellipse cx="-70" cy="26" rx="16" ry="6" fill={LEAF_DARK} />

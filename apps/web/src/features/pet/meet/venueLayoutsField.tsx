@@ -38,12 +38,12 @@ import { appleTree, fishing, glitter, shaker, skipping, swanBoat, windmill, wish
 const PARK_PATH = "M2280 708 C2080 704 1900 650 1700 636 C1560 628 1360 628 1220 640 C1080 654 980 720 860 760 C740 796 560 800 420 790 C280 782 140 760 -80 766";
 
 const PARK_GROUND = (
-  <>
+  <g data-mat="road">
     <path d={PARK_PATH} stroke={ROAD_EDGE} strokeWidth={50} />
     <path d="M1590 600 V634" stroke={ROAD_EDGE} strokeWidth={50} />
     <path d={PARK_PATH} stroke={ROAD} strokeWidth={43} />
     <path d="M1590 598 V634" stroke={ROAD} strokeWidth={43} />
-  </>
+  </g>
 );
 
 const onParkPath = (x: number, y: number) => {

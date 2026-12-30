@@ -1,5 +1,6 @@
 import { Balloon, BALLOON_COLORS, CarouselBase, CarouselHorse, CarouselPole, CarouselTop, WHEEL_CARS, WHEEL_HUB, WHEEL_RADIUS, WheelCar, WheelLegs, WheelRim } from "./venueArtTown";
-import { drawPiece, glow, runsOf, seeded, stand, type ISceneView } from "./venuePieces";
+import { seeded } from "./random";
+import { drawPiece, glow, runsOf, stand, type ISceneView } from "./venuePieces";
 import type { TPropMaker } from "./venueProps";
 
 /** 시장과 놀이공원에서만 쓰는 움직이는 것 */

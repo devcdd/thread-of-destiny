@@ -1,6 +1,7 @@
 import { springTo, type ISpring } from "@/features/pet/actor";
 import { KITE_PATH, TandemBike } from "./venueArtShore";
-import { runsOf, seeded } from "./venuePieces";
+import { seeded } from "./random";
+import { runsOf } from "./venuePieces";
 import type { TPropMaker } from "./venueProps";
 
 /** 항구, 강변, 폭포에서만 쓰는 움직이는 것 */

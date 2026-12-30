@@ -28,9 +28,9 @@ import {
   Seagull,
   SquidLine,
 } from "./venueArtShore";
-import { Paver, StallTable } from "./venueArtTown";
+import { StallTable } from "./venueArtTown";
 import { FRONT_EDGE, hills, road, specks, tufts, wildBlooms, type ILayout } from "./venueLayout";
-import { flat, pieceOf, scatter, stand } from "./venuePieces";
+import { flat, pieceOf, stand } from "./venuePieces";
 import { burst, butterflies, crab, ducks, fireflies, lanterns, pet, pickups, staged } from "./venueProps";
 import { fishing, glitter } from "./venuePropsField";
 import { bathWater } from "./venuePropsHill";
@@ -44,9 +44,10 @@ const FIELD = { left: 20, right: 2180, top: 622, bottom: 1040 };
 export const HARBOR: ILayout = {
   horizon: 470,
   ground: ["#ece6da", "#dfd7c8"],
+  surface: "stone",
   water: "sea",
   far: ({ sky }) => [flat(<Island isLit={!!sky?.night} />, 1240, 472), flat(<Sailboat />, 300, 498), flat(<Sailboat />, 1800, 506)],
-  flats: () => [flat(QUAY, 0, 0), ...scatter(64, 71, { ...FIELD, bottom: 1050 }).map(({ x, y, roll }) => flat(<Paver k={0.8 + roll * 0.7} color={roll > 0.5 ? "#d3c9b8" : "#f6f0e4"} />, x, y))],
+  flats: () => [flat(QUAY, 0, 0)],
   stands: ({ sky }) => [
     pieceOf(<FishingBoat isLit={!!sky?.night} />, 520, 560, { y: 584 }),
     pieceOf(<Pier />, 1620, 541, { y: 606 }),

@@ -51,7 +51,7 @@ import {
   TowelRack,
   ValleyTown,
 } from "./venueArtHill";
-import { LanternLine, Paver } from "./venueArtTown";
+import { LanternLine } from "./venueArtTown";
 import { farBushes, FRONT_EDGE, hills, road, specks, tufts, wildBlooms, type ILayout } from "./venueLayout";
 import { flat, pieceOf, scatter, stand } from "./venuePieces";
 import { burst, butterflies, campfire, falling, fireflies, lanterns, pet, pickups, staged } from "./venueProps";
@@ -224,6 +224,7 @@ const isFreshSnow = (x: number, y: number) => !onIce(x, y) && !onSnowTrail(x, y)
 export const SNOW: ILayout = {
   horizon: 520,
   ground: ["#f6f9fd", "#e4edf8"],
+  surface: "snow",
   far: () => [flat(SNOW_PEAKS, 0, 0), flat(pineWall("#8fc0a8", "#a2ceb6", "#ffffff"), 0, 0)],
   flats: () => [
     flat(road(["M-80 704 C300 730 800 740 1100 704 C1400 668 1900 680 2280 704"], SNOW_TRAIL), 0, 0),
@@ -282,9 +283,9 @@ const MAPLE_LEAVES = ["#f0a070", "#e8795a", "#f6c56b"] as const;
 export const SPA: ILayout = {
   horizon: 520,
   ground: ["#f1e8d8", "#e4d8c4"],
+  surface: "stone",
   far: () => [flat(hills("#f6dfb8", "#eccfa4"), 0, 0), flat(farBushes(["#f0a070", "#f6c56b"]), 0, 0)],
   flats: () => [
-    ...scatter(60, 67, NARROW, (x, y) => !inPool(x, y)).map(({ x, y, roll }) => flat(<Paver k={0.8 + roll * 0.7} color={roll > 0.5 ? "#d9cbb4" : "#f8f1e4"} />, x, y)),
     ...specks(26, 69, NARROW, (x, y) => !inPool(x, y), [MAPLE_LEAVES[0], MAPLE_LEAVES[2]], [4, 3]),
     flat(<PoolBack />, 1180, 716),
   ],

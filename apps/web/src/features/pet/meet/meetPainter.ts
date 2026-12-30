@@ -4,6 +4,7 @@ import { layersOf } from "./meetLayers";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { drawFigure, figureOf, toStage } from "@/features/pet/rig";
 import type { TMarks } from "@/features/pet/stageMarks";
+import { contactShadow } from "./venuePieces";
 import type { IDrawable, IScene, ISceneView } from "./venueScene";
 import { venueLabelOf, type ISpotAt } from "./venues";
 
@@ -97,12 +98,29 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
     const px = 1 / zoom;
     const width = pillWidth(ctx, text, zoom, size);
     const height = (size + 9) * px;
+    const [left, top] = [x - width / 2, y - height];
+    ctx.save();
+    // 그림자의 크기는 좌표 변환을 따르지 않아서 기기 픽셀로 바꿔 적는다.
+    const device = Math.abs(ctx.getTransform().a) * px;
+    ctx.shadowColor = "rgba(28, 22, 48, 0.32)";
+    ctx.shadowBlur = 5 * device;
+    ctx.shadowOffsetY = 1.5 * device;
     ctx.beginPath();
-    ctx.roundRect(x - width / 2, y - height, width, height, height / 2);
+    ctx.roundRect(left, top, width, height, height / 2);
     ctx.fillStyle = fill;
     ctx.fill();
-    ctx.lineWidth = 2 * px;
-    ctx.strokeStyle = INK;
+    ctx.restore();
+    // 위쪽에 맺힌 빛과 얇은 테두리
+    const sheen = ctx.createLinearGradient(0, top, 0, y);
+    sheen.addColorStop(0, "rgba(255, 255, 255, 0.34)");
+    sheen.addColorStop(0.5, "rgba(255, 255, 255, 0.06)");
+    sheen.addColorStop(1, "rgba(255, 255, 255, 0)");
+    ctx.beginPath();
+    ctx.roundRect(left, top, width, height, height / 2);
+    ctx.fillStyle = sheen;
+    ctx.fill();
+    ctx.lineWidth = px;
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.5)";
     ctx.stroke();
     ctx.fillStyle = color;
     ctx.textAlign = "center";
@@ -159,12 +177,53 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
     return { left: at - half, right: at + half, top: tip - tail - height, bottom: tip };
   };
 
+  /** 길목 바닥에서 올라오는 빛. 가운데로 갈수록 옅은 고리와 위로 떠오르는 빛 알갱이다 */
+  const drawPortal = (ctx: CanvasRenderingContext2D, x: number, y: number, time: number, pulse: number) => {
+    ctx.save();
+    ctx.translate(x, y);
+    const column = ctx.createLinearGradient(0, -54, 0, 4);
+    column.addColorStop(0, "rgba(255, 244, 196, 0)");
+    column.addColorStop(1, `rgba(255, 244, 196, ${0.26 + pulse * 0.12})`);
+    ctx.fillStyle = column;
+    ctx.beginPath();
+    ctx.moveTo(-46, 0);
+    ctx.lineTo(-38, -54);
+    ctx.lineTo(38, -54);
+    ctx.lineTo(46, 0);
+    ctx.ellipse(0, 0, 46, 13, 0, 0, Math.PI);
+    ctx.fill();
+    for (let i = 0; i < 6; i++) {
+      const t = (time * 0.42 + i * 0.37) % 1;
+      const angle = i * 2.4 + time * 0.3;
+      ctx.fillStyle = `rgba(255, 250, 220, ${Math.sin(t * Math.PI) * 0.9})`;
+      ctx.beginPath();
+      ctx.arc(Math.cos(angle) * 34, Math.sin(angle) * 9 - t * 50, 1.3 + (i % 3) * 0.6, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(1, 0.29);
+    const ring = ctx.createRadialGradient(0, 0, 20, 0, 0, 50 + pulse * 5);
+    ring.addColorStop(0, "rgba(255, 255, 255, 0)");
+    ring.addColorStop(0.68, "rgba(255, 252, 232, 0.14)");
+    ring.addColorStop(0.84, `rgba(255, 255, 255, ${0.72 + pulse * 0.24})`);
+    ring.addColorStop(1, "rgba(255, 246, 206, 0)");
+    ctx.fillStyle = ring;
+    ctx.fillRect(-60, -60, 120, 120);
+    ctx.restore();
+  };
+
   const drawShadow = (ctx: CanvasRenderingContext2D, { place, lift, ground }: TActor) => {
     const near = 1 / (1 + Math.max(0, lift) / 110);
-    ctx.fillStyle = `rgba(48, 38, 60, ${0.17 * near})`;
-    ctx.beginPath();
-    ctx.ellipse(place.x, ground + 1, 46 * place.scale * (0.62 + near * 0.38), 7 * place.scale * (0.6 + near * 0.4), 0, 0, Math.PI * 2);
-    ctx.fill();
+    const size = place.scale * (0.62 + near * 0.38);
+    // 발밑의 짙은 그늘에 해를 등지고 왼쪽 아래로 눕는 그림자를 겹친다.
+    contactShadow(ctx, place.x, ground + 1, 50 * size, 10 * size, 0.5 * near);
+    ctx.save();
+    ctx.translate(place.x - 24 * size, ground + 10 * size);
+    ctx.rotate(-0.16);
+    contactShadow(ctx, 0, 0, 62 * size, 15 * size, 0.24 * near);
+    ctx.restore();
   };
 
   const drawActor = (ctx: CanvasRenderingContext2D, { actor, spec }: IShownActor, isStill: boolean) => {
@@ -230,11 +289,7 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
       for (const portal of scene.venue.portals) {
         // 손이 닿는 문에는 아래의 노란 고리만 그린다.
         if (portal === target || portal.x < view.left - 80 || portal.x > view.right + 80) continue;
-        under.strokeStyle = `rgba(255, 255, 255, ${0.55 + pulse * 0.35})`;
-        under.lineWidth = 4;
-        under.beginPath();
-        under.ellipse(portal.x, portal.ground + 4, 40 + pulse * 5, 12 + pulse * 1.5, 0, 0, Math.PI * 2);
-        under.stroke();
+        drawPortal(under, portal.x, portal.ground + 4, isStill ? 0 : time, pulse);
       }
       if (target) {
         under.strokeStyle = `rgba(255, 211, 107, ${0.7 + pulse * 0.3})`;
@@ -287,7 +342,7 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
         if (at.x < view.left - 80 || at.x > view.right + 80) continue;
         const bob = isStill ? 0 : Math.sin(time * 2.4 + portal.x) * 3 * px;
         const x = Math.min(Math.max(at.x, view.left + 44 * px), view.right - 44 * px);
-        pill(front, x, at.y + bob, venueLabelOf(portal.to, partnerName), zoom, { fill: "#fff6ec", color: INK, size: 13 });
+        pill(front, x, at.y + bob, venueLabelOf(portal.to, partnerName), zoom, { fill: "rgba(255, 250, 240, 0.94)", color: "#5a4334", size: 13 });
       }
       const tags = actors.map(shown => {
         const top = toStage(shown.actor.place, 100, Math.min(BARE_CROWN, figureOf(shown.spec).crown));
@@ -305,7 +360,7 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
       }
       let spoken: IBox | undefined;
       for (const { shown, x, y } of tags) {
-        const height = pill(front, x, y, shown.name, zoom, shown.isMine ? { fill: "#f7b2c4", color: INK } : { fill: "#ffffff", color: INK });
+        const height = pill(front, x, y, shown.name, zoom, shown.isMine ? { fill: "rgba(226, 92, 128, 0.88)", color: "#ffffff" } : { fill: "rgba(52, 44, 78, 0.72)", color: "#ffffff" });
         if (!shown.line) continue;
         spoken = bubble(front, x, y - height - 3 * px, shown, frame, spoken);
       }

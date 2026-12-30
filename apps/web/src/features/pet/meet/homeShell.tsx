@@ -1,7 +1,8 @@
 import type { TSky } from "@/features/pet/stageRoom";
+import { createGround, daylightOf, paintSky } from "./skyPainter";
 import { createStillKiln } from "./stillKiln";
 import { BigTree, Bush, DoorMat, HomeDoor } from "./venueArt";
-import { drawPiece, isSeen, pieceOf, SKIES, stand, type ISceneView } from "./venuePieces";
+import { drawPiece, isSeen, pieceOf, stand, type ISceneView } from "./venuePieces";
 
 const WALL_CUT = "#fff6ec";
 /** 벽과 바닥이 만나는 높이 */
@@ -21,8 +22,7 @@ export const createHomeShell = ({ span: [left, right], doorX, floorEdge, roof: r
     <>
       <path d={`M${middle + 150} -318 L${middle + 150} -420 L${middle + 206} -420 L${middle + 206} -262 Z`} fill="#e3b9a0" />
       <path d={`M${middle + 142} -420 h72 v-16 h-72 Z`} fill="#c98f76" />
-      <path d={`M${left - 70} ${CEILING + 4} L${middle} ${CEILING - 372} L${right + 70} ${CEILING + 4} Z`} fill={roofColor} />
-      <path d={`M${middle - 180} -252 c50 -12 100 -12 140 -2 M${middle + 50} -250 c50 -10 100 -8 150 4 M${middle - 70} -370 c40 -8 100 -8 140 0`} strokeWidth={2.6} strokeOpacity={0.35} />
+      <path d={`M${left - 70} ${CEILING + 4} L${middle} ${CEILING - 372} L${right + 70} ${CEILING + 4} Z`} fill={roofColor} data-mat="roof" />
       <circle cx={middle} cy="-262" r="30" fill="#cfe6f7" />
       <path d={`M${middle} -292 v60 M${middle - 30} -262 h60`} strokeWidth={2.6} />
     </>,
@@ -30,6 +30,19 @@ export const createHomeShell = ({ span: [left, right], doorX, floorEdge, roof: r
     0,
     { isFlat: true },
   );
+  const cut = pieceOf(
+    <>
+      <rect x={left - 16} y={floorEdge + 18} width={right - left + 32} height={FOOTING - 14} fill="#c5cad6" />
+      <rect x={left - 16} y={floorEdge} width={right - left + 32} height="18" fill="#c9966b" />
+      <rect x={left - 16} y={CEILING - 8} width="16" height={floorEdge - CEILING + 8} fill={WALL_CUT} />
+      <rect x={right} y={CEILING - 8} width="16" height={floorEdge - CEILING + 8} fill={WALL_CUT} />
+      <rect x={left - 16} y={CEILING - 16} width={right - left + 32} height="16" fill={WALL_CUT} />
+    </>,
+    0,
+    0,
+    { isFlat: true },
+  );
+  const lawn = createGround("grass", ["#b3dc92", "#93cb7c"], ground);
   const yard = [
     stand(<Bush k={1.1} />, left - 86, ground + 6),
     stand(<Bush leaf="#9ccf9a" k={1.2} />, right + 92, ground + 6),
@@ -41,19 +54,16 @@ export const createHomeShell = ({ span: [left, right], doorX, floorEdge, roof: r
   const paintOutside = (ctx: CanvasRenderingContext2D, view: ISceneView) => {
     const x = view.left - 2;
     const width = view.right - view.left + 4;
-    const [top, bottom] = SKIES[sky?.night ? "night" : sky?.kind === "clear" || !sky ? "day" : "cloudy"];
-    const fill = ctx.createLinearGradient(0, Math.min(view.top, CEILING - 420), 0, ground);
-    fill.addColorStop(0, top);
-    fill.addColorStop(1, bottom);
-    ctx.fillStyle = fill;
-    ctx.fillRect(x, view.top - 2, width, ground - view.top + 2);
-    ctx.fillStyle = "#b4dba2";
-    ctx.fillRect(x, ground, width, view.bottom - ground + 2);
+    paintSky(ctx, { ...view, left: x, right: x + width, top: Math.min(view.top - 2, ground - 620) }, ground - 40, daylightOf(sky));
+    lawn.draw(ctx, view);
   };
 
   return {
     resize: (ratio: number) => kiln.setRatio(ratio),
-    release: () => kiln.release(),
+    release() {
+      kiln.release();
+      lawn.release();
+    },
     update(dt: number) {
       time += dt;
     },
@@ -72,19 +82,7 @@ export const createHomeShell = ({ span: [left, right], doorX, floorEdge, roof: r
       paintOutside(ctx, view);
       ctx.restore();
       for (const piece of yard) if (isSeen(piece, view)) drawPiece(ctx, kiln, piece, time);
-      ctx.strokeStyle = "#2d2b28";
-      ctx.lineWidth = 3;
-      for (const [x, y, width, height, fill] of [
-        [left - 16, floorEdge + 18, right - left + 32, FOOTING - 14, "#c5cad6"],
-        [left - 16, floorEdge, right - left + 32, 18, "#c9966b"],
-        [left - 16, CEILING - 8, 16, floorEdge - CEILING + 8, WALL_CUT],
-        [right, CEILING - 8, 16, floorEdge - CEILING + 8, WALL_CUT],
-        [left - 16, CEILING - 16, right - left + 32, 16, WALL_CUT],
-      ] as const) {
-        ctx.fillStyle = fill;
-        ctx.fillRect(x, y, width, height);
-        ctx.strokeRect(x, y, width, height);
-      }
+      drawPiece(ctx, kiln, cut, 0);
       drawPiece(ctx, kiln, roof, 0);
     },
   };

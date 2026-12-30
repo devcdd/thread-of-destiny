@@ -2,7 +2,8 @@ import type { ReactNode } from "react";
 import { springTo, type ISpring, type IWorld } from "@/features/pet/actor";
 import type { TStillKiln } from "./stillKiln";
 import { Butterfly, Campfire, Crab, Duck, SWING_ROPE, SwingFrame, SwingSeat } from "./venueArt";
-import { drawPiece, flat, glow, runsOf, seeded, stand, type IDrawable, type IGlow, type ILook, type IPiece, type ISceneView } from "./venuePieces";
+import { seeded } from "./random";
+import { drawPiece, flat, glow, runsOf, stand, type IDrawable, type IGlow, type ILook, type IPiece, type ISceneView } from "./venuePieces";
 import type { ISeat, ISpotAt, IToy, IVenue } from "./venues";
 
 /**

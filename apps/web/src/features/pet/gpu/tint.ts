@@ -62,5 +62,17 @@ export const lineOf = (fill: string) => {
   return made;
 };
 
+/** 밝기와 채도, 색조를 옮긴 색. 잎의 그늘을 푸르게, 볕을 노랗게 돌리는 것처럼 색조까지 바꿀 때 쓴다 */
+export const shiftOf = (hex: string, light: number, chroma = 1, hue = 0) => {
+  const from = lchOf(hex);
+  return hexOfLch(Math.min(0.99, Math.max(0.05, from.light + light)), from.chroma * chroma, from.hue + hue);
+};
+
+/** 초록 계열인지. 잎은 색조를 돌려야 싱그럽고, 분홍 꽃나무는 돌리면 탁해진다 */
+export const isGreen = (hex: string) => {
+  const { hue, chroma } = lchOf(hex);
+  return chroma > 0.03 && hue > 105 && hue < 175;
+};
+
 /** a가 b보다 어두운 색인지 */
 export const isDarker = (a: string, b: string) => lchOf(a).light < lchOf(b).light;

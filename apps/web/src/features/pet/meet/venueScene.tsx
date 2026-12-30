@@ -2,13 +2,16 @@ import { type IWorld, type ISpot } from "@/features/pet/actor";
 import type { IHome } from "@/features/pet/home";
 import type { IRoom } from "@/features/pet/room/roomPlan";
 import { createRoom, FLOOR_END, type TRoom, type TSky } from "@/features/pet/stageRoom";
+import { isGreen, shiftOf } from "@/features/pet/gpu/tint";
+import { createGround, daylightOf, paintCloud, paintHaze, paintMoon, paintSky, paintSun } from "./skyPainter";
 import { createStillKiln } from "./stillKiln";
 import { createOurHome } from "@/features/pet/room/roomScene";
 import { CEILING, createHomeShell } from "./homeShell";
-import { Ball, Cloud, LAMP_GLASS_Y } from "./venueArt";
+import { seeded } from "./random";
+import { Ball, LAMP_GLASS_Y } from "./venueArt";
 import { houseLookOf } from "./venueLayout";
 import { LAYOUTS } from "./venueLayouts";
-import { BAKE_RATIO, drawPiece, flat, glow, isSeen, runsOf, seeded, SKIES, type IDrawable, type IGlow, type ILook, type ISceneView } from "./venuePieces";
+import { BAKE_RATIO, drawCast, drawPiece, glow, isSeen, runsOf, type IDrawable, type IGlow, type ILook, type ISceneView } from "./venuePieces";
 import type { IToyPlay } from "./venueProps";
 import { DEPTH, fitTo, HOME_DOOR, type ISpotAt, type IToy, type IVenue, type TOutdoorId } from "./venues";
 
@@ -110,7 +113,11 @@ const createOutdoor = (venue: IVenue, look: ILook): IScene => {
   const stands = layout.stands(look);
   const fronts = layout.fronts();
   const water = layout.water && WATERS[layout.water];
-  const clouds = [0.9, 1.3, 0.7, 1.1, 0.8].map((k, index) => ({ piece: flat(<Cloud k={k} />, 0, 0), x: 140 + index * 330, y: 150 + ((index * 67) % 150), speed: 5 + index * 1.7 }));
+  const light = daylightOf(look.sky);
+  const clouds = [0.95, 1.35, 0.7, 1.15, 0.82].map((k, index) => ({ k, x: 140 + index * 330, y: 150 + ((index * 67) % 150), speed: 5 + index * 1.7 }));
+  const soil = [shiftOf(layout.ground[0], -0.01, 1.35, isGreen(layout.ground[0]) ? -6 : 0), shiftOf(layout.ground[1], isGreen(layout.ground[1]) ? -0.075 : -0.03, 1.45, isGreen(layout.ground[1]) ? 5 : -4)] as const;
+  const landTop = water ? 586 : layout.horizon + 36;
+  const land = createGround(layout.surface ?? "grass", soil, landTop);
 
   let time = 0;
   const find = <T extends { id: string }>(list: readonly T[], id: string, what: string) => {
@@ -139,12 +146,7 @@ const createOutdoor = (venue: IVenue, look: ILook): IScene => {
   const ballRadius = layout.ball?.radius ?? 16;
 
   const drawSky = (ctx: CanvasRenderingContext2D, view: ISceneView) => {
-    const [top, bottom] = SKIES[isNight ? "night" : look.sky?.kind === "clear" || !look.sky ? "day" : "cloudy"];
-    const fill = ctx.createLinearGradient(0, Math.min(view.top, layout.horizon - 620), 0, layout.horizon + 40);
-    fill.addColorStop(0, top);
-    fill.addColorStop(1, bottom);
-    ctx.fillStyle = fill;
-    ctx.fillRect(view.left, view.top, view.right - view.left, layout.horizon + 60 - view.top);
+    paintSky(ctx, view, layout.horizon, light);
     const width = view.right - view.left;
     if (isNight) {
       for (const { x, y, roll } of STARS) {
@@ -158,25 +160,16 @@ const createOutdoor = (venue: IVenue, look: ILook): IScene => {
     }
     const orbX = view.left + width * 0.78;
     const orbY = layout.horizon - 330;
-    ctx.fillStyle = isNight ? "#fff3c4" : "#ffd36b";
-    ctx.strokeStyle = "#2d2b28";
-    ctx.lineWidth = 3;
-    ctx.lineJoin = "round";
-    const orb = isNight ? moonPath(orbX, orbY) : new Path2D();
-    if (!isNight) orb.arc(orbX, orbY, 42, 0, Math.PI * 2);
-    ctx.fill(orb);
-    ctx.stroke(orb);
+    if (isNight) paintMoon(ctx, orbX, orbY, moonPath(orbX, orbY));
+    else paintSun(ctx, orbX, orbY, time, light === "cloudy");
     for (const prop of props) prop.sky?.(ctx, view);
     const span = venue.span[1] - venue.span[0] + 600;
     ctx.save();
     ctx.translate(view.left * CLOUD_DRAG, 0);
-    ctx.globalAlpha = isNight ? 0.3 : 1;
-    for (const cloud of clouds) {
+    ctx.globalAlpha = isNight ? 0.6 : 0.96;
+    for (const [index, cloud] of clouds.entries()) {
       const x = ((cloud.x + time * cloud.speed) % span) - 200;
-      ctx.save();
-      ctx.translate(x * (1 - CLOUD_DRAG) * 2.4, layout.horizon - 560 + cloud.y);
-      for (const run of cloud.piece.runs) kiln.draw(ctx, run.inks);
-      ctx.restore();
+      paintCloud(ctx, x * (1 - CLOUD_DRAG) * 2.4, layout.horizon - 560 + cloud.y, cloud.k * 0.86, index, light);
     }
     ctx.restore();
     ctx.globalAlpha = 1;
@@ -189,12 +182,6 @@ const createOutdoor = (venue: IVenue, look: ILook): IScene => {
     fill.addColorStop(1, bottom);
     ctx.fillStyle = fill;
     ctx.fillRect(view.left, layout.horizon, view.right - view.left, 180);
-    ctx.strokeStyle = "#2d2b28";
-    ctx.lineWidth = 2.6;
-    ctx.beginPath();
-    ctx.moveTo(view.left, layout.horizon);
-    ctx.lineTo(view.right, layout.horizon);
-    ctx.stroke();
     ctx.strokeStyle = `rgba(255, 255, 255, ${0.5 + swell * 0.3})`;
     ctx.lineWidth = 3;
     ctx.lineCap = "round";
@@ -217,24 +204,23 @@ const createOutdoor = (venue: IVenue, look: ILook): IScene => {
   const shoreAt = (x: number) => 598 + (Math.sin(x * 0.011 + time * 0.9 * swell) * 5 + Math.sin(x * 0.029 - time * 0.6 * swell) * 3) * (0.4 + swell * 0.6);
 
   const drawGround = (ctx: CanvasRenderingContext2D, view: ISceneView) => {
-    const top = water ? 590 : layout.horizon + 36;
-    const fill = ctx.createLinearGradient(0, top, 0, 1080);
-    fill.addColorStop(0, layout.ground[0]);
-    fill.addColorStop(1, layout.ground[1]);
-    ctx.fillStyle = fill;
     if (!water) {
-      ctx.fillRect(view.left, top, view.right - view.left, view.bottom - top + 2);
+      land.draw(ctx, view);
+      paintHaze(ctx, view, landTop, light);
       return;
     }
     const edge = new Path2D();
     const from = Math.floor(view.left / 36) * 36 - 36;
     edge.moveTo(from, shoreAt(from));
     for (let x = from + 36; x < view.right + 72; x += 36) edge.lineTo(x, shoreAt(x));
-    const land = new Path2D(edge);
-    land.lineTo(view.right + 72, view.bottom + 2);
-    land.lineTo(from, view.bottom + 2);
-    land.closePath();
-    ctx.fill(land);
+    const shore = new Path2D(edge);
+    shore.lineTo(view.right + 72, view.bottom + 2);
+    shore.lineTo(from, view.bottom + 2);
+    shore.closePath();
+    ctx.save();
+    ctx.clip(shore);
+    land.draw(ctx, view);
+    ctx.restore();
     if (layout.water === "sea") {
       ctx.save();
       ctx.translate(0, 15);
@@ -247,12 +233,6 @@ const createOutdoor = (venue: IVenue, look: ILook): IScene => {
     ctx.strokeStyle = "#ffffff";
     ctx.lineWidth = layout.water === "sea" ? 9 : 5;
     ctx.stroke(edge);
-    ctx.strokeStyle = "rgba(45, 43, 40, 0.55)";
-    ctx.lineWidth = 1.8;
-    ctx.save();
-    ctx.translate(0, layout.water === "sea" ? -5 : -3);
-    ctx.stroke(edge);
-    ctx.restore();
   };
 
   const drawFar = (ctx: CanvasRenderingContext2D, view: ISceneView) => {
@@ -302,7 +282,10 @@ const createOutdoor = (venue: IVenue, look: ILook): IScene => {
     weather: look.sky?.kind ?? "clear",
     frame: { top: 0, bottom: 1070 },
     resize: ratio => kiln.setRatio(Math.min(ratio, BAKE_RATIO)),
-    release: () => kiln.release(),
+    release() {
+      kiln.release();
+      land.release();
+    },
     update(dt, world) {
       time += dt;
       for (const prop of props) prop.update?.(dt, world);
@@ -336,6 +319,7 @@ const createOutdoor = (venue: IVenue, look: ILook): IScene => {
       drawFar(ctx, view);
       drawGround(ctx, view);
       for (const piece of flats) if (isSeen(piece, view)) drawPiece(ctx, kiln, piece, time);
+      if (light !== "cloudy") for (const piece of stands) if (isSeen(piece, { ...view, right: view.right + 160 })) drawCast(ctx, kiln, piece);
       for (const prop of props) prop.back?.(ctx, view);
     },
     drawables(view) {

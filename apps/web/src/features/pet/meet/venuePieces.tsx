@@ -4,6 +4,7 @@ import type { IHome } from "@/features/pet/home";
 import { boxOf, inkOfNode, type IInk } from "@/features/pet/ink";
 import type { IRoom } from "@/features/pet/room/roomPlan";
 import type { TSky } from "@/features/pet/stageRoom";
+import { seeded } from "./random";
 import type { TStillKiln } from "./stillKiln";
 
 /**
@@ -40,7 +41,6 @@ export const SKIES = {
 export const BAKE_RATIO = 2.6;
 
 const INK_WIDTH = 3.4;
-const SHADE = "rgba(48, 38, 82, 0.12)";
 
 export interface IRun {
   part: string;
@@ -86,15 +86,18 @@ const readArt = (node: ReactNode, seed: number): IArt => {
   const inks = inkOfNode(node, { width: INK_WIDTH, wobble: 1.2, seed });
   const runs: IRun[] = [];
   let before: string | undefined;
+  /** 물과 길, 언덕은 다른 그림과 굽는 방법이 달라서 따로 묶는다 */
+  const LAID = new Set(["water", "road", "hill"]);
+  const kindOf = (ink: IInk) => `${ink.part} ${LAID.has(ink.material) ? ink.material : ""}`;
   for (const ink of inks) {
     const last = runs.at(-1);
-    if (last && before === ink.part) last.inks.push(ink);
+    if (last && before === kindOf(ink)) last.inks.push(ink);
     else {
       const [part = "", at = ""] = ink.part.split("@");
       const [x = 0, y = 0] = at.split(",").map(Number);
       runs.push({ part, pivot: [x, y], inks: [ink] });
     }
-    before = ink.part;
+    before = kindOf(ink);
   }
   return { runs, inks };
 };
@@ -140,13 +143,40 @@ const SWAYS: Record<string, (ctx: CanvasRenderingContext2D, t: number, x: number
   },
 };
 
-export const drawPiece = (ctx: CanvasRenderingContext2D, kiln: TStillKiln, piece: IPiece, time: number, hidden?: ReadonlySet<string>) => {
-  if (piece.shadow > 0) {
-    ctx.fillStyle = "rgba(48, 38, 60, 0.13)";
-    ctx.beginPath();
-    ctx.ellipse(piece.x, piece.ground + 1, piece.shadow, Math.max(4, piece.shadow * 0.17), 0, 0, Math.PI * 2);
-    ctx.fill();
+let shadowDot: HTMLCanvasElement | undefined;
+
+/** 바닥에 닿은 자리에 지는 그늘. 가운데가 짙고 가장자리로 갈수록 풀린다. 매 프레임 여러 번 그려서 번진 점 하나를 구워 두고 늘려 찍는다 */
+export const contactShadow = (ctx: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, strength: number) => {
+  if (!shadowDot) {
+    shadowDot = document.createElement("canvas");
+    shadowDot.width = shadowDot.height = 64;
+    const pen = shadowDot.getContext("2d")!;
+    const fade = pen.createRadialGradient(32, 32, 0, 32, 32, 32);
+    for (const [at, alpha] of [[0, 1], [0.35, 0.82], [0.65, 0.38], [0.85, 0.1], [1, 0]] as const) fade.addColorStop(at, `rgba(38, 36, 72, ${alpha})`);
+    pen.fillStyle = fade;
+    pen.fillRect(0, 0, 64, 64);
   }
+  const alpha = ctx.globalAlpha;
+  ctx.globalAlpha = alpha * strength;
+  ctx.drawImage(shadowDot, x - rx, y - ry, rx * 2, ry * 2);
+  ctx.globalAlpha = alpha;
+};
+
+/** 해를 등진 쪽 바닥으로 길게 눕는 그림자 */
+const CAST = { skew: 0.52, flat: 0.34, strength: 0.2 };
+
+export const drawCast = (ctx: CanvasRenderingContext2D, kiln: TStillKiln, piece: IPiece) => {
+  if (piece.shadow <= 0 || piece.isHidden) return;
+  ctx.save();
+  ctx.translate(piece.x, piece.y);
+  ctx.transform(1, 0, CAST.skew, -CAST.flat, 0, 0);
+  ctx.globalAlpha *= CAST.strength;
+  for (const run of piece.runs) if (!SWAYS[run.part]) kiln.drawShadow(ctx, run.inks);
+  ctx.restore();
+};
+
+export const drawPiece = (ctx: CanvasRenderingContext2D, kiln: TStillKiln, piece: IPiece, time: number, hidden?: ReadonlySet<string>) => {
+  if (piece.shadow > 0) contactShadow(ctx, piece.x, piece.ground + 1, piece.shadow * 1.12, Math.max(5, piece.shadow * 0.2), 0.34);
   ctx.save();
   ctx.translate(piece.x, piece.y);
   if (piece.squash) ctx.scale(1 - piece.squash.p * 0.6, 1 + piece.squash.p);
@@ -154,7 +184,7 @@ export const drawPiece = (ctx: CanvasRenderingContext2D, kiln: TStillKiln, piece
     if (hidden?.has(run.part)) continue;
     const sway = SWAYS[run.part];
     if (!sway) {
-      kiln.draw(ctx, run.inks, piece.isFlat ? undefined : SHADE);
+      kiln.draw(ctx, run.inks, piece.isFlat);
       continue;
     }
     ctx.save();
@@ -166,12 +196,6 @@ export const drawPiece = (ctx: CanvasRenderingContext2D, kiln: TStillKiln, piece
 };
 
 export const isSeen = (piece: IPiece, view: ISceneView) => !piece.isHidden && piece.right > view.left - 8 && piece.left < view.right + 8;
-
-/** 같은 씨앗이면 늘 같은 자리에 흩뿌려서, 두 사람의 화면에 풀과 꽃이 같은 자리에 난다 */
-export const seeded = (seed: number) => () => {
-  seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0;
-  return seed / 4294967296;
-};
 
 export const scatter = (count: number, seed: number, area: ISceneView, isFree: (x: number, y: number) => boolean = () => true) => {
   const random = seeded(seed);

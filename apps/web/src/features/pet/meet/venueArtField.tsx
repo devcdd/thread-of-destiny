@@ -39,8 +39,7 @@ export const CherryTree = ({ bloom = PETAL, k = 1 }: { bloom?: string; k?: numbe
   <g transform={`scale(${k})`} strokeWidth={3.4 / k}>
     <path d="M-20 0 C-14 -44 -18 -84 -34 -128 L-14 -138 C-8 -112 2 -112 6 -150 L26 -146 C22 -100 14 -50 22 0 Z" fill={BARK} />
     <path d="M-4 -40 c5 -10 5 -24 1 -36 M8 -84 c3 -8 3 -16 1 -24" strokeWidth={2 / k} strokeOpacity={0.45} />
-    <path d="M-150 -168 C-196 -226 -152 -300 -92 -290 C-82 -352 12 -372 52 -322 C112 -350 184 -298 162 -236 C202 -198 170 -128 110 -140 C80 -100 0 -98 -32 -134 C-82 -108 -152 -122 -150 -168 Z" fill={bloom} />
-    <path d="M-96 -226 c14 -12 32 -10 42 2 M14 -290 c16 -8 34 -2 40 12 M64 -196 c14 -8 28 -4 36 8 M-60 -170 c10 -8 24 -8 32 0" strokeWidth={2.2 / k} strokeOpacity={0.35} />
+    <path d="M-150 -168 C-196 -226 -152 -300 -92 -290 C-82 -352 12 -372 52 -322 C112 -350 184 -298 162 -236 C202 -198 170 -128 110 -140 C80 -100 0 -98 -32 -134 C-82 -108 -152 -122 -150 -168 Z" fill={bloom} data-mat="leaf" />
     {BLOSSOM_SPOTS.map(([x, y]) => (
       <circle key={x} cx={x} cy={y} r="6.5" fill="#fff8fa" strokeWidth={1.6 / k} strokeOpacity={0.45} />
     ))}
@@ -51,7 +50,7 @@ export const CherryTree = ({ bloom = PETAL, k = 1 }: { bloom?: string; k?: numbe
 export const WishTree = () => (
   <>
     <path d="M-12 0 C-8 -40 -10 -70 -16 -100 L14 -100 C10 -70 8 -40 14 0 Z" fill={BARK} />
-    <path d="M-96 -120 C-126 -160 -100 -210 -58 -204 C-50 -246 14 -258 40 -224 C84 -240 128 -200 110 -158 C132 -126 104 -90 66 -100 C40 -76 -20 -76 -40 -100 C-70 -86 -100 -96 -96 -120 Z" fill={PETAL_LIGHT} />
+    <path d="M-96 -120 C-126 -160 -100 -210 -58 -204 C-50 -246 14 -258 40 -224 C84 -240 128 -200 110 -158 C132 -126 104 -90 66 -100 C40 -76 -20 -76 -40 -100 C-70 -86 -100 -96 -96 -120 Z" fill={PETAL_LIGHT} data-mat="leaf" />
     <path d="M-50 -160 c10 -8 22 -8 30 0 M20 -200 c12 -6 24 -2 30 8" strokeWidth={2.2} strokeOpacity={0.35} />
     <path d="M-13 -36 C-4 -30 6 -30 13 -36" stroke={CORAL} strokeWidth={5} />
     <path d="M9 -34 l6 16 M12 -34 l10 12" stroke={CORAL} strokeWidth={3} />
@@ -220,8 +219,7 @@ export const AppleTree = () => (
   <>
     <path d="M-20 0 C-14 -50 -16 -90 -22 -130 L22 -130 C16 -90 14 -50 20 0 Z" fill={TRUNK} />
     <path d="M-6 -40 c4 6 4 14 0 20 M6 -90 c-3 6 -3 12 0 18" strokeWidth={2.2} strokeOpacity={0.5} />
-    <path d="M-130 -150 C-170 -200 -134 -262 -80 -254 C-70 -308 16 -322 48 -280 C104 -300 160 -252 140 -200 C172 -166 144 -112 94 -124 C66 -92 -10 -90 -34 -122 C-80 -100 -134 -112 -130 -150 Z" fill={LEAF_DARK} />
-    <path d="M-70 -200 c12 8 26 8 34 0 M30 -250 c10 6 22 4 30 -4 M70 -160 c8 5 18 4 24 -2" strokeWidth={2.4} strokeOpacity={0.5} />
+    <path d="M-130 -150 C-170 -200 -134 -262 -80 -254 C-70 -308 16 -322 48 -280 C104 -300 160 -252 140 -200 C172 -166 144 -112 94 -124 C66 -92 -10 -90 -34 -122 C-80 -100 -134 -112 -130 -150 Z" fill={LEAF_DARK} data-mat="leaf" />
   </>
 );
 

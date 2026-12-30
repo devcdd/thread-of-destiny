@@ -29,9 +29,9 @@ const INK = "#2d2b28";
 export const Pine = ({ leaf = PINE, k = 1, hasSnow = false }: { leaf?: string; k?: number; hasSnow?: boolean }) => (
   <g transform={`scale(${k})`} strokeWidth={3.2 / k}>
     <path d="M-12 0 L-10 -60 L10 -60 L12 0 Z" fill={BARK} />
-    <path d="M-92 -50 C-60 -60 -30 -100 -14 -130 L14 -130 C30 -100 60 -60 92 -50 C60 -36 -60 -36 -92 -50 Z" fill={leaf} />
-    <path d="M-74 -124 C-48 -134 -24 -168 -10 -196 L10 -196 C24 -168 48 -134 74 -124 C48 -112 -48 -112 -74 -124 Z" fill={leaf} />
-    <path d="M-54 -190 C-34 -200 -14 -236 0 -276 C14 -236 34 -200 54 -190 C34 -180 -34 -180 -54 -190 Z" fill={leaf} />
+    <path d="M-92 -50 C-60 -60 -30 -100 -14 -130 L14 -130 C30 -100 60 -60 92 -50 C60 -36 -60 -36 -92 -50 Z" fill={leaf} data-mat="leaf" />
+    <path d="M-74 -124 C-48 -134 -24 -168 -10 -196 L10 -196 C24 -168 48 -134 74 -124 C48 -112 -48 -112 -74 -124 Z" fill={leaf} data-mat="leaf" />
+    <path d="M-54 -190 C-34 -200 -14 -236 0 -276 C14 -236 34 -200 54 -190 C34 -180 -34 -180 -54 -190 Z" fill={leaf} data-mat="leaf" />
     {hasSnow ? (
       <>
         <path d="M-24 -230 C-12 -246 -4 -262 0 -276 C4 -262 12 -246 24 -230 C12 -236 6 -226 0 -232 C-6 -226 -12 -236 -24 -230 Z" fill={SNOW} strokeWidth={2.2 / k} />

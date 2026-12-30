@@ -21,6 +21,8 @@ export interface IInk {
   /** 어느 부위의 선인지. 가장 가까운 바깥 묶음의 data-part다 */
   part: string;
   clip?: IInk[];
+  /** 무엇으로 된 것인지. 가장 가까운 바깥 묶음의 data-mat이고, 만나기 배경을 구울 때(sculpt) 결을 넣는 데 쓴다 */
+  material: string;
   /** 칠한 넓이를 어림한 값. 작은 조각에는 그늘을 넣지 않으려고 쓴다 */
   area: number;
 }
@@ -267,6 +269,7 @@ interface IInherited {
   dash?: number[];
   rule: CanvasFillRule;
   part: string;
+  material: string;
   clip?: IInk[];
 }
 
@@ -327,6 +330,7 @@ const inkOf = (trace: ITrace, style: IInherited, { wobble = 2, seed = 3 }: IInkO
     dash: style.dash,
     rule: style.rule,
     part: style.part,
+    material: style.material,
     clip: style.clip,
     area: Math.max(0, right - left) * Math.max(0, bottom - top),
   };
@@ -355,6 +359,7 @@ const inherit = (from: IInherited, attrs: Record<string, string>, clips: Map<str
     dash: attrs["stroke-dasharray"] ? numbersOf(attrs["stroke-dasharray"]) : from.dash,
     rule: (attrs["fill-rule"] as CanvasFillRule | undefined) ?? from.rule,
     part: attrs["data-part"] ?? from.part,
+    material: attrs["data-mat"] ?? from.material,
     clip: clipId ? clips.get(clipId) : from.clip,
   };
 };
@@ -387,6 +392,7 @@ const collect = (nodes: INode[], options: IInkOptions) => {
     cap: "round",
     rule: "nonzero",
     part: "",
+    material: "",
   };
   for (const node of nodes) visit(node, root, inks);
   return inks;

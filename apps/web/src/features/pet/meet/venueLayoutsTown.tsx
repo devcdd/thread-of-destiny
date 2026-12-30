@@ -1,5 +1,5 @@
 import { BeachBall, BigTree, Bench, Boat, Bush, Castle, Cat, Fence, Fountain, Gate, House, Island, Lamp, Log, Mailbox, Palm, Parasol, PicnicMat, Rock, Sailboat, Shell, Sign, Starfish } from "./venueArt";
-import { BalloonCart, BunStall, Bunting, CandyCart, ClawMachine, Crates, FairSkyline, FlowerStall, LanternLine, Paver, PhotoBooth, Planter, StallTable, Striker, TicketBooth, TownRow } from "./venueArtTown";
+import { BalloonCart, BunStall, Bunting, CandyCart, ClawMachine, Crates, FairSkyline, FlowerStall, LanternLine, PhotoBooth, Planter, StallTable, Striker, TicketBooth, TownRow } from "./venueArtTown";
 import { FAR_TREES, FRONT_EDGE, HILLS, houseLookOf, ROAD, ROAD_EDGE, specks, tufts, wildBlooms, type ILayout } from "./venueLayout";
 import { flat, pieceOf, scatter, stand } from "./venuePieces";
 import { burst, campfire, crab, lanterns, pet, pickups, staged } from "./venueProps";
@@ -8,7 +8,7 @@ import { balloons, carousel, clawGame, fireworks, photoFlash, striker, wheel } f
 /** 동네와 그 동쪽으로 이어지는 바닷가, 놀이공원, 시장의 그림 배치 */
 
 const VILLAGE_ROAD = (
-  <>
+  <g data-mat="road">
     <path d="M-80 708 C400 698 720 716 1000 706 S1640 698 2080 708" stroke={ROAD_EDGE} strokeWidth={106} />
     <path d="M500 600 V700 M750 596 V700 M1000 600 V640 M1500 600 V700" stroke={ROAD_EDGE} strokeWidth={74} />
     <ellipse cx="1000" cy="690" rx="212" ry="88" fill={ROAD_EDGE} stroke="none" />
@@ -16,7 +16,7 @@ const VILLAGE_ROAD = (
     <path d="M500 598 V700 M750 594 V700 M1000 598 V640 M1500 598 V700" stroke={ROAD} strokeWidth={66} />
     <ellipse cx="1000" cy="690" rx="206" ry="83" fill={ROAD} stroke="none" />
     <path d="M150 716 h34 M330 696 h26 M640 724 h30 M1310 692 h30 M1620 722 h28 M1820 700 h30" stroke={ROAD_EDGE} strokeWidth={4} />
-  </>
+  </g>
 );
 
 const onVillageRoad = (x: number, y: number) =>
@@ -101,6 +101,7 @@ const onBeachThing = (x: number, y: number) => (Math.abs(x - 480) < 140 && Math.
 export const BEACH: ILayout = {
   horizon: 470,
   ground: ["#f8e8be", "#f3dca6"],
+  surface: "sand",
   water: "sea",
   far: ({ sky }) => [flat(<Island isLit={!!sky?.night} />, 1080, 472), flat(<Sailboat />, 420, 500)],
   flats: () => [
@@ -144,17 +145,15 @@ export const BEACH: ILayout = {
   ],
 };
 
-const pavers = (count: number, seed: number, right: number, colors: readonly [string, string]) =>
-  scatter(count, seed, { left: 20, right, top: 606, bottom: 1050 }).map(({ x, y, roll }) => flat(<Paver k={0.8 + roll * 0.7} color={roll > 0.5 ? colors[0] : colors[1]} />, x, y));
-
 /** 등 줄이 걸린 자리의 가운데. 동네로 가는 문 양옆으로 둘씩 건다 */
 const MARKET_LINES = [390, 690, 1310, 1610] as const;
 
 export const MARKET: ILayout = {
   horizon: 520,
   ground: ["#f3e6d3", "#e8d7be"],
+  surface: "stone",
   far: ({ sky }) => [flat(<TownRow isLit={!!sky?.night} />, 0, 0)],
-  flats: () => pavers(70, 61, 1980, ["#e2cfb2", "#f9eedd"]),
+  flats: () => [],
   stands: ({ sky }) => [
     ...MARKET_LINES.map(x => stand(<LanternLine isLit={!!sky?.night} />, x, 586)),
     stand(<BunStall />, 380, 590, 96),
@@ -199,9 +198,9 @@ const CONFETTI = ["#f7b2c4", "#f6cf5f", "#8fb4e3", "#a8dcc8", "#b9a4e6"] as cons
 export const FAIR: ILayout = {
   horizon: 520,
   ground: ["#f9ebdf", "#f2dece"],
+  surface: "stone",
   far: () => [flat(<FairSkyline />, 0, 0)],
   flats: () => [
-    ...pavers(46, 67, 2180, ["#ecd5c2", "#fff6ec"]),
     ...scatter(60, 71, { left: 20, right: 2180, top: 606, bottom: 1050 }).map(({ x, y, roll }) => flat(<circle cx="0" cy="0" r={2.4 + roll * 2.4} fill={CONFETTI[Math.floor(roll * CONFETTI.length)]} strokeWidth={1.4} strokeOpacity={0.4} />, x, y)),
   ],
   stands: ({ sky }) => [
