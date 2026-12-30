@@ -1,6 +1,6 @@
 import { drawSoftly } from "@/features/pet/gpu/soften";
 import { boxOf, type IBox, type IInk } from "@/features/pet/ink";
-import { sculpt, sketch } from "./sculpt";
+import { finish, sculptSlowly, sketch, type TSteps } from "./sculpt";
 
 /** 한 장으로 굽는 가로 화소의 상한. 오래된 기기의 canvas 한도(4096)보다 넉넉히 작게 잡는다 */
 const SHEET_PIXELS = 3600;
@@ -10,6 +10,8 @@ const SHEET_AREA = 1_600_000;
 const BUDGET_PIXELS = 18_000_000;
 /** 한 프레임에 굽는 데 쓰는 시간. 넘으면 다음 프레임으로 미루고 그동안 빛 없이 그린다 */
 const FRAME_BUDGET_MS = 12;
+/** 걷는 동안 곧 보일 그림을 미리 굽는 데 한 프레임에 쓰는 시간 */
+const AHEAD_BUDGET_MS = 5;
 /** 화면이 가려진 동안에는 멈칫해도 보이지 않아서 한 프레임에 이만큼 굽는다 */
 const HURRY_BUDGET_MS = 44;
 /** 이만큼 지나면 다음 프레임으로 본다 */
@@ -94,7 +96,11 @@ export const createStillKiln = ({ isSnowy = false }: { /** 눈이 내리는 장�
   const shadows = new Map<IInk[], ISheet>();
   const softs = new Map<IInk[], ISheet>();
 
+  /** 여러 프레임에 나눠 굽고 있는 그림 */
+  let slow: { inks: IInk[]; steps: TSteps<ISheet> } | undefined;
+
   const drop = () => {
+    slow = undefined;
     for (const sheet of [...sheets.values(), ...shadows.values(), ...softs.values()]) discard(sheet);
     sheets.clear();
     shadows.clear();
@@ -112,22 +118,48 @@ export const createStillKiln = ({ isSnowy = false }: { /** 눈이 내리는 장�
     return spent < budget;
   };
 
-  const bake = (inks: IInk[], isFlat: boolean, catchesSnow: boolean): ISheet | undefined => {
+  const start = (inks: IInk[], isFlat: boolean, catchesSnow: boolean) => {
     const box = boxOf(inks);
     if (!Number.isFinite(box.left)) return undefined;
     const own = sheetRatioOf(box, ratio);
     const size = (box.right - box.left) * (box.bottom - box.top) * own * own;
     if (pixels + size > BUDGET_PIXELS) return undefined;
-    const from = performance.now();
     pixels += size;
+    return sculptSlowly(inks, own, { isFlat, isSnowy, catchesSnow });
+  };
+
+  /** 굽는 데 든 시간을 센다 */
+  const timed = <T,>(work: () => T): T | undefined => {
+    const from = performance.now();
     try {
-      return sculpt(inks, own, { isFlat, isSnowy, catchesSnow });
+      return work();
     } catch {
       // 메모리가 모자라면 canvas를 못 만든다. 선으로 그린다.
       return undefined;
     } finally {
       spent += performance.now() - from;
     }
+  };
+
+  const bake = (inks: IInk[], isFlat: boolean, catchesSnow: boolean): ISheet | undefined => {
+    const steps = slow?.inks === inks ? slow.steps : start(inks, isFlat, catchesSnow);
+    if (slow?.inks === inks) slow = undefined;
+    return steps && timed(() => finish(steps));
+  };
+
+  /** 굽던 그림을 시간이 되는 만큼만 더 굽는다. 다 구웠으면 true를 돌려준다 */
+  const bakeAhead = (now: { inks: IInk[]; steps: TSteps<ISheet> }) => {
+    const until = performance.now() + Math.max(AHEAD_BUDGET_MS, budget === HURRY_BUDGET_MS ? budget : 0);
+    const last = timed(() => {
+      for (;;) {
+        const step = now.steps.next();
+        if (step.done || performance.now() > until) return step;
+      }
+    });
+    if (last && !last.done) return false;
+    sheets.set(now.inks, last?.value);
+    slow = undefined;
+    return true;
   };
 
   const sheetOf = (inks: IInk[], isFlat: boolean, catchesSnow: boolean) => {
@@ -153,8 +185,13 @@ export const createStillKiln = ({ isSnowy = false }: { /** 눈이 내리는 장�
     warm(inks: IInk[], isFlat: boolean, catchesSnow: boolean) {
       if (sheets.has(inks)) return true;
       if (isWaiting || ratio === 0 || !hasTime()) return false;
-      sheetOf(inks, isFlat, catchesSnow);
-      return true;
+      if (!slow) {
+        const steps = start(inks, isFlat, catchesSnow);
+        if (!steps) return !!sheets.set(inks, undefined);
+        slow = { inks, steps };
+      }
+      const isMine = slow.inks === inks;
+      return bakeAhead(slow) && isMine;
     },
     /** 앞서 물은 뒤로 굽지 못한 채 그린 것이 있었는지 */
     takeWaiting() {

@@ -36,6 +36,12 @@ const SMALL = 130;
 
 type TToneAt = (x: number, y: number) => number;
 
+/** 끊어 가며 하는 일. 다 끝나면 T를 준다 */
+export type TSteps<T = void> = Generator<undefined, T, undefined>;
+
+/** 한 번에 그리는 잎 뭉치의 수. 느린 휴대폰에서도 몇 ms 안에 끝난다 */
+const CLUMPS_AT_ONCE = 120;
+
 const clumpOf = (ctx: CanvasRenderingContext2D, x: number, y: number, size: number, random: () => number) => {
   const turn = random() * Math.PI;
   ctx.beginPath();
@@ -50,7 +56,7 @@ const clumpOf = (ctx: CanvasRenderingContext2D, x: number, y: number, size: numb
 };
 
 /** 잎. 넓은 초록 면을 볕과 그늘이 갈린 잎 뭉치로 채우고, 가장자리도 잎 모양으로 흩트린다 */
-const paintLeaves = (ctx: CanvasRenderingContext2D, ink: IInk, path: Path2D, toneAt: TToneAt, random: () => number, isSnowy: boolean) => {
+function* paintLeaves(ctx: CanvasRenderingContext2D, ink: IInk, path: Path2D, toneAt: TToneAt, random: () => number, isSnowy: boolean): TSteps {
   const fill = ink.fill!;
   const box = boxOf([ink]);
   const [width, height] = [box.right - box.left, box.bottom - box.top];
@@ -89,12 +95,14 @@ const paintLeaves = (ctx: CanvasRenderingContext2D, ink: IInk, path: Path2D, ton
       const at = { x: x + (random() - 0.5) * step * 1.3, y: y + (random() - 0.5) * step * 1.3 };
       if (!ctx.isPointInPath(path, ...onCanvas(ctx, at.x, at.y))) continue;
       clumps.push({ ...at, tone: lobeTone(at.x, at.y) + (toneAt(at.x, at.y) - 0.7) * 0.5 + (random() - 0.5) * 0.17 });
+      if (clumps.length % CLUMPS_AT_ONCE === 0) yield;
     }
   // 그늘진 잎부터 깔고 볕 든 잎을 위에 얹는다.
   clumps.sort((a, b) => a.tone - b.tone);
-  for (const { x, y, tone } of clumps) {
+  for (const [index, { x, y, tone }] of clumps.entries()) {
     ctx.fillStyle = tones[Math.min(tones.length - 1, Math.max(0, Math.floor(tone * tones.length)))]!;
     clumpOf(ctx, x, y, size * (1.12 - tone * 0.42), random);
+    if (index % CLUMPS_AT_ONCE === 0) yield;
   }
   for (let i = 0; i < ink.points.length; i += 6) {
     const x = ink.points[i]!;
@@ -104,7 +112,7 @@ const paintLeaves = (ctx: CanvasRenderingContext2D, ink: IInk, path: Path2D, ton
     ctx.fillStyle = tones[isUp ? 3 + Math.floor(random() * 2) : 1 + Math.floor(random() * 2)]!;
     clumpOf(ctx, x, y, size * (0.5 + random() * 0.3), random);
   }
-};
+}
 
 const onCanvas = (ctx: CanvasRenderingContext2D, x: number, y: number): [number, number] => {
   const { a, b, c, d, e, f } = ctx.getTransform();
@@ -228,7 +236,7 @@ const paintTiles = (ctx: CanvasRenderingContext2D, ink: IInk, random: () => numb
 };
 
 /** 재질마다 결을 그려 넣는다. 뒤에 그린 조각이 덮은 자리는 비켜 간다 */
-const paintMaterials = (paint: HTMLCanvasElement, box: IBox, inks: IInk[], toneAt: TToneAt, isSnowy: boolean) => {
+function* paintMaterials(paint: HTMLCanvasElement, box: IBox, inks: IInk[], toneAt: TToneAt, isSnowy: boolean): TSteps {
   const random = seeded(inks.length * 31 + Math.round(box.right - box.left));
   const ctx = paint.getContext("2d")!;
   let sheet: CanvasRenderingContext2D | undefined;
@@ -243,7 +251,7 @@ const paintMaterials = (paint: HTMLCanvasElement, box: IBox, inks: IInk[], toneA
     sheet.setTransform(paint.width / (box.right - box.left), 0, 0, paint.height / (box.bottom - box.top), 0, 0);
     sheet.translate(-box.left, -box.top);
     const path = pathOf(ink);
-    if (material === "leaf") paintLeaves(sheet, ink, path, toneAt, random, isSnowy);
+    if (material === "leaf") yield* paintLeaves(sheet, ink, path, toneAt, random, isSnowy);
     else {
       sheet.save();
       sheet.clip(path, ink.rule);
@@ -272,9 +280,10 @@ const paintMaterials = (paint: HTMLCanvasElement, box: IBox, inks: IInk[], toneA
     ctx.globalCompositeOperation = "source-over";
     ctx.drawImage(sheet.canvas, 0, 0);
     ctx.restore();
+    yield;
   }
   if (sheet) sheet.canvas.width = sheet.canvas.height = 0;
-};
+}
 
 /** 색 한 가지로 칠한 그림의 모양 */
 const silhouetteOf = (image: HTMLCanvasElement, color: string) => {
@@ -376,8 +385,8 @@ const softenRim = (data: Float32Array) => {
 /** 부풀리지 않고 통째로 칠하는 넓은 그림 */
 const SPREADS: Record<string, (inks: IInk[], ratio: number) => ISheet> = { road: paveRoad, hill: raiseHills, peak: raiseHills, ridge: raiseHills, drift: raiseHills, water: fillWater, city: raiseCity, cliff: raiseCliff, pines: raiseForest, snowpines: raiseForest };
 
-/** 그림 한 묶음을 빛까지 비춰 굽는다 */
-export const sculpt = (inks: IInk[], ratio: number, { isFlat = false, sunFrom = SUN, roundness = ROUNDNESS, isPlain = false, isSnowy = false, catchesSnow = false }: ISculptOptions = {}): ISheet => {
+/** 그림 한 묶음을 빛까지 비춰 굽는다. next를 부를 때마다 조금씩 구워서, 걷는 동안 여러 프레임에 나눠 구울 수 있다 */
+export function* sculptSlowly(inks: IInk[], ratio: number, { isFlat = false, sunFrom = SUN, roundness = ROUNDNESS, isPlain = false, isSnowy = false, catchesSnow = false }: ISculptOptions = {}): TSteps<ISheet> {
   const spread = SPREADS[inks[0]?.material ?? ""];
   if (spread) return spread(isSnowy ? frosted(inks) : inks, ratio);
   const tight = boxOf(inks);
@@ -392,9 +401,23 @@ export const sculpt = (inks: IInk[], ratio: number, { isFlat = false, sunFrom = 
     const sy = relief.data[at + 1]!;
     return smoothstep(-0.35, 0.95, (-sx * sunFrom[0] - sy * sunFrom[1] + sunFrom[2]) / Math.hypot(sx, sy, 1));
   };
-  if (!isPlain) paintMaterials(paint, box, inks, toneAt, isSnowy && catchesSnow);
-  if (isSnowy && catchesSnow) layOnSnow(paint, paint.width / (box.right - box.left));
+  yield;
+  if (!isPlain) yield* paintMaterials(paint, box, inks, toneAt, isSnowy && catchesSnow);
+  if (isSnowy && catchesSnow) {
+    layOnSnow(paint, paint.width / (box.right - box.left));
+    yield;
+  }
 
   if (!isPlain && inks.some(ink => ink.material === "leaf")) softenRim(relief.data);
   return { box, image: lightOnce(paint, relief, { sunFrom }) };
+}
+
+/** 남은 일을 한 번에 마친다 */
+export const finish = <T,>(steps: TSteps<T>): T => {
+  for (;;) {
+    const step = steps.next();
+    if (step.done) return step.value;
+  }
 };
+
+export const sculpt = (inks: IInk[], ratio: number, options?: ISculptOptions) => finish(sculptSlowly(inks, ratio, options));
