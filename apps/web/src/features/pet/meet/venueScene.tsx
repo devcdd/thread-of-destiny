@@ -134,7 +134,10 @@ const AHEAD = 460;
 /** 노을이 질 때 불빛이 보이는 만큼의 어둠 */
 const GOLDEN_DIM = 0.12;
 
-const createOutdoor = (venue: IVenue, look: ILook): IScene => {
+/** 바람과 구름, 물결을 멈춰 둘 때의 시각. 0이면 나뭇잎이 모두 같은 쪽으로 기운다 */
+const STILL_AIR = 9;
+
+const createOutdoor = (venue: IVenue, look: ILook, isStill: boolean): IScene => {
   const layout = LAYOUTS[venue.id as TOutdoorId];
   const settled = settledOf(look.sky?.kind);
   const kiln = createStillKiln({ isSnowy: settled === "snowy" });
@@ -155,6 +158,8 @@ const createOutdoor = (venue: IVenue, look: ILook): IScene => {
   const land = createGround(layout.surface ?? "grass", soil, landTop, settled);
 
   let time = 0;
+  /** 바람, 구름, 별, 물결이 쓰는 시각. 움직임 줄이기를 켜면 흐르지 않는다 */
+  let air = isStill ? STILL_AIR : 0;
   const find = <T extends { id: string }>(list: readonly T[], id: string, what: string) => {
     const found = list.find(each => each.id === id);
     if (!found) throw new Error(`${venue.id}에 ${what} ${id}가 없어요`);
@@ -190,7 +195,7 @@ const createOutdoor = (venue: IVenue, look: ILook): IScene => {
     const width = view.right - view.left;
     if (isNight) {
       for (const { x, y, roll } of STARS) {
-        ctx.globalAlpha = (0.45 + 0.45 * Math.sin(time * (1 + roll * 2) + roll * 40)) * (isOvercast ? 0.22 : 1);
+        ctx.globalAlpha = (0.45 + 0.45 * Math.sin(air * (1 + roll * 2) + roll * 40)) * (isOvercast ? 0.22 : 1);
         ctx.fillStyle = "#fff6c8";
         ctx.beginPath();
         ctx.arc(view.left + x * width, layout.horizon - 560 + y * 460, 1.6 + roll * 2.2, 0, Math.PI * 2);
@@ -205,15 +210,15 @@ const createOutdoor = (venue: IVenue, look: ILook): IScene => {
       paintMoon(ctx, orbX, orbY, moonPath(orbX, orbY));
       ctx.globalAlpha = 1;
     }
-    else if (when === "golden") paintLowSun(ctx, orbX, orbY, time);
-    else if (look.sky?.kind !== "rain") paintSun(ctx, orbX, orbY, time, light === "cloudy");
+    else if (when === "golden") paintLowSun(ctx, orbX, orbY, air);
+    else if (look.sky?.kind !== "rain") paintSun(ctx, orbX, orbY, air, light === "cloudy");
     for (const prop of props) prop.sky?.(ctx, view);
     const span = venue.span[1] - venue.span[0] + 600;
     ctx.save();
     ctx.translate(view.left * CLOUD_DRAG, 0);
     ctx.globalAlpha = isNight ? 0.6 : 0.96;
     for (const [index, cloud] of clouds.entries()) {
-      const x = ((cloud.x + time * cloud.speed) % span) - 200;
+      const x = ((cloud.x + air * cloud.speed) % span) - 200;
       paintCloud(ctx, x * (1 - CLOUD_DRAG) * 2.4, layout.horizon - 560 + cloud.y, cloud.k * 0.86, index, light);
     }
     ctx.restore();
@@ -221,7 +226,7 @@ const createOutdoor = (venue: IVenue, look: ILook): IScene => {
   };
 
   const swell = water ? SWELLS[water] : 0;
-  const shoreAt = (x: number) => 598 + (Math.sin(x * 0.011 + time * 0.9 * swell) * 5 + Math.sin(x * 0.029 - time * 0.6 * swell) * 3) * (0.4 + swell * 0.6);
+  const shoreAt = (x: number) => 598 + (Math.sin(x * 0.011 + air * 0.9 * swell) * 5 + Math.sin(x * 0.029 - air * 0.6 * swell) * 3) * (0.4 + swell * 0.6);
 
   const drawGround = (ctx: CanvasRenderingContext2D, view: ISceneView) => {
     if (!water) {
@@ -273,7 +278,7 @@ const createOutdoor = (venue: IVenue, look: ILook): IScene => {
       const isTiled = piece.right - piece.left > 1200;
       for (let at = 0; at < (isTiled ? 2 : 1); at++) {
         const shifted = { ...piece, x: piece.x + at * 1660, left: piece.left + at * 1660, right: piece.right + at * 1660 };
-        if (isSeen(shifted, seen)) drawPiece(ctx, kiln, shifted, time);
+        if (isSeen(shifted, seen)) drawPiece(ctx, kiln, shifted, air);
       }
     }
     ctx.restore();
@@ -322,6 +327,7 @@ const createOutdoor = (venue: IVenue, look: ILook): IScene => {
     },
     update(dt, world) {
       time += dt;
+      if (!isStill) air += dt;
       for (const prop of props) prop.update?.(dt, world);
       if (!ball) return;
       const speed = Math.hypot(ball.vx, ball.vg * DEPTH);
@@ -349,24 +355,24 @@ const createOutdoor = (venue: IVenue, look: ILook): IScene => {
     },
     drawBack(ctx, view) {
       drawSky(ctx, view);
-      if (water) paintWater(ctx, view, { kind: water, light, horizon: layout.horizon, shore: 604, time, orbX: orbXOf(view) });
+      if (water) paintWater(ctx, view, { kind: water, light, horizon: layout.horizon, shore: 604, time: air, orbX: orbXOf(view) });
       drawFar(ctx, view);
       drawGround(ctx, view);
       for (const prop of props) prop.ground?.(ctx, view);
-      for (const piece of flats) if (isSeen(piece, view)) drawPiece(ctx, kiln, piece, time);
+      for (const piece of flats) if (isSeen(piece, view)) drawPiece(ctx, kiln, piece, air);
       if (light !== "cloudy") for (const piece of stands) if (isSeen(piece, { ...view, right: view.right + 160 })) drawCast(ctx, kiln, piece);
       for (const prop of props) prop.back?.(ctx, view);
     },
     drawables(view) {
       const list: IDrawable[] = [];
-      for (const piece of stands) if (isSeen(piece, view)) list.push({ ground: piece.ground, draw: ctx => drawPiece(ctx, kiln, piece, time) });
+      for (const piece of stands) if (isSeen(piece, view)) list.push({ ground: piece.ground, draw: ctx => drawPiece(ctx, kiln, piece, air) });
       for (const prop of props) if (prop.drawables) list.push(...prop.drawables(view));
       if (ball) list.push({ ground: ball.ground, draw: drawBall });
       return list;
     },
     drawFront(ctx, view) {
       for (const prop of props) prop.front?.(ctx, view);
-      for (const piece of fronts) if (isSeen(piece, view)) drawPiece(ctx, kiln, piece, time);
+      for (const piece of fronts) if (isSeen(piece, view)) drawPiece(ctx, kiln, piece, air);
       // 걸어가면 곧 보일 것. 화면 끝에서 납작한 그림이 입체로 바뀌는 것이 보이지 않게 한다.
       const ahead = { ...view, left: view.left - AHEAD, right: view.right + AHEAD };
       for (const piece of still) {
@@ -490,5 +496,6 @@ const createHome = (venue: IVenue, home: IHome, sky: TSky | null | undefined): I
   };
 };
 
-export const createScene = (venue: IVenue, look: ILook): IScene =>
-  venue.id === "ourRoom" ? createOurHome(venue, look.ours, look.sky) : venue.id === "myHome" ? createHome(venue, look.mine, look.sky) : venue.id === "partnerHome" ? createHome(venue, look.partner, look.sky) : createOutdoor(venue, look);
+/** isStill이면 바깥 장소의 바람과 구름, 물결을 멈춰 둔다 */
+export const createScene = (venue: IVenue, look: ILook, isStill = false): IScene =>
+  venue.id === "ourRoom" ? createOurHome(venue, look.ours, look.sky) : venue.id === "myHome" ? createHome(venue, look.mine, look.sky) : venue.id === "partnerHome" ? createHome(venue, look.partner, look.sky) : createOutdoor(venue, look, isStill);

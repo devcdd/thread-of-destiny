@@ -247,7 +247,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       return kept.scene;
     }
     kept?.scene.release();
-    const made = createScene(venueOf(id, homes), { ...homes, sky });
+    const made = createScene(venueOf(id, homes), { ...homes, sky }, isStill);
     made.resize(css.ratio * zoomOf(made));
     scenes.set(id, { scene: made, key });
     return made;
