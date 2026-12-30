@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, type CSSProperties } from "react";
 import { isMyTurn, MINIGAME_LABELS, outcomeOf, pairsOf, type IMinigame, type TOutcome } from "@/features/pet/meet/minigame";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { haptic } from "@/shared/lib/haptics";
@@ -6,7 +6,7 @@ import { josa } from "@/shared/lib/josa";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { cx } from "@/shared/ui/ui";
 import { CharacterFace } from "./Character";
-import { CardsBoard, FourBoard, OmokBoard, STONE_FILLS } from "./MinigameBoards";
+import { CardsBoard, FourBoard, OmokBoard, stoneStyleOf } from "./MinigameBoards";
 
 const OUTCOMES: Record<TOutcome, string> = { win: "이겼어요!", lose: "졌어요", draw: "비겼어요" };
 
@@ -14,16 +14,19 @@ const Player = ({ name, spec, game, isMine }: { name: string; spec?: ICharacterS
   const player = isMine ? game.me : 3 - game.me;
   const isTurn = game.status === "playing" && game.turn === player;
   return (
-    <div className={cx("flex min-w-0 flex-1 items-center gap-1.5 rounded-full border-2 p-0.5", isMine ? "pr-2.5" : "flex-row-reverse pl-2.5 text-right", isTurn ? "border-[#2d2b28] bg-[#fff0c2]" : "border-transparent")}>
+    <div
+      className={cx("flex min-w-0 flex-1 items-center gap-1.5 rounded-full p-1", isMine ? "pr-2.5" : "flex-row-reverse pl-2.5 text-right", isTurn && "game-tile")}
+      style={isTurn ? ({ "--tile": "color-mix(in oklab, #ffc24f 52%, var(--color-card))" } as CSSProperties) : undefined}
+    >
       <CharacterFace character={spec} label="" color={isMine ? "#f7b2c4" : "#8fb4e3"} size={34} />
       <span className="min-w-0 flex-1">
         <span className="block truncate text-[0.8rem] leading-tight font-bold">{name}</span>
-        <span className={cx("flex items-center gap-1 text-[0.72rem] leading-tight text-[#2d2b28]/65 tabular-nums", !isMine && "justify-end")}>
+        <span className={cx("flex items-center gap-1 text-[0.72rem] leading-tight text-ink/75 tabular-nums", !isMine && "justify-end")}>
           {game.kind === "cards" ? (
             `${pairsOf(game, player)}쌍`
           ) : (
             <>
-              <span className="size-3 shrink-0 rounded-full border border-[#2d2b28]" style={{ background: STONE_FILLS[game.kind][player - 1] }} />
+              <span className="size-3.5 shrink-0 rounded-full" style={stoneStyleOf(game.kind, player)} />
               {game.kind === "omok" ? (player === 1 ? "흑돌" : "백돌") : player === 1 ? "빨강" : "노랑"}
             </>
           )}
@@ -33,8 +36,8 @@ const Player = ({ name, spec, game, isMine }: { name: string; spec?: ICharacterS
   );
 };
 
-const PLAIN = "h-11 shrink-0 rounded-full px-3.5 text-[0.88rem] font-bold text-[#2d2b28]/70 active:bg-[#2d2b28]/8";
-const STRONG = "h-11 min-w-28 shrink-0 rounded-full border-2 border-[#2d2b28] bg-[#f6cf5f] px-5 text-[0.95rem] font-bold text-[#2d2b28] shadow-sm active:scale-95 disabled:opacity-40";
+const PLAIN = "h-11 shrink-0 rounded-full px-3.5 text-[0.88rem] font-bold text-ink/80 active:bg-ink/10";
+const STRONG = "game-key h-11 min-w-28 shrink-0 rounded-full px-5 text-[1rem] font-bold [--key:#ffb65c] disabled:opacity-45";
 
 /**
  * 미니게임의 판. 만나기 화면을 위아래로 나눠 아래쪽에 두어서, 위에 두 캐릭터가 계속 보인다.
@@ -85,8 +88,8 @@ export const MinigamePanel = ({
       aria-label={MINIGAME_LABELS[game.kind]}
       className={cx(
         // 둥근 모서리 뒤로 바탕색이 비치지 않게 장면 위로 조금 겹친다.
-        "relative z-10 -mt-5 flex shrink-0 flex-col items-center gap-2 rounded-t-3xl border-t-2 border-[#2d2b28] bg-[#fffaf3] px-3 pt-2 pb-[max(0.6rem,env(safe-area-inset-bottom))] text-[#2d2b28]",
-        "lying:mt-0 lying:w-76 lying:justify-center lying:rounded-none lying:border-t-0 lying:border-l-2",
+        "relative z-10 -mt-5 flex shrink-0 flex-col items-center gap-2 rounded-t-[1.75rem] bg-paper px-3 pt-2.5 pb-[max(0.6rem,env(safe-area-inset-bottom))] text-ink shadow-[inset_0_2px_0_rgb(255_255_255/0.65),0_-5px_14px_rgb(58_34_24/0.26)] dark:shadow-[inset_0_2px_0_rgb(255_255_255/0.12),0_-5px_14px_rgb(0_0_0/0.4)]",
+        "lying:mt-0 lying:w-76 lying:justify-center lying:rounded-none",
       )}
     >
       <div className="flex w-full max-w-[30rem] items-center gap-1">
@@ -96,7 +99,7 @@ export const MinigamePanel = ({
             {outcome ? OUTCOMES[outcome] : !isMateIn ? "자리 비움" : isMine ? "내 차례" : "상대 차례"}
           </span>
           {mine + theirs > 0 && (
-            <span className="block text-[0.72rem] leading-tight text-[#2d2b28]/60 tabular-nums">
+            <span className="block text-[0.72rem] leading-tight text-ink/75 tabular-nums">
               {mine} : {theirs}
             </span>
           )}
@@ -127,7 +130,7 @@ export const MinigamePanel = ({
               {invite.me === 1 ? "그만두기" : "다음에"}
             </button>
             {invite.me === 1 ? (
-              <span className="pr-2 text-[0.85rem] text-[#2d2b28]/65">대답을 기다려요</span>
+              <span className="pr-2 text-[0.85rem] text-muted">대답을 기다려요</span>
             ) : (
               <span className="flex min-w-0 items-center gap-2">
                 <span className="text-right text-[0.85rem] leading-tight font-bold break-keep">{josa(MINIGAME_LABELS[invite.kind], "을", "를")} 또 하재요</span>
@@ -161,7 +164,7 @@ export const MinigamePanel = ({
                 두기
               </button>
             ) : (
-              <span className="pr-2 text-[0.78rem] text-[#2d2b28]/60">{game.kind === "four" ? "네 개를 이으면 이겨요" : "맞히면 한 번 더 해요"}</span>
+              <span className="pr-2 text-[0.8rem] text-muted">{game.kind === "four" ? "네 개를 이으면 이겨요" : "맞히면 한 번 더 해요"}</span>
             )}
           </>
         )}

@@ -45,12 +45,21 @@ export const WaveIcon = ({ className }: IIconProps) => (
   </Doodle>
 );
 
-/** 폴짝. 위로 뛰는 화살표와 발밑의 바닥 */
+/** 폴짝. 뛰어오른 토끼와 바닥에 남은 그림자 */
 export const HopIcon = ({ className }: IIconProps) => (
   <Doodle className={className}>
-    <path d="M24 30.4V9.8M15.6 17.6 24 9.2l8.4 8.4" strokeWidth={3.4} />
-    <path d="M12.4 39c3.6-2 7.4-3 11.6-3s8 1 11.6 3" />
-    <path d="M8.2 31.2 6 29.6M39.8 31.2l2.2-1.6" strokeWidth={2} />
+    <ellipse cx="24" cy="42.4" rx="10.4" ry="2.4" fill="#d9b48c" stroke="none" />
+    <path d="M17.6 16.4c-3.4-5.6-4-11-1.4-12.4 2.6-1.2 5.8 3.2 6.6 10.4Z" fill="#fff7ee" />
+    <path d="M30.4 16.4c3.4-5.6 4-11 1.4-12.4-2.6-1.2-5.8 3.2-6.6 10.4Z" fill="#fff7ee" />
+    <path d="M18.6 13.4c-1.4-3-1.8-5.4-1-6.2M29.4 13.4c1.4-3 1.8-5.4 1-6.2" stroke="#f7a9bd" strokeWidth={2.4} />
+    <ellipse cx="17.4" cy="35.2" rx="4" ry="2.8" fill="#fff7ee" />
+    <ellipse cx="30.6" cy="35.2" rx="4" ry="2.8" fill="#fff7ee" />
+    <path d="M24 13c7.6 0 13 5 13 11.8S31.6 36 24 36s-13-4.4-13-11.2S16.4 13 24 13Z" fill="#fff7ee" />
+    <circle cx="19" cy="23.6" r="1.8" fill={INK} stroke="none" />
+    <circle cx="29" cy="23.6" r="1.8" fill={INK} stroke="none" />
+    <ellipse cx="15.4" cy="27.6" rx="2.4" ry="1.5" fill="#f7a9bd" stroke="none" />
+    <ellipse cx="32.6" cy="27.6" rx="2.4" ry="1.5" fill="#f7a9bd" stroke="none" />
+    <path d="M22.2 27.2c.6 1 1.2 1.2 1.8.2.6 1 1.2.8 1.8-.2" strokeWidth={1.8} />
   </Doodle>
 );
 

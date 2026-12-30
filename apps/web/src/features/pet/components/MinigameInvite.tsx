@@ -32,7 +32,7 @@ export const MinigameSheet = ({
 }) => (
   <BottomSheet label="미니게임" onClose={onClose}>
     {close => (
-      <div className="flex flex-col gap-1 pt-1">
+      <div className="flex flex-col gap-2.5 px-1 pt-1 pb-1">
         <h2 className="px-1 text-[1.05rem] font-bold">무슨 게임을 할까요</h2>
         {!isMateIn && <p className="px-1 pb-1 text-[0.85rem] text-muted">{josa(partnerName, "이", "가")} 만나기에 들어오면 같이 할 수 있어요.</p>}
         {GAMES.map(({ kind, Icon, rule }) => (
@@ -44,11 +44,9 @@ export const MinigameSheet = ({
               onPick(kind);
               close();
             }}
-            className="flex items-center gap-3 rounded-2xl px-2 py-2.5 text-left active:bg-ink/5 disabled:opacity-45"
+            className="game-tile flex items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-transform active:translate-y-0.5 disabled:opacity-50"
           >
-            <span className="flex size-12 shrink-0 items-center justify-center rounded-2xl bg-[#fdf3e6]">
-              <Icon className="size-9" />
-            </span>
+            <Icon className="size-14 shrink-0" />
             <span className="min-w-0">
               <span className="block text-[1rem] font-bold">{MINIGAME_LABELS[kind]}</span>
               <span className="block text-[0.82rem] leading-snug break-keep text-muted">{rule}</span>
@@ -63,7 +61,7 @@ export const MinigameSheet = ({
               onCall();
               close();
             }}
-            className="mt-2 h-12 rounded-full bg-ink text-[0.95rem] font-bold text-paper disabled:opacity-40"
+            className="game-key mt-1 h-12 rounded-full text-[1rem] font-bold [--key:#ffb65c] disabled:opacity-45"
           >
             {partnerName} 부르기
           </button>
@@ -81,23 +79,23 @@ export const MinigameInvite = ({ game, partnerName, isPending, onAccept, onQuit 
   return (
     <div
       role="status"
-      className="absolute inset-x-3 top-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)] z-10 mx-auto flex max-w-md items-center gap-2 rounded-3xl border-2 border-[#2d2b28] bg-white py-2 pr-2 pl-4 text-[#2d2b28] shadow-sm motion-safe:animate-[gift-open_200ms_ease-out]"
+      className="absolute inset-x-3 top-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)] z-10 mx-auto flex max-w-md items-center gap-2 game-tile rounded-3xl py-2 pr-2 pl-4 text-ink motion-safe:animate-[gift-open_200ms_ease-out]"
     >
       <p className="min-w-0 flex-1 text-[0.9rem] leading-snug font-bold break-keep">
         {isMine ? (
           <>
             {labelWithObject(game.kind)} 하자고 했어요
-            <span className="block text-[0.78rem] font-normal text-[#2d2b28]/65">대답을 기다려요</span>
+            <span className="block text-[0.78rem] font-normal text-muted">대답을 기다려요</span>
           </>
         ) : (
           `${partnerName}님이 ${labelWithObject(game.kind)} 하재요`
         )}
       </p>
-      <button type="button" disabled={isPending} className="h-11 shrink-0 rounded-full px-3 text-[0.85rem] font-bold text-[#2d2b28]/65 active:bg-[#2d2b28]/8" {...quit}>
+      <button type="button" disabled={isPending} className="h-11 shrink-0 rounded-full px-3 text-[0.85rem] font-bold text-muted active:bg-ink/10" {...quit}>
         {isMine ? "그만두기" : "다음에"}
       </button>
       {!isMine && (
-        <button type="button" disabled={isPending} className="h-11 shrink-0 rounded-full border-2 border-[#2d2b28] bg-[#f6cf5f] px-4 text-[0.9rem] font-bold active:scale-95" {...accept}>
+        <button type="button" disabled={isPending} className="game-key h-11 shrink-0 rounded-full px-4 text-[0.95rem] font-bold [--key:#ffb65c]" {...accept}>
           좋아요
         </button>
       )}
@@ -112,8 +110,8 @@ export const MinigameChip = ({ game, onOpen }: { game: IMinigame; onOpen: () => 
     <button
       type="button"
       className={cx(
-        "absolute top-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)] left-3 z-10 h-11 rounded-full border-2 border-[#2d2b28] px-4 text-[0.88rem] font-bold text-[#2d2b28] shadow-sm active:scale-95",
-        isMine ? "bg-[#f6cf5f]" : "bg-white",
+        "game-key absolute top-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)] left-3 z-10 h-11 rounded-full px-4 text-[0.92rem] font-bold",
+        isMine && "[--key:#ffb65c]",
       )}
       {...usePress(onOpen)}
     >

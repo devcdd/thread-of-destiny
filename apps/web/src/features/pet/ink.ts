@@ -452,7 +452,8 @@ const nodesOfReact = (node: ReactNode): INode[] => {
   const attrs: Record<string, string> = {};
   for (const [name, value] of Object.entries(props))
     if (typeof value === "string" || typeof value === "number") attrs[name.replace(/[A-Z]/g, letter => `-${letter.toLowerCase()}`)] = String(value);
-  return [{ tag: type, attrs, children: nodesOfReact(children) }];
+  const html = (props.dangerouslySetInnerHTML as { __html: string } | undefined)?.__html;
+  return [{ tag: type, attrs, children: html === undefined ? nodesOfReact(children) : nodesOfSvg(html) }];
 };
 
 /** parts.js처럼 문자열로 된 SVG 조각을 읽는다 */

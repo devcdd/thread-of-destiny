@@ -182,24 +182,24 @@ export const RoomEditor = ({
             <UndoIcon className="size-7" />
           </DoodleButton>
           <FloatButton onClick={() => (haptic("selection"), boardRef.current?.toggleWhole())}>{isWhole ? "크게 보기" : "전체 보기"}</FloatButton>
-          <button autoFocus type="button" onClick={onClose} className="ml-auto h-11 shrink-0 rounded-full bg-[#2d2b28] px-5 text-[0.95rem] font-bold text-white shadow-sm outline-offset-2 active:scale-95">
+          <button autoFocus type="button" onClick={onClose} className="game-key ml-auto h-11 shrink-0 rounded-full px-5.5 text-[1rem] font-bold outline-offset-2 [--key:#ffb65c]">
             완료
           </button>
         </div>
 
         {hasHint && isReady && !canUndo && !drag && (
-          <p className="pointer-events-none absolute inset-x-0 top-[calc(max(0.75rem,env(safe-area-inset-top))+4rem)] z-10 mx-auto w-fit max-w-[calc(100%-1.5rem)] rounded-full bg-[#2d2b28]/75 px-3.5 py-1.5 text-center text-[0.8rem] break-keep text-white">
+          <p className="pointer-events-none absolute inset-x-0 top-[calc(max(0.75rem,env(safe-area-inset-top))+4rem)] z-10 mx-auto w-fit max-w-[calc(100%-1.5rem)] rounded-full bg-[#4a332b]/80 px-3.5 py-1.5 text-center text-[0.85rem] font-bold break-keep text-white">
             가구를 방으로 끌어다 놓아요
           </p>
         )}
 
-        <div ref={barRef} role="group" aria-label={selected && `${FURNITURE_LABELS[selected.name]} 다루기`} style={{ visibility: "hidden" }} className="absolute top-0 left-0 z-10 flex rounded-full bg-[#2d2b28] p-0.5 text-[0.85rem] font-bold whitespace-nowrap text-white shadow-lg">
-          <button type="button" onClick={flip} className="flex h-11 items-center gap-1.5 rounded-full pr-3.5 pl-3.5 active:bg-white/15">
+        <div ref={barRef} role="group" aria-label={selected && `${FURNITURE_LABELS[selected.name]} 다루기`} style={{ visibility: "hidden" }} className="game-key absolute top-0 left-0 z-10 flex rounded-full p-0.5 text-[0.88rem] font-bold whitespace-nowrap">
+          <button type="button" onClick={flip} className="flex h-11 items-center gap-1.5 rounded-full pr-3.5 pl-3.5 active:bg-[#4a332b]/10">
             <FlipIcon />
             뒤집기
           </button>
-          <span className="my-2.5 w-px bg-white/25" aria-hidden />
-          <button type="button" onClick={remove} className="flex h-11 items-center gap-1.5 rounded-full pr-3.5 pl-3.5 active:bg-white/15">
+          <span className="my-2.5 w-px bg-[#4a332b]/20" aria-hidden />
+          <button type="button" onClick={remove} className="flex h-11 items-center gap-1.5 rounded-full pr-3.5 pl-3.5 active:bg-[#4a332b]/10">
             <PutAwayIcon />
             치우기
           </button>
@@ -239,7 +239,7 @@ export const RoomEditor = ({
 };
 
 const FloatButton = ({ onClick, children }: { onClick: () => void; children: ReactNode }) => (
-  <button type="button" onClick={onClick} className={cx("h-8 shrink-0 rounded-full border border-ink/10 bg-white/90 px-3.5 text-[0.85rem] font-bold text-[#2d2b28] shadow-sm backdrop-blur active:scale-95", TAP_AREA_Y)}>
+  <button type="button" onClick={onClick} className={cx("game-key h-9 shrink-0 rounded-full px-3.5 text-[0.88rem] font-bold", TAP_AREA_Y)}>
     {children}
   </button>
 );
@@ -307,8 +307,8 @@ const FurnitureTray = ({
               if (!wasTaken) (isAllPlaced ? onFind : onAdd)(name);
             }}
             className={cx(
-              "relative flex w-20 shrink-0 flex-col items-center rounded-2xl border pt-1.5 pb-1 select-none [-webkit-touch-callout:none] active:scale-95 lying:w-[calc((100%-1rem)/3)]",
-              isAllPlaced ? "border-line bg-ink/[0.03]" : "border-line bg-card dark:bg-[#fdf3e6] dark:text-[#2d2b28]",
+              "relative flex w-20 shrink-0 flex-col items-center rounded-2xl pt-1.5 pb-1 transition-transform select-none [-webkit-touch-callout:none] active:translate-y-0.5 lying:w-[calc((100%-1rem)/3)]",
+              isAllPlaced ? "bg-ink/6 shadow-[inset_0_1px_3px_rgb(58_34_24/0.2)]" : "game-tile",
               selectedName === name && "ring-2 ring-thread",
             )}
           >
@@ -316,7 +316,7 @@ const FurnitureTray = ({
               <FurnitureThumb name={name} size={ART_SIZE} />
             </span>
             <span className={cx("w-full truncate px-1 text-center text-[0.72rem] leading-5", isAllPlaced && "text-muted")}>{isAllPlaced ? "놓았어요" : FURNITURE_LABELS[name]}</span>
-            {left > 1 && <span className="absolute top-1 right-1 min-w-5 rounded-full bg-[#2d2b28] px-1.5 text-center text-[0.7rem] leading-5 font-bold text-white">{left}</span>}
+            {left > 1 && <span className="absolute top-1 right-1 min-w-5 rounded-full bg-[#e8695a] px-1.5 text-center text-[0.72rem] leading-5 font-bold text-white shadow-[0_1px_2px_rgb(58_34_24/0.35)]">{left}</span>}
           </button>
         );
       })}
