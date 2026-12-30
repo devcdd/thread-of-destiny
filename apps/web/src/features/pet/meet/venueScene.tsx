@@ -7,6 +7,7 @@ import { isGreen, shiftOf } from "@/features/pet/gpu/tint";
 import { createGround, settledOf, type TSurface } from "./groundPainter";
 import { daylightOf, paintCloud, paintHaze, paintLowSun, paintMoon, paintSky, paintSun, SKY_TOP } from "./skyPainter";
 import { paintWater } from "./waterPainter";
+import { createMotes } from "./airPainter";
 import { createStillKiln, type TStillKiln } from "./stillKiln";
 import { createOurHome } from "@/features/pet/room/roomScene";
 import { CEILING, createHomeShell } from "./homeShell";
@@ -159,6 +160,8 @@ const createOutdoor = (venue: IVenue, look: ILook, isStill: boolean): IScene => 
   const soil = [shiftOf(layout.ground[0], -0.01, 1.35, isGreen(layout.ground[0]) ? -6 : 0), shiftOf(layout.ground[1], isGreen(layout.ground[1]) ? -0.075 : -0.03, 1.45, isGreen(layout.ground[1]) ? 5 : -4)] as const;
   const landTop = water ? 586 : layout.horizon + 36;
   const land = createGround(layout.surface ?? "grass", soil, landTop, settled);
+
+  const motes = isStill || isNight || isOvercast ? undefined : createMotes(when === "golden" ? "255, 226, 164" : "255, 253, 232");
 
   let time = 0;
   /** 바람, 구름, 별, 물결이 쓰는 시각. 움직임 줄이기를 켜면 흐르지 않는다 */
@@ -384,6 +387,7 @@ const createOutdoor = (venue: IVenue, look: ILook, isStill: boolean): IScene => 
         else if (isSeen(piece, view)) drawPiece(ctx, kiln, piece, air);
       }
       for (const piece of hangs) drawNear(ctx, kiln, piece, view, air, true);
+      motes?.draw(ctx, view, air);
       // 걸어가면 곧 보일 것. 화면 끝에서 납작한 그림이 입체로 바뀌는 것이 보이지 않게 한다.
       const ahead = { ...view, left: view.left - AHEAD, right: view.right + AHEAD };
       for (const piece of still) {

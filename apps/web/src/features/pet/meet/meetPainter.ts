@@ -5,6 +5,7 @@ import { HEART_PATH } from "@/features/pet/heartPath";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { drawFigure, figureOf, toStage } from "@/features/pet/rig";
 import { stampMark, type TMarks } from "@/features/pet/stageMarks";
+import { paintVignette } from "./airPainter";
 import { createNight, veilNight } from "./nightPainter";
 import { contactShadow } from "./venuePieces";
 import type { TFootsteps } from "./footsteps";
@@ -437,6 +438,7 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
       if (isOutside) {
         // 밤에는 이미 어두워서 더 누르지 않는다.
         if (!scene.isNight) {
+          paintVignette(front, view, scene.when === "golden" ? "120, 40, 70" : "40, 60, 130", 0.15);
           dimWeather(under, view, scene.weather, false);
           if (isLayered) dimWeather(front, view, scene.weather, true);
           const sun = scene.when === "golden" ? scene.orbAt?.(view) : undefined;
