@@ -1,9 +1,5 @@
-import { useState } from "react";
 import { HAND_FONTS, TEXT_SIZES, type TTextSize } from "@/shared/lib/fonts";
-import { canUseGpu, setGpuMode, useGpuMode } from "@/shared/lib/gpuMode";
-import { haptic } from "@/shared/lib/haptics";
 import { THEME_OPTIONS, type TFont, type TTheme } from "@/shared/lib/settings";
-import { Toggle } from "@/shared/ui/Toggle";
 import { cx, Segmented, TAP_AREA_Y } from "@/shared/ui/ui";
 import { Row, SettingsCard, SettingsScreen, useSettingsBack } from "./SettingsLayout";
 
@@ -80,27 +76,7 @@ export const DisplaySettings = ({ font, onFontChange, handFontId, onHandFontChan
           </div>
           <p className="mt-2 text-[0.8rem] text-muted">이 기기의 모든 화면에서 글자와 버튼이 같이 커지거나 작아져요.</p>
         </Row>
-        <GpuModeRow />
       </SettingsCard>
     </SettingsScreen>
-  );
-};
-
-const GpuModeRow = () => {
-  const isOn = useGpuMode();
-  const [isSupported] = useState(canUseGpu);
-  return (
-    <Row>
-      <Toggle
-        label="GPU 모드"
-        hint={isSupported ? "연인 키우기의 캐릭터와 만나기의 장소를 더 입체감 있게 그려요. 끄면 배터리를 덜 써요." : "이 기기에서는 GPU 모드를 쓸 수 없어요."}
-        checked={isOn && isSupported}
-        disabled={!isSupported}
-        onChange={() => {
-          haptic("selection");
-          setGpuMode(!isOn);
-        }}
-      />
-    </Row>
   );
 };

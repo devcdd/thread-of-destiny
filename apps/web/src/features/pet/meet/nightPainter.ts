@@ -34,7 +34,7 @@ export interface IPool {
   isSoft?: boolean;
 }
 
-/** 장면에 곱하는 빛. sky는 위에서부터 고르게 깔린 빛의 색이고 1이면 제 색 그대로다. GPU 모드(reliefLight)도 이 값으로 굴곡을 비춘다 */
+/** 장면에 곱하는 빛. sky는 위에서부터 고르게 깔린 빛의 색이고 1이면 제 색 그대로다. GPU로 비추는 쪽(reliefLight)도 이 값으로 굴곡을 비춘다 */
 export interface ISceneLight {
   sky: readonly (readonly [number, number, number])[];
   pools: IPool[];

@@ -8,7 +8,7 @@ import type { IStampFollower } from "./stillKiln";
 import type { ISceneView } from "./venuePieces";
 
 /**
- * GPU 모드에서 만나기의 바깥 장소를 비춘다. 장소는 canvas 2D가 그대로 그리고, 여기서는 그 위에 겹칠 빛만 만든다.
+ * GPU로 만나기의 바깥 장소를 비춘다. 장소는 canvas 2D가 그대로 그리고, 여기서는 그 위에 겹칠 빛만 만든다.
  * stillKiln이 찍은 그림을 받아 적어 굴곡과 색을 작은 두 장에 모은 다음, 불빛과 달빛을 화소마다 다시 셈한다.
  * 장소가 아니라 찍힌 그림을 보고 비춰서, 장소를 더해도 여기는 고칠 것이 없다
  */

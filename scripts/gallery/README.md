@@ -17,7 +17,7 @@ pnpm gallery diff before after      # 바뀐 칸만 전, 후, 바뀐 곳을 나�
 `shoot`의 옵션:
 
 - `--only character-top,act-walk`: 그 판만 찍는다. 판의 이름은 `page/main.ts`의 `SHEETS`에 있다.
-- `--painter 2d`: GPU 모드를 끈 화면처럼 canvas 2D로 찍는다. 기본은 GPU다.
+- `--painter 2d`: GPU를 못 쓰는 기기의 화면처럼 canvas 2D로 찍는다. 기본은 GPU다.
 - `--draft <이름>`: 시안을 지금 그림 옆에 나란히 그린다.
 - `--who male`: 동작 판에 남자 캐릭터를 세운다. 기본은 여자다.
 - `--scale 1`: PNG의 폭을 1580px로 줄인다. 기본은 2배다. 비교할 두 벌은 배율이 같아야 한다.

@@ -1,6 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { useIsScreenActive } from "@/app/screenStack";
-import { useGpuMode } from "@/shared/lib/gpuMode";
 import { haptic } from "@/shared/lib/haptics";
 import { cx } from "@/shared/ui/ui";
 import { createPetStage, type IStageAnchor, type IStageInput, type TPetStage } from "@/features/pet/petStage";
@@ -62,7 +61,7 @@ export const PetStage = ({
   const [playLine, setPlayLine] = useState<{ text: string }>();
   const [zoom, setZoom] = useState(1);
   const isActive = useIsScreenActive();
-  const { hostRef: gpuHostRef, isSettled } = useGpuPainter(stageRef, useGpuMode());
+  const { hostRef: gpuHostRef, isSettled } = useGpuPainter(stageRef);
 
   useLayoutEffect(() => {
     handlers.current = { onTap, onRub, isFull };

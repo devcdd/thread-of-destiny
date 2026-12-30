@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import { useIsScreenActive } from "@/app/screenStack";
 import { useMapWeather } from "@/features/map/queries";
 import type { IPet } from "@/features/pet/api";
+import { isForced2d } from "@/features/pet/forced2d";
 import { sanitizeHome } from "@/features/pet/home";
 import { openMeetLink, type TMeetLink } from "@/features/pet/meet/meetLink";
 import { createMeetStage, type IMeetHud, type IMeetInput, type TMeetStage } from "@/features/pet/meet/meetStage";
@@ -17,7 +18,6 @@ import type { IMe } from "@/shared/api/types";
 import { usePageVisible } from "@/shared/hooks/usePageVisible";
 import { colorsOf } from "@/shared/lib/colors";
 import { errorText } from "@/shared/lib/errorText";
-import { isGpuModeOn, useGpuMode } from "@/shared/lib/gpuMode";
 import { haptic } from "@/shared/lib/haptics";
 import { isTextField, useKeyboardOpen } from "@/shared/lib/keyboard";
 import { usePageScrollLock } from "@/shared/lib/pageScrollLock";
@@ -168,7 +168,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
       },
       startAt,
       reducesMotion(),
-      isGpuModeOn(),
+      !isForced2d,
     );
     stageRef.current = stage;
     const measure = () => stage.resize(canvas.clientWidth, canvas.clientHeight);
@@ -183,7 +183,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
   }, [startAt]);
 
   useLayoutEffect(() => stageRef.current?.set(input), [input]);
-  const gpuHostRef = useMeetGpu(stageRef, useGpuMode(), startAt);
+  const gpuHostRef = useMeetGpu(stageRef, startAt);
 
   // 우리 방을 꾸미는 동안에는 꾸미기 화면이 덮고 있어서 그리지 않는다. 나간 것은 아니라서 소식은 계속 주고받는다.
   useEffect(() => stageRef.current?.setPaused(!isOn || isDecorating), [isOn, isDecorating]);

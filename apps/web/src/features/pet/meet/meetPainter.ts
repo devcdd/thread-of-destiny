@@ -17,7 +17,7 @@ import { dimWeather, drawWeather, GLOOM_WITH_LAMPS, warmGolden } from "./weather
 
 /**
  * 만나기 한 장면을 canvas 2D로 그린다. 장소와 캐릭터를 깊이 순서로 겹치고, 이름과 말풍선은 어두운 밤에도 읽히게 맨 위에 쓴다.
- * GPU 모드의 바깥 장소에서는 캐릭터와 장소를 비추는 빛만 WebGL canvas에 그려서, 캐릭터보다 뒤에 오는 것은 이 canvas에, 앞에 오는 것은 그 위의 canvas에 나눠 그린다.
+ * GPU로 그릴 때 바깥 장소에서는 캐릭터와 장소를 비추는 빛만 WebGL canvas에 그려서, 캐릭터보다 뒤에 오는 것은 이 canvas에, 앞에 오는 것은 그 위의 canvas에 나눠 그린다.
  * 집 안에서는 방과 가구까지 WebGL canvas가 그려서, 집 둘레와 글자만 위의 canvas에 그린다
  */
 
