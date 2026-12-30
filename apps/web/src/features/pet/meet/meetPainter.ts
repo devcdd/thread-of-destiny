@@ -369,7 +369,7 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
           dimWeather(under, view, scene.weather, false);
           if (isLayered) dimWeather(front, view, scene.weather, true);
           const sun = scene.when === "golden" ? scene.orbAt?.(view) : undefined;
-          if (sun) for (const ctx of isLayered ? [under, front] : [under]) warmGolden(ctx, view, sun, ctx === front);
+          if (sun) for (const ctx of isLayered ? [under, front] : [under]) warmGolden(ctx, view, sun, scene.surface === "snow", ctx === front);
         }
         if (!isStill) drawWeather(front, view, scene.weather, time, scene.isNight);
       }

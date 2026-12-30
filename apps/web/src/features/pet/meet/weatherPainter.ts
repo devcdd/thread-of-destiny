@@ -23,7 +23,7 @@ export const dimWeather = (ctx: TPen, view: ISceneView, kind: TKind, isOver: boo
 };
 
 /** 노을빛을 장면에 입힌다. 해에 가까운 쪽은 불그스름하게 달아오르고 먼 쪽은 보랏빛으로 가라앉는다 */
-export const warmGolden = (ctx: TPen, view: ISceneView, sun: { x: number; y: number }, isOver: boolean) => {
+export const warmGolden = (ctx: TPen, view: ISceneView, sun: { x: number; y: number }, isSnow: boolean, isOver: boolean) => {
   const [width, height] = [view.right - view.left, view.bottom - view.top];
   const reach = Math.hypot(width, height);
   const wash = ctx.createRadialGradient(sun.x, sun.y, 0, sun.x, sun.y, reach);
@@ -33,9 +33,11 @@ export const warmGolden = (ctx: TPen, view: ISceneView, sun: { x: number; y: num
     wash.addColorStop(1, "rgba(120, 70, 130, 0.2)");
     ctx.globalCompositeOperation = "source-atop";
   } else {
-    wash.addColorStop(0, "#fff0dc");
-    wash.addColorStop(0.45, "#ffd6b4");
-    wash.addColorStop(1, "#d9b4c4");
+    // 눈에 주황을 곱하면 모래처럼 보인다.
+    const [near, middle, far] = isSnow ? ["#ffeee6", "#ffd3dc", "#cdb9ea"] : ["#fff0dc", "#ffd6b4", "#d9b4c4"];
+    wash.addColorStop(0, near!);
+    wash.addColorStop(0.45, middle!);
+    wash.addColorStop(1, far!);
     ctx.globalCompositeOperation = "multiply";
   }
   ctx.fillStyle = wash;
