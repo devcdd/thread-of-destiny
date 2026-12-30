@@ -360,6 +360,19 @@ interface ISculptOptions {
   catchesSnow?: boolean;
 }
 
+/** 잎 뭉치의 가장자리가 받는 가장 가파른 기울기. 더 가파르면 유리구슬처럼 테두리에 빛이 맺힌다 */
+const LEAF_SLOPE = 0.72;
+
+const softenRim = (data: Float32Array) => {
+  for (let at = 0; at < data.length; at += 4) {
+    const slope = Math.hypot(data[at]!, data[at + 1]!);
+    if (slope <= 0) continue;
+    const eased = (LEAF_SLOPE * slope) / (LEAF_SLOPE + slope);
+    data[at] = (data[at]! / slope) * eased;
+    data[at + 1] = (data[at + 1]! / slope) * eased;
+  }
+};
+
 /** 부풀리지 않고 통째로 칠하는 넓은 그림 */
 const SPREADS: Record<string, (inks: IInk[], ratio: number) => ISheet> = { road: paveRoad, hill: raiseHills, peak: raiseHills, ridge: raiseHills, drift: raiseHills, water: fillWater, city: raiseCity, cliff: raiseCliff, pines: raiseForest, snowpines: raiseForest };
 
@@ -382,5 +395,6 @@ export const sculpt = (inks: IInk[], ratio: number, { isFlat = false, sunFrom = 
   if (!isPlain) paintMaterials(paint, box, inks, toneAt, isSnowy && catchesSnow);
   if (isSnowy && catchesSnow) layOnSnow(paint, paint.width / (box.right - box.left));
 
+  if (!isPlain && inks.some(ink => ink.material === "leaf")) softenRim(relief.data);
   return { box, image: lightOnce(paint, relief, { sunFrom }) };
 };

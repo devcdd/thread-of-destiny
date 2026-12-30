@@ -35,13 +35,23 @@ const BLOSSOM_SPOTS = [
   [-72, -262],
 ] as const;
 
+/** 끝이 갈라진 다섯 잎의 벚꽃 한 송이 */
+const CherryBloom = ({ x, y, turn }: { x: number; y: number; turn: number }) => (
+  <g transform={`translate(${x} ${y}) rotate(${turn})`} strokeWidth={1}>
+    {[0, 72, 144, 216, 288].map(angle => (
+      <path key={angle} d="M0 0 C-6 -3 -7.500 -10 -3 -13 L0 -10.500 L3 -13 C7.500 -10 6 -3 0 0 Z" fill="#ffdbe7" strokeOpacity={0.4} transform={`rotate(${angle})`} />
+    ))}
+    <circle cx="0" cy="0" r="2.6" fill="#ec86a8" stroke="none" />
+  </g>
+);
+
 export const CherryTree = ({ bloom = PETAL, k = 1 }: { bloom?: string; k?: number }) => (
   <g transform={`scale(${k})`} strokeWidth={3.4 / k}>
     <path d="M-20 0 C-14 -44 -18 -84 -34 -128 L-14 -138 C-8 -112 2 -112 6 -150 L26 -146 C22 -100 14 -50 22 0 Z" fill={BARK} />
     <path d="M-4 -40 c5 -10 5 -24 1 -36 M8 -84 c3 -8 3 -16 1 -24" strokeWidth={2 / k} strokeOpacity={0.45} />
     <path d="M-150 -168 C-196 -226 -152 -300 -92 -290 C-82 -352 12 -372 52 -322 C112 -350 184 -298 162 -236 C202 -198 170 -128 110 -140 C80 -100 0 -98 -32 -134 C-82 -108 -152 -122 -150 -168 Z" fill={bloom} data-mat="leaf" />
     {BLOSSOM_SPOTS.map(([x, y]) => (
-      <circle key={x} cx={x} cy={y} r="6.5" fill="#fff8fa" strokeWidth={1.6 / k} strokeOpacity={0.45} />
+      <CherryBloom key={x} x={x} y={y} turn={x * 7} />
     ))}
   </g>
 );
