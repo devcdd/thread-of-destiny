@@ -67,7 +67,7 @@ const bandOf = (kind: TWaterKind, light: TDaylight, layer: number) => {
 
 const GLINTS = (() => {
   const random = seeded(83);
-  return Array.from({ length: 70 }, () => ({ side: (random() + random() - 1) * 1, near: random() ** 0.8, beat: random() * 6.3, speed: 1.6 + random() * 2.6 }));
+  return Array.from({ length: 120 }, () => ({ side: (random() + random() - 1) * 1, near: random() ** 0.8, beat: random() * 6.3, speed: 1.6 + random() * 2.6 }));
 })();
 
 export const paintWater = (ctx: TPen, view: ISceneView, { kind, light, horizon, shore, time, orbX }: { kind: TWaterKind; light: TDaylight; horizon: number; shore: number; time: number; orbX: number }) => {
@@ -89,7 +89,7 @@ export const paintWater = (ctx: TPen, view: ISceneView, { kind, light, horizon, 
     const path = ctx.createLinearGradient(orbX - 150, 0, orbX + 150, 0);
     const glow = light === "night" ? "210, 220, 255" : light === "golden" ? "255, 206, 120" : "255, 250, 222";
     path.addColorStop(0, `rgba(${glow}, 0)`);
-    path.addColorStop(0.5, `rgba(${glow}, ${light === "night" ? 0.2 : light === "golden" ? 0.72 : 0.34})`);
+    path.addColorStop(0.5, `rgba(${glow}, ${light === "night" ? 0.42 : light === "golden" ? 0.78 : 0.34})`);
     path.addColorStop(1, `rgba(${glow}, 0)`);
     ctx.fillStyle = path;
     ctx.fillRect(orbX - 150, horizon, 300, depth + 20);
@@ -99,7 +99,9 @@ export const paintWater = (ctx: TPen, view: ISceneView, { kind, light, horizon, 
       if (shine < 0.05) continue;
       ctx.globalAlpha = shine * 0.95;
       ctx.beginPath();
-      ctx.ellipse(orbX + side * (34 + near * 150), horizon + 4 + near * depth * 0.94, (2 + near * 9) * (0.6 + shine * 0.4), 0.7 + near * 1.7, 0, 0, Math.PI * 2);
+      const [x, y, half] = [orbX + side * (26 + near * 118), horizon + 4 + near * depth * 0.94, (3 + near * 15) * (0.6 + shine * 0.4)];
+      crest(ctx, x, y, half, 0.9 + near * 2);
+      crest(ctx, x, y - 0.6, half, -0.4 - near * 0.9);
       ctx.fill();
     }
     ctx.globalAlpha = 1;

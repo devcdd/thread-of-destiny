@@ -40,7 +40,7 @@ export interface IScene {
   isNight: boolean;
   when: TWhen;
   /** 화면에서 해나 달이 떠 있는 자리. 집에는 없다 */
-  orbAt?: (view: ISceneView) => { x: number; y: number };
+  orbAt?: (view: ISceneView) => { x: number; y: number; water?: readonly [top: number, bottom: number] };
   weather: TSky["kind"];
   /** 바깥 장소의 바닥 */
   surface?: TSurface;
@@ -130,6 +130,10 @@ const BLOOM = 0.6;
 /** 물가를 따라 긋는 줄. 물가에서 떨어진 거리, 굵기, 색이다 */
 const SEA_FOAM = [[-9, 20, "rgba(196, 244, 236, 0.5)"], [2, 9, "rgba(255, 255, 255, 0.55)"], [0, 5.5, "#ffffff"], [-15, 3.4, "rgba(255, 255, 255, 0.72)"], [-29, 2.4, "rgba(255, 255, 255, 0.42)"]] as const;
 const LAKE_FOAM = [[-6, 12, "rgba(206, 246, 232, 0.4)"], [0, 3.4, "rgba(255, 255, 255, 0.8)"], [-10, 1.8, "rgba(255, 255, 255, 0.4)"]] as const;
+/** 뱃전에 부딪는 잔물결. 자리와 폭과 높이를 배의 폭에 견준 값이다 */
+const BOAT_RIPPLES = [[-0.26, 0.16, 0.008], [0.2, 0.2, 0.014], [-0.02, 0.1, 0.034]] as const;
+/** 물가의 높이 */
+const SHORE = 598;
 /** 물결이 물가를 밀고 당기는 정도 */
 const SWELLS = { sea: 1, lake: 0.3 } as const;
 
@@ -158,7 +162,8 @@ const createOutdoor = (venue: IVenue, look: ILook, isStill: boolean): IScene => 
   const stands = [...layout.stands(look), ...lanterns.map(({ x, ground }) => stand(<GroundLantern isLit={isLampOn} />, x, ground, 20))];
   const fronts = layout.fronts();
   const hangs = layout.hangs?.() ?? [];
-  const still = [...stands, ...flats, ...fronts, ...hangs];
+  const boats = layout.boats?.(look) ?? [];
+  const still = [...stands, ...flats, ...fronts, ...hangs, ...boats.map(({ piece }) => piece)];
   const { water } = layout;
   const light = daylightOf(look.sky);
   const clouds = [0.95, 1.35, 0.7, 1.15, 0.82].map((k, index) => ({ k, x: 140 + index * 330, y: 150 + ((index * 67) % 150), speed: 5 + index * 1.7 }));
@@ -237,7 +242,7 @@ const createOutdoor = (venue: IVenue, look: ILook, isStill: boolean): IScene => 
   };
 
   const swell = water ? SWELLS[water] : 0;
-  const shoreAt = (x: number) => 598 + (Math.sin(x * 0.011 + air * 0.9 * swell) * 5 + Math.sin(x * 0.029 - air * 0.6 * swell) * 3) * (0.4 + swell * 0.6);
+  const shoreAt = (x: number) => SHORE + (Math.sin(x * 0.011 + air * 0.9 * swell) * 5 + Math.sin(x * 0.029 - air * 0.6 * swell) * 3) * (0.4 + swell * 0.6);
 
   const drawGround = (ctx: CanvasRenderingContext2D, view: ISceneView) => {
     if (!water) {
@@ -295,6 +300,42 @@ const createOutdoor = (venue: IVenue, look: ILook, isStill: boolean): IScene => 
     ctx.restore();
   };
 
+  const drawBoats = (ctx: CanvasRenderingContext2D, view: ISceneView) => {
+    for (const { piece, isFar } of boats) {
+      const drag = isFar ? view.left * FAR_DRAG : 0;
+      if (!isSeen(piece, { ...view, left: view.left - drag, right: view.right - drag })) continue;
+      const { x, y } = piece;
+      const reach = piece.right - piece.left;
+      ctx.save();
+      ctx.translate(drag, 0);
+      // 물에 비친 모습은 눌려 보이고, 잔물결에 옆으로 흔들린다.
+      ctx.save();
+      ctx.globalAlpha = 0.3;
+      ctx.translate(x, y - 1);
+      ctx.transform(1, 0, Math.sin(air * 1.7 + x) * 0.06, -0.46, 0, 0);
+      ctx.translate(-x, -y);
+      drawPiece(ctx, kiln, piece, air);
+      ctx.restore();
+      ctx.save();
+      ctx.translate(x, y + Math.sin(air * 1.2 + x) * reach * 0.008);
+      ctx.rotate(Math.sin(air * 0.9 + x * 1.3) * 0.018);
+      ctx.translate(-x, -y);
+      drawPiece(ctx, kiln, piece, air);
+      ctx.restore();
+      ctx.strokeStyle = "rgba(255, 255, 255, 0.62)";
+      ctx.lineCap = "round";
+      ctx.lineWidth = 1.2 + reach * 0.004;
+      ctx.beginPath();
+      for (const [at, wide, dy] of BOAT_RIPPLES) {
+        const middle = x + (at + Math.sin(air * 0.8 + at * 9) * 0.02) * reach;
+        ctx.moveTo(middle - wide * reach, y + dy * reach);
+        ctx.quadraticCurveTo(middle, y + (dy + 0.012) * reach, middle + wide * reach, y + dy * reach);
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
+  };
+
   const drawBall = (ctx: CanvasRenderingContext2D) => {
     if (!ball || !ballArt) return;
     const near = 1 / (1 + ball.lift / 90);
@@ -330,7 +371,7 @@ const createOutdoor = (venue: IVenue, look: ILook, isStill: boolean): IScene => 
     venue,
     isNight,
     when,
-    orbAt: view => ({ x: orbXOf(view), y: orbYOf() }),
+    orbAt: view => ({ x: orbXOf(view), y: orbYOf(), water: water && [layout.horizon, SHORE] }),
     weather: look.sky?.kind ?? "clear",
     hasFlurry: layout.hasFlurry,
     surface: settled === "snowy" ? "snow" : (layout.surface ?? "grass"),
@@ -372,7 +413,20 @@ const createOutdoor = (venue: IVenue, look: ILook, isStill: boolean): IScene => 
     drawBack(ctx, view) {
       drawSky(ctx, view);
       if (water) paintWater(ctx, view, { kind: water, light, horizon: layout.horizon, shore: 604, time: air, orbX: orbXOf(view) });
+      if (water) {
+        ctx.save();
+        ctx.beginPath();
+        ctx.rect(view.left, layout.horizon + 2, view.right - view.left, SHORE - layout.horizon + 20);
+        ctx.clip();
+        ctx.globalAlpha = water === "lake" ? 0.34 : 0.24;
+        ctx.translate(0, layout.horizon + 4);
+        ctx.transform(1, 0, Math.sin(air * 1.3) * 0.03, -0.62, 0, 0);
+        ctx.translate(0, -layout.horizon);
+        drawFar(ctx, view);
+        ctx.restore();
+      }
       drawFar(ctx, view);
+      drawBoats(ctx, view);
       drawGround(ctx, view);
       for (const prop of props) prop.ground?.(ctx, view);
       for (const piece of flats) if (isSeen(piece, view)) drawPiece(ctx, kiln, piece, air);

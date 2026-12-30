@@ -48,10 +48,14 @@ export const HARBOR: ILayout = {
   ground: ["#dcbd94", "#c79c6e"],
   surface: "deck",
   water: "sea",
-  far: ({ sky }) => [flat(<Island isLit={isLampTime(sky)} />, 1240, 472), flat(<Sailboat />, 300, 498), flat(<Sailboat />, 1800, 506)],
+  far: ({ sky }) => [flat(<Island isLit={isLampTime(sky)} />, 1240, 472)],
+  boats: ({ sky }) => [
+    { piece: flat(<Sailboat />, 300, 498), isFar: true },
+    { piece: flat(<Sailboat />, 1800, 506), isFar: true },
+    { piece: pieceOf(<FishingBoat isLit={isLampTime(sky)} />, 520, 584) },
+  ],
   flats: () => [flat(QUAY, 0, 0)],
   stands: ({ sky }) => [
-    pieceOf(<FishingBoat isLit={isLampTime(sky)} />, 520, 560, { y: 584 }),
     pieceOf(<Pier />, 1620, 541, { y: 606 }),
     stand(<Sign icon="market" isLeft />, 112, 640, 10),
     stand(<Bollard />, 240, 624, 14),

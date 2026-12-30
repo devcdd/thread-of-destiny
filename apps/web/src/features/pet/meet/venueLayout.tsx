@@ -30,6 +30,8 @@ export interface ILayout {
   windows: readonly (readonly [x: number, y: number, r: number])[];
   /** 굴러다니는 공의 그림과 반지름. 없으면 축구공이다 */
   ball?: { node: ReactNode; radius: number };
+  /** 물에 떠서 흔들리는 배. isFar면 먼 풍경처럼 천천히 지나간다 */
+  boats?: (look: ILook) => readonly { piece: IPiece; isFar?: boolean }[];
   /** 맑은 날에도 눈이 조금씩 날리는 곳 */
   hasFlurry?: boolean;
   props?: readonly TPropMaker[];

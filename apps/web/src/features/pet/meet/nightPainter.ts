@@ -50,8 +50,8 @@ export const createNight = () => {
   };
 
   return {
-    /** face는 내 캐릭터의 얼굴 자리고, 그 둘레는 조금 밝다. moon은 구름에 가리지 않은 달의 자리다 */
-    cover(ctx: TPen, view: ISceneView, darkness: number, face: { x: number; y: number }, glows: readonly IGlow[], moon?: { x: number; y: number }) {
+    /** face는 내 캐릭터의 얼굴 자리고, 그 둘레는 조금 밝다. moon은 구름에 가리지 않은 달의 자리고, water는 달빛이 비치는 물의 위아래 끝이다 */
+    cover(ctx: TPen, view: ISceneView, darkness: number, face: { x: number; y: number }, glows: readonly IGlow[], moon?: { x: number; y: number; water?: readonly [top: number, bottom: number] }) {
       const night = Math.min(1, darkness / FULL_DARK);
       multiply(
         ctx,
@@ -64,6 +64,14 @@ export const createNight = () => {
         pen => {
           shineOn(pen, face.x, face.y + 40, 380, "206, 164, 84", 0.74 * night);
           if (moon) shineOn(pen, moon.x, moon.y, 170, "120, 112, 72", night);
+          if (moon?.water) {
+            const [top, bottom] = moon.water;
+            pen.save();
+            pen.translate(moon.x, (top + bottom) / 2);
+            pen.scale(0.62, 1);
+            shineOn(pen, 0, 0, (bottom - top) * 0.72, "206, 186, 104", night);
+            pen.restore();
+          }
           // 등은 아래를 비춘다. 빛의 가운데를 조금 내려야 뒤의 먼 산보다 발밑이 밝다.
           for (const { x, y, r, tint, strength } of glows) if (r > 40) shineOn(pen, x, y + r * 0.4, r * 2.2, tint, Math.min(0.9, strength));
         },

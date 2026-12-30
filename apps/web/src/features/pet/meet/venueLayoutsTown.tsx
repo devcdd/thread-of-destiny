@@ -109,7 +109,8 @@ export const BEACH: ILayout = {
   ground: ["#f8e8be", "#f3dca6"],
   surface: "sand",
   water: "sea",
-  far: ({ sky }) => [flat(<Island isLit={isLampTime(sky)} />, 1080, 472), flat(<Sailboat />, 420, 500)],
+  far: ({ sky }) => [flat(<Island isLit={isLampTime(sky)} />, 1080, 472)],
+  boats: () => [{ piece: flat(<Sailboat />, 420, 500), isFar: true }],
   flats: () => [
     flat(BOARDWALK, 0, 0),
     flat(<PicnicMat color="#8fd0ea" />, 480, 712),
