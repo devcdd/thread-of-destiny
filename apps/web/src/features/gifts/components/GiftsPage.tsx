@@ -9,9 +9,6 @@ import { claimableRewardOf } from "@/features/gifts/levelReward";
 import { useGifts } from "@/features/gifts/queries";
 import { useMapState } from "@/features/map/queries";
 import { navigate } from "@/app/router";
-import { Character, CharacterPlaceholder, sanitizeCharacter } from "@/features/pet/components/Character";
-import type { IPet } from "@/features/pet/api";
-import { moodFaceOf, moodInfoOf } from "@/features/pet/mood";
 import { usePet } from "@/features/pet/queries";
 import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
 import { PlayBookIcon } from "@/features/plays/components/PlayBookIcon";
@@ -23,6 +20,7 @@ import { PageHeader } from "@/shared/ui/PageHeader";
 import { MapIcon, TRAVELER_ICONS } from "@/features/map/components/TravelIcons";
 import { ChevronIcon, cx, GearIcon, TAP_AREA } from "@/shared/ui/ui";
 import { GiftArt } from "./GiftArt";
+import { PetCard } from "./PetCard";
 
 interface IColors {
   mine: string;
@@ -58,7 +56,7 @@ export const GiftsPage = ({ me, colors }: { me: IMe; colors: IColors }) => {
       {data?.feverToday && <FeverBanner title={data.feverToday} points={data.pointsPerFever} />}
       <Group title="둘이 놀기">
         {HAS_KAKAO_MAP && <MapCard userId={me.user.id} partnerName={partnerName} />}
-        <CharacterStage
+        <PetCard
           spec={partnerCharacter}
           pet={petQuery.data}
           partnerName={partnerName}
@@ -209,60 +207,6 @@ const ShortcutButton = ({ icon, title, caption, onClick }: { icon: ReactNode; ti
     <span className="block text-[0.8rem] break-keep text-muted">{caption}</span>
   </button>
 );
-
-const STAGE_SIZE = 150;
-
-/**
- * 상대의 캐릭터. 연인 키우기 화면처럼 고른 상태나 배고픔, 졸림을 표정에 담는다. 누르면 돌보고 꾸미는 화면으로 간다.
- * spec이 undefined면 아직 받는 중이라 캐릭터 자리만 비워 둔다
- */
-const CharacterStage = ({
-  spec,
-  pet,
-  partnerName,
-  hasReward,
-  onOpen,
-}: {
-  spec: unknown;
-  pet: IPet | undefined;
-  partnerName: string;
-  /** 받지 않은 애정 레벨 보상이 있는지 */
-  hasReward: boolean;
-  onOpen: () => void;
-}) => {
-  const { collapsed = false, ...face } = pet ? moodFaceOf(pet.stats, moodInfoOf(pet.mood?.mood)) : {};
-  return (
-    <button
-      type="button"
-      onClick={onOpen}
-      className="flex w-full flex-col items-center rounded-3xl border border-line bg-card px-4 pt-4 pb-3.5 hover:border-ink/30 active:opacity-80"
-    >
-      <span className="flex w-full items-center justify-between px-1">
-        <span className="relative font-bold">
-          {partnerName} 키우기
-          {hasReward && <span role="img" aria-label="받을 애정 레벨 보상이 있어요" className="absolute top-0 -right-2.5 size-2 rounded-full bg-thread" />}
-        </span>
-        <span className="flex items-center text-[0.85rem] text-muted">
-          돌보러 가기
-          <ChevronIcon direction="right" />
-        </span>
-      </span>
-      {spec === undefined ? (
-        <span aria-hidden className="-mt-9" style={{ width: STAGE_SIZE, height: Math.round((STAGE_SIZE * 264) / 220) }} />
-      ) : spec === null ? (
-        <CharacterPlaceholder label={`${partnerName}의 캐릭터, 아직 성별을 고르지 않았어요`} size={STAGE_SIZE} className="-mt-9" />
-      ) : (
-        <Character
-          spec={{ ...sanitizeCharacter(spec), ...face }}
-          label={`${partnerName}의 캐릭터`}
-          size={STAGE_SIZE}
-          collapsed={collapsed}
-          className={cx("-mt-9 origin-bottom", !collapsed && "animate-[character-bob_2.4s_ease-in-out_infinite]")}
-        />
-      )}
-    </button>
-  );
-};
 
 const FeverBanner = ({ title, points }: { title: string; points: number }) => (
   <p className="mt-2 rounded-2xl bg-thread/10 px-4 py-2.5 text-[0.9rem] font-bold break-keep text-thread-strong">

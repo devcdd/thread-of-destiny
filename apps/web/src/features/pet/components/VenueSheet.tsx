@@ -1,32 +1,15 @@
-import { useEffect, useRef } from "react";
 import { FURNITURE_ZONES, type IHome } from "@/features/pet/home";
 import { VENUE_IDS, venueLabelOf, type IHomes, type TVenueId } from "@/features/pet/meet/venues";
 import { haptic } from "@/shared/lib/haptics";
 import { BottomSheet } from "@/shared/ui/BottomSheet";
 import { cx } from "@/shared/ui/ui";
+import { HomeArt } from "./HomeArt";
 
 /** 바깥 장소의 풍경. pnpm venues로 다시 뽑는다 */
 const VIEWS = import.meta.glob<string>("../meet/views/*.webp", { eager: true, query: "?url", import: "default" });
 
 /** 방 그림에서 칸에 보일 자리. 가로세로 비율은 풍경 그림과 같다 */
 const ROOM_VIEW = [8, 26, 330, 230.6] as const;
-
-const RoomView = ({ home }: { home: IHome }) => {
-  const ref = useRef<HTMLCanvasElement>(null);
-  const look = JSON.stringify(home);
-  useEffect(() => {
-    let stop: (() => void) | undefined;
-    let isGone = false;
-    void import("@/features/pet/homeArt").then(({ mountHomeArt }) => {
-      if (!isGone && ref.current) stop = mountHomeArt(ref.current, JSON.parse(look) as IHome, ROOM_VIEW);
-    });
-    return () => {
-      isGone = true;
-      stop?.();
-    };
-  }, [look]);
-  return <canvas ref={ref} aria-hidden className="size-full object-cover" />;
-};
 
 const roomOf = (id: TVenueId, { mine, partner, ours }: IHomes): IHome | undefined => {
   if (id === "myHome") return mine;
@@ -78,7 +61,7 @@ export const VenueSheet = ({
                 className={cx("game-tile relative aspect-[372/300] min-w-0 rounded-2xl p-1 pb-6.5 transition-transform", isHere ? "ring-3 ring-[#ff9d3c]" : "active:translate-y-0.5")}
               >
                 <span className="relative block size-full overflow-hidden rounded-xl bg-ink/10">
-                  {room ? <RoomView home={room} /> : <img src={VIEWS[`../meet/views/${id}.webp`]} alt="" draggable={false} className="size-full object-cover" />}
+                  {room ? <HomeArt home={room} view={ROOM_VIEW} /> : <img src={VIEWS[`../meet/views/${id}.webp`]} alt="" draggable={false} className="size-full object-cover" />}
                   {isNight && !room && <span className="absolute inset-0 bg-[#7484d6] mix-blend-multiply" />}
                 </span>
                 <span className="absolute inset-x-1 bottom-1 truncate text-center text-[0.9rem] leading-5 font-bold">{venueLabelOf(id, partnerName)}</span>
