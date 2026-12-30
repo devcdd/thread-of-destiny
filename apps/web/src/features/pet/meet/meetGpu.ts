@@ -71,7 +71,18 @@ const lightOf = ({ scene, darkness }: IMeetFrame) => {
 
 const depthOf = ({ actor }: IShownActor) => actor.ground + actor.front;
 
-const RING = inkOfSvg('<ellipse cx="0" cy="0" rx="40" ry="12" fill="none" stroke="#fffdf0" stroke-width="3"/>', { wobble: 0 });
+/** 바닥에 번지는 빛은 옅은 타원을 겹쳐 흉내 낸다. 가구처럼 구운 그림이라 그러데이션을 쓸 수 없다 */
+const RING = inkOfSvg(
+  [
+    [58, 17, 0.12],
+    [51, 15, 0.16],
+    [44, 13, 0.2],
+    [28, 8, 0.24],
+  ]
+    .map(([rx, ry, alpha]) => `<ellipse cx="0" cy="0" rx="${rx}" ry="${ry}" fill="#ffe6a0" fill-opacity="${alpha}" stroke="none"/>`)
+    .join("") + '<ellipse cx="0" cy="0" rx="40" ry="12" fill="none" stroke="#fff4cc" stroke-width="3.4"/>',
+  { wobble: 0 },
+);
 /** 셋으로 나뉜 고리. 눕히기 전의 동그라미라 놓을 때 세로로 누르고 돌린다 */
 const TARGET_RING = inkOfSvg(
   [0, 1, 2]

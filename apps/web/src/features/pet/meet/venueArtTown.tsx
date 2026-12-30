@@ -210,7 +210,7 @@ const TownWindow = ({ x, y, isOn, hasBox = false }: { x: number; y: number; isOn
     {hasBox && (
       <>
         {[2, 12, 22, 32].map((dx, index) => (
-          <circle key={dx} cx={dx} cy={33} r="6.4" fill={[PINK, LEAF, YELLOW, LEAF_DARK][index]} strokeWidth={1.6} />
+          <BloomHead key={dx} x={dx} y={31} r={7.6} color={[PINK, CREAM, YELLOW, CORAL][index]!} turn={dx * 3} />
         ))}
         <path d="M-7 35 h48 v9 h-48 Z" fill={WOOD} strokeWidth={2} />
       </>

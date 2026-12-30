@@ -228,9 +228,10 @@ export const House = ({ wall, roof, isLit }: IHouseLook) => {
           <path d="M-36 -150 C-12 -153 12 -153 36 -150 C38 -128 38 -106 36 -84 C12 -81 -12 -81 -36 -84 C-38 -106 -38 -128 -36 -150 Z" fill={glass} />
           <path d="M0 -151 v68 M-37 -117 h74" strokeWidth={2.6} />
           <path d="M-44 -84 h88 l-6 20 h-76 Z" fill={WOOD} />
-          <circle cx="-22" cy="-92" r="8" fill={PINK} strokeWidth={2} />
-          <circle cx="0" cy="-95" r="8" fill={YELLOW} strokeWidth={2} />
-          <circle cx="22" cy="-92" r="8" fill={LAVENDER} strokeWidth={2} />
+          <path d="M-38 -84 C-44 -98 -30 -102 -24 -96 C-18 -106 -6 -104 0 -98 C6 -106 20 -104 24 -96 C32 -102 44 -96 38 -84 Z" fill={LEAF_DARK} strokeWidth={2} data-mat="leaf" />
+          <BloomHead x={-23} y={-93} r={10} color={PINK} turn={-14} />
+          <BloomHead x={0} y={-98} r={10} color={YELLOW} turn={6} />
+          <BloomHead x={23} y={-93} r={10} color={LAVENDER} turn={22} />
         </g>
       ))}
       <path d="M-60 0 L-54 -8 L54 -8 L60 0 Z" fill={STONE_LIGHT} />
