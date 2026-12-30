@@ -4,7 +4,8 @@ import type { IInk } from "./ink";
 import type { ICharacterSpec } from "./parts.js";
 import type { IFigure } from "./rig";
 import type { TMarks } from "./stageMarks";
-import type { TMover, TRoom } from "./stageRoom";
+import type { ILamp } from "./gpu/light";
+import type { IItem, TLayer, TMover, TRoom } from "./stageRoom";
 
 /** night는 재우기, love는 사랑해다. 둘 다 방에서 하고, 산책과 노래는 장소를 옮긴다 */
 export type TScene = "room" | "night" | "park" | "stage" | "love";
@@ -30,6 +31,22 @@ export interface IStageExtra {
   glow?: number;
 }
 
+/** 자리와 크기를 따로 정해 놓은 가구. 우리 방에서 쓴다 */
+export interface IStagePlaced {
+  /** 자리가 바뀌면 달라지는 값. 그려 둔 뒤쪽 장면을 다시 그릴지 가린다 */
+  key: string;
+  item: IItem;
+  layer: TLayer;
+  /** 바닥에 놓인 것이 캐릭터와 앞뒤를 견주는 깊이 */
+  ground: number;
+  isLit: boolean;
+  isFlipped: boolean;
+  /** 가구 그림의 좌표를 방의 자리로 옮긴다 */
+  place: (pen: TMover) => void;
+  /** 바닥에 드리울 그림자의 가운데와 반지름. 다른 가구 위에 놓인 것에는 없다 */
+  shadow?: readonly [x: number, y: number, half: number];
+}
+
 /** 한 장면을 그리는 데 필요한 것. petStage가 움직임을 다 계산해서 넘기고, 그리는 쪽은 읽기만 한다 */
 export interface IStageFrame {
   view: IView;
@@ -47,6 +64,12 @@ export interface IStageFrame {
   isShared?: boolean;
   /** 벽과 뒤쪽 가구 위에 그려 두는 것. 모양과 자리가 바뀌지 않아야 한다. GPU로 그릴 때만 본다 */
   extras?: IStageExtra[];
+  /** 창문이 여럿이면 방 그림의 창에서 옆으로 벗어난 거리들. GPU로 그릴 때만 본다 */
+  windows?: readonly number[];
+  /** room의 가구 말고 더 그릴 가구. GPU로 그릴 때만 본다 */
+  placed?: IStagePlaced[];
+  /** room의 조명 말고 더 켜진 조명. GPU로 그릴 때만 본다 */
+  lamps?: ILamp[];
   /** 바닥에 그리는 표시. 프레임마다 움직여도 되고, 바닥에 놓인 가구와 캐릭터보다 아래에 그린다. GPU로 그릴 때만 본다 */
   signs?: IStageExtra[];
   time: number;

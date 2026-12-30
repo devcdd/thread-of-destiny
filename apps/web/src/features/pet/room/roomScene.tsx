@@ -5,7 +5,7 @@ import { BAKE_RATIO } from "@/features/pet/meet/venuePieces";
 import type { IScene } from "@/features/pet/meet/venueScene";
 import type { IVenue } from "@/features/pet/meet/venues";
 import { createOurRoom } from "./roomPainter";
-import { EMPTY_ROOM, ROOM, ROOM_DOOR, roomSeatsOf, settle, shortIdOf, type IRoom } from "./roomPlan";
+import { EMPTY_ROOM, ROOM, ROOM_DOOR, ROOM_WINDOWS, roomSeatsOf, settle, shortIdOf, type IRoom } from "./roomPlan";
 
 const WINDOW_ID = "window";
 
@@ -28,6 +28,9 @@ export const createOurHome = (first: IVenue, room: IRoom, sky: TSky | null | und
     },
     weather: sky?.kind ?? "clear",
     room: painter.shell,
+    get inside() {
+      return { home: { ...shown.look, furniture: [] }, extras: shell.extras, drawOutside: shell.drawOutside, windows: ROOM_WINDOWS, placed: painter.placedOnGpu };
+    },
     frame: { top: ROOM.ceiling - 240, bottom: ROOM.edge + 132 },
     resize(ratio) {
       baked = Math.min(ratio, BAKE_RATIO);

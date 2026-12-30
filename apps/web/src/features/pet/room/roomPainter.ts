@@ -1,7 +1,8 @@
 import type { IWorld } from "@/features/pet/actor";
 import type { IBox } from "@/features/pet/ink";
 import type { IDrawable, IGlow } from "@/features/pet/meet/venuePieces";
-import { createRoom, drawItem, FLOOR_END, isItemLit, isPlayingMusic, lightItem, LIGHTS, pokeItem, sculptItem, shadeUnder, updateItem, type IItem, type TSky } from "@/features/pet/stageRoom";
+import type { IStagePlaced } from "@/features/pet/painter";
+import { createRoom, drawItem, FLOOR_END, isItemLit, isPlayingMusic, lightItem, LIGHTS, pokeItem, sculptItem, shadeUnder, updateItem, type IItem, type TMover, type TSky } from "@/features/pet/stageRoom";
 import { artOf, bakeArt, linesOf } from "./roomArt";
 import { ROOM, ROOM_WINDOWS, settle, type IPlacedItem, type IRoom } from "./roomPlan";
 
@@ -89,7 +90,7 @@ export const createOurRoom = () => {
     },
   });
 
-  const enter = (ctx: CanvasRenderingContext2D, { at, anchorX, anchorY }: IFigure) => {
+  const enter = (ctx: TMover, { at, anchorX, anchorY }: IFigure) => {
     ctx.translate(at.x, at.y - (at.id === heldId ? HELD_LIFT : 0));
     ctx.scale(at.flip ? -at.k : at.k, at.k);
     ctx.translate(-anchorX, -anchorY);
@@ -181,6 +182,21 @@ export const createOurRoom = () => {
       for (const figure of placedIn("wall")) drawFigure(ctx, figure);
       for (const figure of placedIn("rug")) drawFigure(ctx, figure);
     },
+    /** GPU로 그릴 때 넘길 가구. 자리와 크기는 canvas 2D로 그릴 때와 같다 */
+    placedOnGpu: (): IStagePlaced[] =>
+      figures.map(figure => {
+        const { at, item } = figure;
+        return {
+          key: [at.id, at.x, at.y, at.k, at.flip].join(),
+          item,
+          layer: at.place === "small" ? "floor" : at.place,
+          ground: at.ground,
+          isLit: isItemLit(item, shell.isNight),
+          isFlipped: !!at.flip,
+          place: pen => enter(pen, figure),
+          shadow: (at.place === "floor" || at.place === "small") && at.on === undefined && at.y >= ROOM.foot ? [at.x + 2, at.y, (at.width / 2) * 0.94] : undefined,
+        };
+      }),
     /** 캐릭터와 앞뒤를 견줘 그릴 것 */
     drawables: (): IDrawable[] => placedIn("floor", "small").map(figure => ({ ground: figure.at.ground, draw: ctx => drawFigure(ctx, figure) })),
     drawFloor(ctx: CanvasRenderingContext2D) {

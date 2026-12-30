@@ -109,7 +109,7 @@ export const createMeetGpu = async (canvas: HTMLCanvasElement, top: HTMLCanvasEl
   };
 
   /** 방과 가구, 캐릭터를 한꺼번에 그린다. 그림을 다 굽기 전에는 false를 돌려주고, 그동안은 canvas 2D가 그린다 */
-  const drawInside = (frame: IMeetFrame, room: TRoom, { home, extras }: NonNullable<IScene["inside"]>) => {
+  const drawInside = (frame: IMeetFrame, room: TRoom, { home, extras, windows, placed }: NonNullable<IScene["inside"]>) => {
     const { view, scene, actors } = frame;
     const mine = actors.find(shown => shown.isMine);
     if (!mine) return false;
@@ -127,6 +127,9 @@ export const createMeetGpu = async (canvas: HTMLCanvasElement, top: HTMLCanvasEl
       isShared: true,
       extras,
       signs: signsOf(frame),
+      windows,
+      placed: placed?.(),
+      lamps: scene.glows(frame.darkness).map(lampOf),
       time: frame.time,
       strolled: 0,
       bed: 0,

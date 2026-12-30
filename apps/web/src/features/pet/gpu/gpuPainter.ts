@@ -3,7 +3,7 @@ import { GLASS } from "@/features/pet/components/Scenery";
 import { PARK_TILE } from "@/features/pet/components/stageArt";
 import { CURTAINS, FLOORS, WALLS, type IHome, type TFloorMaterial } from "@/features/pet/home";
 import type { IInk } from "@/features/pet/ink";
-import { castsShadow, type IPainter, type IStageExtra, type IStageFrame, type IView } from "@/features/pet/painter";
+import { castsShadow, type IPainter, type IStageExtra, type IStageFrame, type IStagePlaced, type IView } from "@/features/pet/painter";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { toStage } from "@/features/pet/rig";
 import { markInks } from "@/features/pet/stageMarks";
@@ -296,13 +296,12 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
     placeFigure(index, who);
   };
 
-  const drawItem = (item: IItem) => {
-    const { name, pivotX, pivotY, layer, playing } = item;
+  const drawItem = (item: IItem, { layer, isLit, isFlipped }: Pick<IStagePlaced, "layer" | "isLit" | "isFlipped"> = { layer: item.layer, isLit: frame.room.isLit(item), isFlipped: false }, hasShadow = true) => {
+    const { name, pivotX, pivotY, playing } = item;
     const { time } = frame;
     const look = lookOf(name);
-    const isLit = frame.room.isLit(item);
     const isOnGround = layer === "back" || layer === "floor";
-    if (isOnGround) groundShadow(pivotX + 2, item.box.bottom - 1, ((item.box.right - item.box.left) / 2) * 0.92, 7, 0.72 / (1 + item.drop.p / 60));
+    if (isOnGround && hasShadow) groundShadow(pivotX + 2, item.box.bottom - 1, ((item.box.right - item.box.left) / 2) * 0.92, 7, 0.72 / (1 + item.drop.p / 60));
 
     pen.within(() => {
       pen.translate(pivotX, pivotY - item.drop.p);
@@ -314,7 +313,7 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
         for (const { part, box } of item.moving) {
           if (BEHIND.has(part) !== isBehind || (part.startsWith("flame") && !isLit)) continue;
           pen.within(() => {
-            if (part === "hands") return drawHands(name);
+            if (part === "hands") return drawHands(name, isFlipped);
             MOTIONS[part]!(pen, box, time, playing > 0);
             stamp(spriteOf(`${name}/${part}`, () => furnitureInks(name).partOf(part), look), { ...options, glow: part.startsWith("flame") ? 1.1 : options.glow });
           });
@@ -327,8 +326,8 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
     });
   };
 
-  /** 시계는 지금 시각을 가리킨다 */
-  const drawHands = (name: string) => {
+  /** 시계는 지금 시각을 가리킨다. 좌우를 뒤집어 놓은 시계도 바늘은 바로 돈다 */
+  const drawHands = (name: string, isFlipped: boolean) => {
     const clock = CLOCKS[name];
     if (!clock) return;
     const [x, y, hourLength, minuteLength] = clock;
@@ -341,13 +340,23 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
     ] as const)
       pen.within(() => {
         pen.translate(x, y);
-        pen.rotate(angle);
+        pen.rotate(isFlipped ? -angle : angle);
         stamp(spriteOf(`hand/${length}`, () => handInks(length, width), { roundness: 3 }), { cast: [0.5, 0.9, 0.5] });
       });
   };
 
+  const drawPlaced = (placed: IStagePlaced) => {
+    const { item, place: move, shadow } = placed;
+    if (shadow) groundShadow(shadow[0], shadow[1] - 1, shadow[2], 7, 0.72 / (1 + item.drop.p / 60));
+    pen.within(() => {
+      move(pen);
+      drawItem(item, placed, false);
+    });
+  };
+
   const drawLayer = (layer: TLayer) => {
     for (const item of frame.room.state.items) if (item.layer === layer) drawItem(item);
+    for (const placed of frame.placed ?? []) if (placed.layer === layer && layer !== "floor") drawPlaced(placed);
   };
 
   const drawExtra = ({ key, inks, place: move, alpha, glow }: IStageExtra) =>
@@ -356,16 +365,18 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
       stamp(spriteOf(`extra/${key}`, inks, { roundness: 8 }), { alpha, glow });
     });
 
-  const drawWindow = () => {
+  /** dx는 방 그림의 창에서 옆으로 벗어난 거리다. pen도 그만큼 옮겨 놓고 부른다 */
+  const drawWindow = (dx: number) => {
     const { room, time, home } = frame;
     const { kind, curtain } = room.state;
-    gpu.draw(programs.sky, canvasTarget, { ...place, u_area: GLASS_AREA, u_glass: glass, u_time: time, ...skyUniforms(kind, room.isNight) }, { blend: "over", mesh: gpu.quad });
+    const [left, top, width, height] = GLASS_AREA;
+    gpu.draw(programs.sky, canvasTarget, { ...place, u_area: [left + dx, top, width, height], u_glass: glass, u_time: time, ...skyUniforms(kind, room.isNight) }, { blend: "over", mesh: gpu.quad });
     stamp(spriteOf("window", () => WINDOW_FRAME, { roundness: 6 }), { gloss: 0.14, cast: [2.4, 4, 0.5] });
     const { color } = CURTAINS[home.curtain];
     const cloth = props.get(`curtain/${color}`, () => createSprite(gpu, bakeInks(curtainInks(color), { ratio, roundness: 9, line: PROP_LINE })));
     stamp(cloth, { fabric: 0, glow: room.isNight ? 0 : 0.1, cast: [3, 4, 0.5] }, (x, y, out) => {
       const hem = Math.max(0, (y - 58) / 98);
-      out.x = x + (Math.sin(time * 0.8 + y * 0.045) * 1.3 + curtain * 7) * hem;
+      out.x = x + dx + (Math.sin(time * 0.8 + y * 0.045) * 1.3 + curtain * 7) * hem;
       out.y = y;
     });
     stamp(spriteOf("rod", () => CURTAIN_ROD, { roundness: 5 }), { gloss: 0.3, cast: [2, 4, 0.45] });
@@ -429,7 +440,11 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
     const { fade } = room.state;
     if (fade > 0 && oldStyle) gpu.draw(programs.room, canvasTarget, { ...paper, ...styleUniforms(oldStyle), u_alpha: Math.min(fade, 0.999) }, { blend: "over" });
     if (frame.scene === "love") drawLoveHearts();
-    drawWindow();
+    for (const dx of frame.windows ?? [0])
+      pen.within(() => {
+        pen.translate(dx, 0);
+        drawWindow(dx);
+      });
     drawLayer("wall");
     drawLayer("rug");
     drawLayer("back");
@@ -445,7 +460,7 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
   const drawRoom = () => {
     const { actor, spec, mate, mateSpec, isShared, room, home, scene: name, bed, darkness, time } = frame;
     const { beam, beamColor, figure, uniforms } = roomLight(frame);
-    const lamps = lampsIn(frame);
+    const lamps = [...lampsIn(frame), ...(frame.lamps ?? [])];
     light = { ...uniforms, ...lampUniforms(lamps) };
     const air: TUniforms = { u_time: time, u_beam: beam, u_beamColor: beamColor };
     const cast = [...(spec ? [{ index: 0, who: actor, spec }] : []), ...(isShared && mateSpec ? [{ index: 1, who: mate, spec: mateSpec }] : [])].sort((a, b) => a.who.ground + a.who.front - b.who.ground - b.who.front);
@@ -456,11 +471,13 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
     const isUp = (who: TActor) => !isBedUp && (who.mode === "held" || who.mode === "air");
     const isNear = (who: TActor) => isBedUp || who.ground >= room.floorBase - 2;
     // 바닥의 표시는 프레임마다 움직여서, 그 위에 놓이는 가구를 뒤쪽 장면에 미리 그려 두지 못한다.
-    const isFront = !frame.signs?.length && (cast.length > 0 ? cast.every(({ who }) => isNear(who)) : isNear(actor));
+    const { placed } = frame;
+    const isFront = !frame.signs?.length && !placed && (cast.length > 0 ? cast.every(({ who }) => isNear(who)) : isNear(actor));
     const { kind, items } = room.state;
-    const key = [view.ratio, view.originX, view.originY, name, isFront, darkness.toFixed(3), room.isNight, kind, frame.extras?.length, ...Object.values(home), ...items.map(room.isLit)].join();
+    const key = [view.ratio, view.originX, view.originY, name, isFront, darkness.toFixed(3), room.isNight, kind, frame.extras?.length, ...Object.values(home), ...items.map(room.isLit), ...(placed ?? []).map(each => each.key + each.isLit)].join();
+    const isRestless = !!placed?.some(({ item }) => item.playing > 0 || Math.abs(item.swing.v) + Math.abs(item.squash.v) + Math.abs(item.drop.p) + Math.abs(item.swing.p) + Math.abs(item.squash.p) > 0.01);
     const every = kind === "rain" || kind === "snow" || name === "love" ? BEHIND_SECONDS_LIVELY : BEHIND_SECONDS;
-    if (!isComplete || key !== behindKey || room.isBusy || time - behindAt >= every) {
+    if (!isComplete || key !== behindKey || room.isBusy || isRestless || time - behindAt >= every) {
       behindKey = key;
       behindAt = time;
       canvasTarget = behind;
@@ -472,11 +489,20 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
     gpu.draw(programs.behind, scene, { ...place, u_behind: behind!, ...(isMirrored ? { u_layer: layerAt(0) } : {}), u_ground: isMirrored ? actor.ground : NO_GROUND });
     for (const sign of frame.signs ?? []) drawExtra(sign);
 
-    for (const { index, who } of cast) if (!isNear(who) && !isUp(who)) placeActor(index, who);
-    if (!isFront) drawLayer("floor");
-    if (isBedUp) {
-      if (spec) drawBed();
-    } else for (const { index, who } of cast) if (isNear(who) && !isUp(who)) placeActor(index, who);
+    if (placed) {
+      // 자리를 따로 정한 가구는 깊이가 저마다 달라서 캐릭터와 한 줄로 세워 뒤에서부터 그린다.
+      const row = [
+        ...placed.filter(each => each.layer === "floor").map(each => ({ ground: each.ground, draw: () => drawPlaced(each) })),
+        ...cast.filter(({ who }) => !isUp(who)).map(({ index, who }) => ({ ground: who.ground + 0.5 + who.front, draw: () => placeActor(index, who) })),
+      ];
+      for (const { draw } of row.sort((a, b) => a.ground - b.ground)) draw();
+    } else {
+      for (const { index, who } of cast) if (!isNear(who) && !isUp(who)) placeActor(index, who);
+      if (!isFront) drawLayer("floor");
+      if (isBedUp) {
+        if (spec) drawBed();
+      } else for (const { index, who } of cast) if (isNear(who) && !isUp(who)) placeActor(index, who);
+    }
     drawLayer("ceiling");
     for (const { index, who } of cast) if (isUp(who)) placeActor(index, who);
     drawBeam(air, true);
