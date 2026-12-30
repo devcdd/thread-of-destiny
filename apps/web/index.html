@@ -13,6 +13,36 @@
         if (theme === "light" || theme === "dark") document.documentElement.dataset.theme = theme;
       } catch (error) {}
     </script>
+    <!-- 배포로 사라진 JS나 CSS를 가리키는 옛 HTML이 뜨면 React가 없어 흰 화면에 멈춘다. 한 번 새로 받고, 그래도 안 되면 다시 시도 버튼을 그린다. -->
+    <script>
+      (function () {
+        var KEY = "tod.assetReloadAt";
+        var hasFailed = false;
+        var onError = function (event) {
+          var url = event.target && (event.target.src || event.target.href);
+          var root = document.getElementById("root");
+          if (hasFailed || typeof url !== "string" || url.indexOf(location.origin + "/assets/") !== 0 || (root && root.firstChild)) return;
+          hasFailed = true;
+          // 저장소를 못 쓰면 새로 고침이 끝없이 돌 수 있어서 바로 버튼을 그린다.
+          var isRetried = true;
+          try {
+            isRetried = Date.now() - Number(sessionStorage.getItem(KEY)) < 30000;
+            sessionStorage.setItem(KEY, String(Date.now()));
+          } catch (error) {}
+          if (!isRetried) return location.reload();
+          var show = function () {
+            document.getElementById("root").innerHTML =
+              '<main role="alert" style="display:flex;min-height:100vh;flex-direction:column;align-items:center;justify-content:center;gap:16px;font-family:system-ui">' +
+              '<p style="margin:0">화면을 불러오지 못했어요</p>' +
+              '<button type="button" onclick="location.reload()" style="padding:12px 20px;border:0;border-radius:12px;background:#c4463c;color:#fff;font:inherit">다시 시도</button></main>';
+          };
+          if (document.readyState === "loading") document.addEventListener("DOMContentLoaded", show);
+          else show();
+        };
+        // script와 link의 error는 위로 올라오지 않아서 내려가는 길에 잡는다.
+        window.addEventListener("error", onError, true);
+      })();
+    </script>
     <title>운명의 실</title>
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
     <link rel="icon" href="/favicon-32.png" sizes="32x32" type="image/png" />
