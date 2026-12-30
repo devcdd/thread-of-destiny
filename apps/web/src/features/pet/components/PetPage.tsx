@@ -840,6 +840,8 @@ const PetGame = ({
               isOn={mode === value}
               isCompact={isTabsCompact}
               onClick={() => {
+                // 저장이 끝나면 돌보기로 돌아가서, 그사이 옮겨 간 탭에서 하던 일이 끊긴다.
+                if (isSaving) return;
                 expandTabs();
                 if (value !== mode) onAskDiscard(() => changeMode(value));
               }}
