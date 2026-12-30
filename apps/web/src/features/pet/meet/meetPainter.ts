@@ -6,6 +6,7 @@ import { drawFigure, figureOf, toStage } from "@/features/pet/rig";
 import type { TMarks } from "@/features/pet/stageMarks";
 import { createNight, veilNight } from "./nightPainter";
 import { contactShadow } from "./venuePieces";
+import type { TFootsteps } from "./footsteps";
 import type { IDrawable, IScene, ISceneView } from "./venueScene";
 import { venueLabelOf, type ISpotAt } from "./venues";
 import { dimWeather, drawWeather } from "./weatherPainter";
@@ -36,6 +37,7 @@ export interface IMeetFrame {
   scene: IScene;
   actors: IShownActor[];
   marks: TMarks;
+  footsteps: TFootsteps;
   time: number;
   darkness: number;
   /** 장소를 옮길 때 화면을 동그랗게 닫았다 여는 정도. 0.5에서 다 닫힌다 */
@@ -226,6 +228,31 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
     ctx.restore();
   };
 
+  /** 버튼을 누르면 쓸 것이 있는 자리. 바닥에 번지는 금빛 고리 위로 빛줄기 셋이 돈다 */
+  const drawTarget = (ctx: CanvasRenderingContext2D, x: number, y: number, time: number, pulse: number) => {
+    ctx.save();
+    ctx.translate(x, y);
+    ctx.scale(1, 0.3);
+    const glow = ctx.createRadialGradient(0, 0, 24, 0, 0, 66);
+    glow.addColorStop(0, "rgba(255, 214, 110, 0)");
+    glow.addColorStop(0.55, `rgba(255, 210, 96, ${0.4 + pulse * 0.2})`);
+    glow.addColorStop(1, "rgba(255, 196, 72, 0)");
+    ctx.fillStyle = glow;
+    ctx.fillRect(-66, -66, 132, 132);
+    ctx.lineCap = "round";
+    for (const [width, color] of [[9, "rgba(238, 146, 38, 0.55)"], [5.4, "#ffd45e"], [2, "#fff7d6"]] as const) {
+      ctx.lineWidth = width;
+      ctx.strokeStyle = color;
+      for (let i = 0; i < 3; i++) {
+        const from = time * 1.3 + (i * Math.PI * 2) / 3;
+        ctx.beginPath();
+        ctx.arc(0, 0, 49 + pulse * 3, from, from + 1.45);
+        ctx.stroke();
+      }
+    }
+    ctx.restore();
+  };
+
   /** hasCast면 눕는 그림자를 GPU가 그려서 발밑 그늘만 그린다 */
   const drawShadow = (ctx: CanvasRenderingContext2D, { place, lift, ground }: TActor, hasCast = false) => {
     const near = 1 / (1 + Math.max(0, lift) / 110);
@@ -284,7 +311,7 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
       gpu.resize(canvas.width, canvas.height);
     },
     draw(frame: IMeetFrame) {
-      const { zoom, ratio, view, scene, actors, marks, time, darkness, iris, target, partnerName, isStill } = frame;
+      const { zoom, ratio, view, scene, actors, marks, footsteps, time, darkness, iris, target, partnerName, isStill } = frame;
       const shot = gpu?.draw(frame);
       const onGpu = shot?.actors;
       wipeOver();
@@ -311,15 +338,10 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
           drawPortal(under, portal.x, portal.ground + 4, isStill ? 0 : time, pulse);
         }
         if (target) {
-          under.strokeStyle = `rgba(255, 211, 107, ${0.7 + pulse * 0.3})`;
-          under.lineWidth = 4.5;
-          under.setLineDash([10, 9]);
-          under.lineDashOffset = isStill ? 0 : -time * 22;
-          under.beginPath();
-          under.ellipse(target.x, target.ground + 3, 50, 15, 0, 0, Math.PI * 2);
-          under.stroke();
-          under.setLineDash([]);
+          drawTarget(under, target.x, target.ground + 3, isStill ? 0 : time, pulse);
         }
+
+        footsteps.draw(under, view);
 
         const list: (IDrawable & { onGpu?: TActor })[] = scene.drawables(view);
         // 앉은 자리와 깊이가 같은 의자보다 캐릭터를 나중에 그린다.

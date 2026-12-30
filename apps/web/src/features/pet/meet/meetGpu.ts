@@ -72,7 +72,16 @@ const lightOf = ({ scene, darkness }: IMeetFrame) => {
 const depthOf = ({ actor }: IShownActor) => actor.ground + actor.front;
 
 const RING = inkOfSvg('<ellipse cx="0" cy="0" rx="40" ry="12" fill="none" stroke="#fffdf0" stroke-width="3"/>', { wobble: 0 });
-const TARGET_RING = inkOfSvg('<ellipse cx="0" cy="0" rx="50" ry="15" fill="none" stroke="#ffd36b" stroke-width="4.5" stroke-dasharray="10 9"/>', { wobble: 0 });
+/** 셋으로 나뉜 고리. 눕히기 전의 동그라미라 놓을 때 세로로 누르고 돌린다 */
+const TARGET_RING = inkOfSvg(
+  [0, 1, 2]
+    .map(i => {
+      const [from, to] = [(i * Math.PI * 2) / 3, (i * Math.PI * 2) / 3 + 1.45].map(a => `${(Math.cos(a) * 50).toFixed(2)} ${(Math.sin(a) * 50).toFixed(2)}`);
+      return `<path d="M${from} A50 50 0 0 1 ${to}" fill="none" stroke="#ffcf4d" stroke-width="7" stroke-linecap="round"/>`;
+    })
+    .join(""),
+  { wobble: 0 },
+);
 
 /** 길목과 쓸 것이 있는 자리를 바닥에 표시하는 고리. meetPainter가 canvas 2D로 그리는 것과 같은 자리다 */
 const signsOf = ({ scene, target, view, time, isStill }: IMeetFrame): IStageExtra[] => {
@@ -89,7 +98,18 @@ const signsOf = ({ scene, target, view, time, isStill }: IMeetFrame): IStageExtr
       alpha: 0.4 + pulse * 0.3,
       glow: 1,
     }));
-  if (target) signs.push({ key: "targetRing", inks: () => TARGET_RING, place: pen => pen.translate(target.x, target.ground + 3), alpha: 0.7 + pulse * 0.3, glow: 1 });
+  if (target)
+    signs.push({
+      key: "targetRing",
+      inks: () => TARGET_RING,
+      place: pen => {
+        pen.translate(target.x, target.ground + 3);
+        pen.scale(1, 0.3);
+        if (!isStill) pen.rotate(time * 1.3);
+      },
+      alpha: 0.8 + pulse * 0.2,
+      glow: 1.2,
+    });
   return signs;
 };
 

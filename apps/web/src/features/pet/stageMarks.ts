@@ -1,4 +1,5 @@
-import { drawInks, inkOfSvg, type IInk } from "./ink";
+import { inkOfSvg, type IInk } from "./ink";
+import { sculpt } from "./meet/sculpt";
 import type { TMark } from "./actor";
 
 /** 캐릭터 둘레로 떠오르거나 튀는 작은 표시. 24 x 24 그림이고 가운데가 (12, 12)다 */
@@ -44,6 +45,19 @@ export const markInks = (mark: TMark, color: string, wobble = 0.6) => {
   if (cached) return cached;
   const made = inkOfSvg(ART[mark].replaceAll("currentColor", color), { width: 2.2, wobble });
   inks.set(key, made);
+  return made;
+};
+
+/** 표시 한 칸(24)을 구울 화소 수의 배율. 1.4배까지 커지고 화면 배율은 3배까지라 넉넉히 잡는다 */
+const BAKED_RATIO = 3.4;
+const baked = new Map<string, ReturnType<typeof sculpt>>();
+/** canvas 2D에 찍을 표시. GPU로 그릴 때처럼 볼록하게 한 번만 굽는다 */
+const bakedMark = (mark: TMark, color: string) => {
+  const key = mark + color;
+  const cached = baked.get(key);
+  if (cached) return cached;
+  const made = sculpt(markInks(mark, color, 0), BAKED_RATIO, { sunFrom: [-0.46, -0.62, 0.635], roundness: 4.5, isPlain: true });
+  baked.set(key, made);
   return made;
 };
 
@@ -128,8 +142,9 @@ export const createMarks = (random: () => number = Math.random) => {
         ctx.translate(x, y);
         ctx.rotate(angle);
         ctx.scale(size, size);
-        ctx.translate(-12, -12);
-        drawInks(ctx, markInks(mark, color), { alpha });
+        ctx.globalAlpha *= alpha;
+        const { box, image } = bakedMark(mark, color);
+        ctx.drawImage(image, box.left - 12, box.top - 12, box.right - box.left, box.bottom - box.top);
         ctx.restore();
       });
     },

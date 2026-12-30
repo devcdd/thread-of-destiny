@@ -4,7 +4,7 @@ import type { IStageExtra, IStagePlaced } from "@/features/pet/painter";
 import type { IRoom } from "@/features/pet/room/roomPlan";
 import { createRoom, FLOOR_END, type TRoom, type TSky } from "@/features/pet/stageRoom";
 import { isGreen, shiftOf } from "@/features/pet/gpu/tint";
-import { createGround, daylightOf, paintCloud, paintHaze, paintMoon, paintSky, paintSun } from "./skyPainter";
+import { createGround, daylightOf, paintCloud, paintHaze, paintMoon, paintSky, paintSun, type TSurface } from "./skyPainter";
 import { paintWater } from "./waterPainter";
 import { createStillKiln } from "./stillKiln";
 import { createOurHome } from "@/features/pet/room/roomScene";
@@ -37,6 +37,8 @@ export interface IScene {
   venue: IVenue;
   isNight: boolean;
   weather: TSky["kind"];
+  /** 바깥 장소의 바닥 */
+  surface?: TSurface;
   /** 집 안이면 그 방이다 */
   room?: TRoom;
   /**
@@ -289,6 +291,7 @@ const createOutdoor = (venue: IVenue, look: ILook): IScene => {
     venue,
     isNight,
     weather: look.sky?.kind ?? "clear",
+    surface: layout.surface ?? "grass",
     frame: { top: 0, bottom: 1070 },
     resize: ratio => kiln.setRatio(Math.min(ratio, BAKE_RATIO)),
     release() {

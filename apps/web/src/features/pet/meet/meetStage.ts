@@ -2,6 +2,7 @@ import { createActor, DUET_VARIANTS, springTo, type ISpring, type IWorld, type T
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { FACES, holdingOf } from "@/features/pet/petStage";
 import { createMarks } from "@/features/pet/stageMarks";
+import { createFootsteps } from "./footsteps";
 import type { TSky } from "@/features/pet/stageRoom";
 import { createMeetPainter, type IMeetFrame, type IMeetGpu, type IShownActor } from "./meetPainter";
 import { createScene, type IScene } from "./venueScene";
@@ -132,6 +133,7 @@ const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(mi
 export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, start: TVenueId, isStill: boolean) => {
   const painter = createMeetPainter(canvas);
   const marks = createMarks();
+  const footsteps = createFootsteps();
   const me = createActor({ x: 0, ground: 0 });
   const mate = createActor({ x: 0, ground: 0, phase: 2.2 });
   me.setDriven(true);
@@ -262,6 +264,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     zoom = zoomOf(scene);
     myWorld = worldOf(true);
     mateWorld = worldOf(false);
+    footsteps.enter(id, scene.surface);
   };
 
   const isMateHere = () => !!input?.mate && mateAt === venueId;
@@ -639,6 +642,11 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     if (here) mate.update(dt, mateWorld);
     scene.update(dt, myWorld);
     marks.update(dt);
+    if (!isStill) {
+      footsteps.follow(0, me);
+      if (here) footsteps.follow(1, mate);
+      footsteps.update(dt);
+    }
     springTo(cam, camGoal(), 1.6, 1, dt);
     springTo(foot, footGoal(), 1.6, 1, dt);
 
@@ -671,6 +679,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       scene,
       actors,
       marks,
+      footsteps,
       partnerName: input.names.mate,
       time,
       darkness: scene.isNight ? (venue.isHome ? 0.34 : 0.46) : 0,
@@ -682,7 +691,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   };
 
   const isQuick = () =>
-    me.isWalking || !!me.act || me.isLively || (isMateHere() && (mate.isWalking || !!mate.act || mate.isLively)) || marks.isBusy || !!iris || isLineMoving("me") || isLineMoving("mate") || Math.abs(cam.v) > 0.5 || Math.abs(foot.v) > 0.5 || (!!scene.ball && (Math.abs(scene.ball.vx) > 1 || scene.ball.lift > 0));
+    me.isWalking || !!me.act || me.isLively || (isMateHere() && (mate.isWalking || !!mate.act || mate.isLively)) || marks.isBusy || footsteps.isBusy || !!iris || isLineMoving("me") || isLineMoving("mate") || Math.abs(cam.v) > 0.5 || Math.abs(foot.v) > 0.5 || (!!scene.ball && (Math.abs(scene.ball.vx) > 1 || scene.ball.lift > 0));
 
   const tick = (now: number) => {
     if (!isRunning) return;
