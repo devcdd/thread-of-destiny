@@ -26,7 +26,9 @@ export interface IBakeOptions {
   skin?: string;
   isHair?: (ink: IInk) => boolean;
   /** 바깥선 굵기 */
-  line?: number;
+  line: number;
+  /** 손그림처럼 납작하게 굽는다. 겹친 조각이 번진 그늘을 드리우지 않고, 주름은 파지 않고 선으로만 남긴다 */
+  isPlain?: boolean;
   /** 짝 없이 홀로 그은 검은 선의 색 */
   bareLine?: string;
   /** 면 위에 홀로 그은 검은 선을 그 면에 파인 이음매로 본다. 안경테처럼 면 위에 얹힌 선이 있는 그림에서는 켜지 않는다 */
@@ -45,7 +47,6 @@ const MARGIN = 9;
 /** 그늘이 번지는 폭. 높이 칸의 두 배인 칸으로 잰다 */
 const SOFTNESS = 2;
 const INK = "#2d2b28";
-const LINE = 1.05;
 const BARE_LINE = "#5b4644";
 /** 그림보다 훨씬 큰 네모. 도형 바깥만 남기고 자를 때 쓴다 */
 const FAR = 4000;
@@ -103,11 +104,11 @@ const seamlessClip = ({ back, front }: NonNullable<IBakeOptions["merge"]>) => {
   ] as const;
 };
 
-interface IPaintOptions extends Required<Pick<IBakeOptions, "ratio" | "line" | "bareLine">>, Pick<IBakeOptions, "isHair" | "merge"> {
+interface IPaintOptions extends Required<Pick<IBakeOptions, "ratio" | "line" | "bareLine">>, Pick<IBakeOptions, "isHair" | "merge" | "isPlain"> {
   seams: Map<IInk, IInk>;
 }
 
-const paintInks = (ctx: CanvasRenderingContext2D, inks: IInk[], { ratio, line, bareLine, isHair, merge, seams }: IPaintOptions) => {
+const paintInks = (ctx: CanvasRenderingContext2D, inks: IInk[], { ratio, line, bareLine, isHair, merge, isPlain, seams }: IPaintOptions) => {
   let widened: { ink: IInk; width: number } | undefined;
   const filled: IInk[] = [];
   const clips = merge && seamlessClip(merge);
@@ -133,7 +134,7 @@ const paintInks = (ctx: CanvasRenderingContext2D, inks: IInk[], { ratio, line, b
         ctx.fill(path, ink.rule);
         if (edge && inner > 0) strokeWith(ctx, path, ink.fill!, inner, cap);
       };
-      if (ink.fillOpacity > 0.9 && filled.length > 0 && ink.area > 24) {
+      if (!isPlain && ink.fillOpacity > 0.9 && filled.length > 0 && ink.area > 24) {
         // 겹친 조각이 바로 밑 조각에 드리우는 그늘. 그림이 없는 자리에는 남지 않는다.
         const depth = Math.min(1, Math.sqrt(ink.area) / 40);
         ctx.save();
@@ -233,7 +234,7 @@ const drawShape = (ctx: CanvasRenderingContext2D, ink: IInk, width = ink.width) 
   }
 };
 
-export const bakeInks = (inks: IInk[], { ratio, roundness, skin, isHair, line = LINE, bareLine = BARE_LINE, hasSeams = false, merge, area, cells = CELLS }: IBakeOptions): ISheet => {
+export const bakeInks = (inks: IInk[], { ratio, roundness, skin, isHair, line, isPlain = false, bareLine = BARE_LINE, hasSeams = false, merge, area, cells = CELLS }: IBakeOptions): ISheet => {
   const tight = boxOf(inks);
   const box: IBox = area ?? { left: Math.floor(tight.left - MARGIN), top: Math.floor(tight.top - MARGIN), right: Math.ceil(tight.right + MARGIN), bottom: Math.ceil(tight.bottom + MARGIN) };
   const columns = (box.right - box.left) * cells;
@@ -252,7 +253,7 @@ export const bakeInks = (inks: IInk[], { ratio, roundness, skin, isHair, line = 
       const surface = surfaceUnder(ink, inks.slice(0, index).filter(each => each.fill && each.fillOpacity > 0.9));
       if (surface && !isSameShape(surface, ink)) seams.set(ink, surface);
     }
-  paintInks(ctx, inks, { ratio, line, bareLine, isHair, merge, seams });
+  paintInks(ctx, inks, { ratio, line, bareLine, isHair, merge, isPlain, seams });
 
   const cover = gridOf(columns, rows);
   const relief = new Float32Array(columns * rows * 4);
@@ -351,6 +352,7 @@ export const bakeInks = (inks: IInk[], { ratio, roundness, skin, isHair, line = 
         });
         continue;
       }
+      if (isPlain && isGroove(ink)) continue;
       const region = regionOf(own, 2);
       const mask = coverOf(region, pen => drawShape(pen, ink));
       if (isGroove(ink) || seams.has(ink)) {

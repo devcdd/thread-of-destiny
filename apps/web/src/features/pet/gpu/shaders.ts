@@ -77,19 +77,10 @@ out vec4 o_color;
 uniform sampler2D u_paint;
 uniform sampler2D u_relief;
 uniform float u_alpha;
-uniform float u_puff;
 uniform float u_gloss;
-uniform float u_shine;
 uniform float u_glow;
-uniform sampler2D u_cast;
-uniform vec4 u_castBox;
-uniform vec2 u_castShift;
-uniform vec3 u_castTint;
-uniform float u_castStrength;
+/** 0은 면, 1은 니트, 4는 짧은 털, 5는 러그의 긴 털이다. -1은 결을 넣지 않는다 */
 uniform int u_fabric;
-/** 베어 문 자리의 가운데와 반지름 */
-uniform vec3 u_bites[6];
-uniform int u_biteCount;
 ${COMMON}
 ${LIGHTING}
 
@@ -110,14 +101,8 @@ vec3 fabricAt(vec2 p) {
     vec2 d = vec2(stitchAt(q + vec2(0.06, 0.0)) - h, stitchAt(q + vec2(0.0, 0.08)) - h) / vec2(0.06, 0.08);
     return vec3(d * vec2(0.17, 0.12), (h - 0.55) * 0.2) * smoothstep(1.5, 0.6, pixel);
   }
-  if (u_fabric == 2) {
-    float twill = sin((p.x * 0.8 + p.y) * 5.0);
-    float thread = noise(vec2(p.x * 2.6 + p.y * 1.2, p.y * 0.8));
-    float wash = noise(p * vec2(0.16, 0.07) + 3.0) - 0.45;
-    return vec3(vec2(0.05, 0.06) * twill * smoothstep(0.9, 0.35, pixel), (thread - 0.5) * 0.16 * smoothstep(1.4, 0.5, pixel) + wash * 0.3);
-  }
   if (u_fabric == 4) {
-    // 봉제 인형과 플리스의 짧은 털. 잘게 서 있어서 결보다는 보송한 얼룩으로 보인다.
+    // 봉제 인형의 짧은 털. 잘게 서 있어서 결보다는 보송한 얼룩으로 보인다.
     vec2 a = p * vec2(2.1, 1.7), b = p * vec2(4.3, 3.6) + 9.0;
     float tuft = noise(a), hairs = noise(b);
     vec2 d = vec2(noise(a + vec2(0.5, 0.0)) - tuft, noise(a + vec2(0.0, 0.5)) - tuft) * 0.62 * smoothstep(1.5, 0.5, pixel);
@@ -138,102 +123,53 @@ vec3 fabricAt(vec2 p) {
   return vec3((vec2(noise(p * 2.4 + vec2(0.5, 0.0)), noise(p * 2.4 + vec2(0.0, 0.5))) - fine) * 0.16 * smoothstep(1.3, 0.4, pixel), 0.0);
 }
 
-/** 정수리에서 흘러내리는 결. x는 몇 번째 가닥인지, y는 정수리에서 잰 길이다 */
-vec2 strandOf(vec2 p) {
-  vec2 d = p - vec2(100.0, 18.0);
-  float spread = 14.0 + 48.0 * smoothstep(-6.0, 74.0, d.y);
-  return vec2(d.x / spread, length(vec2(d.x * 0.72, d.y)));
-}
-
 void main() {
   vec4 paint = texture(u_paint, v_uv);
   if (paint.a * u_alpha < 0.003) discard;
   vec3 albedo = toLinear(paint.rgb / paint.a);
-  vec4 relief = texture(u_relief, v_reliefUv);
+  vec2 relief = texture(u_relief, v_reliefUv).xy;
   mat2 turn = mat2(v_turn.xy, v_turn.zw);
   float size = sqrt(abs(determinant(turn)));
-  vec2 slope = transpose(inverse(turn)) * relief.xy * size * u_puff;
-  float skin = clamp(relief.z, 0.0, 1.0);
-  float hair = clamp(relief.w, 0.0, 1.0);
+  vec2 slope = transpose(inverse(turn)) * relief * size;
 
-  float ring = 0.0;
-  if (hair > 0.01) {
-    vec2 strand = strandOf(v_rest);
-    float broad = noise(vec2(strand.x * 6.0 + 40.0, strand.y * 0.022));
-    float fine = noise(vec2(strand.x * 22.0 + 90.0, strand.y * 0.03));
-    // 머리카락은 가닥이 뭉친 덩어리로 갈라진다. 덩어리마다 가운데가 볼록하고 사이에 골이 진다.
-    float lock = strand.x * 4.6 + (noise(vec2(strand.x * 2.1 + 9.0, strand.y * 0.018)) - 0.5) * 1.1 + 0.5;
-    float place = fract(lock);
-    float own = noise(vec2(floor(lock) * 3.7 + 20.0, 0.5));
-    float parted = smoothstep(16.0, 62.0, strand.y);
-    float crease = smoothstep(0.13, 0.0, min(place, 1.0 - place)) * parted;
-    albedo *= mix(1.0, (0.88 + 0.14 * broad + 0.1 * fine) * (0.92 + 0.16 * own) * (1.0 - 0.3 * crease), hair);
-    albedo *= mix(1.0, mix(0.9, 1.22, smoothstep(10.0, 150.0, strand.y)), hair);
-    slope.x += hair * ((0.5 - place) * 0.7 * parted + (broad - 0.5) * 0.24 + (fine - 0.5) * 0.2);
-    // 머리를 두르는 윤기 띠. 덩어리마다 둥글게 맺히고 골에서 옅어진다.
-    float bow = 1.0 - pow(2.0 * place - 1.0, 2.0);
-    float middle = strand.y - 37.0 - (own - 0.5) * 3.6 - (1.0 - bow) * 1.4 + strand.x * strand.x * 6.0;
-    float reach = 1.4 + (5.4 + 2.0 * own) * sqrt(max(bow, 0.0));
-    float crown = smoothstep(1.0, 0.05, abs(middle) / reach) * smoothstep(1.14, 0.5, abs(strand.x + 0.06)) * (0.5 + 0.5 * bow) * (0.66 + 0.4 * fine);
-    float sheen = exp(-pow((strand.y - 36.0) / 17.0, 2.0)) * 0.16;
-    float tips = exp(-pow((strand.y - 122.0 - (own - 0.5) * 22.0) / 12.0, 2.0)) * 0.26 * bow;
-    ring = hair * (crown * 0.95 + sheen + tips) * u_shine;
-  }
-
-  float cloth = (1.0 - skin) * (1.0 - hair);
-  if (u_fabric >= 0 && cloth > 0.01) {
+  if (u_fabric >= 0) {
     vec3 grain = fabricAt(v_rest);
-    slope += grain.xy * cloth;
-    albedo *= 1.0 + grain.z * cloth;
-  }
-
-  if (u_castStrength > 0.0) {
-    float soft = texture(u_cast, (v_rest - u_castShift - u_castBox.xy) / u_castBox.zw).r;
-    albedo *= mix(vec3(1.0), u_castTint, smoothstep(0.1, 0.92, soft) * u_castStrength);
+    slope += grain.xy;
+    albedo *= 1.0 + grain.z;
   }
 
   vec3 n = normalize(vec3(-slope, 1.0));
   float sun = sunOn(n);
   float edge = 1.0 - n.z;
 
-  // 살갗은 그늘이 붉게, 천은 보랏빛으로 진다.
-  vec3 shade = mix(u_shade, vec3(0.93, 0.70, 0.66) * (0.5 + 0.5 * u_shade / max(luma(u_shade), 0.001) * 0.72), skin);
-  vec3 light = mix(shade, vec3(1.07, 1.05, 1.02), sun) * u_sunColor;
+  vec3 light = mix(u_shade, vec3(1.07, 1.05, 1.02), sun) * u_sunColor;
   light += lampsOn(n, v_at, 46.0);
   vec3 color = albedo * light;
 
-  // 천과 살갗의 보송한 가장자리
-  color += albedo * u_sunColor * edge * edge * mix(0.42, 0.20, skin) * (1.0 - hair * 0.7);
+  // 천의 보송한 가장자리
+  color += albedo * u_sunColor * edge * edge * 0.42;
   // 뒤에서 넘어온 빛이 오른쪽 위 테두리에 맺힌다.
   float rim = smoothstep(0.34, 0.9, edge) * smoothstep(0.1, 0.9, dot(n.xy, vec2(u_sunFrom.x > 0.0 ? -0.82 : 0.82, -0.57)));
   color += (albedo * 0.7 + 0.05) * vec3(1.0, 0.88, 0.84) * u_sunColor * rim * 0.55;
 
   vec3 halfway = normalize(u_sunFrom + vec3(0.0, 0.0, 1.0));
   float spec = pow(max(dot(n, halfway), 0.0), 42.0);
-  float shiny = u_fabric == 3 ? cloth : 0.0;
-  color += u_sunColor * spec * (u_gloss + skin * 0.05 + shiny * 0.3);
-  // 가죽과 나일론은 창문이 비친 것처럼 넓은 빛이 한 줄 더 맺힌다.
-  color += (albedo * 0.6 + 0.12) * u_sunColor * shiny * smoothstep(0.86, 0.97, dot(n, normalize(vec3(-0.5, -0.36, 0.78)))) * 0.55;
-  color += (albedo * 1.35 + vec3(0.19, 0.16, 0.13)) * u_sunColor * ring;
+  color += u_sunColor * spec * u_gloss;
   color += albedo * u_glow;
 
-  float alpha = paint.a * u_alpha;
-  for (int i = 0; i < u_biteCount; i++) {
-    float bitten = length(v_rest - u_bites[i].xy) - u_bites[i].z;
-    color *= mix(0.72, 1.0, smoothstep(0.0, 2.4, bitten));
-    alpha *= smoothstep(-0.25, 0.25, bitten);
-  }
-  o_color = vec4(color, 1.0) * alpha;
+  o_color = vec4(color, 1.0) * paint.a * u_alpha;
 }`;
 
-/** 부위가 아래 부위에 드리우는 그늘. 아래 색에 곱한다 */
-export const SHADE_FRAGMENT = `
+/** 그림이 아래에 드리우는 그늘. 아래 색에 곱한다. from과 to는 번진 실루엣에서 그늘이 시작해 가장 짙어지는 자리다 */
+export const shadeFragment = (from: number, to: number) => `
 in vec2 v_uv;
 out vec4 o_color;
 uniform sampler2D u_soft;
 uniform vec3 u_tint;
 uniform float u_strength;
 void main() {
-  float dark = smoothstep(0.12, 0.95, texture(u_soft, v_uv).r) * u_strength;
+  float dark = smoothstep(${from.toFixed(3)}, ${to.toFixed(3)}, texture(u_soft, v_uv).r) * u_strength;
   o_color = vec4(mix(vec3(1.0), u_tint, dark), 1.0);
 }`;
+
+export const SHADE_FRAGMENT = shadeFragment(0.12, 0.95);

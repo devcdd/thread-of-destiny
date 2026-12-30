@@ -12,6 +12,7 @@ import { BEHIND, CLOCKS, MOTIONS, WALL_HEARTS, type IItem, type TLayer } from "@
 import { ART_HEIGHT, CENTER_X } from "@/features/pet/stageView";
 import { bakeInks } from "./bake";
 import { createFigurePainter } from "./figure";
+import { FIGURE_FRAGMENT, FIGURE_SHADE_FRAGMENT } from "./figureShaders";
 import { Gpu, type IProgram, type ITarget, type ITexture, type TUniforms } from "./gl";
 import { HALL_LIGHT, lampsIn, lampUniforms, parkLamp, parkLight, roomLight, skyUniforms, type ILamp } from "./light";
 import { BEHIND_FRAGMENT, BRIGHT_FRAGMENT, CAST_FRAGMENT, CAST_SLANT, LAYER_FRAGMENT, PAINTED_FRAGMENT, POST_FRAGMENT, SPOT_FRAGMENT, SPREAD_FRAGMENT } from "./lightShaders";
@@ -111,6 +112,8 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
   const programs = {
     sprite: gpu.program(SPRITE_FRAGMENT, SPRITE_VERTEX),
     shade: gpu.program(SHADE_FRAGMENT, SPRITE_VERTEX),
+    figure: gpu.program(FIGURE_FRAGMENT, SPRITE_VERTEX),
+    figureShade: gpu.program(FIGURE_SHADE_FRAGMENT, SPRITE_VERTEX),
     room: gpu.program(ROOM_FRAGMENT, PLACE_VERTEX),
     sky: gpu.program(SKY_FRAGMENT, PATCH_VERTEX),
     air: gpu.program(AIR_FRAGMENT, PATCH_VERTEX),
@@ -241,13 +244,9 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
       ...place,
       ...light,
       u_alpha: alpha * pen.globalAlpha,
-      u_puff: 1,
       u_gloss: gloss,
-      u_shine: 0,
       u_glow: glow,
       u_fabric: fabric,
-      u_castStrength: 0,
-      u_biteCount: 0,
     });
   };
 

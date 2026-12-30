@@ -1,5 +1,6 @@
+import { lightFigure } from "./gpu/figureLight";
 import { createPartsOf, ON_FACE, type IPart } from "./gpu/figureParts";
-import { lightOnce, type TSunFrom } from "./gpu/lightOnce";
+import type { TSunFrom } from "./gpu/lightOnce";
 import type { IBox } from "./ink";
 import type { ICharacterSpec } from "./parts.js";
 import { drawFigure, figureOf, restPose, type IPlace } from "./rig";
@@ -20,16 +21,18 @@ interface IPiece {
 }
 
 /** 부위가 아래 부위에 드리우는 그늘. 그림 좌표로 잰다 */
-const CASTS: Record<string, { dy: number; blur: number; color: string }> = {
-  head: { dy: 5.5, blur: 5, color: "rgba(70, 40, 84, 0.5)" },
-  "hair-front": { dy: 4, blur: 4, color: "rgba(140, 58, 52, 0.42)" },
-  "hood-front": { dy: 3.6, blur: 4, color: "rgba(140, 58, 52, 0.42)" },
-  hat: { dy: 3.6, blur: 4, color: "rgba(120, 52, 56, 0.4)" },
-  torso: { dy: 2.6, blur: 3, color: "rgba(70, 40, 84, 0.34)" },
-  bottom: { dy: 2.6, blur: 3, color: "rgba(110, 56, 60, 0.36)" },
-  glasses: { dy: 1.6, blur: 1.6, color: "rgba(120, 52, 56, 0.34)" },
+const CASTS: Record<string, { dy: number; color: string }> = {
+  head: { dy: 5.5, color: "rgba(70, 40, 84, 0.3)" },
+  "hair-front": { dy: 4, color: "rgba(140, 58, 52, 0.25)" },
+  "hood-front": { dy: 3.6, color: "rgba(140, 58, 52, 0.25)" },
+  hat: { dy: 3.6, color: "rgba(120, 52, 56, 0.24)" },
+  torso: { dy: 2.6, color: "rgba(70, 40, 84, 0.2)" },
+  bottom: { dy: 2.6, color: "rgba(110, 56, 60, 0.22)" },
+  glasses: { dy: 1.6, color: "rgba(120, 52, 56, 0.2)" },
 };
-const PROP_CAST = { dy: 2.2, blur: 2.4, color: "rgba(70, 40, 84, 0.32)" };
+const PROP_CAST = { dy: 2.2, color: "rgba(70, 40, 84, 0.2)" };
+/** 그늘의 가장자리가 풀리는 폭 */
+const CAST_BLUR = 0.8;
 const FLAT = new Set(["effect", "back-effect"]);
 
 const isOnFace = ({ part }: IPart) => part === "lids" || ON_FACE.has(part);
@@ -52,7 +55,7 @@ const keyAt = ({ key }: IPart, ratio: number) => `${ratio} ${key}`;
 const pieceOf = (part: IPart, hasShine: boolean): IPiece => {
   const { box, paint, relief } = part.bake();
   const isFlat = isOnFace(part) || part.role === "cover" || relief.width <= 1;
-  return { box, image: isFlat ? paint : lightOnce(paint, relief, { sunFrom: SUN, puff: part.part === "head" ? 0.72 : 1, shine: hasShine ? 1 : 0.35, from: { left: box.left, top: box.top, width: box.right - box.left } }) };
+  return { box, image: isFlat ? paint : lightFigure(paint, relief, { sunFrom: SUN, puff: part.part === "head" ? 0.72 : 1, hasShine, from: { left: box.left, top: box.top, width: box.right - box.left } }) };
 };
 
 /** 화소 배율은 조금만 달라도 따로 구워야 해서 몇 단계로만 나눈다 */
@@ -84,7 +87,7 @@ const compose = (canvas: HTMLCanvasElement, parts: IPart[], ratio: number, view:
       ctx.save();
       ctx.globalCompositeOperation = "source-atop";
       ctx.shadowColor = cast.color;
-      ctx.shadowBlur = cast.blur * scale;
+      ctx.shadowBlur = CAST_BLUR * scale;
       ctx.shadowOffsetY = cast.dy * scale;
       ctx.drawImage(image, ...place);
       ctx.restore();

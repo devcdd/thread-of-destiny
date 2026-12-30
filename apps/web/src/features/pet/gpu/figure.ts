@@ -31,37 +31,30 @@ const ON_CLOTH = [0.5, 0.4, 0.56] as const;
 
 /** 부위가 그 아래 부위에 드리우는 그늘의 방향과 진하기 */
 const CASTS: Record<string, ICast> = {
-  head: { dx: 1.6, dy: 7, strength: 0.75, tint: ON_CLOTH },
-  "hood-front": { dx: 1.2, dy: 4.4, strength: 0.7, tint: ON_SKIN },
-  hat: { dx: 1, dy: 4, strength: 0.55, tint: ON_SKIN },
-  glasses: { dx: 0.6, dy: 2.2, strength: 0.3, tint: ON_SKIN },
-  torso: { dx: 0.4, dy: 3.4, strength: 0.5, tint: ON_CLOTH },
-  bottom: { dx: 0.4, dy: 3.4, strength: 0.6, tint: ON_SKIN },
-  "arm-l": { dx: 1.8, dy: 2.4, strength: 0.42, tint: ON_CLOTH },
-  "arm-r": { dx: 1.8, dy: 2.4, strength: 0.42, tint: ON_CLOTH },
-  "lift-l": { dx: 1.8, dy: 2.4, strength: 0.42, tint: ON_SKIN },
-  "lift-r": { dx: 1.8, dy: 2.4, strength: 0.42, tint: ON_SKIN },
-  "held-l": { dx: 1.6, dy: 2.8, strength: 0.45, tint: ON_CLOTH },
-  "held-r": { dx: 1.6, dy: 2.8, strength: 0.45, tint: ON_CLOTH },
-  front: { dx: 1, dy: 3, strength: 0.5, tint: ON_CLOTH },
-  food: { dx: 0.8, dy: 2.4, strength: 0.4, tint: ON_SKIN },
+  head: { dx: 1.6, dy: 7, strength: 0.46, tint: ON_CLOTH },
+  "hood-front": { dx: 1.2, dy: 4.4, strength: 0.43, tint: ON_SKIN },
+  hat: { dx: 1, dy: 4, strength: 0.34, tint: ON_SKIN },
+  glasses: { dx: 0.6, dy: 2.2, strength: 0.19, tint: ON_SKIN },
+  torso: { dx: 0.4, dy: 3.4, strength: 0.31, tint: ON_CLOTH },
+  bottom: { dx: 0.4, dy: 3.4, strength: 0.37, tint: ON_SKIN },
+  "arm-l": { dx: 1.8, dy: 2.4, strength: 0.26, tint: ON_CLOTH },
+  "arm-r": { dx: 1.8, dy: 2.4, strength: 0.26, tint: ON_CLOTH },
+  "lift-l": { dx: 1.8, dy: 2.4, strength: 0.26, tint: ON_SKIN },
+  "lift-r": { dx: 1.8, dy: 2.4, strength: 0.26, tint: ON_SKIN },
+  "held-l": { dx: 1.6, dy: 2.8, strength: 0.28, tint: ON_CLOTH },
+  "held-r": { dx: 1.6, dy: 2.8, strength: 0.28, tint: ON_CLOTH },
+  front: { dx: 1, dy: 3, strength: 0.31, tint: ON_CLOTH },
+  food: { dx: 0.8, dy: 2.4, strength: 0.25, tint: ON_SKIN },
 };
 
 /** 앞머리 그늘. 뒷머리에도 지면 둘 사이에 금이 생겨서 얼굴에서만 받는다 */
-const FRINGE_CAST = { dx: 1.6, dy: 5.4, strength: 0.7 };
+const FRINGE_CAST = { dx: 1.6, dy: 5.4, strength: 0.43 };
 
-/** 셰이더의 u_fabric 번호. 0은 면, 1은 니트, 2는 데님, 3은 가죽과 나일론, 4는 털이다. -1은 결을 넣지 않는다 */
-const FABRICS: Record<string, number> = {
-  sweater: 1, turtleneck: 1, cardigan: 1, vest: 1, nordic: 1, beanie: 1,
-  denim: 2, jeans: 2, widedenim: 2, denimskirt: 2,
-  leather: 3, padding: 3, raincoat: 3, puffervest: 3, wind: 3, leatherpants: 3, leatherskirt: 3,
-  fleece: 4, shearling: 4, fur: 4, tweed: 4, bearhood: 4,
-};
-const fabricOf = (part: string, { top, bottom, hat }: ICharacterSpec) => {
-  if (part === "torso" || part.startsWith("arm") || part.startsWith("lift")) return FABRICS[top[0]] ?? 0;
-  if (part === "bottom") return FABRICS[bottom[0]] ?? 0;
-  if (part === "hat" || part.startsWith("hood")) return FABRICS[hat?.[0] ?? ""] ?? 0;
-  return -1;
+/** 창문이 비치는 가죽과 나일론 옷 */
+const LEATHERS = new Set(["leather", "padding", "raincoat", "puffervest", "wind", "leatherpants", "leatherskirt"]);
+const isLeather = (part: string, { top, bottom }: ICharacterSpec) => {
+  if (part === "torso" || part.startsWith("arm") || part.startsWith("lift")) return LEATHERS.has(top[0]);
+  return part === "bottom" && LEATHERS.has(bottom[0]);
 };
 const LIMB_GRID = 7;
 const SPRITE_LIMIT = 70;
@@ -80,7 +73,7 @@ const fringeShiftOf = (figure: IFigure, pose: IPose) => {
 };
 
 /** ratio는 그림 한 칸을 구울 화소 수다 */
-export const createFigurePainter = (gpu: Gpu, programs: { sprite: IProgram; shade: IProgram }, kiln: TKiln, ratio: number) => {
+export const createFigurePainter = (gpu: Gpu, programs: { figure: IProgram; figureShade: IProgram }, kiln: TKiln, ratio: number) => {
   const sprites = createSpriteCache(gpu, kiln, SPRITE_LIMIT);
   const partsOf = createPartsOf(ratio);
   /** 자리마다 마지막으로 다 구워 그린 차림. 새 차림을 굽는 몇 프레임 동안 이것을 그린다 */
@@ -135,22 +128,21 @@ export const createFigurePainter = (gpu: Gpu, programs: { sprite: IProgram; shad
         const sprite = isShut ? lids! : own;
         bendSprite(sprite, warpOf(isShut ? "eye-line" : part, figure, pose, place));
         const cast = role ? undefined : CASTS[part];
-        if (cast) drawSprite(gpu, programs.shade, target, sprite, { ...uniforms, u_shift: [cast.dx * place.scale, cast.dy * place.scale], u_tint: cast.tint, u_strength: cast.strength }, "shade");
+        if (cast) drawSprite(gpu, programs.figureShade, target, sprite, { ...uniforms, u_shift: [cast.dx * place.scale, cast.dy * place.scale], u_tint: cast.tint, u_strength: cast.strength }, "shade");
         const isOnFace = ON_FACE.has(part) && !!head;
         const relief = isOnFace ? head : role === "cover" ? torso : undefined;
         const catchesFringe = !!fringeCast && (isOnFace || part === "head");
-        drawSprite(gpu, programs.sprite, target, sprite, {
+        drawSprite(gpu, programs.figure, target, sprite, {
           ...uniforms,
           ...(relief ? { u_relief: relief.relief, u_reliefBox: rectOf(relief.box) } : {}),
           ...(catchesFringe ? fringeCast : {}),
-          u_castStrength: !catchesFringe ? 0 : part === "eye" || part === "eye-line" ? 0.25 : FRINGE_CAST.strength,
+          u_castStrength: !catchesFringe ? 0 : part === "eye" || part === "eye-line" ? 0.15 : FRINGE_CAST.strength,
           u_alpha: 1,
           u_puff: isOnFace || part === "head" ? 0.72 : 1,
-          u_gloss: part === "glasses" ? 0.5 : isLeg(part) ? 0.16 : 0.03,
-          u_shine: figure.hasShine ? 1 : 0.35,
+          u_shine: figure.hasShine ? 1 : 0,
           // back-effect는 화났을 때 등 뒤로 치솟는 불이다.
           u_glow: part === "eye" ? 0.1 : part === "back-effect" ? 0.45 : 0,
-          u_fabric: fabricOf(part, spec),
+          u_leather: isLeather(part, spec) ? 1 : 0,
           u_bites: BITTEN,
           u_biteCount: part === "food" ? pose.bites : 0,
         });

@@ -3,6 +3,7 @@ import type { ICharacterSpec } from "@/features/pet/parts.js";
 import type { IFigure } from "@/features/pet/rig";
 import { bakeInks, type ISheet } from "./bake";
 import { cheekSheet, eyeSheet, faceSheet, plainSheet } from "./face";
+import { FIGURE_LINE } from "./figureLook";
 
 /** 캐릭터를 부위로 나눠 굽는 방법. GPU로 움직이는 캐릭터(figure)와 멈춰 있는 그림(portrait)이 같이 쓴다 */
 
@@ -60,6 +61,8 @@ export const createPartsOf = (ratio: number) => {
         return bakeInks(inks, {
           ratio,
           roundness: ROUNDNESS[part] ?? CLOTH_ROUNDNESS,
+          line: FIGURE_LINE,
+          isPlain: true,
           skin: spec.skin ?? "#ffe3cf",
           // 후드 안쪽 머리는 얼굴 구멍으로 잘라 둔 조각이다. 묶은 끈은 머리 부위에 있어도 천이다.
           isHair: ink => (HAIR_PARTS.has(part) || (part === "hood-front" && !!ink.clip)) && ink.fill !== undefined && (ink.fill !== spec.back?.[1] || ink.fill === hairColor),
