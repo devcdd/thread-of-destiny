@@ -4,7 +4,7 @@ import { useIsScreenActive } from "@/app/screenStack";
 import { hasBalanceNews } from "@/features/balance/balance";
 import { readBalanceSeen } from "@/features/balance/deviceMemory";
 import { useBalanceGames } from "@/features/balance/queries";
-import { CHAT_MAX_LENGTH, type IChatMessage } from "@/features/chat/api";
+import { CHAT_MAX_LENGTH, type IChatHit, type IChatMessage } from "@/features/chat/api";
 import { attachedQuestionOf, outgoingQuestionOf } from "@/features/chat/attachedQuestion";
 import { BOTTOM_SPACE, END_SLOP_PX, FAR_FROM_END_PX, PINNED_MAIN } from "@/features/chat/chatFrame";
 import type { CHAT_SIZES } from "@/features/chat/chatSize";
@@ -44,6 +44,7 @@ import { GameCard, GiftCard, GoneCard, NoticeCard, QuestionCard } from "./ChatCa
 import { EffectIcon, PaperPlaneIcon, PlusIcon, SearchIcon } from "./ChatIcons";
 import { OutgoingPhoto, OutgoingVoice, PhotoBubble, VoiceBubble } from "./ChatMedia";
 import { ChatSearch } from "./ChatSearch";
+import { ChatSearchBar } from "./ChatSearchBar";
 import { ChatSheet } from "./ChatSheet";
 import { EndButton } from "./EndButton";
 import { MessageMenu } from "./MessageMenu";
@@ -88,6 +89,8 @@ export const ChatPage = ({
   const isActive = useIsScreenActive();
   const isPageVisible = usePageVisible();
   const [opened, setOpened] = useState<TOpened>();
+  // 검색에서 고른 결과. 있는 동안 채팅 위에 앞뒤 결과로 옮겨 가는 바가 보인다.
+  const [found, setFound] = useState<{ q: string; seq: number }>();
   const close = () => setOpened(undefined);
   // 시트에서 고른 것이 다른 창을 열었으면, 시트가 다 내려갔다는 알림이 그 창을 닫지 않게 한다.
   const closeOf = (name: TOpened["name"]) => () => setOpened(current => (current?.name === name ? undefined : current));
@@ -301,6 +304,10 @@ export const ChatPage = ({
     setWantedId(id);
     focusMessage(id);
   };
+  const goToHit = ({ id, seq }: IChatHit, q: string) => {
+    setFound({ q, seq });
+    goToMessage(id);
+  };
 
   const contentOf = (message: IChatMessage) => {
     if (message.kind === "question") return message.questionId && !message.deletedAt ? <QuestionCard id={message.questionId} partnerName={partner.nickname} /> : <GoneCard text="지운 질문이에요" />;
@@ -358,6 +365,11 @@ export const ChatPage = ({
           <GearIcon />
         </button>
       </PageHeader>
+      {found && (
+        <div className="mx-auto w-full max-w-3xl shrink-0 px-3 pb-2 sm:px-6">
+          <ChatSearchBar q={found.q} seq={found.seq} onGo={hit => goToHit(hit, found.q)} onOpen={() => setOpened({ name: "search" })} onClose={() => setFound(undefined)} />
+        </div>
+      )}
       {notice?.body && (
         <div className="mx-auto w-full max-w-3xl shrink-0 px-3 pb-2 sm:px-6">
           <NoticeBar notice={notice} onOpen={() => setOpened({ name: "notice" })} />
@@ -623,10 +635,11 @@ export const ChatPage = ({
       {opened?.name === "notice" && <NoticeDialog notice={notice} personOf={personOf} onClose={close} />}
       {opened?.name === "search" && (
         <ChatSearch
+          initialQ={found?.q}
           personOf={personOf}
-          onPick={id => {
+          onPick={(hit, q) => {
             close();
-            goToMessage(id);
+            goToHit(hit, q);
           }}
           onClose={close}
         />

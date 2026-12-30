@@ -12,9 +12,20 @@ const TYPING_MS = 250;
 const KIND_LABELS: Partial<Record<IChatHit["kind"], string>> = { question: "정하자", gift: "선물", notice: "공지사항" };
 
 /** 채팅에서 말을 찾는다. 고르면 onPick이 그 메시지로 데려간다 */
-export const ChatSearch = ({ personOf, onPick, onClose }: { personOf: (authorId: string) => { name: string; color: string }; onPick: (id: string) => void; onClose: () => void }) => {
-  const [text, setText] = useState("");
-  const [q, setQ] = useState("");
+export const ChatSearch = ({
+  initialQ = "",
+  personOf,
+  onPick,
+  onClose,
+}: {
+  /** 앞서 찾던 말. 목록을 다시 열 때 이어서 보여 준다 */
+  initialQ?: string;
+  personOf: (authorId: string) => { name: string; color: string };
+  onPick: (hit: IChatHit, q: string) => void;
+  onClose: () => void;
+}) => {
+  const [text, setText] = useState(initialQ);
+  const [q, setQ] = useState(initialQ);
   useEffect(() => {
     const timer = setTimeout(() => setQ(text.trim()), TYPING_MS);
     return () => clearTimeout(timer);
@@ -48,7 +59,7 @@ export const ChatSearch = ({ personOf, onPick, onClose }: { personOf: (authorId:
             const kind = KIND_LABELS[hit.kind];
             return (
               <li key={hit.id}>
-                <button type="button" onClick={() => onPick(hit.id)} className="w-full py-2.5 text-left active:opacity-60">
+                <button type="button" onClick={() => onPick(hit, q)} className="w-full py-2.5 text-left active:opacity-60">
                   <span className="flex items-center justify-between gap-2 text-[0.8rem] text-muted">
                     <span className="min-w-0 truncate">
                       <span className="font-bold" style={{ color: inkOf(color) }}>
