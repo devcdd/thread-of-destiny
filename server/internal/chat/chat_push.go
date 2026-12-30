@@ -20,6 +20,7 @@ const (
 )
 
 // 업무모드 화면은 메시지를 받자마자 읽는다. 동기화를 꺼서 읽지 않는 화면은 살아 있다고 따로 알린다(core의 SeeWork). 이만큼 더 기다려도 둘 다 없으면 휴대폰의 망이 끊기는 바람에 연결만 남은 것으로 본다. 테스트에서 줄인다.
+// 앱 밖에서 보는 화면(HandleWatch)도 이만큼 기다린다. 스트림 없이 주기마다 새 메시지를 물어서 읽기까지 10초쯤 걸린다.
 var workReadGrace = 20 * time.Second
 
 func noteKey(u core.User) string { return "talk-" + *u.CoupleID }
@@ -80,7 +81,8 @@ func noteFor(ctx context.Context, db core.Queryer, u core.User, m message) (core
 }
 
 func (a *Service) notify(u core.User, seq int64, note core.PushNote) {
-	if !a.Changes.IsWatching(*u.CoupleID, u.ID) {
+	isOutside := a.watching.isPartnerWatching(*u.CoupleID, u.ID)
+	if !isOutside && !a.Changes.IsWatching(*u.CoupleID, u.ID) {
 		a.NotifyPartner(u, note)
 		return
 	}
@@ -90,7 +92,7 @@ func (a *Service) notify(u core.User, seq int64, note core.PushNote) {
 		if !a.isUnread(u, seq) {
 			return
 		}
-		if a.Changes.IsPartnerWorking(*u.CoupleID, u.ID) {
+		if isOutside || a.Changes.IsPartnerWorking(*u.CoupleID, u.ID) {
 			select {
 			case <-time.After(workReadGrace):
 			case <-a.Stopping:

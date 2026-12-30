@@ -273,6 +273,62 @@ func TestWorkModeStaysWhileHeldScreenIsAlive(t *testing.T) {
 	}
 }
 
+// 앱 밖에서 채팅을 보고 있다고 알린 동안에는 읽기를 기다리고, 끝까지 읽지 않은 말만 알린다.
+func TestOutsideWatchWaitsForRead(t *testing.T) {
+	grace := workReadGrace
+	workReadGrace = 50 * time.Millisecond
+	t.Cleanup(func() { workReadGrace = grace })
+	a := newDBApp(t)
+	me, partner := testutil.NewTestCouple(t, a.App)
+	if code, _ := call[any](t, a.HandleWatch, partner, http.MethodPost, "/", "", ""); code != http.StatusNoContent {
+		t.Fatalf("보고 있다고 알리기: %d", code)
+	}
+	code, m := call[message](t, a.HandleSendMessage, me, http.MethodPost, "/", "", fmt.Sprintf(`{"id":%q,"body":"보고 있지?"}`, idOf(1)))
+	if code != http.StatusCreated {
+		t.Fatalf("보내기: %d", code)
+	}
+	if code, _ := call[any](t, a.HandleRead, partner, http.MethodPost, "/", "", fmt.Sprintf(`{"seq":%d}`, m.Seq)); code != http.StatusNoContent {
+		t.Fatalf("읽음: %d", code)
+	}
+	a.Notifying.Wait()
+	if got := notes(t, a, partner); len(got) != 0 {
+		t.Fatalf("읽은 메시지는 알리지 않는다: %v", got)
+	}
+	send(t, a, me, 2, "이건 못 봤지?")
+	if got := notes(t, a, partner); len(got) != 1 {
+		t.Fatalf("기다려도 읽지 않으면 알린다: %v", got)
+	}
+}
+
+// 눈을 뗐다고 알렸거나 한동안 소식이 없는 화면은 보고 있는 것으로 치지 않는다.
+func TestOutsideWatchEndsOnLeaveOrSilence(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := testutil.NewTestCouple(t, a.App)
+	couple := *partner.CoupleID
+	watch := func() {
+		t.Helper()
+		if code, _ := call[any](t, a.HandleWatch, partner, http.MethodPost, "/", "", ""); code != http.StatusNoContent {
+			t.Fatalf("보고 있다고 알리기: %d", code)
+		}
+	}
+	watch()
+	if !a.watching.isPartnerWatching(couple, me.ID) || a.watching.isPartnerWatching(couple, partner.ID) {
+		t.Fatal("알린 사람의 상대에게만 보고 있는 것으로 친다")
+	}
+	if code, _ := call[any](t, a.HandleUnwatch, partner, http.MethodDelete, "/", "", ""); code != http.StatusNoContent || a.watching.isPartnerWatching(couple, me.ID) {
+		t.Fatalf("눈을 떼면 바로 푼다: %d", code)
+	}
+	watch()
+	a.watching.seenAt[couple][partner.ID] = time.Now().Add(-watchLife - time.Second)
+	if a.watching.isPartnerWatching(couple, me.ID) {
+		t.Fatal("소식이 끊긴 화면은 잊는다")
+	}
+	send(t, a, me, 1, "어디야?")
+	if got := notes(t, a, partner); len(got) != 1 {
+		t.Fatalf("보는 화면이 없으면 알린다: %v", got)
+	}
+}
+
 // 둘 다 채팅을 열어 두면 바로 읽어서 알림을 만들지 않는다.
 func TestNoNoteWhenPartnerReadsRightAway(t *testing.T) {
 	a := newDBApp(t)

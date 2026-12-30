@@ -157,6 +157,8 @@ func (a *Service) routes() http.Handler {
 	handle("DELETE /api/chat/messages/{id}/like", a.RequireChat(a.Touches(a.Chat.HandleUnlikeMessage, core.AreaChat)))
 	handle("POST /api/chat/read", a.RequireChat(a.Touches(a.Chat.HandleRead, core.AreaChat)))
 	handle("GET /api/chat/me", a.RequireChat(a.Chat.HandleMe))
+	handle("POST /api/chat/watch", a.RequireChat(a.Chat.HandleWatch))
+	handle("DELETE /api/chat/watch", a.RequireChat(a.Chat.HandleUnwatch))
 
 	handle("GET /api/balance", a.RequireCouple(a.Balance.HandleListGames))
 	handle("PUT /api/balance/{id}/answer", a.RequireCouple(a.Touches(a.Balance.HandleAnswerGame, core.AreaBalance)))

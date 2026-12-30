@@ -54,6 +54,12 @@ func TestChatKey(t *testing.T) {
 	if rec := request(key, http.MethodGet, "/api/chat/me", ""); rec.Code != http.StatusOK || !strings.Contains(rec.Body.String(), me.ID) {
 		t.Fatalf("내 id: %d %s", rec.Code, rec.Body)
 	}
+	if rec := request(key, http.MethodPost, "/api/chat/watch", ""); rec.Code != http.StatusNoContent {
+		t.Fatalf("보고 있다고 알리기: %d %s", rec.Code, rec.Body)
+	}
+	if rec := request(key, http.MethodDelete, "/api/chat/watch", ""); rec.Code != http.StatusNoContent {
+		t.Fatalf("눈을 뗐다고 알리기: %d %s", rec.Code, rec.Body)
+	}
 	if rec := request(key, http.MethodPost, messages, message); rec.Code != http.StatusCreated {
 		t.Fatalf("보내기: %d %s", rec.Code, rec.Body)
 	}

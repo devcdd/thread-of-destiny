@@ -9,4 +9,6 @@ import (
 type Service struct {
 	*core.App
 	Media *media.Service
+	// 앱 밖에서 채팅을 보고 있는 사람들. 이 기능만 쓰는 상태라 core.App에 두지 않는다.
+	watching watchers
 }
