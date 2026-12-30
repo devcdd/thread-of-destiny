@@ -523,6 +523,17 @@ create table if not exists pet_mood_replies (
     created_at timestamptz not null,
     primary key (user_id, mood_at, reply)
 );
+-- 만나기의 대화. 두 캐릭터가 나눈 말을 보낸 차례(seq)로 남긴다. 소곤소곤 채팅(chat_messages)과는 섞지 않는다.
+create table if not exists meet_talks (
+    -- 화면이 만든 id. 답을 못 받아 다시 보내도 한 번만 남는다.
+    id uuid primary key,
+    couple_id uuid not null references couples(id) on delete cascade,
+    user_id uuid not null references users(id) on delete cascade,
+    seq bigserial not null,
+    body text not null,
+    created_at timestamptz not null
+);
+create unique index if not exists meet_talks_couple on meet_talks (couple_id, seq);
 -- 연인 키우기 돌보기 기록. to_user_id가 캐릭터 주인이고 from_user_id가 돌봐 준 사람(상대)이다. 게이지는 최근 petCareWindow의 기록으로 계산한다.
 create table if not exists pet_cares (
     id bigserial primary key,

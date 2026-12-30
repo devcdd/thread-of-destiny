@@ -36,6 +36,7 @@ const AREA_KEYS: Record<string, QueryKey[]> = {
   chat: [queryKeys.chat, queryKeys.me],
   deco: [queryKeys.decos, queryKeys.decoPresets],
   booth: [queryKeys.boothSheets, queryKeys.boothJams, queryKeys.boothPresets],
+  meetTalk: [queryKeys.meetTalks],
 };
 
 /** 지난번과 번호가 달라진 영역. 처음 받았으면 비어 있고, 서버가 다시 켜져 번호를 새로 세면 "all"이다 */

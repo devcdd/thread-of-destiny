@@ -44,6 +44,9 @@
   집의 id(`myHome`, `partnerHome`)는 보는 사람 기준이라 서버가 상대에게 넘길 때 뒤집는다(`flipVenue`). 화면 문구에서 내 집은 "내 집", 상대 집은 "{이름}네 집"이라고 한다. 상대가 만나기에 들어와 있지 않으면 상대 캐릭터는 상대 집에서 혼자 논다.
   자리는 저장하지 않는다. 화면이 `POST /api/pet/meet`로 자리와 한 일을 주기마다 올리면 서버는 변경 스트림의 `meet:` 줄로 상대 화면에 넘기고, 마지막 자리만 메모리에 둔다(`pet.Service.meet`). 12초 동안 오지 않으면 나간 것으로 본다. 상대가 어느 장소에 들어와 있는지는 `GET /api/pet`의 `meet.partnerAt`에 싣는다.
   상대에게 오라고 알리는 것은 부르기(`POST /api/pet/meet/call`)다. 둘이 하는 안아주기, 뽀뽀, 쓰다듬기는 돌보기 횟수로 센다. 장소를 더하면 웹의 `venueIds.ts`, `venues.ts`, `venueScene.tsx`와 서버 `meet.go`의 `meetVenues`, `meetCallBodies`를 같이 고친다.
+- 대화: 만나기의 말하기 버튼으로 여는 미니 채팅방이다. 캐릭터가 한 말이 말풍선으로 뜨면서 여기에 남고, 상대가 만나기에 없을 때 한 말도 남아서 들어오면 본다. 코드에서 남은 말 하나는 talk(`meet_talks`, `pet/meet_talk.go`, `features/pet/meet/talk.ts`)다.
+  소곤소곤 채팅과는 따로 남기고 섞어 보여 주지 않는다. 푸시를 보내지 않고, 어디까지 봤는지는 기기에만 둬서 말하기 버튼의 숫자로 보인다. 화면 문구에서 여기에 남은 것은 메시지가 아니라 말이라고 한다.
+  말은 `POST /api/pet/meet/talks`로 먼저 남기고, 남은 뒤에 만나기 소식의 `say`로 말풍선을 띄운다. 상대의 목록은 변경 영역 `meetTalk`로 다시 받는다. 말은 100자까지 쓰고 말풍선에는 앞 30자만 띄운다.
 - 미니게임: 만나기에서 같은 장소에 있는 둘이 번갈아 하는 놀이다. 카드 뒤집기(`cards`), 오목(`omok`), 사목(`four`)이 있고 코드에서는 minigame(`pet/minigame.go`, `features/pet/meet/minigame.ts`)이다. 만나기 버튼 가운데 둘이 하는 칸에서 연다.
   한 사람이 하자고 하고 상대가 받아야 시작한다. 판과 차례와 승패는 서버가 정하고 메모리에만 둬서, 서버를 다시 띄우면 하던 판이 사라진다. 화면은 `POST /api/pet/meet/game`으로 한 일만 보내고, 바뀐 판은 그 요청의 답과 변경 스트림의 `meet:` 줄과 박자의 답 세 곳으로 받아 번호(`rev`)가 큰 것만 쓴다.
   만나기에서 나가도 판은 30분 동안 남아 돌아오면 이어서 한다. 게임을 더하면 서버 `minigame_rules.go`와 웹의 `minigame.ts`, `MinigameBoards.tsx`, `MinigameInvite.tsx`를 같이 고친다. 카드 그림의 수는 서버의 `cardFaces`와 웹의 `CARD_FACES`가 같아야 한다.

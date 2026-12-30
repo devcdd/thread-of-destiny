@@ -125,7 +125,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   const cam: ISpring = { p: 0, v: 0 };
   /** 화면 아래 끝이 비추는 자리 */
   const foot: ISpring = { p: 0, v: 0 };
-  /** 미니게임을 하느라 화면이 낮아진 동안 두 캐릭터를 당겨 비춘다 */
+  /** 미니게임이나 대화를 하느라 화면이 낮아진 동안 두 캐릭터를 당겨 비춘다 */
   let isClose = false;
   let time = 0;
   let frameId = 0;

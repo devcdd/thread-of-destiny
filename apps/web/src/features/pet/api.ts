@@ -125,6 +125,28 @@ export type TMinigameMove = { do: "invite"; kind: TMinigame } | { do: "accept" }
 /** 미니게임을 하자고 하거나 받고, 둘 자리를 정하고, 그만한다. 바뀐 판이 돌아온다. 차례가 아니거나 둘 수 없는 자리면 409와 함께 이유가 온다 */
 export const postMinigame = (move: TMinigameMove) => request<unknown>("/api/pet/meet/game", { method: "POST", body: JSON.stringify(move) });
 
+/** 만나기의 대화에 남은 말 하나. seq는 보낸 차례다 */
+export interface IMeetTalk {
+  id: string;
+  authorId: string;
+  seq: number;
+  body: string;
+  createdAt: string;
+}
+
+export interface IMeetTalkPage {
+  /** 보낸 차례 */
+  talks: IMeetTalk[];
+  /** 더 오래된 말이 있는지 */
+  hasMore: boolean;
+}
+
+/** 만나기에서 나눈 말. before를 주면 그 차례보다 앞선 것을 준다 */
+export const getMeetTalks = (before?: number) => request<IMeetTalkPage>(`/api/pet/meet/talks${before === undefined ? "" : `?before=${before}`}`);
+
+/** 만나기에서 한 말을 남긴다. 상대에게 푸시는 가지 않는다 */
+export const sendMeetTalk = ({ id, body }: { id: string; body: string }) => request<IMeetTalk>("/api/pet/meet/talks", { method: "POST", body: JSON.stringify({ id, body }) });
+
 /** 상대 캐릭터의 방을 꾸민다. 가구는 상대 옷장에 있는 것만 놓을 수 있다 */
 export const putPartnerHome = (home: unknown) =>
   request<{ home: unknown }>("/api/couple/partner-home", { method: "PUT", body: JSON.stringify({ home }) });

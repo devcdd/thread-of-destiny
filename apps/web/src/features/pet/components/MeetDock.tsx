@@ -25,11 +25,6 @@ const DUOS: readonly { name: TDuo; label: string; Icon: TIcon }[] = [
   { name: "five", label: "하이파이브", Icon: FiveIcon },
 ];
 
-const QUICK_LINES = ["안녕!", "이리 와", "보고 싶었어", "ㅋㅋㅋ", "사랑해"];
-
-/** 펼쳐 둔 칸. 펼치지 않았으면 상대가 가까이 있을 때 둘이 하는 것이 나온다 */
-type TTray = "emote" | "talk";
-
 const CARD = "rounded-3xl border border-ink/10 bg-white/90 p-1 shadow-sm backdrop-blur";
 
 /** 아이콘 아래에 이름을 적은 칸 */
@@ -43,19 +38,6 @@ const DockButton = ({ label, isOn, isExpanded, onPress, className, children }: {
   >
     {children}
     <span className="flex w-full justify-center text-[0.65rem] leading-tight font-bold whitespace-nowrap text-[#2d2b28] max-[374px]:text-[0.6rem]">{label}</span>
-  </button>
-);
-
-const LineButton = ({ text, isStrong = false, onPress }: { text: string; isStrong?: boolean; onPress: () => void }) => (
-  <button type="button" className="h-14 w-1/3 p-0.5 active:scale-90" {...usePress(onPress)}>
-    <span
-      className={cx(
-        "flex size-full items-center justify-center rounded-2xl px-1 text-center text-[0.75rem] leading-tight font-bold break-keep",
-        isStrong ? "bg-[#2d2b28] text-white" : "bg-[#2d2b28]/6 text-[#2d2b28]",
-      )}
-    >
-      {text}
-    </span>
   </button>
 );
 
@@ -81,8 +63,8 @@ export const MeetDock = ({
   onLink,
   onDuo,
   onEmote,
-  onSay,
-  onWrite,
+  onTalk,
+  unread,
   onMinigame,
 }: {
   hud: IMeetHud;
@@ -93,19 +75,17 @@ export const MeetDock = ({
   onLink: () => void;
   onDuo: (name: TDuo) => void;
   onEmote: (name: TEmote) => void;
-  onSay: (text: string) => void;
-  /** 할 말을 직접 쓰는 칸을 연다 */
-  onWrite: () => void;
+  /** 대화를 연다 */
+  onTalk: () => void;
+  /** 대화를 열지 않은 동안 새로 온 상대의 말 수 */
+  unread: number;
   /** 무슨 게임을 할지 고르는 시트를 연다 */
   onMinigame: () => void;
 }) => {
-  const [tray, setTray] = useState<TTray>();
-  const toggle = (next: TTray) => {
-    haptic("selection");
-    setTray(prev => (prev === next ? undefined : next));
-  };
-  const shown = tray ?? (hud.isMateNear ? "duo" : undefined);
-  const label = shown === "duo" ? `${josa(partnerName, "과", "와")} 같이 하기` : shown === "emote" ? "표현" : "말하기";
+  // 표현을 펼치지 않았으면 상대가 가까이 있을 때 둘이 하는 것이 나온다.
+  const [isEmoting, setIsEmoting] = useState(false);
+  const shown = isEmoting ? "emote" : hud.isMateNear ? "duo" : undefined;
+  const label = shown === "duo" ? `${josa(partnerName, "과", "와")} 같이 하기` : "표현";
 
   return (
     <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex touch-none items-end justify-between gap-2 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] select-none [-webkit-touch-callout:none] max-[389px]:px-3">
@@ -138,22 +118,28 @@ export const MeetDock = ({
                     <Icon className="size-8" />
                   </DockButton>
                 ))}
-              {shown === "talk" && (
-                <>
-                  {QUICK_LINES.map(text => (
-                    <LineButton key={text} text={text} onPress={() => onSay(text)} />
-                  ))}
-                  <LineButton text="직접 쓰기" isStrong onPress={onWrite} />
-                </>
-              )}
             </div>
           )}
           <div className={cx(CARD, "flex shrink-0 flex-col")}>
-            <DockButton label="표현" isExpanded={tray === "emote"} onPress={() => toggle("emote")} className="w-12">
+            <DockButton
+              label="표현"
+              isExpanded={isEmoting}
+              onPress={() => {
+                haptic("selection");
+                setIsEmoting(prev => !prev);
+              }}
+              className="w-12"
+            >
               <EmoteIcon className="size-8" />
             </DockButton>
-            <DockButton label="말하기" isExpanded={tray === "talk"} onPress={() => toggle("talk")} className="w-12">
+            <DockButton label="말하기" onPress={onTalk} className="relative w-12">
               <TalkIcon className="size-8" />
+              {unread > 0 && (
+                <span className="absolute top-0 right-0 min-w-4.5 rounded-full bg-thread px-1 text-center font-sans text-[11px] leading-[18px] font-semibold text-paper">
+                  <span className="sr-only">새로 온 말 </span>
+                  {unread > 9 ? "9+" : unread}
+                </span>
+              )}
             </DockButton>
           </div>
         </div>

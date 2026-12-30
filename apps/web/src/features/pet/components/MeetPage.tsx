@@ -5,15 +5,18 @@ import type { IPet } from "@/features/pet/api";
 import { sanitizeHome } from "@/features/pet/home";
 import { openMeetLink, type TMeetLink } from "@/features/pet/meet/meetLink";
 import { createMeetStage, type IMeetHud, type IMeetInput, type TMeetStage } from "@/features/pet/meet/meetStage";
-import { MEET_LINE_MAX } from "@/features/pet/meet/meetSync";
+import { bubbleTextOf } from "@/features/pet/meet/talk";
+import { useMeetTalk } from "@/features/pet/meet/useMeetTalk";
 import { useMinigame } from "@/features/pet/meet/useMinigame";
 import { VENUE_IDS, venueLabelOf, type TVenueId } from "@/features/pet/meet/venues";
 import { useCallMeetMutation, useCarePetMutation } from "@/features/pet/mutations";
 import { usePet } from "@/features/pet/queries";
 import type { IMe } from "@/shared/api/types";
 import { usePageVisible } from "@/shared/hooks/usePageVisible";
+import { colorsOf } from "@/shared/lib/colors";
+import { errorText } from "@/shared/lib/errorText";
 import { haptic } from "@/shared/lib/haptics";
-import { isTextField } from "@/shared/lib/keyboard";
+import { isTextField, useKeyboardOpen } from "@/shared/lib/keyboard";
 import { usePageScrollLock } from "@/shared/lib/pageScrollLock";
 import { BottomSheet } from "@/shared/ui/BottomSheet";
 import { LoadState } from "@/shared/ui/LoadState";
@@ -26,6 +29,7 @@ import { BellIcon, MapIcon } from "./MeetIcons";
 import { MinigameChip, MinigameInvite, MinigameSheet } from "./MinigameInvite";
 import { MinigamePanel } from "./MinigamePanel";
 import { DoodleButton, DoorIcon } from "./PetIcons";
+import { TalkPanel } from "./TalkPanel";
 
 const reducesMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -53,7 +57,8 @@ export const MeetPage = ({ me, startAt }: { me: IMe; startAt?: TVenueId }) => {
   const pet = petQuery.data;
   const leave = goBackOr("/gifts/pet");
   return (
-    <main className="relative mx-auto h-dvh max-w-3xl overflow-hidden bg-[#bfe0f6]">
+    // 대화의 키보드가 올라오면 --kb만큼 줄여서 입력칸이 키보드 바로 위에 오고 두 캐릭터도 그 위에 남는다.
+    <main className="relative mx-auto h-[calc(100dvh-var(--kb,0px))] max-w-3xl overflow-hidden bg-[#bfe0f6]">
       <h1 className="sr-only">만나기</h1>
       {pet ? (
         <MeetGame pet={pet} me={me} startAt={startAt ?? "myHome"} onLeave={leave} />
@@ -76,7 +81,6 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const stageRef = useRef<TMeetStage>(undefined);
   const linkRef = useRef<TMeetLink>(undefined);
-  const lineRef = useRef<HTMLInputElement>(null);
   const [hud, setHud] = useState<IMeetHud>({ venue: startAt, isSeated: false, isMateNear: false, isLinked: false });
   const [isTalking, setIsTalking] = useState(false);
   const [isPicking, setIsPicking] = useState(false);
@@ -88,12 +92,29 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
   const isOn = isActive && isVisible;
   const toast = useToast();
   const partnerName = me.partner?.nickname ?? "상대";
+  const colors = useMemo(() => colorsOf(me.user, me.partner), [me.user, me.partner]);
   const care = useCarePetMutation({ onLevelUp: level => toast(`애정 레벨이 올랐어요. 이제 Lv.${level}이에요`) });
   const call = useCallMeetMutation();
   const weather = useMapWeather(undefined, undefined);
   const mine = pet.mine;
   const minigame = useMinigame({ stageRef, partnerName, onStale: () => linkRef.current?.flush() });
   const { board, invite } = minigame;
+  // 미니게임을 하는 동안에는 판이 그 자리를 쓰고, 접으면 열어 두었던 대화로 돌아온다.
+  const isTalkOpen = isTalking && !minigame.isOpen;
+  const isKeyboardOpen = useKeyboardOpen();
+  const talk = useMeetTalk({
+    myId: me.user.id,
+    isWatching: isTalkOpen && isOn,
+    onSaid: ({ body }) => {
+      haptic("light");
+      stageRef.current?.say(bubbleTextOf(body));
+    },
+    onFailed: (error, body) => {
+      haptic("error");
+      toast(errorText(error), "error");
+      setLine(prev => prev || body);
+    },
+  });
 
   const input = useMemo<IMeetInput>(
     () => ({
@@ -160,7 +181,16 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
     return () => clearTimeout(timer);
   }, []);
 
-  const isCovered = isPicking || isTalking || isChoosing || minigame.isOpen;
+  useLayoutEffect(() => {
+    if (!isTalkOpen) return;
+    const stage = stageRef.current;
+    // 걷다가 대화를 열면 조이스틱이 사라져서 멈추라는 말을 듣지 못한다.
+    stage?.steer(0, 0);
+    stage?.setClose(true);
+    return () => stage?.setClose(false);
+  }, [isTalkOpen]);
+
+  const isCovered = isPicking || isChoosing || minigame.isOpen;
   useEffect(() => {
     if (isCovered || !isOn) return;
     const held = new Set<string>();
@@ -204,15 +234,6 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
     };
   }, [isCovered, isOn]);
 
-  const say = (text: string) => {
-    const trimmed = [...text.trim()].slice(0, MEET_LINE_MAX).join("");
-    if (!trimmed) return;
-    haptic("light");
-    stageRef.current?.say(trimmed);
-    setLine("");
-    setIsTalking(false);
-  };
-
   const callPartner = async () => {
     try {
       await call.mutateAsync(hud.venue);
@@ -239,7 +260,8 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
         />
         <p className="sr-only">방향키나 W, A, S, D로 움직이고 스페이스로 가까이 있는 것을 써요.</p>
 
-        {!minigame.isOpen && (
+        {/* 키보드가 올라오면 장면이 낮아져서 말풍선이 이 버튼들 뒤로 들어간다. */}
+        {!minigame.isOpen && !(isTalkOpen && isKeyboardOpen) && (
           <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] *:pointer-events-auto">
             <DoodleButton label="나가기" onClick={onLeave}>
               <DoorIcon className="size-8" />
@@ -290,40 +312,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
           </p>
         )}
 
-        {isTalking && (
-          <form
-            className="absolute inset-x-3 top-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)] z-20"
-            onSubmit={event => {
-              event.preventDefault();
-              say(line);
-            }}
-          >
-            <div className="flex items-center gap-1.5 rounded-full border border-ink/15 bg-white py-1 pr-1.5 pl-4 shadow-sm has-[input:focus-visible]:ring-2 has-[input:focus-visible]:ring-ink/40">
-              <input
-                ref={lineRef}
-                autoFocus
-                value={line}
-                onChange={event => setLine(event.target.value)}
-                onKeyDown={event => {
-                  if (event.key === "Escape") setIsTalking(false);
-                }}
-                maxLength={MEET_LINE_MAX}
-                enterKeyHint="send"
-                aria-label="캐릭터가 할 말"
-                placeholder="하고 싶은 말"
-                className="min-w-0 flex-1 bg-transparent text-base text-[#2d2b28] outline-none placeholder:text-[#2d2b28]/40 focus-visible:shadow-none"
-              />
-              <button type="submit" disabled={!line.trim()} className="shrink-0 rounded-full bg-[#2d2b28] px-3.5 py-2 text-[0.85rem] font-bold text-white disabled:opacity-35">
-                말하기
-              </button>
-              <button type="button" onClick={() => setIsTalking(false)} className="shrink-0 rounded-full px-2.5 py-2 text-[0.85rem] text-[#2d2b28]/70">
-                닫기
-              </button>
-            </div>
-          </form>
-        )}
-
-        {!minigame.isOpen && (
+        {!minigame.isOpen && !isTalkOpen && (
           <MeetDock
             hud={hud}
             partnerName={partnerName}
@@ -335,15 +324,17 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
             onLink={() => stageRef.current?.link()}
             onDuo={name => stageRef.current?.duo(name)}
             onEmote={name => stageRef.current?.emote(name)}
-            onSay={say}
-            onWrite={() => setIsTalking(true)}
+            unread={talk.unread}
+            onTalk={() => {
+              haptic("selection");
+              setIsTalking(true);
+            }}
             onMinigame={() => {
               haptic("selection");
               setIsChoosing(true);
             }}
           />
         )}
-
       </div>
 
       {board && minigame.isOpen && (
@@ -362,6 +353,20 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
           onFold={minigame.fold}
           onClose={minigame.dismiss}
           onQuit={() => void minigame.quit()}
+        />
+      )}
+
+      {isTalkOpen && (
+        <TalkPanel
+          talk={talk}
+          myId={me.user.id}
+          colors={colors}
+          partnerName={partnerName}
+          mate={{ name: input.names.mate, spec: input.mate }}
+          isMateIn={hud.mateAt !== undefined}
+          line={line}
+          onLine={setLine}
+          onClose={() => setIsTalking(false)}
         />
       )}
 

@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { askPet, callMeet, carePet, checkoutPetItems, claimPetLevelReward, drainPetGauge, pickPetGender, postMinigame, putPartnerCharacter, putPartnerHome, renamePet, replyPetMood, setPetMood, swapPetGender, thankPetMakeover, type IPet, type TPetAction, type TPetGender, type TPetMood, type TPetMoodReply } from "./api";
+import { askPet, callMeet, carePet, checkoutPetItems, claimPetLevelReward, drainPetGauge, pickPetGender, postMinigame, putPartnerCharacter, putPartnerHome, renamePet, replyPetMood, sendMeetTalk, setPetMood, swapPetGender, thankPetMakeover, type IMeetTalk, type IPet, type TPetAction, type TPetGender, type TPetMood, type TPetMoodReply } from "./api";
 import { type IGifts } from "@/features/gifts/api";
+import { withTalk, type TTalkPages } from "@/features/pet/meet/talk";
 import { queryKeys } from "@/shared/api/queryClient";
 
 /**
@@ -138,6 +139,34 @@ export const useAskPetMutation = () => {
 };
 
 export const useCallMeetMutation = () => useMutation({ mutationFn: callMeet });
+
+/** 보내는 중인 말. createdAt은 답이 오기 전까지 화면에 보일 때다 */
+export interface ITalkInput {
+  id: string;
+  body: string;
+  createdAt: string;
+}
+
+export const SEND_TALK_KEY = ["send-meet-talk"] as const;
+
+/** 만나기에서 한 말을 남긴다. 창을 닫은 뒤에 답이 와도 말풍선이 떠야 해서 onSaid와 onFailed를 훅에 받는다 */
+export const useSendMeetTalkMutation = ({ onSaid, onFailed }: { onSaid: (talk: IMeetTalk) => void; onFailed: (error: Error, body: string) => void }) => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationKey: SEND_TALK_KEY,
+    mutationFn: (input: ITalkInput) => sendMeetTalk(input),
+    scope: { id: "meet-talk" },
+    onSuccess: async talk => {
+      // 보내기 전에 시작된 다시 받기는 방금 한 말을 빼고 와서 덮을 수 있다. 버리고 아래에서 새로 받는다.
+      const wasFetching = client.isFetching({ queryKey: queryKeys.meetTalks }) > 0;
+      if (wasFetching) await client.cancelQueries({ queryKey: queryKeys.meetTalks });
+      client.setQueryData<TTalkPages>(queryKeys.meetTalks, data => data && withTalk(data, talk));
+      if (wasFetching) void client.invalidateQueries({ queryKey: queryKeys.meetTalks });
+      onSaid(talk);
+    },
+    onError: (error, { body }) => onFailed(error, body),
+  });
+};
 
 /** 판은 서버에 하나뿐이고 만나기 소식으로도 와서 캐시에 두지 않고 onTable로 넘긴다 */
 export const useMinigameMutation = ({ onTable }: { onTable: (raw: unknown) => void }) =>

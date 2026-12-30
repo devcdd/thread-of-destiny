@@ -1,6 +1,15 @@
-import { useQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { queryKeys } from "@/shared/api/queryClient";
-import { getPet } from "./api";
+import { getMeetTalks, getPet } from "./api";
 
 /** 게이지는 시간이 지나면 줄어서, 연인 키우기 화면은 refetchInterval로 가끔 다시 받는다 */
 export const usePet = (options: { refetchInterval?: number; enabled?: boolean } = {}) => useQuery({ queryKey: queryKeys.pet, queryFn: getPet, ...options });
+
+/** 만나기의 대화. 첫 쪽이 가장 최근이고 다음 쪽일수록 오래됐다 */
+export const useMeetTalks = () =>
+  useInfiniteQuery({
+    queryKey: queryKeys.meetTalks,
+    queryFn: ({ pageParam }) => getMeetTalks(pageParam),
+    initialPageParam: undefined as number | undefined,
+    getNextPageParam: last => (last.hasMore ? last.talks[0]?.seq : undefined),
+  });
