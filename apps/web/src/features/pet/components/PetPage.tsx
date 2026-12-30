@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode, type UIEvent } from "react";
 import { flushSync } from "react-dom";
 import { ApiError } from "@/shared/api/client";
-import { type TPetGender, type IPet, type IPetAffection, type IPetHistory, type IPetMakeover, type IPetMood, type TPetAction, type TPetMood, type TPetMoodReply } from "@/features/pet/api";
+import { type IPet, type IPetAffection, type IPetHistory, type IPetMakeover, type IPetMood, type TPetAction, type TPetMood, type TPetMoodReply } from "@/features/pet/api";
 import { type IMe } from "@/shared/api/types";
 import { haptic } from "@/shared/lib/haptics";
 import { startHeaderCollapse, stepHeaderCollapse } from "@/shared/lib/headerCollapse";
@@ -12,7 +12,6 @@ import {
   useClaimPetLevelRewardMutation,
   useDrainPetGaugeMutation,
   usePetCheckoutMutation,
-  usePickPetGenderMutation,
   usePutPartnerCharacterMutation,
   usePutPartnerHomeMutation,
   useRenamePetMutation,
@@ -39,6 +38,7 @@ import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { AffectionIcon, ClaimedIcon, PadlockIcon, CareIcon, HouseIcon, ShirtIcon, ChartIcon, DoodleButton, DoorIcon, ShopIcon, YarnBallIcon } from "./PetIcons";
 import { ACTIONS, CarePanel, type IActionInfo } from "./CarePanel";
 import { Gauges } from "./Gauges";
+import { GENDER_LABELS, GenderSetup } from "./GenderSetup";
 import { HomeEditor } from "./HomeEditor";
 import { MoodReplyModal } from "./MoodReplyModal";
 import { UnlockColorsModal } from "./UnlockColorsModal";
@@ -965,94 +965,6 @@ const agoOf = (iso: string) => {
 const withHomeItem = (home: IHome, id: string) => {
   const { slot, part } = splitItem(id);
   return isHomeSlot(slot) ? applyHomeItem(home, slot, part) : home;
-};
-
-const GENDER_LABELS: Record<TPetGender, string> = {
-  male: "남자",
-  female: "여자",
-};
-
-/** 여자 캐릭터는 늘 속눈썹이 있고 남자는 없다. 성별을 모르는 예전 서버면 저장된 값을 그대로 쓴다 */
-// 고르는 화면의 미리보기. 고르면 서버 petGenderDefaults가 같은 모습을 입힌다.
-const GENDER_CHOICES: { gender: TPetGender; spec: ICharacterSpec }[] = [
-  {
-    gender: "male",
-    spec: {
-      hair: ["spiky", "#3a312b"],
-      top: ["tee", "#ffffff"],
-      bottom: ["shorts", "#7f9ccb"],
-    },
-  },
-  {
-    gender: "female",
-    spec: {
-      hair: ["fringe", "#3a312b"],
-      back: ["bob"],
-      top: ["tee", "#ffffff"],
-      bottom: ["skirt", "#7f9ccb"],
-      lashes: true,
-    },
-  },
-];
-
-/** 상대 캐릭터를 처음 키울 때 성별을 고른다. 한 번 고르면 성별 교환권으로만 바꿀 수 있다 */
-const GenderSetup = ({ partnerName, swapPrice, topBar, onPicked }: { partnerName: string; swapPrice?: number; topBar: ReactNode; onPicked: () => void }) => {
-  const toast = useToast();
-  const [gender, setGender] = useState<TPetGender>();
-  const pickGender = usePickPetGenderMutation();
-  const isSaving = pickGender.isPending;
-  // 고르면 캐시가 바뀌어 이 화면이 바로 사라져서, mutate의 콜백 대신 끝나기를 기다렸다가 알린다.
-  const start = async () => {
-    if (!gender) return;
-    try {
-      await pickGender.mutateAsync(gender);
-      haptic("success");
-      onPicked();
-    } catch (error) {
-      toast(error instanceof Error ? error.message : "고르지 못했어요", "error");
-    }
-  };
-  return (
-    <section className="flex min-h-0 flex-1 flex-col bg-paper px-5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
-      {/* 방 위의 버튼 줄(Room)과 같은 자리, 같은 폭에 둬서 '나'로 옮겨도 버튼이 움직이거나 이름이 잘리지 않게 한다. */}
-      <div className="@container -mx-2 flex items-center justify-between">{topBar}</div>
-      <div className="flex flex-1 flex-col justify-center">
-        <h2 className="text-center text-[1.35rem] font-bold break-keep">{josa(partnerName, "이", "")} 캐릭터를 키워 보세요</h2>
-        <p className="mt-1.5 text-center text-[0.9rem] text-balance break-keep text-muted">
-          나는 {josa(partnerName, "을", "를")} 키우고, {josa(partnerName, "은", "는")} 나를 키워요
-        </p>
-        <p className="mt-6 text-center font-bold break-keep">어떤 모습으로 키울까요?</p>
-        <div role="radiogroup" aria-label="캐릭터 성별" className="mt-3 grid grid-cols-2 gap-3">
-          {GENDER_CHOICES.map(choice => (
-            <button
-              key={choice.gender}
-              type="button"
-              role="radio"
-              aria-checked={gender === choice.gender}
-              onClick={() => {
-                haptic("selection");
-                setGender(choice.gender);
-              }}
-              className={cx(
-                "game-tile flex flex-col items-center rounded-3xl pt-3 pb-4 transition-transform active:scale-95",
-                gender === choice.gender && "game-picked",
-              )}
-            >
-              <Character spec={choice.spec} label={`${GENDER_LABELS[choice.gender]} 캐릭터`} size={130} />
-              <span className="mt-1 text-[1.05rem] font-bold">{GENDER_LABELS[choice.gender]}</span>
-            </button>
-          ))}
-        </div>
-        <p className="mt-4 text-center text-[0.8rem] break-keep text-muted">
-          <span className="block">나중에 상점에서 {swapPrice ? `실타래 ${swapPrice.toLocaleString("ko-KR")}개로 ` : ""}바꿀 수 있어요.</span>
-          <span className="block">바꾸면 옷과 머리가 기본 모습으로 돌아가요.</span>
-        </p>
-      </div>
-      <Button variant="primary" disabled={!gender || isSaving} onClick={() => void start()} className="h-12 w-full">
-        {isSaving ? "준비하는 중" : gender ? `${GENDER_LABELS[gender]}로 키우기` : "성별을 골라 주세요"}
-      </Button>
-    </section>
-  );
 };
 
 /** 방 아래 패널. 이 안에서만 스크롤해서 방과 게이지, 모드 탭은 늘 보인다 */
