@@ -13,6 +13,7 @@ import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
 import { Button, ChevronIcon, cx, HeartIcon, Modal, TAP_AREA_Y, YarnIcon } from "@/shared/ui/ui";
 import { GiftArt } from "./GiftArt";
+import { GiftStage } from "./GiftStage";
 import { GiftViewTabs } from "./GiftViewTabs";
 import { PASS_SHOP_ID, PassShop } from "./PassShop";
 import { PointsShortage } from "./PointsShortage";
@@ -56,7 +57,7 @@ export const GiftShopPage = ({
   });
 
   return (
-    <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
+    <main data-game-paper className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
       <PageHeader>
         <BackTitle title="선물" onBack={goBack} />
       </PageHeader>
@@ -108,7 +109,7 @@ export const GiftShopPage = ({
                     <button
                       type="button"
                       onClick={() => setPicked(item)}
-                      className="flex w-full flex-col items-center rounded-3xl border border-line bg-card px-1 pt-2 pb-3 hover:border-ink/30 active:opacity-60"
+                      className="game-tile flex w-full flex-col items-center rounded-3xl px-1 pt-2 pb-3 transition-[translate] active:translate-y-0.5"
                     >
                       {/* 실타래가 모자란 선물은 그림만 흐리게 한다. 값까지 흐리면 읽기 어렵다. */}
                       <GiftArt kind={item.kind} accent={colors.mine} className={cx("size-[4.5rem]", data.points < item.price && "opacity-45")} />
@@ -127,7 +128,7 @@ export const GiftShopPage = ({
           <button
             type="button"
             onClick={() => navigate("/gifts/pet?tab=shop")}
-            className="mt-3 flex w-full items-center gap-3 rounded-3xl border border-line bg-card px-5 py-4 text-left hover:border-ink/30 active:opacity-60"
+            className="game-tile mt-4 flex w-full items-center gap-3 rounded-3xl px-5 py-4 text-left transition-[translate] active:translate-y-0.5"
           >
             <span className="min-w-0 flex-1">
               <span className="block font-bold break-keep">옷과 방 물건도 선물할 수 있어요</span>
@@ -195,7 +196,9 @@ const SendModal = ({
 
   return (
     <Modal label={`${item.name} 선물하기`} title={`${partnerName}님에게 ${item.name} 보내기`} isDirty={note.trim() !== ""} onClose={onClose}>
-      <GiftArt kind={item.kind} accent={accent} className="mx-auto size-36" />
+      <GiftStage className="my-4">
+        <GiftArt kind={item.kind} accent={accent} className="size-36" />
+      </GiftStage>
       <div className="mt-2 flex items-center justify-center gap-1.5 text-[0.95rem]">
         <YarnIcon />
         <span className="tabular-nums">실타래 {formatNumber(item.price)}개를 써요</span>

@@ -90,7 +90,7 @@ type TButtonVariant = "primary" | "thread" | "ghost" | "line";
 /** 꺼진 검은 버튼. 켜려면 무엇을 해야 하는지 적기도 하는 자리라, 바탕만 옅게 하고 글자는 읽히게 둔다 */
 export const INK_BUTTON_OFF = "disabled:bg-ink/10 disabled:text-ink/70";
 
-// btn-primary와 btn-line은 index.css의 game-page가 게임 버튼으로 바꿔 입힐 때 찾는 이름이다.
+// btn-primary와 btn-line, segmented는 index.css의 game-page가 게임 버튼으로 바꿔 입힐 때 찾는 이름이다.
 const BUTTON_VARIANTS: Record<TButtonVariant, string> = {
   primary: cx("btn-primary bg-ink text-paper hover:bg-ink/85", INK_BUTTON_OFF),
   thread: "bg-thread text-paper hover:bg-thread/85 disabled:bg-thread/15 disabled:text-ink/70",
@@ -153,7 +153,7 @@ export const Segmented = <T extends string>({
   isWide?: boolean;
 }) => (
   // 세로 flex 안에 놓여도 늘어나지 않고 선택지 폭만큼만 차지한다.
-  <div role="group" aria-label={label} className={cx("max-w-full rounded-full border border-line bg-paper p-0.5", isWide ? "flex w-full" : "inline-flex self-start")}>
+  <div role="group" aria-label={label} className={cx("segmented max-w-full rounded-full border border-line bg-paper p-0.5", isWide ? "flex w-full" : "inline-flex self-start")}>
     {options.map(({ id, label, badge = 0, news, color }) => (
       <button
         key={id}

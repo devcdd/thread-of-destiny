@@ -12,6 +12,7 @@ import { useToast } from "@/shared/ui/Toast";
 import { Button, ChevronIcon, cx, HeartIcon, Modal, useIsOverlayOpen, YarnIcon } from "@/shared/ui/ui";
 import { GiftArt } from "./GiftArt";
 import { GiftNote } from "./GiftNote";
+import { GiftStage } from "./GiftStage";
 import { PetGiftThumb } from "./PetGiftThumb";
 
 /**
@@ -72,10 +73,12 @@ export const GiftWatcher = ({ partnerName, partnerColor }: { partnerName: string
   const only = opened.length === 1 ? opened[0] : undefined;
 
   return (
-    <Modal label={label} title={only ? undefined : label} onClose={close}>
+    <Modal label={label} title={only ? undefined : label} onClose={close} className="game-page">
       {only ? (
         <div className="flex animate-[gift-open_320ms_ease-out] flex-col items-center pt-2 text-center">
-          <UnopenedArt unopened={only} accent={partnerColor} />
+          <GiftStage className="my-3 [--rays:18rem]">
+            <UnopenedArt unopened={only} accent={partnerColor} />
+          </GiftStage>
           <p className="mt-3 flex items-center justify-center gap-1.5 text-[1.05rem] font-bold break-keep">
             <span>{messageOf(partnerName, only)}</span>
             <HeartIcon filled className="size-5 shrink-0 text-thread" />

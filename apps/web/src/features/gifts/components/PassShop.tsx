@@ -44,7 +44,7 @@ const PassRow = ({
   disabled?: boolean;
   onBuy: () => void;
 }) => (
-  <div className="flex items-center gap-3 rounded-3xl border border-line bg-card px-5 py-4">
+  <div className="game-tile flex items-center gap-3 rounded-3xl px-5 py-4">
     <span className="min-w-0 flex-1">
       <span className="block font-bold break-keep">{title}</span>
       <span className="block text-[0.85rem] break-keep text-muted">{caption}</span>
