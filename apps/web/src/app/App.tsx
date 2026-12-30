@@ -145,6 +145,11 @@ const hidesTabBarOn = (route: TRoute) => isFullScreenRoute(route) || route.name 
  */
 const StatusBarCover = () => <div aria-hidden className="pointer-events-none fixed inset-x-0 top-0 z-30 h-[env(safe-area-inset-top)] bg-paper" />;
 
+// 이 화면들은 main을 화면에 고정해 시계 자리까지 종이색으로 칠하고 안쪽만 스크롤해서 띠가 없어도 된다.
+// 고정한 main은 쌓임 맥락을 만들어서, 띠를 두면 그 안에서 연 팝업의 어두운 막이 띠 밑에 깔린다.
+const PINNED_SCREENS = new Set<TRoute["name"]>(["chat", "calendar-new", "calendar-edit", "booth-new"]);
+const needsStatusBarCover = (route: TRoute) => !isFullScreenRoute(route) && !PINNED_SCREENS.has(route.name);
+
 let nextScreenId = 1;
 
 /** 주소가 바뀔 때마다 화면 스택을 맞춘다. 그리기 전에 바로 맞춰서 새 주소와 예전 스택이 한 번도 같이 그려지지 않는다 */
@@ -617,7 +622,7 @@ const AppBody = () => {
                 const screenRoute = parseRoute(path);
                 return (
                   <>
-                    {!isFullScreenRoute(screenRoute) && <StatusBarCover />}
+                    {needsStatusBarCover(screenRoute) && <StatusBarCover />}
                     {renderPage(me, screenRoute)}
                     {/* 앱바를 숨기는 화면이 옆으로 들어오고 나가는 동안, 밑에 깔린 앞 화면에는 앱바가 그대로 보이게 한다. */}
                     {IS_ANDROID_SHELL && hidesTabBarOn(route) && !hidesTabBarOn(screenRoute) && <BottomBar route={screenRoute} waiting={waiting} unopened={unopened} />}
