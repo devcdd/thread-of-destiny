@@ -1,5 +1,6 @@
 import { isLampTime } from "@/features/pet/stageRoom";
-import { BeachBall, BigTree, Bench, Boat, Bush, Castle, Cat, Fence, Fountain, Gate, House, Island, Lamp, Log, Mailbox, Palm, Parasol, PicnicMat, Rock, Sailboat, Shell, Sign, Starfish } from "./venueArt";
+import { BeachBall, BigTree, Bench, Boat, Bush, Castle, Fence, Fountain, Gate, House, Island, Lamp, Log, Mailbox, Palm, Parasol, PicnicMat, Rock, Sailboat, Shell, Sign } from "./venueArt";
+import { Cat, Starfish } from "./venueArtCritters";
 import { Fern } from "./venueArtHill";
 import { BalloonCart, BunStall, Bunting, CandyCart, ClawMachine, Crates, FairSkyline, FlowerStall, LanternLine, PhotoBooth, Planter, StallTable, Striker, TicketBooth, TownRow } from "./venueArtTown";
 import { FAR_TREES, FRONT_EDGE, HILLS, houseLookOf, posy, ROAD, ROAD_EDGE, specks, tufts, wildBlooms, type ILayout } from "./venueLayout";

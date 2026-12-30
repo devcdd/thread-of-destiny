@@ -18,7 +18,6 @@ import {
   FishingBoat,
   FishStall,
   FlatRock,
-  Frog,
   KiteStand,
   Lighthouse,
   LIGHTHOUSE_LAMP,
@@ -26,9 +25,9 @@ import {
   QUAY,
   RamenStand,
   RopeCoil,
-  Seagull,
   SquidLine,
 } from "./venueArtShore";
+import { Frog, Seagull } from "./venueArtCritters";
 import { StallTable } from "./venueArtTown";
 import { FRONT_EDGE, hills, posy, road, specks, tufts, wildBlooms, type ILayout } from "./venueLayout";
 import { flat, grow, pieceOf, stand } from "./venuePieces";

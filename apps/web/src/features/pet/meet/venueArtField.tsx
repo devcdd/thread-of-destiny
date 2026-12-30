@@ -1,3 +1,6 @@
+import { Wicker } from "./venueArt";
+import { Blush, Eyes } from "./venueArtCritters";
+
 /**
  * 벚꽃길, 목장, 호숫가에 놓는 그림 조각. venueArt.tsx와 같은 손그림 선으로 읽는다.
  * 조각마다 바닥에 닿는 가운데가 (0, 0)이고 위쪽이 음수다. 따로 움직이는 부분은 data-part에 이름과 축을 단다
@@ -105,13 +108,15 @@ export const StoneLantern = ({ isLit }: { isLit: boolean }) => (
 
 export const PetalBasket = () => (
   <>
-    <path d="M-30 -24 C-30 -64 30 -64 30 -24" strokeWidth={3.4} />
-    <path d="M-30 -22 C-36 -44 36 -44 30 -22 Z" fill={PETAL} />
-    <path d="M-14 -32 c4 -4 8 -4 12 0 M6 -30 c4 -4 8 -4 12 0" strokeWidth={1.8} strokeOpacity={0.4} />
-    <path d="M-32 -24 L-26 0 L26 0 L32 -24 Z" fill={WOOD_LIGHT} />
-    <path d="M-30 -13 h60 M-16 -24 l3 24 M0 -24 v24 M16 -24 l-3 24" strokeWidth={2} strokeOpacity={0.45} />
-    <ellipse cx="42" cy="-3" rx="6" ry="3.4" fill={PETAL} strokeWidth={1.6} strokeOpacity={0.5} />
-    <ellipse cx="-44" cy="-2" rx="5" ry="3" fill={PETAL_LIGHT} strokeWidth={1.6} strokeOpacity={0.5} />
+    <path d="M-25 -28 C-26 -66 26 -66 25 -28" stroke="#8a5a3c" strokeWidth={5.4} />
+    <path d="M-25 -28 C-26 -66 26 -66 25 -28" stroke="#d79f66" strokeWidth={2.8} />
+    <g transform="scale(1.14 1)">
+      <Wicker />
+    </g>
+    <path d="M-31 -27 C-35 -37 -26 -42 -20 -39 C-17 -47 -5 -47 -2 -41 C3 -48 16 -47 18 -39 C27 -42 35 -36 31 -27 C20 -22 -20 -22 -31 -27 Z" fill={PETAL} strokeWidth={2} />
+    <path d="M-24 -33 c4 -4 8 -3 9 1 M-9 -38 c4 -4 9 -2 9 2 M8 -37 c4 -4 9 -2 9 2 M-14 -28 c4 -3 8 -2 9 1 M4 -29 c4 -3 8 -2 9 1" stroke={PETAL_LIGHT} strokeWidth={2.4} />
+    <path d="M38 -5 C41 -10 50 -8 48 -3 C45 1 38 0 38 -5 Z" fill={PETAL} strokeWidth={1.6} />
+    <path d="M-50 -3 C-48 -8 -39 -7 -40 -2 C-42 2 -50 1 -50 -3 Z" fill={PETAL_LIGHT} strokeWidth={1.6} />
   </>
 );
 
@@ -119,14 +124,26 @@ export const PetalBasket = () => (
 export const Barn = ({ isLit }: { isLit: boolean }) => (
   <>
     <path d="M-140 0 L-140 -150 L-100 -214 L0 -262 L100 -214 L140 -150 L140 0 Z" fill={CORAL} />
-    <path d="M-154 -144 L-110 -222 L0 -274 L110 -222 L154 -144 L138 -138 L98 -206 L0 -254 L-98 -206 L-138 -138 Z" fill={BARK} />
-    <path d="M-140 -150 H140" stroke={CREAM} strokeWidth={5} />
-    <path d="M-26 -214 h52 v44 h-52 Z" fill={isLit ? LIT : "#7a4a42"} strokeWidth={2.4} />
-    <path d="M-26 -214 h52 v44 h-52 Z M0 -214 v44 M-26 -192 h52" stroke={CREAM} strokeWidth={4} />
-    <path d="M-54 0 L-54 -104 L54 -104 L54 0 Z" fill="#c9544a" />
-    <path d="M-54 0 L-54 -104 L54 -104 L54 0 M-54 -104 L54 0 M54 -104 L-54 0 M0 -104 V0" stroke={CREAM} strokeWidth={4.5} />
-    <path d="M-118 -96 h36 v36 h-36 Z M82 -96 h36 v36 h-36 Z" fill={isLit ? LIT : GLASS} strokeWidth={2.4} />
-    <path d="M-100 -96 v36 M100 -96 v36 M-118 -78 h36 M82 -78 h36" stroke={CREAM} strokeWidth={3} />
+    <path d="M-120 -150 V-2 M-100 -56 V-2 M-100 -206 V-104 M-80 -150 V-100 M-80 -58 V-2 M-64 -150 V-2 M-64 -226 V-156 M-44 -236 V-156 M44 -236 V-156 M64 -226 V-156 M64 -150 V-2 M80 -150 V-100 M80 -58 V-2 M100 -206 V-104 M100 -56 V-2 M120 -150 V-2 M-40 -150 V-108 M-20 -150 V-108 M0 -150 V-108 M20 -150 V-108 M40 -150 V-108" stroke="#b9463c" strokeWidth={2.2} strokeOpacity={0.55} />
+    <path d="M-158 -142 L-113 -224 L0 -280 L113 -224 L158 -142 L138 -134 L97 -205 L0 -253 L-97 -205 L-138 -134 Z" fill={BARK} />
+    <path d="M-152 -144 L-109 -221 L0 -275 L109 -221 L152 -144" stroke="#a98670" strokeWidth={3} />
+    <path d="M-139 -154 H139 V-146 H-139 Z" fill={CREAM} strokeWidth={2} />
+    <path d="M-140 -6 V-146 M140 -6 V-146" stroke={CREAM} strokeWidth={5} />
+    <path d="M-30 -218 h60 v52 h-60 Z" fill={CREAM} strokeWidth={2.2} />
+    <path d="M-24 -212 h48 v40 h-48 Z" fill={isLit ? LIT : "#7a4a42"} strokeWidth={2} />
+    <path d="M0 -212 v40 M-24 -192 h48" stroke={CREAM} strokeWidth={3.6} />
+    <path d="M-60 0 L-60 -108 L60 -108 L60 0 Z" fill={CREAM} strokeWidth={2.2} />
+    <path d="M-53 0 L-53 -101 L-3 -101 L-3 0 Z M3 0 L3 -101 L53 -101 L53 0 Z" fill="#c9544a" strokeWidth={2} />
+    <path d="M-50 -98 L-6 -3 M-6 -98 L-50 -3 M50 -98 L6 -3 M6 -98 L50 -3" stroke={CREAM} strokeWidth={4.4} />
+    <path d="M-9 -54 v10 M9 -54 v10" stroke="#7a4a42" strokeWidth={3.4} />
+    {[-100, 100].map(x => (
+      <g key={x}>
+        <path d={`M${x - 23} -101 h46 v46 h-46 Z`} fill={CREAM} strokeWidth={2.2} />
+        <path d={`M${x - 17} -95 h34 v34 h-34 Z`} fill={isLit ? LIT : GLASS} strokeWidth={1.9} />
+        <path d={`M${x} -95 v34 M${x - 17} -78 h34`} stroke={CREAM} strokeWidth={3} />
+        <path d={`M${x - 27} -53 h54 v6 h-54 Z`} fill={WOOD_LIGHT} strokeWidth={2} />
+      </g>
+    ))}
   </>
 );
 
@@ -136,13 +153,19 @@ export const WINDMILL_HUB = 236;
 /** 풍차의 몸통. 날개는 따로 돌려서 WindmillBlades로 그린다 */
 export const WindmillTower = ({ isLit }: { isLit: boolean }) => (
   <>
-    <path d="M-52 0 L-34 -240 L34 -240 L52 0 Z" fill={CREAM} />
-    <path d="M-40 -236 C-34 -276 34 -276 40 -236 Z" fill={CORAL} />
-    <path d="M-48 -56 h96 M-39 -170 h78" strokeWidth={2} strokeOpacity={0.3} />
-    <path d="M-56 -96 h112 v9 h-112 Z" fill={WOOD_LIGHT} strokeWidth={2.4} />
-    <path d="M-16 0 v-44 c0 -20 32 -20 32 0 v44 Z" fill={WOOD} />
-    <path d="M6 -24 v-1" strokeWidth={3.4} />
-    <path d="M-12 -152 h24 v30 h-24 Z M0 -152 v30" fill={isLit ? LIT : GLASS} strokeWidth={2.2} />
+    <path d="M-53 0 C-46 -80 -39 -160 -34 -238 L34 -238 C39 -160 46 -80 53 0 C30 4 -30 4 -53 0 Z" fill={CREAM} />
+    <path d="M-43 -120 h15 M-36 -108 h14 M22 -196 h12 M16 -184 h14 M-32 -204 h13 M24 -58 h18 M18 -46 h16 M-46 -40 h14 M-38 -28 h12 M28 -134 h12" stroke="#d3bda9" strokeWidth={5} />
+    <path d="M-60 -10 C-56 -16 -40 -16 -36 -10 C-28 -14 -20 -10 -20 -4 C-26 4 -52 4 -60 -2 Z M20 -4 C22 -12 32 -14 38 -10 C44 -16 56 -14 60 -8 C62 0 50 4 36 4 C28 4 20 2 20 -4 Z" fill="#c5cad6" strokeWidth={2} />
+    <path d="M-44 -234 C-40 -256 -20 -282 0 -286 C20 -282 40 -256 44 -234 C20 -226 -20 -226 -44 -234 Z" fill={CORAL} />
+    <path d="M-37 -246 C-14 -238 14 -238 37 -246 M-27 -262 C-10 -256 10 -256 27 -262" stroke="#c9544a" strokeWidth={2.6} />
+    <path d="M-54 -97 v-19 M-36 -96 v-19 M-18 -95 v-19 M0 -95 v-19 M18 -95 v-19 M36 -96 v-19 M54 -97 v-19" stroke={WOOD} strokeWidth={4} />
+    <path d="M-60 -119 h120 v6 h-120 Z M-62 -98 h124 v10 h-124 Z" fill={WOOD_LIGHT} strokeWidth={2} />
+    <path d="M-21 1 v-48 c0 -24 42 -24 42 0 v48 Z" fill={BARK} strokeWidth={2.2} />
+    <path d="M-15 1 v-46 c0 -17 30 -17 30 0 v46 Z" fill={WOOD} strokeWidth={2} />
+    <path d="M9 -22 v0.01" stroke={YELLOW} strokeWidth={5} />
+    <path d="M-17 -170 h34 v40 h-34 Z" fill={WOOD_LIGHT} strokeWidth={2} />
+    <path d="M-12 -165 h24 v30 h-24 Z" fill={isLit ? LIT : GLASS} strokeWidth={1.9} />
+    <path d="M0 -165 v30 M-12 -150 h24" stroke={CREAM} strokeWidth={2.6} />
   </>
 );
 
@@ -151,50 +174,49 @@ export const WindmillBlades = () => (
   <>
     {[0, 90, 180, 270].map(angle => (
       <g key={angle} transform={`rotate(${angle})`}>
-        <path d="M0 0 V-150" strokeWidth={5} />
-        <path d="M4 -34 L36 -34 L36 -146 L4 -146 Z" fill={CREAM} strokeWidth={2.4} />
-        <path d="M4 -62 h32 M4 -90 h32 M4 -118 h32 M20 -34 v-112" strokeWidth={1.8} strokeOpacity={0.5} />
+        <path d="M2 -32 C14 -34 26 -35 38 -36 C40 -72 40 -110 38 -148 C26 -150 14 -150 2 -148 Z" fill={CREAM} strokeWidth={2} />
+        <path d="M2 -60 H39 M2 -88 H40 M2 -116 H40 M20 -34 V-149" stroke={WOOD} strokeWidth={2.6} />
+        <path d="M0 0 V-154" stroke="#8a5a3c" strokeWidth={7} />
+        <path d="M-1 -6 V-152" stroke={WOOD} strokeWidth={3} />
       </g>
     ))}
-    <circle cx="0" cy="0" r="10" fill={YELLOW} />
+    <circle cx="0" cy="0" r="13" fill={WOOD} strokeWidth={2.2} />
+    <circle cx="0" cy="0" r="7" fill={YELLOW} strokeWidth={2} />
   </>
-);
-
-export const Sheep = ({ isFlipped = false }: { isFlipped?: boolean }) => (
-  <g transform={isFlipped ? "scale(-1 1)" : undefined}>
-    <path d="M-18 -14 v14 M-6 -12 v12 M10 -12 v12 M22 -14 v14" strokeWidth={5.4} />
-    <circle cx="-40" cy="-36" r="7" fill={CREAM} strokeWidth={2.6} />
-    <path d="M-34 -30 C-46 -44 -34 -62 -18 -58 C-12 -74 12 -76 20 -60 C38 -66 48 -48 38 -36 C46 -22 30 -10 18 -16 C8 -6 -12 -6 -20 -16 C-32 -10 -44 -20 -34 -30 Z" fill={CREAM} />
-    <path d="M-16 -40 c5 -5 11 -5 15 0 M6 -30 c5 -5 11 -5 15 0" strokeWidth={2} strokeOpacity={0.35} />
-    <ellipse cx="24" cy="-57" rx="7" ry="4" fill="#f3dccb" strokeWidth={2.4} transform="rotate(-18 24 -57)" />
-    <ellipse cx="58" cy="-57" rx="7" ry="4" fill="#f3dccb" strokeWidth={2.4} transform="rotate(18 58 -57)" />
-    <path d="M28 -54 C28 -70 54 -70 54 -54 C54 -40 48 -30 41 -30 C34 -30 28 -40 28 -54 Z" fill="#f3dccb" />
-    <path d="M30 -62 C32 -74 50 -74 52 -62 C46 -58 36 -58 30 -62 Z" fill={CREAM} strokeWidth={2.4} />
-    <path d="M36 -50 v-1 M46 -50 v-1" strokeWidth={3.2} />
-    <path d="M39 -40 c1 2 3 2 4 0" strokeWidth={2} />
-    <circle cx="33" cy="-44" r="2.6" fill={PINK} stroke="none" />
-    <circle cx="49" cy="-44" r="2.6" fill={PINK} stroke="none" />
-  </g>
 );
 
 /** 나란히 놓은 건초 두 덩이. 위에 앉는다 */
 export const HayBales = () => (
   <>
-    <path d="M-76 0 L-76 -34 C-76 -40 -2 -40 -2 -34 L-2 0 Z" fill={STRAW} />
-    <path d="M2 0 L2 -34 C2 -40 76 -40 76 -34 L76 0 Z" fill="#e9c768" />
-    <path d="M-54 -38 v38 M-24 -38 v38 M24 -38 v38 M54 -38 v38" stroke={CORAL} strokeWidth={3} />
-    <path d="M-68 -24 h10 M-46 -14 h14 M-18 -26 h10 M10 -18 h10 M34 -10 h12 M60 -24 h10" strokeWidth={1.8} strokeOpacity={0.4} />
-    <path d="M-84 0 l-8 -4 M-82 -6 l-10 -8 M80 0 l10 -6 M82 -8 l8 -2" stroke="#d9b35a" strokeWidth={2.6} />
+    <path d="M-84 0 l-8 -4 M-82 -6 l-10 -8 M80 0 l10 -6 M82 -8 l8 -2" stroke="#e2b84c" strokeWidth={2.8} />
+    {[-39, 39].map(x => (
+      <g key={x}>
+        <path d={`M${x - 38} -2 L${x - 39} -33 C${x - 38} -38 ${x - 34} -40 ${x - 30} -40 H${x + 30} C${x + 34} -40 ${x + 38} -38 ${x + 39} -33 L${x + 38} -2 C${x + 20} 2 ${x - 20} 2 ${x - 38} -2 Z`} fill={x < 0 ? STRAW : "#ecc963"} strokeWidth={2.2} />
+        <path d={`M${x - 32} -30 h8 M${x - 8} -33 h11 M${x + 22} -28 h10 M${x - 30} -18 h6 M${x - 6} -21 h12 M${x + 24} -16 h7 M${x - 33} -8 h9 M${x - 5} -9 h9 M${x + 22} -6 h11`} stroke="#c9982f" strokeWidth={1.9} strokeOpacity={0.7} />
+        <path d={`M${x - 27} -24 h7 M${x - 2} -27 h9 M${x + 25} -22 h7 M${x - 9} -14 h10 M${x - 31} -13 h6 M${x + 21} -11 h9`} stroke="#ffeaa0" strokeWidth={1.9} />
+        <path d={`M${x - 16} -40 V0 M${x + 15} -40 V0`} stroke={CORAL} strokeWidth={3.4} />
+      </g>
+    ))}
   </>
 );
+
+const STRAWS = Array.from({ length: 64 }, (_, index) => {
+  const down = ((index * 0.7549 + 0.2) % 1) ** 0.7;
+  const side = ((index * 0.5698 + 0.13) % 1) * 2 - 1;
+  const lean = side * 0.8 + Math.sin(index * 3.1) * 0.5;
+  return { x: side * (10 + down * 44), y: -76 + down * 68, dx: lean * 8, dy: 10 - Math.abs(lean) * 3, isLight: index % 3 === 0 };
+});
 
 /** 쇠스랑을 꽂아 둔 건초 더미 */
 export const HayStack = () => (
   <>
-    <path d="M44 -20 L62 -112" strokeWidth={4.4} />
-    <path d="M52 -110 l-2 -22 M62 -112 l2 -24 M72 -110 l8 -20 M50 -110 h24" strokeWidth={3.4} />
-    <path d="M-62 0 C-70 -40 -40 -84 0 -88 C40 -84 70 -40 62 0 Z" fill={STRAW} />
-    <path d="M-40 -20 c10 -8 20 -8 28 0 M-6 -50 c10 -8 20 -8 28 0 M10 -16 c8 -6 18 -6 26 0 M-26 -62 c6 -5 12 -5 18 0" strokeWidth={2} strokeOpacity={0.4} />
+    <path d="M44 -20 L62 -112" stroke="#a9744a" strokeWidth={5.4} />
+    <path d="M52 -110 l-2 -22 M62 -112 l2 -24 M72 -110 l8 -20 M50 -110 h24" stroke="#8b93a8" strokeWidth={3.6} />
+    <path d="M-60 -12 l-12 -4 M-58 -26 l-10 -8 M-48 -44 l-10 -7 M-36 -60 l-8 -9 M-18 -76 l-5 -10 M4 -82 l3 -11 M22 -74 l7 -9 M38 -58 l9 -7 M50 -42 l11 -6 M58 -24 l11 -5 M62 -8 l11 -1 M-62 -2 l-10 3" stroke="#e2b84c" strokeWidth={3} />
+    <path d="M-66 1 C-68 -12 -62 -24 -57 -31 C-54 -44 -44 -54 -37 -60 C-30 -74 -14 -84 1 -83 C16 -84 30 -74 36 -61 C46 -54 54 -44 57 -31 C63 -22 68 -12 66 1 C40 5 -40 5 -66 1 Z" fill={STRAW} strokeWidth={2.2} />
+    {STRAWS.map(({ x, y, dx, dy, isLight }) => (
+      <path key={x} d={`M${x} ${y} l${dx} ${dy}`} stroke={isLight ? "#ffeaa0" : "#d0a03c"} strokeWidth={2} />
+    ))}
   </>
 );
 
@@ -211,17 +233,22 @@ export const Sunflower = ({ k = 1 }: { k?: number }) => (
 
 export const Scarecrow = () => (
   <>
-    <path d="M0 0 V-120 M-46 -84 H46" strokeWidth={5} />
-    <path d="M-50 -78 l-12 -4 M-50 -84 l-12 2 M-50 -90 l-10 -6 M50 -78 l12 -4 M50 -84 l12 2 M50 -90 l10 -6" stroke="#d9b35a" strokeWidth={2.6} />
-    <path d="M-28 -98 L28 -98 L48 -90 L46 -76 L26 -80 L26 -40 L-26 -40 L-26 -80 L-46 -76 L-48 -90 Z" fill={BLUE} />
-    <path d="M-12 -66 h14 v14 h-14 Z" fill={YELLOW} strokeWidth={2} />
-    <path d="M-24 -40 l-4 13 M-12 -40 l-2 15 M0 -40 v15 M12 -40 l2 15 M24 -40 l4 13" stroke="#d9b35a" strokeWidth={3} />
-    <circle cx="0" cy="-114" r="18" fill="#f3e2c0" />
-    <path d="M-7 -116 v-1 M7 -116 v-1" strokeWidth={3.4} />
-    <path d="M-6 -107 c4 4 8 4 12 0" strokeWidth={2.2} />
-    <path d="M-17 -126 C-15 -154 15 -154 17 -126 Z" fill={STRAW} />
-    <path d="M-32 -126 h64" strokeWidth={5} />
-    <path d="M-16 -134 h32" stroke={CORAL} strokeWidth={4} />
+    <path d="M0 0 V-120 M-46 -84 H46" stroke="#a9744a" strokeWidth={6} />
+    <path d="M-50 -78 l-13 -3 M-50 -84 l-14 3 M-50 -89 l-11 -6 M50 -78 l13 -3 M50 -84 l14 3 M50 -89 l11 -6" stroke="#e2b84c" strokeWidth={3} />
+    <path d="M-25 -42 l-5 15 M-15 -41 l-3 18 M-5 -40 l-1 16 M5 -40 l1 18 M15 -41 l3 16 M25 -42 l5 16" stroke="#e2b84c" strokeWidth={3.4} />
+    <path d="M-27 -98 C-12 -94 12 -94 27 -98 C38 -97 47 -94 51 -90 C52 -85 51 -79 49 -75 C40 -79 33 -80 27 -80 C28 -66 29 -52 30 -41 C12 -37 -12 -37 -30 -41 C-29 -52 -28 -66 -27 -80 C-33 -80 -40 -79 -49 -75 C-51 -79 -52 -85 -51 -90 C-47 -94 -38 -97 -27 -98 Z" fill={BLUE} />
+    <path d="M-28 -60 C-12 -57 12 -57 28 -60 M-29 -50 C-12 -47 12 -47 29 -50" stroke="#6f97cc" strokeWidth={2.6} />
+    <path d="M-15 -70 l14 2 l-2 14 l-14 -2 Z" fill={YELLOW} strokeWidth={1.9} />
+    <path d="M-15 -66 l-3 0.6 M-11 -70 v-3.4 M-4 -56 l3 1" strokeWidth={1.5} strokeOpacity={0.6} />
+    <path d="M10 -80 v0.01 M10 -70 v0.01" stroke={CREAM} strokeWidth={4} />
+    <path d="M-19 -122 C-20 -104 -12 -96 0 -96 C12 -96 20 -104 19 -122 Z" fill="#f6e4c2" strokeWidth={2.2} />
+    <path d="M-20 -124 l-5 12 M-16 -124 l-6 14 M20 -124 l5 12 M16 -124 l6 14" stroke="#e2b84c" strokeWidth={3} />
+    <Eyes y={-114} gap={7.5} r={2.6} />
+    <Blush y={-108} gap={11.5} />
+    <path d="M-5 -105 C-3 -102 3 -102 5 -105" strokeWidth={1.7} />
+    <path d="M-34 -123 C-26 -130 26 -130 34 -123 C24 -116 -24 -116 -34 -123 Z" fill={STRAW} strokeWidth={2.2} />
+    <path d="M-18 -126 C-18 -150 -8 -156 2 -154 C14 -153 18 -146 18 -126 C8 -123 -8 -123 -18 -126 Z" fill={STRAW} strokeWidth={2.2} />
+    <path d="M-18 -133 C-8 -130 8 -130 18 -133 L18 -126 C8 -123 -8 -123 -18 -126 Z" fill={CORAL} strokeWidth={1.9} />
   </>
 );
 
@@ -245,9 +272,10 @@ export const APPLE_SPOTS = [
 
 export const Apple = () => (
   <>
-    <path d="M0 -10 c2 -6 6 -8 10 -8" strokeWidth={2.2} />
-    <circle cx="0" cy="0" r="11" fill={CORAL} strokeWidth={2.4} />
-    <path d="M-5 -3 c1 -3 3 -5 6 -5" stroke="#ffffff" strokeWidth={2} strokeOpacity={0.7} />
+    <path d="M0 -8 C0.5 -12 2 -15 5 -17" stroke="#8a5a3c" strokeWidth={2.6} />
+    <path d="M2 -12 C6 -19 14 -19 17 -15 C13 -10 7 -9 2 -12 Z" fill={LEAF_DARK} strokeWidth={1.6} />
+    <path d="M0 -8 C-4 -12 -12 -10 -12 -1 C-12 7 -6 12 -2.5 11.5 C-1 11 1 11 2.5 11.5 C6 12 12 7 12 -1 C12 -10 4 -12 0 -8 Z" fill={CORAL} strokeWidth={2} />
+    <path d="M-7.5 -2 C-7.5 -5 -6 -6.5 -4 -7" stroke="#ffffff" strokeWidth={2.2} strokeOpacity={0.75} />
   </>
 );
 
@@ -286,24 +314,12 @@ export const Crop = ({ stage }: { stage: number }) => (
 
 export const WateringCan = () => (
   <>
-    <path d="M-18 -22 C-36 -24 -36 -4 -17 -6" strokeWidth={3.4} />
-    <path d="M13 -18 L34 -32 L39 -26 L13 -7 Z" fill={BLUE} strokeWidth={2.4} />
-    <path d="M-16 0 L-18 -26 L14 -26 L12 0 Z" fill={BLUE} />
-    <path d="M-17 -16 h30" stroke={CREAM} strokeWidth={3} strokeOpacity={0.8} />
-  </>
-);
-
-/** 병아리. 다리(legs)가 종종거린다 */
-export const Chick = () => (
-  <>
-    <g data-part="legs">
-      <path d="M-4 0 v-7 M4 0 v-7" stroke="#e89a3c" strokeWidth={2.6} />
-    </g>
-    <circle cx="0" cy="-15" r="10" fill={YELLOW} strokeWidth={2.4} />
-    <circle cx="8" cy="-25" r="7.5" fill={YELLOW} strokeWidth={2.4} />
-    <path d="M14 -26 l7 2 l-7 3 Z" fill="#e89a3c" strokeWidth={1.8} />
-    <path d="M9 -27 v-1" strokeWidth={2.6} />
-    <path d="M-8 -16 c3 3 7 3 9 0" strokeWidth={1.8} strokeOpacity={0.5} />
+    <path d="M-15 -23 C-38 -27 -38 -2 -16 -5" stroke="#6d92c8" strokeWidth={5} />
+    <path d="M11 -20 C20 -22 26 -28 31 -34 L37 -29 C31 -20 22 -10 11 -7 Z" fill={BLUE} strokeWidth={2.1} />
+    <path d="M27 -36 C30 -42 45 -30 41 -25 C37 -22 25 -31 27 -36 Z" fill="#a9c7ec" strokeWidth={2} />
+    <path d="M-16 -1 C-19 -9 -19 -19 -17 -26 C-8 -29 6 -29 14 -26 C16 -19 16 -9 13 -1 C5 2 -8 2 -16 -1 Z" fill={BLUE} strokeWidth={2.2} />
+    <path d="M-10 -27 C-8 -42 5 -42 7 -27" stroke="#6d92c8" strokeWidth={3.6} />
+    <path d="M-2 -7 c-5 -3 -7 -5 -7 -8 c0 -2 2 -3.5 4 -3.5 c1.5 0 2.5 1 3 2 c0.5 -1 1.5 -2 3 -2 c2 0 4 1.5 4 3.5 c0 3 -2 5 -7 8 Z" fill={CREAM} stroke="none" />
   </>
 );
 
@@ -452,15 +468,5 @@ export const RodStand = () => (
     <path d="M40 -26 C40 -46 70 -46 70 -26" strokeWidth={2.6} />
     <path d="M44 0 L40 -26 L70 -26 L66 0 Z" fill={BLUE} />
     <path d="M41 -18 h28" stroke={CREAM} strokeWidth={3} strokeOpacity={0.8} />
-  </>
-);
-
-/** 물고기. 가운데가 (0, 0)이고 오른쪽을 본다 */
-export const Fish = ({ color }: { color: string }) => (
-  <>
-    <path d="M-14 0 L-26 -9 L-23 0 L-26 9 Z" fill={color} strokeWidth={2.2} />
-    <path d="M-16 0 C-8 -11 10 -11 17 0 C10 11 -8 11 -16 0 Z" fill={color} strokeWidth={2.4} />
-    <path d="M9 -2 v-1" strokeWidth={2.8} />
-    <path d="M-2 -5 c3 3 3 7 0 10" strokeWidth={1.8} strokeOpacity={0.5} />
   </>
 );

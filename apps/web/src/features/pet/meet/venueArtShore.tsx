@@ -179,16 +179,6 @@ export const Barrel = () => (
   </>
 );
 
-export const Seagull = () => (
-  <>
-    <path d="M-4 0 v-11 M6 0 v-11" stroke="#f2a65a" strokeWidth={3} />
-    <path d="M-24 -24 C-22 -38 -4 -44 10 -38 C14 -48 32 -48 33 -35 C33 -28 28 -24 21 -22 C14 -8 -16 -6 -24 -24 Z" fill="#ffffff" />
-    <path d="M-28 -26 C-16 -38 4 -37 11 -26 C2 -17 -16 -16 -28 -26 Z" fill={STONE} />
-    <path d="M32 -37 l13 3 l-13 5 Z" fill={YELLOW} strokeWidth={2.2} />
-    <circle cx="24" cy="-37" r="2.1" fill={INK} stroke="none" />
-  </>
-);
-
 /** 바다와 맞닿은 부두 턱 */
 export const QUAY = (
   <>
@@ -394,19 +384,6 @@ export const Cairn = ({ stage }: { stage: number }) => {
     </>
   );
 };
-
-export const Frog = () => (
-  <>
-    <path d="M-22 0 C-30 -4 -30 -14 -20 -16 C-20 -30 20 -30 20 -16 C30 -14 30 -4 22 0 Z" fill={LEAF} />
-    <circle cx="-11" cy="-27" r="7" fill={LEAF} />
-    <circle cx="11" cy="-27" r="7" fill={LEAF} />
-    <circle cx="-11" cy="-28" r="2.6" fill={INK} stroke="none" />
-    <circle cx="11" cy="-28" r="2.6" fill={INK} stroke="none" />
-    <path d="M-8 -14 C-3 -10 3 -10 8 -14" strokeWidth={2.2} />
-    <circle cx="-17" cy="-15" r="3" fill="#f7b2c4" stroke="none" fillOpacity={0.8} />
-    <circle cx="17" cy="-15" r="3" fill="#f7b2c4" stroke="none" fillOpacity={0.8} />
-  </>
-);
 
 /** 산딸기 */
 export const Berries = () => (

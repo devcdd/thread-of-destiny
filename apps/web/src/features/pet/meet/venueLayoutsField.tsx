@@ -3,7 +3,6 @@ import { Basket, Bench, BigTree, Bloom, Boat, Bush, Lamp, PicnicMat, POND, PoolB
 import {
   Barn,
   CherryTree,
-  Chick,
   Crop,
   FARM_FIELDS,
   HayBales,
@@ -18,7 +17,6 @@ import {
   Reeds,
   RodStand,
   Scarecrow,
-  Sheep,
   SilkLanterns,
   StoneLantern,
   Sunflower,
@@ -29,6 +27,7 @@ import {
   WISH_SPOTS,
   WishTree,
 } from "./venueArtField";
+import { Chick, Sheep } from "./venueArtCritters";
 import { Fern } from "./venueArtHill";
 import { bloomColorOf, branches, farBushes, FAR_TREES, FRONT_EDGE, hills, HILLS, posy, road, ROAD, ROAD_EDGE, specks, tufts, wildBlooms, type ILayout } from "./venueLayout";
 import { flat, grow, pieceOf, scatter, stand } from "./venuePieces";

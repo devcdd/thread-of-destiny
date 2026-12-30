@@ -1,6 +1,7 @@
 import { springTo, type ISpring } from "@/features/pet/actor";
 import type { IInk } from "@/features/pet/ink";
-import { Apple, APPLE_SPOTS, AppleTree, Fish, ROD_TIP, SwanBack, SwanFront, WindmillBlades } from "./venueArtField";
+import { Apple, APPLE_SPOTS, AppleTree, ROD_TIP, SwanBack, SwanFront, WindmillBlades } from "./venueArtField";
+import { Fish } from "./venueArtCritters";
 import { Bobber, SkipStone, WishNote } from "./venueArtBits";
 import { drawPiece, runsOf, stand } from "./venuePieces";
 import { createRipples, type TPropMaker } from "./venueProps";

@@ -11,7 +11,6 @@ import {
   Cabin,
   CampChair,
   Camper,
-  Capybara,
   Cooler,
   EggBasket,
   Fern,
@@ -29,7 +28,6 @@ import {
   Mushrooms,
   PANORAMA,
   Pavilion,
-  Penguin,
   Pillow,
   Pine,
   pineWall,
@@ -37,7 +35,6 @@ import {
   POOL_RY,
   PoolBack,
   PoolFront,
-  Rabbit,
   Railing,
   Scope,
   Sled,
@@ -52,8 +49,9 @@ import {
   TowelRack,
   ValleyTown,
 } from "./venueArtHill";
+import { Capybara, Penguin, Rabbit } from "./venueArtCritters";
 import { LanternLine } from "./venueArtTown";
-import { branches, farBushes, FRONT_EDGE, hills, MAPLE_LEAF, mapleLeaves, posy, road, specks, tufts, wildBlooms, type ILayout } from "./venueLayout";
+import { branches, farBushes, FRONT_EDGE, hills, MAPLE_LEAF, mapleLeaves, posy, road, ROAD, ROAD_EDGE, specks, tufts, wildBlooms, type ILayout } from "./venueLayout";
 import { flat, grow, pieceOf, scatter, stand } from "./venuePieces";
 import { burst, butterflies, campfire, falling, fireflies, lanterns, pet, pickups, staged } from "./venueProps";
 import { aurora, bathWater, bell, bouncer, hammock, hangingLantern, locks, puffs, stamp, stargazer, strummer, sunbeams } from "./venuePropsHill";
@@ -142,6 +140,21 @@ const onCampTrail = (x: number, y: number) => (x < 960 ? Math.abs(y - (704 + (Ma
 const onCampMat = (x: number, y: number) => Math.abs(x - 1560) < 140 && Math.abs(y - 784) < 44;
 const isCampGrass = (x: number, y: number) => !onCampDirt(x, y) && !onCampTrail(x, y) && !onCampMat(x, y);
 
+const CAMP_TRAILS = ["M-80 704 C200 704 500 700 940 730", "M1360 730 C1700 700 2000 704 2280 704"];
+/** 오솔길과 모닥불 둘레의 빈터. 한 묶음이라 맞닿는 자리에 테두리가 생기지 않는다 */
+const CAMP_GROUND = (
+  <g data-mat="road">
+    {CAMP_TRAILS.map(d => (
+      <path key={d} d={d} stroke={ROAD_EDGE} strokeWidth={50} />
+    ))}
+    <ellipse cx="1150" cy="748" rx="240" ry="77" fill={ROAD_EDGE} stroke="none" />
+    {CAMP_TRAILS.map(d => (
+      <path key={d} d={d} stroke={ROAD} strokeWidth={43} />
+    ))}
+    <ellipse cx="1150" cy="748" rx="234" ry="72" fill={ROAD} stroke="none" />
+  </g>
+);
+
 /** 줄 전구가 걸린 자리의 가운데 */
 const CAMP_LINES = [930, 1620] as const;
 
@@ -150,8 +163,7 @@ export const CAMP: ILayout = {
   ground: ["#c8e4ae", "#b6d89c"],
   far: () => [flat(hills("#c4e2b6", "#a9d6a0"), 0, 0), flat(pineWall("#a6cfc0", "#6aae80", "#7fbf8f"), 0, 0)],
   flats: () => [
-    flat(road(["M-80 704 C200 704 500 700 940 730", "M1360 730 C1700 700 2000 704 2280 704"]), 0, 0),
-    flat(<ellipse cx="0" cy="0" rx="236" ry="74" fill="#ecd6bb" stroke="#d9bf9d" strokeWidth={4} />, 1150, 748),
+    flat(CAMP_GROUND, 0, 0),
     flat(<PicnicMat color="#a9b8e6" />, 1560, 784),
     flat(<Pillow />, 1512, 770),
     flat(<Pillow color="#f7b2c4" />, 1608, 770),
@@ -354,7 +366,7 @@ export const SPA: ILayout = {
     stand(<EggBasket />, 640, 640, 26),
     stand(<FootBath />, 1660, 628, 96),
     stand(<TowelRack />, 1850, 624, 44),
-    stand(<Capybara />, 1370, 700, 0, "capybara"),
+    stand(<Capybara />, 1178, 690, 0, "capybara"),
     pieceOf(<PoolFront />, 1180, 776, { y: 716 }),
     stand(<Bucket />, 850, 770, 28),
     stand(<Rock k={0.7} />, 1500, 790, 24),

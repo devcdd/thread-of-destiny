@@ -400,7 +400,7 @@ const SPA: IVenue = {
     { id: "foot", kind: "bench", x: 1660, ground: 630, lift: 20, slots: [-34, 34] },
   ],
   toys: [
-    { id: "capybara", kind: "pet", x: 1370, ground: 700, verb: "쓰다듬기", reach: 90, box: [40, 50, 14] },
+    { id: "capybara", kind: "pet", x: 1178, ground: 690, verb: "쓰다듬기", reach: 90, box: [40, 50, 14] },
     { id: "bucket", kind: "play", x: 850, ground: 770, verb: "물 끼얹기", reach: 70, box: [30, 50, 12] },
     { id: "egg", kind: "eat", x: 640, ground: 642, verb: "온천 달걀 먹기", reach: 70, box: [30, 50, 10] },
   ],
