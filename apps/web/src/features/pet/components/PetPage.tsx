@@ -36,6 +36,7 @@ import { gainOf, isAllFilled, WANTS_CARE } from "@/features/pet/careRules";
 import type { TGaugeKey } from "@/features/pet/gauges";
 import { CharacterEditor } from "./CharacterEditor";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
+import { PetGuide } from "./PetGuide";
 import { AffectionIcon, ClaimedIcon, PadlockIcon, CareIcon, HouseIcon, ShirtIcon, ChartIcon, DoodleButton, DoorIcon, ShopIcon, YarnBallIcon } from "./PetIcons";
 import { ACTIONS, CarePanel, type IActionInfo } from "./CarePanel";
 import { Gauges } from "./Gauges";
@@ -1548,24 +1549,5 @@ const LevelRewardReceived = ({ points, levels, onClose }: { points: number; leve
         고마워요
       </Button>
     </div>
-  </Modal>
-);
-
-/** 레벨 팝업에서 여는 놀이 방법. 돌보기와 게이지, 애정 레벨과 보상이 어떻게 이어지는지 알려 준다. 손짓은 캐릭터가 하루에 하나씩 말로도 알려 준다(petHints.ts) */
-const PetGuide = ({ partnerName, onClose }: { partnerName: string; onClose: () => void }) => (
-  <Modal label="놀이 방법" title="연인 키우기는 이렇게 해요" onClose={onClose}>
-    <ul className="space-y-2.5 text-[0.9rem] break-keep">
-      <li>캐릭터를 누르거나 머리를 문지르면 쓰다듬어요. 볼을 잡아당기거나, 집어 들었다가 놓거나, 던지며 놀 수도 있어요.</li>
-      <li>방바닥을 누르면 캐릭터가 걸어오고, 가구를 누르면 가구마다 다르게 움직여요. 카메라를 누르면 방을 화면 가득 볼 수 있어요.</li>
-      <li>아래 돌보기로 배부름, 기운, 기분 게이지를 채워요. 게이지는 시간이 지나면 조금씩 줄어요.</li>
-      <li>게이지를 채운 만큼 애정 경험치가 쌓여서 레벨이 올라요. 레벨마다 실타래 보상을 받아요.</li>
-      <li>받은 실타래로 상점에서 {partnerName}님 캐릭터의 옷과 방을 사서 꾸며 줄 수 있어요.</li>
-      <li>
-        오른쪽 위 &#39;나&#39;를 누르면 {partnerName}님이 키우는 내 캐릭터를 볼 수 있어요. 내 캐릭터는 {partnerName}님만 돌보고 꾸밀 수 있어요.
-      </li>
-    </ul>
-    <Button variant="primary" onClick={onClose} className="mt-5 h-12 w-full">
-      알겠어요
-    </Button>
   </Modal>
 );
