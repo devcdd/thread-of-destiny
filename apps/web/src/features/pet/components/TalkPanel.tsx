@@ -1,4 +1,4 @@
-import { Fragment, memo, useRef } from "react";
+import { Fragment, memo, useRef, type CSSProperties } from "react";
 import type { IMeetTalk } from "@/features/pet/api";
 import { MEET_TALK_MAX } from "@/features/pet/meet/talk";
 import type { TMeetTalk } from "@/features/pet/meet/useMeetTalk";
@@ -15,6 +15,7 @@ import { LoadMore } from "@/shared/ui/LoadMore";
 import { LoadState } from "@/shared/ui/LoadState";
 import { CloseIcon, cx, usePinnedScreen } from "@/shared/ui/ui";
 import { CharacterFace } from "./Character";
+import { TalkIcon } from "./MeetIcons";
 
 const QUICK_LINES = ["안녕!", "이리 와", "보고 싶었어", "ㅋㅋㅋ", "사랑해"];
 
@@ -120,11 +121,16 @@ export const TalkPanel = ({
         {!query.data ? (
           <LoadState query={query} className="my-auto py-4" />
         ) : isEmpty ? (
-          <p className="my-auto text-center text-[0.9rem] leading-relaxed break-keep text-muted">
-            아직 나눈 말이 없어요.
-            <br />
-            여기서 한 말은 계속 남아 있어요.
-          </p>
+          <div className="my-auto flex flex-col items-center gap-3 py-4">
+            <span className="game-plate flex size-16 items-center justify-center" style={{ "--plate": "#f3a6b8" } as CSSProperties}>
+              <TalkIcon className="size-11" />
+            </span>
+            <p className="text-center text-[0.9rem] leading-relaxed break-keep text-muted">
+              아직 나눈 말이 없어요.
+              <br />
+              여기서 한 말은 계속 남아 있어요.
+            </p>
+          </div>
         ) : (
           <div>
             {/* 이 칸이 스크롤의 기준으로 잡히면 지난 말이 붙을 때 보던 자리를 두고 맨 위로 튄다. */}
@@ -137,9 +143,9 @@ export const TalkPanel = ({
       </div>
 
       {!isTyping && (
-        <div role="group" aria-label="자주 하는 말" className="flex shrink-0 gap-1.5 overflow-x-auto overscroll-contain px-4 pt-2 [scrollbar-width:none]">
+        <div role="group" aria-label="자주 하는 말" className="flex shrink-0 gap-2 overflow-x-auto overscroll-contain px-4 pt-2 pb-2 [scrollbar-width:none]">
           {QUICK_LINES.map(text => (
-            <button key={text} type="button" onClick={() => say(text)} className="h-11 shrink-0 rounded-full border border-line bg-card px-3.5 text-[0.88rem] font-bold active:scale-95">
+            <button key={text} type="button" onClick={() => say(text)} className="game-key h-11 shrink-0 rounded-full px-3.5 text-[0.88rem] font-bold">
               {text}
             </button>
           ))}
@@ -164,7 +170,7 @@ export const TalkPanel = ({
           autoComplete="off"
           aria-label="캐릭터가 할 말"
           placeholder="하고 싶은 말"
-          className="h-11 min-w-0 flex-1 rounded-full border border-line bg-card px-4 text-base outline-none placeholder:text-muted/70 focus:border-ink/40"
+          className="game-track h-11 min-w-0 flex-1 rounded-full px-4 text-base outline-none placeholder:text-ink/65 focus-visible:ring-2 focus-visible:ring-[#f5a55a]"
         />
         <button
           type="submit"
@@ -172,7 +178,8 @@ export const TalkPanel = ({
           disabled={!line.trim()}
           // 버튼으로 초점이 옮겨 가면 이어서 쓰는 중에 키보드가 내려간다.
           onMouseDown={event => event.preventDefault()}
-          className="flex size-11 shrink-0 items-center justify-center rounded-full bg-ink text-paper transition-opacity enabled:active:opacity-60 disabled:opacity-30"
+          className="game-key flex size-11 shrink-0 items-center justify-center rounded-full disabled:opacity-45"
+          style={{ "--key": "#ffb55e" } as CSSProperties}
         >
           <PaperPlaneIcon />
         </button>
