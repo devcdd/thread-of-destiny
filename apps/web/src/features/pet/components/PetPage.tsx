@@ -30,13 +30,13 @@ import { dropQueryParam, navigate, setLeaveGuard, useRoute, type TPetTab } from 
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { LoadState } from "@/shared/ui/LoadState";
 import { useToast } from "@/shared/ui/Toast";
-import { Button, cx, HeartIcon, Modal, TAP_AREA_Y, YarnIcon } from "@/shared/ui/ui";
+import { Button, cx, HeartIcon, Modal, TAP_AREA_Y } from "@/shared/ui/ui";
 import { Character, sanitizeCharacter, withGender } from "./Character";
 import { gainOf, isAllFilled, WANTS_CARE } from "@/features/pet/careRules";
 import type { TGaugeKey } from "@/features/pet/gauges";
 import { CharacterEditor } from "./CharacterEditor";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
-import { AffectionIcon, ClaimedIcon, PadlockIcon, CareIcon, HouseIcon, ShirtIcon, ChartIcon, DoodleButton, DoorIcon, ShopIcon } from "./PetIcons";
+import { AffectionIcon, ClaimedIcon, PadlockIcon, CareIcon, HouseIcon, ShirtIcon, ChartIcon, DoodleButton, DoorIcon, ShopIcon, YarnBallIcon } from "./PetIcons";
 import { ACTIONS, CarePanel, type IActionInfo } from "./CarePanel";
 import { Gauges } from "./Gauges";
 import { HomeEditor } from "./HomeEditor";
@@ -1466,7 +1466,7 @@ const StatusCard = ({
         </>
       )}
       <button type="button" onClick={onOpenWallet} aria-label={`내 실타래 ${yarn}개`} className={cx(part, "gap-1 pr-3", level === undefined ? "pl-3" : "pl-2")}>
-        <YarnIcon className="size-[18px] shrink-0" />
+        <YarnBallIcon className="size-5.5 shrink-0" />
         <span className="tabular-nums">{yarn}</span>
       </button>
     </div>
@@ -1498,7 +1498,7 @@ const AffectionModal = ({
   useLayoutEffect(() => {
     const list = listRef.current;
     const first = list?.querySelector<HTMLElement>("[data-first-open]");
-    if (list && first) list.scrollTop = first.offsetTop - 4;
+    if (list && first) list.scrollTop = first.offsetTop - 10;
   }, []);
   const rewards = affection.rewards ?? [];
   const claimable = rewards.filter(reward => !reward.claimed && reward.level <= affection.level);
@@ -1544,36 +1544,12 @@ const AffectionModal = ({
               )}
             </div>
             <div ref={listRef} className="relative mt-1 max-h-[min(22rem,45dvh)] overflow-y-auto overscroll-contain">
-              <ul className="divide-y divide-line">
-                {rewards.map(reward => {
-                  const isReached = reward.level <= affection.level;
-                  return (
-                    <li
-                      key={reward.level}
-                      data-first-open={reward.level === firstOpenLevel || undefined}
-                      className={cx("flex items-center gap-3 py-2.5", reward.claimed && "opacity-40")}
-                    >
-                      <span className={cx("w-12 shrink-0 font-bold tabular-nums", !isReached && "text-muted")}>Lv.{reward.level}</span>
-                      <span className="flex flex-1 items-center gap-1 font-bold tabular-nums">
-                        <YarnIcon />
-                        {format(reward.points)}
-                        {reward.bonus && <span className="ml-1 rounded-full bg-[#7cc576] px-1.5 text-[0.72rem] leading-[1.15rem] text-white">3배</span>}
-                      </span>
-                      {reward.claimed ? (
-                        <span className="flex items-center gap-1 text-[0.8rem] font-bold">
-                          <ClaimedIcon className="size-6" />
-                          받았어요
-                        </span>
-                      ) : isReached ? (
-                        <Button variant="primary" onClick={() => void claim(reward.level)} disabled={isClaiming} className="h-9 px-4">
-                          받기
-                        </Button>
-                      ) : (
-                        <PadlockIcon className="size-9" />
-                      )}
-                    </li>
-                  );
-                })}
+              <ul className="grid grid-cols-4 gap-x-2 gap-y-3 px-1 pt-1.5 pb-3">
+                {rewards.map(reward => (
+                  <li key={reward.level} data-first-open={reward.level === firstOpenLevel || undefined}>
+                    <RewardTile {...reward} isReached={reward.level <= affection.level} disabled={isClaiming} onClaim={() => void claim(reward.level)} />
+                  </li>
+                ))}
               </ul>
             </div>
           </section>
@@ -1588,11 +1564,36 @@ const AffectionModal = ({
   );
 };
 
+/** 레벨 보상 한 칸. 받을 수 있는 칸은 통째로 누르는 버튼이다 */
+const RewardTile = ({ level, points, bonus, claimed, isReached, disabled, onClaim }: NonNullable<IPetAffection["rewards"]>[number] & { isReached: boolean; disabled: boolean; onClaim: () => void }) => {
+  const isOpen = isReached && !claimed;
+  const amount = points.toLocaleString("ko-KR");
+  const tile = isOpen ? "color-mix(in oklab, #ffb65c 48%, var(--color-card))" : bonus && !claimed ? "color-mix(in oklab, #ffd447 26%, var(--color-card))" : undefined;
+  return (
+    <button
+      type="button"
+      onClick={onClaim}
+      disabled={!isOpen || disabled}
+      aria-label={`Lv.${level} 보상 실타래 ${amount}개, ${claimed ? "받았어요" : isOpen ? "받기" : "아직 잠겨 있어요"}`}
+      className="game-tile relative flex w-full flex-col items-center rounded-2xl pt-1.5 pb-2 tabular-nums"
+      style={tile ? ({ "--tile": tile } as CSSProperties) : undefined}
+    >
+      <span className={cx("text-[0.76rem] font-bold", !isReached && "text-muted")}>Lv.{level}</span>
+      <YarnBallIcon className={cx("my-1 size-9", claimed ? "opacity-35 grayscale" : !isReached && "opacity-75")} />
+      <span className={cx("text-[0.88rem] leading-5 font-bold", claimed && "text-muted")}>{amount}</span>
+      <span className="mt-1 flex h-6 items-center justify-center">
+        {claimed ? <ClaimedIcon className="size-6" /> : isOpen ? <span className="game-key rounded-full px-2.5 text-[0.76rem] leading-5.5 font-bold [--key:#ffb65c]">받기</span> : <PadlockIcon className="size-6" />}
+      </span>
+      {bonus && <span className="absolute -top-1.5 -right-1 rounded-full bg-[#7cc576] px-1.5 text-[0.68rem] leading-[1.15rem] font-bold text-white shadow-[0_1.5px_0_#4f9350]">3배</span>}
+    </button>
+  );
+};
+
 /** 레벨 보상을 받으면 띄우는 팝업. 운영자가 실타래를 보냈을 때 뜨는 팝업(GiftWatcher)과 같은 모양이다 */
 const LevelRewardReceived = ({ points, levels, onClose }: { points: number; levels: number[]; onClose: () => void }) => (
   <Modal label="받은 실타래" onClose={onClose}>
     <div className="flex animate-[gift-open_320ms_ease-out] flex-col items-center pt-2 text-center">
-      <YarnIcon className="my-4 size-24" />
+      <YarnBallIcon className="my-4 size-24" />
       <p className="mt-3 flex items-center justify-center gap-1.5 text-[1.05rem] font-bold break-keep">
         <span>실타래 {points.toLocaleString("ko-KR")}개를 받았어요</span>
         <HeartIcon filled className="size-5 shrink-0 text-thread" />

@@ -390,6 +390,27 @@ export const PadlockIcon = ({ className }: { className?: string }) => (
   </Doodle>
 );
 
+/** 실타래. 앱의 다른 화면에서 쓰는 YarnIcon과 같은 모양을 부풀려 그린다 */
+export const YarnBallIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M32.6 33.4c3 2.4 3.2 5.8 6.6 7 2.2.8 4.2 0 5.2-1.4" stroke="#c93f37" strokeWidth={3.6} />
+    <circle cx="22" cy="22" r="17.4" fill="#e2564b" />
+    <g stroke="#a62d29" strokeWidth={1.5}>
+      <path d="M6.4 16.6c7.4 3.6 20.6 3.2 29.4-3" />
+      <path d="M4.8 25.4c8 5 24 4.6 34-4.6" />
+      <path d="M9.6 35c6.4-10 17-20.8 26.4-24.2" />
+      <path d="M17.4 38.6c2.8-10.6 10-21.8 19.4-26" />
+    </g>
+    <g stroke="#ff9c8c" strokeWidth={2.1}>
+      <path d="M7 14c7 3.4 19.8 3 28-2.8" />
+      <path d="M5 22.4c7.8 5 23.6 4.4 33.4-4.6" />
+      <path d="M7.8 32.6c6.2-9.8 16.6-20.2 26-23.6" />
+      <path d="M14.6 37.6c2.8-10.4 9.8-21.4 19-25.6" />
+    </g>
+    <path d="M12.2 11.6c1.8-1.6 3.8-2.4 6-2.8" stroke="#ffffff" strokeWidth={2.4} strokeOpacity={0.75} />
+  </Doodle>
+);
+
 /** 이미 받은 레벨 보상. 동그라미 안의 체크 */
 export const ClaimedIcon = ({ className }: { className?: string }) => (
   <Doodle className={className}>
