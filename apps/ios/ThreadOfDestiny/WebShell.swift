@@ -64,6 +64,8 @@ final class WebShell: NSObject {
     @ObservationIgnored private var pendingSelection: (path: String, until: Date)?
     // 웹이 뜨기 전에 생긴 이벤트는 모아 두었다가 첫 state 때 보낸다.
     @ObservationIgnored private var pendingEvents: [(type: String, json: String)] = []
+    // 웹에 넘겼지만 아직 답을 못 받은 주소. 앱이 멈춘 사이 웹 프로세스가 죽었으면 되살릴 때 이 주소를 연다.
+    @ObservationIgnored private var unopenedPath: String?
 
     @ObservationIgnored let webView: WKWebView
     @ObservationIgnored private let appleSignIn = AppleSignIn()
@@ -193,7 +195,10 @@ final class WebShell: NSObject {
     func open(path: String) {
         guard let url = ownURL(path: path) else { return }
         if isWebReady {
-            webView.evaluateJavaScript("window.todNavigate?.(\(jsString(path)))")
+            unopenedPath = path
+            webView.evaluateJavaScript("window.todNavigate?.(\(jsString(path)))") { [weak self] _, error in
+                if error == nil, self?.unopenedPath == path { self?.unopenedPath = nil }
+            }
         } else {
             webView.load(URLRequest(url: url))
         }
@@ -367,8 +372,13 @@ extension WebShell: WKNavigationDelegate {
     }
 
     // 메모리가 부족해 웹 프로세스가 죽으면 빈 화면이 남아서 다시 띄운다.
+    // 이때 reload()는 서버에 묻지 않고 저장해 둔 옛 HTML을 써서, 그사이 배포로 사라진 JS를 찾다 흰 화면에 멈춘다. 주소를 새로 열어 서버에 묻게 한다.
     func webViewWebContentProcessDidTerminate(_ webView: WKWebView) {
-        webView.reload()
+        isWebReady = false
+        let current = webView.url.flatMap { isOwnPage($0) ? $0 : nil }
+        let url = unopenedPath.flatMap(ownURL(path:)) ?? current ?? AppConfig.baseURL
+        unopenedPath = nil
+        webView.load(URLRequest(url: url))
     }
 
     private func showLoadError(_ error: Error) {
