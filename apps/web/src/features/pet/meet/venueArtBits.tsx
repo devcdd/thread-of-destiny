@@ -50,3 +50,23 @@ export const Bobber = () => (
 
 /** 물수제비 뜨는 납작한 돌 */
 export const SkipStone = () => <path d="M-7 1 C-6 -4 5 -5 7 0 C6 4 -5 5 -7 1 Z" fill={STONE} strokeWidth={1.8} />;
+
+/** 펼친 우산의 겉. (0, 0)이 우산살 끝을 이은 선의 가운데고, 반폭은 100이다 */
+export const UmbrellaTop = ({ color }: { color: string }) => (
+  <>
+    <path d="M0 -76 V-92" strokeWidth={7} />
+    <path d="M0 -76 V-91" stroke="#f3ead8" strokeWidth={4} />
+    <path d="M-100 2 C-98 -46 -54 -78 0 -78 C54 -78 98 -46 100 2 Q83 -11 66 2 Q49 -10 33 4 Q16 -8 0 5 Q-16 -8 -33 4 Q-49 -10 -66 2 Q-83 -11 -100 2 Z" fill={color} />
+    <path d="M0 -78 C-22 -62 -34 -28 -33 4 Q-16 -8 0 5 Q16 -8 33 4 C34 -28 22 -62 0 -78 Z" fill="#ffffff" stroke="none" opacity={0.3} />
+    <path d="M0 -78 C-46 -66 -68 -32 -66 2 M0 -78 C-22 -62 -34 -28 -33 4 M0 -78 C22 -62 34 -28 33 4 M0 -78 C46 -66 68 -32 66 2" strokeWidth={2} strokeOpacity={0.35} />
+    <path d="M-82 -26 C-74 -46 -56 -60 -38 -66" stroke="#ffffff" strokeWidth={5} opacity={0.6} />
+  </>
+);
+
+/** 우산의 안쪽. 머리 뒤로 보이는 그늘진 천이다 */
+export const UmbrellaInside = ({ color }: { color: string }) => (
+  <>
+    <path d="M-97 0 C-70 -26 70 -26 97 0 C70 17 -70 17 -97 0 Z" fill={color} />
+    <path d="M-97 0 C-70 -26 70 -26 97 0 C70 17 -70 17 -97 0 Z" fill="#3b2f56" stroke="none" opacity={0.32} />
+  </>
+);

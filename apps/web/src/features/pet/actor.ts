@@ -159,6 +159,9 @@ export interface IMindset {
 }
 
 /** 손에 든 것. each는 두 손에 하나씩, both는 두 손으로 든 큰 물건 하나다 */
+/** 오른손으로 우산을 받쳐 들 때 손이 가는 자리(캐릭터 좌표). 왼손은 좌우를 뒤집는다 */
+export const GRIP = { x: 158, y: 136 };
+
 export type THolding = "none" | "left" | "right" | "each" | "both";
 
 /** 둘이 하는 동작에서 상대와 내가 맡은 쪽 */
@@ -314,6 +317,8 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
   let isDriven = false;
   /** 손을 잡은 상대가 있는 쪽. 그쪽 팔을 내민다 */
   let link: -1 | 0 | 1 = 0;
+  /** 우산을 받쳐 든 손이 있는 쪽 */
+  let shelter: -1 | 0 | 1 = 0;
   let jump: IJump | undefined;
   let grab: IGrab | undefined;
   let second: { at: IPoint; pointer: IPoint } | undefined;
@@ -455,7 +460,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
           target.tilt = Math.sin(t * 7.5) * 0.08 * fade;
           break;
         }
-        const isLeft = holding === "right";
+        const isLeft = holding === "right" || shelter > 0;
         const lean = isLeft ? -1 : 1;
         // 팔이 볼 앞뒤를 오가며 깜빡이지 않게 ARM_FRONT보다 늘 높이 들고 흔든다.
         target[isLeft ? "armL" : "armR"] = (1.42 + swing * 0.2) * fade;
@@ -1303,6 +1308,11 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       target[link > 0 ? "reachR" : "reachL"] = 1.14;
     }
     steadyHands();
+    if (shelter && mode === "free" && !act?.duet) {
+      const grip = armTo(shelter > 0, shelter > 0 ? GRIP.x : 200 - GRIP.x, GRIP.y, channels.bend.p);
+      target[shelter > 0 ? "armR" : "armL"] = grip.angle;
+      target[shelter > 0 ? "reachR" : "reachL"] = grip.reach;
+    }
 
     for (const key of Object.keys(CHANNELS) as TChannel[]) {
       if (key === "sway") continue;
@@ -1444,6 +1454,9 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     },
     setHolding(next: THolding) {
       holding = next;
+    },
+    setShelter(next: -1 | 0 | 1) {
+      shelter = next;
     },
     /** 손에 다시 든 물건이 작게 나타나 제 크기로 커진다 */
     popItem() {

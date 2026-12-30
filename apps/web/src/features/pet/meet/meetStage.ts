@@ -1,10 +1,12 @@
 import { createActor, DUET_VARIANTS, springTo, type ISpring, type IWorld, type TActor } from "@/features/pet/actor";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { FACES, holdingOf } from "@/features/pet/petStage";
+import { figureOf } from "@/features/pet/rig";
 import { createMarks } from "@/features/pet/stageMarks";
 import { createFootsteps } from "./footsteps";
 import type { TSky } from "@/features/pet/stageRoom";
 import { createMeetPainter, TITLE_DELAY, type IMeetFrame, type IMeetGpu, type IShownActor } from "./meetPainter";
+import { createUmbrellas, type ISheltered } from "./umbrellas";
 import { createScene, type IScene } from "./venueScene";
 import {
   approachOf,
@@ -143,6 +145,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   const painter = createMeetPainter(canvas);
   const marks = createMarks();
   const footsteps = createFootsteps();
+  const umbrellas = createUmbrellas(isStill);
   const me = createActor({ x: 0, ground: 0 });
   const mate = createActor({ x: 0, ground: 0, phase: 2.2 });
   me.setDriven(true);
@@ -674,6 +677,10 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     if (here) mate.update(dt, mateWorld);
     scene.update(dt, myWorld);
     marks.update(dt);
+    if (umbrellas.update(dt, !venue.isHome && scene.weather === "rain", shelteredOf())) {
+      const over = { x: (me.place.x + mate.place.x) / 2, y: Math.min(me.place.y, mate.place.y) - 190 * me.place.scale };
+      for (const side of [-1, 0, 1]) myWorld.emit("heart", over.x + side * 26, over.y - (side === 0 ? 14 : 0), { size: 0.8 });
+    }
     if (!isStill) {
       footsteps.follow(0, me);
       if (here) footsteps.follow(1, mate);
@@ -688,6 +695,16 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   };
 
   const dressed = (spec: ICharacterSpec, actor: TActor): ICharacterSpec => ({ ...spec, collapsed: false, name: "", ...(actor.face ? FACES[actor.face] : {}), ...(actor.act === "kiss" ? { eyes: "smile", mouth: "open" } : {}) });
+
+  const shelteredOf = (): ISheltered[] => {
+    if (!input) return [];
+    const { me: mine, mate: theirs } = input;
+    return ([[mine, me], [isMateHere() ? theirs : undefined, mate]] as const).flatMap(([spec, actor]) => {
+      if (!spec) return [];
+      const hands = ([!spec.right && 1, !spec.left && -1] as const).filter(side => side !== false);
+      return [{ actor, hands: spec.both ? [] : hands, color: spec.top[1] ?? undefined, crown: figureOf(dressed(spec, actor)).crown }];
+    });
+  };
 
   const spokenBy = (who: "me" | "mate") => {
     const said = lines[who];
@@ -712,6 +729,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       actors,
       marks,
       footsteps,
+      umbrellas,
       partnerName: input.names.mate,
       time,
       darkness: scene.isNight ? (venue.isHome ? 0.34 : 0.46) : 0,

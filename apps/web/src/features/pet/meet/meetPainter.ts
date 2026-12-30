@@ -8,6 +8,7 @@ import { stampMark, type TMarks } from "@/features/pet/stageMarks";
 import { createNight, veilNight } from "./nightPainter";
 import { contactShadow } from "./venuePieces";
 import type { TFootsteps } from "./footsteps";
+import type { TUmbrellas } from "./umbrellas";
 import type { IDrawable, IScene, ISceneView } from "./venueScene";
 import { venueLabelOf, type ISpotAt } from "./venues";
 import { dimWeather, drawWeather, warmGolden } from "./weatherPainter";
@@ -39,6 +40,7 @@ export interface IMeetFrame {
   actors: IShownActor[];
   marks: TMarks;
   footsteps: TFootsteps;
+  umbrellas: TUmbrellas;
   time: number;
   darkness: number;
   /** 장소를 옮길 때 화면을 동그랗게 닫았다 여는 정도. 0.5에서 다 닫힌다. held는 새 장소의 그림이 준비되기를 닫은 채 기다린 시간(초)이다 */
@@ -365,7 +367,7 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
     },
     /** 한 장면을 그린다. GPU로 그릴 것을 다 그렸으면 true를 돌려준다 */
     draw(frame: IMeetFrame) {
-      const { zoom, ratio, view, scene, actors, marks, footsteps, time, darkness, iris, title, target, partnerName, isStill } = frame;
+      const { zoom, ratio, view, scene, actors, marks, footsteps, umbrellas, time, darkness, iris, title, target, partnerName, isStill } = frame;
       const shot = gpu?.draw(frame);
       const onGpu = shot?.actors;
       wipeOver();
@@ -400,6 +402,7 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
         const list: (IDrawable & { onGpu?: TActor })[] = scene.drawables(view);
         // 앉은 자리와 깊이가 같은 의자보다 캐릭터를 나중에 그린다.
         for (const shown of actors) list.push({ ground: shown.actor.ground + 0.5 + shown.actor.front, onGpu: onGpu?.has(shown) ? shown.actor : undefined, draw: ctx => drawActor(ctx, shown, isStill) });
+        list.push(...umbrellas.drawables(scene.kiln, time));
         list.sort((a, b) => a.ground - b.ground);
         const layers = layersOf(list.map(each => !!each.onGpu));
         const boxes = list.map(each => each.onGpu && boxOf(each.onGpu));
@@ -425,7 +428,12 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
           const sun = scene.when === "golden" ? scene.orbAt?.(view) : undefined;
           if (sun) for (const ctx of isLayered ? [under, front] : [under]) warmGolden(ctx, view, sun, scene.surface === "snow", ctx === front);
         }
-        if (!isStill) drawWeather(front, view, scene.weather, time, scene.isNight);
+        if (!isStill) {
+          front.save();
+          umbrellas.keepDry(front, view, time);
+          drawWeather(front, view, scene.weather, time, scene.isNight);
+          front.restore();
+        }
       }
 
       if (darkness > 0.005) {
@@ -457,7 +465,7 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
       }
       const tags = actors.map(shown => {
         const top = toStage(shown.actor.place, 100, Math.min(BARE_CROWN, figureOf(shown.spec).crown));
-        return { shown, x: top.x, y: top.y - 7 * px, width: pillWidth(front, shown.name, zoom) };
+        return { shown, x: top.x, y: Math.min(top.y, umbrellas.topOf(shown.actor, time) ?? top.y) - 7 * px, width: pillWidth(front, shown.name, zoom) };
       });
       const [first, second] = tags;
       if (first && second && Math.abs(first.y - second.y) < 24 * px) {
