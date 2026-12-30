@@ -182,7 +182,10 @@ export const createHomeShell = ({ span: [left, right], doorX, floorEdge, roof: r
       ctx.clip();
       lightRoom?.();
       ctx.globalCompositeOperation = blend;
-      for (const { x, y, r, tint, strength } of glows(darkness)) glow(ctx, x, y, r * 0.7, tint, strength * 0.42);
+      for (const { x, y, r, tint, strength } of glows(darkness)) {
+        glow(ctx, x, y, r * 0.7, tint, strength * 0.42);
+        glow(ctx, x, y, 58, tint, 0.9);
+      }
       ctx.restore();
     },
     drawDoor(ctx: CanvasRenderingContext2D) {
