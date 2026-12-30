@@ -47,9 +47,9 @@ export const GiftHistory = ({
     <section className="mt-6">
       <h2 className="px-1 font-bold">주고받은 기록</h2>
       {rows.length === 0 ? (
-        <p className="game-tile mt-2.5 rounded-3xl px-5 py-4 text-center text-[0.85rem] text-muted">아직 주고받은 선물이 없어요</p>
+        <p className="mt-2.5 rounded-3xl border border-line bg-card px-5 py-4 text-center text-[0.85rem] text-muted">아직 주고받은 선물이 없어요</p>
       ) : (
-        <div className="game-tile mt-2.5 rounded-3xl px-4">
+        <div className="mt-2.5 rounded-3xl border border-line bg-card px-4">
           <ul className="flex flex-col">
             {shown.map(row => (
               <li

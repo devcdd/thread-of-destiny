@@ -437,18 +437,6 @@ body {
   }
 }
 
-/* 스크롤되는 화면 하나를 통째로 게임 색으로 바꾼다. 상태 표시줄 띠와 밀 때의 바탕도 같은 색이어야 해서 main이 아니라 화면 칸에 건다 */
-[data-screen]:has(main[data-game-paper]) {
-  @apply game-page;
-  background: var(--color-paper);
-}
-html:has([data-screen="active"] main[data-game-paper]) {
-  background: #f8ead7;
-  @variant dark {
-    background: #2b2229;
-  }
-}
-
 /* 패널 위에 놓는 두툼한 칸. 돌보기 버튼과 고른 탭, 상품 칸이 쓴다. 색은 --tile로 바꾼다 */
 @utility game-tile {
   --tile-face: var(--tile, var(--color-card));
@@ -540,7 +528,7 @@ html:has([data-screen="active"] main[data-game-paper]) {
     0 0 0 0.5px color-mix(in oklab, var(--fill) 60%, #6b3a2a);
 }
 
-/* 연인 키우기와 지도 위에 뜨는 볼록한 버튼. 위에서 빛을 받고 아래에 두께가 있어서 누르면 내려앉는다. 색은 --key로 바꾼다 */
+/* 방과 만나기 장소 위에 뜨는 볼록한 버튼. 위에서 빛을 받고 아래에 두께가 있어서 누르면 내려앉는다. 색은 --key로 바꾼다 */
 @utility game-key {
   --key-face: var(--key, #fff7ea);
   --key-edge: color-mix(in oklab, var(--key-face) 66%, #8a5a41);

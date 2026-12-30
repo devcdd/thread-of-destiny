@@ -1,10 +1,10 @@
-import { useEffect, useRef, type ReactNode, type RefObject } from "react";
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode, type RefObject } from "react";
 import { type ILatLng, type IPlace } from "@/shared/api/types";
 import { useRecentPlaceSearches } from "@/shared/lib/settings";
 import type { TPositionStatus } from "@/features/map/myPosition";
 import { usePlaceSearch } from "@/features/map/usePlaceSearch";
 import { autoVisitedBy, isPlaceDone, placeAddress, placeName, placeOf, recentFirst, type IMapPlace } from "@/features/map/mapPlaces";
-import { Doodle, DoodleButton, DoorIcon } from "@/features/pet/components/PetIcons";
+import { Doodle, DoodleButton, DoorIcon, INK } from "@/features/pet/components/PetIcons";
 import { AUTO_VISITED_HINTS } from "./MapFlags";
 import { PlaceBadge } from "./MapPlaces";
 import { PlaceNearHint, PlaceResults } from "./PlaceResults";
@@ -26,6 +26,61 @@ const ClearIcon = () => (
     <path d="M14.6 14.2c6.4 6.2 12.6 12.8 18.8 19.4M33.6 14.6c-6.6 6-12.8 12.4-19 19" strokeWidth={4} />
   </Doodle>
 );
+
+// 나가기 버튼의 DoodleBlob이 칸 높이의 7.5%쯤을 위아래로 비우고 그려져서, 검색창도 같은 자리에 선을 그어야 두 테두리 위아래가 맞는다.
+const BAR_HEIGHT = 40;
+const BAR_TOP = 3;
+const BAR_BOTTOM = 36.2;
+
+/** 폭에 맞춰 삐뚤빼뚤한 알약 테두리를 그린다. 늘려 그리면 선 굵기와 흔들림이 같이 늘어나서 폭마다 길을 새로 만든다 */
+const pillPath = (width: number) => {
+  const r = (BAR_BOTTOM - BAR_TOP) / 2;
+  const mid = BAR_TOP + r;
+  const k = r * 0.56;
+  const left = 3 + r;
+  const right = width - 3 - r;
+  const span = right - left;
+  return [
+    `M${left + 0.6} ${BAR_TOP + 0.6}`,
+    `C${left + span * 0.33} ${BAR_TOP - 0.6} ${left + span * 0.66} ${BAR_TOP + 1} ${right} ${BAR_TOP + 0.2}`,
+    `C${right + k} ${BAR_TOP + 0.2} ${width - 3.4} ${mid - k} ${width - 3.4} ${mid + 0.2}`,
+    `C${width - 3.4} ${mid + k} ${right + k} ${BAR_BOTTOM} ${right - 1} ${BAR_BOTTOM}`,
+    `C${right - span * 0.33} ${BAR_BOTTOM + 0.6} ${left + span * 0.33} ${BAR_BOTTOM - 0.8} ${left + 1} ${BAR_BOTTOM - 0.4}`,
+    `C${left - k} ${BAR_BOTTOM - 0.4} 3.2 ${mid + k} 3.2 ${mid - 0.2}`,
+    `C3.2 ${mid - k} ${left - k} ${BAR_TOP + 0.4} ${left + 0.6} ${BAR_TOP + 0.6}Z`,
+  ].join(" ");
+};
+
+/** 검색창 바탕. 나가기 버튼과 같은 흰 바탕, 검은 손그림 선, 흔들림 필터를 쓴다 */
+const DoodlePill = () => {
+  const ref = useRef<SVGSVGElement>(null);
+  const [width, setWidth] = useState(0);
+  const id = `pill${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
+  useLayoutEffect(() => {
+    const svg = ref.current;
+    if (!svg) return;
+    // 칸 높이는 글꼴과 글자 크기 설정을 따라 바뀐다. 폭을 BAR_HEIGHT 기준으로 바꿔 둬야 테두리가 칸보다 좁아지거나 낮아지지 않는다.
+    const measure = () => {
+      const box = svg.getBoundingClientRect();
+      if (box.height > 0) setWidth((box.width / box.height) * BAR_HEIGHT);
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(svg);
+    return () => observer.disconnect();
+  }, []);
+  return (
+    <svg ref={ref} aria-hidden className="absolute inset-0 size-full overflow-visible" viewBox={`0 0 ${Math.max(width, BAR_HEIGHT)} ${BAR_HEIGHT}`}>
+      <defs>
+        <filter id={id} x="-2%" y="-10%" width="104%" height="120%">
+          <feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves={2} seed={4} result="n" />
+          <feDisplacementMap in="SourceGraphic" in2="n" scale={1.6} xChannelSelector="R" yChannelSelector="G" />
+        </filter>
+      </defs>
+      {width > 0 && <path d={pillPath(width)} fill="#ffffff" stroke={INK} strokeWidth={1.9} strokeLinejoin="round" filter={`url(#${id})`} />}
+    </svg>
+  );
+};
 
 const matchesQuery = (place: IMapPlace, text: string) => {
   const key = text.replace(/\s/g, "").toLowerCase();
@@ -107,8 +162,8 @@ export const MapSearch = ({ isOpen, onOpen, onClose, query, onQueryChange, input
             {isOpen ? <BackIcon /> : <DoorIcon className="size-7" />}
           </DoodleButton>
           {/* 바탕이 늘 흰색이라 어두운 테마에서도 글씨는 어둡게 쓴다. */}
-          <div className="relative flex h-10 min-w-0 flex-1 items-center gap-1 pr-2 pl-5 text-[#4a332b]">
-            <span aria-hidden className="game-key absolute inset-0 rounded-full" />
+          <div className="relative flex h-10 min-w-0 flex-1 items-center gap-1 pr-2 pl-5 text-[#2d2b28] drop-shadow-sm">
+            <DoodlePill />
             <input
               ref={inputRef}
               type="search"

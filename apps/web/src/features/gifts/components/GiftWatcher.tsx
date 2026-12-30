@@ -73,7 +73,7 @@ export const GiftWatcher = ({ partnerName, partnerColor }: { partnerName: string
   const only = opened.length === 1 ? opened[0] : undefined;
 
   return (
-    <Modal label={label} title={only ? undefined : label} onClose={close} className="game-page">
+    <Modal label={label} title={only ? undefined : label} onClose={close}>
       {only ? (
         <div className="flex animate-[gift-open_320ms_ease-out] flex-col items-center pt-2 text-center">
           <GiftStage className="my-3 [--rays:18rem]">
@@ -169,7 +169,7 @@ const PetGiftItems = ({ items, isSmall }: { items: string[]; isSmall: boolean })
       {shown.map(item => (
         <li key={item}>
           {/* 섬네일의 네모난 바탕이 뒤의 빛줄기에 그대로 비치지 않게 액자처럼 두른다. */}
-          <span className="game-tile block rounded-3xl p-2">
+          <span className="block rounded-3xl border border-line bg-card p-2">
             <PetGiftThumb item={item} className={cx("rounded-[1.1rem]", shown.length > 1 ? "w-24" : "w-36")} />
           </span>
         </li>

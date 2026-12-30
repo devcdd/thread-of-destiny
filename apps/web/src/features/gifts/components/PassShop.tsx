@@ -1,4 +1,4 @@
-import { useState, type ComponentType, type CSSProperties, type ReactNode } from "react";
+import { useState, type ComponentType, type ReactNode } from "react";
 import { useBuyPassesMutation } from "@/features/gifts/mutations";
 import { useGifts } from "@/features/gifts/queries";
 import { PokeIcon, TicketIcon } from "@/features/pet/components/PetIcons";
@@ -9,6 +9,7 @@ import { LoadState, type ILoadQuery } from "@/shared/ui/LoadState";
 import { useToast } from "@/shared/ui/Toast";
 import { Button, cx, Modal, YarnIcon } from "@/shared/ui/ui";
 import { GiftStage } from "./GiftStage";
+import { IconPlate } from "./IconPlate";
 import { PointsShortage } from "./PointsShortage";
 
 const formatNumber = (n: number) => n.toLocaleString("ko-KR");
@@ -50,10 +51,10 @@ const PassRow = ({
   disabled?: boolean;
   onBuy: () => void;
 }) => (
-  <div className="game-tile flex items-center gap-3 rounded-3xl py-4 pr-4 pl-3.5">
-    <span className="game-plate flex size-14 shrink-0 items-center justify-center" style={{ "--plate": plate } as CSSProperties}>
+  <div className="flex items-center gap-3 rounded-3xl border border-line bg-card py-4 pr-4 pl-3.5">
+    <IconPlate color={plate} className="size-14">
       <Icon className={cx("size-10", isShort && "opacity-60")} />
-    </span>
+    </IconPlate>
     <span className="min-w-0 flex-1">
       <span className="block font-bold break-keep">{title}</span>
       <span className="block text-[0.85rem] break-keep text-muted">{caption}</span>

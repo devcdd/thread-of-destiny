@@ -33,16 +33,16 @@ export const PetCard = ({
     <button
       type="button"
       onClick={onOpen}
-      className="game-page relative isolate block aspect-[356/218] max-h-60 w-full overflow-hidden rounded-3xl border border-line text-left transition-transform active:scale-[0.985]"
+      className="relative isolate block aspect-[356/218] max-h-60 w-full overflow-hidden rounded-3xl border border-line text-left transition-transform active:scale-[0.985]"
       style={{ background: WALLS[home.wall].color }}
     >
       {pet && <HomeArt home={home} view={ROOM_VIEW} className="absolute inset-0 -z-1 object-[50%_70%] dark:brightness-90 motion-safe:animate-[fade-in_240ms_ease-out]" />}
       <span className="absolute inset-x-3 top-3 flex items-center justify-between gap-2">
-        <span className="game-key relative flex h-8 min-w-0 items-center rounded-full px-3.5 font-bold">
+        <span className="relative flex h-8 min-w-0 items-center rounded-full bg-card px-3.5 font-bold">
           <span className="truncate">{partnerName} 키우기</span>
-          {hasReward && <span role="img" aria-label="받을 애정 레벨 보상이 있어요" className="absolute -top-0.5 right-0.5 size-2.5 rounded-full bg-thread ring-2 ring-[#fffaf2]" />}
+          {hasReward && <span role="img" aria-label="받을 애정 레벨 보상이 있어요" className="absolute -top-0.5 right-0.5 size-2.5 rounded-full bg-thread ring-2 ring-card" />}
         </span>
-        <span className="game-key flex h-8 shrink-0 items-center rounded-full pr-1.5 pl-3 text-[0.85rem] font-bold">
+        <span className="flex h-8 shrink-0 items-center rounded-full bg-card pr-1.5 pl-3 text-[0.85rem] text-muted">
           돌보러 가기
           <ChevronIcon direction="right" />
         </span>

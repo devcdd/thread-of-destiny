@@ -1,4 +1,4 @@
-import { type ComponentType, type CSSProperties, type ReactNode } from "react";
+import { type ComponentType, type ReactNode } from "react";
 import { navigate } from "@/app/router";
 import { BOOTH_SHEET_PRICE } from "@/features/booth/api";
 import { type IGifts } from "@/features/gifts/api";
@@ -10,11 +10,13 @@ import { useMapState } from "@/features/map/queries";
 import { MapIcon } from "@/features/pet/components/MeetIcons";
 import { CameraIcon, CareIcon, DiaryIcon, GiftIcon, ShopIcon, TicketIcon } from "@/features/pet/components/PetIcons";
 import { usePet } from "@/features/pet/queries";
+import { useIsRelief } from "@/features/pet/relief";
 import { formatRelativeTime } from "@/shared/lib/dates";
 import { HAS_KAKAO_MAP } from "@/shared/lib/kakaoMap";
 import { LoadState } from "@/shared/ui/LoadState";
 import { ChevronIcon, cx, Modal } from "@/shared/ui/ui";
 import { AttendanceWeek } from "./AttendanceWeek";
+import { IconPlate } from "./IconPlate";
 
 const formatNumber = (n: number) => n.toLocaleString("ko-KR");
 
@@ -32,6 +34,7 @@ export const WalletDialog = ({
   /** 연인 키우기에서 열었을 때, 이미 그 화면이라 옮기는 대신 애정 레벨 창을 연다 */
   onOpenLevel?: () => void;
 }) => {
+  const isRelief = useIsRelief();
   const cheapest = cheapestGiftPrice(gifts.catalog);
   const goTo = (path: string) => () => {
     onClose();
@@ -42,7 +45,7 @@ export const WalletDialog = ({
   return (
     <Modal label="내 실타래" title={`내 실타래 ${formatNumber(gifts.points)}개`} onClose={onClose}>
       <Group title="받는 곳">
-        <div className="game-tile rounded-2xl px-3 py-3">
+        <div className={cx("px-3 py-3", isRelief && "game-tile rounded-2xl")}>
           <p className="text-[0.95rem] font-bold">출석</p>
           <p className="mb-2 text-[0.85rem] break-keep text-muted">앱을 열면 하루에 한 번 저절로 받아요</p>
           <AttendanceWeek />
@@ -86,7 +89,7 @@ export const WalletDialog = ({
 const Group = ({ title, children }: { title: string; children: ReactNode }) => (
   <section className="mt-5 first:mt-0">
     <h3 className="mb-2 text-[0.95rem] font-bold">{title}</h3>
-    <div className="flex flex-col gap-2.5">{children}</div>
+    <div className={useIsRelief() ? "flex flex-col gap-2.5" : "divide-y divide-line rounded-2xl border border-line"}>{children}</div>
   </section>
 );
 
@@ -100,10 +103,14 @@ interface IPlaceRowProps {
 }
 
 const PlaceRow = ({ icon: Icon, plate, title, caption, onClick }: IPlaceRowProps) => (
-  <button type="button" onClick={onClick} className="game-tile flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-[translate] active:translate-y-0.5">
-    <span className="game-plate flex size-11 shrink-0 items-center justify-center" style={{ "--plate": plate } as CSSProperties}>
+  <button
+    type="button"
+    onClick={onClick}
+    className={cx("flex w-full items-center gap-3 px-3 py-2.5 text-left", useIsRelief() ? "game-tile rounded-2xl transition-[translate] active:translate-y-0.5" : "active:opacity-60")}
+  >
+    <IconPlate color={plate} className="size-11">
       <Icon className="size-8" />
-    </span>
+    </IconPlate>
     <span className="min-w-0 flex-1">
       <span className="block text-[0.95rem] font-bold">{title}</span>
       <span className="block text-[0.85rem] break-keep text-muted">{caption}</span>
@@ -127,6 +134,7 @@ const TripRow = ({ onClick }: { onClick: () => void }) => {
 };
 
 const PointHistory = () => {
+  const isRelief = useIsRelief();
   const history = usePointHistory();
   const moves = history.data?.moves;
   return (
@@ -139,7 +147,7 @@ const PointHistory = () => {
       ) : moves.length === 0 ? (
         <p className="text-[0.85rem] text-muted">아직 받거나 쓴 실타래가 없어요</p>
       ) : (
-        <ul className="game-tile divide-y divide-line rounded-2xl">
+        <ul className={cx("divide-y divide-line rounded-2xl", isRelief ? "game-tile" : "border border-line")}>
           {moves.map(move => (
             <li key={`${move.at} ${move.reason}`} className="flex items-center gap-3 px-3 py-2">
               <span className="min-w-0 flex-1">

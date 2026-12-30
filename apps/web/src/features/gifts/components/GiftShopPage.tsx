@@ -1,4 +1,4 @@
-import { useState, type CSSProperties } from "react";
+import { useState } from "react";
 import { type IGiftItem } from "@/features/gifts/api";
 import { type IMe } from "@/shared/api/types";
 import { cheapestGiftPrice, groupGifts } from "@/features/gifts/giftGroups";
@@ -16,6 +16,7 @@ import { Button, ChevronIcon, cx, HeartIcon, Modal, TAP_AREA_Y, YarnIcon } from 
 import { GiftArt } from "./GiftArt";
 import { GiftStage } from "./GiftStage";
 import { GiftViewTabs } from "./GiftViewTabs";
+import { IconPlate } from "./IconPlate";
 import { PASS_SHOP_ID, PassShop } from "./PassShop";
 import { PointsShortage } from "./PointsShortage";
 import { WalletDialog } from "./WalletDialog";
@@ -58,7 +59,7 @@ export const GiftShopPage = ({
   });
 
   return (
-    <main data-game-paper className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
+    <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
       <PageHeader>
         <BackTitle title="선물" onBack={goBack} />
       </PageHeader>
@@ -110,7 +111,7 @@ export const GiftShopPage = ({
                     <button
                       type="button"
                       onClick={() => setPicked(item)}
-                      className="game-tile flex w-full flex-col items-center rounded-3xl px-1 pt-2 pb-3 transition-[translate] active:translate-y-0.5"
+                      className="flex w-full flex-col items-center rounded-3xl border border-line bg-card px-1 pt-2 pb-3 hover:border-ink/30 active:opacity-60"
                     >
                       {/* 실타래가 모자란 선물은 그림만 흐리게 한다. 값까지 흐리면 읽기 어렵다. */}
                       <GiftArt kind={item.kind} accent={colors.mine} className={cx("size-[4.5rem]", data.points < item.price && "opacity-45")} />
@@ -129,11 +130,11 @@ export const GiftShopPage = ({
           <button
             type="button"
             onClick={() => navigate("/gifts/pet?tab=shop")}
-            className="game-tile mt-4 flex w-full items-center gap-3 rounded-3xl py-4 pr-5 pl-3.5 text-left transition-[translate] active:translate-y-0.5"
+            className="mt-3 flex w-full items-center gap-3 rounded-3xl border border-line bg-card py-4 pr-5 pl-3.5 text-left hover:border-ink/30 active:opacity-60"
           >
-            <span className="game-plate flex size-14 shrink-0 items-center justify-center" style={{ "--plate": "#f6cf5f" } as CSSProperties}>
+            <IconPlate color="#f6cf5f" className="size-14">
               <ShirtIcon className="size-10" />
-            </span>
+            </IconPlate>
             <span className="min-w-0 flex-1">
               <span className="block font-bold break-keep">옷과 방 물건도 선물할 수 있어요</span>
               <span className="block text-[0.85rem] break-keep text-muted">연인 키우기의 상점에서 골라요.</span>

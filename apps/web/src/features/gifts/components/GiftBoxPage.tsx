@@ -94,7 +94,7 @@ export const GiftBoxPage = ({
   const receivedTotal = receivedQuery.data ? receivedTotalOf(receivedQuery.data) : 0;
 
   return (
-    <main data-game-paper className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
+    <main className="mx-auto min-h-dvh max-w-3xl px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-32 sm:px-6">
       <PageHeader>
         <BackTitle title="선물" onBack={goBack} />
       </PageHeader>
@@ -127,8 +127,8 @@ export const GiftBoxPage = ({
                       setPicked(isPicked ? undefined : item.kind);
                     }}
                     className={cx(
-                      "game-tile flex w-full flex-col items-center rounded-2xl px-1 pt-2 pb-2 transition-[translate] enabled:active:translate-y-0.5",
-                      isPicked && "game-picked",
+                      "flex w-full flex-col items-center rounded-2xl border bg-card px-1 pt-2 pb-2 enabled:active:opacity-60",
+                      isPicked ? "border-ink/50 ring-1 ring-ink/30" : "border-line enabled:hover:border-ink/30",
                     )}
                   >
                     {/* 아직 못 받은 선물은 흐리게 두어 모으는 재미를 준다. */}
@@ -162,7 +162,7 @@ export const GiftBoxPage = ({
                 ))}
               </ul>
             ) : (
-              <div className="game-tile mt-3 flex flex-col items-center gap-3 rounded-3xl px-5 py-6 text-center">
+              <div className="mt-3 flex flex-col items-center gap-3 rounded-3xl border border-line bg-card px-5 py-6 text-center">
                 <p className="text-[0.9rem] text-balance break-keep text-muted">
                   {receivedTotal > 0
                     ? "받은 선물을 모두 썼어요. 주고받은 기록에는 그대로 남아 있어요."
@@ -217,7 +217,7 @@ const FoldButton = ({ isOpen, onToggle, children }: { isOpen: boolean; onToggle:
     type="button"
     aria-expanded={isOpen}
     onClick={onToggle}
-    className={cx("game-tile mt-3 w-full rounded-2xl py-2 text-center text-[0.8rem] text-muted transition-[translate] hover:text-ink active:translate-y-0.5", TAP_AREA_Y)}
+    className={cx("mt-2 w-full rounded-2xl border border-line bg-card py-2 text-center text-[0.8rem] text-muted hover:text-ink active:opacity-60", TAP_AREA_Y)}
   >
     {children}
   </button>
@@ -228,7 +228,7 @@ const ReceivedTile = ({ gift, today, accent, onOpen }: { gift: IGift; today: str
     <button
       type="button"
       onClick={onOpen}
-      className="game-tile flex w-full flex-col items-center rounded-2xl px-1 pt-2 pb-2.5 text-center transition-[translate] active:translate-y-0.5"
+      className="flex w-full flex-col items-center rounded-2xl border border-line bg-card px-1 pt-2 pb-2.5 text-center hover:border-ink/30 active:opacity-60"
     >
       {/* 받은 선물이 수백 개여도 가볍게 그리게 목록은 정지 그림을 쓴다. */}
       <GiftArt kind={gift.kind} still accent={accent} className="size-14" />
@@ -265,7 +265,7 @@ const UseModal = ({ gift, partnerName, accent, onClose }: { gift: IGift; partner
 
   if (gift.keepsake) {
     return (
-      <Modal label={gift.name} title={gift.name} onClose={onClose} className="game-page">
+      <Modal label={gift.name} title={gift.name} onClose={onClose}>
         <GiftStage className="my-4">
           <GiftArt kind={gift.kind} accent={accent} className="size-32" />
         </GiftStage>
@@ -281,7 +281,7 @@ const UseModal = ({ gift, partnerName, accent, onClose }: { gift: IGift; partner
   }
 
   return (
-    <Modal label={`${gift.name} 쓰기`} title={`${gift.name} 쓰기`} onClose={onClose} className="game-page">
+    <Modal label={`${gift.name} 쓰기`} title={`${gift.name} 쓰기`} onClose={onClose}>
       <GiftStage className="my-4">
         <GiftArt kind={gift.kind} accent={accent} className="size-32" />
       </GiftStage>

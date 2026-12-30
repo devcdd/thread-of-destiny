@@ -73,6 +73,8 @@
 - 첫 불러오기를 기다리거나 실패한 자리는 `@/shared/ui/LoadState`의 `LoadState`로 그린다. 실패하면 다시 시도 버튼이 나온다.
 - 하위 화면의 `PageHeader`에는 `hasActions`를 켜지 않는다. 탭 첫 화면만 켠다. 채팅은 켜지 않고 검색과 콕 찌르기만 두고, 캘린더도 켜지 않고 달력 꾸미기와 설정만 둔다.
 - 되돌릴 수 없는 일을 묻는 `ConfirmDialog`는 기본 `tone`을 쓰고, 위험하지 않은 확인은 `tone="neutral"`을 넘긴다.
+- 볼록한 입체 버튼, 칸, 아이콘은 연인 키우기(만나기와 우리 방 포함)에서만 쓰고, 다른 화면은 2D 손그림과 평평한 칸으로 그린다. `App.tsx`가 연인 키우기 화면에서만 `ReliefContext`(`features/pet/relief.ts`)를 켜고, `Doodle`과 `DoodleButton`은 이 값을 보고 모양을 고른다.
+  `game-`으로 시작하는 유틸리티 클래스는 연인 키우기 밖에서 쓰지 않는다. 내 실타래 창처럼 안팎에서 같이 여는 것은 `useIsRelief`로 나눈다. 선물 그림과 캐릭터, 방 그림은 버튼이 아니라서 어디서나 입체로 그린다.
 - 44px보다 작은 버튼은 `@/shared/ui/ui`의 `TAP_AREA`, `TAP_AREA_Y`, `TAP_AREA_ROW` 가운데 하나로 누르는 자리를 넓힌다.
 - 사용자에게 보이는 서버 오류 문구(`httpx.Error`와 그리로 넘기는 `errors.New`)는 해요체로 쓴다.
 
