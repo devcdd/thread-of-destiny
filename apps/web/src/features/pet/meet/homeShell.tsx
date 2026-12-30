@@ -3,9 +3,9 @@ import { isLampTime, whenOf, type TSky } from "@/features/pet/stageRoom";
 import { createGround, settledOf } from "./groundPainter";
 import { daylightOf, paintCloud, paintSky } from "./skyPainter";
 import { createStillKiln } from "./stillKiln";
-import { BigTree, Bush, DoorMat, HomeDoor } from "./venueArt";
+import { BigTree, Bush, DoorLamp, DoorLampShade, DoorMat, HomeDoor } from "./venueArt";
 import { tufts, wildBlooms } from "./venueLayout";
-import { drawPiece, grow, isSeen, pieceOf, type ISceneView } from "./venuePieces";
+import { drawPiece, glow, grow, isSeen, pieceOf, type IGlow, type ISceneView } from "./venuePieces";
 
 const WALL_CUT = "#fff6ec";
 /** 벽과 바닥이 만나는 높이 */
@@ -28,6 +28,11 @@ export const createHomeShell = ({ span: [left, right], doorX, floorEdge, roof: r
   const kiln = createStillKiln({ isSnowy: settled === "snowy" });
   const door = pieceOf(<HomeDoor />, doorX, WALL_FOOT + 2, { isFlat: true });
   const mat = pieceOf(<DoorMat />, doorX, WALL_FOOT + 6, { isFlat: true });
+  const isLampOn = isLampTime(sky);
+  const lampAt = { x: doorX + 67, y: WALL_FOOT - 92 };
+  const lamp = pieceOf(<DoorLamp />, lampAt.x, lampAt.y, { isFlat: true });
+  const shade = pieceOf(<DoorLampShade isLit={isLampOn} />, lampAt.x, lampAt.y, { isFlat: true });
+  const glows = (darkness: number): IGlow[] => (isLampOn ? [{ x: lampAt.x, y: lampAt.y - 16, r: 330, tint: "255, 206, 136", strength: 0.26 + darkness * 2.4 }] : []);
   const cornice = pieceOf(
     <>
       <rect x={left + 1} y={CEILING + 11} width={right - left - 2} height="8" fill="#ecd9c2" />
@@ -140,12 +145,23 @@ export const createHomeShell = ({ span: [left, right], doorX, floorEdge, roof: r
     update(dt: number) {
       time += dt;
     },
-    /** 방을 GPU로 그릴 때 벽에 얹을 문과 발판, 천장 몰딩. 몰딩은 집마다 폭이 달라서 이름에 폭을 넣는다 */
-    extras: ([["homeDoor", door], ["doorMat", mat], [`cornice${left},${right},${CEILING}`, cornice]] as const).map(([key, piece]): IStageExtra => ({ key, inks: () => piece.runs.flatMap(run => run.inks), place: pen => pen.translate(piece.x, piece.y) })),
+    /** 방을 GPU로 그릴 때 벽에 얹을 문과 발판, 등, 천장 몰딩. 몰딩은 집마다 폭이 달라서 이름에 폭을 넣는다 */
+    extras: ([["homeDoor", door], ["doorMat", mat], ["doorLamp", lamp], [`doorShade${isLampOn}`, shade], [`cornice${left},${right},${CEILING}`, cornice]] as const).map(
+      ([key, piece]): IStageExtra => ({ key, inks: () => piece.runs.flatMap(run => run.inks), place: pen => pen.translate(piece.x, piece.y), glow: piece === shade && isLampOn ? 0.8 : undefined }),
+    ),
+    glows,
+    drawLights(ctx: CanvasRenderingContext2D, darkness: number, blend: GlobalCompositeOperation = "screen") {
+      ctx.save();
+      ctx.globalCompositeOperation = blend;
+      for (const { x, y, r, tint, strength } of glows(darkness)) glow(ctx, x, y, r * 0.7, tint, strength * 0.42);
+      ctx.restore();
+    },
     drawDoor(ctx: CanvasRenderingContext2D) {
       drawPiece(ctx, kiln, cornice, 0);
       drawPiece(ctx, kiln, door, 0);
       drawPiece(ctx, kiln, mat, 0);
+      drawPiece(ctx, kiln, lamp, 0);
+      drawPiece(ctx, kiln, shade, 0);
     },
     drawOutside(ctx: CanvasRenderingContext2D, view: ISceneView) {
       // 방 그림은 벽 밖으로도 이어져 있어서, 집 밖은 하늘과 마당으로 덮는다.

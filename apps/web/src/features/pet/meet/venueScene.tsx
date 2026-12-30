@@ -472,8 +472,11 @@ const createHome = (venue: IVenue, home: IHome, sky: TSky | null | undefined): I
       room.drawCeiling(ctx);
       shell.drawOutside(ctx, view);
     },
-    drawLights: (ctx, darkness, blend) => room.drawLights(ctx, darkness, blend),
-    glows: () => [],
+    drawLights(ctx, darkness, blend) {
+      room.drawLights(ctx, darkness, blend);
+      shell.drawLights(ctx, darkness, blend);
+    },
+    glows: shell.glows,
     toyAt: toy => toy,
     verbOf: toy => toy.verb,
     use: () => 0,

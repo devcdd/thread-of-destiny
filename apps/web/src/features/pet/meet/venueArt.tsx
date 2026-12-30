@@ -600,6 +600,22 @@ export const HomeDoor = () => (
   </>
 );
 
+/** 현관문 옆 벽에 달린 등. 갓만 따로 두어 켜졌을 때 갓이 제 색으로 빛난다 */
+export const DoorLamp = () => (
+  <>
+    <path d="M-7 -8 C-7 -13 7 -13 7 -8 V14 C7 19 -7 19 -7 14 Z" fill={TRUNK} strokeWidth={2.4} />
+    <path d="M0 6 C2 20 -2 24 0 -2" fill="none" strokeWidth={3.4} />
+    <circle cx="0" cy="12" r="3" fill={YELLOW} strokeWidth={1.8} />
+  </>
+);
+
+export const DoorLampShade = ({ isLit }: { isLit: boolean }) => (
+  <>
+    <path d="M-10 -32 C-10 -36 10 -36 10 -32 L18 -8 C14 -3 -14 -3 -18 -8 Z" fill={isLit ? "#ffe6a0" : "#fff3dc"} strokeWidth={2.6} />
+    <path d="M-17 -10 C-12 -6 12 -6 17 -10" fill="none" stroke={isLit ? "#f2b45c" : "#e6c9a4"} strokeWidth={2.4} />
+  </>
+);
+
 export const DoorMat = () => (
   <>
     <path d="M-46 2 L46 2 L54 24 L-54 24 Z" fill={PINK} />
