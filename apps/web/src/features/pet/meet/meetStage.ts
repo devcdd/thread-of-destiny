@@ -95,6 +95,8 @@ const LEAD_SECONDS = 2.5;
 /** 손을 잡은 채 이보다 멀어지면 손을 놓는다 */
 const LINK_BREAK = 520;
 const SAY_SECONDS = 3.6;
+/** 말풍선이 나오고 들어가는 움직임이 이어지는 시간(초) */
+const SAY_EASE = 0.3;
 const SIT_SECONDS = 3600;
 const IDLE_FRAME_MS = 31;
 const IRIS_SECONDS = 0.28;
@@ -142,7 +144,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   let awayFor = 0;
   let caredAt: Partial<Record<TDuo, number>> = {};
   let greetedAt = -100;
-  const lines: { me?: { text: string; until: number }; mate?: { text: string; until: number } } = {};
+  const lines: Partial<Record<"me" | "mate", { text: string; from: number; until: number }>> = {};
   /** 장소를 옮길 때 화면을 동그랗게 닫았다 연다. t가 0.5를 지날 때 장소를 바꾼다 */
   let iris: { t: number; to?: { venue: TVenueId; portal?: string }; x: number; y: number } | undefined;
   let lastHud = "";
@@ -411,7 +413,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   };
 
   const say = (who: "me" | "mate", text: string) => {
-    lines[who] = { text, until: time + SAY_SECONDS };
+    lines[who] = { text, from: time, until: time + SAY_SECONDS };
     wake();
   };
 
@@ -578,11 +580,20 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
 
   const dressed = (spec: ICharacterSpec, actor: TActor): ICharacterSpec => ({ ...spec, collapsed: false, name: "", ...(actor.face ? FACES[actor.face] : {}), ...(actor.act === "kiss" ? { eyes: "smile", mouth: "open" } : {}) });
 
+  const spokenBy = (who: "me" | "mate") => {
+    const said = lines[who];
+    return said && said.until > time ? { line: said.text, lineAge: time - said.from, lineLeft: said.until - time } : undefined;
+  };
+  const isLineMoving = (who: "me" | "mate") => {
+    const said = spokenBy(who);
+    return !!said && (said.lineAge < SAY_EASE || said.lineLeft < SAY_EASE);
+  };
+
   const draw = () => {
     if (!input || css.width === 0) return;
     const actors: IShownActor[] = [];
-    if (input.me) actors.push({ actor: me, spec: dressed(input.me, me), name: input.names.me, line: lines.me && lines.me.until > time ? lines.me.text : undefined, isMine: true });
-    if (input.mate && isMateHere()) actors.push({ actor: mate, spec: dressed(input.mate, mate), name: input.names.mate, line: lines.mate && lines.mate.until > time ? lines.mate.text : undefined, isMine: false });
+    if (input.me) actors.push({ actor: me, spec: dressed(input.me, me), name: input.names.me, ...spokenBy("me"), isMine: true });
+    if (input.mate && isMateHere()) actors.push({ actor: mate, spec: dressed(input.mate, mate), name: input.names.mate, ...spokenBy("mate"), isMine: false });
     const target = nearby && !mySeat ? (nearby.kind === "portal" ? nearby.portal : nearby.kind === "seat" ? nearby.seat : scene.toyAt(nearby.toy)) : undefined;
     const next: IMeetFrame = {
       zoom,
@@ -602,7 +613,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   };
 
   const isQuick = () =>
-    me.isWalking || !!me.act || me.isLively || (isMateHere() && (mate.isWalking || !!mate.act || mate.isLively)) || marks.isBusy || !!iris || Math.abs(cam.v) > 0.5 || (!!scene.ball && (Math.abs(scene.ball.vx) > 1 || scene.ball.lift > 0));
+    me.isWalking || !!me.act || me.isLively || (isMateHere() && (mate.isWalking || !!mate.act || mate.isLively)) || marks.isBusy || !!iris || isLineMoving("me") || isLineMoving("mate") || Math.abs(cam.v) > 0.5 || (!!scene.ball && (Math.abs(scene.ball.vx) > 1 || scene.ball.lift > 0));
 
   const tick = (now: number) => {
     if (!isRunning) return;

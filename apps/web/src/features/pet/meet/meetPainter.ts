@@ -1,4 +1,5 @@
 import type { TActor } from "@/features/pet/actor";
+import { bubbleLinesOf } from "./bubbleLines";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { drawFigure, figureOf, toStage } from "@/features/pet/rig";
 import type { TMarks } from "@/features/pet/stageMarks";
@@ -13,6 +14,9 @@ export interface IShownActor {
   name: string;
   /** 머리 위에 띄울 말 */
   line?: string;
+  /** 말풍선이 나온 지, 사라지기까지 남은 시간(초) */
+  lineAge?: number;
+  lineLeft?: number;
   isMine: boolean;
 }
 
@@ -32,6 +36,13 @@ export interface IMeetFrame {
   target?: ISpotAt;
   partnerName: string;
   isStill: boolean;
+}
+
+interface IBox {
+  left: number;
+  right: number;
+  top: number;
+  bottom: number;
 }
 
 const INK = "#2d2b28";
@@ -70,32 +81,52 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
     return height;
   };
 
-  const bubble = (x: number, y: number, text: string, zoom: number, view: ISceneView) => {
+  /** 머리 위의 말풍선. 꼬리가 몸통에서 부드럽게 이어지게 한 선으로 그린다. y는 꼬리 끝이고, under와 겹치면 그 위로 올린다. 차지한 자리를 돌려준다 */
+  const bubble = (x: number, y: number, { line = "", lineAge = 1, lineLeft = 1, isMine }: IShownActor, { zoom, ratio, view, isStill }: IMeetFrame, under?: IBox) => {
     const px = 1 / zoom;
     ctx.font = `700 ${15 * px}px ${family}`;
-    const width = ctx.measureText(text).width + 26 * px;
-    const height = 34 * px;
-    const half = width / 2 + 8 * px;
-    const at = Math.min(Math.max(x, view.left + half), Math.max(view.left + half, view.right - half));
+    const rows = bubbleLinesOf(line, text => ctx.measureText(text).width, Math.min(230 * px, view.right - view.left - 56 * px));
+    const step = 20 * px;
+    const tail = 8 * px;
+    const half = Math.max(...rows.map(row => ctx.measureText(row).width)) / 2 + 15 * px;
+    const height = rows.length * step + 16 * px;
+    const r = Math.min(18 * px, height / 2);
+    const edge = half + 8 * px;
+    const at = Math.min(Math.max(x, view.left + edge), Math.max(view.left + edge, view.right - edge));
+    const isStacked = under && at - half < under.right && at + half > under.left && y > under.top && y - tail - height < under.bottom;
+    // 화면이 낮아 머리 위가 모자라면 글이 잘리지 않는 데까지만 올린다.
+    const tip = Math.max(isStacked ? under.top - 4 * px : y, view.top + height + tail + 6 * px);
+    // 화면 끝에서 말풍선이 밀려도 꼬리는 말한 사람을 가리킨다.
+    const tailX = Math.min(Math.max(x - at, r + 9 * px - half), half - r - 9 * px);
+    const pop = isStill ? 1 : 0.7 + 0.3 * smooth(lineAge / 0.16);
     ctx.save();
-    ctx.translate(at, y);
-    ctx.rotate(-0.035);
+    ctx.globalAlpha = isStill ? 1 : smooth(lineAge / 0.12) * smooth(lineLeft / 0.25);
+    ctx.translate(at + tailX, tip);
+    ctx.scale(pop, pop);
+    ctx.translate(-tailX, -tail);
     ctx.beginPath();
-    ctx.roundRect(-width / 2, -height - 9 * px, width, height, 11 * px);
-    ctx.moveTo(x - at - 7 * px, -9.5 * px);
-    ctx.lineTo(x - at, 0);
-    ctx.lineTo(x - at + 7 * px, -9.5 * px);
-    ctx.fillStyle = "#ffffff";
-    ctx.strokeStyle = INK;
-    ctx.lineWidth = 2.4 * px;
-    ctx.lineJoin = "round";
-    ctx.stroke();
+    ctx.moveTo(-half + r, -height);
+    ctx.arcTo(half, -height, half, 0, r);
+    ctx.arcTo(half, 0, -half, 0, r);
+    ctx.lineTo(tailX + 9 * px, 0);
+    ctx.bezierCurveTo(tailX + 4.5 * px, 0, tailX + 3.5 * px, tail, tailX, tail);
+    ctx.bezierCurveTo(tailX - 3.5 * px, tail, tailX - 4.5 * px, 0, tailX - 9 * px, 0);
+    ctx.arcTo(-half, 0, -half, -height, r);
+    ctx.arcTo(-half, -height, half, -height, r);
+    ctx.closePath();
+    // 그림자의 크기는 좌표 변환을 따르지 않아서 기기 픽셀로 적는다.
+    ctx.shadowColor = "rgba(45, 43, 40, 0.28)";
+    ctx.shadowBlur = 9 * ratio;
+    ctx.shadowOffsetY = 2 * ratio;
+    ctx.fillStyle = isMine ? "#ffe6ec" : "#ffffff";
     ctx.fill();
+    ctx.shadowColor = "transparent";
     ctx.fillStyle = INK;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(text, 0, -height / 2 - 8.5 * px);
+    for (const [index, row] of rows.entries()) ctx.fillText(row, 0, -height + 8 * px + (index + 0.5) * step + 0.5 * px);
     ctx.restore();
+    return { left: at - half, right: at + half, top: tip - tail - height, bottom: tip };
   };
 
   const drawActor = ({ actor, spec }: IShownActor, isStill: boolean) => {
@@ -114,7 +145,8 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
       canvas.width = width;
       canvas.height = height;
     },
-    draw({ zoom, ratio, view, scene, actors, marks, time, darkness, iris, target, partnerName, isStill }: IMeetFrame) {
+    draw(frame: IMeetFrame) {
+      const { zoom, ratio, view, scene, actors, marks, time, darkness, iris, target, partnerName, isStill } = frame;
       const k = ratio * zoom;
       const px = 1 / zoom;
       ctx.setTransform(k, 0, 0, k, -view.left * k, -view.top * k);
@@ -182,15 +214,11 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
           second.x -= (side * overlap) / 2;
         }
       }
-      let spoken: { x: number; y: number } | undefined;
+      let spoken: IBox | undefined;
       for (const { shown, x, y } of tags) {
         const height = pill(x, y, shown.name, zoom, shown.isMine ? { fill: "#f7b2c4", color: INK } : { fill: "#ffffff", color: INK });
         if (!shown.line) continue;
-        // 둘이 가까이서 같이 말하면 나중 말풍선을 위로 올린다.
-        const isStacked = spoken && Math.abs(spoken.x - x) < 170 * px && Math.abs(spoken.y - y) < 40 * px;
-        const at = isStacked ? spoken!.y - 44 * px : y - height - 5 * px;
-        bubble(x, at, shown.line, zoom, view);
-        spoken = { x, y: at };
+        spoken = bubble(x, y - height - 3 * px, shown, frame, spoken);
       }
 
       if (iris) {

@@ -1,4 +1,4 @@
-import { useEffect, useId, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { useIsScreenActive } from "@/app/screenStack";
 import { useGpuMode } from "@/shared/lib/gpuMode";
 import { haptic } from "@/shared/lib/haptics";
@@ -14,6 +14,8 @@ const EDGE = 8;
 /** 서 있는 캐릭터의 발밑 여백부터 머리끝까지 높이 */
 const STANDING_HEIGHT = 245;
 const BUBBLE_HEIGHT = 36;
+/** 꼬리가 말풍선의 둥근 모서리로 넘어가지 않게 양 끝에서 떨어지는 거리 */
+const TAIL_INSET = 27;
 const NAME_TAG_SPACE = 34;
 const MIN_ZOOM = 0.7;
 
@@ -86,6 +88,9 @@ export const PetStage = ({
         const half = bubbleWidth / 2 + EDGE;
         const shift = Math.min(Math.max(anchor.x, half), Math.max(half, width - half)) - anchor.x;
         bubbleRef.current.style.transform = `translateX(${shift.toFixed(1)}px)`;
+        // 화면 끝에서 말풍선이 밀려도 꼬리는 캐릭터를 가리킨다.
+        const reach = Math.max(0, bubbleWidth / 2 - TAIL_INSET);
+        bubbleRef.current.style.setProperty("--tail", `${Math.min(Math.max(-shift, -reach), reach).toFixed(1)}px`);
       }
       if (buttonRef.current) buttonRef.current.style.transform = `translate(${anchor.x.toFixed(1)}px, ${anchor.top.toFixed(1)}px) translateX(-50%) scale(${anchor.zoom.toFixed(3)})`;
     };
@@ -191,7 +196,7 @@ export const PetStage = ({
         <div className="absolute bottom-0 left-0 flex w-max -translate-x-1/2 flex-col items-center gap-2.5 group-data-below:flex-col-reverse">
           {input.spec && line && (
             <div ref={bubbleRef}>
-              <DoodleBubble key={line} text={line} />
+              <SpeechBubble key={line} text={line} />
             </div>
           )}
           {input.spec && nameTag && (
@@ -205,29 +210,16 @@ export const PetStage = ({
   );
 };
 
-/** 손그림 테두리를 두른 말풍선. 꼬리는 가운데에서 캐릭터 머리를 가리키고, 말풍선이 발밑에 있으면 위로 뒤집는다 */
-const DoodleBubble = ({ text }: { text: string }) => {
-  const id = `bubble${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
-  return (
-    <p className="relative -rotate-2 px-4 pt-1.5 pb-2 text-[0.95rem] font-bold whitespace-nowrap text-[#2d2b28] motion-safe:animate-[gift-open_250ms_ease-out]">
-      <svg viewBox="0 0 100 40" preserveAspectRatio="none" className="absolute inset-0 size-full overflow-visible group-data-below:-scale-y-100" aria-hidden>
-        <defs>
-          <filter id={id} x="-10%" y="-20%" width="120%" height="160%">
-            <feTurbulence type="fractalNoise" baseFrequency="0.05" numOctaves={2} seed={7} result="n" />
-            <feDisplacementMap in="SourceGraphic" in2="n" scale={2.4} xChannelSelector="R" yChannelSelector="G" />
-          </filter>
-        </defs>
-        <path
-          d="M8 2.6C30 1.2 70 1.4 92 2.8c5 .4 7 3 7.2 9 .3 7 .3 13-.4 19-.6 4.6-3 6.6-8 6.8-9 .3-20 .4-31 .3L52 46l-1.6-8.2C34 38 18 38 8.6 37.4 3.4 37 1.2 35 .9 30 .5 23 .6 16 1 10.4 1.4 5 3.4 2.9 8 2.6Z"
-          fill="#ffffff"
-          stroke="#2d2b28"
-          strokeWidth={2.6}
-          strokeLinejoin="round"
-          vectorEffect="non-scaling-stroke"
-          filter={`url(#${id})`}
-        />
-      </svg>
-      <span className="relative">{text}</span>
-    </p>
-  );
-};
+/** 테두리 없이 옅은 그림자만 둔 말풍선. 만나기의 말풍선(meetPainter)과 같은 모양이다. 꼬리는 캐릭터 머리를 가리키고, 말풍선이 발밑에 있으면 위로 뒤집는다 */
+const SpeechBubble = ({ text }: { text: string }) => (
+  <p className="relative mb-[3px] origin-bottom rounded-[18px] bg-white px-[15px] py-[8px] text-[15px] leading-[20px] font-bold whitespace-nowrap text-[#2d2b28] drop-shadow-[0_2px_4px_rgb(45_43_40/0.28)] group-data-below:mt-[3px] group-data-below:mb-0 group-data-below:origin-top motion-safe:animate-[gift-open_250ms_ease-out]">
+    <svg
+      viewBox="-9 -1 18 9"
+      className="absolute top-full left-[calc(50%+var(--tail,0px))] -mt-px h-[9px] w-[18px] -translate-x-1/2 group-data-below:top-auto group-data-below:bottom-full group-data-below:mt-0 group-data-below:-mb-px group-data-below:-scale-y-100"
+      aria-hidden
+    >
+      <path d="M9-1V0C4.5 0 3.5 8 0 8S-4.5 0-9 0V-1Z" fill="#ffffff" />
+    </svg>
+    {text}
+  </p>
+);
