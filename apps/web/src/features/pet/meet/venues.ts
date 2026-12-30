@@ -28,6 +28,8 @@ export interface IPortal extends ISpotAt {
   to: TVenueId;
   at: string;
   verb: string;
+  /** 이름표를 띄울 자리. 없으면 문 위에 띄운다 */
+  label?: { x: number; y: number };
 }
 
 export type TSeatKind = "bench" | "floor" | "swing";
@@ -93,7 +95,7 @@ const homeOf = (id: "myHome" | "partnerHome", home: IHome): IVenue => ({
   scale: [0.75, 0.92],
   pace: 150,
   blocks: [],
-  portals: [{ id: "door", ...HOME_DOOR, to: "village", at: id === "myHome" ? "myDoor" : "partnerDoor", verb: "나가기" }],
+  portals: [{ id: "door", ...HOME_DOOR, to: "village", at: id === "myHome" ? "myDoor" : "partnerDoor", verb: "나가기", label: { x: HOME_DOOR.x, y: 44 } }],
   seats: homeSeatsOf(home),
   toys: [],
   spawn: { x: 400, ground: 300 },
@@ -118,10 +120,10 @@ const VILLAGE: IVenue = {
     { x: 1212, ground: 604, rx: 70, ry: 10 },
   ],
   portals: [
-    { id: "toPark", x: 74, ground: 704, to: "park", at: "toVillage", verb: "공원 가기" },
+    { id: "toPark", x: 74, ground: 704, to: "park", at: "toVillage", verb: "공원 가기", label: { x: 112, y: 476 } },
     { id: "myDoor", x: 500, ground: 586, to: "myHome", at: "door", verb: "내 집 들어가기" },
     { id: "partnerDoor", x: 1500, ground: 586, to: "partnerHome", at: "door", verb: "놀러 가기" },
-    { id: "toBeach", x: 1926, ground: 704, to: "beach", at: "toVillage", verb: "바닷가 가기" },
+    { id: "toBeach", x: 1926, ground: 704, to: "beach", at: "toVillage", verb: "바닷가 가기", label: { x: 1888, y: 476 } },
   ],
   seats: [{ id: "bench", kind: "bench", x: 1212, ground: 606, lift: 25, slots: [-30, 30] }],
   toys: [
@@ -146,7 +148,7 @@ const PARK: IVenue = {
     { x: 1900, ground: 598, rx: 34, ry: 12 },
     { x: 106, ground: 600, rx: 40, ry: 14 },
   ],
-  portals: [{ id: "toVillage", x: 2126, ground: 704, to: "village", at: "toPark", verb: "동네로 가기" }],
+  portals: [{ id: "toVillage", x: 2126, ground: 704, to: "village", at: "toPark", verb: "동네로 가기", label: { x: 2106, y: 476 } }],
   seats: [
     { id: "bench", kind: "bench", x: 1450, ground: 606, lift: 25, slots: [-30, 30] },
     { id: "swing", kind: "swing", x: 1020, ground: 612, lift: 30, slots: [-66, 66] },
@@ -175,7 +177,7 @@ const BEACH: IVenue = {
     { x: 900, ground: 716, rx: 46, ry: 16 },
     { x: 1890, ground: 676, rx: 116, ry: 16 },
   ],
-  portals: [{ id: "toVillage", x: 80, ground: 716, to: "village", at: "toBeach", verb: "동네로 가기" }],
+  portals: [{ id: "toVillage", x: 80, ground: 716, to: "village", at: "toBeach", verb: "동네로 가기", label: { x: 236, y: 506 } }],
   seats: [
     { id: "mat", kind: "floor", x: 480, ground: 712, lift: -8, slots: [-46, 46] },
     { id: "logLeft", kind: "bench", x: 1432, ground: 744, lift: 13, slots: [0] },

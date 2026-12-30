@@ -47,10 +47,14 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
   const ctx = canvas.getContext("2d")!;
   const family = getComputedStyle(canvas).fontFamily || "system-ui, sans-serif";
 
+  const pillWidth = (text: string, zoom: number, size = 12.5) => {
+    ctx.font = `700 ${size / zoom}px ${family}`;
+    return ctx.measureText(text).width + 16 / zoom;
+  };
+
   const pill = (x: number, y: number, text: string, zoom: number, { fill, color, size = 12.5 }: { fill: string; color: string; size?: number }) => {
     const px = 1 / zoom;
-    ctx.font = `700 ${size * px}px ${family}`;
-    const width = ctx.measureText(text).width + 16 * px;
+    const width = pillWidth(text, zoom, size);
     const height = (size + 9) * px;
     ctx.beginPath();
     ctx.roundRect(x - width / 2, y - height, width, height, height / 2);
@@ -119,7 +123,8 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
 
       const pulse = isStill ? 0.5 : (Math.sin(time * 3.2) + 1) / 2;
       for (const portal of scene.venue.portals) {
-        if (portal.x < view.left - 80 || portal.x > view.right + 80) continue;
+        // 손이 닿는 문에는 아래의 노란 고리만 그린다.
+        if (portal === target || portal.x < view.left - 80 || portal.x > view.right + 80) continue;
         ctx.strokeStyle = `rgba(255, 255, 255, ${0.55 + pulse * 0.35})`;
         ctx.lineWidth = 4;
         ctx.beginPath();
@@ -156,19 +161,36 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
       }
       scene.drawLights(ctx, darkness);
 
-      const labelLift = scene.venue.isHome ? 240 : 172;
       for (const portal of scene.venue.portals) {
-        if (portal.x < view.left - 80 || portal.x > view.right + 80) continue;
+        const at = portal.label ?? { x: portal.x, y: portal.ground - 172 };
+        if (at.x < view.left - 80 || at.x > view.right + 80) continue;
         const bob = isStill ? 0 : Math.sin(time * 2.4 + portal.x) * 3 * px;
-        const x = Math.min(Math.max(portal.x, view.left + 44 * px), view.right - 44 * px);
-        pill(x, portal.ground - labelLift + bob, venueLabelOf(portal.to, partnerName), zoom, { fill: "#fff6ec", color: INK, size: 13 });
+        const x = Math.min(Math.max(at.x, view.left + 44 * px), view.right - 44 * px);
+        pill(x, at.y + bob, venueLabelOf(portal.to, partnerName), zoom, { fill: "#fff6ec", color: INK, size: 13 });
       }
-      for (const shown of actors) {
-        const { place } = shown.actor;
-        const crown = Math.min(BARE_CROWN, figureOf(shown.spec).crown);
-        const top = toStage(place, 100, crown);
-        const height = pill(top.x, top.y - 7 * px, shown.name, zoom, shown.isMine ? { fill: "#f7b2c4", color: INK } : { fill: "#ffffff", color: INK });
-        if (shown.line) bubble(top.x, top.y - height - 12 * px, shown.line, zoom, view);
+      const tags = actors.map(shown => {
+        const top = toStage(shown.actor.place, 100, Math.min(BARE_CROWN, figureOf(shown.spec).crown));
+        return { shown, x: top.x, y: top.y - 7 * px, width: pillWidth(shown.name, zoom) };
+      });
+      const [first, second] = tags;
+      if (first && second && Math.abs(first.y - second.y) < 24 * px) {
+        // 둘이 붙어 서면 이름표가 겹쳐서 양옆으로 반씩 민다.
+        const overlap = (first.width + second.width) / 2 + 3 * px - Math.abs(first.x - second.x);
+        if (overlap > 0) {
+          const side = first.x <= second.x ? -1 : 1;
+          first.x += (side * overlap) / 2;
+          second.x -= (side * overlap) / 2;
+        }
+      }
+      let spoken: { x: number; y: number } | undefined;
+      for (const { shown, x, y } of tags) {
+        const height = pill(x, y, shown.name, zoom, shown.isMine ? { fill: "#f7b2c4", color: INK } : { fill: "#ffffff", color: INK });
+        if (!shown.line) continue;
+        // 둘이 가까이서 같이 말하면 나중 말풍선을 위로 올린다.
+        const isStacked = spoken && Math.abs(spoken.x - x) < 170 * px && Math.abs(spoken.y - y) < 40 * px;
+        const at = isStacked ? spoken!.y - 44 * px : y - height - 5 * px;
+        bubble(x, at, shown.line, zoom, view);
+        spoken = { x, y: at };
       }
 
       if (iris) {

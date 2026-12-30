@@ -251,6 +251,13 @@ const scatter = (count: number, seed: number, area: ISceneView, isFree: (x: numb
 const BLOOM_COLORS = ["#f7b2c4", "#fff6ec", "#b9a4e6", "#f6cf5f", "#e8695a"] as const;
 const bloomColorOf = (roll: number) => BLOOM_COLORS[Math.floor(roll * BLOOM_COLORS.length)]!;
 
+/** 들판에 한 송이씩 핀 꽃. 캐릭터와 앞뒤를 가려야 발밑의 꽃이 신발에 깔린 것처럼 보이지 않는다 */
+const wildBlooms = (count: number, seed: number, area: ISceneView, isFree: (x: number, y: number) => boolean) =>
+  scatter(count, seed, area, isFree).map(({ x, y, roll }) => flat(<Bloom color={bloomColorOf(roll)} k={0.6 + roll * 0.3} />, x, y));
+
+/** 화면 맨 아래에 걸치는 덤불과 바위의 밑동 높이. 화면 끝(1070)보다 낮아야 반듯하게 잘린 밑동이 보이지 않는다 */
+const FRONT_EDGE = 1088;
+
 const ROAD_EDGE = "#d9bf9d";
 const ROAD = "#ecd6bb";
 
@@ -310,9 +317,9 @@ const VILLAGE: ILayout = {
   flats: () => [
     flat(VILLAGE_ROAD, 0, 0),
     ...scatter(46, 11, { left: 20, right: 1980, top: 596, bottom: 1040 }, (x, y) => !onVillageRoad(x, y)).map(({ x, y, roll }) => flat(<Tuft k={0.9 + roll * 0.5} />, x, y)),
-    ...scatter(22, 29, { left: 20, right: 1980, top: 600, bottom: 1030 }, (x, y) => !onVillageRoad(x, y)).map(({ x, y, roll }) => flat(<Bloom color={bloomColorOf(roll)} k={0.6 + roll * 0.3} />, x, y)),
   ],
   stands: ({ mine, partner, sky }) => [
+    ...wildBlooms(22, 29, { left: 20, right: 1980, top: 600, bottom: 1030 }, (x, y) => !onVillageRoad(x, y)),
     stand(<House {...houseLookOf(mine, !!sky?.night)} />, 500, 580),
     stand(<House {...houseLookOf(partner, !!sky?.night)} />, 1500, 580),
     stand(<BigTree />, 150, 572, 56),
@@ -335,10 +342,10 @@ const VILLAGE: ILayout = {
     stand(<Sign icon="beach" />, 1888, 640, 10),
   ],
   fronts: () => [
-    stand(<Bush k={1.6} />, 110, 968),
-    stand(<Bush leaf="#9ccf9a" k={1.4} />, 760, 990),
-    stand(<Bush k={1.5} />, 1320, 976),
-    stand(<Bush leaf="#9ccf9a" k={1.6} />, 1910, 972),
+    stand(<Bush k={1.6} />, 110, FRONT_EDGE),
+    stand(<Bush leaf="#9ccf9a" k={1.4} />, 760, FRONT_EDGE),
+    stand(<Bush k={1.5} />, 1320, FRONT_EDGE),
+    stand(<Bush leaf="#9ccf9a" k={1.6} />, 1910, FRONT_EDGE),
   ],
   lamps: [
     { x: 236, ground: 600 },
@@ -382,9 +389,9 @@ const PARK: ILayout = {
     flat(<Pond />, 1450, 716),
     flat(<PicnicMat />, 640, 740),
     ...scatter(52, 17, { left: 20, right: 2180, top: 596, bottom: 1040 }, (x, y) => !onParkPath(x, y) && !inPond(x, y) && !onMat(x, y)).map(({ x, y, roll }) => flat(<Tuft k={0.9 + roll * 0.5} />, x, y)),
-    ...scatter(18, 41, { left: 480, right: 2180, top: 600, bottom: 1030 }, (x, y) => !onParkPath(x, y) && !inPond(x, y) && !onMat(x, y)).map(({ x, y, roll }) => flat(<Bloom color={bloomColorOf(roll)} k={0.6 + roll * 0.3} />, x, y)),
   ],
   stands: ({ sky }) => [
+    ...wildBlooms(18, 41, { left: 480, right: 2180, top: 600, bottom: 1030 }, (x, y) => !onParkPath(x, y) && !inPond(x, y) && !onMat(x, y)),
     stand(<BigTree />, 106, 600, 60),
     stand(<BigTree leaf="#8cc68f" />, 1900, 598, 60),
     stand(<BigTree leaf="#a8d89a" />, 430, 572, 56),
@@ -403,10 +410,10 @@ const PARK: ILayout = {
     ...FLOWER_BED.map(({ x, y, roll }) => stand(<Bloom color={bloomColorOf(roll)} k={0.85 + roll * 0.4} />, x, y)),
   ],
   fronts: () => [
-    stand(<Bush k={1.5} />, 190, 966),
-    stand(<Bush leaf="#9ccf9a" k={1.6} />, 900, 990),
-    stand(<Bush k={1.4} />, 1520, 978),
-    stand(<Bush leaf="#9ccf9a" k={1.5} />, 2060, 970),
+    stand(<Bush k={1.5} />, 190, FRONT_EDGE),
+    stand(<Bush leaf="#9ccf9a" k={1.6} />, 900, FRONT_EDGE),
+    stand(<Bush k={1.4} />, 1520, FRONT_EDGE),
+    stand(<Bush leaf="#9ccf9a" k={1.5} />, 2060, FRONT_EDGE),
   ],
   lamps: [
     { x: 1340, ground: 578 },
@@ -453,7 +460,7 @@ const BEACH: ILayout = {
     stand(<Shell color="#fff6ec" />, 1060, 796, 0, "shellB"),
     stand(<Shell color="#b9a4e6" />, 1720, 806, 0, "shellC"),
   ],
-  fronts: () => [stand(<Rock k={1.5} />, 170, 990), stand(<Rock k={1.3} />, 2010, 1000), stand(<Shell />, 1180, 960), stand(<Starfish />, 620, 990)],
+  fronts: () => [stand(<Rock k={1.9} />, 170, FRONT_EDGE), stand(<Rock k={1.7} />, 2010, FRONT_EDGE), stand(<Shell />, 1180, 960), stand(<Starfish />, 620, 990)],
   lamps: [],
   windows: [],
 };
@@ -466,7 +473,27 @@ const SKIES = {
   night: ["#232a55", "#56598f"],
 } as const;
 
-const STARS = scatter(46, 3, { left: 0, right: 1, top: 0, bottom: 1 }, () => true);
+/** 화면 폭과 하늘 높이를 1로 본 자리다. scatter는 자리를 정수로 맞춰서 별이 화면 양 끝에만 뜬다 */
+const STARS = (() => {
+  const random = seeded(3);
+  return Array.from({ length: 46 }, () => ({ x: random(), y: random(), roll: random() }));
+})();
+
+const MOON = { r: 34, cut: 30, dx: 16, dy: -10 };
+
+/** 초승달. 하늘색 원으로 가리면 하늘의 색이 높이마다 달라서 가린 자리가 비쳐 보인다. 두 원이 만나는 점을 잇는 호 둘로 그린다 */
+const moonPath = (x: number, y: number) => {
+  const { r, cut, dx, dy } = MOON;
+  const apart = Math.hypot(dx, dy);
+  const toward = Math.atan2(dy, dx);
+  const outer = Math.acos((r * r + apart * apart - cut * cut) / (2 * r * apart));
+  const inner = Math.acos((cut * cut + apart * apart - r * r) / (2 * cut * apart));
+  const path = new Path2D();
+  path.arc(x, y, r, toward + outer, toward - outer + Math.PI * 2);
+  path.arc(x + dx, y + dy, cut, toward + Math.PI + inner, toward + Math.PI - inner, true);
+  path.closePath();
+  return path;
+};
 
 /** 멀리 있는 것은 화면이 움직인 거리의 이만큼만 따라온다 */
 const FAR_DRAG = 0.55;
@@ -551,22 +578,15 @@ const createOutdoor = (venue: IVenue, look: ILook): IScene => {
     ctx.fillStyle = isNight ? "#fff3c4" : "#ffd36b";
     ctx.strokeStyle = "#2d2b28";
     ctx.lineWidth = 3;
-    ctx.beginPath();
-    ctx.arc(orbX, orbY, isNight ? 34 : 42, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.stroke();
-    if (isNight) {
-      ctx.fillStyle = SKIES.night[0];
-      ctx.globalAlpha = 0.92;
-      ctx.beginPath();
-      ctx.arc(orbX + 16, orbY - 10, 30, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.globalAlpha = 1;
-    }
+    ctx.lineJoin = "round";
+    const orb = isNight ? moonPath(orbX, orbY) : new Path2D();
+    if (!isNight) orb.arc(orbX, orbY, 42, 0, Math.PI * 2);
+    ctx.fill(orb);
+    ctx.stroke(orb);
     const span = venue.span[1] - venue.span[0] + 600;
     ctx.save();
     ctx.translate(view.left * CLOUD_DRAG, 0);
-    ctx.globalAlpha = isNight ? 0.3 : 0.92;
+    ctx.globalAlpha = isNight ? 0.3 : 1;
     for (const cloud of clouds) {
       const x = ((cloud.x + time * cloud.speed) % span) - 200;
       ctx.save();
@@ -920,8 +940,9 @@ const createHome = (venue: IVenue, home: IHome, sky: TSky | null | undefined): I
   let hasMusic = false;
   let time = 0;
 
-  const paintOutside = (ctx: CanvasRenderingContext2D, view: ISceneView, x: number, width: number) => {
-    if (width <= 0) return;
+  const paintOutside = (ctx: CanvasRenderingContext2D, view: ISceneView) => {
+    const x = view.left - 2;
+    const width = view.right - view.left + 4;
     const [top, bottom] = SKIES[sky?.night ? "night" : sky?.kind === "clear" || !sky ? "day" : "cloudy"];
     const fill = ctx.createLinearGradient(0, Math.min(view.top, CEILING - 420), 0, YARD);
     fill.addColorStop(0, top);
@@ -958,14 +979,13 @@ const createHome = (venue: IVenue, home: IHome, sky: TSky | null | undefined): I
     drawFront(ctx, view) {
       room.drawCeiling(ctx);
       // 방 그림은 벽 밖으로도 이어져 있어서, 집 밖은 하늘과 마당으로 덮는다.
-      paintOutside(ctx, view, view.left - 2, left - view.left + 2);
-      paintOutside(ctx, view, right, view.right - right + 2);
+      // 옆과 위아래를 따로 칠하면 맞닿은 자리에 가는 금이 보여서, 방만 도려내고 한 번에 칠한다.
       ctx.save();
       ctx.beginPath();
-      ctx.rect(left, view.top - 2, right - left, CEILING - view.top + 2);
-      ctx.rect(left, FLOOR_EDGE, right - left, view.bottom - FLOOR_EDGE + 2);
-      ctx.clip();
-      paintOutside(ctx, view, left, right - left);
+      ctx.rect(view.left - 2, view.top - 2, view.right - view.left + 4, view.bottom - view.top + 4);
+      ctx.rect(left, CEILING, right - left, FLOOR_EDGE - CEILING);
+      ctx.clip("evenodd");
+      paintOutside(ctx, view);
       ctx.restore();
       for (const piece of yard) if (isSeen(piece, view)) drawPiece(ctx, kiln, piece, time);
       ctx.strokeStyle = "#2d2b28";
