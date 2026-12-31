@@ -1,0 +1,242 @@
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import type { TActor } from "@/features/pet/actor";
+import { sanitizeCharacter } from "@/features/pet/components/Character";
+import { DEFAULT_HOME } from "@/features/pet/home";
+import { EMPTY_ROOM } from "@/features/pet/room/roomPlan";
+import { createMeetStage, type IMeetHud, type IMeetState, type TMeetEvent } from "./meetStage";
+import { stubCanvas, stubPage } from "./stubCanvas";
+
+// 화면에 그려진 상대의 자리는 무대 밖으로 나오지 않아서, 무대가 만든 캐릭터를 차례로 받아 둔다. 무대마다 나, 상대 순서다.
+const actors: TActor[] = [];
+vi.mock("@/features/pet/actor", async original => {
+  const real = await original<typeof import("@/features/pet/actor")>();
+  return {
+    ...real,
+    createActor: (...args: Parameters<typeof real.createActor>) => {
+      const actor = real.createActor(...args);
+      actors.push(actor);
+      return actor;
+    },
+  };
+});
+
+const LINK_UNITS = 118;
+let frames: ((now: number) => void)[] = [];
+let now = 0;
+
+interface IScreen {
+  stage: ReturnType<typeof createMeetStage>;
+  me: TActor;
+  mate: TActor;
+  hud: IMeetHud | undefined;
+  queue: TMeetEvent[];
+  sentAt: number;
+  sent: string;
+}
+
+const open = (venue: "market" | "partnerHome", givesWay: boolean): IScreen => {
+  const from = actors.length;
+  const screen = { hud: undefined, queue: [], sentAt: -Infinity, sent: "" } as unknown as IScreen;
+  screen.stage = createMeetStage(stubCanvas(), { onHud: hud => (screen.hud = hud), onSend: event => screen.queue.push(event), onFlush() {}, onCare() {}, onHaptic() {} }, venue, false, false);
+  const weather = { kind: "clear", night: false } as const;
+  screen.stage.set({
+    me: sanitizeCharacter(undefined),
+    mate: sanitizeCharacter(undefined),
+    names: { me: "나", mate: "상대" },
+    givesWay,
+    homes: { mine: DEFAULT_HOME, partner: DEFAULT_HOME, ours: EMPTY_ROOM },
+    weather: { mine: weather, partner: weather },
+    isLoaded: true,
+  } as never);
+  [screen.me, screen.mate] = actors.slice(from) as [TActor, TActor];
+  return screen;
+};
+
+const step = () => {
+  now += 1000 / 60;
+  for (const frame of frames.splice(0)) frame(now);
+};
+
+/** 두 화면이 meetSync의 박자로 자리와 한 일을 주고받는다. 소식은 delay(ms)만큼 늦게 닿는다 */
+const pair = (delay = 100) => {
+  const a = open("market", true);
+  const b = open("market", false);
+  const mail: { at: number; to: IScreen; state: IMeetState; events: TMeetEvent[] }[] = [];
+  const tick = () => {
+    step();
+    for (const [from, to] of [
+      [a, b],
+      [b, a],
+    ] as const) {
+      const state = from.stage.state();
+      const key = JSON.stringify(state);
+      const since = now - from.sentAt;
+      if (!(from.queue.length > 0 ? since >= 110 : key !== from.sent ? since >= 220 : since >= 2500)) continue;
+      mail.push({ at: now + delay, to, state, events: from.queue });
+      from.queue = [];
+      from.sent = key;
+      from.sentAt = now;
+    }
+    for (const each of mail.filter(each => each.at <= now)) {
+      mail.splice(mail.indexOf(each), 1);
+      each.to.stage.remote(each.state, each.events);
+    }
+  };
+  const run = (seconds: number, each?: () => void) => {
+    for (let i = 0; i < seconds * 60; i += 1) {
+      tick();
+      each?.();
+    }
+  };
+  // 들어와서 서로를 본 뒤, 벽에서 떨어진 데로 가서 손을 잡는다.
+  run(14);
+  a.stage.steer(-1, 0);
+  b.stage.steer(-1, 0);
+  run(2.2);
+  a.stage.steer(0, 0);
+  b.stage.steer(0, 0);
+  run(4);
+  a.stage.link();
+  run(4);
+  return { a, b, run };
+};
+
+const apartOn = (screen: IScreen) => Math.abs(screen.me.x - screen.mate.x);
+const gapOn = (screen: IScreen) => LINK_UNITS * (screen.me.place.scale ?? 1);
+
+beforeEach(() => {
+  frames = [];
+  now = 0;
+  actors.length = 0;
+  stubPage();
+  let seed = 11;
+  vi.spyOn(Math, "random").mockImplementation(() => ((seed = (seed * 16807) % 2147483647), (seed - 1) / 2147483646));
+  vi.stubGlobal("performance", { now: () => now });
+  vi.stubGlobal("requestAnimationFrame", (frame: (now: number) => void) => frames.push(frame));
+  vi.stubGlobal("cancelAnimationFrame", () => {});
+  // 집 안의 창문 그림을 구울 때 쓴다.
+  vi.stubGlobal("Path2D", class { moveTo() {} lineTo() {} bezierCurveTo() {} quadraticCurveTo() {} closePath() {} addPath() {} arc() {} ellipse() {} rect() {} roundRect() {} });
+  vi.stubGlobal("ImageData", class { data: Uint8ClampedArray; constructor(public width: number, public height: number) { this.data = new Uint8ClampedArray(width * height * 4); } });
+});
+afterEach(() => {
+  vi.restoreAllMocks();
+  vi.unstubAllGlobals();
+});
+
+describe("들어와 있는 상대와 손잡고 걷기", () => {
+  it("한 사람이 끌면 소식이 늦게 와도 두 화면 모두에서 손이 닿는 거리로 걷는다", () => {
+    for (const delay of [60, 200]) {
+      actors.length = 0;
+      const { a, b, run } = pair(delay);
+      expect(a.hud?.isLinked && b.hud?.isLinked).toBe(true);
+      const gap = gapOn(a);
+      const away = Math.sign(a.me.x - a.mate.x);
+      const off = { a: 0, b: 0 };
+      const from = a.me.x;
+      a.stage.steer(away, 0);
+      run(2.4, () => {
+        off.a = Math.max(off.a, Math.abs(apartOn(a) - gap));
+        off.b = Math.max(off.b, Math.abs(apartOn(b) - gap));
+      });
+      a.stage.steer(0, 0);
+      expect(Math.abs(a.me.x - from)).toBeGreaterThan(300);
+      // 손을 잡는 자세는 손이 닿는 거리에서 0.29배 넘게 벌어지면 풀린다.
+      expect(off.a, `끄는 화면, ${delay}ms`).toBeLessThan(gap * 0.25);
+      expect(off.b, `따라가는 화면, ${delay}ms`).toBeLessThan(gap * 0.25);
+      run(5);
+      for (const screen of [a, b]) expect(Math.abs(apartOn(screen) - gap), `선 뒤, ${delay}ms`).toBeLessThan(gap * 0.12);
+      expect(Math.abs(Math.abs(a.me.x - b.me.x) - gap)).toBeLessThan(gap * 0.12);
+      expect(Math.sign(a.me.x - a.mate.x)).toBe(Math.sign(b.mate.x - b.me.x));
+    }
+  });
+
+  it("끄는 쪽이 상대 쪽으로 걸으면 상대가 지나치지 않고 앞서 걷는다", () => {
+    const { a, b, run } = pair();
+    const gap = gapOn(a);
+    const toward = Math.sign(a.mate.x - a.me.x);
+    const near = { a: Infinity, b: Infinity };
+    a.stage.steer(toward, 0);
+    run(1.6, () => {
+      near.a = Math.min(near.a, apartOn(a));
+      near.b = Math.min(near.b, apartOn(b));
+    });
+    a.stage.steer(0, 0);
+    run(4);
+    expect(near.a).toBeGreaterThan(gap * 0.6);
+    expect(near.b).toBeGreaterThan(gap * 0.6);
+    expect(Math.sign(a.mate.x - a.me.x)).toBe(toward);
+    expect(Math.sign(b.me.x - b.mate.x)).toBe(toward);
+  });
+
+  it("둘 다 조이스틱을 놓고 있으면 서로를 따라 끌려다니지 않는다", () => {
+    const { a, b, run } = pair();
+    // 둘이 같이 벽까지 밀면 한자리에 포개진다. 비켜선 뒤에는 그대로 서 있어야 한다.
+    a.stage.steer(-1, 0);
+    b.stage.steer(-1, 0);
+    run(6);
+    a.stage.steer(0, 0);
+    b.stage.steer(0, 0);
+    run(12);
+    const was = { a: a.me.x, b: b.me.x };
+    const moved = { a: 0, b: 0 };
+    run(8, () => {
+      moved.a = Math.max(moved.a, Math.abs(a.me.x - was.a));
+      moved.b = Math.max(moved.b, Math.abs(b.me.x - was.b));
+    });
+    expect(moved.a).toBeLessThan(2);
+    expect(moved.b).toBeLessThan(2);
+    expect(Math.abs(a.me.x - b.me.x)).toBeGreaterThan(gapOn(a) * 0.75);
+  });
+
+  it("끌던 사람이 서고 상대가 반대쪽으로 끌면 곧 받은 자리대로 보여 준다", () => {
+    const { a, b, run } = pair();
+    const away = Math.sign(a.me.x - a.mate.x);
+    a.stage.steer(away, 0);
+    run(1.2);
+    a.stage.steer(0, 0);
+    run(0.1);
+    b.stage.steer(-away, 0);
+    run(1.4);
+    expect(apartOn(a)).toBeGreaterThan(gapOn(a) * 1.5);
+    b.stage.steer(0, 0);
+  });
+});
+
+describe("혼자 노는 상대와 손잡고 걷기", () => {
+  it("멀어지면 손이 닿는 거리에서 따라오고, 다가가면 지나치지 않고 앞서 걷는다", () => {
+    const screen = open("partnerHome", true);
+    const run = (seconds: number, each?: () => void) => {
+      for (let i = 0; i < seconds * 60; i += 1) {
+        step();
+        each?.();
+      }
+    };
+    run(14);
+    for (let n = 0; n < 60 && apartOn(screen) > 150; n += 1) {
+      screen.stage.steer(Math.sign(screen.mate.x - screen.me.x), 0);
+      run(0.1);
+    }
+    screen.stage.steer(0, 0);
+    run(1);
+    screen.stage.link();
+    run(3);
+    expect(screen.hud?.isLinked).toBe(true);
+    const gap = gapOn(screen);
+    expect(Math.abs(apartOn(screen) - gap)).toBeLessThan(gap * 0.12);
+    const side = Math.sign(screen.mate.x - screen.me.x);
+    for (const dir of [-side, side]) {
+      const seen = [Infinity, 0];
+      screen.stage.steer(dir, 0);
+      run(1.2, () => {
+        seen[0] = Math.min(seen[0]!, apartOn(screen));
+        seen[1] = Math.max(seen[1]!, apartOn(screen));
+      });
+      screen.stage.steer(0, 0);
+      run(3);
+      expect(seen[0], `${dir}`).toBeGreaterThan(gap * 0.75);
+      expect(seen[1], `${dir}`).toBeLessThan(gap * 1.25);
+      expect(Math.abs(apartOn(screen) - gap), `${dir}`).toBeLessThan(gap * 0.12);
+      expect(Math.sign(screen.mate.x - screen.me.x)).toBe(side);
+    }
+  });
+});

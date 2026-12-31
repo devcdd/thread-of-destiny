@@ -51,6 +51,8 @@ export const readMeetEvent = (raw: unknown): TMeetEvent | undefined => {
     }
     case "link":
       return raw.on === 0 || raw.on === 1 ? { k: "link", on: raw.on } : undefined;
+    case "lead":
+      return raw.on === 0 || raw.on === 1 ? { k: "lead", on: raw.on } : undefined;
     default:
       return undefined;
   }

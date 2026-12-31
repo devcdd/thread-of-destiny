@@ -15,6 +15,8 @@ describe("readMeetEvent", () => {
     expect(readMeetEvent({ k: "poke", id: "<b>" })).toBeUndefined();
     expect(readMeetEvent({ k: "link", on: 1 })).toEqual({ k: "link", on: 1 });
     expect(readMeetEvent({ k: "link", on: true })).toBeUndefined();
+    expect(readMeetEvent({ k: "lead", on: 1 })).toEqual({ k: "lead", on: 1 });
+    expect(readMeetEvent({ k: "lead", on: 2 })).toBeUndefined();
     expect(readMeetEvent({ k: "sync", s: { castle: 3, fire: "x", "bad id": 1 } })).toEqual({ k: "sync", s: { castle: 3 } });
     expect(readMeetEvent({ k: "warp" })).toBeUndefined();
     expect(readMeetEvent("say")).toBeUndefined();

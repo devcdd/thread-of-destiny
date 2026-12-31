@@ -51,7 +51,9 @@ export type TMeetEvent =
   | { k: "ball"; x: number; g: number; vx: number; vg: number; vz: number }
   | { k: "poke"; id: string }
   | { k: "sync"; s: Record<string, number> }
-  | { k: "link"; on: 0 | 1 };
+  | { k: "link"; on: 0 | 1 }
+  /** 손을 잡은 채 제 뜻으로 걷기 시작했거나 멈췄다 */
+  | { k: "lead"; on: 0 | 1 };
 
 /** 주기마다 상대에게 보내는 내 자리 */
 export interface IMeetState {
@@ -129,8 +131,12 @@ const LEAD_SECONDS = 2.5;
 const LINK_SLACK = 10;
 /** 손을 잡고 따라 걷는 캐릭터는 앞선 쪽이 이만큼(초) 뒤에 가 있을 자리로 걷는다. 다 와서 걸음을 늦추는 만큼 뒤처지지 않게 한다 */
 const LINK_AHEAD = 0.27;
+/** 손을 잡고 따라 걷는 캐릭터가 낼 수 있는 빠르기를 장소의 빠르기에 견준 비율. 조이스틱으로 걷는 쪽은 속도가 바로 붙어서, 같은 빠르기로는 발을 뗄 때 벌어진 거리를 좁히지 못한다 */
+const LINK_PACE = 1.5;
 /** 손을 잡은 채 이보다 멀어지면 손을 놓는다 */
 const LINK_BREAK = 520;
+/** 손을 잡고 내가 끄는 동안 들어와 있는 상대가 받은 자리로 이 안에서 따라오고 있으면, 받은 자리 대신 내 옆에 세운다. 자리는 늦게 와서 그대로 그리면 걷는 내내 잡은 손이 떨어져 있다 */
+const LED_REACH = 440;
 const SAY_SECONDS = 3.6;
 /** 말풍선이 나오고 들어가는 움직임이 이어지는 시간(초) */
 const SAY_EASE = 0.3;
@@ -194,6 +200,19 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   /** 들어와 있는 상대가 마지막으로 자리를 옮긴 때. 손을 잡고 있을 때 나중에 움직인 쪽을 다른 쪽이 따라간다 */
   let mateMovedAt = -10;
   let myWas: ISpotAt | undefined;
+  let mateWas: ISpotAt | undefined;
+  /** 손을 잡은 들어와 있는 상대를 받은 자리 대신 내 옆에 세우고 있는지 */
+  let isLed = false;
+  /** 내가 멈춘 뒤에 상대가 받은 자리로도 내 옆에 다 왔거나 다른 데로 가는지 */
+  let hasMateCome = true;
+  /** 내가 멈춘 뒤에 상대의 받은 자리가 나와 가장 가까웠던 거리 */
+  let toldNear = Infinity;
+  /** 손을 잡은 상대의 옆자리로 걷는 중인지. 다 올 때까지 갈 자리를 고쳐 준다 */
+  let isTrailing = false;
+  let isMateTrailing = false;
+  /** 손을 잡은 채 제 뜻으로 걷는 중이라고 상대가 알려 왔는지와 내가 그렇게 알렸는지. 서로 상대를 따라 걷는 것을 끄는 것으로 알면 둘이 끝없이 끌려다닌다 */
+  let isMateLeading = false;
+  let hasToldLead = false;
   /** 조이스틱이 지금 미는 방향. 장소를 옮기는 동안에는 걷지 않다가, 도착하면 쥐고 있던 대로 이어서 걷는다 */
   let push = { dx: 0, dy: 0 };
   let isMateNear = false;
@@ -349,6 +368,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   const restMate = () => {
     isMateLive = false;
     mateLast = undefined;
+    isMateLeading = false;
     setLinked(false);
     mateAt = "partnerHome";
     mate.setDriven(false);
@@ -566,6 +586,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     if (!isLinked) {
       me.setLink(0);
       mate.setLink(0);
+      isMateLeading = hasToldLead = false;
     }
   };
 
@@ -669,6 +690,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       }
     }
     myWorld.hasMusic = mateWorld.hasMusic = scene.hasMusic;
+    // 손을 잡고 바닥을 눌러 걷는 동안에도 내가 모는 중이다. 상대를 따라가는 걸음은 빼야 서로 끌려다니지 않는다.
+    if (!iris && isLinked && me.isWalking && !isTrailing) steerAt = time;
     // 조이스틱은 방향이 바뀔 때만 steer를 부른다. 한 방향으로 밀고 있는 동안에도 내가 모는 중이다.
     if (!iris && (push.dx || push.dy)) {
       steerAt = time;
@@ -691,6 +714,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
 
     const here = isMateHere();
     const apart = here ? distanceOf(spotOf(me), spotOf(mate)) : Infinity;
+    const gap = gapOf(LINK_GAP);
+    const slack = gapOf(LINK_SLACK);
     const isFree = (actor: TActor) => actor.mode === "free" && !actor.act;
     const wasNear = isMateNear;
     isMateNear = apart < (wasNear ? FAR : NEAR);
@@ -710,7 +735,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         }
       }
     }
-    if (here && !mySeat && !mateSeat && !iris && apart < gapOf(CROWDED) && time - steerAt > 0.35 && !me.isWalking && !mate.isWalking && !me.isSeated && !mate.isSeated && (!isMateLive || input?.givesWay)) {
+    // 손을 잡은 둘은 손이 엇갈릴 만큼만 붙어 서도 비켜선다.
+    if (here && !mySeat && !mateSeat && !iris && apart < (isLinked ? gap - slack * 1.4 : gapOf(CROWDED)) && time - steerAt > 0.35 && !me.isWalking && !mate.isWalking && !me.isSeated && !mate.isSeated && (!isMateLive || input?.givesWay)) {
       // 혼자 노는 상대는 상대가 비킨다. 들어와 있는 상대와는 한 사람만 비켜야 둘이 같은 쪽으로 흘러가지 않는다.
       const [mover, other] = isMateLive ? [me, mate] : [mate, me];
       if (isFree(mover)) mover.walkTo(besideOf(venue, spotOf(mover), spotOf(other), gapOf(isLinked ? LINK_GAP : ASIDE_GAP), Math.random() < 0.5 ? -1 : 1), undefined, true, venue.pace * 0.6);
@@ -726,25 +752,55 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         if (isMateLive) events.onSend({ k: "link", on: 0 });
       } else if (!here && !iris && time - steerAt > 0.5) travel(mateAt);
     }
-    const drift = myWas && dt > 0 ? { x: clamp((me.x - myWas.x) / dt, -venue.pace, venue.pace), ground: clamp((me.ground - myWas.ground) / dt, -venue.pace, venue.pace) } : { x: 0, ground: 0 };
+    const driftOf = (actor: TActor, was: ISpotAt | undefined) =>
+      was && dt > 0 ? { x: clamp((actor.x - was.x) / dt, -venue.pace, venue.pace), ground: clamp((actor.ground - was.ground) / dt, -venue.pace, venue.pace) } : { x: 0, ground: 0 };
+    const drift = driftOf(me, myWas);
+    const mateDrift = driftOf(mate, mateWas);
     myWas = spotOf(me);
+    mateWas = spotOf(mate);
+    const told = mateLast && mateLast.s === undefined ? { x: mateLast.x, ground: mateLast.g } : undefined;
+    const amLeading = me.isWalking && !isTrailing;
+    const toldApart = told ? distanceOf(spotOf(me), told) : Infinity;
+    if (amLeading) {
+      hasMateCome = false;
+      toldNear = Infinity;
+    } else {
+      toldNear = Math.min(toldNear, toldApart);
+      // 내가 선 뒤에 상대가 멀어지면 상대가 끄는 것이라 받은 자리대로 보여 준다.
+      if (!told || distanceOf(told, spotOf(mate)) < slack * 1.5 || toldApart > toldNear + slack * 4) hasMateCome = true;
+    }
+    isLed = isLinked && here && isMateLive && !mySeat && !mateSeat && !iris && toldApart < LED_REACH && (amLeading || (time - steerAt < LEAD_SECONDS && !hasMateCome));
+    if (isLinked && isMateLive && amLeading !== hasToldLead) {
+      hasToldLead = amLeading;
+      events.onSend({ k: "lead", on: amLeading ? 1 : 0 });
+    }
+    const wasTrailing = isTrailing;
+    const wasMateTrailing = isMateTrailing;
+    isTrailing = isMateTrailing = false;
     if (isLinked && here) {
-      const gap = gapOf(LINK_GAP);
-      const slack = gapOf(LINK_SLACK);
       const isClose = apart < gap + slack * 3.4;
       me.setLink(isClose && !mySeat ? sideTo(me, mate) : 0);
       mate.setLink(isClose && !mateSeat ? sideTo(mate, me) : 0);
-      // 혼자 노는 캐릭터는 늘 나를 따라오고, 들어와 있는 상대와는 조이스틱을 놓은 쪽이 따라간다. 방금까지 걸은 쪽은 상대가 올 때까지 기다려야 둘이 엇갈리지 않는다.
-      if (!isMateLive && isFree(mate) && !mySeat) {
-        // 내가 다가가서 너무 붙으면 손이 엇갈려서, 선 뒤에 한 걸음 물러난다.
-        if (apart > gap + slack || (apart < gap - slack * 1.4 && !me.isWalking && !mate.isWalking)) {
-          const side = mate.place.x <= me.place.x ? -1 : 1;
-          mate.walkTo(fitTo(venue, me.place.x + side * gap + drift.x * LINK_AHEAD, me.ground + drift.ground * LINK_AHEAD), undefined, false, venue.pace * 1.04);
-        }
-      } else if (isMateLive && isFree(me) && !mySeat && !mateSeat && time - steerAt > LEAD_SECONDS && !iris) {
-        // 상대가 멈춘 뒤에는 손이 닿는 거리까지 마저 다가선다. 둘이 같이 다가서면 엇갈려서, 상대가 나중에 움직였을 때만 간다.
-        const isBehind = apart > gap + 40 || (apart > gap + slack && !mate.isWalking && mateMovedAt > steerAt);
-        if (isBehind) me.walkTo(besideMate(LINK_GAP), undefined, false, venue.pace);
+      const off = Math.abs(apart - gap);
+      // 앞선 쪽이 발을 떼자마자 같이 떼야 벌어지지 않는다. 제자리에서 자리를 고치는 작은 걸음에는 따라 움직이지 않는다.
+      const isGoing = (going: { x: number; ground: number }) => Math.hypot(going.x, going.ground) > 20;
+      /** follower가 leader의 옆자리로 걷는다. leader가 가고 있을 자리를 겨누고, 벽에 막힌 쪽이면 반대쪽에 선다 */
+      const keepBeside = (follower: TActor, leader: TActor, going: { x: number; ground: number }) => {
+        const beside = besideOf(venue, spotOf(follower), spotOf(leader), gap, 1);
+        follower.walkTo(fitTo(venue, beside.x + going.x * LINK_AHEAD, beside.ground + going.ground * LINK_AHEAD), undefined, false, venue.pace * LINK_PACE);
+      };
+      // 혼자 노는 캐릭터는 늘 내 옆자리를 지키고, 들어와 있는 상대와는 걷지 않는 쪽이 걷는 쪽의 옆자리를 지킨다. 걷는 쪽이 다가오면 지나치게 두지 않고 앞서 걷는다.
+      if ((!isMateLive || isLed) && isFree(mate) && !mySeat) {
+        const isOff = apart > gap + slack || (me.isWalking && (isGoing(drift) || off > slack));
+        isMateTrailing = isOff || (wasMateTrailing && mate.isWalking);
+        if (isMateTrailing) keepBeside(mate, me, drift);
+      } else if (isMateLive && !isLed && isFree(me) && !mySeat && !mateSeat && time - steerAt > LEAD_SECONDS && !iris) {
+        // 방금까지 걸은 쪽은 상대가 올 때까지 기다린다. 선 채로 벌어져 있으면 둘이 같이 다가서다 엇갈려서, 상대가 나중에 움직였을 때만 간다.
+        const isPulled = isMateLeading && mate.isWalking;
+        const isOff = apart > gap + 40 || (isPulled && (isGoing(mateDrift) || off > slack)) || (apart > gap + slack && !mate.isWalking && mateMovedAt > steerAt);
+        isTrailing = isOff || (wasTrailing && me.isWalking);
+        // 상대가 끄는 것이 아니면 가고 있을 자리를 겨누지 않는다. 나를 따라오는 상대를 앞질러 겨누면 둘이 같은 쪽으로 계속 걷는다.
+        if (isTrailing) keepBeside(me, mate, isPulled ? mateDrift : { x: 0, ground: 0 });
       }
     }
     if (!isMateLive && here && !isLinked && apart < NEAR && time - greetedAt > 40 && mate.mode === "free" && !mate.act) {
@@ -1050,6 +1106,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       }
       const wasLive = isMateLive;
       const wasHere = isMateHere();
+      // 상대가 다른 장소에 있는 동안 멈췄어도 놓치지 않게 장소를 보기 전에 읽는다.
+      for (const event of happened) if (event.k === "lead") isMateLeading = event.on === 1;
       mateLast = state;
       isMateLive = true;
       mate.setDriven(true);
@@ -1082,8 +1140,11 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         if (mateSeat) settleMate();
         const apart = Math.hypot(to.x - mate.x, (to.ground - mate.ground) * DEPTH);
         if (apart > 8) mateMovedAt = time;
-        if (apart > 700) mate.moveTo(to.x, to.ground);
-        else if (apart > 8 && !happened.some(event => event.k === "duo" || event.k === "act")) mate.walkTo(to, undefined, false, clamp(apart / 0.32, 80, 460));
+        // 내 옆에 세워 둔 동안에는 받은 자리로 끌고 가지 않는다.
+        if (!isLed) {
+          if (apart > 700) mate.moveTo(to.x, to.ground);
+          else if (apart > 8 && !happened.some(event => event.k === "duo" || event.k === "act")) mate.walkTo(to, undefined, false, clamp(apart / 0.32, 80, 460));
+        }
       }
       for (const event of happened) applyEvent(event);
     },
