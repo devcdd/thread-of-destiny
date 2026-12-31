@@ -312,7 +312,7 @@ export const buildItem = (name: string): IItem | undefined => {
 };
 
 const WALL_HEART = inkOfSvg('<path d="M0 10 c-8-5-13-9-13-15 0-4 3-7 6-7 3 0 5 2 7 5 2-3 4-5 7-5 3 0 6 3 6 7 0 6-5 10-13 15Z" fill="#f7b2c4" stroke-width="2.4"/>', { wobble: 0.6 });
-export const WALL_HEARTS: readonly (readonly [number, number, number])[] = [
+const HEARTS: readonly (readonly [number, number, number])[] = [
   [200, 50, 1],
   [240, 150, 0.8],
   [168, 120, 0.7],
@@ -327,6 +327,8 @@ export const WALL_HEARTS: readonly (readonly [number, number, number])[] = [
   [40, -92, 0.9],
   [330, -96, 0.7],
 ];
+/** 문까지 걸어가서 사랑해를 해도 벽에 하트가 뜨게, 같은 무늬를 오른쪽 벽에 한 번 더 놓는다 */
+export const WALL_HEARTS = [...HEARTS, ...HEARTS.map(([x, y, k]) => [x + 450, y, k] as const)];
 
 export const isItemLit = (item: IItem, isNight: boolean) => !!LIGHTS[item.name] && (item.isLit ?? (isNight || BURNING.has(item.name)));
 

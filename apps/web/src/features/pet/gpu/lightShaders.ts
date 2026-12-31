@@ -91,11 +91,13 @@ out vec4 o_color;
 uniform sampler2D u_behind;
 uniform sampler2D u_layer;
 uniform vec4 u_view;
+/** 뒤쪽 장면을 그려 둘 때의 자리. 그 뒤에 카메라가 옆으로 움직였으면 u_view와 다르다 */
+uniform vec4 u_drawnView;
 /** 캐릭터가 디딘 높이. 비칠 캐릭터가 없으면 아주 큰 값이다 */
 uniform float u_ground;
 vec2 uvAt(vec2 p) { return (p * u_view.xy + u_view.zw) * 0.5 + 0.5; }
 void main() {
-  vec4 behind = texture(u_behind, uvAt(v_at));
+  vec4 behind = texture(u_behind, (v_at * u_drawnView.xy + u_drawnView.zw) * 0.5 + 0.5);
   vec3 color = behind.rgb;
   float down = v_at.y - u_ground;
   if (down > 0.0 && down < 130.0 && behind.a < 0.995) {

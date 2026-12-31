@@ -2,15 +2,19 @@ import type { IWeather } from "@/features/map/api";
 import type { TPetAction } from "./api";
 import { createActor, springTo, STROLL_PACE, type ISpring, type IWorld, type TAct, type TFace, type THolding } from "./actor";
 import { createCanvasPainter } from "./canvasPainter";
-import type { IPainter, IStageFrame, IView, TScene } from "./painter";
+import type { ILamp } from "./gpu/light";
+import { createHomeDoor } from "./meet/homeDoor";
+import { createStillKiln } from "./meet/stillKiln";
+import { BAKE_RATIO, glow } from "./meet/venuePieces";
+import type { IPainter, IStageFrame, IStageInterior, IView, TScene } from "./painter";
 import type { ICharacterSpec } from "./parts.js";
 import { toStage } from "./rig";
-import { HOME_ROOM, itemsIn, type IFurnishedHome } from "./room/homePlan";
+import { HOME_ROOM, HOME_WALK, itemsIn, type IFurnishedHome } from "./room/homePlan";
 import { homeSpotsOf } from "./room/homeSpots";
 import { createRoomPainter } from "./room/roomPainter";
 import { createMarks } from "./stageMarks";
-import type { IBackdrop, TSky } from "./stageRoom";
-import { ART_HEIGHT, canvasRatioOf, CENTER_X, glideAt, isTallFraming, mixShot, panReachOf, ROOM_SPAN, STAGE_FLOOR_END, WALL_REACH, type IShot, type TFraming } from "./stageView";
+import { isLampTime, type IBackdrop, type TSky } from "./stageRoom";
+import { ART_HEIGHT, canvasRatioOf, CENTER_X, followPan, glideAt, isTallFraming, mixShot, panLimitsOf, ROOM_SPAN, STAGE_FLOOR_END, WALL_REACH, type IShot, type TFraming } from "./stageView";
 import { FULL_VIEW_MS } from "./useFullView";
 
 /** 연인 키우기 방을 움직이고 손가락을 받는다. React는 무엇을 보여 줄지만 넘기고 움직임은 모두 여기서 계산한다. 그리는 일은 painter가 맡는다 */
@@ -97,12 +101,23 @@ export interface IStageCover {
   side: number;
 }
 const NO_COVER: IStageCover = { bottom: 0, side: 0 };
+/** 카메라가 걷는 캐릭터를 따라잡는 빠르기. 크게 볼 때보다 빨라야 캐릭터가 화면 끝까지 앞서 가지 않는다 */
+const FOLLOW_HZ = 1.1;
+/** 걷는 쪽으로 이만큼(초) 앞을 비춘다. 용수철은 움직이는 것을 이 시간만큼 뒤처져 따라가서, 그대로 두면 걷는 동안 버튼에 가린다 */
+const FOLLOW_LEAD = 1 / (Math.PI * FOLLOW_HZ);
+/** 앞을 비출 때 보는 걷는 빠르기의 상한. 던지거나 자리를 옮긴 것까지 따라 튀지 않게 한다 */
+const LEAD_PACE = 140;
 /** 구도를 옮기는 동안 한 프레임에 나아가는 시간의 상한 */
 const GLIDE_STEP_MS = 40;
 /** 서 있는 몸의 반 폭 */
 const BODY_HALF = 46;
+/** 크게 볼 때 방의 양 끝에서 이만큼 안쪽까지만 걷는다 */
+const CLOSE_MARGIN = 74;
 /** 창에서 이만큼 떨어지면 벽과 바닥이 가장 어둡다. 방의 폭에 맞추면 창 가까이까지 밝아져서 정해 둔다 */
 const DIM_AT = 420;
+
+/** 문 옆 벽등의 불빛. 쉴 때 화면까지는 닿지 않는 크기다 */
+const DOOR_LAMP = { r: 46, tint: "255, 206, 136", color: [1, 0.65, 0.28] } as const;
 
 /** 그릇째 들고 먹는 음식. 베어 문 자국을 내면 그릇이 깨져 보인다 */
 const IN_BOWL = new Set(["ricebowl", "noodles", "pudding"]);
@@ -127,6 +142,25 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
   let isUnfinished = false;
   const house = createRoomPainter(HOME_ROOM, { floorEnd: STAGE_FLOOR_END, cordsTo: -WALL_REACH, dimAt: DIM_AT });
   const room = house.shell;
+  let door = createHomeDoor(HOME_ROOM.door.x, undefined);
+  /** canvas 2D로 그릴 문을 굽는 곳 */
+  const kiln = createStillKiln();
+  const interior: IStageInterior = {
+    drawBack(ctx, isLove) {
+      house.drawBack(ctx, isLove);
+      door.draw(ctx, kiln);
+    },
+    drawables: house.drawables,
+    drawCeiling: house.drawCeiling,
+    drawLights(ctx, dark) {
+      house.drawLights(ctx, dark);
+      if (!door.isLampOn) return;
+      ctx.save();
+      ctx.globalCompositeOperation = "screen";
+      glow(ctx, door.glowAt.x, door.glowAt.y, DOOR_LAMP.r * 1.3, DOOR_LAMP.tint, 0.9);
+      ctx.restore();
+    },
+  };
   const marks = createMarks();
   const actor = createActor({ x: CENTER_X, ground: HOME_GROUND });
   const mate = createActor({ x: CENTER_X + 56, ground: HOME_GROUND, phase: 2.2 });
@@ -147,8 +181,11 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
   const isTall = () => isTallFraming(framing);
   /** 지금 차림의 머리 맨 위(그림 좌표) */
   let crown = BARE_CROWN;
-  /** 크게 보기에서 캐릭터를 따라 옆으로 민 거리 */
+  /** 캐릭터를 따라 카메라를 옆으로 민 거리와 그 한계 */
   const pan: ISpring = { p: 0, v: 0 };
+  let panLimits = { left: 0, right: 0 };
+  /** 카메라를 밀지 않고 캐릭터가 화면 가운데에서 벗어나도 되는 거리 */
+  let standReach = 0;
   let input: IStageInput | undefined;
   let scene: TScene = "room";
   let time = 0;
@@ -187,19 +224,24 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     if (!input || view.width === 0) return;
     // 재우면 창밖도 밤이 된다.
     const sky: TSky | null | undefined = scene === "night" ? { kind: input.weather?.kind ?? "clear", night: true } : input.weather;
+    if (door.isLampOn !== isLampTime(sky)) door = createHomeDoor(HOME_ROOM.door.x, sky);
     house.resize(backdrop!.ratio, backdrop!.box);
+    kiln.setRatio(Math.min(backdrop!.ratio, BAKE_RATIO));
     house.set({ look: input.home, items: itemsIn(input.home) }, sky, isAnimated);
   };
 
   const frame = () => {
     const width = css.width / shot.zoom;
-    view = { width, height: css.height / shot.zoom, ratio: css.ratio * shot.zoom, originX: width / 2 - CENTER_X - pan.p, originY: shot.top / shot.zoom };
+    const ratio = css.ratio * shot.zoom;
+    // 화소에 맞춰 밀어야 그려 둔 뒤쪽 장면을 옮겨 쓸 때 흐려지지 않는다.
+    const panned = Math.round(pan.p * ratio) / ratio;
+    view = { width, height: css.height / shot.zoom, ratio, originX: width / 2 - CENTER_X - panned, originY: shot.top / shot.zoom };
   };
 
   const panGoal = (x = actor.place.x) => {
     if (!isTall() || isStill || isAway()) return 0;
-    const reach = panReachOf(css.width, nextShot.zoom);
-    return Math.min(reach, Math.max(-reach, x - CENTER_X));
+    const dx = x - CENTER_X;
+    return Math.min(panLimits.right, Math.max(panLimits.left, framing === "close" ? dx : followPan(dx, standReach)));
   };
 
   /** 구도 종류가 바뀔 때는 구도를 부드럽게 옮기고, 화면 크기만 바뀌면 바로 맞춘다 */
@@ -215,6 +257,10 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     nextShot = target;
     framing = nextFraming;
     cover = nextCover;
+    const seen = width / target.zoom / 2;
+    // 양옆에 뜬 버튼에 몸이 가리지 않는 데까지만 걷는다. 패널이 붙은 방은 카메라가 따라가지 않아서 가운데에서 양옆으로 같은 만큼만 간다.
+    standReach = Math.min(seen - Math.max(86, cover.side / target.zoom + BODY_HALF), isTall() ? 300 : CENTER_X - HOME_WALK.left);
+    panLimits = isStill || !isTall() ? { left: 0, right: 0 } : panLimitsOf(width, target.zoom, HOME_ROOM);
     if (isToggled && input && !isStill) glide = { from: shot, fromPan: pan.p, toPan: panGoal() };
     else if (!glide) {
       shot = target;
@@ -225,8 +271,8 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     backdrop = {
       ratio: ratio * Math.max(...shots.map(({ zoom }) => zoom)),
       box: {
-        left: CENTER_X - half,
-        right: CENTER_X + half,
+        left: Math.min(HOME_ROOM.left, CENTER_X - half),
+        right: Math.max(HOME_ROOM.right, CENTER_X + half),
         top: -Math.max(...shots.map(({ zoom, top }) => top / zoom)),
         bottom: Math.min(STAGE_FLOOR_END, Math.max(ART_HEIGHT, ...shots.map(({ zoom, top }) => Math.ceil((height - top) / zoom)))),
       },
@@ -235,14 +281,17 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
       for (const each of [painter, coming?.painter]) each?.resize(Math.round(width * ratio), Math.round(height * ratio));
       iris = undefined;
     }
-    const seen = width / target.zoom / 2;
-    const reach = isStill ? 0 : panReachOf(width, target.zoom);
-    // 양옆에 뜬 버튼에 몸이 가리지 않는 데까지만 걷는다. 크게 보면 버튼이 없어서 방 끝 가까이까지 간다.
-    const walk = Math.min(framing === "close" ? seen + reach - 74 : seen - Math.max(86, cover.side / target.zoom + BODY_HALF), 300);
+    // 카메라를 끝까지 밀고도 버튼에 가리지 않는 데까지 간다. 크게 보면 버튼이 없어서 방 끝 가까이까지 간다.
+    const [left, right] =
+      framing === "close"
+        ? isStill
+          ? [CENTER_X - seen + CLOSE_MARGIN, CENTER_X + seen - CLOSE_MARGIN]
+          : [HOME_ROOM.left + CLOSE_MARGIN, HOME_ROOM.right - CLOSE_MARGIN]
+        : [CENTER_X + panLimits.left - standReach, CENTER_X + panLimits.right + standReach];
     const floorEnd = isTall() ? (height - cover.bottom - target.top) / target.zoom : ART_HEIGHT;
     Object.assign(world, {
-      left: CENTER_X - walk,
-      right: CENTER_X + walk,
+      left: Math.max(HOME_WALK.left, left),
+      right: Math.min(HOME_WALK.right, right),
       front: 312 + (floorEnd - ART_HEIGHT) * 0.55,
       top: 60 - target.top / target.zoom,
       floor: cover.bottom > 0 ? floorEnd : undefined,
@@ -310,7 +359,9 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     actor.begin(act, seconds);
     if (act === "sleep") {
       snore = 0;
-      actor.jumpTo({ x: CENTER_X, ground: 288, lift: 0 }, isStill ? 0 : 52, isStill ? 0.01 : 0.56);
+      // 침대는 늘 창 앞에서 올라온다. 문 앞처럼 먼 데서는 그만큼 오래 뛰어야 순간이동처럼 보이지 않는다.
+      const far = Math.max(0, Math.abs(actor.place.x - CENTER_X) - 120);
+      actor.jumpTo({ x: CENTER_X, ground: 288, lift: 0 }, isStill ? 0 : 52 + far * 0.1, isStill ? 0.01 : 0.56 + far * 0.0014);
     }
   };
 
@@ -366,9 +417,17 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     coming = undefined;
     painter = next;
     house.setBaked(false);
+    kiln.release();
     // 안 쓰는 canvas가 화면 크기만 한 메모리를 쥐고 있지 않게 줄인다. 새 그림이 서서히 덮는 동안은 앞의 그림을 남겨 둔다.
     setTimeout(() => painter === next && canvasPainter.resize(1, 1), COVER_MS);
     onReady();
+  };
+
+  const doorLamps = (): ILamp[] => {
+    const { x, y } = door.glowAt;
+    // 셰이더가 셀 수 있는 조명이 몇 개뿐이라 문이 화면에 들어왔을 때만 켠다.
+    if (!door.isLampOn || x - DOOR_LAMP.r * 2 > view.width - view.originX) return [];
+    return [{ x, y, r: DOOR_LAMP.r, color: [...DOOR_LAMP.color], strength: 0.3 + Math.min(darkness.p, 0.34) * 2.4 }];
   };
 
   const draw = () => {
@@ -392,9 +451,12 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
       snore,
       isGliding: !!glide,
       isStill,
+      isRoaming: true,
       iris,
       placed: house.placedOnGpu(true),
-      interior: house,
+      extras: door.extras,
+      lamps: doorLamps(),
+      interior,
     };
     isUnfinished = !painter.draw(next);
     // 앞 장면을 걷어 내는 중에 바꾸면 걷던 것이 툭 끊긴다.
@@ -439,6 +501,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
 
   const advance = (dt: number) => {
     time += dt;
+    const fromX = actor.place.x;
     world.hasMusic = house.hasMusic;
     const isSleeping = actor.act === "sleep";
     const sleepLeft = sleepLeftOf();
@@ -475,7 +538,11 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
         glide = undefined;
         actor.keepInside(world, true);
       }
-    } else if (!actor.isGrabbed) springTo(pan, panGoal(), 0.5, 1, dt);
+    } else if (!actor.isGrabbed) {
+      const isClose = framing === "close";
+      const pace = Math.min(LEAD_PACE, Math.max(-LEAD_PACE, (actor.place.x - fromX) / dt));
+      springTo(pan, panGoal(actor.place.x + (isClose ? 0 : pace * FOLLOW_LEAD)), isClose ? 0.5 : FOLLOW_HZ, 1, dt);
+    }
     frame();
     // 다음 장면을 다 굽기 전에 걷으면 배경이 빈 채로 보인다.
     if (iris?.t === 0 && isUnfinished && covered < HOLD_SECONDS) covered += dt;
@@ -552,6 +619,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
       isRunning = false;
       cancelAnimationFrame(frameId);
       canvasPainter.destroy();
+      kiln.release();
     },
     /** 좌표는 canvas 왼쪽 위에서 잰다. 돌려주는 값이 true면 손가락을 끝까지 따라간다 */
     pointerDown(id: number, cssX: number, cssY: number, now: number) {

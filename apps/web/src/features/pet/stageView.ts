@@ -80,8 +80,14 @@ export const homeShot = (width: number, height: number, clear: { top: number; bo
   return { zoom, top: Math.min(WALL_REACH * zoom, Math.max(top, height - STAGE_FLOOR_END * zoom)) };
 };
 
-/** 화면 가운데에서 양옆으로 밀 수 있는 거리. 방이 다 보이면 0이다 */
-export const panReachOf = (width: number, zoom: number) => Math.max(0, (ROOM_SPAN - width / zoom) / 2);
+/** 쉴 때 비추는 가운데(CENTER_X)에서 카메라를 옆으로 밀 수 있는 거리. 방의 양 끝(left, right)보다 바깥은 비추지 않는다 */
+export const panLimitsOf = (width: number, zoom: number, { left, right }: { left: number; right: number }) => {
+  const half = width / zoom / 2;
+  return { left: Math.min(0, left + half - CENTER_X), right: Math.max(0, right - half - CENTER_X) };
+};
+
+/** 캐릭터가 가운데에서 dx만큼 벗어났을 때 카메라를 밀 거리. reach는 캐릭터가 버튼에 가리지 않고 설 수 있는 거리다 */
+export const followPan = (dx: number, reach: number) => Math.sign(dx) * Math.max(0, Math.abs(dx) - reach);
 
 /** CSS cubic-bezier(0.32, 0.72, 0, 1). PetSheet가 같은 곡선으로 움직여서 방과 시트 사이가 벌어지지 않는다 */
 export const glideAt = (t: number) => {

@@ -165,6 +165,9 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
   let behind: ITarget | undefined;
   let behindKey = "";
   let behindAt = 0;
+  /** 뒤쪽 장면을 그릴 때 카메라가 있던 자리와 그때의 u_view */
+  let behindX = 0;
+  let behindView: number[] = [];
   /** 앞 프레임에 빠뜨린 그림 없이 다 그렸는지 */
   let isComplete = false;
   /** 조명 둘레에 번지는 빛. 흐릿해서 작게 그려도 된다 */
@@ -200,10 +203,13 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
     canvas.height = Math.round(full.height * QUALITIES[quality]!);
   };
 
-  const makeTargets = () => {
+  /** 뒤쪽 장면을 화면보다 양옆으로 넓게 그려 두는 화소 수. 카메라가 이만큼 움직일 때까지는 다시 그리지 않고 밀어서 쓴다 */
+  const spareOf = ({ isRoaming }: IStageFrame) => (isRoaming ? Math.round(canvas.width * 0.03) : 0);
+
+  const makeTargets = (spare: number) => {
     const { width, height } = canvas;
     scene = gpu.target(width, height);
-    behind = gpu.target(width, height);
+    behind = gpu.target(width + spare * 2, height);
     halo = gpu.target(width / 6, height / 6);
     bloom = Array.from({ length: BLOOM_STEPS }, (_, i) => gpu.target(width / 2 ** (i + 2), height / 2 ** (i + 2)));
   };
@@ -471,19 +477,28 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
     const { placed } = frame;
     const isFront = !frame.signs?.length && !placed && (cast.length > 0 ? cast.every(({ who }) => isNear(who)) : isNear(actor));
     const { kind, items } = room.state;
-    const key = [view.ratio, view.originX, view.originY, name, isFront, darkness.toFixed(3), room.isNight, kind, frame.extras?.length, ...Object.values(home), ...items.map(room.isLit), ...(placed ?? []).map(each => each.key + each.isLit)].join();
+    const key = [view.ratio, view.originY, name, isFront, darkness.toFixed(3), room.isNight, kind, frame.extras?.length, ...Object.values(home), ...items.map(room.isLit), ...(placed ?? []).map(each => each.key + each.isLit)].join();
     const isRestless = !!placed?.some(({ item }) => item.playing > 0 || Math.abs(item.swing.v) + Math.abs(item.squash.v) + Math.abs(item.drop.p) + Math.abs(item.swing.p) + Math.abs(item.squash.p) > 0.01);
     const every = kind === "rain" || kind === "snow" || name === "love" ? BEHIND_SECONDS_LIVELY : BEHIND_SECONDS;
-    if (!isComplete || key !== behindKey || room.isBusy || isRestless || time - behindAt >= every) {
+    const spare = spareOf(frame);
+    const isPast = Math.abs(view.originX - behindX) * pixelRatio() > spare;
+    if (!isComplete || key !== behindKey || isPast || room.isBusy || isRestless || time - behindAt >= every) {
       behindKey = key;
       behindAt = time;
+      behindX = view.originX;
+      const seen = place;
+      const [sx, sy, dx, dy] = seen.u_view as number[];
+      const shrink = canvas.width / (canvas.width + spare * 2);
+      behindView = [sx! * shrink, sy!, dx! * shrink, dy!];
+      place = { u_view: behindView };
       canvasTarget = behind;
       drawBehind(isFront, air);
       canvasTarget = scene;
+      place = seen;
     }
     // 바닥에 비치는 모습은 한 명만 그릴 수 있어서 둘이 있으면 둘 다 뺀다.
     const isMirrored = !!spec && !isBedUp && !isShared;
-    gpu.draw(programs.behind, scene, { ...place, u_behind: behind!, ...(isMirrored ? { u_layer: layerAt(0) } : {}), u_ground: isMirrored ? actor.ground : NO_GROUND });
+    gpu.draw(programs.behind, scene, { ...place, u_behind: behind!, u_drawnView: behindView, ...(isMirrored ? { u_layer: layerAt(0) } : {}), u_ground: isMirrored ? actor.ground : NO_GROUND });
     for (const sign of frame.signs ?? []) drawExtra(sign);
 
     if (placed) {
@@ -670,7 +685,7 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
     },
     draw(next) {
       if (!begin(next.iris?.t === 0)) return false;
-      if (!scene) makeTargets();
+      if (!scene) makeTargets(spareOf(next));
       frame = next;
       view = next.view;
       const { width, height } = full;

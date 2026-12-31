@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ART_HEIGHT, canvasRatioOf, fittingShot, fullShot, glideAt, homeShot, mixShot, panReachOf, restShot, STAGE_FLOOR_END, STANDING_HEIGHT, WALL_REACH } from "./stageView";
+import { HOME_ROOM } from "./room/homePlan";
+import { ART_HEIGHT, canvasRatioOf, CENTER_X, fittingShot, followPan, fullShot, glideAt, homeShot, mixShot, panLimitsOf, restShot, ROOM_SPAN, STAGE_FLOOR_END, STANDING_HEIGHT, WALL_REACH } from "./stageView";
 
 const seenOf = (height: number, { zoom, top }: { zoom: number; top: number }) => ({ above: top / zoom, below: (height - top) / zoom - ART_HEIGHT });
 
@@ -46,7 +47,7 @@ describe("homeShot", () => {
   ])("%s에서 방 폭이 다 보이고, 바닥은 버튼 묶음 위로 올라오고, 그려 둔 벽과 바닥의 끝은 보이지 않는다", (_, width, height) => {
     const shot = homeShot(width, height, clear);
     const { above, below } = seenOf(height, shot);
-    expect(panReachOf(width, shot.zoom)).toBe(0);
+    expect(width / shot.zoom).toBeGreaterThanOrEqual(ROOM_SPAN - 1e-6);
     expect(floorOf(width, height)).toBeGreaterThanOrEqual(26 - 1e-6);
     expect(above).toBeLessThanOrEqual(WALL_REACH);
     expect(below + ART_HEIGHT).toBeLessThanOrEqual(STAGE_FLOOR_END + 1e-6);
@@ -96,14 +97,6 @@ describe("fullShot", () => {
   });
 });
 
-describe("panReachOf", () => {
-  it("방이 다 보이면 밀지 않고, 좁게 보이면 가려진 만큼 민다", () => {
-    expect(panReachOf(390, 1)).toBe(0);
-    expect(panReachOf(390, 1.5)).toBeCloseTo(65);
-    expect(panReachOf(768, 1.9)).toBe(0);
-  });
-});
-
 describe("glideAt", () => {
   it("0에서 1까지 되돌아가지 않고 간다", () => {
     const steps = Array.from({ length: 41 }, (_, i) => glideAt(i / 40));
@@ -144,5 +137,28 @@ describe("canvasRatioOf", () => {
   it("상한 안에 드는 화면은 다 채운 방도 기기 배율대로 그린다", () => {
     expect(canvasRatioOf(375, 667, 2)).toBe(2);
     expect(canvasRatioOf(390, 844, 2)).toBe(2);
+  });
+});
+
+describe("카메라", () => {
+  it.each([
+    ["아이폰", 390, 1],
+    ["크게 본 아이폰", 390, 1.56],
+    ["태블릿", 768, 1.97],
+  ])("%s에서 끝까지 밀어도 방의 양 끝보다 바깥은 비추지 않는다", (_, width, zoom) => {
+    const { left, right } = panLimitsOf(width, zoom, HOME_ROOM);
+    const half = width / zoom / 2;
+    expect(CENTER_X + left - half).toBeCloseTo(HOME_ROOM.left);
+    expect(CENTER_X + right + half).toBeCloseTo(HOME_ROOM.right);
+  });
+
+  it("방이 화면에 다 들어오면 밀지 않는다", () => {
+    expect(panLimitsOf(1400, 1, HOME_ROOM)).toEqual({ left: 0, right: 0 });
+  });
+
+  it("캐릭터가 버튼에 가리지 않는 데에 있으면 그대로 두고, 멀리 가면 버튼에 가리지 않을 만큼 따라간다", () => {
+    const reach = 87;
+    for (const dx of [0, 60, -87]) expect(followPan(dx, reach)).toBeCloseTo(0);
+    for (const dx of [94, 130, 270, -160]) expect(Math.abs(dx - followPan(dx, reach))).toBeCloseTo(reach);
   });
 });

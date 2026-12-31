@@ -74,6 +74,8 @@ export interface IStageFrame {
   mateSpec?: ICharacterSpec;
   /** 옆 캐릭터가 방에도 함께 있다. 만나기에서 집에 둘이 있을 때다 */
   isShared?: boolean;
+  /** 캐릭터가 걸으면 카메라가 따라가는 화면. 뒤쪽 장면을 화면보다 넓게 그려 두고 밀어서 쓴다 */
+  isRoaming?: boolean;
   /** canvas 2D로 그릴 때만 본다. 없으면 room의 가구를 그린다 */
   interior?: IStageInterior;
   /** 벽과 뒤쪽 가구 위에 그려 두는 것. 모양과 자리가 바뀌지 않아야 한다. GPU로 그릴 때만 본다 */
