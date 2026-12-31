@@ -577,15 +577,21 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         break;
       }
       case "dance": {
+        // 다리와 허리가 박자를 먼저 타고 윗몸, 머리, 팔 순서로 늦게 따라가서 몸이 물결친다.
         const beat = t * Math.PI * 2 * 1.05;
-        target.sway = Math.sin(beat) * 0.09 * fade;
-        target.tilt = Math.sin(beat + 0.6) * 0.13 * fade;
-        target.stretch = Math.abs(Math.sin(beat)) * 0.07 * fade - 0.02;
-        target.armL = (0.5 + Math.sin(beat) * 0.55) * fade;
-        target.armR = (0.5 - Math.sin(beat) * 0.55) * fade;
-        target.legLy = Math.max(0, Math.sin(beat)) * -7 * fade;
-        target.legRy = Math.max(0, -Math.sin(beat)) * -7 * fade;
-        target.yaw = Math.sin(beat * 0.5) * 0.45 * fade;
+        const start = track(t, [[0, 0], [0.12, -0.35], [0.4, 1, easeBack]]);
+        const groove = clamp(start, 0, 1) * clamp(left / 0.25, 0, 1);
+        const bounce = Math.abs(Math.sin(beat - 0.3));
+        target.sway = Math.sin(beat) * 0.09 * groove;
+        target.bend = Math.sin(beat - 0.6) * 3.5 * groove;
+        target.tilt = Math.sin(beat - 1.1) * 0.13 * groove;
+        target.stretch = (bounce * 0.07 - 0.02) * groove - 0.05 * Math.max(0, -start);
+        target.rise = 1.5 * bounce * groove;
+        target.armL = (0.5 + Math.sin(beat - 1.6) * 0.55) * groove;
+        target.armR = (0.5 - Math.sin(beat - 1.6) * 0.55) * groove;
+        target.legLy = Math.max(0, Math.sin(beat + 0.3)) * -7 * groove;
+        target.legRy = Math.max(0, -Math.sin(beat + 0.3)) * -7 * groove;
+        target.yaw = Math.sin(beat * 0.5 - 0.4) * 0.45 * groove;
         if (every(0.75, dt)) world.emit("note", at.x + (world.random() - 0.5) * 110 * place.scale, at.y + 14);
         break;
       }
@@ -602,30 +608,88 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         target.mouth = 0.3 + up;
         break;
       }
-      case "look":
-        target.yaw = Math.sin((t / seconds) * Math.PI * 2) * 0.95;
-        target.pitch = -0.25 * fade;
+      case "look": {
+        // 고개가 먼저 돌고 몸과 팔이 한 박자씩 늦게 따라간다. 한쪽을 살핀 뒤 고개를 낮췄다가 반대쪽으로 넘어간다.
+        const end = seconds - 0.34;
+        const cross = end * 0.42;
+        const turn = (u: number) => track(u, [[0, 0], [0.1, -0.14], [0.36, 1, easeOut], [cross, 1], [cross + 0.34, -1], [end - 0.12, -1], [end + 0.26, 0]]);
+        const [head, body, arms] = [turn(t), turn(t - 0.1), turn(t - 0.2)];
+        const dip = pulse(t, cross - 0.04, 0.42);
+        target.yaw = 0.95 * head;
+        target.pitch = -0.24 * Math.abs(head) + 0.34 * dip;
+        target.bend = 3.5 * body;
+        target.sway = 0.03 * body;
+        target.tilt = 0.05 * body;
+        // 멀리 보려고 발돋움한다.
+        target.rise = 2.5 * Math.abs(body) * (1 - dip);
+        target.stretch = 0.03 * Math.abs(body) - 0.03 * dip;
+        target.armL = 0.2 * Math.max(0, arms) - 0.1 * Math.max(0, -arms);
+        target.armR = 0.2 * Math.max(0, -arms) - 0.1 * Math.max(0, arms);
         break;
-      case "hungry":
-        target.pitch = 0.55 * fade;
-        target.armL = target.armR = -0.2 * fade;
-        target.headY = 3 * fade;
-        target.stretch = -0.03 + Math.sin(t * 9) * 0.012;
-        if (passed(0.5, dt)) world.say("꼬르륵…");
+      }
+      case "hungry": {
+        // 배가 울리면 움찔하고, 배를 내려다보며 두 손을 모았다가 한숨을 쉰다.
+        const GROWL = 0.5;
+        const out = clamp(left / 0.3, 0, 1);
+        const droop = track(t, [[0, 0], [0.3, 0.64], [GROWL, 0.6], [GROWL + 0.24, 1, easeOut]]) * out;
+        const hands = track(t, [[GROWL + 0.1, 0], [GROWL + 0.36, 1, easeBack]]) * out;
+        const sigh = seconds - 1.1;
+        const inhale = pulse(t, sigh, 0.46);
+        const exhale = track(t, [[sigh + 0.3, 0], [sigh + 0.56, 1, easeOut]]) * out;
+        target.pitch = 0.58 * droop - 0.3 * inhale + 0.1 * exhale;
+        target.headY = 3 * droop + 2 * exhale;
+        target.tilt = 0.07 * exhale;
+        target.stretch = -0.03 * droop + 0.035 * inhale - 0.025 * exhale + Math.sin(t * 9) * 0.008 * droop;
+        target.sway = Math.sin(t * 2.6) * 0.02 * droop;
+        // 두 손으로 배를 문지른다.
+        target.armL = (-0.36 + Math.sin(t * 6) * 0.06) * hands;
+        target.armR = (-0.36 - Math.sin(t * 6) * 0.06) * hands;
+        target.mouth = 1 + 0.4 * pulse(t, sigh + 0.28, 0.4);
+        if (passed(GROWL, dt)) {
+          world.say("꼬르륵…");
+          channels.stretch.v -= 0.5;
+        }
         break;
-      case "sulk":
-        target.yaw = -0.95 * side * fade;
-        target.pitch = -0.2 * fade;
-        target.legRy = Math.max(0, Math.sin(t * 13)) * -7 * fade;
-        target.sway = 0.03 * side * fade;
+      }
+      case "sulk": {
+        // 흥 하고 고개부터 돌리고 몸이 뒤따른다. 발을 두 번 구른 뒤 슬쩍 돌아봤다가 다시 돌린다.
+        const out = clamp(left / 0.3, 0, 1);
+        const away = (u: number) => track(u, [[0, 0], [0.1, -0.18], [0.3, 1, easeOut]]);
+        const peek = pulse(t, seconds - 1.25, 0.66);
+        const head = (away(t) - 0.6 * peek) * out;
+        const body = away(t - 0.12) * out;
+        const arms = away(t - 0.22) * out;
+        const stomp = Math.max(pulse(t, 0.62, 0.22), pulse(t, 0.9, 0.22));
+        target.yaw = -0.95 * side * head;
+        target.pitch = -0.22 * head + 0.16 * peek;
+        target.tilt = -0.05 * side * body;
+        target.bend = -3 * side * body;
+        target.sway = 0.03 * side * body;
+        target.stretch = 0.03 * body;
+        target.legRy = -7 * stomp * out;
+        // 두 팔을 몸에 붙여 뻣뻣하게 내리고, 발을 구를 때 더 조인다.
+        target.armL = target.armR = (-0.2 - 0.12 * stomp) * arms;
+        for (const at of [0.84, 1.12]) if (passed(at, dt)) channels.stretch.v -= 0.6;
         break;
-      case "admire":
-        target.yaw = 0.85 * side * fade;
-        target.pitch = 0.15 * fade;
-        target.bend = 7 * side * fade;
-        target.tilt = Math.sin(t * 5) * 0.05 * fade;
-        if (passed(0.9, dt)) world.emit(world.random() < 0.5 ? "heart" : "sparkle", at.x, at.y - 4);
+      }
+      case "admire": {
+        // 고개가 먼저 가고 몸을 내밀어 들여다본다. 두 팔을 벌리고 좋아서 몸을 들썩인다.
+        const out = clamp(left / 0.3, 0, 1);
+        const head = track(t, [[0, 0], [0.08, -0.12], [0.3, 1, easeOut]]) * out;
+        const body = track(t, [[0.16, 0], [0.5, 1, easeBack]]) * out;
+        const arms = track(t, [[0.3, 0], [0.64, 1, easeBack]]) * out;
+        const bob = t > 0.7 ? Math.max(0, Math.sin((t - 0.7) * 8)) * body : 0;
+        target.yaw = 0.85 * side * head;
+        target.pitch = 0.15 * head;
+        target.bend = 7 * side * body;
+        target.sway = 0.03 * side * body;
+        target.rise = 2 * body + 1.5 * bob;
+        target.stretch = 0.02 * body + 0.025 * bob;
+        target.tilt = Math.sin(t * 5) * 0.05 * body;
+        target.armL = target.armR = (0.3 + 0.14 * bob) * arms;
+        if (passed(Math.min(0.9, seconds * 0.6), dt)) world.emit(world.random() < 0.5 ? "heart" : "sparkle", at.x, at.y - 4);
         break;
+      }
       case "sit": {
         const kick = Math.sin(t * 5.4) * 2.4;
         target.sit = 1;
@@ -741,15 +805,18 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         break;
       }
       case "listen": {
+        // 앉은 채 몸이 먼저 흔들리고 머리와 팔이 뒤따른다. 처음과 끝은 천천히 들고 난다.
+        const on = ease(t / 0.6) * ease(left / 0.4);
         const beat = t * Math.PI * 2 * 0.72;
-        const kick = Math.sin(beat * 2) * 3;
-        target.sway = Math.sin(beat) * 0.05;
-        target.tilt = Math.sin(beat + 0.5) * 0.14;
+        const kick = Math.sin(beat * 2 + 0.4) * 3 * on;
         target.sit = 1;
+        target.sway = Math.sin(beat) * 0.05 * on;
+        target.bend = Math.sin(beat - 0.5) * 2 * on;
+        target.tilt = Math.sin(beat - 0.9) * 0.14 * on;
         target.legLy = kick;
         target.legRy = -kick;
-        target.armL = 0.25 + Math.sin(beat) * 0.25;
-        target.armR = 0.25 - Math.sin(beat) * 0.25;
+        target.armL = (0.25 + Math.sin(beat - 1.4) * 0.25) * on;
+        target.armR = (0.25 - Math.sin(beat - 1.4) * 0.25) * on;
         break;
       }
       case "stroll":

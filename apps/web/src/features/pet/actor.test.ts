@@ -487,6 +487,104 @@ describe("혼자 하는 동작", () => {
   });
 });
 
+describe("기분 동작", () => {
+  type TRead = (actor: TActor) => number;
+  const READ = {
+    yaw: actor => actor.pose.yaw,
+    pitch: actor => actor.pose.pitch,
+    tilt: actor => actor.pose.tilt,
+    bend: actor => actor.pose.bend,
+    sway: actor => actor.place.angle,
+    arm: actor => actor.pose.armL,
+  } satisfies Record<string, TRead>;
+  type TPart = keyof typeof READ;
+
+  /** 동작을 처음부터 끝까지 돌리며 프레임마다 읽은 값 */
+  const record = (name: TAct, parts: TPart[], side: -1 | 1 = 1) => {
+    const { world } = createWorld({ left: -5000, right: 5000 });
+    const actor = createActor(START);
+    actor.setDriven(true);
+    actor.update(1 / 60, world);
+    actor.begin(name, undefined, side);
+    const series = Object.fromEntries(parts.map(part => [part, [] as number[]])) as Record<TPart, number[]>;
+    while (actor.act) {
+      actor.update(1 / 60, world);
+      for (const part of parts) series[part].push(READ[part](actor));
+    }
+    return series;
+  };
+
+  /** 가장 크게 움직인 폭의 반에 처음 닿는 때(초) */
+  const halfway = (values: number[]) => {
+    const peak = Math.max(...values.map(Math.abs));
+    return (values.findIndex(value => Math.abs(value) >= peak / 2) + 1) / 60;
+  };
+
+  /** follower가 leader를 몇 초 늦게 따라가는지. 평균을 뺀 두 흐름이 가장 잘 겹치는 시차다 */
+  const lagOf = (leader: number[], follower: number[]) => {
+    const centered = (values: number[]) => {
+      const mean = values.reduce((sum, value) => sum + value, 0) / values.length;
+      return values.map(value => value - mean);
+    };
+    const [a, b] = [centered(leader), centered(follower)];
+    let best = { frames: 0, score: -Infinity };
+    for (let frames = 0; frames <= 30; frames += 1) {
+      let score = 0;
+      for (let i = 30; i + frames < a.length - 20; i += 1) score += a[i]! * b[i + frames]!;
+      if (score > best.score) best = { frames, score };
+    }
+    return best.frames / 60;
+  };
+
+  it("두리번, 삐짐, 구경은 고개가 먼저 가고 몸과 팔이 차례로 뒤따른다", () => {
+    for (const name of ["look", "sulk", "admire"] as const) {
+      const { yaw, bend, arm } = record(name, ["yaw", "bend", "arm"]);
+      expect(halfway(bend), name).toBeGreaterThan(halfway(yaw) + 0.04);
+      expect(halfway(arm), name).toBeGreaterThan(halfway(bend) + 0.04);
+    }
+  });
+
+  it("배고프면 고개부터 떨구고, 배가 울린 뒤에 두 손을 배로 모은다", () => {
+    const { world } = createWorld();
+    const said: number[] = [];
+    let time = 0;
+    world.say = () => said.push(time);
+    const actor = createActor(START);
+    actor.setDriven(true);
+    actor.update(1 / 60, world);
+    actor.begin("hungry");
+    const pitch: number[] = [];
+    const arm: number[] = [];
+    while (actor.act) {
+      actor.update(1 / 60, world);
+      time += 1 / 60;
+      pitch.push(actor.pose.pitch);
+      arm.push(actor.pose.armL);
+    }
+    expect(said).toHaveLength(1);
+    expect(halfway(pitch)).toBeLessThan(said[0]!);
+    expect(halfway(arm)).toBeGreaterThan(said[0]! + 0.1);
+    expect(Math.min(...arm)).toBeLessThan(-0.25);
+  });
+
+  it("춤과 노래 듣기는 몸이 먼저 흔들리고 머리, 팔 순서로 늦게 따라간다", () => {
+    for (const name of ["dance", "listen"] as const) {
+      const { sway, tilt, arm } = record(name, ["sway", "tilt", "arm"]);
+      const [head, arms] = [lagOf(sway, tilt), lagOf(sway, arm)];
+      expect(head, name).toBeGreaterThan(0.06);
+      expect(arms, name).toBeGreaterThan(head + 0.03);
+    }
+  });
+
+  it("노래 듣기는 천천히 흔들기 시작해서 끝나기 전에 잦아든다", () => {
+    const { tilt, arm } = record("listen", ["tilt", "arm"]);
+    const strong = Math.max(...tilt.map(Math.abs));
+    expect(Math.max(...arm.slice(0, 8).map(Math.abs))).toBeLessThan(0.05);
+    expect(Math.max(...tilt.slice(0, 12).map(Math.abs))).toBeLessThan(strong * 0.25);
+    expect(Math.abs(tilt.at(-1)!)).toBeLessThan(strong * 0.4);
+  });
+});
+
 describe("직접 몰기", () => {
   it("steer로 미는 쪽으로 걷고, 놓으면 선다", () => {
     const { world } = createWorld();
