@@ -105,7 +105,6 @@ export type TAct =
   | "listen"
   | "stroll"
   | "sleep"
-  | "poked"
   | "cheer"
   | "embrace"
   | "kiss"
@@ -135,7 +134,6 @@ const ACT_SECONDS: Record<TAct, number> = {
   listen: 3,
   stroll: 3.8,
   sleep: 4.2,
-  poked: 0.9,
   cheer: 1.4,
   embrace: 2.9,
   kiss: 2.2,
@@ -705,11 +703,6 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         target.armL = target.armR = 0.8 * fade;
         target.legLx = -5 * fade;
         target.legRx = 5 * fade;
-        break;
-      case "poked":
-        target.stretch = -0.05 * fade;
-        target.tilt = -0.12 * side * fade;
-        target.yaw = 0.4 * side * fade;
         break;
       case "eat": {
         const chew = [0.42, 0.78, 1.12, 1.46, 1.72].filter(at => at < seconds - 0.45);

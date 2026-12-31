@@ -411,7 +411,7 @@ describe("혼자 하는 동작", () => {
 
   it("손 흔들기, 만세, 하품만 소매를 1.5배까지 늘이고 그 밖의 동작은 팔을 1.12배 넘게 늘이지 않는다", () => {
     const RAISED = new Set<TAct>(["wave", "cheer", "yawn"]);
-    const acts: TAct[] = ["wave", "hop", "dance", "yawn", "look", "sit", "hungry", "sulk", "admire", "show", "land", "eat", "pat", "hug", "love", "listen", "stroll", "sleep", "poked", "cheer", "stroke"];
+    const acts: TAct[] = ["wave", "hop", "dance", "yawn", "look", "sit", "hungry", "sulk", "admire", "show", "land", "eat", "pat", "hug", "love", "listen", "stroll", "sleep", "cheer", "stroke"];
     for (const holding of ["none", "right", "each"] as const) {
       for (const name of acts) {
         const { reach } = rangeOf(name, holding);

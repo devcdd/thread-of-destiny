@@ -139,7 +139,6 @@ const SOLO: Record<TSoloAct, string> = {
   cheer: "만세",
   show: "새 옷 보여 주기",
   land: "착지",
-  poked: "콕 찔림",
   yawn: "하품",
   look: "두리번",
   sit: "앉기",
@@ -160,7 +159,7 @@ const soloRowOf = (pet: TPet, act: TSoloAct): ISoloRow =>
       { id: act, label: `${SOLO[act]} sit`, start: actor => actor.sitAt({ x: 250, ground: GROUND, lift: -9 }, 1.8), span: () => evenly(2.7) }
     : { id: act, label: `${SOLO[act]} ${act}`, look: lookOf(pet, act), start: actor => actor.begin(act), span: actor => evenly(actor.actLeft) };
 
-const moodClips = (pet: TPet) => (["wave", "hop", "dance", "cheer", "show", "land", "poked"] as const).map(act => soloClip(soloRowOf(pet, act)));
+const moodClips = (pet: TPet) => (["wave", "hop", "dance", "cheer", "show", "land"] as const).map(act => soloClip(soloRowOf(pet, act)));
 
 const idleClips = (pet: TPet) => [
   ...(["yawn", "look", "sit", "hungry", "sulk", "admire", "stroke"] as const).map(act => soloClip(soloRowOf(pet, act))),
