@@ -107,10 +107,16 @@ interface ICellLabel extends IChipPaint {
 // 반복하는 일정은 회차마다 같은 id로 와서 시작하는 날을 붙여 가른다.
 const keyOf = (s: ISchedule) => `${s.id}:${s.startsOn}`;
 
+// 이름이 먼저 읽히게 시각은 회색으로 낮춘다. 회색 그대로는 이름표 배경 위에서 명암비가 4.5를 넘지 못해 글자색을 섞는다.
+const TIME_INK = "color-mix(in srgb, var(--color-muted) 50%, var(--color-ink))";
+
 const timeOf = (clock: string | null) => (clock ? formatClock(clock) : undefined);
 
-/** 스크린 리더에 읽어 줄 이름. 시각은 이름 앞에 붙인다 */
-const spokenTitle = ({ title, startTime }: Pick<ISchedule, "title" | "startTime">) => [timeOf(startTime), title].filter(Boolean).join(" ");
+/** day에 시작하는 시각. 전날부터 이어진 날에는 없다 */
+const timeOn = (day: string, { startsOn, startTime }: Pick<ISchedule, "startsOn" | "startTime">) => (startsOn === day ? timeOf(startTime) : undefined);
+
+/** day의 칸에서 스크린 리더에 읽어 줄 이름. 시각은 이름 앞에 붙인다 */
+const spokenTitle = (day: string, item: Pick<ISchedule, "title" | "startsOn" | "startTime">) => [timeOn(day, item), item.title].filter(Boolean).join(" ");
 
 const chipOf = (color: string): IChipPaint => ({ color: inkOf(color), background: mixWithCard(color, 14) });
 
@@ -424,9 +430,9 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
                       ...[...(marks.holidays ? items.holidays : []), ...items.specialDays].map(h => h.name),
                       ...(decorating ? pieces.filter(({ from, to }) => from <= weekday && weekday <= to).map(piece => decoLabel(piece.deco)) : []),
                     ],
-                    schedules: items.schedules.map(s => ({ owner: ownerOf(s).label, title: spokenTitle(s) })),
+                    schedules: items.schedules.map(s => ({ owner: ownerOf(s).label, title: spokenTitle(day, s) })),
                     foods: items.foods.map(f => f.name),
-                    phoneEvents: items.phoneEvents.map(spokenTitle),
+                    phoneEvents: items.phoneEvents.map(event => spokenTitle(day, event)),
                     giftCount: items.gifts.length,
                   })}
                   aria-current={day === today ? "date" : undefined}
@@ -483,9 +489,9 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
                         {"\u00a0"}
                       </span>
                     ) : "schedule" in entry ? (
-                      <SpanLabel key={keyOf(entry.schedule)} slot={entry} title={entry.schedule.title} time={timeOf(entry.schedule.startTime)} paint={paintOf(entry.schedule).chip} Icon={entry.schedule.playId ? PlayBookIcon : undefined} />
+                      <SpanLabel key={keyOf(entry.schedule)} slot={entry} title={entry.schedule.title} time={timeOn(day, entry.schedule)} paint={paintOf(entry.schedule).chip} Icon={entry.schedule.playId ? PlayBookIcon : undefined} />
                     ) : "event" in entry ? (
-                      <SpanLabel key={`phone:${entry.event.id}`} slot={entry} title={entry.event.title} time={timeOf(entry.event.startTime)} paint={chipOf(entry.event.color)} />
+                      <SpanLabel key={`phone:${entry.event.id}`} slot={entry} title={entry.event.title} time={timeOn(day, entry.event)} paint={chipOf(entry.event.color)} />
                     ) : (
                       <span key={entry.key} className={LABEL_CLASS} style={{ color: entry.color, background: entry.background }}>
                         <span className={FADE_CLASS}>
@@ -752,7 +758,7 @@ const LabelTitle = ({ text }: { text: string }) =>
 /** 이름 아랫줄의 시각. 옆 칸의 막대와 줄이 맞게 줄 사이 간격(gap-0.5)까지 더한 높이를 차지한다 */
 const LabelTime = ({ text, style }: { text?: string; style?: CSSProperties }) => (
   <span className="block h-[calc(var(--calendar-label-leading)+0.125rem)] overflow-hidden" style={style}>
-    <span className="text-[0.92em]">{text}</span>
+    <span className="text-[0.92em]" style={{ color: TIME_INK }}>{text}</span>
   </span>
 );
 
@@ -813,7 +819,7 @@ const SpanLabel = ({ slot, title, time, paint, Icon }: { slot: ISpanPiece; title
         <span className={cx("pointer-events-none absolute top-0 left-0.5 z-[1]", FADE_CLASS)} style={{ width: textWidth, color: paint.color }}>
           {Icon && <Icon className={LABEL_ICON} />}
           <LabelTitle text={title} />
-          {time && isStart && <span className="ml-1 text-[0.92em]">{time}</span>}
+          {time && <span className="ml-1 text-[0.92em]" style={{ color: TIME_INK }}>{time}</span>}
         </span>
       )}
     </span>
