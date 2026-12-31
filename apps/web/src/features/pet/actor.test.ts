@@ -585,6 +585,72 @@ describe("기분 동작", () => {
   });
 });
 
+describe("가만히 서 있을 때", () => {
+  /** 숨과 느린 흔들림만 있을 때 자세가 움직이는 폭 */
+  const CALM = { yaw: 0.02, tilt: 0.03, sway: 0.004, bend: 1.5, arm: 0.03, rise: 0.3 };
+  const standFor = (seconds: number, prepare?: (actor: TActor) => void) => {
+    const { world } = createWorld();
+    const actor = createActor(START);
+    // 혼자 돌아다니거나 동작을 고르지 않게 해서 서 있는 자세만 잰다.
+    actor.setDriven(true);
+    prepare?.(actor);
+    const most = { yaw: 0, tilt: 0, sway: 0, bend: 0, arm: 0, rise: 0 };
+    const grow = (key: keyof typeof most, value: number) => (most[key] = Math.max(most[key], Math.abs(value)));
+    run(actor, world, seconds, () => {
+      grow("yaw", actor.pose.yaw);
+      grow("tilt", actor.pose.tilt);
+      grow("sway", actor.place.angle);
+      grow("bend", actor.pose.bend);
+      grow("arm", Math.max(Math.abs(actor.pose.armL), Math.abs(actor.pose.armR)));
+      grow("rise", actor.place.y - START.ground);
+    });
+    return { actor, world, most, moved: (Object.keys(CALM) as (keyof typeof CALM)[]).filter(key => most[key] > CALM[key]) };
+  };
+
+  it("6초 동안 서 있으면 자세를 한 번 이상 바꾼다", () => {
+    expect(standFor(6).moved.length).toBeGreaterThan(0);
+  });
+
+  it("오래 서 있으면 같은 몸짓만 되풀이하지 않고 머리, 몸, 팔을 고루 쓴다", () => {
+    const { moved } = standFor(40);
+    expect(moved).toEqual(expect.arrayContaining(["yaw", "tilt", "sway", "arm"]));
+  });
+
+  it("움직임 줄이기에서는 서 있는 자세를 바꾸지 않는다", () => {
+    const { most } = standFor(20, actor => actor.setStill(true));
+    expect(most).toEqual({ yaw: 0, tilt: 0, sway: 0, bend: 0, arm: 0, rise: 0 });
+  });
+
+  it("엎어져 있을 때는 몸짓을 하지 않는다", () => {
+    const { moved } = standFor(20, actor => actor.setMind({ fullness: 0, energy: 0, happiness: 0, staysPut: false, isDown: true }));
+    expect(moved).toEqual([]);
+  });
+
+  it("손을 잡고 서 있으면 고개만 움직이고 맞잡은 팔은 그대로 둔다", () => {
+    const linked = standFor(40, actor => actor.setLink(1, true));
+    const held: number[] = [];
+    const free: number[] = [];
+    run(linked.actor, linked.world, 20, () => {
+      held.push(linked.actor.pose.armR);
+      free.push(linked.actor.pose.armL);
+    });
+    for (const arm of [held, free]) expect(Math.max(...arm) - Math.min(...arm)).toBeLessThan(0.02);
+    expect(linked.most.rise).toBeLessThan(CALM.rise);
+    expect(linked.moved).toEqual(expect.arrayContaining(["yaw", "tilt"]));
+  });
+
+  it("몸짓을 하다가 걸으면 그만두고, 서고 나서 2초 동안은 다시 하지 않는다", () => {
+    const { actor, world } = standFor(2.6);
+    actor.steer(1, 0, 110);
+    run(actor, world, 1);
+    actor.steer(0, 0, 110);
+    run(actor, world, 0.6);
+    const moves: number[] = [];
+    run(actor, world, 1.2, () => moves.push(Math.abs(actor.pose.tilt), Math.abs(actor.pose.armL), Math.abs(actor.pose.yaw)));
+    expect(Math.max(...moves)).toBeLessThan(0.04);
+  });
+});
+
 describe("동작 사이 잇기", () => {
   it("걷다가 시작한 동작은 걸음이 멎을 때까지 한 박자 기다렸다가 팔을 든다", () => {
     const { world } = createWorld({ left: -400, right: 800 });

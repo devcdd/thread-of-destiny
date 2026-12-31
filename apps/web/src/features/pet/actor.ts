@@ -230,6 +230,14 @@ const FIVE_JUMP = 22;
 const FIVE_AIR = 0.42;
 /** 걷다가 시작하는 동작과 둘이 하는 동작은 이만큼(초) 서서 숨을 고른 뒤에 시작한다. 바로 시작하면 걸음이 멎기도 전에 팔부터 나간다 */
 export const ACT_BEAT = 0.14;
+/** 가만히 서 있을 때 가끔 하는 작은 몸짓과 그 길이(초). 동작(act)과 달리 표정과 선 자리를 바꾸지 않고, 걷거나 동작을 시작하면 바로 그만둔다 */
+const FIDGET_SECONDS = { shift: 3.4, glance: 1.8, heels: 1.5, tilt: 2, swing: 2, breath: 1.9 } as const;
+type TFidget = keyof typeof FIDGET_SECONDS;
+const FIDGETS = Object.keys(FIDGET_SECONDS) as TFidget[];
+/** 손을 잡았거나 우산을 받치고 있으면 손이 어긋나지 않게 고개만 움직인다 */
+const HEAD_FIDGETS: readonly TFidget[] = ["glance", "tilt"];
+/** 서고 나서 첫 몸짓까지 기다리는 시간(초) */
+const FIDGET_AFTER = 2;
 /** 앉으면 발바닥이 이만큼 올라가서, 그만큼 몸을 내려야 바닥에 앉는다 */
 const SQUAT = 11;
 /** 이만큼(초) 서 있다가 걸을 때만 웅크렸다 떼고, 이만큼 걷다 설 때만 주저앉는다. 상대 화면의 캐릭터는 받은 자리를 따라 짧게 끊어 걸어서, 그때마다 움찔거리지 않게 한다 */
@@ -388,6 +396,9 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
   let wobble: { at: IPoint; x: ISpring; y: ISpring; reach: number } | undefined;
   let idleFor = 0;
   let nextIdle = 1.6;
+  let fidget: { kind: TFidget; t: number; side: -1 | 1 } | undefined;
+  let lastFidget: TFidget | undefined;
+  let fidgetIn = FIDGET_AFTER;
   let blinkAt = 2;
   /** 1이면 눈을 뜬 것, 0이면 감은 것 */
   let lid = 1;
@@ -1504,6 +1515,74 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     }
   };
 
+  /** 가만히 서 있으면 가끔 자세를 바꾼다. 숨과 느린 흔들림만으로는 멈춘 그림처럼 보인다 */
+  const stepFidget = (dt: number, world: IWorld) => {
+    if (!fidget) {
+      fidgetIn -= dt;
+      if (fidgetIn > 0) return;
+      lastFidget = pick(
+        (link !== 0 || shelter !== 0 ? HEAD_FIDGETS : FIDGETS).filter(each => each !== lastFidget),
+        world.random,
+      );
+      fidget = { kind: lastFidget, t: 0, side: world.random() < 0.5 ? -1 : 1 };
+    }
+    fidget.t += dt;
+    const { kind, t, side } = fidget;
+    const seconds = FIDGET_SECONDS[kind];
+    const on = track(t, [[0, 0], [0.45, 1], [seconds - 0.55, 1], [seconds, 0]]);
+    switch (kind) {
+      case "shift":
+        // 한쪽 다리에 무게를 싣고 반대쪽 발은 느슨하게 둔다.
+        target.sway += side * 0.035 * on;
+        target.bend -= side * 2.2 * on;
+        target.tilt += side * 0.03 * on;
+        target[side > 0 ? "legLy" : "legRy"] = -1.6 * on;
+        target[side > 0 ? "legLx" : "legRx"] = -side * 2.5 * on;
+        break;
+      case "glance": {
+        // 고개가 먼저 돌고 몸이 조금 따라간다.
+        const turn = (u: number) => track(u, [[0, 0], [0.08, -0.1], [0.34, 1, easeOut], [seconds - 0.55, 1], [seconds - 0.15, 0]]);
+        target.yaw = side * 0.62 * turn(t);
+        target.pitch = -0.08 * turn(t);
+        target.bend += side * 1.4 * turn(t - 0.14);
+        break;
+      }
+      case "heels": {
+        // 발돋움으로 두 번 들썩인다.
+        const up = pulse(t, 0.1, 0.6) + pulse(t, 0.75, 0.6);
+        target.rise = 2.6 * up;
+        target.stretch = 0.03 * up;
+        target.armL = target.armR = -0.1 * on;
+        break;
+      }
+      case "tilt":
+        target.tilt += side * 0.085 * on;
+        target.headX = side * 2 * on;
+        target.pitch = -0.06 * on;
+        break;
+      case "swing": {
+        // 심심해서 두 팔을 번갈아 살랑거린다.
+        const swing = Math.sin(t * 5.2) * on;
+        target.armL = 0.05 * on + 0.16 * swing;
+        target.armR = 0.05 * on - 0.16 * swing;
+        target.sway += 0.012 * swing;
+        break;
+      }
+      case "breath": {
+        // 크게 숨을 들이쉬었다가 어깨를 떨구며 내쉰다.
+        const inhale = pulse(t, 0, 0.9);
+        const exhale = track(t, [[0.7, 0], [1.05, 1, easeOut], [seconds, 0]]);
+        target.stretch = 0.035 * inhale - 0.022 * exhale;
+        target.pitch = -0.12 * inhale + 0.1 * exhale;
+        target.armL = target.armR = 0.08 * inhale - 0.08 * exhale;
+        break;
+      }
+    }
+    if (t < seconds) return;
+    fidget = undefined;
+    fidgetIn = 2.4 + world.random() * 2.6;
+  };
+
   const snapBack = () => {
     const pull = pose.pulls[0];
     if (!grab || !pull) return;
@@ -1524,6 +1603,10 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     const wasVx = vx;
     const wasVy = vy;
     let bob = 0;
+    if (mode !== "free" || act || goal || drive || jump) {
+      fidget = undefined;
+      fidgetIn = FIDGET_AFTER;
+    }
 
     if (mode === "held") {
       stepHeld(dt, world);
@@ -1572,6 +1655,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         if (!isStill) {
           target.bend = Math.sin(time * 0.9) * 1.3;
           target.tilt = Math.sin(time * 0.7) * 0.022;
+          if (!mind.isDown && lift === 0) stepFidget(dt, world);
         }
         if (gaze && time < gaze.until) {
           target.yaw = clamp((gaze.x - x) / 110, -0.95, 0.95);
