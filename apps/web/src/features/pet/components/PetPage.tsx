@@ -21,6 +21,8 @@ import { PetGuide } from "./PetGuide";
 import { DoodleButton, DoorIcon } from "./PetIcons";
 import { GenderSetup } from "./GenderSetup";
 import { LevelUpSplash, type ILevelUp } from "./LevelUpSplash";
+import { petSound } from "@/features/pet/sound/player";
+import { usePetSound } from "@/features/pet/sound/usePetSound";
 import { useFullView } from "@/features/pet/useFullView";
 import { AffectionModal } from "./AffectionModal";
 import { MyPetStatus } from "./MyPetStatus";
@@ -41,6 +43,7 @@ const PET_REFRESH_MS = 60_000;
 /** 상대 캐릭터 키우기 화면. 방이 화면을 다 채우고 그 위에 게이지와 돌보기 버튼이 뜬다. 외형, 집 꾸미기, 상점에 들어가면 방 아래에 고르개가 붙는다 */
 export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolean }) => {
   usePageScrollLock();
+  const soundProps = usePetSound(me.quietMode ?? false);
   const petQuery = usePet({ refetchInterval: PET_REFRESH_MS });
   const pet = petQuery.data;
   const partnerName = me.partner?.nickname ?? "상대";
@@ -86,6 +89,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
     try {
       const result = await claimLevelReward.mutateAsync(level);
       haptic("success");
+      petSound.play("acquire");
       return result.claimed;
     } catch (error) {
       toast(error instanceof Error ? error.message : "보상을 받지 못했어요", "error");
@@ -185,7 +189,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
   return (
     // 하단 탭이 없어서 방이 맨 위부터 화면 끝까지 채운다. 외형과 상점에서는 방을 줄이고 아래에 붙는 패널만 안에서 스크롤한다.
     // --room은 패널이 붙을 때의 방 높이다. 외형과 상점은 PetGame이 따로 정한다.
-    <main className="relative mx-auto flex h-dvh max-w-3xl flex-col overflow-hidden game-page [--room:calc(min(390px,max(250px,100dvh-460px))+env(safe-area-inset-top))]">
+    <main {...soundProps} className="relative mx-auto flex h-dvh max-w-3xl flex-col overflow-hidden game-page [--room:calc(min(390px,max(250px,100dvh-460px))+env(safe-area-inset-top))]">
       <h1 className="sr-only">{view === "mine" ? "내 캐릭터" : `${pet?.name || partnerName} 키우기`}</h1>
       {pet && view === "mine" && mine ? (
         <MyPetStatus

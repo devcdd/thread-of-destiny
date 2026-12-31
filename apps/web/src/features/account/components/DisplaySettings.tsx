@@ -1,5 +1,8 @@
+import { setPetSoundOn, usePetSoundOn } from "@/features/pet/sound/soundSetting";
+import { haptic } from "@/shared/lib/haptics";
 import { HAND_FONTS, TEXT_SIZES, type TTextSize } from "@/shared/lib/fonts";
 import { THEME_OPTIONS, type TFont, type TTheme } from "@/shared/lib/settings";
+import { Toggle } from "@/shared/ui/Toggle";
 import { cx, Segmented, TAP_AREA_Y } from "@/shared/ui/ui";
 import { Row, SettingsCard, SettingsScreen, useSettingsBack } from "./SettingsLayout";
 
@@ -76,7 +79,25 @@ export const DisplaySettings = ({ font, onFontChange, handFontId, onHandFontChan
           </div>
           <p className="mt-2 text-[0.8rem] text-muted">이 기기의 모든 화면에서 글자와 버튼이 같이 커지거나 작아져요.</p>
         </Row>
+        <PetSoundRow />
       </SettingsCard>
     </SettingsScreen>
+  );
+};
+
+const PetSoundRow = () => {
+  const isOn = usePetSoundOn();
+  return (
+    <Row>
+      <Toggle
+        label="연인 키우기 효과음"
+        hint="이 기기에서만 켜고 꺼요. 업무모드나 살금살금 모드를 켠 동안에는 나지 않아요."
+        checked={isOn}
+        onChange={() => {
+          haptic("selection");
+          setPetSoundOn(!isOn);
+        }}
+      />
+    </Row>
   );
 };

@@ -1,3 +1,5 @@
+import { setAudioSession } from "@/shared/lib/audioSession";
+
 // 서버 voiceMaxMs(61초)보다 조금 짧게 끊는다.
 export const VOICE_MAX_MS = 60_000;
 export const VOICE_MIN_MS = 1_000;
@@ -14,17 +16,6 @@ export const pickVoiceMimeType = (isSupported: (type: string) => boolean) => MIM
 export const formatVoiceDuration = (ms: number) => {
   const seconds = Math.max(0, Math.round(ms / 1000));
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-};
-
-type TAudioSession = "auto" | "playback" | "play-and-record";
-
-/**
- * Safari 16.4부터 있는 Audio Session API. 기본값(auto)이면 iOS 무음 모드에서 소리가 안 나고,
- * 녹음 뒤에는 통화 스피커로 작게 나온다. 다른 브라우저에는 없어서 아무것도 하지 않는다.
- */
-export const setAudioSession = (type: TAudioSession) => {
-  const session = (navigator as { audioSession?: { type: TAudioSession } }).audioSession;
-  if (session) session.type = type;
 };
 
 // 서버 voiceWaveMaxBars와 맞춘다.

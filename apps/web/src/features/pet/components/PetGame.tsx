@@ -35,6 +35,7 @@ import { homeItemsOf, sanitizeHome } from "@/features/pet/home";
 import type { IFullView } from "@/features/pet/useFullView";
 import type { TScene } from "@/features/pet/painter";
 import { furnishedOf, homeOrderOf, inOldSpots, isSameFurnished, withHomeItem, type IFurnishedHome } from "@/features/pet/room/homePlan";
+import { petSound } from "@/features/pet/sound/player";
 import { useSheetPhase } from "@/features/pet/sheetPhase";
 import { useEscapeKey } from "@/shared/hooks/useEscapeKey";
 import { RailKey } from "./RailKey";
@@ -275,6 +276,7 @@ export const PetGame = ({
     try {
       const saved = await putHome.mutateAsync(homeOrderOf(room.draft, knowsSpots));
       haptic("success");
+      petSound.play("save");
       // 화면을 연 뒤에 서버가 예전 버전으로 돌아가면 좌표는 버리고 저장한다.
       if (knowsSpots && saved.homeItems === undefined) toast("놓은 자리는 저장하지 못했어요. 가구를 원래 자리로 돌려놓았어요", "light");
       else toast(`${partnerName}님 방을 꾸며 줬어요`, "success");
@@ -292,6 +294,7 @@ export const PetGame = ({
       if (triedItems.length > 0) await checkout.mutateAsync({ ids: triedItems, character });
       else await putCharacter.mutateAsync(character);
       haptic("success");
+      petSound.play(triedItems.length > 0 ? "acquire" : "save");
       if (triedClothes.length > 0) {
         setAcquired({ ids: triedClothes, isGift: false, caption: `${triedClothes.length}개를 사서 입혔어요`, key: Date.now() });
         say(pick(BOUGHT_LINES), AMBIENT_BUBBLE_MS);
@@ -312,6 +315,7 @@ export const PetGame = ({
       look.reset(withGender(sanitizeCharacter(result.character), result.gender));
       setPicks([]);
       haptic("success");
+      petSound.play("save");
       toast(`${partnerName}님 캐릭터가 ${GENDER_LABELS[result.gender]}로 바뀌었어요`, "success");
       return true;
     } catch (error) {
@@ -326,6 +330,7 @@ export const PetGame = ({
     try {
       const result = await renameMutation.mutateAsync(name);
       haptic("success");
+      petSound.play("save");
       toast(`“${result.name}” 이름을 지어 줬어요`, "success");
       return true;
     } catch (error) {
@@ -368,6 +373,7 @@ export const PetGame = ({
       if (gift) {
         await checkout.mutateAsync({ ids: picks, gift: true });
         haptic("success");
+        petSound.play("gift");
         setAcquired({ ids: picks, isGift: true, caption: `${partnerName}님에게 ${picks.length}개를 선물했어요`, key: Date.now() });
         dropSent();
         return true;
@@ -381,6 +387,7 @@ export const PetGame = ({
         ...(homePicks.length > 0 && homeOrderOf(withPicks(homePicks), knowsSpots)),
       });
       haptic("success");
+      petSound.play(result.bought > 0 ? "acquire" : "save");
       const done = homePicks.length === 0 ? "입혔어요" : clothes.length === 0 ? "방에 놓았어요" : "꾸며 줬어요";
       if (result.bought > 0) {
         setAcquired({ ids: bought, isGift: false, caption: `${result.bought}개를 사서 ${done}`, key: Date.now() });

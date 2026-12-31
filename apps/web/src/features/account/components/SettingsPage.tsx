@@ -81,7 +81,7 @@ const SettingsHome = ({ user, color, location, isAdmin }: { user: IUser; color: 
     { section: "couple", label: "우리 둘", caption: "사귄 날, 생일, 살금살금 모드" },
     { section: "location", label: "내 위치", caption: location ?? "아직 등록하지 않았어요" },
     { section: "notifications", label: "알림", caption: "받을 알림, 밤에는 조용히 받기" },
-    { section: "display", label: "화면", caption: "화면 모드, 글꼴, 글자 크기" },
+    { section: "display", label: "화면", caption: "화면 모드, 글꼴, 글자 크기, 효과음" },
     { section: "account", label: "계정", caption: "로그아웃, 연결 끊기, 회원 탈퇴" },
   ];
   return (

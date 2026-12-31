@@ -3,6 +3,7 @@ import type { IPet, TPetAction } from "@/features/pet/api";
 import { ACTIONS, type IActionInfo } from "@/features/pet/careActions";
 import { CARE_RULES, gainOf, suggestCare, waitTextOf } from "@/features/pet/careRules";
 import { GAUGES, type TGaugeKey } from "@/features/pet/gauges";
+import { OWN_SOUND } from "@/features/pet/sound/usePetSound";
 import { cx } from "@/shared/ui/ui";
 
 const WANTS: Record<TGaugeKey, string> = { fullness: "배고파해요", energy: "졸려해요", happiness: "심심해해요" };
@@ -66,7 +67,7 @@ const CareKey = ({
   const { label, color } = GAUGES.find(each => each.key === gauge)!;
   return (
     // 기다리는 동안에도 눌러서 캐릭터가 하는 말을 듣는다. 다른 돌보기가 재생되는 동안만 막는다.
-    <button type="button" disabled={isBlocked} onClick={onClick} className="group pointer-events-auto relative flex w-full max-w-24 flex-col items-center transition-opacity disabled:pointer-events-none disabled:opacity-45">
+    <button type="button" {...OWN_SOUND} disabled={isBlocked} onClick={onClick} className="group pointer-events-auto relative flex w-full max-w-24 flex-col items-center transition-opacity disabled:pointer-events-none disabled:opacity-45">
       {isSuggested && (
         <span className="absolute -top-3 z-1 rounded-full px-2 py-0.5 text-[0.68rem] leading-tight font-bold whitespace-nowrap text-[#3b2620] shadow-[inset_0_1px_0_rgb(255_255_255/0.6),0_2px_4px_rgb(58_34_24/0.3)]" style={{ background: color }}>
           {WANTS[gauge]}

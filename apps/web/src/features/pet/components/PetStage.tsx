@@ -7,6 +7,7 @@ import { floatSpotOf, pinFloat, type IFloatPin } from "@/features/pet/floatSpot"
 import { ART_HEIGHT, closeShot, fittingShot, homeShot, MIN_ZOOM, STANDING_HEIGHT, wholeShot, type TFraming } from "@/features/pet/stageView";
 import { HOME_ROOM } from "@/features/pet/room/homePlan";
 import { HOUSE_AREA } from "@/features/pet/room/houseCover";
+import { OWN_SOUND } from "@/features/pet/sound/usePetSound";
 import { useGpuPainter } from "@/features/pet/useGpuPainter";
 import { CharacterPlaceholder } from "./Character";
 import { StageCurtain } from "./StageCurtain";
@@ -227,6 +228,7 @@ export const PetStage = ({
         <button
           ref={buttonRef}
           type="button"
+          {...OWN_SOUND}
           aria-label={onTap ? tapLabel : label}
           disabled={!onTap}
           onClick={onTap}

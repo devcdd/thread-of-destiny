@@ -11,6 +11,7 @@ import { GAIN_LEAVE_MS, raiseOf, withGain, withOwed, type ICareGain, type TOwed 
 import { gainOf, waitLeftOf } from "./careRules";
 import { useCarePetMutation } from "./mutations";
 import type { ICharacterSpec } from "./parts.js";
+import { petSound } from "./sound/player";
 
 /** 재생 중인 돌보기 반응 */
 export interface IReaction {
@@ -77,6 +78,7 @@ export const useCare = ({ pet, loadedAt, onLevelUp }: { pet: IPet; loadedAt: num
   const carePetMutation = useCarePetMutation({
     onLevelUp: level => {
       haptic("success");
+      petSound.play("levelUp");
       onLevelUp(level);
     },
     onXp: (action, xp) => showGain(action, { xp }),
@@ -118,6 +120,7 @@ export const useCare = ({ pet, loadedAt, onLevelUp }: { pet: IPet; loadedAt: num
   /** 서버에 보내지 않고 반응만 재생한다 */
   const react = (info: IActionInfo) => {
     haptic("light");
+    petSound.play(info.sound);
     setBusyLine(undefined);
     setReaction({
       info,
@@ -136,6 +139,7 @@ export const useCare = ({ pet, loadedAt, onLevelUp }: { pet: IPet; loadedAt: num
     if (RAPID_ACTIONS.has(info.action)) {
       // 기다림 없는 돌보기는 누를 때마다 바로 반응하고, 서버에는 손을 멈춘 뒤 모아서 한 번만 보낸다.
       haptic("light");
+      petSound.play(info.sound, reaction?.count ?? 0);
       setBusyLine(undefined);
       const pose = pickPose(info);
       const line = pick(info.lines);
@@ -154,6 +158,7 @@ export const useCare = ({ pet, loadedAt, onLevelUp }: { pet: IPet; loadedAt: num
     const refusal = waitOf(info.action) > 0 ? info.busy : gainOf(info.action, pet.stats) === 0 ? info.full : undefined;
     if (refusal && !pet.devMode) {
       haptic("warning");
+      petSound.play("tap");
       say(refusal);
       return;
     }
