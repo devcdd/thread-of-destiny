@@ -1,5 +1,6 @@
 import { armTo, CENTER, GROUND_Y, restPose, toRest, toStage, type IPlace, type IPose, type IPull } from "./rig";
 import type { IPoint } from "./ink";
+import { clamp, ease } from "./timing";
 
 /**
  * 방 안의 캐릭터 한 명이 움직이는 규칙. 혼자 서성이고, 손에 잡히면 늘어나다 들리고, 놓으면 떨어진다.
@@ -42,11 +43,6 @@ export const springTo = (s: ISpring, target: number, hz: number, zeta: number, d
   s.p = p;
 };
 
-const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
-const ease = (v: number) => {
-  const t = clamp(v, 0, 1);
-  return t * t * (3 - 2 * t);
-};
 const wrap = (angle: number) => {
   const turn = (angle + Math.PI) % (Math.PI * 2);
   return (turn < 0 ? turn + Math.PI * 2 : turn) - Math.PI;
@@ -347,6 +343,8 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
   /** 동작이 이번 프레임에 감게 한 눈과 누른 볼 */
   let shut = false;
   let dent: IPull | undefined;
+  /** 동작이 이번 프레임에 바꿔 쓰는 용수철의 빠르기와 출렁임. 적지 않은 채널은 CHANNELS를 쓴다 */
+  let tempo: Partial<Record<TChannel, readonly [hz: number, zeta: number]>> = {};
   let lastSpotX: number | undefined;
 
   const setAnchor = (anchorX: number, anchorY: number) => {
@@ -1251,6 +1249,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     Object.assign(target, REST);
     shut = false;
     dent = undefined;
+    tempo = {};
     dizzy = Math.max(0, dizzy - dt);
     ouchFor = Math.max(0, ouchFor - dt);
     const beforeX = place.x;
@@ -1313,7 +1312,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         }
         if (idleFor > nextIdle) think(world);
       }
-      springTo(channels.sway, target.sway, 2.4, 0.5, dt);
+      springTo(channels.sway, target.sway, ...(tempo.sway ?? CHANNELS.sway), dt);
       const scale = world.scaleAt(ground);
       Object.assign(place, { anchorX: 100, anchorY: GROUND_Y, x: x + channels.nudge.p * scale, y: ground - lift - (bob + channels.rise.p) * scale, angle: channels.sway.p, scale });
       vx = (place.x - beforeX) / dt;
@@ -1340,7 +1339,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
 
     for (const key of Object.keys(CHANNELS) as TChannel[]) {
       if (key === "sway") continue;
-      const [hz, zeta] = CHANNELS[key];
+      const [hz, zeta] = tempo[key] ?? CHANNELS[key];
       springTo(channels[key], target[key], hz, zeta, dt);
     }
     // 납작해지면 옆으로 퍼지고 길어지면 홀쭉해져서 부피가 같아 보인다.
