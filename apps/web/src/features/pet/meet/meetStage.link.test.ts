@@ -42,6 +42,8 @@ const LINK_UNITS = 118;
 const HEAD_HALF = 67;
 let frames: ((now: number) => void)[] = [];
 let now = 0;
+/** 걷는 동안 자리를 올리는 간격(ms). 요청이 느린 기기에서는 답을 기다리느라 이보다 벌어진다 */
+let movingMs = 220;
 
 interface IScreen {
   stage: ReturnType<typeof createMeetStage>;
@@ -95,7 +97,7 @@ const pair = (delay = 100, looks: [ICharacterSpec, ICharacterSpec] = [SLIM, SLIM
       const state = from.stage.state();
       const key = JSON.stringify(state);
       const since = now - from.sentAt;
-      if (!(from.queue.length > 0 ? since >= 110 : key !== from.sent ? since >= 220 : since >= 2500)) continue;
+      if (!(from.queue.length > 0 ? since >= 110 : key !== from.sent ? since >= movingMs : since >= 2500)) continue;
       mail.push({ at: now + delay, to, state, events: from.queue });
       from.queue = [];
       from.sent = key;
@@ -133,6 +135,7 @@ const gapOn = (screen: IScreen) => LINK_UNITS * (screen.me.place.scale ?? 1);
 beforeEach(() => {
   frames = [];
   now = 0;
+  movingMs = 220;
   actors.length = 0;
   stubPage();
   let seed = 11;
@@ -280,6 +283,33 @@ describe("들어와 있는 상대와 손잡고 걷기", () => {
     run(1.4);
     expect(apartOn(a)).toBeGreaterThan(gapOn(a) * 1.5);
     b.stage.steer(0, 0);
+  });
+});
+
+describe("들어와 있는 상대의 걸음", () => {
+  it("자리가 드문드문 와도 받은 자리에 먼저 닿아 섰다 가기를 되풀이하지 않고, 가는 쪽을 보며 이어 걷는다", () => {
+    const { a, b, run } = pair();
+    a.stage.link();
+    run(1.5);
+    expect(b.hud?.isLinked).toBe(false);
+    movingMs = 450;
+    const toward = a.me.x < 1000 ? 1 : -1;
+    const from = a.me.x;
+    let stood = 0;
+    let turned = Infinity;
+    a.stage.steer(toward, 0);
+    // 처음 한 번은 간격을 모르는 채로 걷는다.
+    run(1);
+    run(3, () => {
+      if (!b.mate.isWalking) stood += 1;
+      turned = Math.min(turned, b.mate.pose.yaw * toward);
+    });
+    a.stage.steer(0, 0);
+    expect(Math.abs(a.me.x - from)).toBeGreaterThan(500);
+    expect(stood).toBe(0);
+    expect(turned).toBeGreaterThan(0.7);
+    run(3);
+    expect(Math.abs(b.mate.x - a.me.x)).toBeLessThan(4);
   });
 });
 

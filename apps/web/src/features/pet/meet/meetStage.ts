@@ -130,6 +130,10 @@ const LEAD_SECONDS = 2.5;
 /** 손을 잡은 둘의 거리가 LINK_GAP에서 이만큼 벗어나면 따라가는 쪽이 자리를 고친다. 캐릭터 배율을 곱해 쓴다 */
 const LINK_SLACK = 10;
 /** 손을 잡고 따라 걷는 캐릭터는 앞선 쪽이 이만큼(초) 뒤에 가 있을 자리로 걷는다. 다 와서 걸음을 늦추는 만큼 뒤처지지 않게 한다 */
+/** 받은 자리까지 걸어가는 데 들이는 시간(초). 자리가 이보다 드물게 오면 그 간격의 TOLD_STRETCH배를 들인다. TOLD_GAP_MAX보다 오래 안 왔으면 서 있다가 새로 걷는 것으로 본다 */
+const TOLD_WITHIN = 0.32;
+const TOLD_STRETCH = 1.4;
+const TOLD_GAP_MAX = 1.2;
 const LINK_AHEAD = 0.27;
 /** 손을 잡은 상대의 반대쪽으로 넘어갈 때 앞뒤로 비켜 가는 폭과, 그렇게 비킨 채로 지나가는 좌우 폭. 손이 닿는 거리의 배수다 */
 const LINK_AROUND = 0.4;
@@ -1161,11 +1165,14 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       } else {
         if (mateSeat) settleMate();
         const apart = Math.hypot(to.x - mate.x, (to.ground - mate.ground) * DEPTH);
+        // 걷는 상대의 자리가 드문드문 오면 받은 자리에 먼저 닿아서, 다음 자리가 올 때까지 정면을 보고 섰다가 다시 걷는다. 지난 자리와의 간격보다 오래 걸리게 늦춰서 이어 걷는다.
+        const since = time - mateMovedAt;
+        const within = since < TOLD_GAP_MAX ? Math.max(TOLD_WITHIN, since * TOLD_STRETCH) : TOLD_WITHIN;
         if (apart > 8) mateMovedAt = time;
         // 내 옆에 세워 둔 동안에는 받은 자리로 끌고 가지 않는다.
         if (!isLed) {
           if (apart > 700) mate.moveTo(to.x, to.ground);
-          else if (apart > 8 && !happened.some(event => event.k === "duo" || event.k === "act")) mate.walkTo(to, undefined, false, clamp(apart / 0.32, 80, 460));
+          else if (apart > 8 && !happened.some(event => event.k === "duo" || event.k === "act")) mate.walkTo(to, undefined, false, clamp(apart / within, 80, 460));
         }
       }
       for (const event of happened) applyEvent(event);
