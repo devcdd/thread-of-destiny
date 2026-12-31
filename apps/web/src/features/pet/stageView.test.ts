@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ART_HEIGHT, fullShot, glideAt, homeShot, mixShot, panReachOf, restShot, STAGE_FLOOR_END, WALL_REACH } from "./stageView";
+import { ART_HEIGHT, canvasRatioOf, fullShot, glideAt, homeShot, mixShot, panReachOf, restShot, STAGE_FLOOR_END, WALL_REACH } from "./stageView";
 
 const seenOf = (height: number, { zoom, top }: { zoom: number; top: number }) => ({ above: top / zoom, below: (height - top) / zoom - ART_HEIGHT });
 
@@ -97,5 +97,32 @@ describe("glideAt", () => {
 describe("mixShot", () => {
   it("화면에 보이는 자리가 곧게 움직이게 zoom과 top을 같은 비율로 섞는다", () => {
     expect(mixShot({ zoom: 1, top: 20 }, { zoom: 1.5, top: 140 }, 0.5)).toEqual({ zoom: 1.25, top: 80 });
+  });
+});
+
+describe("canvasRatioOf", () => {
+  it("패널이 붙은 낮은 방은 기기 배율대로 그린다", () => {
+    expect(canvasRatioOf(390, 383, 3)).toBe(3);
+    expect(canvasRatioOf(375, 300, 2)).toBe(2);
+  });
+
+  it("기기 배율이 3을 넘거나 1보다 작아도 1과 3 사이로 그린다", () => {
+    expect(canvasRatioOf(360, 300, 4)).toBe(3);
+    expect(canvasRatioOf(360, 300, 0.5)).toBe(1);
+    expect(canvasRatioOf(360, 300, Number.NaN)).toBe(1);
+  });
+
+  it("화면을 다 채운 방은 픽셀 수가 상한을 넘지 않게 배율을 낮춘다", () => {
+    for (const [width, height, deviceRatio] of [[390, 844, 3], [430, 932, 3], [412, 915, 2.625], [768, 1000, 2]] as const) {
+      const ratio = canvasRatioOf(width, height, deviceRatio);
+      expect(ratio).toBeLessThan(deviceRatio);
+      expect(width * height * ratio * ratio).toBeLessThanOrEqual(2_400_000 + 1);
+      expect(ratio).toBeGreaterThan(1.7);
+    }
+  });
+
+  it("상한 안에 드는 화면은 다 채운 방도 기기 배율대로 그린다", () => {
+    expect(canvasRatioOf(375, 667, 2)).toBe(2);
+    expect(canvasRatioOf(390, 844, 2)).toBe(2);
   });
 });

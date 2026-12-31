@@ -8,7 +8,7 @@ import type { ICharacterSpec } from "./parts.js";
 import { toStage } from "./rig";
 import { createMarks } from "./stageMarks";
 import { createRoom, type IBackdrop, type TSky } from "./stageRoom";
-import { ART_HEIGHT, CENTER_X, glideAt, mixShot, panReachOf, ROOM_SPAN, STAGE_FLOOR_END, WALL_REACH, type IShot, type TFraming } from "./stageView";
+import { ART_HEIGHT, canvasRatioOf, CENTER_X, glideAt, mixShot, panReachOf, ROOM_SPAN, STAGE_FLOOR_END, WALL_REACH, type IShot, type TFraming } from "./stageView";
 import { FULL_VIEW_MS } from "./useFullView";
 
 /** 연인 키우기 방을 움직이고 손가락을 받는다. React는 무엇을 보여 줄지만 넘기고 움직임은 모두 여기서 계산한다. 그리는 일은 painter가 맡는다 */
@@ -197,7 +197,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
   /** 구도 종류가 바뀔 때는 구도를 부드럽게 옮기고, 화면 크기만 바뀌면 바로 맞춘다 */
   const resize = (width: number, height: number, target: IShot, nextFraming: TFraming, nextCover: IStageCover = NO_COVER) => {
     if (width === 0 || height === 0) return;
-    const ratio = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
+    const ratio = canvasRatioOf(width, height, window.devicePixelRatio);
     const isSameCanvas = css.width === width && css.height === height && css.ratio === ratio;
     const isSameCover = cover.bottom === nextCover.bottom && cover.side === nextCover.side;
     if (isSameCanvas && nextShot.zoom === target.zoom && nextShot.top === target.top && framing === nextFraming && isSameCover) return;

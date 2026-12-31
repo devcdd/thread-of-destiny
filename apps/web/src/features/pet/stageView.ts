@@ -24,6 +24,15 @@ export const WALL_REACH = 470;
 /** 방 바닥을 그려 두는 끝. 버튼 묶음 뒤로 비치는 바닥까지 덮는다 */
 export const STAGE_FLOOR_END = 640;
 
+/** canvas에 그릴 픽셀 수의 상한. 화면을 다 채운 방은 패널이 붙은 방보다 2배 넘게 넓어서, 큰 화면에서는 이만큼만 그리고 늘려 보여 준다 */
+const PIXEL_BUDGET = 2_400_000;
+
+/** width x height(CSS px)의 canvas를 그릴 배율. 기기 배율을 따르되 3배와 PIXEL_BUDGET을 넘기지 않는다 */
+export const canvasRatioOf = (width: number, height: number, deviceRatio: number) => {
+  const ratio = Math.min(3, Math.max(1, deviceRatio || 1));
+  return Math.max(1, Math.min(ratio, Math.sqrt(PIXEL_BUDGET / Math.max(1, width * height))));
+};
+
 /** panel은 아래에 패널이 붙은 낮은 방, home은 화면을 다 채운 평소 방, close는 캐릭터를 가까이 당긴 크게 보기다 */
 export type TFraming = "panel" | "home" | "close";
 /** home에서 아래 버튼 묶음 위로 보여 줄 앞쪽 바닥 */
