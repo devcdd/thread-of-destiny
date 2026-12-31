@@ -125,10 +125,12 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
     setIsLevelOpen(true);
   };
 
+  // 레벨 보상은 레벨 창 위에 받은 실타래 창이 또 떠서, 둘 다 닫힌 뒤에 센다.
+  const tally = { points, knowsPoints: !!gifts, holdsPoints: isLevelOpen || isWalletOpen };
   const status = pet && (
     <StatusCard
+      {...tally}
       affection={affection}
-      points={points}
       hasReward={hasReward}
       isFever={!!affection?.fever}
       onOpenLevel={openLevel}
@@ -137,7 +139,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
   );
 
   // 외형과 상점은 캐릭터 머리가 위 버튼 줄까지 올라와서, 값을 치를 실타래만 오른쪽에 두고 가운데를 비운다.
-  const wallet = <StatusCard points={points} hasReward={false} isFever={false} onOpenLevel={openLevel} onOpenWallet={() => setIsWalletOpen(true)} />;
+  const wallet = <StatusCard {...tally} hasReward={false} isFever={false} onOpenLevel={openLevel} onOpenWallet={() => setIsWalletOpen(true)} />;
 
   const topBar = (
     <>

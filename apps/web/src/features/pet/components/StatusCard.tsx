@@ -1,7 +1,8 @@
 import type { IPetAffection } from "@/features/pet/api";
 import { cx, TAP_AREA_Y } from "@/shared/ui/ui";
-import { AffectionIcon, YarnBallIcon } from "./PetIcons";
+import { AffectionIcon } from "./PetIcons";
 import { levelProgressOf, XP_GREEN } from "./XpTrack";
+import { YarnTally } from "./YarnTally";
 
 /**
  * 나가기 버튼 오른쪽에 묶어 둔 애정 레벨과 내 실타래. 레벨은 레벨 팝업을, 실타래는 실타래 창을 연다.
@@ -10,6 +11,8 @@ import { levelProgressOf, XP_GREEN } from "./XpTrack";
 export const StatusCard = ({
   affection,
   points,
+  holdsPoints = false,
+  knowsPoints,
   hasReward,
   isFever,
   onOpenLevel,
@@ -17,6 +20,10 @@ export const StatusCard = ({
 }: {
   affection?: IPetAffection;
   points: number;
+  /** 팝업이 화면을 가려서 바뀐 실타래를 아직 세지 않는다 */
+  holdsPoints?: boolean;
+  /** points가 서버에서 막 받은 수인지. 아니면 바뀌어도 받거나 쓴 것으로 세지 않는다 */
+  knowsPoints: boolean;
   hasReward: boolean;
   isFever: boolean;
   onOpenLevel: () => void;
@@ -53,9 +60,8 @@ export const StatusCard = ({
           <span className="h-4 w-px shrink-0 bg-[#4a332b]/20" aria-hidden />
         </>
       )}
-      <button type="button" onClick={onOpenWallet} aria-label={`내 실타래 ${yarn}개`} className={cx(part, "gap-1 pr-3", level === undefined ? "pl-3" : "pl-2")}>
-        <YarnBallIcon className="size-5.5 shrink-0" />
-        <span className="tabular-nums">{yarn}</span>
+      <button type="button" onClick={onOpenWallet} aria-label={`내 실타래 ${yarn}개`} className={cx(part, "pr-3", level === undefined ? "pl-3" : "pl-2")}>
+        <YarnTally value={points} isHeld={holdsPoints} isKnown={knowsPoints} />
       </button>
     </div>
   );
