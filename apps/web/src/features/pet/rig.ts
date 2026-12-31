@@ -381,11 +381,14 @@ const liftOfBoth = (pose: IPose): IPoint => ({
 
 const ARM_REST: IPoint = { x: HANDS.down.x - SHOULDER.x, y: HANDS.down.y - SHOULDER.y };
 
+/** 팔을 늘이는 기본 한도. 이보다 길면 팔이 막대처럼 보여서, 닿지 않는 거리는 다가서거나 몸을 기울여 줄인다 */
+export const ARM_REACH = 1.12;
+
 /**
  * 내린 팔의 손이 그림판의 (x, y)에 닿는 팔 각도와 길이. bend는 그때 허리를 민 폭이다.
  * 팔이 못 가는 쪽이면 가장 가까운 각도로 자르고, 길이는 max배까지만 늘인다
  */
-export const armTo = (isRight: boolean, x: number, y: number, bend = 0, max = 1.8): { angle: number; reach: number } => {
+export const armTo = (isRight: boolean, x: number, y: number, bend = 0, max = ARM_REACH): { angle: number; reach: number } => {
   const straight = x - bend * ramp(186, 122, y);
   const dx = (isRight ? 200 - straight : straight) - SHOULDER.x;
   const dy = y - SHOULDER.y;

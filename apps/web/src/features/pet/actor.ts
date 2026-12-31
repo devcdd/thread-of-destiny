@@ -1,4 +1,4 @@
-import { armTo, CENTER, GROUND_Y, restPose, toRest, toStage, type IPlace, type IPose, type IPull } from "./rig";
+import { ARM_REACH, armTo, CENTER, GROUND_Y, restPose, toRest, toStage, type IPlace, type IPose, type IPull } from "./rig";
 import type { IPoint } from "./ink";
 import { clamp, ease, easeBack, easeIn, easeOut, pulse, track } from "./timing";
 
@@ -200,7 +200,7 @@ const HUG_LIFT = 15;
 export const LINK_GAP = 118;
 /** 팔을 거의 옆으로 들어야 그 거리에서 손이 닿는다. 든 팔 그림으로 넘어가는 각도(0.8)보다 작게 둔다 */
 const LINK_ARM = 0.7;
-const LINK_REACH = 1.12;
+const LINK_REACH = ARM_REACH;
 /** 손을 잡고 걸을 때 몸을 숙이는 정도와, 기운 몸의 각도를 팔의 각도로 되돌리는 비율 */
 const LINK_LEAN = 0.5;
 const LINK_LEVEL = 1.5;
@@ -247,8 +247,9 @@ const CHANNELS = {
   bend: [2.4, 0.5],
   armL: [3.6, 0.45],
   armR: [3.6, 0.45],
-  reachL: [4, 0.7],
-  reachR: [4, 0.7],
+  // 팔의 길이는 출렁이면 한도를 넘어서 지나치지 않게 한다.
+  reachL: [4.4, 1],
+  reachR: [4.4, 1],
   foldL: [3.6, 0.5],
   foldR: [3.6, 0.5],
   legLx: [7, 0.7],
@@ -302,6 +303,12 @@ const REST: Record<TChannel, number> = {
   rise: 0,
 };
 
+/** 손을 머리 옆으로 올리는 손 흔들기, 만세, 하품에서 소매를 늘이는 정도. 팔이 머리 너비의 반보다 짧아서 그대로 들면 손이 머리 뒤에 가린다 */
+const RAISED_REACH = 0.5;
+/** 쓰다듬기와 하이파이브가 아직 쓰는 긴 팔. 다가서는 거리를 고칠 때 ARM_REACH로 내린다 */
+const LONG_REACH = 1.8;
+/** 우산을 받친 팔은 허리를 밀어도 손이 손잡이에서 떨어지지 않을 만큼만 더 늘인다 */
+const GRIP_REACH = 1.2;
 /** 뛰어오르는 동작 동안 몸이 눌리고 늘어나는 용수철. 머리가 몸의 반이 넘어서 많이 출렁이면 머리가 옆으로 퍼져 보인다 */
 const LEAP_TEMPO = [4.4, 0.42] as const;
 /** 뛰었다가 내려앉을 때와 들었다 놓쳐서 떨어졌을 때 몸이 눌리는 빠르기. 떨어졌을 때는 세게 떨어져도 이보다 더 눌리지 않는다 */
@@ -480,9 +487,9 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     };
     const cheer = (k: number) => {
       target[farArm] = Math.max(target[farArm], 0.95 * k);
-      target[farReach] = Math.max(target[farReach], 1 + 0.3 * k);
+      target[farReach] = Math.max(target[farReach], 1 + (ARM_REACH - 1) * k);
       target[nearArm] = Math.max(target[nearArm], 0.95 * k);
-      target[nearReach] = Math.max(target[nearReach], 1 + 0.3 * k);
+      target[nearReach] = Math.max(target[nearReach], 1 + (ARM_REACH - 1) * k);
     };
     const hop = (height: number, seconds: number) => jumpTo({ x, ground, lift: 0 }, height, seconds, () => (channels.stretch.v -= LEAP_THUD));
     /** 안고 있던 하트가 작은 하트로 흩어진다. 돌보기가 끝나면 든 하트가 바로 없어져서, 그 직전에 터뜨려 사라진 까닭을 보여 준다 */
@@ -508,12 +515,21 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         }
         const isLeft = holding === "right" || shelter > 0;
         const lean = isLeft ? -1 : 1;
-        // 위팔은 옆으로 뻗어 두고 팔꿈치 위만 흔든다. 어깨에서 통째로 들면 머리가 커서 팔이 볼을 덮는다.
-        target[isLeft ? "armL" : "armR"] = (0.84 + swing * 0.05) * fade;
-        target[isLeft ? "reachL" : "reachR"] = 1 + fade;
-        target[isLeft ? "foldL" : "foldR"] = (0.98 + swing * 0.3) * fade;
-        target.tilt = -0.05 * lean * fade;
-        target.bend = -3 * lean * fade;
+        // 손이 머리 옆으로 나올 만큼만 소매를 늘이고, 머리를 반대쪽으로 기울여 자리를 낸다.
+        const up = track(t, [[0, 0], [0.1, -0.16, easeOut], [0.34, 1, easeBack], [seconds - 0.42, 1], [seconds - 0.12, 0]]);
+        const on = clamp(up, 0, 1);
+        const flap = Math.sin((t - 0.34) * 13) * on;
+        tempo[isLeft ? "foldL" : "foldR"] = [5.5, 0.6];
+        target[isLeft ? "armL" : "armR"] = 0.9 * up + 0.04 * flap;
+        target[isLeft ? "reachL" : "reachR"] = 1 + RAISED_REACH * on;
+        target[isLeft ? "foldL" : "foldR"] = (0.95 + 0.34 * flap) * on;
+        target[isLeft ? "armR" : "armL"] = 0.12 * on;
+        target.tilt = -lean * (0.09 * on - 0.02 * flap);
+        target.headX = -lean * 4 * on;
+        target.bend = -3 * lean * on;
+        target.sway = lean * (0.03 * on + 0.01 * flap);
+        target.rise = 2.5 * on;
+        target.stretch = -0.04 * Math.max(0, -up) + 0.03 * on;
         break;
       }
       case "cheer":
@@ -527,7 +543,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         if (passed(0.18, dt)) jumpTo({ x, ground, lift: 0 }, name === "show" ? 15 : 24, 0.44, () => (channels.stretch.v -= LEAP_THUD));
         const up = clamp((t - 0.14) / 0.12, 0, 1) * clamp(left / 0.2, 0, 1);
         // 만세는 팔꿈치를 굽혀 손을 머리 옆으로 올린다. 새 옷을 보여 줄 때는 옷이 가리지 않게 옆으로만 벌린다.
-        const [height, reach, fold] = name === "cheer" ? [0.92, 1, 0.86] : [0.92, 0.3, 0];
+        const [height, reach, fold] = name === "cheer" ? [0.92, RAISED_REACH, 0.86] : [0.92, ARM_REACH - 1, 0];
         target.armL = target.armR = t < 0.16 ? -0.16 : height * up;
         target.reachL = target.reachR = 1 + reach * up;
         target.foldL = target.foldR = fold * up;
@@ -553,7 +569,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         const up = ease(t / 0.75) * (1 - ease((t - 1.4) / 0.3));
         const after = ease((t - 1.45) / 0.2) * clamp(left / 0.3, 0, 1);
         target.armL = target.armR = 0.86 * up + Math.sin(t * 24) * 0.03 * up;
-        target.reachL = target.reachR = 1 + 0.85 * up;
+        target.reachL = target.reachR = 1 + RAISED_REACH * up;
         target.foldL = target.foldR = 0.95 * up;
         target.stretch = 0.09 * up - 0.05 * after;
         target.pitch = -0.6 * up + 0.35 * after;
@@ -858,10 +874,12 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       }
       case "stroke": {
         const [arm, reach] = side > 0 ? (["armR", "reachR"] as const) : (["armL", "reachL"] as const);
+        // 팔을 늘이는 대신 만지는 쪽으로 몸을 기울여 손을 보낸다.
         target[arm] = (0.92 + Math.sin(t * 9.5) * 0.1) * fade;
-        target[reach] = 1 + 0.42 * fade;
+        target[reach] = 1 + (ARM_REACH - 1) * fade;
         target.yaw = 0.7 * side * fade;
-        target.bend = 3.5 * side * fade;
+        target.bend = 5 * side * fade;
+        target.sway = 0.06 * side * fade;
         break;
       }
       case "caress": {
@@ -872,7 +890,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
           // 볼을 잡고 말랑말랑 늘인다.
           closeTo(CHEEK_APART, hold(0, 2.3, 0.3, 0.35));
           const pull = 0.5 - 0.5 * Math.cos((t - 0.5) * 7.5);
-          reachTo(onMate(50 - 9 * pull * on, 108), on);
+          reachTo(onMate(50 - 9 * pull * on, 108), on, LONG_REACH);
           target.bend = side * 2 * on;
           break;
         }
@@ -969,7 +987,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
           closeTo(FIVE_APART, hold(0, 1.3, 0.25, 0.3));
           const low = hold(0.14, LOW + 0.03, 0.18, 0.14);
           const high = hold(0.62, HIGH + 0.12, 0.18, 0.2);
-          const lowHand = handTo(palm(162));
+          const lowHand = handTo(palm(162), LONG_REACH);
           const highHand = handTo(palm(104, span(HIGH, HIGH + 0.1) * 12), 1.9);
           target[nearArm] = lowHand.angle * low + highHand.angle * high - 0.25 * hold(0.46, 0.6, 0.1, 0.08);
           target[nearReach] = 1 + (lowHand.reach - 1) * low + (highHand.reach - 1) * high;
@@ -1310,7 +1328,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     const raise = (1 - downY) * 0.85;
     target.armL = raise - downX * 0.9 + 0.2 + (0.5 + Math.sin(time * 13) * 0.35) * struggle;
     target.armR = raise + downX * 0.9 + 0.2 + (0.5 - Math.sin(time * 13) * 0.35) * struggle;
-    target.reachL = target.reachR = 1.06 + 0.2 * struggle;
+    target.reachL = target.reachR = 1.04 + (ARM_REACH - 1.04) * struggle;
     target.hairX = downX * 24;
     target.hairY = (downY - 1) * 18;
     target.skirt = downX * 16;
@@ -1323,7 +1341,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
   /** 물건을 든 팔은 조금만 들고 옆으로 뺀다. 빈손처럼 높이 들면 물건이 얼굴을 덮는다 */
   const steadyHands = () => {
     const steady = (arm: "armL" | "armR", reach: "reachL" | "reachR", fold: "foldL" | "foldR") => {
-      target[reach] = 1 + Math.max(0, target[arm]) * 0.25;
+      target[reach] = Math.min(ARM_REACH, 1 + Math.max(0, target[arm]) * 0.25);
       target[arm] = clamp(target[arm] * 0.45, -0.12, 0.6);
       target[fold] = 0;
     };
@@ -1458,14 +1476,13 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     if (link !== 0 && mode === "free" && !act && !jump) {
       // 출렁이다 든 팔 그림으로 넘어가면 팔이 한 번 튄다.
       tempo[link > 0 ? "armR" : "armL"] = [3.6, 0.85];
-      tempo[link > 0 ? "reachR" : "reachL"] = [3.6, 1];
       // 몸이 기운 만큼 팔을 올리거나 내려서 손의 높이를 지킨다. 든 팔 그림으로 넘어가는 각도(0.8)는 넘기지 않는다.
       target[link > 0 ? "armR" : "armL"] = clamp(LINK_ARM + link * channels.sway.p * LINK_LEVEL, 0.5, 0.77);
       target[link > 0 ? "reachR" : "reachL"] = LINK_REACH;
     }
     steadyHands();
     if (shelter && mode === "free" && !act?.duet) {
-      const grip = armTo(shelter > 0, shelter > 0 ? GRIP.x : 200 - GRIP.x, GRIP.y, channels.bend.p);
+      const grip = armTo(shelter > 0, shelter > 0 ? GRIP.x : 200 - GRIP.x, GRIP.y, channels.bend.p, GRIP_REACH);
       target[shelter > 0 ? "armR" : "armL"] = grip.angle;
       target[shelter > 0 ? "reachR" : "reachL"] = grip.reach;
       target[shelter > 0 ? "foldR" : "foldL"] = 0;

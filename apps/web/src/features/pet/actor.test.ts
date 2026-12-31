@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createActor, DUET_VARIANTS, LINK_GAP, strideSeconds, type IWorld, type TAct, type THolding, type TMark } from "./actor";
+import { createActor, DUET_VARIANTS, GRIP, LINK_GAP, strideSeconds, type IWorld, type TAct, type THolding, type TMark } from "./actor";
 import type { ICharacterSpec } from "./parts.js";
 import { figureOf, toStage, warpOf } from "./rig";
 
@@ -27,6 +27,7 @@ const createWorld = (overrides: Partial<IWorld> = {}) => {
   return { world, marks };
 };
 
+const SPEC: ICharacterSpec = { hair: ["bang", "#3a312b"], top: ["tee", "#ffffff"], bottom: ["jeans", "#5b6b8c"] };
 const START = { x: 180, ground: 296 };
 const FACE = { x: 180, y: 190 };
 
@@ -408,6 +409,55 @@ describe("혼자 하는 동작", () => {
     }
   });
 
+  it("손 흔들기, 만세, 하품만 소매를 1.5배까지 늘이고 그 밖의 동작은 팔을 1.12배 넘게 늘이지 않는다", () => {
+    const RAISED = new Set<TAct>(["wave", "cheer", "yawn"]);
+    const acts: TAct[] = ["wave", "hop", "dance", "yawn", "look", "sit", "hungry", "sulk", "admire", "show", "land", "eat", "pat", "hug", "love", "listen", "stroll", "sleep", "poked", "cheer", "stroke"];
+    for (const holding of ["none", "right", "each"] as const) {
+      for (const name of acts) {
+        const { reach } = rangeOf(name, holding);
+        expect(reach, `${name}, ${holding}`).toBeLessThanOrEqual(RAISED.has(name) ? 1.5 : 1.12);
+        if (RAISED.has(name) && holding === "none") expect(reach, name).toBeGreaterThan(1.4);
+      }
+    }
+  });
+
+  it("들려서 버둥거릴 때도 팔을 1.12배 넘게 늘이지 않는다", () => {
+    const { world } = createWorld();
+    const actor = createActor(START);
+    dragFace(actor, world, { x: 180, y: 90 });
+    let reach = 1;
+    run(actor, world, 2, () => (reach = Math.max(reach, actor.pose.reachL, actor.pose.reachR)));
+    expect(actor.mode).toBe("held");
+    expect(reach).toBeGreaterThan(1.03);
+    expect(reach).toBeLessThanOrEqual(1.12);
+  });
+
+  it("우산을 받친 손은 걸으면서 허리를 밀어도 손잡이에서 떨어지지 않고 팔은 1.2배까지만 늘인다", () => {
+    const { world } = createWorld({ left: -5000, right: 5000 });
+    for (const [side, toward] of [
+      [1, 1],
+      [1, -1],
+      [-1, 1],
+    ] as const) {
+      const actor = createActor(START);
+      actor.setDriven(true);
+      actor.setShelter(side);
+      run(actor, world, 0.6);
+      const seen = { reach: 1, off: 0 };
+      for (let frame = 0; frame < 150; frame += 1) {
+        actor.steer(frame < 110 ? toward : 0, 0, 210);
+        actor.update(1 / 60, world);
+        const fist = { x: 0, y: 0 };
+        warpOf(side > 0 ? "arm-r" : "arm-l", figureOf(SPEC), actor.pose, actor.place)(100 + side * 42.5, 163.5, fist);
+        const grip = toStage(actor.place, side > 0 ? GRIP.x : 200 - GRIP.x, GRIP.y);
+        seen.reach = Math.max(seen.reach, side > 0 ? actor.pose.reachR : actor.pose.reachL);
+        seen.off = Math.max(seen.off, Math.hypot(fist.x - grip.x, fist.y - grip.y));
+      }
+      expect(seen.reach, `${side}, ${toward}`).toBeLessThanOrEqual(1.2);
+      expect(seen.off, `${side}, ${toward}`).toBeLessThan(9);
+    }
+  });
+
   it("안고 있던 하트는 끝나기 직전에 작은 하트로 흩어진다", () => {
     for (const name of ["hug", "love"] as const) {
       const { world, marks } = createWorld();
@@ -488,7 +538,6 @@ describe("직접 몰기", () => {
 });
 
 describe("둘이 하는 동작", () => {
-  const SPEC: ICharacterSpec = { hair: ["bang", "#3a312b"], top: ["tee", "#ffffff"], bottom: ["jeans", "#5b6b8c"] };
   const SCALE = 0.83;
 
   /** 상대 쪽 주먹이 화면의 어디에 있는지 */

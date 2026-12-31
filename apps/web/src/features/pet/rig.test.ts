@@ -205,7 +205,7 @@ describe("rig", () => {
   });
 
   it("팔이 닿지 않는 자리는 길이를 한도까지만 늘인다", () => {
-    expect(armTo(false, -80, 135).reach).toBe(1.8);
+    expect(armTo(false, -80, 135).reach).toBe(1.12);
     expect(armTo(false, -80, 135, 0, 1.5).reach).toBe(1.5);
   });
 
