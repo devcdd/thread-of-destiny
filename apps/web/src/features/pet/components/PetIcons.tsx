@@ -256,7 +256,7 @@ export const FaceIcon = ({ className }: { className?: string }) => (
   </Doodle>
 );
 
-/** 집 꾸미기 탭과 가구 칸. 창문이 달린 작은 집 */
+/** 집 꾸미기와 가구 칸. 창문이 달린 작은 집 */
 export const HouseIcon = ({ className }: { className?: string }) => (
   <Doodle className={className}>
     <path d="M11.4 22.4v16.4h25.2V22.4" fill="#fdf3e6" />
@@ -266,7 +266,7 @@ export const HouseIcon = ({ className }: { className?: string }) => (
   </Doodle>
 );
 
-/** 돌보기 탭. 하트를 품은 손바닥 대신 큰 하트 */
+/** 연인 키우기를 가리키는 그림. 하트를 품은 손바닥 대신 큰 하트 */
 export const CareIcon = ({ className }: { className?: string }) => (
   <Doodle className={className}>
     <path d="M24 39c-8.6-5.8-15-11.4-15-18 0-4.6 3.2-8 7.4-8 3.4 0 5.8 2 7.6 5 1.8-3 4.2-5 7.6-5 4.2 0 7.4 3.4 7.4 8 0 6.6-6.4 12.2-15 18Z" fill="#f7b2c4" />
@@ -274,7 +274,7 @@ export const CareIcon = ({ className }: { className?: string }) => (
   </Doodle>
 );
 
-/** 상점 탭. 줄무늬 차양을 단 작은 가게 */
+/** 상점. 줄무늬 차양을 단 작은 가게 */
 export const ShopIcon = ({ className }: { className?: string }) => (
   <Doodle className={className}>
     <path d="M10.4 21.6v17.6h27.2V21.6" fill="#fdf3e6" />
@@ -562,6 +562,14 @@ export const RoomIcon = ({ className }: { className?: string }) => (
     <path d="M18.5 14.4v9.4" strokeWidth={1.8} />
     <path d="M32.2 25.6c-.2-3.4-1.6-5.6-4-6.6M32.2 25.6c.2-4 1.6-6.4 4-7.4" stroke="#5f9a5c" />
     <path d="M29 26h6.6l-1 6.2h-4.6Z" fill="#e8a27a" strokeWidth={2.2} />
+  </Doodle>
+);
+
+/** 돌보기로 돌아가는 화살표 */
+export const BackIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M21.4 10.6 9.6 24l11.8 13.4" stroke="currentColor" strokeWidth={4} />
+    <path d="M10.6 24c9.4-.5 19-.5 28 .2" stroke="currentColor" strokeWidth={4} />
   </Doodle>
 );
 

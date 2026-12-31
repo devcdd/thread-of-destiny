@@ -36,7 +36,7 @@ const DISCARD_TEXTS: Record<TDraftKind, { title: string; description: string; co
 // 시간이 지나 줄어든 게이지와 풀린 기분을 화면을 켜 둔 채로도 따라간다. 상대가 바꾼 것은 ChangeWatcher가 더 빨리 알려 준다.
 const PET_REFRESH_MS = 60_000;
 
-/** 상대 캐릭터 키우기 화면. 위에는 방과 캐릭터, 아래에는 돌보기 버튼이나 꾸미기 고르개가 있다 */
+/** 상대 캐릭터 키우기 화면. 방이 화면을 다 채우고 그 위에 게이지와 돌보기 버튼이 뜬다. 외형, 집 꾸미기, 상점에 들어가면 방 아래에 고르개가 붙는다 */
 export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolean }) => {
   usePageScrollLock();
   const petQuery = usePet({ refetchInterval: PET_REFRESH_MS });
@@ -53,7 +53,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
   // 실타래 창과 같은 수를 보여 준다. pet의 수는 다른 화면에서 받거나 쓴 뒤에 늦게 바뀐다.
   const points = gifts?.points ?? pet?.points ?? 0;
   const fullView = useFullView();
-  // 크게 보는 동안 받은 선물 팝업에서 꾸미러 가면 가려진 고르개를 다시 보여 준다.
+  // 크게 보는 동안 받은 선물 팝업에서 꾸미러 가면 고르개가 붙은 방으로 돌아온다.
   useEffect(() => {
     if (startTab) fullView.close();
   }, [startTab]);
@@ -125,7 +125,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
 
   const status = pet && (
     <StatusCard
-      level={affection?.level}
+      affection={affection}
       points={points}
       hasReward={hasReward}
       isFever={!!affection?.fever}
@@ -176,9 +176,9 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
   );
 
   return (
-    // 화면 높이에 맞춰 방과 탭은 고정하고, 아래 패널만 안에서 스크롤한다. 하단 탭이 없어서 방이 맨 위부터 화면 끝까지 채운다.
-    // --room은 평소 방 높이, --bar는 크게 보기에서도 남는 경험치 막대와 게이지 줄의 높이다.
-    <main className="relative mx-auto flex h-dvh max-w-3xl flex-col overflow-hidden game-page [--bar:calc(3.625rem+env(safe-area-inset-bottom))] [--room:calc(min(390px,max(250px,100dvh-460px))+env(safe-area-inset-top))]">
+    // 하단 탭이 없어서 방이 맨 위부터 화면 끝까지 채운다. 외형, 집 꾸미기, 상점에서는 방을 줄이고 아래에 붙는 패널만 안에서 스크롤한다.
+    // --room은 패널이 붙을 때의 방 높이다.
+    <main className="relative mx-auto flex h-dvh max-w-3xl flex-col overflow-hidden game-page [--room:calc(min(390px,max(250px,100dvh-460px))+env(safe-area-inset-top))]">
       <h1 className="sr-only">{view === "mine" ? "내 캐릭터" : `${pet?.name || partnerName} 키우기`}</h1>
       {pet && view === "mine" && mine ? (
         <MyPetStatus
@@ -194,12 +194,10 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
           meetAt={pet.meet?.partnerAt}
           myName={me.user.nickname}
           petName={mine.name}
-          affection={mine.affection}
           partnerName={partnerName}
           topBar={topBar}
           fullView={fullView}
           onDrain={pet.devMode ? gauge => void drain("mine", gauge) : undefined}
-          onOpenLevel={openLevel}
         />
       ) : pet && pet.gender === null ? (
         <GenderSetup partnerName={partnerName} swapPrice={pet.genderSwapPrice} topBar={topBar} onPicked={() => setAsksName(true)} />
@@ -210,6 +208,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
           partnerName={partnerName}
           isQuiet={me.quietMode ?? false}
           topBar={topBar}
+          status={status}
           fullView={fullView}
           onDrain={pet.devMode ? gauge => void drain("partner", gauge) : undefined}
           onDraftChange={setDraftKind}

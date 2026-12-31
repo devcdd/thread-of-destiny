@@ -32,6 +32,10 @@ const HOME_FLOOR = 26;
 const HOME_SLACK = 60;
 /** home에서 남는 높이 가운데 앞쪽 바닥으로 돌리는 몫. 나머지는 벽이 된다 */
 const HOME_LIFT = 0.25;
+/** home에서 위아래 버튼 사이에 다 보여야 하는 그림 높이. 서 있는 캐릭터의 머리끝부터 앞쪽 바닥까지다 */
+const HOME_STAND = 271;
+/** 눕힌 폰처럼 낮은 화면에서도 방을 이보다 작게 줄이지는 않는다 */
+const HOME_MIN_ZOOM = 0.6;
 
 /** 평소 방. 그림을 방 아래에 붙인다 */
 export const restShot = (roomHeight: number, zoom: number): IShot => ({ zoom, top: roomHeight - ART_HEIGHT * zoom });
@@ -44,11 +48,11 @@ export const fullShot = (width: number, height: number, restZoom: number): IShot
 };
 
 /**
- * 화면을 다 채운 평소 방. 방 폭이 다 보이게 맞추고 바닥을 아래 버튼 묶음 위에 놓는다.
+ * 화면을 다 채운 평소 방. 방 폭이 다 보이게 맞추고 바닥을 아래 버튼 묶음 위에 놓는다. 화면이 낮아서 캐릭터가 버튼 사이에 다 들어가지 않으면 그만큼 방을 줄인다.
  * clear는 위아래에서 버튼이 덮는 높이(px)다. 그려 둔 벽과 바닥의 끝이 보이지 않는 데까지만 올리고 내린다
  */
 export const homeShot = (width: number, height: number, clear: { top: number; bottom: number }): IShot => {
-  const zoom = width / ROOM_SPAN;
+  const zoom = Math.min(width / ROOM_SPAN, Math.max(HOME_MIN_ZOOM, (height - clear.top - clear.bottom) / HOME_STAND));
   const rest = height - clear.bottom - (ART_HEIGHT + HOME_FLOOR) * zoom;
   const top = rest - Math.max(0, rest - clear.top - HOME_SLACK) * HOME_LIFT;
   return { zoom, top: Math.min(WALL_REACH * zoom, Math.max(top, height - STAGE_FLOOR_END * zoom)) };

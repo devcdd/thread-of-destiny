@@ -34,7 +34,7 @@ const ROOM_WIDTH = 3;
 export const FURNITURE_SHADE = "rgba(48, 38, 82, 0.12)";
 /** 벽을 그려 두는 끝. 그 아래는 바닥이 덮는다 */
 const WALL_END = 232;
-/** 바닥을 그려 두는 끝. 크게 보기에서 보이는 데보다 조금 더 그려서 시트보다 방이 먼저 움직여도 끝이 보이지 않는다 */
+/** 바닥을 그려 두는 끝. createRoom에 floorEnd를 주지 않으면 여기까지 그린다 */
 export const FLOOR_END = 490;
 /** 가구 그림에서 천장에 매단 끈이 시작하는 높이 */
 const CORD_FROM = -170;

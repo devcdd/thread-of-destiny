@@ -437,7 +437,17 @@ body {
   }
 }
 
-/* 패널 위에 놓는 두툼한 칸. 돌보기 버튼과 고른 탭, 상품 칸이 쓴다. 색은 --tile로 바꾼다 */
+/* 방 위에 띄우는 칸. 방 그림은 테마를 타지 않아서, 어두운 화면에서도 game-page의 밝은 색으로 둔다 */
+@utility game-float {
+  --color-paper: #f8ead7;
+  --color-card: #fffaf2;
+  --color-line: #ead6bb;
+  --color-ink: #4a332b;
+  --color-muted: #7f6250;
+  color: var(--color-ink);
+}
+
+/* 패널 위에 놓는 두툼한 칸. 고른 탭과 상품 칸이 쓴다. 색은 --tile로 바꾼다 */
 @utility game-tile {
   --tile-face: var(--tile, var(--color-card));
   --tile-edge: color-mix(in oklab, var(--tile-face) 80%, #8a5a41);
@@ -455,8 +465,8 @@ body {
   }
 }
 
-/* 아이콘 밑에 까는 둥근 받침. 사탕처럼 위가 밝고 아래에 두께가 있다. 색은 --plate로 준다 */
-@utility game-plate {
+/* 방 위에 띄우는 접시. 방 그림은 테마를 타지 않아서 어두운 화면에서도 밝은 접시로 둔다 */
+@utility game-plate-day {
   --plate-low: color-mix(in oklab, var(--plate) 80%, #8a4a2c);
   border-radius: 999px;
   background:
@@ -467,6 +477,11 @@ body {
     inset 0 0 0 1.5px rgb(255 255 255 / 0.55),
     0 2.5px 0 var(--plate-low),
     0 4px 7px -1px rgb(74 42 26 / 0.26);
+}
+
+/* 아이콘 밑에 까는 둥근 받침. 사탕처럼 위가 밝고 아래에 두께가 있다. 색은 --plate로 준다 */
+@utility game-plate {
+  @apply game-plate-day;
   @variant dark {
     background:
       radial-gradient(ellipse 58% 34% at 50% 14%, rgb(255 255 255 / 0.26), rgb(255 255 255 / 0) 100%),

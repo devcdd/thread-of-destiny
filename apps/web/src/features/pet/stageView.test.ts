@@ -40,6 +40,18 @@ describe("homeShot", () => {
   it("긴 화면에서도 방을 위쪽 버튼 밑으로 올리지 않는다", () => {
     expect(homeShot(390, 1100, clear).top).toBeGreaterThan(clear.top);
   });
+
+  it("눕힌 폰처럼 낮은 화면에서는 서 있는 캐릭터가 위아래 버튼 사이에 들어가게 방을 줄인다", () => {
+    const lying = { top: 104, bottom: 100 };
+    const shot = homeShot(768, 390, lying);
+    expect(shot.zoom).toBeLessThan(768 / 390);
+    expect(shot.top + (ART_HEIGHT - 245) * shot.zoom).toBeGreaterThanOrEqual(lying.top - 1e-6);
+    expect((390 - lying.bottom - shot.top) / shot.zoom - ART_HEIGHT).toBeGreaterThanOrEqual(26 - 1e-6);
+  });
+
+  it("아무리 낮아도 방을 0.6배보다 작게 줄이지 않는다", () => {
+    expect(homeShot(768, 300, { top: 104, bottom: 100 }).zoom).toBeCloseTo(0.6);
+  });
 });
 
 describe("fullShot", () => {

@@ -30,7 +30,7 @@ export const BED_FRONT: ReactNode = (
   </>
 );
 
-/** 이불 아래 침대 발치. 방 그림판 아래라서 크게 보기에서만 보인다 */
+/** 이불 아래 침대 발치. 방 그림판 아래라서 방이 화면 높이를 다 쓸 때만 보인다 */
 export const BED_FOOT: ReactNode = (
   <>
     <ellipse cx="180" cy="384" rx="122" ry="8" fill="#30263c" fillOpacity={0.13} stroke="none" />

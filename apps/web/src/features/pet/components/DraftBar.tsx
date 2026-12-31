@@ -4,7 +4,7 @@ import { FloatingBar, PRICED_BUTTON } from "./FloatingBar";
 import { UndoIcon } from "./PetIcons";
 import { YarnCount } from "./shop/YarnCount";
 
-/** 외형과 집 꾸미기에서 고치는 동안 뜨는 막대. 고친 것도 되돌릴 것도 없으면 숨겨서 게이지 줄이 보이게 한다. cost는 저장할 때 드는 실타래다 */
+/** 외형과 집 꾸미기에서 고치는 동안 뜨는 막대. 고친 것도 되돌릴 것도 없으면 숨겨서 시트 머리의 모드 이름이 보이게 한다. cost는 저장할 때 드는 실타래다 */
 export const DraftBar = <T,>({
   history,
   isSaving,

@@ -1,14 +1,17 @@
-import type { ReactNode } from "react";
+import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useMapWeather } from "@/features/map/queries";
 import type { IPet, TPetAction } from "@/features/pet/api";
 import { WALLS, type IHome } from "@/features/pet/home";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import type { TScene } from "@/features/pet/painter";
-import { FULL_VIEW_MS, type IFullView } from "@/features/pet/useFullView";
+import type { IStageCover } from "@/features/pet/petStage";
+import type { TFraming } from "@/features/pet/stageView";
+import type { IFullView } from "@/features/pet/useFullView";
 import { haptic } from "@/shared/lib/haptics";
 import { cx } from "@/shared/ui/ui";
 import { CameraIcon, DoodleButton, ShrinkIcon } from "./PetIcons";
 import { PetStage } from "./PetStage";
+import { RailKey } from "./RailKey";
 
 /** 재생할 돌보기 반응. key가 바뀌면 처음부터 다시 재생한다 */
 export interface IRoomReaction {
@@ -18,10 +21,21 @@ export interface IRoomReaction {
   scene?: TScene;
 }
 
-/** 캐릭터가 사는 방. 돌보는 동안에는 reaction에 맞춰 움직이고, 산책하면 공원으로, 노래하면 무대로 바뀐다 */
+const RAIL = "flex flex-col gap-1 [@media(max-height:700px)]:gap-0";
+const NO_COVER: IStageCover = { bottom: 0, side: 0 };
+
+/**
+ * 캐릭터가 사는 방. 돌보는 동안에는 reaction에 맞춰 움직이고, 산책하면 공원으로, 노래하면 무대로 바뀐다.
+ * isWide면 화면을 다 채우고 게이지 줄(hud), 양옆 버튼(leftRail, rightRail), 아래 버튼 묶음(dock)을 방 위에 띄운다. 아니면 패널이 붙는 높이까지만 차지하고 위 버튼 줄만 둔다
+ */
 export const Room = ({
   topBar,
-  corner,
+  hud,
+  leftRail,
+  rightRail,
+  dock,
+  isWide = false,
+  isDockHidden = false,
   fullView,
   spec,
   walkMate,
@@ -45,8 +59,16 @@ export const Room = ({
   weatherOf: "mine" | "partner";
   /** 방 위에 띄우는 나가기 버튼과 전환 스위치 */
   topBar: ReactNode;
-  /** 크게 보기 버튼 위에 띄우는 버튼 */
-  corner?: ReactNode;
+  /** 위 버튼 줄 바로 아래에 띄우는 게이지 줄 */
+  hud?: ReactNode;
+  /** 벽 쪽 양옆에 세로로 띄우는 버튼. RailKey로 감싸 넘긴다 */
+  leftRail?: ReactNode;
+  rightRail?: ReactNode;
+  /** 화면 아래에 띄우는 버튼 묶음. 캐릭터는 이 위까지만 걸어 나온다 */
+  dock?: ReactNode;
+  isWide?: boolean;
+  /** 산책처럼 장면이 바뀌는 동안 아래 버튼 묶음을 치운다. 자리는 그대로 잡아 둬서 방이 움직이지 않는다 */
+  isDockHidden?: boolean;
   /** 없으면 크게 보기 버튼을 두지 않는다 */
   fullView?: IFullView;
   spec: ICharacterSpec;
@@ -67,7 +89,7 @@ export const Room = ({
   staysPut?: boolean;
   /** 돌아다니지 않고 바닥에 앉아 기다리게 한다 */
   isWaiting?: boolean;
-  /** 방 왼쪽 아래에 띄우는 지금 기분 표시 */
+  /** 아래 버튼 묶음 바로 위 왼쪽에 띄우는 지금 기분 표시 */
   badge?: ReactNode;
   /** 캐릭터 머리 위에 띄우는 이름표 */
   nameTag?: ReactNode;
@@ -78,13 +100,35 @@ export const Room = ({
 }) => {
   const weather = useMapWeather(undefined, undefined);
   const mate = reaction?.action === "walk" ? walkMate : undefined;
-  const isFull = !!fullView?.isFull;
-  // 크게 보는 동안에는 캐릭터와 게이지만 남긴다.
-  const chrome = cx("transition-opacity duration-200", isFull && "opacity-0");
+  const isClose = isWide && !!fullView?.isFull;
+  const framing: TFraming = isClose ? "close" : isWide ? "home" : "panel";
+  const hasFloats = isWide;
+  // 크게 보는 동안에는 캐릭터만 남긴다.
+  const isBare = isClose;
+  const floats = cx("transition-opacity duration-200", isBare && "opacity-0");
+  const sectionRef = useRef<HTMLElement>(null);
+  const railRef = useRef<HTMLDivElement>(null);
+  const dockRef = useRef<HTMLDivElement>(null);
+  // 패널이 붙은 동안에도 값을 남겨 둬야, 돌보기로 돌아올 때 방이 한 번에 제자리로 간다.
+  const [cover, setCover] = useState(NO_COVER);
+  useLayoutEffect(() => {
+    const [section, rail, dockBox] = [sectionRef.current, railRef.current, dockRef.current];
+    if (!section || !rail || !dockBox) return;
+    const measure = () => {
+      const next = { bottom: dockBox.offsetHeight, side: Math.ceil(rail.getBoundingClientRect().right - section.getBoundingClientRect().left) };
+      setCover(prev => (prev.bottom === next.bottom && prev.side === next.side ? prev : next));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    observer.observe(rail);
+    observer.observe(dockBox);
+    return () => observer.disconnect();
+  }, [hasFloats]);
   return (
     <section
-      // 화면 맨 위(노치 영역 포함)까지 채운다. 낮은 화면에서는 방을 줄이는데, 그림을 아래에 붙여 두어서 천장 쪽이 먼저 잘린다.
-      className={cx("absolute inset-x-0 top-0 isolate overflow-hidden border-b border-line", fullView?.isTall ? "h-[calc(100%-var(--bar))]" : "h-(--room)")}
+      ref={sectionRef}
+      // 화면 맨 위(노치 영역 포함)까지 채운다. 패널이 붙는 낮은 방에서는 그림을 아래에 붙여 두어서 천장 쪽이 먼저 잘린다.
+      className={cx("absolute inset-x-0 top-0 isolate overflow-hidden", hasFloats ? "h-full" : "h-(--room) border-b border-line")}
       style={{ background: WALLS[home.wall].color }}
     >
       <PetStage
@@ -97,7 +141,9 @@ export const Room = ({
         stats={stats}
         staysPut={staysPut}
         isWaiting={isWaiting}
-        framing={isFull ? "close" : "panel"}
+        framing={framing}
+        cover={cover}
+        hasHud={isWide && !!hud}
         label={label}
         tapLabel={tapLabel}
         onTap={onTap}
@@ -105,48 +151,61 @@ export const Room = ({
         bubble={bubble}
         // 산책할 때는 둘이 나란히 걸어서 이름표가 누구 것인지 헷갈리지 않게 숨긴다.
         nameTag={mate ? undefined : nameTag}
-        hasBar={hasBar && !isFull}
+        hasBar={hasBar}
       />
       {/* 버튼 사이 빈 자리를 눌러도 방이 눌리게 한다. */}
-      <div
-        inert={isFull}
-        className={cx("pointer-events-none @container absolute inset-x-0 top-0 z-10 flex items-center justify-between px-3 pt-[max(0.75rem,env(safe-area-inset-top))] *:pointer-events-auto", chrome)}
-      >
-        {topBar}
-      </div>
-      {/* 아래쪽 버튼은 시트 위 모서리에 붙어서 시트와 같이 내려가고 올라온다. */}
-      <div
-        className={cx(
-          "pointer-events-none absolute inset-x-0 top-0 z-10 h-(--room) transition-transform ease-[cubic-bezier(0.32,0.72,0,1)]",
-          isFull && "translate-y-[calc(100dvh-var(--bar)-var(--room))]",
-        )}
-        style={{ transitionDuration: `${FULL_VIEW_MS}ms` }}
-      >
-        {badge && (
-          <div inert={isFull} className={cx("pointer-events-auto absolute bottom-6 left-3", chrome)}>
-            {badge}
+      <div inert={isClose} className={cx("pointer-events-none @container absolute inset-x-0 top-0 z-10 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] transition-opacity duration-200", isClose && "opacity-0")}>
+        <div className="flex items-center justify-between *:pointer-events-auto">{topBar}</div>
+        {hasFloats && hud && (
+          <div inert={isBare} className={cx("mt-2 *:pointer-events-auto motion-safe:animate-[fade-in_260ms_ease-out]", floats)}>
+            {hud}
           </div>
         )}
-        <div className="absolute right-3 bottom-6 flex flex-col items-center gap-2 *:pointer-events-auto">
-          {corner && (
-            <div inert={isFull} className={chrome}>
-              {corner}
-            </div>
-          )}
-          {fullView && (
-            <DoodleButton
-              label={isFull ? "원래대로 보기" : "크게 보기"}
-              onClick={() => {
-                haptic("light");
-                if (isFull) fullView.close();
-                else fullView.open();
-              }}
-            >
-              {isFull ? <ShrinkIcon className="size-8" /> : <CameraIcon className="size-8" />}
-            </DoodleButton>
-          )}
-        </div>
       </div>
+      {hasFloats && (
+        <div
+          className={cx(
+            "pointer-events-none absolute inset-x-1.5 z-10 flex items-start justify-between motion-safe:animate-[fade-in_260ms_ease-out]",
+            hud ? "top-[calc(max(0.75rem,env(safe-area-inset-top))+6.15rem)]" : "top-[calc(max(0.75rem,env(safe-area-inset-top))+3.5rem)]",
+          )}
+        >
+          <div ref={railRef} inert={isBare} className={cx(RAIL, "min-h-px w-14 *:pointer-events-auto", floats)}>
+            {leftRail}
+          </div>
+          <div className={RAIL}>
+            <div inert={isBare} className={cx(RAIL, "*:pointer-events-auto", floats)}>
+              {rightRail}
+            </div>
+            {fullView && (
+              <RailKey label={isClose ? "원래대로" : "크게 보기"} className={cx("pointer-events-auto transition-opacity duration-200", !isWide && "opacity-0")}>
+                <DoodleButton
+                  label={isClose ? "원래대로 보기" : "크게 보기"}
+                  disabled={!isWide}
+                  onClick={() => {
+                    haptic("light");
+                    if (isClose) fullView.close();
+                    else fullView.open();
+                  }}
+                >
+                  {isClose ? <ShrinkIcon className="size-8" /> : <CameraIcon className="size-8" />}
+                </DoodleButton>
+              </RailKey>
+            )}
+          </div>
+        </div>
+      )}
+      {hasFloats && (
+        <div
+          inert={isBare || isDockHidden}
+          className={cx(
+            "pointer-events-none absolute inset-x-0 bottom-0 z-10 transition-[opacity,translate] duration-300 motion-safe:animate-[fade-in_260ms_ease-out]",
+            (isBare || isDockHidden) && "translate-y-6 opacity-0",
+          )}
+        >
+          {badge && <div className="mb-2 ml-3 w-fit *:pointer-events-auto">{badge}</div>}
+          <div ref={dockRef}>{dock}</div>
+        </div>
+      )}
     </section>
   );
 };

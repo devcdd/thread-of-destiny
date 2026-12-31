@@ -11,7 +11,7 @@ export interface ICategory {
   startsGroup?: boolean;
 }
 
-/** 고르개 맨 위의 분류 탭 줄. ModePanel 안에서만 쓴다. 목록을 내려도 위에 붙어 있고, 분류가 많아 넘치면 옆으로 민다. children은 탭 줄 아래에 같이 붙어 있는 줄이다 */
+/** 고르개 맨 위의 분류 탭 줄. 목록을 내려도 위에 붙어 있고, 분류가 많아 넘치면 옆으로 민다. children은 탭 줄 아래에 같이 붙어 있는 줄이다 */
 export const CategoryBar = ({
   label,
   items,
@@ -33,9 +33,8 @@ export const CategoryBar = ({
     if (list && tab) list.scrollTo({ left: tab.offsetLeft - (list.clientWidth - tab.offsetWidth) / 2, behavior: smoothScroll() });
   }, [value]);
   return (
-    // 줄어든 모드 탭 아래로 올라갈 때 sticky가 정한 자리는 두고 안쪽만 옮긴다.
-    <div className="pointer-events-none sticky top-7 z-10 -mx-4 sm:-mx-6">
-      <div className="pointer-events-auto border-b border-line bg-paper transition-[translate] duration-200 ease-out group-data-compact/modes:-translate-y-7">
+    <div className="sticky top-0 z-10 -mx-4 sm:-mx-6">
+      <div className="border-b border-line bg-paper">
         <div ref={listRef} role="tablist" aria-label={label} className="relative flex gap-1 overflow-x-auto px-3 py-1 [scrollbar-width:none]">
           {items.map(({ label: name, icon: Icon, hasNew, startsGroup }) => (
             <div key={name} role="presentation" className="flex min-w-14 flex-1">

@@ -1,6 +1,6 @@
 import { useState, type ReactNode } from "react";
 import { ApiError } from "@/shared/api/client";
-import type { IPet, IPetAffection, IPetHistory, IPetMakeover, IPetMood, TPetMood } from "@/features/pet/api";
+import type { IPet, IPetHistory, IPetMakeover, IPetMood, TPetMood } from "@/features/pet/api";
 import type { TGaugeKey } from "@/features/pet/gauges";
 import { sanitizeHome } from "@/features/pet/home";
 import { bottomedGaugeOf, MOOD_CROP, MOOD_REPLIES, moodFaceOf, MOODS, moodInfoOf } from "@/features/pet/mood";
@@ -18,10 +18,9 @@ import { HistoryList } from "./HistoryList";
 import { MeetButton } from "./MeetButton";
 import { MoodBadge } from "./MoodBadge";
 import { NameTag } from "./NameTag";
-import { PanelScroll } from "./PanelScroll";
-import { PetSheet } from "./PetSheet";
+import { ChartIcon, DoodleButton } from "./PetIcons";
+import { RailKey } from "./RailKey";
 import { Room } from "./Room";
-import { AffectionBar } from "./XpTrack";
 
 /** 하루에 한 번 상대를 부르는 버튼. 상대가 아직 내 캐릭터를 키우지 않으면 키워 달라고 한다 */
 const AskPartner = ({ partnerName, asked, isQuiet, isRaised }: { partnerName: string; asked: boolean; isQuiet: boolean; isRaised: boolean }) => {
@@ -38,7 +37,7 @@ const AskPartner = ({ partnerName, asked, isQuiet, isRaised }: { partnerName: st
     }
   };
   return (
-    <div className="mt-4">
+    <div className="mt-3">
       <Button variant="primary" onClick={() => void ask()} disabled={asked || isQuiet || askPet.isPending} className="h-12 w-full">
         {isRaised ? "놀아 달라고 하기" : "나도 키워 달라고 하기"}
       </Button>
@@ -64,7 +63,7 @@ const MakeoverThanks = ({ partnerName, text, isQuiet, onThank }: { partnerName: 
     }
   };
   return (
-    <div className="game-tile mb-4 rounded-2xl px-4 py-3">
+    <div className="mb-3 border-b border-line pb-3">
       <div className="flex items-center gap-3">
         <p className="min-w-0 flex-1 text-[0.95rem] font-bold text-balance break-keep">
           {josa(partnerName, "이", "가")} {text}
@@ -82,6 +81,13 @@ const MakeoverThanks = ({ partnerName, text, isQuiet, onThank }: { partnerName: 
 // 상대가 바빴던 날에도 내 캐릭터가 배고파하거나 삐지는 몸짓을 하지 않게, 게이지가 바닥나면 방에는 이 값을 넘긴다.
 const CALM_STATS: IPet["stats"] = { fullness: 80, energy: 80, happiness: 80 };
 
+/** 내 캐릭터 화면 아래에 띄우는 안내 칸. 방은 테마를 타지 않아서 어두운 화면에서도 밝은 색으로 둔다. 낮은 화면에서 방을 밀어내지 않게 화면 높이의 40%까지만 커지고 그 안에서 스크롤한다 */
+const NoteCard = ({ children }: { children: ReactNode }) => (
+  <div className="px-2.5 pb-[max(0.6rem,env(safe-area-inset-bottom))]">
+    <div className="pointer-events-auto game-float game-tile max-h-[40dvh] overflow-y-auto overscroll-contain rounded-3xl px-4 py-3.5">{children}</div>
+  </div>
+);
+
 /** 상대가 돌보는 내 캐릭터. 나는 돌보거나 꾸밀 수 없고 상태만 본다. 엎어져 울거나 못 받은 돌보기를 세는 대신, 앉아서 기다리다가 상대를 부를 수 있게 한다 */
 export const MyPetStatus = ({
   character,
@@ -95,12 +101,10 @@ export const MyPetStatus = ({
   meetAt,
   myName,
   petName,
-  affection,
   partnerName,
   topBar,
   fullView,
   onDrain,
-  onOpenLevel,
   isEmpty,
 }: {
   character: ICharacterSpec;
@@ -119,16 +123,15 @@ export const MyPetStatus = ({
   myName: string;
   /** 상대가 지어 준 내 캐릭터 이름 */
   petName?: string | null;
-  affection?: IPetAffection;
   partnerName: string;
   topBar: ReactNode;
   fullView: IFullView;
   onDrain?: (gauge: TGaugeKey) => void;
-  onOpenLevel: () => void;
   isEmpty: boolean;
 }) => {
   const toast = useToast();
   const [isPickingMood, setIsPickingMood] = useState(false);
+  const [isHistoryOpen, setIsHistoryOpen] = useState(false);
   const setMood = useSetPetMoodMutation();
   // 고맙다고 한 뒤에도 이 화면을 떠날 때까지는 기뻐한다.
   const [hasThanked, setHasThanked] = useState(false);
@@ -161,25 +164,48 @@ export const MyPetStatus = ({
   };
   if (isEmpty) {
     return (
-      <>
-        <Room topBar={topBar} spec={sanitizeCharacter(character)} home={sanitizeHome(home)} weatherOf="mine" label="내 캐릭터" tapLabel="내 캐릭터" stats={stats} isEmpty />
-        <PetSheet isFull={false}>
-          <PanelScroll>
+      <Room
+        isWide
+        topBar={topBar}
+        spec={sanitizeCharacter(character)}
+        home={sanitizeHome(home)}
+        weatherOf="mine"
+        label="내 캐릭터"
+        tapLabel="내 캐릭터"
+        stats={stats}
+        isEmpty
+        dock={
+          <NoteCard>
             <p className="text-[0.9rem] break-keep text-muted">
               {partnerIs} 아직 내 캐릭터를 키우기 전이에요. 시작하면 여기서 어떻게 지내는지 볼 수 있어요.
             </p>
             {asked !== undefined && <AskPartner partnerName={partnerName} asked={asked} isQuiet={isQuiet} isRaised={false} />}
-          </PanelScroll>
-        </PetSheet>
-      </>
+          </NoteCard>
+        }
+      />
     );
   }
   return (
     <>
       <Room
+        isWide
         topBar={topBar}
         fullView={fullView}
-        corner={<MeetButton startAt="myHome" partnerAt={meetAt} />}
+        hud={<Gauges stats={stats} warnsLow={false} onDrain={onDrain} />}
+        rightRail={
+          <>
+            <RailKey label="만나기">
+              <MeetButton startAt="myHome" partnerAt={meetAt} />
+            </RailKey>
+            {history.length > 0 && (
+              <RailKey label="통계">
+                <DoodleButton label="받은 돌보기 통계" onClick={() => setIsHistoryOpen(true)}>
+                  <ChartIcon className="size-8" />
+                </DoodleButton>
+              </RailKey>
+            )}
+          </>
+        }
         spec={isWaiting ? character : { ...character, ...moodFaceOf(stats, moodInfo ?? (isDelighted ? moodInfoOf("happy") : undefined)) }}
         home={sanitizeHome(home)}
         weatherOf="mine"
@@ -195,42 +221,33 @@ export const MyPetStatus = ({
             {moodInfo?.label ?? "상태 고르기"}
           </MoodBadge>
         }
-      />
-      <PetSheet
-        isFull={fullView.isFull}
-        bar={
-          <>
-            <AffectionBar affection={affection} onOpen={onOpenLevel} />
-            <Gauges stats={stats} warnsLow={false} onDrain={onDrain} />
-          </>
-        }
-      >
-        <PanelScroll>
-          {moodInfo && !!mood?.replies?.length && (
-            <div className="game-tile mb-4 rounded-2xl px-4 py-3">
-              <p className="text-[0.85rem] break-keep text-muted">
-                {partnerIs} '{moodInfo.label}' 상태를 보고
-              </p>
-              {MOOD_REPLIES.filter(({ reply }) => mood.replies?.includes(reply)).map(({ reply, text }) => (
-                <p key={reply} className="mt-0.5 text-[0.95rem] font-bold break-keep">
-                  {text}
+        dock={
+          <NoteCard>
+            {moodInfo && !!mood?.replies?.length && (
+              <div className="mb-3 border-b border-line pb-3">
+                <p className="text-[0.85rem] break-keep text-muted">
+                  {partnerIs} '{moodInfo.label}' 상태를 보고
                 </p>
-              ))}
-            </div>
-          )}
-          {makeover && <MakeoverThanks partnerName={partnerName} text={makeover.text} isQuiet={isQuiet} onThank={() => setHasThanked(true)} />}
-          <p className="text-[0.9rem] break-keep text-muted">
-            {josa(petName || myName, "은", "는")} {partnerIs} 돌보고 꾸며 줘요. 캐릭터를 눌러 지금 상태를 알려 줄 수 있어요.
-          </p>
-          {asked !== undefined && <AskPartner partnerName={partnerName} asked={asked} isQuiet={isQuiet} isRaised />}
-          {history.length > 0 && (
-            <>
-              <h2 className="mt-5 mb-1 text-[0.95rem] font-bold">{partnerIs} 해 준 돌보기</h2>
-              <HistoryList history={history} doneOnly />
-            </>
-          )}
-        </PanelScroll>
-      </PetSheet>
+                {MOOD_REPLIES.filter(({ reply }) => mood.replies?.includes(reply)).map(({ reply, text }) => (
+                  <p key={reply} className="mt-0.5 text-[0.95rem] font-bold break-keep">
+                    {text}
+                  </p>
+                ))}
+              </div>
+            )}
+            {makeover && <MakeoverThanks partnerName={partnerName} text={makeover.text} isQuiet={isQuiet} onThank={() => setHasThanked(true)} />}
+            <p className="text-[0.9rem] break-keep text-muted">
+              {josa(petName || myName, "은", "는")} {partnerIs} 돌보고 꾸며 줘요. 캐릭터를 눌러 지금 상태를 알려 줄 수 있어요.
+            </p>
+            {asked !== undefined && <AskPartner partnerName={partnerName} asked={asked} isQuiet={isQuiet} isRaised />}
+          </NoteCard>
+        }
+      />
+      {isHistoryOpen && (
+        <Modal label="받은 돌보기 통계" title={`${partnerIs} 해 준 돌보기`} onClose={() => setIsHistoryOpen(false)}>
+          <HistoryList history={history} doneOnly />
+        </Modal>
+      )}
       {isPickingMood && (
         <MoodPicker character={character} current={moodInfo?.mood} partnerName={partnerName} isQuiet={isQuiet} onPick={pickMood} isSaving={setMood.isPending} onClose={() => setIsPickingMood(false)} />
       )}

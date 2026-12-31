@@ -13,8 +13,8 @@ import { ACTIONS } from "@/features/pet/careActions";
 import { isAllFilled } from "@/features/pet/careRules";
 import type { TGaugeKey } from "@/features/pet/gauges";
 import { CharacterEditor } from "./CharacterEditor";
-import { CareIcon, HouseIcon, ShirtIcon, ChartIcon, DoodleButton, ShopIcon } from "./PetIcons";
-import { CarePanel } from "./CarePanel";
+import { BackIcon, HouseIcon, ShirtIcon, ChartIcon, DoodleButton, ShopIcon } from "./PetIcons";
+import { CareDock } from "./CareDock";
 import { Gauges } from "./Gauges";
 import { GENDER_LABELS } from "./GenderSetup";
 import { HistoryList } from "./HistoryList";
@@ -25,7 +25,7 @@ import { MoodReplyModal } from "./MoodReplyModal";
 import { NameTag } from "./NameTag";
 import { UnlockColorsModal } from "./UnlockColorsModal";
 import { MeetButton } from "./MeetButton";
-import { ModePanel } from "./ModePanel";
+import { ModeFrame } from "./ModeFrame";
 import { bottomedGaugeOf, isCollapsed, MOOD_REPLIES, moodFaceOf, moodInfoOf } from "@/features/pet/mood";
 import { useDraftHistory } from "@/features/pet/draftHistory";
 import { savableLookOf, triedColorsOf } from "@/features/pet/lookTabs";
@@ -33,30 +33,36 @@ import { takePetHint } from "@/features/pet/petHints";
 import { AMBIENT_BUBBLE_MS, idleLineOf, useBriefly } from "@/features/pet/petLines";
 import { applyHomeItem, homeItemsOf, isSameFurnitureZone, isSameHome, sanitizeHome, type IHome } from "@/features/pet/home";
 import type { IFullView } from "@/features/pet/useFullView";
-import { PetSheet } from "./PetSheet";
+import type { TScene } from "@/features/pet/painter";
+import { useEscapeKey } from "@/shared/hooks/useEscapeKey";
+import { RailKey } from "./RailKey";
 import { Room } from "./Room";
 import { DraftBar } from "./DraftBar";
 import { RenameModal } from "./RenameModal";
 import { ShopPanel, type IShopStart } from "./ShopPanel";
 import { applyItem, isHomeSlot, isSameLook, splitItem, wornColorsOf, wornItemsOf } from "@/features/pet/wardrobe";
 import { pick, useCare } from "@/features/pet/useCare";
-import { AffectionBar } from "./XpTrack";
 
+/** care는 방이 화면을 다 채우는 평소 화면이고, 나머지는 방 아래에 고르개가 붙는 모드다 */
 type TMode = "care" | "dress" | "home" | "shop";
 
 /** 저장하지 않은 것. 외형이나 방을 고쳤거나 상점에서 담은 것이 있다 */
 export type TDraftKind = "look" | "home" | "picks";
 
+/** 돌보기 화면에서 들어가는 모드. caption은 고르개 머리에 이름 옆에 적는다 */
 const MODES: {
-  mode: TMode;
+  mode: Exclude<TMode, "care">;
   label: string;
   icon: (props: { className?: string }) => ReactNode;
+  caption: (partnerName: string) => string;
 }[] = [
-  { mode: "care", label: "돌보기", icon: CareIcon },
-  { mode: "dress", label: "외형", icon: ShirtIcon },
-  { mode: "home", label: "집 꾸미기", icon: HouseIcon },
-  { mode: "shop", label: "상점", icon: ShopIcon },
+  { mode: "dress", label: "외형", icon: ShirtIcon, caption: name => `${name}에게 입혀 줘요` },
+  { mode: "home", label: "집 꾸미기", icon: HouseIcon, caption: name => `${name}네 방에 놓아 줘요` },
+  { mode: "shop", label: "상점", icon: ShopIcon, caption: () => "사서 입히거나 선물해요" },
 ];
+
+/** 방이 통째로 다른 곳으로 바뀌는 장면. 그동안은 아래 돌보기 버튼을 치워서 장면을 가리지 않는다 */
+const AWAY_SCENES = new Set<TScene | undefined>(["night", "park", "stage"]);
 
 const modeOfTab = (tab: TPetTab | undefined): TMode => (tab === "look" ? "dress" : (tab ?? "care"));
 
@@ -72,6 +78,7 @@ export const PetGame = ({
   partnerName,
   isQuiet,
   topBar,
+  status,
   fullView,
   onDrain,
   onDraftChange,
@@ -88,7 +95,10 @@ export const PetGame = ({
   partnerName: string;
   /** 살금살금 모드라 알림이 가지 않는다 */
   isQuiet: boolean;
+  /** 돌보기 화면의 위 버튼 줄 */
   topBar: ReactNode;
+  /** 모드에서 돌아가기 버튼 옆에 두는 애정 레벨과 실타래 */
+  status: ReactNode;
   fullView: IFullView;
   onDrain?: (gauge: TGaugeKey) => void;
   /** 저장하지 않은 것이 생기거나 없어질 때마다 부른다 */
@@ -162,6 +172,7 @@ export const PetGame = ({
     setPicks([]);
     setShopStart(undefined);
     clearCare();
+    fullView.close();
   };
 
   /** 꾸미다가 상점의 같은 분류로 바로 간다 */
@@ -229,6 +240,14 @@ export const PetGame = ({
   const isSaving = putHome.isPending || putCharacter.isPending || swapGenderMutation.isPending || renameMutation.isPending || checkout.isPending;
 
   const backToCare = () => setMode("care");
+  const isCare = mode === "care";
+  const goTo = (value: TMode) => {
+    haptic("selection");
+    // 저장이 끝나면 돌보기로 돌아가서, 그사이 옮겨 간 모드에서 하던 일이 끊긴다.
+    if (value !== mode && !isSaving) onAskDiscard(() => changeMode(value));
+  };
+  useEscapeKey(() => goTo("care"), !isCare);
+  const shownMode = MODES.find(each => each.mode === mode);
 
   const saveHome = async () => {
     try {
@@ -374,16 +393,42 @@ export const PetGame = ({
   return (
     <>
       <Room
-        topBar={topBar}
-        fullView={fullView}
-        corner={
-          <div className="flex flex-col items-center gap-2">
-            <MeetButton startAt="partnerHome" partnerAt={pet.meet?.partnerAt} onGo={onAskDiscard} />
-            <DoodleButton label="돌보기 통계" onClick={() => setIsStatsOpen(true)}>
-              <ChartIcon className="size-8" />
-            </DoodleButton>
-          </div>
+        isWide={isCare}
+        isDockHidden={AWAY_SCENES.has(reaction?.info.scene)}
+        topBar={
+          isCare ? (
+            topBar
+          ) : (
+            <div className="flex shrink-0 items-center gap-1.5">
+              <DoodleButton label="돌보기로 돌아가기" onClick={() => goTo("care")}>
+                <BackIcon className="size-7" />
+              </DoodleButton>
+              {status}
+            </div>
+          )
         }
+        fullView={fullView}
+        hud={<Gauges stats={pet.stats} onDrain={onDrain} />}
+        leftRail={MODES.map(({ mode: value, label, icon: Icon }) => (
+          <RailKey key={value} label={label}>
+            <DoodleButton label={label} onClick={() => goTo(value)}>
+              <Icon className="size-8" />
+            </DoodleButton>
+          </RailKey>
+        ))}
+        rightRail={
+          <>
+            <RailKey label="만나기">
+              <MeetButton startAt="partnerHome" partnerAt={pet.meet?.partnerAt} onGo={onAskDiscard} />
+            </RailKey>
+            <RailKey label="통계">
+              <DoodleButton label="돌보기 통계" onClick={() => setIsStatsOpen(true)}>
+                <ChartIcon className="size-8" />
+              </DoodleButton>
+            </RailKey>
+          </>
+        }
+        dock={<CareDock stats={pet.stats} playing={reaction && { action: reaction.info.action, count: reaction.count }} waitOf={waitOf} onCare={info => void care(info)} />}
         spec={shown}
         walkMate={walkMate}
         badge={
@@ -410,27 +455,9 @@ export const PetGame = ({
         staysPut={mode === "dress" || mode === "shop"}
       />
 
-      <PetSheet
-        isFull={fullView.isFull}
-        bar={
-          <>
-            <AffectionBar affection={pet.affection} onOpen={onOpenLevel} />
-            <Gauges stats={pet.stats} onDrain={onDrain} />
-          </>
-        }
-      >
-        <ModePanel
-          modes={MODES}
-          mode={mode}
-          onPick={value => {
-            // 저장이 끝나면 돌보기로 돌아가서, 그사이 옮겨 간 탭에서 하던 일이 끊긴다.
-            if (value !== mode && !isSaving) onAskDiscard(() => changeMode(value));
-          }}
-          isScrollable={mode !== "care"}
-        >
-          {mode === "care" ? (
-            <CarePanel stats={pet.stats} playing={reaction && { action: reaction.info.action, count: reaction.count }} waitOf={waitOf} onCare={info => void care(info)} />
-          ) : mode === "shop" ? (
+      {shownMode && (
+        <ModeFrame icon={shownMode.icon} label={shownMode.label} caption={shownMode.caption(partnerName)}>
+          {mode === "shop" ? (
             <ShopPanel
               spec={saved}
               home={savedHome}
@@ -482,8 +509,8 @@ export const PetGame = ({
               />
             </section>
           )}
-        </ModePanel>
-      </PetSheet>
+        </ModeFrame>
+      )}
       {acquired && <AcquiredSplash {...acquired} {...((acquired.isGift && mineLook) || { spec: saved, home: savedHome })} key={acquired.key} onClose={() => setAcquired(undefined)} />}
       {isUnlocking && triedColors.length > 0 && (
         <UnlockColorsModal

@@ -1,6 +1,6 @@
 import type { CSSProperties } from "react";
 import type { IPetAffection } from "@/features/pet/api";
-import { cx, TAP_AREA_Y } from "@/shared/ui/ui";
+import { cx } from "@/shared/ui/ui";
 
 // 애정 경험치 색. 배부름, 기운, 기분 게이지 색과 겹치지 않는 초록이고 AffectionIcon의 잎과 같다.
 export const XP_GREEN = "#7cc576";
@@ -21,11 +21,3 @@ export const XpTrack = ({ affection, className }: { affection: IPetAffection; cl
     </div>
   );
 };
-
-/** 시트 맨 위의 경험치 바. 누르면 레벨 팝업을 연다. 막대가 얇아서 누르는 자리를 위아래로 넓힌다 */
-export const AffectionBar = ({ affection, onOpen }: { affection?: IPetAffection; onOpen: () => void }) =>
-  affection ? (
-    <button type="button" onClick={onOpen} aria-label={`애정 레벨 ${affection.level}, 경험치 ${Math.round(levelProgressOf(affection) * 100)}%. 눌러서 레벨 보기`} className={cx("block w-full shrink-0 px-4 pt-2.5", TAP_AREA_Y)}>
-      <XpTrack affection={affection} className="h-3" />
-    </button>
-  ) : null;

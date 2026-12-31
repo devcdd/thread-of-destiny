@@ -2,7 +2,7 @@ import type { ReactNode, UIEvent } from "react";
 import { cx } from "@/shared/ui/ui";
 
 /**
- * 방 아래 패널. 이 안에서만 스크롤해서 방과 게이지, 모드 탭은 늘 보인다.
+ * 방 아래 패널. 이 안에서만 스크롤해서 방과 시트의 머리는 늘 보인다.
  * hasCategoryBar면 분류 탭 줄이 맨 위에 붙게 위 여백을 두지 않는다
  */
 export const PanelScroll = ({ children, onScroll, hasCategoryBar = false }: { children: ReactNode; onScroll?: (event: UIEvent<HTMLElement>) => void; hasCategoryBar?: boolean }) => (

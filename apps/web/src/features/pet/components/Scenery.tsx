@@ -29,7 +29,7 @@ const WIDE = new Set(["garland", "lights"]);
 /** 상점과 집 꾸미기 칸에서 가구가 놓인 자리만 잘라 보일 네모. 넓게 매달린 것은 undefined다 */
 export const cropOf = (name: string) => (WIDE.has(name) ? undefined : ZONE_CROPS[FURNITURE_ZONES[name]!]);
 
-/** 가로줄이 놓이는 깊이. 앞으로 올수록 간격이 넓어진다. 방 그림판은 다섯째 줄 언저리에서 끝나고 그 뒤는 크게 보기에서만 보인다 */
+/** 가로줄이 놓이는 깊이. 앞으로 올수록 간격이 넓어진다. 방 그림판은 다섯째 줄 언저리에서 끝나고 그 뒤는 방이 화면 높이를 다 쓸 때만 보인다 */
 const FLOOR_ROWS: Record<TFloorMaterial, number[]> = {
   carpet: [14, 34, 58, 86, 116, 150, 188, 230, 276],
   tile: [14, 32, 55, 84, 118, 160, 210, 268],

@@ -6,11 +6,11 @@ import { cx } from "@/shared/ui/ui";
 const GAIN_MS = 1400;
 
 /**
- * 이름, 얇은 막대, 숫자를 한 줄에 둬서 방 아래 세로 자리를 적게 쓴다. onDrain은 개발 서버에서만 준다.
+ * 방 위쪽에 띄우는 게이지 줄. 이름, 얇은 막대, 숫자를 한 줄에 둔다. 방은 테마를 타지 않아서 어두운 화면에서도 밝은 색으로 둔다. onDrain은 개발 서버에서만 준다.
  * warnsLow가 아니면 낮은 게이지도 배고픔, 삐짐으로 바꿔 부르지 않고 양만 보여 준다
  */
 export const Gauges = ({ stats, warnsLow = true, onDrain }: { stats: IPet["stats"]; warnsLow?: boolean; onDrain?: (gauge: TGaugeKey) => void }) => (
-  <section className="grid h-9 shrink-0 grid-cols-3 items-center gap-3 px-4 text-[0.78rem]">
+  <section className="game-float game-key grid h-9 grid-cols-3 items-center gap-3 rounded-full px-4 text-[0.78rem]">
     {GAUGES.map(({ key, label, color, bottom }) => {
       const isLow = warnsLow && stats[key] <= PET_STAT_LOW;
       return (
@@ -34,7 +34,7 @@ export const Gauges = ({ stats, warnsLow = true, onDrain }: { stats: IPet["stats
   </section>
 );
 
-/** 게이지가 오르면 오른 만큼을 숫자 위로 잠깐 띄운다 */
+/** 게이지가 오르면 오른 만큼을 숫자 아래에 잠깐 띄운다. 위에는 버튼 줄이 있다 */
 const Gain = ({ value, color }: { value: number; color: string }) => {
   const [gain, setGain] = useState<{ amount: number; key: number }>();
   const before = useRef(value);
@@ -50,7 +50,7 @@ const Gain = ({ value, color }: { value: number; color: string }) => {
   return (
     <span
       key={gain.key}
-      className="pointer-events-none absolute right-0 bottom-3.5 z-10 rounded-full px-1.5 py-0.5 text-[0.8rem] leading-tight font-bold text-[#2d2b28] tabular-nums shadow-sm motion-safe:animate-[gain-rise_1400ms_ease-out_both]"
+      className="pointer-events-none absolute top-full right-0 z-10 mt-3 rounded-full px-1.5 py-0.5 text-[0.8rem] leading-tight font-bold text-[#2d2b28] tabular-nums shadow-sm motion-safe:animate-[gain-rise_1400ms_ease-out_both]"
       style={{ background: color }}
       aria-hidden
     >
