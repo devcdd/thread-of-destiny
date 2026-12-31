@@ -3,6 +3,7 @@ import { useIsScreenActive } from "@/app/screenStack";
 import { haptic } from "@/shared/lib/haptics";
 import { cx } from "@/shared/ui/ui";
 import { createPetStage, type IStageAnchor, type IStageCover, type IStageInput, type TPetStage } from "@/features/pet/petStage";
+import { floatSpotOf, pinFloat, type IFloatPin } from "@/features/pet/floatSpot";
 import { ART_HEIGHT, closeShot, fittingShot, homeShot, MIN_ZOOM, STANDING_HEIGHT, wholeShot, type TFraming } from "@/features/pet/stageView";
 import { HOME_ROOM } from "@/features/pet/room/homePlan";
 import { HOUSE_AREA } from "@/features/pet/room/houseCover";
@@ -16,6 +17,8 @@ const EDGE = 8;
 const BUBBLE_HEIGHT = 36;
 /** 꼬리가 말풍선의 둥근 모서리로 넘어가지 않게 양 끝에서 떨어지는 거리 */
 const TAIL_INSET = 27;
+/** 떠오르는 수치와 말풍선, 버튼 사이의 틈 */
+const FLOAT_GAP = 6;
 const NO_COVER: IStageCover = { bottom: 0, side: 0 };
 
 const reducesMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -32,6 +35,7 @@ export const PetStage = ({
   onDoubleTap,
   bubble,
   nameTag,
+  float,
   framing,
   cover = NO_COVER,
   hasHud = false,
@@ -47,6 +51,8 @@ export const PetStage = ({
   /** 없으면 말풍선을 숨긴다. 들리거나 던져졌을 때 하는 말은 여기서 따로 띄운다 */
   bubble?: string;
   nameTag?: ReactNode;
+  /** 말풍선 위로 잠깐 띄우는 것. 캐릭터가 화면 옆으로 나가 있어도 버튼에 가리지 않는 자리에 둔다 */
+  float?: ReactNode;
   framing: TFraming;
   /** home에서 방 위에 뜬 버튼 묶음이 가리는 폭. 바닥과 캐릭터가 그 뒤로 가지 않게 구도와 걷는 범위를 맞춘다 */
   cover?: IStageCover;
@@ -61,6 +67,7 @@ export const PetStage = ({
   const limitRef = useRef<HTMLDivElement>(null);
   const hudRef = useRef<HTMLDivElement>(null);
   const bubbleRef = useRef<HTMLDivElement>(null);
+  const floatRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const stageRef = useRef<TPetStage>(undefined);
   const measureRef = useRef<() => void>(undefined);
@@ -78,8 +85,10 @@ export const PetStage = ({
   useLayoutEffect(() => {
     const canvas = canvasRef.current!;
     const hud = hudRef.current!;
-    const size = { width: 0, height: 0, limit: 0, hudHeight: 0, bubbleWidth: 0 };
+    const float = floatRef.current!;
+    const size = { width: 0, height: 0, limit: 0, hudHeight: 0, bubbleWidth: 0, floatWidth: 0, floatHeight: 0 };
     let last: IStageAnchor | undefined;
+    let pin: IFloatPin | undefined;
 
     const place = (anchor: IStageAnchor) => {
       last = anchor;
@@ -96,6 +105,21 @@ export const PetStage = ({
         const reach = Math.max(0, bubbleWidth / 2 - TAIL_INSET);
         bubbleRef.current.style.setProperty("--tail", `${Math.min(Math.max(-shift, -reach), reach).toFixed(1)}px`);
       }
+      if (size.floatHeight > 0) {
+        const { framing, cover } = handlers.current;
+        const { bottom, side } = framing === "home" ? cover : NO_COVER;
+        const spot = floatSpotOf({
+          anchor,
+          hudTop: isBelow ? anchor.top : y - hudHeight,
+          area: { left: side + EDGE, right: width - side - EDGE, top: limit, bottom: height - bottom },
+          width: size.floatWidth,
+          height: size.floatHeight,
+          gap: FLOAT_GAP,
+        });
+        // 줄이 바뀌면 폭도 바뀌어서 가운데를 붙든다.
+        pin = pinFloat(pin, spot.x + size.floatWidth / 2, spot.y + size.floatHeight);
+        float.style.transform = `translate(${(pin.x - size.floatWidth / 2).toFixed(1)}px, ${(pin.bottom - size.floatHeight).toFixed(1)}px)`;
+      } else pin = undefined;
       // 방을 옆으로 밀면 캐릭터가 화면 밖에 있기도 하다. 버튼까지 따라 나가면 키보드로 고를 때 방이 밀려 올라간다.
       if (buttonRef.current) buttonRef.current.style.transform = `translate(${Math.min(Math.max(anchor.x, 0), width).toFixed(1)}px, ${anchor.top.toFixed(1)}px) translateX(-50%) scale(${anchor.zoom.toFixed(3)})`;
     };
@@ -120,6 +144,8 @@ export const PetStage = ({
       size.height = canvas.clientHeight;
       size.hudHeight = (hud.firstElementChild as HTMLElement).offsetHeight;
       size.bubbleWidth = bubbleRef.current?.offsetWidth ?? 0;
+      size.floatWidth = float.offsetWidth;
+      size.floatHeight = float.offsetHeight;
       const { framing, cover } = handlers.current;
       const buttonsEnd = limitRef.current!.offsetHeight;
       // 구경하는 동안에는 위 버튼 줄이 사라지고 fitting에서는 가운데가 비어서, 노치 바로 아래까지 쓴다.
@@ -144,6 +170,7 @@ export const PetStage = ({
     const observer = new ResizeObserver(measure);
     observer.observe(canvas);
     observer.observe(hud.firstElementChild!);
+    observer.observe(float);
     return () => {
       observer.disconnect();
       stage.destroy();
@@ -216,6 +243,9 @@ export const PetStage = ({
           )}
           {input.spec && nameTag}
         </div>
+      </div>
+      <div ref={floatRef} className={cx("pointer-events-none absolute top-0 left-0 w-max will-change-transform", framing === "home" ? "z-20" : "z-[1]")}>
+        {float}
       </div>
       <StageCurtain isReady={isSettled} isNight={!!input.weather?.night} />
     </>

@@ -20,18 +20,22 @@ const syncGifts = (client: QueryClient, points: number) => {
   void client.invalidateQueries({ queryKey: queryKeys.gifts });
 };
 
-/** 돌봐서 애정 레벨이 오르면 onLevelUp을 부른다. 화면을 떠난 뒤 보낸 연타 묶음에도 불려야 해서 mutate가 아니라 훅에 받는다 */
-export const useCarePetMutation = ({ onLevelUp }: { onLevelUp?: (level: number) => void } = {}) => {
+/**
+ * 돌봐서 애정 레벨이 오르면 onLevelUp을, 경험치가 쌓이면 onXp를 부른다. 화면을 떠난 뒤 보낸 연타 묶음에도 불려야 해서 mutate가 아니라 훅에 받는다.
+ * 막 시작한 캐릭터나 기념일에는 오른 게이지와 경험치가 달라서 화면이 셈하지 않고 답에서 읽는다
+ */
+export const useCarePetMutation = ({ onLevelUp, onXp }: { onLevelUp?: (level: number) => void; onXp?: (action: TPetAction, xp: number) => void } = {}) => {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ action, count = 1 }: { action: TPetAction; count?: number }) => carePet(action, count),
-    onSuccess: async next => {
+    onSuccess: async (next, { action }) => {
       // 돌보는 사이에 시작된 다시 받기는 돌보기 전 값을 들고 와서 방금 돌본 결과를 덮을 수 있다. 버리고 아래에서 새로 받는다.
       const wasFetching = client.isFetching({ queryKey: queryKeys.pet }) > 0;
       if (wasFetching) await client.cancelQueries({ queryKey: queryKeys.pet });
-      const before = client.getQueryData<IPet>(queryKeys.pet)?.affection?.level;
+      const before = client.getQueryData<IPet>(queryKeys.pet)?.affection;
       client.setQueryData<IPet>(queryKeys.pet, prev => (prev ? { ...prev, ...next } : prev));
-      if (before && next.affection && next.affection.level > before) onLevelUp?.(next.affection.level);
+      if (before && next.affection && next.affection.xp > before.xp) onXp?.(action, next.affection.xp - before.xp);
+      if (before && next.affection && next.affection.level > before.level) onLevelUp?.(next.affection.level);
       if (wasFetching) void refetchPet(client);
     },
   });

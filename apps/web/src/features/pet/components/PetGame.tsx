@@ -135,7 +135,7 @@ export const PetGame = ({
   const savedHome = furnishedOf(sanitizeHome(pet.home), pet.homeItems);
   const knowsSpots = pet.homeItems !== undefined;
   const room = useDraftHistory(savedHome, isSameFurnished);
-  const { reaction, busyLine, waitOf, say, react, care, clear: clearCare } = useCare({ pet, loadedAt, onLevelUp });
+  const { reaction, gain, busyLine, waitOf, say, react, care, clear: clearCare } = useCare({ pet, loadedAt, onLevelUp });
 
   const draftKind: TDraftKind | undefined =
     mode === "dress" && look.isDirty
@@ -438,7 +438,8 @@ export const PetGame = ({
           )
         }
         fullView={fullView}
-        hud={<Gauges stats={pet.stats} onDrain={onDrain} />}
+        // 오른 수치는 캐릭터 위에 뜬다.
+        hud={<Gauges stats={pet.stats} showsGain={false} onDrain={onDrain} />}
         leftRail={MODES.map(({ mode: value, label, icon: Icon }) => (
           <RailKey key={value} label={label}>
             <DoodleButton label={label} onClick={() => goTo(value)}>
@@ -478,6 +479,7 @@ export const PetGame = ({
         label={pet.name ? `${partnerName}의 캐릭터 ${pet.name}` : `${partnerName}의 캐릭터`}
         bubble={bubble}
         reaction={reaction && { action: reaction.info.action, scene: reaction.info.scene, ms: reaction.info.ms, key: reaction.key }}
+        gain={gain}
         tapLabel={`${partnerName} 쓰다듬기`}
         onTap={pat}
         onRub={pat}

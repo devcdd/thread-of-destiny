@@ -7,6 +7,7 @@ import { useToast } from "@/shared/ui/Toast";
 import type { IPet, TPetAction } from "./api";
 import type { IActionInfo } from "./careActions";
 import { addToBatch, RAPID_ACTIONS, RAPID_DEBOUNCE_MS, type ICareBatch } from "./careBatch";
+import { GAIN_LEAVE_MS, raiseOf, withGain, withOwed, type ICareGain, type TOwed } from "./careGain";
 import { gainOf, waitLeftOf } from "./careRules";
 import { useCarePetMutation } from "./mutations";
 import type { ICharacterSpec } from "./parts.js";
@@ -20,6 +21,11 @@ export interface IReaction {
   /** 반응이 끝나기 전에 이어서 누른 횟수 */
   count: number;
 }
+
+/** 누른 뒤 수치를 띄워 두는 시간. 연타를 모아 보내고 받은 애정이 떠 있는 동안 붙게 RAPID_DEBOUNCE_MS보다 넉넉히 길다 */
+const GAIN_HOLD_MS = 1500;
+/** 애정까지 붙은 뒤에 읽을 시간 */
+const XP_HOLD_MS = 1000;
 
 export const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)]!;
 
@@ -42,23 +48,63 @@ export const useCare = ({ pet, loadedAt, onLevelUp }: { pet: IPet; loadedAt: num
   const now = useNow();
   const timerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const batchRef = useRef<ICareBatch>(undefined);
+  const [gain, setGain] = useState<ICareGain>();
+  const gainTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
+  const owedRef = useRef<TOwed>({});
 
-  useEffect(() => () => clearTimeout(timerRef.current), []);
+  useEffect(
+    () => () => {
+      clearTimeout(timerRef.current);
+      clearTimeout(gainTimerRef.current);
+    },
+    [],
+  );
+
+  const showGain = (action: TPetAction, rise: { amount?: number; xp?: number }) => {
+    if (!rise.amount && !rise.xp) return;
+    setGain(prev => withGain(prev, action, rise, Date.now()));
+    clearTimeout(gainTimerRef.current);
+    gainTimerRef.current = setTimeout(() => {
+      setGain(prev => prev && { ...prev, isLeaving: true });
+      gainTimerRef.current = setTimeout(() => setGain(undefined), GAIN_LEAVE_MS);
+    }, rise.xp ? XP_HOLD_MS : GAIN_HOLD_MS);
+  };
+  const clearGain = () => {
+    clearTimeout(gainTimerRef.current);
+    setGain(undefined);
+  };
 
   const carePetMutation = useCarePetMutation({
     onLevelUp: level => {
       haptic("success");
       onLevelUp(level);
     },
+    onXp: (action, xp) => showGain(action, { xp }),
   });
-  const sendCare = (action: TPetAction, count = 1) => carePetMutation.mutateAsync({ action, count });
+  /** 한 번 눌러 오르는 만큼을 바로 띄운다. 게이지 줄은 서버가 답해야 차지만, 누른 손에는 바로 답해야 한다 */
+  const raise = (action: TPetAction) => {
+    const amount = raiseOf(action, pet.stats, owedRef.current);
+    owedRef.current = withOwed(owedRef.current, action, amount);
+    showGain(action, { amount });
+    return amount;
+  };
+  const sendCare = async (action: TPetAction, raised: number, count = 1) => {
+    try {
+      await carePetMutation.mutateAsync({ action, count });
+    } catch (error) {
+      clearGain();
+      throw error;
+    } finally {
+      owedRef.current = withOwed(owedRef.current, action, -raised);
+    }
+  };
 
   // 연타를 모으는 중에 화면을 떠나도 센 만큼은 보낸다.
   const { schedule: scheduleRapid, flushNow: flushRapid } = useDebouncedFlush(() => {
     const batch = batchRef.current;
     batchRef.current = undefined;
     if (!batch) return;
-    sendCare(batch.action, batch.count).catch((error: unknown) => toast(error instanceof Error ? error.message : "돌보지 못했어요", "error"));
+    sendCare(batch.action, batch.raised, batch.count).catch((error: unknown) => toast(error instanceof Error ? error.message : "돌보지 못했어요", "error"));
   }, RAPID_DEBOUNCE_MS);
 
   const waitOf = (action: TPetAction) => waitLeftOf(pet.waitSeconds[action], loadedAt, now);
@@ -96,7 +142,7 @@ export const useCare = ({ pet, loadedAt, onLevelUp }: { pet: IPet; loadedAt: num
       setReaction(prev => ({ info, pose, line, key: Date.now(), count: (prev?.info.action === info.action ? prev.count : 0) + 1 }));
       clearTimeout(timerRef.current);
       timerRef.current = setTimeout(() => setReaction(undefined), info.ms);
-      const { flushed, batch, isFull } = addToBatch(batchRef.current, info.action);
+      const { flushed, batch, isFull } = addToBatch(batchRef.current, info.action, raise(info.action));
       if (flushed) flushRapid();
       batchRef.current = batch;
       if (isFull) flushRapid();
@@ -113,7 +159,7 @@ export const useCare = ({ pet, loadedAt, onLevelUp }: { pet: IPet; loadedAt: num
     }
     react(info);
     try {
-      await sendCare(info.action);
+      await sendCare(info.action, raise(info.action));
     } catch (error) {
       clearTimeout(timerRef.current);
       setReaction(undefined);
@@ -127,7 +173,8 @@ export const useCare = ({ pet, loadedAt, onLevelUp }: { pet: IPet; loadedAt: num
     clearTimeout(timerRef.current);
     setReaction(undefined);
     setBusyLine(undefined);
+    clearGain();
   };
 
-  return { reaction, busyLine, waitOf, say, react, care, clear };
+  return { reaction, gain, busyLine, waitOf, say, react, care, clear };
 };

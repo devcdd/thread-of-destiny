@@ -7,9 +7,9 @@ const GAIN_MS = 1400;
 
 /**
  * 방 위쪽에 띄우는 게이지 줄. 이름, 얇은 막대, 숫자를 한 줄에 둔다. 방은 테마를 타지 않아서 어두운 화면에서도 밝은 색으로 둔다. onDrain은 개발 서버에서만 준다.
- * warnsLow가 아니면 낮은 게이지도 배고픔, 삐짐으로 바꿔 부르지 않고 양만 보여 준다
+ * showsGain이면 오른 만큼을 막대 아래에 잠깐 띄운다. warnsLow가 아니면 낮은 게이지도 배고픔, 삐짐으로 바꿔 부르지 않고 양만 보여 준다
  */
-export const Gauges = ({ stats, warnsLow = true, onDrain }: { stats: IPet["stats"]; warnsLow?: boolean; onDrain?: (gauge: TGaugeKey) => void }) => (
+export const Gauges = ({ stats, warnsLow = true, showsGain = true, onDrain }: { stats: IPet["stats"]; warnsLow?: boolean; showsGain?: boolean; onDrain?: (gauge: TGaugeKey) => void }) => (
   <section className="game-float game-key grid h-9 grid-cols-3 items-center gap-3 rounded-full px-4 text-[0.78rem]">
     {GAUGES.map(({ key, label, color, bottom }) => {
       const isLow = warnsLow && stats[key] <= PET_STAT_LOW;
@@ -27,7 +27,7 @@ export const Gauges = ({ stats, warnsLow = true, onDrain }: { stats: IPet["stats
           ) : (
             <span className={cx("shrink-0 font-bold tabular-nums", isLow && "text-thread")}>{stats[key]}</span>
           )}
-          <Gain value={stats[key]} color={color} />
+          {showsGain && <Gain value={stats[key]} color={color} />}
         </div>
       );
     })}

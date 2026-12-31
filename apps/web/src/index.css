@@ -235,6 +235,14 @@ body {
     transform: scale(1);
   }
 }
+/* 돌본 뒤 캐릭터 위로 오른 수치가 떠오른다 */
+@keyframes gain-in {
+  from {
+    opacity: 0;
+    translate: 0 22px;
+    scale: 0.6;
+  }
+}
 @keyframes gain-rise {
   0% {
     opacity: 0;
@@ -890,6 +898,15 @@ body {
   -webkit-text-stroke: 3.5px #56392f;
   paint-order: stroke fill;
   text-shadow: 0 2px 3px rgb(46 26 18 / 0.35);
+}
+
+/* 방 위에 떠오르는 수치. 게이지 색(--gain)이 밝은 벽에서도 읽히게 game-label처럼 테두리를 두른다 */
+@utility game-gain {
+  font-weight: 700;
+  color: color-mix(in oklab, var(--gain) 62%, #fff);
+  -webkit-text-stroke: 4.5px #56392f;
+  paint-order: stroke fill;
+  text-shadow: 0 2px 4px rgb(46 26 18 / 0.35);
 }
 
 /* diary-page가 바꾸는 색의 원래 값. html에서 값이 정해진 채 내려가서, 색을 바꾼 칸 안에서도 테마의 색을 읽을 수 있다. */

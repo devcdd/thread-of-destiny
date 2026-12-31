@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useMapWeather } from "@/features/map/queries";
 import type { IPet, TPetAction } from "@/features/pet/api";
+import type { ICareGain } from "@/features/pet/careGain";
 import { WALLS } from "@/features/pet/home";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import type { TScene } from "@/features/pet/painter";
@@ -10,6 +11,7 @@ import type { TFraming } from "@/features/pet/stageView";
 import type { IFullView } from "@/features/pet/useFullView";
 import { haptic } from "@/shared/lib/haptics";
 import { cx } from "@/shared/ui/ui";
+import { CareGain } from "./CareGain";
 import { CameraIcon, DoodleButton, NearIcon, ShrinkIcon, WholeIcon } from "./PetIcons";
 import { PetStage } from "./PetStage";
 import { RailKey } from "./RailKey";
@@ -55,6 +57,7 @@ export const Room = ({
   isWaiting = false,
   badge,
   nameTag,
+  gain,
   isEmpty = false,
   weatherOf,
 }: {
@@ -100,6 +103,8 @@ export const Room = ({
   badge?: ReactNode;
   /** 캐릭터 머리 위에 띄우는 이름표 */
   nameTag?: ReactNode;
+  /** 돌본 뒤 머리 위로 떠오르는 오른 수치 */
+  gain?: ICareGain;
   /** 아직 성별을 고르지 않아 캐릭터 대신 점선 실루엣을 둔다 */
   isEmpty?: boolean;
 }) => {
@@ -165,6 +170,7 @@ export const Room = ({
         bubble={bubble}
         // 산책할 때는 둘이 나란히 걸어서 이름표가 누구 것인지 헷갈리지 않게 숨긴다.
         nameTag={mate ? undefined : nameTag}
+        float={gain && <CareGain key={gain.key} gain={gain} />}
       />
       {/* 버튼 사이 빈 자리를 눌러도 방이 눌리게 한다. */}
       <div inert={isTouring} className={cx("pointer-events-none @container absolute inset-x-0 top-0 z-10 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] transition-opacity duration-200", isTouring && "opacity-0")}>
