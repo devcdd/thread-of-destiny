@@ -183,6 +183,18 @@ describe("rig", () => {
     expect(gapOf(1.4, ...alongSleeve)).toBeGreaterThan(gapOf(1, ...alongSleeve) * 1.4);
   });
 
+  it("상대에게 눌린 쪽 뒷머리만 머리 너비 안으로 들어간다", () => {
+    const twin: ICharacterSpec = { ...SPEC, back: ["twintail", "#e8695a"] };
+    const at = (tuck: number, x: number) => moved("hair-back", twin, { tuck }, x, 120).x;
+    expect(at(0, 172)).toBeCloseTo(172);
+    expect(at(1, 172)).toBeLessThan(100 + 67 - 10);
+    expect(at(1, 28)).toBeCloseTo(28);
+    expect(at(-1, 28)).toBeGreaterThan(100 - 67 + 10);
+    expect(at(1, 130)).toBeCloseTo(130);
+    // 정수리 위로 묶은 머리는 그대로다.
+    expect(moved("hair-back", twin, { tuck: 1 }, 160, 30).x).toBeCloseTo(160);
+  });
+
   it("팔이 닿지 않는 자리는 길이를 한도까지만 늘인다", () => {
     expect(armTo(false, -80, 135).reach).toBe(1.8);
     expect(armTo(false, -80, 135, 0, 1.5).reach).toBe(1.5);

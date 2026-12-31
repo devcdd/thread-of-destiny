@@ -65,6 +65,8 @@ export interface IPose {
   time: number;
   /** 선이 제자리에서 살아 움직이는 폭 */
   boil: number;
+  /** 상대에게 머리를 기대서 그쪽 뒷머리가 눌린 정도. 양수면 오른쪽이 눌린다. 눌린 뒷머리는 머리 뒤로 숨어서 상대 얼굴을 가리지 않는다 */
+  tuck: number;
 }
 
 export const restPose = (): IPose => ({
@@ -96,6 +98,7 @@ export const restPose = (): IPose => ({
   pulls: [],
   time: 0,
   boil: 0,
+  tuck: 0,
 });
 
 /** 인형을 화면에 놓는 자리. anchor가 화면의 (x, y)에 오고 그 점을 중심으로 돌고 늘어난다 */
@@ -307,6 +310,12 @@ const armWeight = (x: number, y: number, hand: IPoint, pit: IPoint) => {
 // 머리는 공처럼 보고 옆을 보면 앞쪽 가운데일수록 많이 밀린다. 가장자리는 밀리지 않아서 머리 모양은 그대로다.
 const TURN = 17;
 const NOD = 11;
+/** 눌린 뒷머리는 머리 가운데에서 이만큼 안쪽으로 모인다. 머리 너비의 반(67)보다 작아야 머리 뒤에 숨는다 */
+const TUCK_WITHIN = 46;
+/** 머리끈은 머리 앞에 그려서 안으로 다 들이면 얼굴 위에 뜬다. 머리 둘레까지만 들인다 */
+const TUCK_TIE_WITHIN = 61;
+/** 이 높이부터 아래의 뒷머리를 들인다 */
+const TUCK_FROM = 38;
 const bulge = (x: number, y: number) => {
   const nx = (x - HEAD_CENTER.x) / 67;
   const ny = (y - HEAD_CENTER.y) / 66;
@@ -518,6 +527,12 @@ export const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace
           x += pose.yaw * TURN * front;
           y += pose.pitch * NOD * front;
           if (part === "head") x += pose.yaw * 3 * ramp(96, 138, y);
+        }
+        if (isBackHair && pose.tuck !== 0) {
+          const side = Math.sign(pose.tuck);
+          const out = (x - HEAD_CENTER.x) * side - (part === "hair-tie" ? TUCK_TIE_WITHIN : TUCK_WITHIN);
+          // 정수리 위로 묶은 머리는 상대 얼굴보다 높아서 그대로 둔다. 들이면 뿔처럼 찌그러진다.
+          if (out > 0) x -= side * out * Math.min(1, Math.abs(pose.tuck)) * 0.9 * ramp(TUCK_FROM, TUCK_FROM + 28, y);
         }
         if (isBackHair) {
           const free = ramp(74, 176, y) + ramp(20, -10, y) * 0.6;

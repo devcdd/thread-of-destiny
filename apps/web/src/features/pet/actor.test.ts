@@ -424,6 +424,38 @@ describe("둘이 하는 동작", () => {
     }
   });
 
+  it("안는 동안 팔을 길게 늘이지 않고 몸도 크게 늘이거나 누르지 않는다", () => {
+    for (let variant = 0; variant < DUET_VARIANTS.embrace; variant += 1) {
+      const { lead, mate, step } = pair("embrace", "embrace", variant, 122);
+      const seen = { reach: 1, low: 1, high: 1 };
+      step(3.2, () => {
+        for (const actor of [lead, mate]) {
+          seen.reach = Math.max(seen.reach, actor.pose.reachL, actor.pose.reachR);
+          seen.low = Math.min(seen.low, actor.place.stretchY);
+          seen.high = Math.max(seen.high, actor.place.stretchY);
+        }
+      });
+      expect(seen.reach, `변주 ${variant}`).toBeLessThanOrEqual(1.12);
+      expect(seen.low, `변주 ${variant}`).toBeGreaterThan(0.9);
+      expect(seen.high, `변주 ${variant}`).toBeLessThan(1.1);
+    }
+  });
+
+  it("안으면 청한 쪽의 손이 상대의 허리께에 놓이고, 상대 쪽 뒷머리를 머리 뒤로 숨긴다", () => {
+    for (let variant = 0; variant < DUET_VARIANTS.embrace; variant += 1) {
+      const { lead, mate, step } = pair("embrace", "embrace", variant, 122);
+      step(0.9);
+      const fist = fistOf(lead, 1);
+      const waist = toStage(mate.place, 100, 152);
+      expect(Math.abs(fist.x - waist.x), `변주 ${variant}`).toBeLessThan(22 * SCALE);
+      expect(Math.abs(fist.y - waist.y), `변주 ${variant}`).toBeLessThan(16 * SCALE);
+      expect(lead.pose.tuck).toBeGreaterThan(0.9);
+      expect(mate.pose.tuck).toBeLessThan(-0.9);
+      step(2.4);
+      expect(lead.pose.tuck).toBe(0);
+    }
+  });
+
   it("안아 올리면 받는 쪽만 발이 떴다가 내려온다", () => {
     const { lead, mate, step } = pair("embrace", "embrace", 1, 122);
     step(1.5);
