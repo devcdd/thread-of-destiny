@@ -27,7 +27,8 @@ const NO_COVER: IStageCover = { bottom: 0, side: 0 };
 
 /**
  * 캐릭터가 사는 방. 돌보는 동안에는 reaction에 맞춰 움직이고, 산책하면 공원으로, 노래하면 무대로 바뀐다.
- * isWide면 화면을 다 채우고 게이지 줄(hud), 양옆 버튼(leftRail, rightRail), 아래 버튼 묶음(dock)을 방 위에 띄운다. 아니면 패널이 붙는 높이까지만 차지하고 위 버튼 줄만 둔다
+ * isWide면 화면을 다 채우고 게이지 줄(hud), 양옆 버튼(leftRail, rightRail), 아래 버튼 묶음(dock)을 방 위에 띄운다.
+ * 아니면 패널이 붙는 높이까지만 차지하고, 방 대신 캐릭터를 크게 잡는다. 이때는 위 버튼 줄의 가운데를 비워 둬야 머리가 가리지 않는다
  */
 export const Room = ({
   topBar,
@@ -38,7 +39,7 @@ export const Room = ({
   isWide = false,
   isShrinking = false,
   isDockHidden = false,
-  isFitting = false,
+  isCovered = false,
   fullView,
   spec,
   walkMate,
@@ -54,7 +55,6 @@ export const Room = ({
   isWaiting = false,
   badge,
   nameTag,
-  hasBar = false,
   isEmpty = false,
   weatherOf,
 }: {
@@ -74,8 +74,8 @@ export const Room = ({
   isShrinking?: boolean;
   /** 산책처럼 장면이 바뀌는 동안 아래 버튼 묶음을 치운다. 자리는 그대로 잡아 둬서 방이 움직이지 않는다 */
   isDockHidden?: boolean;
-  /** 패널이 붙은 방에서 방 대신 캐릭터를 크게 잡는다. 위 버튼 줄의 가운데를 비워 둬야 머리가 가리지 않는다 */
-  isFitting?: boolean;
+  /** 꾸미기 화면이 방을 통째로 덮고 있다. 보이지 않는 동안에는 그리지도 눌리지도 않는다 */
+  isCovered?: boolean;
   /** 없으면 크게 보기 버튼을 두지 않는다 */
   fullView?: IFullView;
   spec: ICharacterSpec;
@@ -100,15 +100,13 @@ export const Room = ({
   badge?: ReactNode;
   /** 캐릭터 머리 위에 띄우는 이름표 */
   nameTag?: ReactNode;
-  /** 방 아래에 FloatingBar가 걸쳐 떠 있다 */
-  hasBar?: boolean;
   /** 아직 성별을 고르지 않아 캐릭터 대신 점선 실루엣을 둔다 */
   isEmpty?: boolean;
 }) => {
   const weather = useMapWeather(undefined, undefined);
   const mate = reaction?.action === "walk" ? walkMate : undefined;
   const isClose = isWide && !!fullView?.isFull;
-  const framing: TFraming = isClose ? "close" : isWide ? "home" : isFitting ? "fitting" : "panel";
+  const framing: TFraming = isClose ? "close" : isWide ? "home" : "fitting";
   const hasFloats = isWide || isShrinking;
   // 크게 보는 동안에는 캐릭터만 남기고, 패널이 올라오는 동안에는 패널보다 먼저 사라진다.
   const isBare = isClose || !isWide;
@@ -134,6 +132,7 @@ export const Room = ({
   return (
     <section
       ref={sectionRef}
+      inert={isCovered}
       // 화면 맨 위(노치 영역 포함)까지 채운다. 패널이 붙는 낮은 방에서는 그림을 아래에 붙여 두어서 천장 쪽이 먼저 잘린다.
       className={cx("absolute inset-x-0 top-0 isolate overflow-hidden", hasFloats ? "h-full" : "h-(--room) border-b border-line")}
       style={{ background: WALLS[home.wall].color }}
@@ -146,6 +145,7 @@ export const Room = ({
         reaction={reaction}
         mate={mate}
         stats={stats}
+        isCovered={isCovered}
         staysPut={staysPut}
         isWaiting={isWaiting}
         framing={framing}
@@ -158,7 +158,6 @@ export const Room = ({
         bubble={bubble}
         // 산책할 때는 둘이 나란히 걸어서 이름표가 누구 것인지 헷갈리지 않게 숨긴다.
         nameTag={mate ? undefined : nameTag}
-        hasBar={hasBar}
       />
       {/* 버튼 사이 빈 자리를 눌러도 방이 눌리게 한다. */}
       <div inert={isClose} className={cx("pointer-events-none @container absolute inset-x-0 top-0 z-10 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] transition-opacity duration-200", isClose && "opacity-0")}>

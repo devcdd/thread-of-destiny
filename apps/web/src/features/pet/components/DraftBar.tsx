@@ -4,17 +4,15 @@ import { FloatingBar, PRICED_BUTTON } from "./FloatingBar";
 import { UndoIcon } from "./PetIcons";
 import { YarnCount } from "./shop/YarnCount";
 
-/** 외형과 집 꾸미기에서 고치는 동안 뜨는 막대. 고친 것도 되돌릴 것도 없으면 숨긴다. cost는 저장할 때 드는 실타래다 */
+/** 외형을 고치는 동안 뜨는 막대. 고친 것도 되돌릴 것도 없으면 숨긴다. cost는 저장할 때 드는 실타래다 */
 export const DraftBar = <T,>({
   history,
-  edge,
   isSaving,
   saveLabel,
   cost = 0,
   onSave,
 }: {
   history: ReturnType<typeof useDraftHistory<T>>;
-  edge?: "top" | "bottom";
   isSaving: boolean;
   saveLabel: string;
   cost?: number;
@@ -22,7 +20,7 @@ export const DraftBar = <T,>({
 }) => {
   if (!history.isDirty && !history.canUndo) return null;
   return (
-    <FloatingBar edge={edge}>
+    <FloatingBar>
       <button
         type="button"
         aria-label="되돌리기"

@@ -137,29 +137,10 @@ export const FURNITURE_LABELS: Record<string, string> = {
   drums: "드럼",
 };
 
-/** 가구 자리. 자리가 같은 가구는 겹쳐서 한 번에 하나만 놓는다. 뒤에 있는 것부터 그리는 순서다 */
+/** 자리마다 하나씩만 놓던 때의 자리. 좌표를 모르는 예전 화면에 보낼 것을 추리고 처음 놓을 자리를 정하는 데 쓴다. 뒤에 있는 것부터 그리는 순서다 */
 export const ZONE_ORDER = ["wall", "art", "sill", "rug", "stand", "shelf", "green", "under", "left", "right", "ceiling", "corner"] as const;
 
 export type TFurnitureZone = (typeof ZONE_ORDER)[number];
-
-export const ZONE_LABELS: Record<TFurnitureZone, string> = {
-  sill: "창틀",
-  under: "창문 아래",
-  wall: "가운데 벽",
-  art: "오른쪽 벽",
-  ceiling: "천장",
-  corner: "천장 구석",
-  stand: "스탠드 자리",
-  shelf: "책장 자리",
-  green: "화분 자리",
-  rug: "러그",
-  left: "왼쪽 앞",
-  right: "오른쪽 앞",
-};
-
-/** 상점과 집 꾸미기에서 가구 분류와 오브제 분류에 넣는 자리. 두 분류가 모든 자리를 나눠 갖는다 */
-export const FURNITURE_TAB_ZONES: TFurnitureZone[] = ["left", "right", "shelf", "green", "stand", "rug"];
-export const OBJET_TAB_ZONES: TFurnitureZone[] = ["sill", "under", "wall", "art", "ceiling", "corner"];
 
 const ZONE_PARTS: Record<TFurnitureZone, string[]> = {
   sill: ["mushroom", "lava", "snowglobe", "musicbox", "candles", "tulips", "berryvase", "luckycat", "cassette", "cacti", "glassdome"],
@@ -177,6 +158,43 @@ const ZONE_PARTS: Record<TFurnitureZone, string[]> = {
 };
 
 export const FURNITURE_ZONES: Record<string, TFurnitureZone> = Object.fromEntries(ZONE_ORDER.flatMap(zone => ZONE_PARTS[zone].map(name => [name, zone])));
+
+/** 상점에서 가구와 오브제를 묶는 종류. 놓는 데는 자유라서 자리가 아니라 어떤 물건인지로 나눈다 */
+export const KIND_LABELS = {
+  living: "거실 가구",
+  tall: "키 큰 가구",
+  green: "화분",
+  stand: "스탠드",
+  rug: "러그",
+  small: "소품",
+  ground: "바닥 장식",
+  wall: "벽 장식",
+  ceiling: "천장 장식",
+} as const;
+
+export type TFurnitureKind = keyof typeof KIND_LABELS;
+
+const ZONE_KINDS: Record<TFurnitureZone, TFurnitureKind> = {
+  left: "living",
+  right: "living",
+  shelf: "tall",
+  green: "green",
+  stand: "stand",
+  rug: "rug",
+  sill: "small",
+  under: "ground",
+  wall: "wall",
+  art: "wall",
+  ceiling: "ceiling",
+  corner: "ceiling",
+};
+
+/** 가구가 아니면 undefined다 */
+export const kindOf = (name: string): TFurnitureKind | undefined => ZONE_KINDS[FURNITURE_ZONES[name]!];
+
+/** 가구 분류와 오브제 분류에 넣는 종류. 두 분류가 모든 종류를 나눠 갖는다 */
+export const FURNITURE_TAB_KINDS: TFurnitureKind[] = ["living", "tall", "green", "stand", "rug"];
+export const OBJET_TAB_KINDS: TFurnitureKind[] = ["small", "ground", "wall", "ceiling"];
 
 /** 뒤에 있는 것부터 그리도록 줄 세운다 */
 export const inDrawOrder = (furniture: string[]) => [...furniture].sort((a, b) => ZONE_ORDER.indexOf(FURNITURE_ZONES[a]!) - ZONE_ORDER.indexOf(FURNITURE_ZONES[b]!));
@@ -228,12 +246,6 @@ const withName = (furniture: string[], name: string) => {
   const zone = zoneOf(name);
   return [...furniture.filter(other => !zone || zoneOf(other) !== zone), name];
 };
-
-/** 두 가구가 같은 자리라 하나만 놓이는지 */
-export const isSameFurnitureZone = (a: string, b: string) => a !== b && zoneOf(a) !== undefined && zoneOf(a) === zoneOf(b);
-
-/** name을 놓으면 home에서 빠지는 같은 자리 가구 */
-export const furnitureReplacedBy = (home: IHome, name: string) => home.furniture.find(other => isSameFurnitureZone(name, other));
 
 export const withFurniture = (home: IHome, name: string): IHome =>
   home.furniture.includes(name) ? home : { ...home, furniture: withName(home.furniture, name) };

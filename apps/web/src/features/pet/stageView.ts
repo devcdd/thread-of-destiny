@@ -34,7 +34,7 @@ export const canvasRatioOf = (width: number, height: number, deviceRatio: number
 };
 
 /** panel은 아래에 패널이 붙은 낮은 방, fitting은 그 방 높이에 캐릭터를 꽉 채운 외형과 상점의 미리 보기, home은 화면을 다 채운 평소 방, close는 캐릭터를 가까이 당긴 크게 보기다 */
-export type TFraming = "panel" | "fitting" | "home" | "close";
+export type TFraming = "fitting" | "home" | "close";
 /** 방이 화면 높이를 다 쓰는 구도인지. 나머지는 아래에 패널이 붙어서 그림판 높이에서 끝난다 */
 export const isTallFraming = (framing: TFraming) => framing === "home" || framing === "close";
 

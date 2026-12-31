@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CheckIcon, cx } from "@/shared/ui/ui";
 import { scrollerOf } from "@/features/pet/panelScroll";
-import { ShopIcon } from "./PetIcons";
 import { YarnCount } from "./shop/YarnCount";
 
 /** 고르개의 그림 칸. 고른 칸은 굵은 테두리에 체크까지 달아 색만으로 구분하지 않는다. isOn을 빼면 켜고 끄지 않는 칸이다 */
@@ -51,25 +50,6 @@ export const PickTile = ({
     ) : (
       corner && <span className="absolute top-1 right-1 flex size-5 items-center justify-center rounded-full bg-card/90 text-ink">{corner}</span>
     )}
-  </button>
-);
-
-/** 격자 끝에 두고 상점의 같은 분류로 보내는 점선 칸. 가진 것이 하나도 없으면 isWide로 한 줄을 다 쓴다 */
-export const ShopTile = ({ label, verb, isWide = false, onClick }: { label: string; verb: "더 보기" | "고르기"; isWide?: boolean; onClick: () => void }) => (
-  <button
-    type="button"
-    aria-label={`${label}, 상점에서 ${verb}`}
-    onClick={onClick}
-    className={cx(
-      "flex min-w-0 items-center justify-center rounded-2xl border border-dashed border-ink/30 text-muted hover:border-ink/60 active:scale-95",
-      isWide ? "h-12 w-full gap-2 text-[0.82rem]" : "aspect-square w-full flex-col gap-0.5 self-stretch p-1 text-[0.75rem] leading-tight",
-    )}
-  >
-    <ShopIcon className={isWide ? "size-6" : "size-7"} />
-    <span>
-      상점에서{isWide ? " " : <br />}
-      {verb}
-    </span>
   </button>
 );
 

@@ -1,5 +1,5 @@
 import { PointsShortage } from "@/features/gifts/components/PointsShortage";
-import { FURNITURE_LABELS, furnitureReplacedBy, type IHome } from "@/features/pet/home";
+import type { IHome } from "@/features/pet/home";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { giftNoteOf, inUseTextOf, type IPickSummary } from "@/features/pet/shop";
 import { itemLabelOf, splitItem } from "@/features/pet/wardrobe";
@@ -57,7 +57,7 @@ export const CheckoutModal = ({
             <ItemThumb id={item.id} spec={spec} home={home} className="w-14" />
             <span className="min-w-0 flex-1">
               <span className="block leading-tight font-bold break-keep">{itemLabelOf(item.id)}</span>
-              {!isGift && <UseNote home={home} bottomCover={bottomCover} id={item.id} />}
+              {!isGift && bottomCover && splitItem(item.id).slot === "bottom" && <span className="block truncate text-[0.8rem] text-muted">{bottomCover}에 덮여서 안 보여요</span>}
             </span>
             {paid.includes(item) ? <YarnCount value={item.price} /> : <span className="text-[0.85rem] text-muted">갖고 있음</span>}
             <button
@@ -95,12 +95,4 @@ export const CheckoutModal = ({
       {left < 0 && <PointsShortage onLeave={onClose} onOpenLevel={onOpenLevel} />}
     </Modal>
   );
-};
-
-/** 사기 전에 알아야 할 것. 가구는 같은 자리에 놓여 있던 것이 빠지고, 하의는 원피스나 우비에 덮이면 안 보인다 */
-const UseNote = ({ home, bottomCover, id }: { home: IHome; bottomCover?: string; id: string }) => {
-  const { slot, part } = splitItem(id);
-  const replaced = slot === "home" ? furnitureReplacedBy(home, part) : undefined;
-  const note = replaced ? `${FURNITURE_LABELS[replaced]} 대신 놓여요` : slot === "bottom" && bottomCover ? `${bottomCover}에 덮여서 안 보여요` : undefined;
-  return note ? <span className="block truncate text-[0.8rem] text-muted">{note}</span> : null;
 };

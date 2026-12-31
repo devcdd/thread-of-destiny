@@ -1,4 +1,4 @@
-import type { TFurnitureZone } from "@/features/pet/home";
+import type { TFurnitureKind } from "@/features/pet/home";
 import type { IBox } from "@/features/pet/ink";
 import type { IBoard } from "./board";
 import { reseed, rest } from "./clock";
@@ -36,12 +36,12 @@ export const standAt = ({ pet }: TStudio, x: number, ground: number, scale?: num
 const SPEC = PLAIN.female;
 
 /** 각자의 집. 자리마다 정해진 데에 정해진 크기로 놓인다 */
-const paintHome = async (board: IBoard, zones: readonly TFurnitureZone[]) => {
+const paintHome = async (board: IBoard, kinds: readonly TFurnitureKind[]) => {
   const ratio = SCALE * devicePixelRatio;
   const { pet } = board.studios[0]!;
-  for (const zone of zones) {
-    board.section(pet.ZONE_LABELS[zone]);
-    const names = Object.keys(pet.FURNITURE_ZONES).filter(name => pet.FURNITURE_ZONES[name] === zone);
+  for (const kind of kinds) {
+    board.section(pet.KIND_LABELS[kind]);
+    const names = Object.keys(pet.FURNITURE_LABELS).filter(name => pet.kindOf(name) === kind);
     const boxesOf = (studio: TStudio) => names.map(name => studio.pet.buildItem(name)!.box);
     const top = Math.max(HIGHEST, Math.min(112, ...board.studios.flatMap(boxesOf).map(box => box.top - MARGIN)));
     for (const name of names)
@@ -66,12 +66,12 @@ const OUR_GROUND = 332;
 const OUR_SCALE = 0.75 + (0.25 * (OUR_GROUND - 240)) / (458 - 240);
 
 /** 우리 방. 뒤쪽 자리의 가구를 roomPlan의 배율대로 키워서 놓는다 */
-const paintOurs = async (board: IBoard, zones: readonly TFurnitureZone[]) => {
+const paintOurs = async (board: IBoard, kinds: readonly TFurnitureKind[]) => {
   const ratio = SCALE * devicePixelRatio;
   const { pet } = board.studios[0]!;
-  for (const zone of zones) {
-    board.section(pet.ZONE_LABELS[zone]);
-    const names = Object.keys(pet.FURNITURE_ZONES).filter(name => pet.FURNITURE_ZONES[name] === zone);
+  for (const kind of kinds) {
+    board.section(pet.KIND_LABELS[kind]);
+    const names = Object.keys(pet.FURNITURE_LABELS).filter(name => pet.kindOf(name) === kind);
     const setups = names.flatMap(name =>
       board.studios.map(studio => {
         const ours = studio.pet.createOurRoom();
@@ -107,17 +107,17 @@ const paintOurs = async (board: IBoard, zones: readonly TFurnitureZone[]) => {
 
 export const paintFurniture = async (board: IBoard) => {
   board.title("가구, 각자의 집에 놓이는 크기");
-  await paintHome(board, board.studios[0]!.pet.FURNITURE_TAB_ZONES);
+  await paintHome(board, board.studios[0]!.pet.FURNITURE_TAB_KINDS);
 };
 export const paintObjets = async (board: IBoard) => {
   board.title("오브제, 각자의 집에 놓이는 크기");
-  await paintHome(board, board.studios[0]!.pet.OBJET_TAB_ZONES);
+  await paintHome(board, board.studios[0]!.pet.OBJET_TAB_KINDS);
 };
 export const paintOurFurniture = async (board: IBoard) => {
   board.title("가구, 우리 방에 놓이는 크기");
-  await paintOurs(board, board.studios[0]!.pet.FURNITURE_TAB_ZONES);
+  await paintOurs(board, board.studios[0]!.pet.FURNITURE_TAB_KINDS);
 };
 export const paintOurObjets = async (board: IBoard) => {
   board.title("오브제, 우리 방에 놓이는 크기");
-  await paintOurs(board, board.studios[0]!.pet.OBJET_TAB_ZONES);
+  await paintOurs(board, board.studios[0]!.pet.OBJET_TAB_KINDS);
 };

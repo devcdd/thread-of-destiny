@@ -382,7 +382,7 @@ const careClips = () =>
         const own = document.createElement("canvas");
         const stage = pet.createPetStage(own, { onTap: nothing, onRub: nothing, onSay: nothing, onHaptic: nothing, onAnchor: nothing }, false);
         if (studio.kind === "gpu") stage.replacePainter(painter, nothing);
-        stage.resize(cell, Math.round(CARE_VIEW.height * zoom), { zoom, top: -CARE_VIEW.top * zoom }, "panel");
+        stage.resize(cell, Math.round(CARE_VIEW.height * zoom), { zoom, top: -CARE_VIEW.top * zoom }, "fitting");
         const info = pet.ACTIONS.find(each => each.action === action)!;
         const spec = looks[who];
         const input = { spec, home: pet.DEFAULT_HOME, scene: "room" as const, weather: null, mate: looks[who === "male" ? "female" : "male"], stats: { fullness: 70, energy: 70, happiness: 70 }, staysPut: false, isWaiting: false };

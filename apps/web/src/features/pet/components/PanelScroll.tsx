@@ -8,7 +8,7 @@ import { cx } from "@/shared/ui/ui";
 export const PanelScroll = ({ children, onScroll, hasCategoryBar = false }: { children: ReactNode; onScroll?: (event: UIEvent<HTMLElement>) => void; hasCategoryBar?: boolean }) => (
   <div
     onScroll={onScroll}
-    className={cx("min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable_both-edges] px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] has-[[data-floating-bar=bottom]]:pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:px-6", !hasCategoryBar && "pt-4")}
+    className={cx("min-h-0 flex-1 overflow-y-auto overscroll-contain [scrollbar-gutter:stable_both-edges] px-4 pb-[calc(1.5rem+env(safe-area-inset-bottom))] has-[[data-floating-bar]]:pb-[calc(5.5rem+env(safe-area-inset-bottom))] sm:px-6", !hasCategoryBar && "pt-4")}
   >
     {children}
   </div>

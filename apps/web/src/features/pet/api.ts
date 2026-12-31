@@ -160,9 +160,15 @@ export const getSharedRoom = () => request<unknown>("/api/pet/room");
 /** 우리 방에서 바꾼 것만 보내고 바뀐 방을 받는다. 남은 가구가 없으면 409와 함께 이유가 온다 */
 export const editSharedRoom = (edit: IRoomEdit) => request<unknown>("/api/pet/room", { method: "POST", body: JSON.stringify(edit) });
 
+/** 방에 놓을 것. home의 furniture에는 좌표를 모르는 예전 화면에 보일 것만 추려 담고, 놓은 가구 전부는 homeItems에 담는다. homeItems가 없으면 서버가 가진 좌표는 그대로 남는다 */
+export interface IHomeOrder {
+  home: unknown;
+  homeItems?: THomeItem[];
+}
+
 /** 상대 캐릭터의 방을 꾸민다. 가구는 상대 옷장에 있는 것만 놓을 수 있다 */
-export const putPartnerHome = (home: unknown) =>
-  request<{ home: unknown; homeItems?: THomeItems }>("/api/couple/partner-home", { method: "PUT", body: JSON.stringify({ home }) });
+export const putPartnerHome = (order: IHomeOrder) =>
+  request<{ home: unknown; homeItems?: THomeItems }>("/api/couple/partner-home", { method: "PUT", body: JSON.stringify(order) });
 
 export interface IPetCheckout {
   /** 사고 남은 내 실타래 */
@@ -185,7 +191,7 @@ export interface IPetCheckout {
  * 상점에서 담은 것을 한 번에 산다. 실타래가 모자라거나 하나라도 사지 못하면 아무것도 사지 않는다.
  * 구매하기는 character와 home을 같이 보내 바로 입히고 놓는다. 외형에서 입혀 본 잠긴 색도 이렇게 열면서 입힌다. gift면 상대가 키우는 내 캐릭터의 외형에 넣고 상대에게 선물 팝업과 푸시가 간다
  */
-export const checkoutPetItems = (order: { ids: string[]; gift?: boolean; character?: unknown; home?: unknown }) =>
+export const checkoutPetItems = (order: { ids: string[]; gift?: boolean; character?: unknown } & Partial<IHomeOrder>) =>
   request<IPetCheckout>("/api/pet/checkout", { method: "POST", body: JSON.stringify(order) });
 
 /** 상대 캐릭터를 돌본다. count는 기다림 없는 돌보기(안아주기, 쓰다듬기, 사랑해)를 연타한 수이고 서버가 30까지 센다. 아직 할 수 없으면 409와 함께 이유가 온다 */

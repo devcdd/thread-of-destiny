@@ -31,10 +31,10 @@ import { useDraftHistory } from "@/features/pet/draftHistory";
 import { savableLookOf, triedClothesOf, triedColorsOf } from "@/features/pet/lookTabs";
 import { takePetHint } from "@/features/pet/petHints";
 import { AMBIENT_BUBBLE_MS, idleLineOf, useBriefly } from "@/features/pet/petLines";
-import { applyHomeItem, homeItemsOf, isSameFurnitureZone, isSameHome, sanitizeHome, type IHome } from "@/features/pet/home";
+import { homeItemsOf, sanitizeHome } from "@/features/pet/home";
 import type { IFullView } from "@/features/pet/useFullView";
 import type { TScene } from "@/features/pet/painter";
-import { furnishedOf, savedAfter } from "@/features/pet/room/homePlan";
+import { furnishedOf, homeOrderOf, inOldSpots, isSameFurnished, withHomeItem, type IFurnishedHome } from "@/features/pet/room/homePlan";
 import { useSheetPhase } from "@/features/pet/sheetPhase";
 import { useEscapeKey } from "@/shared/hooks/useEscapeKey";
 import { RailKey } from "./RailKey";
@@ -45,22 +45,21 @@ import { ShopPanel, type IShopStart } from "./ShopPanel";
 import { applyItem, isHomeSlot, isSameLook, splitItem, wornColorsOf, wornItemsOf } from "@/features/pet/wardrobe";
 import { pick, useCare } from "@/features/pet/useCare";
 
-/** care는 방이 화면을 다 채우는 평소 화면이고, 나머지는 방 아래에 고르개가 붙는 모드다 */
+/** care는 방이 화면을 다 채우는 평소 화면이고, home은 그 위를 꾸미기 화면이 덮는다. 나머지는 방 아래에 고르개가 붙는 모드다 */
 type TMode = "care" | "dress" | "home" | "shop";
 
 /** 저장하지 않은 것. 외형이나 방을 고쳤거나 상점에서 담은 것이 있다 */
 export type TDraftKind = "look" | "home" | "picks";
 
-/** 돌보기 화면에서 들어가는 모드. caption이 있으면 고르개 머리에 이름과 같이 적는다. room은 그 모드의 방 높이고 없으면 PetPage가 정한 높이다 */
+/** 돌보기 화면에서 들어가는 모드. room은 고르개가 붙는 모드의 방 높이다. 집 꾸미기는 방을 통째로 덮는 화면이라 없다 */
 const MODES: {
   mode: Exclude<TMode, "care">;
   label: string;
   icon: (props: { className?: string }) => ReactNode;
-  caption?: (partnerName: string) => string;
   room?: string;
 }[] = [
   { mode: "dress", label: "외형", icon: ShirtIcon, room: "calc(clamp(15rem,60dvh - 7.4rem,27rem) + env(safe-area-inset-top))" },
-  { mode: "home", label: "집 꾸미기", icon: HouseIcon, caption: name => `${name}네 방에 놓아 줘요` },
+  { mode: "home", label: "집 꾸미기", icon: HouseIcon },
   { mode: "shop", label: "상점", icon: ShopIcon, room: "calc(clamp(11rem,29dvh,18rem) + env(safe-area-inset-top))" },
 ];
 
@@ -81,7 +80,6 @@ export const PetGame = ({
   partnerName,
   isQuiet,
   topBar,
-  status,
   wallet,
   fullView,
   onDrain,
@@ -101,8 +99,6 @@ export const PetGame = ({
   isQuiet: boolean;
   /** 돌보기 화면의 위 버튼 줄 */
   topBar: ReactNode;
-  /** 집 꾸미기에서 돌아가기 버튼 옆에 두는 애정 레벨과 실타래 */
-  status: ReactNode;
   /** 외형과 상점에서 오른쪽 위에 두는 실타래 */
   wallet: ReactNode;
   fullView: IFullView;
@@ -136,8 +132,9 @@ export const PetGame = ({
   const [acquired, setAcquired] = useState<IAcquired>();
   const [isLookBuying, setIsLookBuying] = useState(false);
   const look = useDraftHistory(saved, isSameLook);
-  const savedHome = sanitizeHome(pet.home);
-  const room = useDraftHistory(savedHome, isSameHome);
+  const savedHome = furnishedOf(sanitizeHome(pet.home), pet.homeItems);
+  const knowsSpots = pet.homeItems !== undefined;
+  const room = useDraftHistory(savedHome, isSameFurnished);
   const { reaction, busyLine, waitOf, say, react, care, clear: clearCare } = useCare({ pet, loadedAt, onLevelUp });
 
   const draftKind: TDraftKind | undefined =
@@ -251,12 +248,14 @@ export const PetGame = ({
 
   const backToCare = () => setMode("care");
   const isCare = mode === "care";
+  const isDecorating = mode === "home";
   const goTo = (value: TMode) => {
     haptic("selection");
     // 저장이 끝나면 돌보기로 돌아가서, 그사이 옮겨 간 모드에서 하던 일이 끊긴다.
     if (value !== mode && !isSaving) onAskDiscard(() => changeMode(value));
   };
-  useEscapeKey(() => goTo("care"), !isCare);
+  // 꾸미기 화면은 Esc를 스스로 받는다.
+  useEscapeKey(() => goTo("care"), !isCare && !isDecorating);
   const backButton = (
     <DoodleButton label="돌보기로 돌아가기" onClick={() => goTo("care")}>
       <BackIcon className="size-7" />
@@ -264,18 +263,21 @@ export const PetGame = ({
   );
   // 외형과 상점의 미리 보기는 방이 아니라 캐릭터를 크게 잡는다.
   const isFitting = mode === "dress" || mode === "shop";
-  const phase = useSheetPhase(!isCare);
+  const phase = useSheetPhase(isFitting);
   // 시트가 내려가는 동안에는 방금까지 보던 모드를 그대로 그린다.
   const [lastMode, setLastMode] = useState(mode);
-  if (!isCare && mode !== lastMode) setLastMode(mode);
-  const panelMode = isCare ? lastMode : mode;
+  if (isFitting && mode !== lastMode) setLastMode(mode);
+  const panelMode = isFitting ? mode : lastMode;
   const panel = phase === "closed" ? undefined : MODES.find(each => each.mode === panelMode);
 
   const saveHome = async () => {
     try {
-      await putHome.mutateAsync(room.draft);
+      const saved = await putHome.mutateAsync(homeOrderOf(room.draft, knowsSpots));
       haptic("success");
-      toast(`${partnerName}님 방을 꾸며 줬어요`, "success");
+      // 화면을 연 뒤에 서버가 예전 버전으로 돌아가면 좌표는 버리고 저장한다.
+      if (knowsSpots && saved.homeItems === undefined) toast("놓은 자리는 저장하지 못했어요. 가구를 원래 자리로 돌려놓았어요", "light");
+      else toast(`${partnerName}님 방을 꾸며 줬어요`, "success");
+      say("우와, 방이 예뻐졌다!", AMBIENT_BUBBLE_MS);
       room.reset(room.draft);
       backToCare();
     } catch (error) {
@@ -340,18 +342,22 @@ export const PetGame = ({
     if (asksName && !pet.name && pet.renamePrice === 0) setIsRenaming(true);
   }, [asksName]);
 
-  // 옷과 벽지는 칸마다 하나라서 같은 칸의 다른 것을 고르면 바꿔 담는다. 가구는 여러 개 놓지만 자리가 겹치면 하나만 놓여서 같은 자리끼리 바꿔 담는다.
+  // 옷과 벽지는 칸마다 하나라서 같은 칸의 다른 것을 고르면 바꿔 담는다. 가구는 여러 개 놓는다.
   const togglePick = (id: string) =>
     setPicks(prev => {
       if (prev.includes(id)) return prev.filter(pick => pick !== id);
-      const { slot, part } = splitItem(id);
-      const isReplaced = (pick: string) => {
-        const other = splitItem(pick);
-        return slot === "home" ? other.slot === "home" && isSameFurnitureZone(part, other.part) : other.slot === slot;
-      };
-      return [...prev.filter(pick => !isReplaced(pick)), id];
+      const { slot } = splitItem(id);
+      return [...prev.filter(pick => slot === "home" || splitItem(pick).slot !== slot), id];
     });
 
+  /** 상점에서 담은 방 상품까지 놓아 본 집 */
+  const withPicks = (ids: string[]): IFurnishedHome => {
+    const next = ids.reduce((home, id) => {
+      const { slot, part } = splitItem(id);
+      return isHomeSlot(slot) ? withHomeItem(home, slot, part) : home;
+    }, savedHome);
+    return knowsSpots ? next : inOldSpots(next);
+  };
   const mineLook = pet.mine && { spec: withGender(sanitizeCharacter(pet.mine.character), pet.mine.gender), home: sanitizeHome(pet.mine.home) };
   // 서버가 담은 것을 한 번에 사고 입히거나 놓아서, 하나라도 실패하면 아무것도 사지 않는다.
   const buyPicks = async (gift: boolean) => {
@@ -366,15 +372,15 @@ export const PetGame = ({
         return true;
       }
       const clothes = picks.filter(id => !isHomeSlot(splitItem(id).slot));
-      const homeItems = picks.filter(id => isHomeSlot(splitItem(id).slot));
+      const homePicks = picks.filter(id => isHomeSlot(splitItem(id).slot));
       const bought = picks.filter(id => !owned.has(id));
       const result = await checkout.mutateAsync({
         ids: picks,
         character: clothes.length > 0 ? clothes.reduce(applyItem, saved) : undefined,
-        home: homeItems.length > 0 ? homeItems.reduce(withHomeItem, savedHome) : undefined,
+        ...(homePicks.length > 0 && homeOrderOf(withPicks(homePicks), knowsSpots)),
       });
       haptic("success");
-      const done = homeItems.length === 0 ? "입혔어요" : clothes.length === 0 ? "방에 놓았어요" : "꾸며 줬어요";
+      const done = homePicks.length === 0 ? "입혔어요" : clothes.length === 0 ? "방에 놓았어요" : "꾸며 줬어요";
       if (result.bought > 0) {
         setAcquired({ ids: bought, isGift: false, caption: `${result.bought}개를 사서 ${done}`, key: Date.now() });
         say(pick(BOUGHT_LINES), AMBIENT_BUBBLE_MS);
@@ -391,7 +397,7 @@ export const PetGame = ({
   const pickedClothes = shopPicks.filter(id => !isHomeSlot(splitItem(id).slot));
   const pickedHome = shopPicks.filter(id => isHomeSlot(splitItem(id).slot));
   const base = mode === "dress" ? look.draft : pickedClothes.reduce(applyItem, saved);
-  const home = mode === "home" ? room.draft : pickedHome.reduce(withHomeItem, savedHome);
+  const home = isDecorating ? room.draft : withPicks(pickedHome);
   // 돌보기 화면에서는 기분에 따라 표정을 짓는다. 외형이나 집 꾸미기로 옮겨도 배고픔, 수면부족, 삐짐 표정은 그대로 둬서 갑자기 웃지 않게 한다.
   const shown = reaction
     ? { ...base, ...reaction.pose }
@@ -399,7 +405,7 @@ export const PetGame = ({
       ? { ...base, ...(!partnerMood && isCollapsed(pet.stats) ? { collapsed: true } : moodFaceOf(pet.stats, partnerMood)) }
       : { ...base, ...bottomedGaugeOf(pet.stats)?.face };
   const [ambientLine] = useBriefly(
-    mode === "home" || pickedHome.length > 0
+    pickedHome.length > 0
       ? "우와, 방이 예뻐졌다!"
       : mode === "dress" || pickedClothes.length > 0
         ? "어때, 잘 어울려?"
@@ -412,30 +418,23 @@ export const PetGame = ({
               : idleLineOf(pet.stats, partnerMood),
   );
   const bubble = reaction?.line ?? busyLine ?? ambientLine;
-  // DraftBar는 저장할 것이 없어도 되돌릴 것이 남아 있으면 떠 있다.
-  const hasBar = draftKind !== undefined || (mode === "dress" && look.canUndo) || (mode === "home" && room.canUndo);
   const roomHeight = panel?.room;
 
   return (
     <div className="contents" style={roomHeight ? ({ "--room": roomHeight } as CSSProperties) : undefined}>
       <Room
-        isWide={isCare}
+        isWide={!isFitting}
+        isCovered={isDecorating}
         isShrinking={phase === "opening"}
-        isFitting={isFitting}
         isDockHidden={AWAY_SCENES.has(reaction?.info.scene)}
         topBar={
-          isCare ? (
-            topBar
-          ) : isFitting ? (
+          isFitting ? (
             <>
               {backButton}
               {wallet}
             </>
           ) : (
-            <div className="flex shrink-0 items-center gap-1.5">
-              {backButton}
-              {status}
-            </div>
+            topBar
           )
         }
         fullView={fullView}
@@ -474,8 +473,7 @@ export const PetGame = ({
         // 쓰다듬으려고 캐릭터를 누르다 이름표가 눌리지 않게, 이름은 상점의 이름 변경권으로만 바꾼다.
         // 외형과 상점에서는 이름표가 입혀 본 모자를 덮어서 숨긴다.
         nameTag={pet.name && !isFitting ? <NameTag name={pet.name} /> : undefined}
-        hasBar={hasBar}
-        home={furnishedOf(home, savedAfter(pet.homeItems, savedHome, home))}
+        home={home}
         weatherOf="partner"
         label={pet.name ? `${partnerName}의 캐릭터 ${pet.name}` : `${partnerName}의 캐릭터`}
         bubble={bubble}
@@ -488,7 +486,7 @@ export const PetGame = ({
       />
 
       {panel && phase !== "closed" && (
-        <ModeFrame icon={panel.icon} label={panel.label} caption={panel.caption?.(partnerName)} phase={phase}>
+        <ModeFrame label={panel.label} phase={phase}>
           {panel.mode === "shop" ? (
             <ShopPanel
               spec={saved}
@@ -516,11 +514,6 @@ export const PetGame = ({
                   : undefined
               }
             />
-          ) : panel.mode === "home" ? (
-            <section>
-              <HomeEditor key={gifted.join()} home={room.draft} onChange={room.change} canUse={canWear} gifted={gifted} openShop={pet.shop && openShop} onOurRoom={() => onAskDiscard(() => navigate("/gifts/pet/meet?at=ourRoom"))} />
-              <DraftBar history={room} edge="top" isSaving={isSaving} saveLabel="이렇게 꾸미기" onSave={() => void saveHome()} />
-            </section>
           ) : (
             <section>
               <CharacterEditor
@@ -542,6 +535,20 @@ export const PetGame = ({
             </section>
           )}
         </ModeFrame>
+      )}
+      {isDecorating && (
+        <HomeEditor
+          key={gifted.join()}
+          history={room}
+          knowsSpots={knowsSpots}
+          canUse={canWear}
+          gifted={gifted}
+          isSaving={isSaving}
+          openShop={pet.shop && openShop}
+          onOurRoom={() => onAskDiscard(() => navigate("/gifts/pet/meet?at=ourRoom"))}
+          onSave={() => void saveHome()}
+          onClose={() => goTo("care")}
+        />
       )}
       {acquired && <AcquiredSplash {...acquired} {...((acquired.isGift && mineLook) || { spec: saved, home: savedHome })} key={acquired.key} onClose={() => setAcquired(undefined)} />}
       {isLookBuying && triedItems.length > 0 && (
@@ -590,9 +597,4 @@ export const PetGame = ({
       )}
     </div>
   );
-};
-
-const withHomeItem = (home: IHome, id: string) => {
-  const { slot, part } = splitItem(id);
-  return isHomeSlot(slot) ? applyHomeItem(home, slot, part) : home;
 };

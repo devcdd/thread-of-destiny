@@ -9,13 +9,14 @@ const shop: IShopItem[] = [
   { id: "home:sofa", price: 1200 },
   { id: "home:beanbag", price: 900 },
   { id: "home:tea", price: 900 },
+  { id: "home:monstera", price: 900 },
   { id: "home:candles", price: 600 },
   { id: "wall:pink", price: 550 },
   { id: "pattern:dots", price: 600 },
 ];
 const tabOf = (label: string) => SHOP_TABS.find(tab => tab.label === label)!;
-const browse = (label: string, { owned = [], isUnownedOnly = false, zone }: { owned?: string[]; isUnownedOnly?: boolean; zone?: "left" | "right" | "sill" } = {}) =>
-  browseTab(shop, tabOf(label), new Set(owned), { isUnownedOnly, zone });
+const browse = (label: string, { owned = [], isUnownedOnly = false, kind }: { owned?: string[]; isUnownedOnly?: boolean; kind?: "living" | "green" | "small" } = {}) =>
+  browseTab(shop, tabOf(label), new Set(owned), { isUnownedOnly, kind });
 const idsOf = ({ sections }: ReturnType<typeof browse>) => sections.map(section => section.items.map(item => item.id));
 
 describe("상점 분류", () => {
@@ -36,34 +37,34 @@ describe("상점 분류", () => {
     expect(idsOf(browse("벽지"))).toEqual([["wall:pink", "pattern:dots"]]);
   });
 
-  it("가구와 오브제를 자리별로 묶고 상품이 없는 자리는 뺀다", () => {
+  it("가구와 오브제를 종류별로 묶고 상품이 없는 종류는 뺀다", () => {
     const furniture = browse("가구");
-    expect(furniture.zones).toEqual(["left", "right"]);
-    expect(idsOf(furniture)).toEqual([["home:beanbag"], ["home:sofa", "home:tea"]]);
-    expect(browse("오브제").zones).toEqual(["sill"]);
+    expect(furniture.kinds).toEqual(["living", "green"]);
+    expect(idsOf(furniture)).toEqual([["home:sofa", "home:beanbag", "home:tea"], ["home:monstera"]]);
+    expect(browse("오브제").kinds).toEqual(["small"]);
   });
 
-  it("자리를 고르면 그 자리 것만 남긴다", () => {
-    expect(idsOf(browse("가구", { zone: "right" }))).toEqual([["home:sofa", "home:tea"]]);
+  it("종류를 고르면 그 종류만 남긴다", () => {
+    expect(idsOf(browse("가구", { kind: "green" }))).toEqual([["home:monstera"]]);
   });
 
-  it("분류에 없는 자리를 받으면 전체를 보여 준다", () => {
-    const furniture = browse("가구", { zone: "sill" });
-    expect(furniture.zone).toBeUndefined();
+  it("분류에 없는 종류를 받으면 전체를 보여 준다", () => {
+    const furniture = browse("가구", { kind: "small" });
+    expect(furniture.kind).toBeUndefined();
     expect(furniture.sections).toHaveLength(2);
   });
 
-  it("앞에서부터 정한 개수만 남기고 뒤에 남는 자리는 뺀다", () => {
+  it("앞에서부터 정한 개수만 남기고 뒤에 남는 종류는 뺀다", () => {
     const { sections } = browse("가구");
-    expect(takeItems(sections, 1).map(section => section.items.map(item => item.id))).toEqual([["home:beanbag"]]);
-    expect(takeItems(sections, 2).map(section => section.items.map(item => item.id))).toEqual([["home:beanbag"], ["home:sofa"]]);
+    expect(takeItems(sections, 1).map(section => section.items.map(item => item.id))).toEqual([["home:sofa"]]);
+    expect(takeItems(sections, 4).map(section => section.items.map(item => item.id))).toEqual([["home:sofa", "home:beanbag", "home:tea"], ["home:monstera"]]);
     expect(takeItems(sections, 9)).toEqual(sections);
   });
 
-  it("안 가진 것만 보면 다 모은 자리는 목록에서 빠지고 자리 고르기에는 남는다", () => {
-    const furniture = browse("가구", { owned: ["home:beanbag", "home:tea"], isUnownedOnly: true });
-    expect(idsOf(furniture)).toEqual([["home:sofa"]]);
-    expect(furniture.zones).toEqual(["left", "right"]);
+  it("안 가진 것만 보면 다 모은 종류는 목록에서 빠지고 종류 고르기에는 남는다", () => {
+    const furniture = browse("가구", { owned: ["home:beanbag", "home:monstera"], isUnownedOnly: true });
+    expect(idsOf(furniture)).toEqual([["home:sofa", "home:tea"]]);
+    expect(furniture.kinds).toEqual(["living", "green"]);
     expect(browse("모자", { owned: ["hat:flower", "hat:cap"], isUnownedOnly: true }).sections).toEqual([]);
   });
 });

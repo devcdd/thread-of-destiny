@@ -1,8 +1,9 @@
-import { applyHomeItem, DEFAULT_HOME, FURNITURE_ZONES, inDrawOrder, type IHome } from "@/features/pet/home";
+import { applyHomeItem, DEFAULT_HOME, FURNITURE_LABELS, FURNITURE_ZONES, inDrawOrder, isSameHome, type IHome, type THomeSlot } from "@/features/pet/home";
 import type { ISeat } from "@/features/pet/meet/venues";
 import { SEATS } from "@/features/pet/stageRoom";
+import { CENTER_X } from "@/features/pet/stageView";
 import { artOf } from "./roomArt";
-import { placeOf, settle, type IPlacedItem, type IRoomItem, type IRoomPlan } from "./roomPlan";
+import { applyEdit, freeSpotOf, lookOf, placeOf, settle, type IPlacedItem, type IRoomEdit, type IRoomItem, type IRoomPlan } from "./roomPlan";
 
 /**
  * 각자의 집의 도면과, 자리마다 가구를 하나씩 놓던 방(IHome.furniture)을 놓은 좌표와 서로 바꾸는 규칙.
@@ -25,6 +26,8 @@ export const homeSpotOf = (name: string): { x: number; y: number } | undefined =
 export const HOME_WALK = { left: -26, right: 512, back: 262, front: 378 } as const;
 /** 앞으로 1만큼 끌어올 때마다 커지는 배율. 뒤쪽 자리의 가구는 작게 그려 두어서, 우리 방보다 가팔라야 소파 옆에 온 책장이 장난감처럼 보이지 않는다 */
 const NEARER = 0.0025;
+/** 창틀에 얹던 것은 그대로 키우면 바닥에서 캐릭터의 다리만 해진다 */
+const NEARER_SMALL = 0.0015;
 
 export const HOME_ROOM: IRoomPlan = {
   left: -96,
@@ -33,13 +36,20 @@ export const HOME_ROOM: IRoomPlan = {
   foot: 206,
   edge: 404,
   windows: [0],
+  middle: CENTER_X,
   door: { x: 452, ground: 266 },
   doorWall: { left: 400, right: 504, top: 50 },
+  // 드나드는 자리를 비워 둔다. 문은 뒤쪽 가구보다 나중에 그려서, 여기보다 뒤에 세우면 가구가 문에 잘려 보인다.
+  doorstep: 300,
   // 책장과 화분처럼 뒤쪽 자리에 나란히 두던 것은 밑변이 206부터 214까지 조금씩 다르다. 앞쪽은 캐릭터가 걷는 데까지고, 더 앞은 돌보기 버튼에 가린다.
   floor: { back: 206, wallside: 214, front: HOME_WALK.front },
   sill: SILL,
   // 원래 자리에서는 그림 그대로라서, 좌표로 바꾼 집이 전과 같아 보인다.
-  scaleOf: (name, ground) => (ground === undefined ? 1 : 1 + (ground - (placeOf(name) === "small" ? SILL.ground : (homeSpotOf(name)?.y ?? ground))) * NEARER),
+  scaleOf: (name, ground) => {
+    if (ground === undefined) return 1;
+    return placeOf(name) === "small" ? 1 + (ground - SILL.ground) * NEARER_SMALL : 1 + (ground - (homeSpotOf(name)?.y ?? ground)) * NEARER;
+  },
+  spotOf: homeSpotOf,
   rows: { floor: [300, 350, 236], small: [SILL.y, 340, 370], rug: [314, 370, 270], wall: [88, 10, 140], ceiling: [56, 84] },
   layerOf: ({ name, place, ground }) => {
     if (place === "floor" || place === "small") return ground <= SILL.ground ? "wall" : ground < HOME_WALK.back ? "back" : "floor";
@@ -68,15 +78,46 @@ export const furnitureOf = (items: readonly IRoomItem[]): string[] => items.redu
 
 /** 놓은 자리까지 아는 집. items가 없으면 furniture를 모두 원래 자리에 놓은 집으로 본다 */
 export interface IFurnishedHome extends IHome {
+  /** 있으면 furniture에는 여기 놓인 것의 이름이 모두 들어 있다 */
   items?: IRoomItem[];
 }
 
-export const furnishedOf = (home: IHome, saved: readonly THomeItem[] | null | undefined): IFurnishedHome => ({ ...home, items: homeItemsFrom(home, saved) });
+const withItems = (home: IHome, items: IRoomItem[]): IFurnishedHome => ({ ...home, furniture: items.map(({ name }) => name), items });
+
+export const furnishedOf = (home: IHome, saved: readonly THomeItem[] | null | undefined): IFurnishedHome => withItems(home, homeItemsFrom(home, saved));
 
 export const itemsIn = (home: IFurnishedHome): IRoomItem[] => home.items ?? homeItemsFrom(home, null);
 
-/** 자리로만 고르는 화면에서 home을 next로 바꿨을 때 남는 좌표. furniture에서 빠진 것은 치운 것이다. 서버가 읽을 때도 이렇게 맞춘다(home_items.go) */
-export const savedAfter = (saved: readonly THomeItem[] | null | undefined, home: IHome, next: IHome) => saved?.filter(({ name }) => next.furniture.includes(name) || !home.furniture.includes(name));
+export const isSameFurnished = (a: IFurnishedHome, b: IFurnishedHome) => {
+  const [p, q] = [itemsIn(a), itemsIn(b)];
+  return isSameHome(a, b) && p.every(({ name, x, y, flip }, index) => name === q[index]!.name && x === q[index]!.x && y === q[index]!.y && flip === q[index]!.flip);
+};
+
+/** 집 꾸미기에서 바꾼 것을 적용한다 */
+export const editHome = (home: IFurnishedHome, change: IRoomEdit): IFurnishedHome => {
+  const { look, items } = applyEdit({ look: lookOf(home), items: itemsIn(home) }, change);
+  return withItems({ ...home, ...look }, items);
+};
+
+/** 상점에서 캐릭터가 서 있는 자리. 담은 가구가 캐릭터 뒤로 들어가면 놓아 본 모습이 안 보인다 */
+const BUYER_SPOT = { place: "floor", x: CENTER_X, y: 296, width: 100 } as const;
+
+/** 상점에서 담은 방 상품을 놓아 본다. 가구는 원래 자리가 비어 있으면 거기에, 아니면 빈 데에 놓는다 */
+export const withHomeItem = (home: IFurnishedHome, slot: THomeSlot, part: string): IFurnishedHome => {
+  if (slot !== "home") return { ...home, ...lookOf(applyHomeItem(home, slot, part)) };
+  const items = itemsIn(home);
+  if (!Object.hasOwn(FURNITURE_LABELS, part) || items.some(({ name }) => name === part)) return home;
+  return withItems(home, [...items, { id: part, name: part, ...freeSpotOf(HOME_ROOM, items, part, CENTER_X, [BUYER_SPOT]), flip: false }]);
+};
+
+/** 좌표를 모르는 예전 서버에 저장될 모습. 자리마다 하나씩만 남고 모두 원래 자리로 돌아간다 */
+export const inOldSpots = (home: IFurnishedHome): IFurnishedHome => furnishedOf({ ...home, furniture: furnitureOf(itemsIn(home)) }, null);
+
+/** 서버에 저장할 집. 좌표를 모르는 예전 서버(knowsSpots가 false)에는 좌표를 보내지 않는다 */
+export const homeOrderOf = (home: IFurnishedHome, knowsSpots: boolean): { home: IHome; homeItems?: THomeItem[] } => {
+  const items = itemsIn(home);
+  return { home: { ...lookOf(home), furniture: furnitureOf(items) }, ...(knowsSpots && { homeItems: items.map(({ name, x, y, flip }) => ({ name, x, y, flip })) }) };
+};
 
 /** 가구의 원래 자리를 기준으로 적은 점(x, ground)을 놓인 자리로 옮긴다 */
 const besideOf = ({ name, x, y, k, flip }: IPlacedItem, at: { x: number; ground: number }) => {

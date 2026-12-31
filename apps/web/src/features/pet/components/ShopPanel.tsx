@@ -3,7 +3,7 @@ import { useLatestRef } from "@/shared/hooks/useLatestRef";
 import { Button } from "@/shared/ui/ui";
 import { CategoryBar, type ICategory } from "./CategoryBar";
 import { Chip, ChipRow } from "./ChipRow";
-import { homeItemsOf, ZONE_LABELS, type IHome, type TFurnitureZone } from "@/features/pet/home";
+import { homeItemsOf, KIND_LABELS, type IHome, type TFurnitureKind } from "@/features/pet/home";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { CapIcon, ClaimedIcon, CurtainIcon, FloorIcon, GlassesIcon, HandIcon, LampIcon, RollerIcon, ShirtIcon, ShortsIcon, TagIcon, VaseIcon } from "./PetIcons";
 import { CheckoutModal } from "./shop/CheckoutModal";
@@ -13,6 +13,7 @@ import { ShopExtras, type IShopExtras } from "./shop/ShopExtras";
 import { TileSections } from "./shop/TileSections";
 import { bottomCoverOf, browseTab, itemsInTab, SHOP_TABS, summarizePicks, type IShopItem } from "@/features/pet/shop";
 import { useScrollTopOn } from "@/features/pet/panelScroll";
+import { lookOf } from "@/features/pet/room/roomPlan";
 import { useNewShopItems } from "@/features/pet/useNewShopItems";
 import { HOME_TABS, wornItemsOf } from "@/features/pet/wardrobe";
 import { josa } from "@/shared/lib/josa";
@@ -39,10 +40,10 @@ const useStable = <T,>(value: T): T => {
   return useMemo(() => value, [key]);
 };
 
-/** 상점을 열 때 바로 펼칠 분류와 자리 */
+/** 상점을 열 때 바로 펼칠 분류와 종류 */
 export interface IShopStart {
   label: string;
-  zone?: TFurnitureZone;
+  kind?: TFurnitureKind;
 }
 
 /**
@@ -89,18 +90,18 @@ export const ShopPanel = ({
   // PetGame이 1초마다 다시 그려지면서 같은 값도 새 객체로 넘긴다. 상품 칸까지 매번 다시 그려지지 않게 바뀐 것만 새로 넘긴다.
   const thumbSpec = useStable(spec);
   // 상품 그림에는 놓여 있는 가구가 안 나와서, 가구를 놓을 때 칸이 다시 그려지지 않게 뺀다.
-  const thumbHome = useStable({ ...home, furniture: [] });
+  const thumbHome = useStable({ ...lookOf(home), furniture: [] });
   const toggleRef = useLatestRef(onToggle);
   const toggle = useCallback((id: string) => toggleRef.current(id), []);
   const [tabLabel, setTabLabel] = useState((SHOP_TABS.find(({ label }) => label === start?.label) ?? SHOP_TABS[0]!).label);
-  const [zoneChoice, setZoneChoice] = useState(start?.zone);
+  const [kindChoice, setKindChoice] = useState(start?.kind);
   const [isUnownedOnly, setIsUnownedOnly] = useState(false);
   const tab = SHOP_TABS.find(({ label }) => label === tabLabel);
   // 사자마자 그 칸이 뒤로 가면 방금 누른 것을 놓쳐서, 분류를 펼칠 때 가지고 있던 것만 뒤로 보낸다.
   const ownedBefore = useMemo(() => owned, [tabLabel]);
-  const { zones, zone, sections } = tab
-    ? browseTab(shop, tab, owned, { isUnownedOnly: isUnownedOnly && !!tab.zones, zone: zoneChoice, last: ownedBefore })
-    : { zones: [], zone: undefined, sections: [] };
+  const { kinds, kind, sections } = tab
+    ? browseTab(shop, tab, owned, { isUnownedOnly: isUnownedOnly && !!tab.kinds, kind: kindChoice, last: ownedBefore })
+    : { kinds: [], kind: undefined, sections: [] };
   const { newIds, markSeen } = useNewShopItems(shop, tab);
   const categories: ICategory[] = [
     ...SHOP_TABS.map(each => ({
@@ -121,25 +122,25 @@ export const ShopPanel = ({
   // 선물은 내 캐릭터에 들어가서 내 캐릭터에 입혀 보여 준다.
   const confirmLook = (confirming === "gift" && mine) || { spec, home };
 
-  const listKey = `${tabLabel} ${zone ?? ""} ${isUnownedOnly}`;
+  const listKey = `${tabLabel} ${kind ?? ""} ${isUnownedOnly}`;
   const rootRef = useScrollTopOn<HTMLElement>(listKey);
   const changeTab = (label: string) => {
     if (label !== tabLabel) markSeen();
     setTabLabel(label);
-    setZoneChoice(undefined);
+    setKindChoice(undefined);
   };
 
   return (
     <section ref={rootRef}>
       <CategoryBar label="상점 분류" items={categories} value={tabLabel} onChange={changeTab}>
-        {/* 자리가 없는 분류는 안 가진 것이 앞에 모여 있어서 칩 줄을 두지 않고 그만큼 목록을 더 보여 준다. */}
-        {tab && zones.length > 0 && (
+        {/* 종류가 없는 분류는 안 가진 것이 앞에 모여 있어서 칩 줄을 두지 않고 그만큼 목록을 더 보여 준다. */}
+        {tab && kinds.length > 0 && (
           <ChipRow
             key={tabLabel}
-            label="놓을 자리"
-            items={[{ key: "all" as const, label: "전체" }, ...zones.map(key => ({ key, label: ZONE_LABELS[key] }))]}
-            value={zone ?? "all"}
-            onChange={key => setZoneChoice(key === "all" ? undefined : key)}
+            label="종류"
+            items={[{ key: "all" as const, label: "전체" }, ...kinds.map(key => ({ key, label: KIND_LABELS[key] }))]}
+            value={kind ?? "all"}
+            onChange={key => setKindChoice(key === "all" ? undefined : key)}
             lead={
               <Chip isOn={isUnownedOnly} onClick={() => setIsUnownedOnly(!isUnownedOnly)}>
                 안 가진 것만
@@ -159,7 +160,7 @@ export const ShopPanel = ({
       {bottomCover && tab?.slots.includes("bottom") && (
         <p className="px-0.5 pt-3 text-[0.8rem] break-keep text-muted">{josa(bottomCover, "이", "가")} 하의를 덮고 있어요. 상의를 바꾸면 보여요</p>
       )}
-      <TileSections key={listKey} sections={sections} hasTitles={!zone}>
+      <TileSections key={listKey} sections={sections} hasTitles={!kind}>
         {item => (
           <ItemTile
             key={item.id}

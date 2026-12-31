@@ -1,4 +1,4 @@
-import { FURNITURE_TAB_ZONES, FURNITURE_ZONES, HOME_LABELS, HOME_SLOTS, OBJET_TAB_ZONES, type TFurnitureZone, type THomeSlot } from "./home";
+import { FURNITURE_TAB_KINDS, HOME_LABELS, HOME_SLOTS, kindOf, OBJET_TAB_KINDS, type TFurnitureKind, type THomeSlot } from "./home";
 import {
   BOTTOM_LABELS,
   CLOTH_COLOR_HEX,
@@ -61,8 +61,8 @@ export const isHomeSlot = (slot: TSlot): slot is THomeSlot => (HOME_SLOTS as TSl
 export interface IShopTab {
   label: string;
   slots: TSlot[];
-  /** 있으면 그 자리에 놓는 가구만 자리별로 묶어 보여 준다 */
-  zones?: TFurnitureZone[];
+  /** 있으면 이 종류의 가구만 종류별로 묶어 보여 준다 */
+  kinds?: TFurnitureKind[];
 }
 
 /** 상점과 꾸미기 화면의 분류. 벽지 분류는 벽지 색과 무늬를 같이 보여 준다 */
@@ -78,8 +78,8 @@ export const HOME_TABS: IShopTab[] = [
   { label: "벽지", slots: ["wall", "pattern"] },
   { label: "바닥", slots: ["floor"] },
   { label: "커튼", slots: ["curtain"] },
-  { label: "가구", slots: ["home"], zones: FURNITURE_TAB_ZONES },
-  { label: "오브제", slots: ["home"], zones: OBJET_TAB_ZONES },
+  { label: "가구", slots: ["home"], kinds: FURNITURE_TAB_KINDS },
+  { label: "오브제", slots: ["home"], kinds: OBJET_TAB_KINDS },
 ];
 
 const LABELS: Record<TSlot, Record<string, string>> = {
@@ -119,7 +119,7 @@ export const itemLabelOf = (id: string) => {
 /** tabs 가운데 상품이 들어 있는 분류의 이름 */
 export const tabLabelOf = (id: string, tabs: IShopTab[]) => {
   const { slot, part } = splitItem(id);
-  return tabs.find(({ slots, zones }) => slots.includes(slot) && (!zones || zones.includes(FURNITURE_ZONES[part]!)))?.label;
+  return tabs.find(({ slots, kinds }) => slots.includes(slot) && (!kinds || kinds.includes(kindOf(part)!)))?.label;
 };
 
 /** spec에 옷 하나를 입힌다. 원래 입던 옷의 색은 그대로 쓴다. 방 상품은 캐릭터와 상관없어서 그대로 돌려준다 */

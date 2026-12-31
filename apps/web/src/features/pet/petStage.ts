@@ -145,12 +145,14 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
   let door = createHomeDoor(HOME_ROOM.door.x, undefined);
   /** canvas 2D로 그릴 문을 굽는 곳 */
   const kiln = createStillKiln();
+  /** 외형과 상점에서는 입혀 본 옷이 다 보여야 해서, 캐릭터보다 앞에 놓은 가구도 뒤에 그린다 */
+  const depthOf = (ground: number) => (input?.staysPut ? Math.min(ground, actor.ground) : ground);
   const interior: IStageInterior = {
     drawBack(ctx, isLove) {
       house.drawBack(ctx, isLove);
       door.draw(ctx, kiln);
     },
-    drawables: house.drawables,
+    drawables: () => house.drawables().map(each => ({ ...each, ground: depthOf(each.ground) })),
     drawCeiling: house.drawCeiling,
     drawLights(ctx, dark) {
       house.drawLights(ctx, dark);
@@ -176,7 +178,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
   let nextShot = shot;
   /** t는 옮기기 시작해서 지난 비율이다. 아직 첫 프레임을 그리지 않았으면 undefined다 */
   let glide: { from: IShot; fromPan: number; toPan: number; t?: number } | undefined;
-  let framing: TFraming = "panel";
+  let framing: TFraming = "home";
   let cover = NO_COVER;
   const isTall = () => isTallFraming(framing);
   /** 지금 차림의 머리 맨 위(그림 좌표) */
@@ -372,7 +374,11 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     actor.setHolding(next.spec ? holdingOf(next.spec) : "none");
     enter(next.reaction || !previous ? next.scene : "room");
     paintRoom(!!previous && !isStill);
+    const seats = world.spots.filter(spot => spot.act === "sit");
     world.spots = homeSpotsOf(house, world);
+    // 앉아 있거나 앉으러 가던 가구를 옮기고 돌아오면 빈 데에 앉은 채로 떠 있는다.
+    const isSeatGone = seats.some(seat => !world.spots.some(({ x, ground }) => x === seat.x && ground === seat.ground));
+    if (isSeatGone && !next.reaction && !next.staysPut && (actor.isSeated || actor.isWalking)) actor.settle(world);
     if (next.reaction && next.reaction.key !== previous?.reaction?.key) react(next.reaction, previous?.reaction?.action === next.reaction.action);
     else if (!next.reaction && previous?.reaction) {
       const { action, ms } = previous.reaction;
@@ -453,7 +459,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
       isStill,
       isRoaming: true,
       iris,
-      placed: house.placedOnGpu(true),
+      placed: house.placedOnGpu(true).map(each => ({ ...each, ground: depthOf(each.ground) })),
       extras: door.extras,
       lamps: doorLamps(),
       interior,

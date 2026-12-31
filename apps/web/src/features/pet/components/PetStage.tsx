@@ -3,7 +3,7 @@ import { useIsScreenActive } from "@/app/screenStack";
 import { haptic } from "@/shared/lib/haptics";
 import { cx } from "@/shared/ui/ui";
 import { createPetStage, type IStageAnchor, type IStageCover, type IStageInput, type TPetStage } from "@/features/pet/petStage";
-import { ART_HEIGHT, fittingShot, fullShot, homeShot, MIN_ZOOM, restShot, STANDING_HEIGHT, type TFraming } from "@/features/pet/stageView";
+import { ART_HEIGHT, fittingShot, fullShot, homeShot, MIN_ZOOM, STANDING_HEIGHT, type TFraming } from "@/features/pet/stageView";
 import { useGpuPainter } from "@/features/pet/useGpuPainter";
 import { CharacterPlaceholder } from "./Character";
 import { StageCurtain } from "./StageCurtain";
@@ -14,7 +14,6 @@ const EDGE = 8;
 const BUBBLE_HEIGHT = 36;
 /** 꼬리가 말풍선의 둥근 모서리로 넘어가지 않게 양 끝에서 떨어지는 거리 */
 const TAIL_INSET = 27;
-const NAME_TAG_SPACE = 34;
 const NO_COVER: IStageCover = { bottom: 0, side: 0 };
 
 const reducesMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -30,10 +29,10 @@ export const PetStage = ({
   onRub,
   bubble,
   nameTag,
-  hasBar = false,
-  framing = "panel",
+  framing,
   cover = NO_COVER,
   hasHud = false,
+  isCovered = false,
   ...input
 }: IStageInput & {
   label: string;
@@ -43,20 +42,19 @@ export const PetStage = ({
   /** 없으면 말풍선을 숨긴다. 들리거나 던져졌을 때 하는 말은 여기서 따로 띄운다 */
   bubble?: string;
   nameTag?: ReactNode;
-  /** 방 아래에 FloatingBar가 걸쳐 떠 있다. 낮은 방에서 발밑으로 내린 이름표가 반쯤 가려서 그동안 숨긴다 */
-  hasBar?: boolean;
-  framing?: TFraming;
+  framing: TFraming;
   /** home에서 방 위에 뜬 버튼 묶음이 가리는 폭. 바닥과 캐릭터가 그 뒤로 가지 않게 구도와 걷는 범위를 맞춘다 */
   cover?: IStageCover;
   /** 위 버튼 줄 아래에 게이지 줄이 한 줄 더 떠 있다 */
   hasHud?: boolean;
+  /** 다른 화면이 통째로 덮고 있어서 그리지 않아도 된다 */
+  isCovered?: boolean;
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const restRef = useRef<HTMLDivElement>(null);
   const limitRef = useRef<HTMLDivElement>(null);
   const hudRef = useRef<HTMLDivElement>(null);
   const bubbleRef = useRef<HTMLDivElement>(null);
-  const nameTagRef = useRef<HTMLDivElement>(null);
   const buttonRef = useRef<HTMLButtonElement>(null);
   const stageRef = useRef<TPetStage>(undefined);
   const measureRef = useRef<() => void>(undefined);
@@ -74,20 +72,16 @@ export const PetStage = ({
   useLayoutEffect(() => {
     const canvas = canvasRef.current!;
     const hud = hudRef.current!;
-    const size = { width: 0, height: 0, limit: 0, hudHeight: 0, bubbleWidth: 0, isTight: false };
+    const size = { width: 0, height: 0, limit: 0, hudHeight: 0, bubbleWidth: 0 };
     let last: IStageAnchor | undefined;
 
     const place = (anchor: IStageAnchor) => {
       last = anchor;
-      const { width, height, limit, hudHeight, bubbleWidth, isTight } = size;
+      const { width, height, limit, hudHeight, bubbleWidth } = size;
       const isBelow = anchor.isUp && anchor.top - hudHeight < limit;
-      // 방이 낮으면 이름표가 얼굴을 덮어서 발밑으로 내리고, 말풍선만 머리 위에 둔다.
-      const tagDrop = isTight && !isBelow && nameTagRef.current ? NAME_TAG_SPACE : 0;
-      const y = isBelow ? Math.min(anchor.bottom + hudHeight, height - 2) : Math.max(anchor.top + tagDrop, limit + hudHeight);
-      if (nameTagRef.current) nameTagRef.current.style.transform = tagDrop ? `translateY(${(Math.min(anchor.bottom + NAME_TAG_SPACE - 6, height - 3) - y).toFixed(1)}px)` : "";
+      const y = isBelow ? Math.min(anchor.bottom + hudHeight, height - 2) : Math.max(anchor.top, limit + hudHeight);
       hud.style.transform = `translate(${anchor.x.toFixed(1)}px, ${y.toFixed(1)}px)`;
       hud.toggleAttribute("data-below", isBelow);
-      hud.toggleAttribute("data-tag-dropped", tagDrop > 0);
       if (bubbleRef.current) {
         const half = bubbleWidth / 2 + EDGE;
         const shift = Math.min(Math.max(anchor.x, half), Math.max(half, width - half)) - anchor.x;
@@ -129,9 +123,7 @@ export const PetStage = ({
         close: () => fullShot(size.width, size.height, Math.max(restZoom, home.zoom)),
         home: () => home,
         fitting: () => fittingShot(size.width, restHeight, size.limit + BUBBLE_HEIGHT),
-        panel: () => restShot(restHeight, restZoom),
       }[framing]();
-      size.isTight = framing === "panel" && shot.top + (ART_HEIGHT - STANDING_HEIGHT) * shot.zoom - size.limit - BUBBLE_HEIGHT < NAME_TAG_SPACE / 3;
       stage.resize(size.width, size.height, shot, framing, framing === "home" ? cover : NO_COVER);
       const bottom = size.height - shot.top - (ART_HEIGHT - 30) * shot.zoom;
       setStand(prev => (prev.zoom === shot.zoom && prev.bottom === bottom ? prev : { zoom: shot.zoom, bottom }));
@@ -153,7 +145,7 @@ export const PetStage = ({
 
   useLayoutEffect(() => stageRef.current?.set(input));
 
-  useEffect(() => stageRef.current?.setPaused(!isActive), [isActive]);
+  useEffect(() => stageRef.current?.setPaused(!isActive || isCovered), [isActive, isCovered]);
 
   useEffect(() => {
     if (!playLine) return;
@@ -211,11 +203,7 @@ export const PetStage = ({
               <SpeechBubble key={line} text={line} />
             </div>
           )}
-          {input.spec && nameTag && (
-            <div ref={nameTagRef} className={cx(hasBar && "group-data-tag-dropped:invisible")}>
-              {nameTag}
-            </div>
-          )}
+          {input.spec && nameTag}
         </div>
       </div>
       <StageCurtain isReady={isSettled} isNight={!!input.weather?.night} />
