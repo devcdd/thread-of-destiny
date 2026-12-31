@@ -23,7 +23,7 @@ import {
   TOPS_WITHOUT_BOTTOM,
 } from "./options";
 import type { ICharacterSpec } from "./parts.js";
-import { applyItem, itemId, splitItem, wornColorsOf, type TColorSlot, type TSlot } from "./wardrobe";
+import { applyItem, itemId, splitItem, wornColorsOf, wornItemsOf, type TColorSlot, type TSlot } from "./wardrobe";
 
 /** 외형 고르개의 분류 */
 export type TLookTab = "머리" | "얼굴" | "모자" | "안경" | "상의" | "하의" | "신발" | "소품";
@@ -264,6 +264,10 @@ export const lookViewOf = (tab: TLookTab, spec: ICharacterSpec, { hasBackHair, l
 
 const LOOK_TABS: TLookTab[] = ["머리", "얼굴", "모자", "안경", "상의", "하의", "신발", "소품"];
 
+/** 입혀 보기만 하고 아직 사지 않은 옷의 상품 id. 원피스에 덮인 하의는 보이지 않아서 뺀다 */
+export const triedClothesOf = (spec: ICharacterSpec, canWear: (id: string) => boolean) =>
+  wornItemsOf(spec).filter(id => !canWear(id) && !(splitItem(id).slot === "bottom" && TOPS_WITHOUT_BOTTOM.has(spec.top[0])));
+
 /** 입혀 보기만 하고 아직 열지 않은 색의 상품 id. 포인트가 없는 상의나 원피스에 덮인 하의처럼 보이지 않는 색은 뺀다 */
 export const triedColorsOf = (spec: ICharacterSpec, canWear: (id: string) => boolean) => {
   const locked = wornColorsOf(spec).filter(id => !canWear(id));
@@ -275,8 +279,10 @@ export const triedColorsOf = (spec: ICharacterSpec, canWear: (id: string) => boo
   return locked.filter(id => shown.includes(splitItem(id).slot as TColorSlot));
 };
 
-/** 저장할 모습. 보이지 않는 곳에 남은 잠긴 색은 쓸 수 있는 색으로 돌려서, 보이지 않는 색까지 열지 않고 저장한다 */
-export const savableLookOf = (spec: ICharacterSpec, saved: ICharacterSpec, canWear: (id: string) => boolean) => {
+/** 저장할 모습. 보이지 않는 곳에 남은 안 산 하의와 잠긴 색은 쓸 수 있는 것으로 돌려서, 보이지 않는 것까지 사지 않고 저장한다 */
+export const savableLookOf = (draft: ICharacterSpec, saved: ICharacterSpec, canWear: (id: string) => boolean) => {
+  const isBottomHidden = TOPS_WITHOUT_BOTTOM.has(draft.top[0]) && !canWear(itemId("bottom", draft.bottom[0]));
+  const spec = isBottomHidden ? { ...draft, bottom: saved.bottom } : draft;
   const tried = triedColorsOf(spec, canWear);
   return wornColorsOf(spec)
     .filter(id => !canWear(id) && !tried.includes(id))

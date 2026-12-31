@@ -23,12 +23,12 @@ import { AcquiredSplash, type IAcquired } from "./shop/AcquiredSplash";
 import { MoodBadge } from "./MoodBadge";
 import { MoodReplyModal } from "./MoodReplyModal";
 import { NameTag } from "./NameTag";
-import { UnlockColorsModal } from "./UnlockColorsModal";
+import { LookCheckoutModal } from "./LookCheckoutModal";
 import { MeetButton } from "./MeetButton";
 import { ModeFrame } from "./ModeFrame";
 import { bottomedGaugeOf, isCollapsed, MOOD_REPLIES, moodFaceOf, moodInfoOf } from "@/features/pet/mood";
 import { useDraftHistory } from "@/features/pet/draftHistory";
-import { savableLookOf, triedColorsOf } from "@/features/pet/lookTabs";
+import { savableLookOf, triedClothesOf, triedColorsOf } from "@/features/pet/lookTabs";
 import { takePetHint } from "@/features/pet/petHints";
 import { AMBIENT_BUBBLE_MS, idleLineOf, useBriefly } from "@/features/pet/petLines";
 import { applyHomeItem, homeItemsOf, isSameFurnitureZone, isSameHome, sanitizeHome, type IHome } from "@/features/pet/home";
@@ -132,7 +132,8 @@ export const PetGame = ({
   const [isStatsOpen, setIsStatsOpen] = useState(false);
   const [isReplying, setIsReplying] = useState(false);
   const [isRenaming, setIsRenaming] = useState(false);
-  const [isUnlocking, setIsUnlocking] = useState(false);
+  const [acquired, setAcquired] = useState<IAcquired>();
+  const [isLookBuying, setIsLookBuying] = useState(false);
   const look = useDraftHistory(saved, isSameLook);
   const savedHome = sanitizeHome(pet.home);
   const room = useDraftHistory(savedHome, isSameHome);
@@ -234,8 +235,11 @@ export const PetGame = ({
   // 서버는 지금 저장된 것이면 산 기록이 없어도 다시 저장해 준다. 벗었다가 다시 입힐 수 있게 고르개에도 남긴다.
   const kept = new Set([...wornItemsOf(saved), ...wornColorsOf(saved), ...homeItemsOf(savedHome)]);
   const canWear = (id: string) => !pet.shop || free.has(id) || owned.has(id) || kept.has(id);
-  const priceOf = (id: string) => pet.shop?.find(item => item.id === id)?.price ?? 0;
+  const prices = new Map(pet.shop?.map(({ id, price }) => [id, price]));
+  const priceOf = (id: string) => prices.get(id) ?? 0;
   const triedColors = mode === "dress" ? triedColorsOf(look.draft, canWear) : [];
+  const triedClothes = mode === "dress" ? triedClothesOf(look.draft, canWear) : [];
+  const triedItems = [...triedClothes, ...triedColors];
 
   const putHome = usePutPartnerHomeMutation();
   const putCharacter = usePutPartnerCharacterMutation();
@@ -281,13 +285,17 @@ export const PetGame = ({
   const save = async () => {
     const character = savableLookOf(look.draft, saved, canWear);
     try {
-      if (triedColors.length > 0) await checkout.mutateAsync({ ids: triedColors, character });
+      if (triedItems.length > 0) await checkout.mutateAsync({ ids: triedItems, character });
       else await putCharacter.mutateAsync(character);
       haptic("success");
-      toast(`${partnerName}님을 꾸며 줬어요`, "success");
+      if (triedClothes.length > 0) {
+        setAcquired({ ids: triedClothes, isGift: false, caption: `${triedClothes.length}개를 사서 입혔어요`, key: Date.now() });
+        say(pick(BOUGHT_LINES), AMBIENT_BUBBLE_MS);
+      } else toast(`${partnerName}님을 꾸며 줬어요`, "success");
       look.reset(character);
-      setIsUnlocking(false);
-      backToCare();
+      setIsLookBuying(false);
+      // 돌보기에서는 획득 장면이 캐릭터를 덮는다. 상점에서 산 것처럼 새로 입은 모습이 보이는 외형에 남는다.
+      if (triedClothes.length === 0) backToCare();
     } catch (error) {
       toast(error instanceof Error ? error.message : "저장하지 못했어요", "error");
     }
@@ -343,7 +351,6 @@ export const PetGame = ({
       return [...prev.filter(pick => !isReplaced(pick)), id];
     });
 
-  const [acquired, setAcquired] = useState<IAcquired>();
   const mineLook = pet.mine && { spec: withGender(sanitizeCharacter(pet.mine.character), pet.mine.gender), home: sanitizeHome(pet.mine.home) };
   // 서버가 담은 것을 한 번에 사고 입히거나 놓아서, 하나라도 실패하면 아무것도 사지 않는다.
   const buyPicks = async (gift: boolean) => {
@@ -520,31 +527,34 @@ export const PetGame = ({
                 spec={look.draft}
                 onChange={look.change}
                 canWear={canWear}
+                priceOf={id => prices.get(id)}
                 gifted={gifted}
-                openShop={pet.shop && openShop}
                 hasBackHair={pet.gender !== "male"}
               />
               <DraftBar
                 history={look}
                 isSaving={isSaving}
-                saveLabel={triedColors.length > 0 ? "색 열고 저장하기" : "저장하기"}
-                cost={triedColors.reduce((sum, id) => sum + priceOf(id), 0)}
-                onSave={() => (triedColors.length > 0 ? setIsUnlocking(true) : void save())}
+                saveLabel={triedClothes.length > 0 ? "사서 입히기" : triedColors.length > 0 ? "색 열고 저장하기" : "저장하기"}
+                cost={triedItems.reduce((sum, id) => sum + priceOf(id), 0)}
+                onSave={() => (triedItems.length > 0 ? setIsLookBuying(true) : void save())}
               />
             </section>
           )}
         </ModeFrame>
       )}
       {acquired && <AcquiredSplash {...acquired} {...((acquired.isGift && mineLook) || { spec: saved, home: savedHome })} key={acquired.key} onClose={() => setAcquired(undefined)} />}
-      {isUnlocking && triedColors.length > 0 && (
-        <UnlockColorsModal
-          ids={triedColors}
+      {isLookBuying && triedItems.length > 0 && (
+        <LookCheckoutModal
+          clothes={triedClothes}
+          colors={triedColors}
+          spec={look.draft}
+          home={savedHome}
           priceOf={priceOf}
           points={points}
           isBusy={isSaving}
-          onUnlock={() => void save()}
+          onConfirm={() => void save()}
           onOpenLevel={onOpenLevel}
-          onClose={() => setIsUnlocking(false)}
+          onClose={() => setIsLookBuying(false)}
         />
       )}
       {isRenaming && (

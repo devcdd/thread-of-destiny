@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import { CheckIcon, cx } from "@/shared/ui/ui";
 import { scrollerOf } from "@/features/pet/panelScroll";
 import { ShopIcon } from "./PetIcons";
+import { YarnCount } from "./shop/YarnCount";
 
 /** 고르개의 그림 칸. 고른 칸은 굵은 테두리에 체크까지 달아 색만으로 구분하지 않는다. isOn을 빼면 켜고 끄지 않는 칸이다 */
 export const PickTile = ({
@@ -9,6 +10,7 @@ export const PickTile = ({
   isOn,
   isGifted = false,
   corner,
+  price,
   onClick,
   children,
 }: {
@@ -19,6 +21,8 @@ export const PickTile = ({
   isGifted?: boolean;
   /** 고르지 않은 칸의 오른쪽 위에 다는 표시 */
   corner?: ReactNode;
+  /** 아직 사지 않은 것이면 칸 아래에 적는 값 */
+  price?: number;
   onClick: () => void;
   children: ReactNode;
 }) => (
@@ -35,6 +39,11 @@ export const PickTile = ({
   >
     {children}
     {isGifted && !isOn && <span className="absolute top-1 left-1 rounded-full bg-thread px-1.5 text-[0.65rem] leading-4 font-bold text-paper">선물</span>}
+    {price !== undefined && (
+      <span className="absolute inset-x-0 bottom-1 flex justify-center">
+        <YarnCount value={price} className="rounded-full bg-card/90 pr-1.5 pl-0.5 text-[0.7rem] leading-4 font-bold text-ink" iconClassName="size-3.5" />
+      </span>
+    )}
     {isOn ? (
       <span className="game-badge absolute top-1 right-1 flex size-5 items-center justify-center rounded-full">
         <CheckIcon className="size-3.5" />

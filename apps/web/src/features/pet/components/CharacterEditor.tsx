@@ -3,12 +3,11 @@ import { Button } from "@/shared/ui/ui";
 import { lookViewOf, pressTile, rememberWorn, type ILookColor, type ILookGroup, type TLastWorn, type TLookTab } from "@/features/pet/lookTabs";
 import { useScrollToPicked } from "@/features/pet/panelScroll";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
-import { isSameLook, itemId, tabLabelOf, WEAR_TABS, type TSlot } from "@/features/pet/wardrobe";
+import { isSameLook, itemId, tabLabelOf, WEAR_TABS } from "@/features/pet/wardrobe";
 import { CategoryBar, type ICategory } from "./CategoryBar";
 import { Character } from "./Character";
 import { CapIcon, FaceIcon, GlassesIcon, HairIcon, HandIcon, LockIcon, ShirtIcon, ShoesIcon, ShortsIcon } from "./PetIcons";
-import { LazyArt, PickTile, ShopTile } from "./PickTile";
-import type { IShopStart } from "./ShopPanel";
+import { LazyArt, PickTile } from "./PickTile";
 import { WornRow } from "./WornRow";
 
 const TABS: (ICategory & { label: TLookTab })[] = [
@@ -23,34 +22,32 @@ const TABS: (ICategory & { label: TLookTab })[] = [
 ];
 const tabOf = (label?: string) => TABS.find(tab => tab.label === label) ?? TABS[0]!;
 
-/** 이 칸의 옷을 파는 상점 분류. 머리나 얼굴처럼 팔지 않는 것은 undefined다 */
-const shopLabelOf = (slot?: TSlot) => WEAR_TABS.find(({ slots }) => slot && slots.includes(slot))?.label;
-
 /** 고른 것의 이름과 색 줄을 두지 않는 분류. 고를 색이 없거나 색이 곧 칸이다 */
 const TABS_WITHOUT_ROW = new Set<TLookTab>(["얼굴", "신발"]);
 
 /** 분류를 바꾸자마자 그릴 칸 수. 넓은 화면(6열)에서 처음 보이는 네 줄이다 */
 const EAGER_TILES = 24;
+const TILE_GRID = "grid grid-cols-4 items-start gap-2 sm:grid-cols-6";
 
 /**
  * 외형 고르개. 미리 보기는 화면 위쪽 캐릭터가 맡고, 저장은 부르는 쪽이 한다.
- * canWear가 false인 상점 옷은 목록에서 뺀다. 잠긴 색은 눌러서 먼저 입혀 보고, 여는 값은 저장할 때 낸다
+ * 아직 사지 않은 옷은 가진 것 아래에 값을 달아 따로 모은다. 안 산 옷과 잠긴 색은 눌러서 먼저 입혀 보고, 값은 저장할 때 낸다
  */
 export const CharacterEditor = ({
   spec,
   onChange,
   canWear,
+  priceOf,
   gifted,
-  openShop,
   hasBackHair = true,
 }: {
   spec: ICharacterSpec;
   onChange: (spec: ICharacterSpec) => void;
   canWear: (id: string) => boolean;
+  /** 상점에서 파는 값. 팔지 않는 것이면 undefined다 */
+  priceOf: (id: string) => number | undefined;
   /** 꾸미러 온 받은 선물의 상품 id. 처음에 그 분류를 펼치고 칸에 표시한다 */
   gifted: string[];
-  /** 상점의 같은 분류를 연다. 상점이 없는 예전 서버면 넘기지 않는다 */
-  openShop?: (start: IShopStart) => void;
   /** false면 뒷머리를 숨긴다. 남자 캐릭터는 뒷머리가 없다 */
   hasBackHair?: boolean;
 }) => {
@@ -86,10 +83,10 @@ export const CharacterEditor = ({
             hasTitle={view.groups.length > 1}
             eagerCount={index === 0 ? EAGER_TILES : EAGER_TILES - Object.keys(view.groups[0]!.items).length}
             canWear={canWear}
+            priceOf={priceOf}
             gifted={gifted}
             isLocked={name => group.color !== undefined && isLocked(group.color, name)}
             onPick={name => wear(pressTile(group, name))}
-            openShop={openShop}
           />
         ))}
       </div>
@@ -97,29 +94,50 @@ export const CharacterEditor = ({
   );
 };
 
-/** 묶음 하나의 그림 칸. 상점에서 파는 묶음이면 끝에 상점으로 가는 칸을 둔다 */
+/** 묶음 하나의 그림 칸. 상점에서 파는 묶음이면 가진 것 아래에 아직 없는 것을 이어 둔다 */
 const LookGroup = ({
   group,
   hasTitle,
   eagerCount,
   canWear,
+  priceOf,
   gifted,
   isLocked,
   onPick,
-  openShop,
 }: {
   group: ILookGroup;
   hasTitle: boolean;
   /** 기다리지 않고 바로 그릴 칸 수 */
   eagerCount: number;
   canWear: (id: string) => boolean;
+  priceOf: (id: string) => number | undefined;
   gifted: string[];
   isLocked: (name: string) => boolean;
   onPick: (name: string) => void;
-  openShop?: (start: IShopStart) => void;
 }) => {
-  const shopLabel = shopLabelOf(group.slot);
-  const names = Object.keys(group.items).filter(name => !group.slot || canWear(itemId(group.slot, name)));
+  const { slot } = group;
+  const names = Object.keys(group.items);
+  const owned = names.filter(name => !slot || canWear(itemId(slot, name)));
+  const unowned = names.filter(name => slot && !owned.includes(name) && priceOf(itemId(slot, name)) !== undefined);
+  const tileOf = (name: string, index: number) => {
+    const locked = isLocked(name);
+    const price = unowned.includes(name) ? priceOf(itemId(slot!, name)) : undefined;
+    return (
+      <PickTile
+        key={name}
+        label={locked ? `${group.items[name]}, 실타래로 열어야 해요` : price !== undefined ? `${group.items[name]}, 실타래 ${price}개` : group.items[name]!}
+        isOn={name === group.value}
+        isGifted={slot !== undefined && gifted.includes(itemId(slot, name))}
+        corner={locked && <LockIcon className="size-3.5" />}
+        price={price}
+        onClick={() => onPick(name)}
+      >
+        <LazyArt isEager={index < eagerCount} className="aspect-square">
+          <LookArt spec={group.previewOf(name)} crop={group.cropOf(name)} />
+        </LazyArt>
+      </PickTile>
+    );
+  };
   return (
     <div role="group" aria-label={group.label}>
       {hasTitle && (
@@ -127,26 +145,16 @@ const LookGroup = ({
           {group.label}
         </p>
       )}
-      <div className="grid grid-cols-4 items-start gap-2 sm:grid-cols-6">
-        {names.map((name, index) => {
-          const locked = isLocked(name);
-          return (
-            <PickTile
-              key={name}
-              label={locked ? `${group.items[name]}, 실타래로 열어야 해요` : group.items[name]!}
-              isOn={name === group.value}
-              isGifted={group.slot !== undefined && gifted.includes(itemId(group.slot, name))}
-              corner={locked && <LockIcon className="size-3.5" />}
-              onClick={() => onPick(name)}
-            >
-              <LazyArt isEager={index < eagerCount} className="aspect-square">
-                <LookArt spec={group.previewOf(name)} crop={group.cropOf(name)} />
-              </LazyArt>
-            </PickTile>
-          );
-        })}
-        {shopLabel && openShop && <ShopTile label={group.label} verb="더 보기" onClick={() => openShop({ label: shopLabel })} />}
-      </div>
+      <div className={TILE_GRID}>{owned.map(tileOf)}</div>
+      {unowned.length > 0 && (
+        <div role="group" aria-label={`아직 없는 ${group.label}`} className="mt-4">
+          <p className="mb-1.5 flex items-baseline gap-1.5 px-0.5">
+            <span className="text-[0.85rem] font-bold">아직 없는 것</span>
+            <span className="text-[0.75rem] text-muted">입혀 보고 저장할 때 살 수 있어요</span>
+          </p>
+          <div className={TILE_GRID}>{unowned.map((name, index) => tileOf(name, owned.length + index))}</div>
+        </div>
+      )}
     </div>
   );
 };

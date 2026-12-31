@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_CHARACTER } from "@/features/pet/components/Character";
-import { lookViewOf, pressTile, rememberWorn, savableLookOf, triedColorsOf, type ILookGroup, type TLookTab } from "./lookTabs";
+import { lookViewOf, pressTile, rememberWorn, savableLookOf, triedClothesOf, triedColorsOf, type ILookGroup, type TLookTab } from "./lookTabs";
 import { CLOTH_COLOR_HEX, HAIR_COLOR_HEX } from "./options";
 import type { ICharacterSpec } from "./parts.js";
 import { applyItem } from "./wardrobe";
@@ -130,6 +130,23 @@ describe("칸 그림", () => {
     expect(group.previewOf("donut").right?.[0]).toBe("donut");
     expect(group.previewOf("none").both).toBeUndefined();
     expect(group.cropOf("book")).not.toBe(group.cropOf("donut"));
+  });
+});
+
+describe("사기 전에 입혀 본 옷", () => {
+  const canWear = (id: string) => ["hat:none", "hat:cap", "glasses:none", "top:tee", "top:dress", "bottom:shorts", "held:none"].includes(id);
+  const saved = dressed("top:tee", "bottom:shorts");
+
+  it("갖고 있지 않은 옷만 고른다", () => {
+    expect(triedClothesOf(dressed("top:tee", "hat:cap"), canWear)).toEqual([]);
+    expect(triedClothesOf(dressed("top:hoodie", "hat:beret", "bottom:jeans", "held:book"), canWear)).toEqual(["hat:beret", "top:hoodie", "bottom:jeans", "held:book"]);
+  });
+
+  it("원피스에 덮인 안 산 하의는 사지 않고 저장된 하의로 돌린다", () => {
+    const spec = dressed("bottom:jeans", "top:dress");
+    expect(triedClothesOf(spec, canWear)).toEqual([]);
+    expect(savableLookOf(spec, saved, () => false).bottom).toEqual(saved.bottom);
+    expect(savableLookOf(dressed("bottom:jeans", "top:tee"), saved, () => true).bottom[0]).toBe("jeans");
   });
 });
 
