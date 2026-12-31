@@ -608,6 +608,24 @@ describe("둘이 하는 동작", () => {
     expect(lead.pose.reachR).toBeCloseTo(1, 1);
   });
 
+  it("손을 잡으면 앞에 그리기로 한 쪽만 앞에 서고, 둘이 하는 동작을 하면 그 동작이 정한 순서를 따른다", () => {
+    const { world } = createWorld({ left: -2000, right: 2000 });
+    const lead = createActor(START);
+    const mate = createActor({ x: START.x + LINK_GAP * SCALE, ground: START.ground });
+    lead.setLink(1);
+    mate.setLink(-1, true);
+    expect(lead.front).toBe(0);
+    expect(mate.front).toBeGreaterThan(0);
+    expect(mate.front).toBeLessThan(1);
+    lead.begin("embrace", undefined, 1, { x: mate.x, ground: mate.ground, place: mate.place, isLead: true, variant: 0 });
+    mate.begin("embrace", undefined, -1, { x: lead.x, ground: lead.ground, place: lead.place, isLead: false, variant: 0 });
+    for (const actor of [lead, mate]) actor.update(1 / 60, world);
+    expect(lead.front).toBeGreaterThan(mate.front);
+    mate.setLink(0);
+    run(mate, world, 6);
+    expect(mate.front).toBe(0);
+  });
+
   it("같이 뛰어올라 치는 하이파이브는 몸을 0.88배 아래로 누르지 않는다", () => {
     const { lead, mate, step } = pair("five", "five", 1, 162);
     let low = 1;

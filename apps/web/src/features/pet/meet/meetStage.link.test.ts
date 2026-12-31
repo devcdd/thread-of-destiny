@@ -1,6 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TActor } from "@/features/pet/actor";
 import { sanitizeCharacter } from "@/features/pet/components/Character";
+import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { DEFAULT_HOME } from "@/features/pet/home";
 import { EMPTY_ROOM } from "@/features/pet/room/roomPlan";
 import { createMeetStage, type IMeetHud, type IMeetState, type TMeetEvent } from "./meetStage";
@@ -34,14 +35,17 @@ interface IScreen {
   sent: string;
 }
 
-const open = (venue: "market" | "partnerHome", givesWay: boolean): IScreen => {
+const SLIM = sanitizeCharacter(undefined);
+const WIDE = { ...SLIM, back: ["twintail", SLIM.hair[1]] as ICharacterSpec["back"] };
+
+const open = (venue: "market" | "partnerHome", givesWay: boolean, looks: [ICharacterSpec, ICharacterSpec] = [SLIM, SLIM]): IScreen => {
   const from = actors.length;
   const screen = { hud: undefined, queue: [], sentAt: -Infinity, sent: "" } as unknown as IScreen;
   screen.stage = createMeetStage(stubCanvas(), { onHud: hud => (screen.hud = hud), onSend: event => screen.queue.push(event), onFlush() {}, onCare() {}, onHaptic() {} }, venue, false, false);
   const weather = { kind: "clear", night: false } as const;
   screen.stage.set({
-    me: sanitizeCharacter(undefined),
-    mate: sanitizeCharacter(undefined),
+    me: looks[0],
+    mate: looks[1],
     names: { me: "나", mate: "상대" },
     givesWay,
     homes: { mine: DEFAULT_HOME, partner: DEFAULT_HOME, ours: EMPTY_ROOM },
@@ -58,9 +62,9 @@ const step = () => {
 };
 
 /** 두 화면이 meetSync의 박자로 자리와 한 일을 주고받는다. 소식은 delay(ms)만큼 늦게 닿는다 */
-const pair = (delay = 100) => {
-  const a = open("market", true);
-  const b = open("market", false);
+const pair = (delay = 100, looks: [ICharacterSpec, ICharacterSpec] = [SLIM, SLIM]) => {
+  const a = open("market", true, looks);
+  const b = open("market", false, [looks[1], looks[0]]);
   const mail: { at: number; to: IScreen; state: IMeetState; events: TMeetEvent[] }[] = [];
   const tick = () => {
     step();
@@ -148,6 +152,14 @@ describe("들어와 있는 상대와 손잡고 걷기", () => {
       expect(Math.abs(Math.abs(a.me.x - b.me.x) - gap)).toBeLessThan(gap * 0.12);
       expect(Math.sign(a.me.x - a.mate.x)).toBe(Math.sign(b.mate.x - b.me.x));
     }
+  });
+
+  it("머리가 옆으로 덜 나온 쪽을 두 화면 모두 앞에 그린다", () => {
+    const { a, b } = pair(100, [WIDE, SLIM]);
+    expect(a.mate.front).toBeGreaterThan(a.me.front);
+    expect(b.me.front).toBeGreaterThan(b.mate.front);
+    a.stage.link();
+    expect(a.mate.front).toBe(0);
   });
 
   it("끄는 쪽이 상대 쪽으로 걸으면 상대가 지나치지 않고 앞서 걷는다", () => {

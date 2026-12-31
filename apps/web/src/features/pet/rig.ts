@@ -155,6 +155,8 @@ export interface IFigure {
   isCovered: boolean;
   /** 머리카락과 모자까지 더한 머리의 맨 위 */
   crown: number;
+  /** 머리카락과 모자가 몸 가운데에서 옆으로 가장 멀리 나간 거리. 둘이 나란히 서면 덜 나온 쪽을 앞에 그려야 상대 얼굴을 덜 가린다 */
+  headReach: number;
   /** 앞머리 선 가운데 뒷머리와 겹치는 것을 지울지 */
   hidesSeam: boolean;
   hasShine: boolean;
@@ -206,6 +208,7 @@ const splitEyes = (inks: IInk[]) => {
 
 const buildFigure = (spec: ICharacterSpec, wobble: number | undefined): IFigure => {
   const inks = inkOfSvg(character(spec), { wobble });
+  const head = boxOf(inks.filter(({ part }) => HEAD_PARTS.has(part) && part !== "effect"));
   const lids = splitEyes(inks);
   const groups: IFigure["groups"] = [];
   for (const ink of inks) {
@@ -231,7 +234,8 @@ const buildFigure = (spec: ICharacterSpec, wobble: number | undefined): IFigure 
     isNibbling: !!spec.nibble,
     isCollapsed: !!spec.collapsed,
     isCovered,
-    crown: boxOf(inks.filter(({ part }) => HEAD_PARTS.has(part) && part !== "effect")).top,
+    crown: head.top,
+    headReach: Math.max(100 - head.left, head.right - 100),
     hidesSeam: hairBack.length > 0 && !isHooded && !isCovered && spec.hair[0] !== "curly",
     hasShine: !isHooded && !isCovered && spec.hair[0] !== "buzz" && spec.hair[0] !== "curly",
   };

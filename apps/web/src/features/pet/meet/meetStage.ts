@@ -207,6 +207,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   let hasMateCome = true;
   /** 내가 멈춘 뒤에 상대의 받은 자리가 나와 가장 가까웠던 거리 */
   let toldNear = Infinity;
+  /** 내 머리가 상대 머리보다 옆으로 덜 나왔는지. 손을 잡고 나란히 서면 덜 나온 쪽을 앞에 그린다. 양갈래처럼 넓은 머리가 앞에 오면 상대 얼굴을 가린다 */
+  let amSlimmer = false;
   /** 손을 잡은 상대의 옆자리로 걷는 중인지. 다 올 때까지 갈 자리를 고쳐 준다 */
   let isTrailing = false;
   let isMateTrailing = false;
@@ -779,8 +781,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     isTrailing = isMateTrailing = false;
     if (isLinked && here) {
       const isClose = apart < gap + slack * 3.4;
-      me.setLink(isClose && !mySeat ? sideTo(me, mate) : 0);
-      mate.setLink(isClose && !mateSeat ? sideTo(mate, me) : 0);
+      me.setLink(isClose && !mySeat ? sideTo(me, mate) : 0, amSlimmer);
+      mate.setLink(isClose && !mateSeat ? sideTo(mate, me) : 0, !amSlimmer);
       const off = Math.abs(apart - gap);
       // 앞선 쪽이 발을 떼자마자 같이 떼야 벌어지지 않는다. 제자리에서 자리를 고치는 작은 걸음에는 따라 움직이지 않는다.
       const isGoing = (going: { x: number; ground: number }) => Math.hypot(going.x, going.ground) > 20;
@@ -929,6 +931,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       }
       me.setHolding(next.me ? holdingOf(next.me) : "none");
       mate.setHolding(next.mate ? holdingOf(next.mate) : "none");
+      const headReachOf = (spec: ICharacterSpec) => figureOf({ ...spec, collapsed: false, name: "" }).headReach;
+      amSlimmer = !!next.me && !!next.mate && headReachOf(next.me) < headReachOf(next.mate) - 2;
       if (isFirst) {
         use(venueId);
         const at = venue.id === "partnerHome" ? arrivalOf(venue, "door") : venue.spawn;

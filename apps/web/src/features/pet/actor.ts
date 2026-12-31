@@ -200,6 +200,8 @@ const HUG_LIFT = 15;
 export const LINK_GAP = 118;
 /** 팔을 거의 옆으로 들어야 그 거리에서 손이 닿는다. 든 팔 그림으로 넘어가는 각도(0.8)보다 작게 둔다 */
 const LINK_ARM = 0.7;
+/** 손을 잡고 나란히 섰을 때 앞에 그릴 쪽의 front. 둘이 하는 동작의 1보다 작아서 그 순서를 바꾸지 않는다 */
+const LINK_FRONT = 0.2;
 const LINK_REACH = ARM_REACH;
 /** 손을 잡고 걸을 때 몸을 숙이는 정도와, 기운 몸의 각도를 팔의 각도로 되돌리는 비율 */
 const LINK_LEAN = 0.5;
@@ -356,6 +358,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
   let isDriven = false;
   /** 손을 잡은 상대가 있는 쪽. 그쪽 팔을 내민다 */
   let link: -1 | 0 | 1 = 0;
+  let isLinkFront = false;
   /** 우산을 받쳐 든 손이 있는 쪽 */
   let shelter: -1 | 0 | 1 = 0;
   let jump: IJump | undefined;
@@ -1582,7 +1585,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     },
     /** 둘이 겹칠 때 앞에 그릴 쪽이면 0보다 크다. 안거나 쓰다듬는 쪽은 팔이 상대 위로 가고, 뽀뽀는 받는 쪽의 볼이 입술을 덮는다 */
     get front() {
-      if (!act?.duet) return 0;
+      if (!act?.duet) return link !== 0 && isLinkFront ? LINK_FRONT : 0;
       return act.name === "blush" || ((act.name === "embrace" || act.name === "caress") && act.duet.isLead) ? 1 : 0;
     },
     get isSeated() {
@@ -1683,9 +1686,10 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         begin("sit", seconds);
       });
     },
-    /** 손을 잡은 상대가 있는 쪽을 알린다. 0이면 손을 놓는다 */
-    setLink(side: -1 | 0 | 1) {
+    /** 손을 잡은 상대가 있는 쪽을 알린다. 0이면 손을 놓는다. isFront면 나란히 선 상대보다 앞에 그린다 */
+    setLink(side: -1 | 0 | 1, isFront = false) {
       link = side;
+      isLinkFront = isFront;
     },
     /** 돌보기가 시작되면 하던 일을 멈추고 바로 바닥에 선다 */
     settle(world: IWorld) {
