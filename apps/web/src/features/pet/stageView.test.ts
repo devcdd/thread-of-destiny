@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ART_HEIGHT, fullShot, glideAt, mixShot, panReachOf, restShot } from "./stageView";
+import { ART_HEIGHT, fullShot, glideAt, homeShot, mixShot, panReachOf, restShot, STAGE_FLOOR_END, WALL_REACH } from "./stageView";
 
 const seenOf = (height: number, { zoom, top }: { zoom: number; top: number }) => ({ above: top / zoom, below: (height - top) / zoom - ART_HEIGHT });
 
@@ -7,6 +7,38 @@ describe("restShot", () => {
   it("그림을 방 아래에 붙인다", () => {
     expect(restShot(353, 1)).toEqual({ zoom: 1, top: 23 });
     expect(seenOf(260, restShot(260, 0.7)).below).toBeCloseTo(0);
+  });
+});
+
+describe("homeShot", () => {
+  const clear = { top: 150, bottom: 200 };
+  const floorOf = (width: number, height: number) => {
+    const shot = homeShot(width, height, clear);
+    return (height - clear.bottom - shot.top) / shot.zoom - ART_HEIGHT;
+  };
+
+  it.each([
+    ["아이폰", 390, 844],
+    ["작은 폰", 375, 667],
+    ["접는 폰 바깥 화면", 344, 882],
+    ["긴 폰", 360, 880],
+    ["태블릿", 768, 1000],
+  ])("%s에서 방 폭이 다 보이고, 바닥은 버튼 묶음 위로 올라오고, 그려 둔 벽과 바닥의 끝은 보이지 않는다", (_, width, height) => {
+    const shot = homeShot(width, height, clear);
+    const { above, below } = seenOf(height, shot);
+    expect(panReachOf(width, shot.zoom)).toBe(0);
+    expect(floorOf(width, height)).toBeGreaterThanOrEqual(26 - 1e-6);
+    expect(above).toBeLessThanOrEqual(WALL_REACH);
+    expect(below + ART_HEIGHT).toBeLessThanOrEqual(STAGE_FLOOR_END + 1e-6);
+  });
+
+  it("낮은 화면에서는 바닥 끝을 버튼 묶음 바로 위에 두고, 긴 화면에서는 방을 올려 앞쪽 바닥을 더 보인다", () => {
+    expect(floorOf(375, 600)).toBeCloseTo(26);
+    expect(floorOf(390, 844)).toBeGreaterThan(40);
+  });
+
+  it("긴 화면에서도 방을 위쪽 버튼 밑으로 올리지 않는다", () => {
+    expect(homeShot(390, 1100, clear).top).toBeGreaterThan(clear.top);
   });
 });
 

@@ -9,6 +9,7 @@ import { sculpt } from "./meet/sculpt";
 import { createGround, type TSettled } from "./meet/groundPainter";
 import { Bench, BigTree, Bloom, Bush, Fence, Lamp, LAMP_GLASS_Y, Overhang, Rock, Tuft } from "./meet/venueArt";
 import { contactShadow, runsOf } from "./meet/venuePieces";
+import { STAGE_FLOOR_END } from "./stageView";
 
 /**
  * 산책길 배경을 만나기의 바깥 장소와 같은 그림으로 칠한다. 층마다 다른 속도로 흘러서 한 층을 그림 한 장으로 굽고 옆으로 이어 찍는다.
@@ -20,11 +21,11 @@ export type TParkLayer = "hills" | "trees" | "path" | "front" | "near" | "canopy
 
 /** 배경이 되풀이되는 폭. skyPainter가 이어 찍는 잔디 한 장의 폭과 같아야 잔디가 이어진다 */
 export const PARK_TILE = 1040;
-/** 층마다 그림이 있는 높이. near는 방 그림판 아래라서 크게 보기에서만 보이고, canopy는 화면 위 끝에서부터 잰다 */
+/** 층마다 그림이 있는 높이. path의 잔디는 방 바닥을 그려 두는 끝까지 깔고, near는 방 그림판 아래라서 방이 화면 높이를 다 쓸 때만 보이고, canopy는 화면 위 끝에서부터 잰다 */
 export const PARK_AREAS: Record<TParkLayer, { top: number; bottom: number }> = {
   hills: { top: 138, bottom: 250 },
   trees: { top: 50, bottom: 290 },
-  path: { top: 236, bottom: 524 },
+  path: { top: 236, bottom: STAGE_FLOOR_END + 4 },
   front: { top: 306, bottom: 372 },
   near: { top: 366, bottom: 470 },
   canopy: { top: 0, bottom: 64 },

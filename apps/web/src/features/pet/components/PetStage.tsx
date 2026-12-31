@@ -2,8 +2,8 @@ import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type R
 import { useIsScreenActive } from "@/app/screenStack";
 import { haptic } from "@/shared/lib/haptics";
 import { cx } from "@/shared/ui/ui";
-import { createPetStage, type IStageAnchor, type IStageInput, type TPetStage } from "@/features/pet/petStage";
-import { ART_HEIGHT, fullShot, restShot } from "@/features/pet/stageView";
+import { createPetStage, type IStageAnchor, type IStageCover, type IStageInput, type TPetStage } from "@/features/pet/petStage";
+import { ART_HEIGHT, fullShot, homeShot, restShot, type TFraming } from "@/features/pet/stageView";
 import { useGpuPainter } from "@/features/pet/useGpuPainter";
 import { CharacterPlaceholder } from "./Character";
 import { StageCurtain } from "./StageCurtain";
@@ -18,6 +18,7 @@ const BUBBLE_HEIGHT = 36;
 const TAIL_INSET = 27;
 const NAME_TAG_SPACE = 34;
 const MIN_ZOOM = 0.7;
+const NO_COVER: IStageCover = { bottom: 0, side: 0 };
 
 const reducesMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -33,7 +34,9 @@ export const PetStage = ({
   bubble,
   nameTag,
   hasBar = false,
-  isFull = false,
+  framing = "panel",
+  cover = NO_COVER,
+  hasHud = false,
   ...input
 }: IStageInput & {
   label: string;
@@ -45,8 +48,11 @@ export const PetStage = ({
   nameTag?: ReactNode;
   /** 방 아래에 FloatingBar가 걸쳐 떠 있다. 낮은 방에서 발밑으로 내린 이름표가 반쯤 가려서 그동안 숨긴다 */
   hasBar?: boolean;
-  /** 크게 보기. 방을 당겨서 캐릭터를 키운다 */
-  isFull?: boolean;
+  framing?: TFraming;
+  /** home에서 방 위에 뜬 버튼 묶음이 가리는 폭. 바닥과 캐릭터가 그 뒤로 가지 않게 구도와 걷는 범위를 맞춘다 */
+  cover?: IStageCover;
+  /** 위 버튼 줄 아래에 게이지 줄이 한 줄 더 떠 있다 */
+  hasHud?: boolean;
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const restRef = useRef<HTMLDivElement>(null);
@@ -57,14 +63,15 @@ export const PetStage = ({
   const buttonRef = useRef<HTMLButtonElement>(null);
   const stageRef = useRef<TPetStage>(undefined);
   const measureRef = useRef<() => void>(undefined);
-  const handlers = useRef({ onTap, onRub, isFull });
+  const handlers = useRef({ onTap, onRub, framing, cover });
   const [playLine, setPlayLine] = useState<{ text: string }>();
-  const [zoom, setZoom] = useState(1);
+  /** 캐릭터 대신 두는 실루엣의 배율과 canvas 아래에서 띄우는 높이 */
+  const [stand, setStand] = useState({ zoom: 1, bottom: 30 });
   const isActive = useIsScreenActive();
   const { hostRef: gpuHostRef, isSettled } = useGpuPainter(stageRef);
 
   useLayoutEffect(() => {
-    handlers.current = { onTap, onRub, isFull };
+    handlers.current = { onTap, onRub, framing, cover };
   });
 
   useLayoutEffect(() => {
@@ -113,17 +120,19 @@ export const PetStage = ({
       size.height = canvas.clientHeight;
       size.hudHeight = (hud.firstElementChild as HTMLElement).offsetHeight;
       size.bubbleWidth = bubbleRef.current?.offsetWidth ?? 0;
-      const { isFull } = handlers.current;
+      const { framing, cover } = handlers.current;
       const buttonsEnd = limitRef.current!.offsetHeight;
       // 크게 보는 동안에는 위 버튼 줄이 사라져서 노치 바로 아래까지 쓴다.
-      size.limit = isFull ? parseFloat(getComputedStyle(limitRef.current!).paddingTop) : buttonsEnd;
-      // 크게 보기로 canvas가 커져도 평소 구도는 평소 방 높이로 정한다.
+      size.limit = framing === "close" ? parseFloat(getComputedStyle(limitRef.current!).paddingTop) : buttonsEnd;
+      // canvas가 화면만큼 커져도 패널이 붙은 방의 구도는 그 방 높이로 정한다.
       const restHeight = restRef.current!.offsetHeight;
       const restZoom = Math.min(1, Math.max(MIN_ZOOM, (restHeight - buttonsEnd - BUBBLE_HEIGHT) / STANDING_HEIGHT));
-      const shot = isFull ? fullShot(size.width, size.height, restZoom) : restShot(restHeight, restZoom);
-      size.isTight = shot.top + (ART_HEIGHT - STANDING_HEIGHT) * shot.zoom - size.limit - BUBBLE_HEIGHT < NAME_TAG_SPACE / 3;
-      stage.resize(size.width, size.height, shot, isFull);
-      setZoom(restZoom);
+      const home = homeShot(size.width, size.height, { top: buttonsEnd, bottom: cover.bottom });
+      const shot = framing === "close" ? fullShot(size.width, size.height, Math.max(restZoom, home.zoom)) : framing === "home" ? home : restShot(restHeight, restZoom);
+      size.isTight = framing === "panel" && shot.top + (ART_HEIGHT - STANDING_HEIGHT) * shot.zoom - size.limit - BUBBLE_HEIGHT < NAME_TAG_SPACE / 3;
+      stage.resize(size.width, size.height, shot, framing, framing === "home" ? cover : NO_COVER);
+      const bottom = size.height - shot.top - (ART_HEIGHT - 30) * shot.zoom;
+      setStand(prev => (prev.zoom === shot.zoom && prev.bottom === bottom ? prev : { zoom: shot.zoom, bottom }));
       if (last) place(last);
     };
     measureRef.current = measure;
@@ -138,7 +147,7 @@ export const PetStage = ({
     };
   }, []);
 
-  useLayoutEffect(() => measureRef.current?.(), [isFull]);
+  useLayoutEffect(() => measureRef.current?.(), [framing, cover.bottom, cover.side, hasHud]);
 
   useLayoutEffect(() => stageRef.current?.set(input));
 
@@ -175,10 +184,10 @@ export const PetStage = ({
       <div ref={gpuHostRef} aria-hidden className="pointer-events-none absolute inset-0" />
       <div ref={restRef} className="pointer-events-none invisible absolute top-0 left-0 h-(--room)" aria-hidden />
       {/* 방 위쪽 버튼 줄이 끝나는 높이. 말풍선이 이 아래에서 멈춘다. */}
-      <div ref={limitRef} className="pointer-events-none invisible absolute top-0 left-0 box-content h-[2.9rem] pt-[max(0.75rem,env(safe-area-inset-top))]" aria-hidden />
+      <div ref={limitRef} className={cx("pointer-events-none invisible absolute top-0 left-0 box-content pt-[max(0.75rem,env(safe-area-inset-top))]", hasHud ? "h-[5.65rem]" : "h-[2.9rem]")} aria-hidden />
       {!input.spec && (
-        <span className="pointer-events-none absolute left-1/2 -translate-x-1/2" style={{ bottom: 30 * zoom }}>
-          <CharacterPlaceholder label={`${label}, 아직 성별을 고르지 않았어요`} size={Math.round(190 * zoom)} />
+        <span className="pointer-events-none absolute left-1/2 -translate-x-1/2" style={{ bottom: stand.bottom }}>
+          <CharacterPlaceholder label={`${label}, 아직 성별을 고르지 않았어요`} size={Math.round(190 * stand.zoom)} />
         </span>
       )}
       {/* 손가락은 canvas가 받는다. 이 버튼은 키보드와 화면 낭독기로 캐릭터를 누를 때만 쓴다. */}
@@ -192,7 +201,8 @@ export const PetStage = ({
           className="pointer-events-none absolute top-0 left-0 h-[165px] w-[130px] origin-top rounded-3xl"
         />
       )}
-      <div ref={hudRef} className="group pointer-events-none absolute top-0 left-0 z-[1] will-change-transform">
+      {/* home에서는 양옆과 아래에 버튼이 떠 있어서, 말풍선과 이름표가 그 밑에 깔리지 않게 버튼보다 위에 둔다. */}
+      <div ref={hudRef} className={cx("group pointer-events-none absolute top-0 left-0 will-change-transform", framing === "home" ? "z-20" : "z-[1]")}>
         <div className="absolute bottom-0 left-0 flex w-max -translate-x-1/2 flex-col items-center gap-2.5 group-data-below:flex-col-reverse">
           {input.spec && line && (
             <div ref={bubbleRef}>

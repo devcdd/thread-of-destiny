@@ -7,8 +7,8 @@ import type { IPainter, IStageFrame, IView, TScene } from "./painter";
 import type { ICharacterSpec } from "./parts.js";
 import { toStage } from "./rig";
 import { createMarks } from "./stageMarks";
-import { createRoom, FLOOR_END, type IBackdrop, type TSky } from "./stageRoom";
-import { ART_HEIGHT, CENTER_X, glideAt, mixShot, panReachOf, ROOM_SPAN, type IShot } from "./stageView";
+import { createRoom, type IBackdrop, type TSky } from "./stageRoom";
+import { ART_HEIGHT, CENTER_X, glideAt, mixShot, panReachOf, ROOM_SPAN, STAGE_FLOOR_END, WALL_REACH, type IShot, type TFraming } from "./stageView";
 import { FULL_VIEW_MS } from "./useFullView";
 
 /** 연인 키우기 방을 움직이고 손가락을 받는다. React는 무엇을 보여 줄지만 넘기고 움직임은 모두 여기서 계산한다. 그리는 일은 painter가 맡는다 */
@@ -89,6 +89,15 @@ export interface IStageEvents {
 /** 모자를 안 쓴 머리의 맨 위. 이름표가 정수리에 붙지 않게 조금 띄운 값이다 */
 const BARE_CROWN = 6;
 
+/** canvas 위에 떠서 방을 가리는 버튼 묶음(px). bottom은 아래 묶음의 높이고 side는 양옆 버튼이 화면 끝에서 차지하는 폭이다 */
+export interface IStageCover {
+  bottom: number;
+  side: number;
+}
+const NO_COVER: IStageCover = { bottom: 0, side: 0 };
+/** 서 있는 몸의 반 폭 */
+const BODY_HALF = 46;
+
 /** 그릇째 들고 먹는 음식. 베어 문 자국을 내면 그릇이 깨져 보인다 */
 const IN_BOWL = new Set(["ricebowl", "noodles", "pudding"]);
 
@@ -110,7 +119,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
   let coming: { painter: IPainter; onReady: () => void } | undefined;
   /** 빠뜨린 그림이 있어서 바로 다음 프레임에 이어서 준비해야 한다 */
   let isUnfinished = false;
-  const room = createRoom();
+  const room = createRoom({ floorEnd: STAGE_FLOOR_END, cordsTo: -WALL_REACH });
   const marks = createMarks();
   const actor = createActor({ x: CENTER_X, ground: HOME_GROUND });
   const mate = createActor({ x: CENTER_X + 56, ground: HOME_GROUND, phase: 2.2 });
@@ -121,11 +130,14 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
   /** canvas의 CSS 크기와 기기 화소 배율 */
   const css = { width: 0, height: 0, ratio: 1 };
   let backdrop: IBackdrop | undefined;
-  /** 지금 보이는 구도와 옮겨 갈 구도. 크게 보기를 열고 닫을 때만 둘이 다르다 */
+  /** 지금 보이는 구도와 옮겨 갈 구도. 구도 종류가 바뀌는 동안만 둘이 다르다 */
   let shot: IShot = { zoom: 1, top: 0 };
   let nextShot = shot;
   let glide: { from: IShot; fromPan: number; toPan: number; t: number } | undefined;
-  let isFull = false;
+  let framing: TFraming = "panel";
+  let cover = NO_COVER;
+  /** 방이 화면 높이를 다 쓰는지. 아래에 패널이 붙은 방만 그림판 높이에서 끝난다 */
+  const isTall = () => framing !== "panel";
   /** 지금 차림의 머리 맨 위(그림 좌표) */
   let crown = BARE_CROWN;
   /** 크게 보기에서 캐릭터를 따라 옆으로 민 거리 */
@@ -177,21 +189,23 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
   };
 
   const panGoal = (x = actor.place.x) => {
-    if (!isFull || isStill || isAway()) return 0;
+    if (!isTall() || isStill || isAway()) return 0;
     const reach = panReachOf(css.width, nextShot.zoom);
     return Math.min(reach, Math.max(-reach, x - CENTER_X));
   };
 
-  /** 크게 보기를 열고 닫을 때는 구도를 부드럽게 옮기고, 화면 크기만 바뀌면 바로 맞춘다 */
-  const resize = (width: number, height: number, target: IShot, nextIsFull: boolean) => {
+  /** 구도 종류가 바뀔 때는 구도를 부드럽게 옮기고, 화면 크기만 바뀌면 바로 맞춘다 */
+  const resize = (width: number, height: number, target: IShot, nextFraming: TFraming, nextCover: IStageCover = NO_COVER) => {
     if (width === 0 || height === 0) return;
     const ratio = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
     const isSameCanvas = css.width === width && css.height === height && css.ratio === ratio;
-    if (isSameCanvas && nextShot.zoom === target.zoom && nextShot.top === target.top && isFull === nextIsFull) return;
-    const isToggled = isFull !== nextIsFull;
+    const isSameCover = cover.bottom === nextCover.bottom && cover.side === nextCover.side;
+    if (isSameCanvas && nextShot.zoom === target.zoom && nextShot.top === target.top && framing === nextFraming && isSameCover) return;
+    const isToggled = framing !== nextFraming;
     Object.assign(css, { width, height, ratio });
     nextShot = target;
-    isFull = nextIsFull;
+    framing = nextFraming;
+    cover = nextCover;
     if (isToggled && input && !isStill) glide = { from: shot, fromPan: pan.p, toPan: panGoal(), t: 0 };
     else if (!glide) {
       shot = target;
@@ -205,7 +219,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
         left: CENTER_X - half,
         right: CENTER_X + half,
         top: -Math.max(...shots.map(({ zoom, top }) => top / zoom)),
-        bottom: isFull || glide ? FLOOR_END : ART_HEIGHT,
+        bottom: Math.min(STAGE_FLOOR_END, Math.max(ART_HEIGHT, ...shots.map(({ zoom, top }) => Math.ceil((height - top) / zoom)))),
       },
     };
     if (!isSameCanvas) {
@@ -214,10 +228,16 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     }
     const seen = width / target.zoom / 2;
     const reach = isStill ? 0 : panReachOf(width, target.zoom);
-    // 평소에는 방 아래 양옆의 상태와 통계 버튼에 발이 가리지 않는 데까지만 걷는다. 크게 보면 버튼이 발보다 아래에 있어서 방 끝 가까이까지 간다.
-    const walk = Math.min(isFull ? seen + reach - 74 : seen - 86, 300);
-    const floorEnd = isFull ? (height - target.top) / target.zoom : ART_HEIGHT;
-    Object.assign(world, { left: CENTER_X - walk, right: CENTER_X + walk, front: 312 + (floorEnd - ART_HEIGHT) * 0.55, top: 60 - target.top / target.zoom });
+    // 양옆에 뜬 버튼에 몸이 가리지 않는 데까지만 걷는다. 크게 보면 버튼이 없어서 방 끝 가까이까지 간다.
+    const walk = Math.min(framing === "close" ? seen + reach - 74 : seen - Math.max(86, cover.side / target.zoom + BODY_HALF), 300);
+    const floorEnd = isTall() ? (height - cover.bottom - target.top) / target.zoom : ART_HEIGHT;
+    Object.assign(world, {
+      left: CENTER_X - walk,
+      right: CENTER_X + walk,
+      front: 312 + (floorEnd - ART_HEIGHT) * 0.55,
+      top: 60 - target.top / target.zoom,
+      floor: cover.bottom > 0 ? floorEnd : undefined,
+    });
     actor.keepInside(world, !!glide);
     frame();
     if (input) {

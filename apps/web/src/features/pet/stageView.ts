@@ -19,6 +19,19 @@ const MAX_SPAN = 556;
 const MIN_WIDTH = 250;
 /** 그림판 아래로 더 보여 줄 바닥의 상한 */
 const MAX_FLOOR = 100;
+/** 그림판 위로 보여 줄 수 있는 벽의 높이. 천장에 매단 끈을 여기까지 긋는다 */
+export const WALL_REACH = 470;
+/** 방 바닥을 그려 두는 끝. 버튼 묶음 뒤로 비치는 바닥까지 덮는다 */
+export const STAGE_FLOOR_END = 640;
+
+/** panel은 아래에 패널이 붙은 낮은 방, home은 화면을 다 채운 평소 방, close는 캐릭터를 가까이 당긴 크게 보기다 */
+export type TFraming = "panel" | "home" | "close";
+/** home에서 아래 버튼 묶음 위로 보여 줄 앞쪽 바닥 */
+const HOME_FLOOR = 26;
+/** home에서 위쪽 버튼과 방 사이가 이만큼 남기 전에는 방을 올리지 않는다. 낮은 화면에서 창문이 위쪽 버튼에 닿지 않게 한다 */
+const HOME_SLACK = 60;
+/** home에서 남는 높이 가운데 앞쪽 바닥으로 돌리는 몫. 나머지는 벽이 된다 */
+const HOME_LIFT = 0.25;
 
 /** 평소 방. 그림을 방 아래에 붙인다 */
 export const restShot = (roomHeight: number, zoom: number): IShot => ({ zoom, top: roomHeight - ART_HEIGHT * zoom });
@@ -28,6 +41,17 @@ export const fullShot = (width: number, height: number, restZoom: number): IShot
   const zoom = Math.max(restZoom, height / MAX_SPAN, Math.min(height / FULL_SPAN, width / MIN_WIDTH));
   const spare = Math.max(0, height / zoom - ART_HEIGHT);
   return { zoom, top: height - (ART_HEIGHT + Math.min(MAX_FLOOR, spare * 0.5)) * zoom };
+};
+
+/**
+ * 화면을 다 채운 평소 방. 방 폭이 다 보이게 맞추고 바닥을 아래 버튼 묶음 위에 놓는다.
+ * clear는 위아래에서 버튼이 덮는 높이(px)다. 그려 둔 벽과 바닥의 끝이 보이지 않는 데까지만 올리고 내린다
+ */
+export const homeShot = (width: number, height: number, clear: { top: number; bottom: number }): IShot => {
+  const zoom = width / ROOM_SPAN;
+  const rest = height - clear.bottom - (ART_HEIGHT + HOME_FLOOR) * zoom;
+  const top = rest - Math.max(0, rest - clear.top - HOME_SLACK) * HOME_LIFT;
+  return { zoom, top: Math.min(WALL_REACH * zoom, Math.max(top, height - STAGE_FLOOR_END * zoom)) };
 };
 
 /** 화면 가운데에서 양옆으로 밀 수 있는 거리. 방이 다 보이면 0이다 */

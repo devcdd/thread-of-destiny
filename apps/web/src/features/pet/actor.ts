@@ -63,6 +63,8 @@ export interface IWorld {
   back: number;
   front: number;
   top: number;
+  /** 들고 있는 동안 몸이 내려갈 수 있는 끝. 없으면 막지 않는다 */
+  floor?: number;
   /** 멀리 설수록 작아지는 배율 */
   scaleAt: (ground: number) => number;
   emit: (mark: TMark, x: number, y: number, options?: { vx?: number; vy?: number; color?: string; size?: number }) => void;
@@ -1102,6 +1104,10 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     }
     const low = lowest();
     if (low.y > ground) ground = Math.min(world.front, low.y);
+    if (world.floor !== undefined && low.y > world.floor) {
+      place.y -= low.y - world.floor;
+      vy = Math.min(vy, 0);
+    }
   };
 
   const stepAir = (dt: number, world: IWorld) => {

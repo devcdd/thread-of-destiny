@@ -1,4 +1,5 @@
 import type { ReactNode } from "react";
+import { STAGE_FLOOR_END, WALL_REACH } from "@/features/pet/stageView";
 import { LEFT, RIGHT } from "./Scenery";
 
 /** 자는 동안 캐릭터 뒤에 두는 머리판과 베개. 방 그림(360 x 330) 좌표고 침대 가운데가 x = 180이다 */
@@ -75,7 +76,10 @@ export const PARK_SKY: ReactNode = (
 );
 
 const everyStep = (gap: number) => Array.from({ length: Math.floor((RIGHT - LEFT) / gap) }, (_, i) => LEFT + gap / 2 + i * gap);
-const STAGE_SEAMS = everyStep(64).map(x => `M${x} 380 V520`).join(" ");
+/** 무대 앞턱의 맨 아래와 막의 맨 위. 방이 화면을 다 채울 때 보이는 데까지 그린다 */
+const HALL_END = STAGE_FLOOR_END + 20;
+const HALL_TOP = -WALL_REACH - 10;
+const STAGE_SEAMS = everyStep(64).map(x => `M${x} 380 V${HALL_END}`).join(" ");
 const FOOTLIGHTS = everyStep(56);
 
 /** 노래 들을 때의 무대. 커튼은 바람에 흔들리게 따로 이름을 단다 */
@@ -83,19 +87,19 @@ export const HALL: ReactNode = (
   <>
     <path d={`M${LEFT} 238 L-10 238 C80 234 280 236 370 240 L${RIGHT} 240 L${RIGHT} 362 L${LEFT} 362 Z`} fill="#b98a62" />
     <path d="M20 270 h80 M150 262 h70 M260 280 h80 M60 310 h70 M200 316 h90 M96 342 h84 M250 346 h70" stroke="#9c714d" strokeWidth={2.4} />
-    {/* 무대 앞턱과 발밑 조명. 방 그림판 아래라서 크게 보기에서만 보인다. */}
+    {/* 무대 앞턱과 발밑 조명. 방 그림판 아래라서 방이 화면 높이를 다 쓸 때만 보인다. */}
     <path d={`M${LEFT} 358 H${RIGHT} V374 H${LEFT} Z`} fill="#d8ab80" />
-    <path d={`M${LEFT} 374 H${RIGHT} V520 H${LEFT} Z`} fill="#8a5f41" />
+    <path d={`M${LEFT} 374 H${RIGHT} V${HALL_END} H${LEFT} Z`} fill="#8a5f41" />
     <path d={STAGE_SEAMS} stroke="#6d4931" strokeWidth={2.4} />
     {FOOTLIGHTS.map(x => (
       <path key={x} d={`M${x - 9} 358 C${x - 9} 344 ${x + 9} 344 ${x + 9} 358 Z`} fill="#ffe08a" strokeWidth={2.4} />
     ))}
-    <path d={`M${LEFT} -170 L${RIGHT} -170 L${RIGHT} -4 L${LEFT} -4 Z`} fill="#c9524a" stroke="none" />
+    <path d={`M${LEFT} ${HALL_TOP} L${RIGHT} ${HALL_TOP} L${RIGHT} -4 L${LEFT} -4 Z`} fill="#c9524a" stroke="none" />
     <g data-part="curtain">
-      <path d={`M${LEFT} -170 L-10 -170 C10 60 20 160 6 240 C-30 236 -120 238 ${LEFT} 242 Z`} fill="#d95f51" />
-      <path d={`M${RIGHT} -170 L370 -170 C350 60 340 160 354 240 C390 236 480 238 ${RIGHT} 242 Z`} fill="#d95f51" />
-      <path d="M-10 -170 C10 60 20 160 6 240 C30 236 50 238 66 244 C60 160 70 70 80 -170 Z" fill="#e8695a" />
-      <path d="M370 -170 C350 60 340 160 354 240 C330 236 310 238 294 244 C300 160 290 70 280 -170 Z" fill="#e8695a" />
+      <path d={`M${LEFT} ${HALL_TOP} L-10 ${HALL_TOP} V-170 C10 60 20 160 6 240 C-30 236 -120 238 ${LEFT} 242 Z`} fill="#d95f51" />
+      <path d={`M${RIGHT} ${HALL_TOP} L370 ${HALL_TOP} V-170 C350 60 340 160 354 240 C390 236 480 238 ${RIGHT} 242 Z`} fill="#d95f51" />
+      <path d={`M-10 ${HALL_TOP} V-170 C10 60 20 160 6 240 C30 236 50 238 66 244 C60 160 70 70 80 -170 V${HALL_TOP} Z`} fill="#e8695a" />
+      <path d={`M370 ${HALL_TOP} V-170 C350 60 340 160 354 240 C330 236 310 238 294 244 C300 160 290 70 280 -170 V${HALL_TOP} Z`} fill="#e8695a" />
       <path d="M30 20 C34 90 36 160 28 236 M52 10 C52 80 50 160 50 238 M330 20 C326 90 324 160 332 236 M308 10 C308 80 310 160 310 238" stroke="#b9473c" strokeWidth={2.4} />
     </g>
     <path d={`M${LEFT} -4 H${RIGHT} V20 C${RIGHT - 60} 34 400 34 370 20 C350 34 330 34 312 20 C294 34 274 34 256 20 C238 34 218 34 200 20 C182 34 162 34 144 20 C126 34 106 34 88 20 C70 34 50 34 32 20 C20 34 0 34 -10 20 C-40 34 ${LEFT + 60} 34 ${LEFT} 20 Z`} fill="#c9524a" />

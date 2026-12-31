@@ -36,6 +36,8 @@ export const FURNITURE_SHADE = "rgba(48, 38, 82, 0.12)";
 const WALL_END = 232;
 /** 바닥을 그려 두는 끝. 크게 보기에서 보이는 데보다 조금 더 그려서 시트보다 방이 먼저 움직여도 끝이 보이지 않는다 */
 export const FLOOR_END = 490;
+/** 가구 그림에서 천장에 매단 끈이 시작하는 높이 */
+const CORD_FROM = -170;
 
 /** 움직이지 않는 그림은 한 번만 그려 두고 옮겨 찍는다 */
 export const bake = (box: IBox, ratio: number, draw: (ctx: CanvasRenderingContext2D) => void): ISprite => {
@@ -263,6 +265,21 @@ export const sculptItem = ({ still }: Pick<IItem, "still">, ratio: number): ISpr
   return { image, left: box.left, top: box.top, width: box.right - box.left, height: box.bottom - box.top };
 };
 
+/** 천장에 매단 끈을 top까지 이어 긋는 선. 긴 화면에서 그림판보다 위쪽 벽이 보여도 끈의 끝이 드러나지 않는다 */
+export const cordsAbove = (inks: IInk[], top: number): IInk[] =>
+  inks.flatMap(ink => {
+    if (ink.fill || !ink.stroke) return [];
+    const cords: IInk[] = [];
+    let at = 0;
+    for (const op of ink.ops) {
+      const [x, y] = [ink.points[at]!, ink.points[at + 1]!];
+      if (op === 0 && Math.abs(y - CORD_FROM) < 4)
+        cords.push({ ...ink, ops: [0, 1], points: Float32Array.of(x, y, x, y + (top - y) / 3, x, y + ((top - y) * 2) / 3, x, top), clip: undefined, dash: undefined, area: 0 });
+      at += op === 0 ? 2 : op === 1 ? 6 : 0;
+    }
+    return cords;
+  });
+
 export const buildItem = (name: string): IItem | undefined => {
   const zone = FURNITURE_ZONES[name];
   const node = furnitureArtOf(name);
@@ -464,7 +481,14 @@ export const shadeUnder = (ctx: CanvasRenderingContext2D, x: number, y: number, 
   }
 };
 
-export const createRoom = () => {
+export interface IRoomOptions {
+  /** 바닥을 그려 두는 끝 */
+  floorEnd?: number;
+  /** 천장에 매단 끈을 이 높이까지 이어 긋는다 */
+  cordsTo?: number;
+}
+
+export const createRoom = ({ floorEnd = FLOOR_END, cordsTo }: IRoomOptions = {}) => {
   let backdrop: IBackdrop | undefined;
   let home: IHome | undefined;
   let weather: TSky | null | undefined;
@@ -491,7 +515,7 @@ export const createRoom = () => {
     wallColor = WALLS[next.wall].color;
     back = inkOfNode(createElement(Wall, { home: next }), { width: ROOM_WIDTH, wobble: 0.6 });
     curtainColor = CURTAINS[next.curtain].color;
-    ground = inkOfNode(createElement(Floor, { y: 224 - ROOM_LIFT, bottom: FLOOR_END, ...FLOORS[next.floor] }), { width: ROOM_WIDTH, wobble: 0.8 });
+    ground = inkOfNode(createElement(Floor, { y: 224 - ROOM_LIFT, bottom: floorEnd, ...FLOORS[next.floor] }), { width: ROOM_WIDTH, wobble: 0.8 });
   };
 
   /** 창에서 퍼지는 빛과, 창에서 멀어질수록 짙어지는 그늘 */
@@ -540,8 +564,8 @@ export const createRoom = () => {
       depth.addColorStop(0.5, "rgba(255, 240, 214, 0.12)");
       depth.addColorStop(1, "rgba(72, 44, 60, 0.12)");
       ctx.fillStyle = depth;
-      ctx.fillRect(box.left, 207, width, FLOOR_END - 207);
-      spread(ctx, box, 207, FLOOR_END, { x: 100, y: 250 }, 0.13);
+      ctx.fillRect(box.left, 207, width, floorEnd - 207);
+      spread(ctx, box, 207, floorEnd, { x: 100, y: 250 }, 0.13);
     });
   };
 
@@ -625,6 +649,11 @@ export const createRoom = () => {
         }
         const item = buildItem(name);
         if (!item) return [];
+        const cords = cordsTo === undefined ? [] : cordsAbove(item.still, cordsTo);
+        if (cords.length > 0) {
+          item.still.push(...cords);
+          item.box = { ...item.box, top: Math.min(item.box.top, cordsTo!) };
+        }
         bakeSprite(item, next);
         if (isAnimated && before) {
           if (item.isHung) {
