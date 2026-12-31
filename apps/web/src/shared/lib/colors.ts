@@ -82,8 +82,13 @@ const shift = (hex: string, target: number, ratio: number) => {
   return `#${channels.map(channel => Math.round(channel + (target - channel) * ratio).toString(16).padStart(2, "0")).join("")}`;
 };
 
+const MALE = "#5b7fa6";
+const FEMALE = "#c4697c";
+
 /** 사람 색을 깔고 글자를 얹을 때의 배경과 글자색. 팔레트 색 그대로는 대비가 4 안팎인 것이 많아서, 읽힐 때까지 배경만 조금 어둡게 하거나 밝게 한다 */
 export const fillOf = (color: string) => {
+  // 기본 분홍은 진한 글자를 얹거나 배경을 더 어둡게 하면 칙칙해 보여서, 대비가 4.5에 조금 못 미쳐도 그대로 두고 흰 글자를 쓴다.
+  if (color.toLowerCase() === FEMALE) return { background: color, color: LIGHT_TEXT };
   const text = onColorOf(color);
   let background = color;
   if (isHex(color)) {
@@ -100,9 +105,6 @@ export const strokeOf = (color: string) => `color-mix(in srgb, ${color} 60%, var
 
 /** 사람 색 테두리 두께. 1px은 3% 배경과 함께 두면 색이 잘 구분되지 않는다 */
 export const ANSWERED_BORDER_WIDTH = 2.5;
-
-const MALE = "#5b7fa6";
-const FEMALE = "#c4697c";
 
 /**
  * 고른 색이 있으면 그 색을 쓴다. 없으면 테스트 모드는 성별 색을, 아니면 id 순서로 두 기본 색을 나눠서

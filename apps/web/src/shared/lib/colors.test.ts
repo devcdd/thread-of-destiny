@@ -52,14 +52,19 @@ describe("fillOf", () => {
     const [light, dark] = [luminance(background), luminance(color)].sort((x, y) => y - x);
     return (light! + 0.05) / (dark! + 0.05);
   };
-  it("어떤 색을 골라도 글자 대비가 4.5를 넘는다", () => {
+  it("기본 분홍만 빼고 어떤 색을 골라도 글자 대비가 4.5를 넘는다", () => {
     const steps = ["00", "33", "66", "99", "cc", "ff"];
     const any = steps.flatMap(r => steps.flatMap(g => steps.map(b => `#${r}${g}${b}`)));
-    for (const color of [...FLAG_PALETTE, ...any]) expect(contrastOf(fillOf(color)), color).toBeGreaterThanOrEqual(4.5);
+    for (const color of [...FLAG_PALETTE.filter(each => each !== "#c4697c"), ...any]) expect(contrastOf(fillOf(color)), color).toBeGreaterThanOrEqual(4.5);
   });
-  it("이미 읽히는 색은 그대로 두고 글자색은 onColorOf와 같다", () => {
+  it("이미 읽히는 색은 그대로 두고 글자색은 기본 분홍만 빼고 onColorOf와 같다", () => {
     expect(fillOf("#1b1a18")).toEqual({ background: "#1b1a18", color: "#ffffff" });
-    for (const color of PALETTE) expect(fillOf(color).color).toBe(onColorOf(color));
+    for (const color of PALETTE.filter(each => each !== "#c4697c")) expect(fillOf(color).color).toBe(onColorOf(color));
+  });
+  it("기본 분홍은 배경을 그대로 두고 흰 글자를 얹는다", () => {
+    expect(fillOf("#c4697c")).toEqual({ background: "#c4697c", color: "#ffffff" });
+    expect(fillOf("#C4697C").color).toBe("#ffffff");
+    expect(contrastOf(fillOf("#c4697c"))).toBeGreaterThan(3.5);
   });
   it("hex가 아니면 바꾸지 않는다", () => expect(fillOf("var(--color-thread)")).toEqual({ background: "var(--color-thread)", color: "#ffffff" }));
 });
