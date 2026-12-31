@@ -26,8 +26,8 @@ export interface IRoomPlan {
   door: { x: number; ground: number };
   /** 벽에서 문이 차지하는 자리. 벽 장식이 여기 걸리면 문 뒤로 가려진다 */
   doorWall: { left: number; right: number; top: number };
-  /** 가구를 놓을 수 있는 바닥의 앞뒤 */
-  floor: { back: number; front: number };
+  /** 가구를 놓을 수 있는 바닥의 앞뒤. wallside보다 뒤에 놓은 것은 모두 벽에 붙인 것이라, 앞뒤를 가리지 않고 놓은 순서로 겹친다 */
+  floor: { back: number; wallside: number; front: number };
   /** 작은 것을 얹는 창틀의 높이와, 거기 얹은 것의 깊이 */
   sill: { y: number; ground: number };
   /** 그림에 곱하는 배율. ground는 놓은 깊이고, 벽과 천장에 거는 것은 깊이가 없다 */
@@ -91,7 +91,7 @@ const boxOf = (name: string) => {
 
 const clamp = (v: number, min: number, max: number) => Math.min(Math.max(min, max), Math.max(min, v));
 
-const OUR_FLOOR = { back: 214, front: 466 } as const;
+const OUR_FLOOR = { back: 214, wallside: 214, front: 466 } as const;
 /** 바닥 앞쪽에 놓을수록 커지는 배율 */
 const nearOf = (ground: number) => 0.92 + (clamp(ground, OUR_FLOOR.back, OUR_FLOOR.front) - OUR_FLOOR.back) * 0.001;
 
@@ -185,7 +185,7 @@ const settleOne = (plan: IRoomPlan, item: IRoomItem, tops: readonly ITop[]): IPl
     if (near) return at(clamp(item.x, near.left, near.right), near.y, plan.scaleOf(item.name, near.ground), near.ground, near.id);
   }
   const y = clamp(item.y, place === "rug" ? floor.back + box.height * size : floor.back, place === "rug" ? edge - 6 : floor.front);
-  return at(item.x, y, plan.scaleOf(item.name, y), y);
+  return at(item.x, y, plan.scaleOf(item.name, y), Math.max(y, floor.wallside));
 };
 
 /** 저장된 자리를 자리 규칙에 맞춘다. 얹혀 있던 책장을 상대가 치웠으면 바닥으로 내려온다 */

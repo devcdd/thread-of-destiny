@@ -1,32 +1,58 @@
 import { describe, expect, it } from "vitest";
 import { FURNITURE_LABELS } from "@/features/pet/home";
+import { HOME_ROOM } from "./homePlan";
 import { applyEdit, EMPTY_ROOM, freeSpotOf, isEmptyEdit, leftOf, movedTo, OUR_ROOM, placeOf, removalOf, roomSeatsOf, sanitizeRoom, settle, shortIdOf, undoOf, type IRoom, type IRoomItem } from "./roomPlan";
 
 const item = (id: string, name: string, x: number, y: number): IRoomItem => ({ id, name, x, y, flip: false });
 const roomOf = (...items: IRoomItem[]): IRoom => ({ ...EMPTY_ROOM, items, stock: { shelf: 2, tulips: 1, sofa: 1 } });
 
-describe("roomPlan", () => {
+describe.each([
+  ["우리 방", OUR_ROOM],
+  ["각자의 집", HOME_ROOM],
+])("%s의 자리 규칙", (_, plan) => {
+  const names = Object.keys(FURNITURE_LABELS);
+
   it("어디로 끌어도 방 안에 놓인다", () => {
-    for (const name of Object.keys(FURNITURE_LABELS)) {
+    for (const name of names) {
       for (const [x, y] of [[-9000, -9000], [9000, 9000], [300, 300]] as const) {
-        const [at] = settle(OUR_ROOM, [item("a", name, x, y)]);
+        const [at] = settle(plan, [item("a", name, x, y)]);
         expect(at, name).toBeDefined();
         expect(at!.width, name).toBeGreaterThan(0);
-        expect(at!.x - at!.width / 2, name).toBeGreaterThanOrEqual(OUR_ROOM.left - 1);
-        expect(at!.x + at!.width / 2, name).toBeLessThanOrEqual(OUR_ROOM.right + 1);
-        expect(at!.y, name).toBeGreaterThan(OUR_ROOM.ceiling);
-        expect(at!.y, name).toBeLessThanOrEqual(OUR_ROOM.edge);
+        expect(at!.x - at!.width / 2, name).toBeGreaterThanOrEqual(plan.left - 1);
+        expect(at!.x + at!.width / 2, name).toBeLessThanOrEqual(plan.right + 1);
+        expect(at!.y, name).toBeGreaterThan(plan.ceiling);
+        expect(at!.y, name).toBeLessThanOrEqual(plan.edge);
       }
     }
   });
 
   it("놓인 자리를 다시 맞춰도 움직이지 않는다", () => {
-    for (const name of Object.keys(FURNITURE_LABELS)) {
-      const first = settle(OUR_ROOM, [item("a", name, 320, 320)])[0]!;
-      const again = settle(OUR_ROOM, [item("a", name, first.x, first.y)])[0]!;
+    for (const name of names) {
+      const first = settle(plan, [item("a", name, 320, 320)])[0]!;
+      const again = settle(plan, [item("a", name, first.x, first.y)])[0]!;
       expect([again.x, again.y], name).toEqual([first.x, first.y]);
     }
   });
+
+  it("벽 장식은 문에 가리지 않는 자리에 걸린다", () => {
+    const { left, right, top } = plan.doorWall;
+    for (const name of names.filter(each => placeOf(each) === "wall")) {
+      const [at] = settle(plan, [item("a", name, plan.door.x + 10, 120)]);
+      const isBeside = at!.x + at!.width / 2 <= left + 2 || at!.x - at!.width / 2 >= right - 2 || at!.y + at!.height / 2 <= top + 2;
+      expect(isBeside, name).toBe(true);
+      expect(settle(plan, [at!])[0], name).toMatchObject({ x: at!.x, y: at!.y });
+    }
+  });
+
+  it("눌러서 놓으면 같은 자리에 겹쳐 놓지 않는다", () => {
+    const items: IRoomItem[] = [];
+    for (let i = 0; i < 4; i++) items.push({ ...item(String(i), "plant", 0, 0), ...freeSpotOf(plan, items, "plant", (plan.left + plan.right) / 2) });
+    const placed = settle(plan, items);
+    for (const [i, a] of placed.entries()) for (const b of placed.slice(i + 1)) expect(Math.abs(a.x - b.x) >= (a.width + b.width) / 2 || Math.abs(a.y - b.y) >= 60).toBe(true);
+  });
+});
+
+describe("roomPlan", () => {
 
   it("작은 것은 책장 위에 얹히고, 책장을 옮기면 따라간다", () => {
     const items = [item("shelf", "shelf", 300, 260)];
@@ -66,13 +92,6 @@ describe("roomPlan", () => {
     expect(leftOf(room, "piano")).toBe(0);
   });
 
-  it("눌러서 놓으면 같은 자리에 겹쳐 놓지 않는다", () => {
-    const items: IRoomItem[] = [];
-    for (let i = 0; i < 4; i++) items.push({ ...item(String(i), "plant", 0, 0), ...freeSpotOf(OUR_ROOM, items, "plant", 330) });
-    const placed = settle(OUR_ROOM, items);
-    for (const [i, a] of placed.entries()) for (const b of placed.slice(i + 1)) expect(Math.abs(a.x - b.x) >= (a.width + b.width) / 2 || Math.abs(a.y - b.y) >= 60).toBe(true);
-  });
-
   it("모르는 가구와 깨진 값은 버린다", () => {
     const room = sanitizeRoom({ wall: "nope", items: [item("a", "sofa", 1, 2), { ...item("b", "constructor", 1, 2) }, { id: "c", name: "sofa", x: "1", y: 2 }, null], stock: { sofa: 2, nope: 3, toString: 1 }, looks: ["wall:cream", 3] });
     expect(room.items.map(each => each.id)).toEqual(["a"]);
@@ -89,15 +108,6 @@ describe("roomPlan", () => {
     expect(seats[0]!.id).toBe(shortIdOf(id));
     expect(seats[0]!.id.length).toBeLessThanOrEqual(24);
     expect(seats[0]!.slots).toHaveLength(2);
-  });
-
-  it("벽 장식은 문에 가리지 않는 자리에 걸린다", () => {
-    for (const name of Object.keys(FURNITURE_LABELS).filter(each => placeOf(each) === "wall")) {
-      const [at] = settle(OUR_ROOM, [item("a", name, 700, 120)]);
-      const isBeside = at!.x + at!.width / 2 <= 640 || at!.x - at!.width / 2 >= 740 || at!.y + at!.height / 2 <= 52;
-      expect(isBeside, name).toBe(true);
-      expect(settle(OUR_ROOM, [at!])[0], name).toMatchObject({ x: at!.x, y: at!.y });
-    }
   });
 
   it("줄에 거는 장식은 벽에 놓는다", () => {

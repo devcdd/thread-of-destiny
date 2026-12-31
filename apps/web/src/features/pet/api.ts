@@ -1,4 +1,5 @@
 import type { TMinigame } from "@/features/pet/meet/minigame";
+import type { THomeItem } from "@/features/pet/room/homePlan";
 import type { IRoomEdit } from "@/features/pet/room/roomPlan";
 import { request } from "@/shared/api/client";
 
@@ -56,6 +57,9 @@ export interface IPetMood {
   replies?: TPetMoodReply[];
 }
 
+/** 방에 자유롭게 놓은 가구. 겹쳤을 때 아래에 오는 것부터다. null이면 그렇게 저장한 적이 없는 방이고, 빈 배열이면 저장했는데 가구가 없는 방이다. 좌표를 모르는 예전 서버는 필드를 보내지 않는다 */
+export type THomeItems = THomeItem[] | null;
+
 export interface IPet extends IPetState {
   /** 상대 캐릭터의 파츠 조합. 고르지 않았으면 null */
   character: unknown;
@@ -79,6 +83,7 @@ export interface IPet extends IPetState {
   devMode?: boolean;
   /** 상대 캐릭터의 방(벽지, 바닥, 커튼, 가구). 꾸미지 않았으면 null. 그리기 전에 sanitizeHome으로 거른다 */
   home?: unknown;
+  homeItems?: THomeItems;
   /** 상대가 고른 지금 기분. 고르지 않았으면 null이고 예전 서버는 보내지 않는다 */
   mood?: IPetMood | null;
   /** 상대가 돌보는 내 캐릭터와 방. 나는 상태와 내 기분만 본다. 예전 서버는 보내지 않는다 */
@@ -90,6 +95,7 @@ export interface IPet extends IPetState {
 export interface IMyPet {
   character: unknown;
   home?: unknown;
+  homeItems?: THomeItems;
   gender?: TPetGender | null;
   name?: string | null;
   stats: IPetState["stats"];
@@ -156,7 +162,7 @@ export const editSharedRoom = (edit: IRoomEdit) => request<unknown>("/api/pet/ro
 
 /** 상대 캐릭터의 방을 꾸민다. 가구는 상대 옷장에 있는 것만 놓을 수 있다 */
 export const putPartnerHome = (home: unknown) =>
-  request<{ home: unknown }>("/api/couple/partner-home", { method: "PUT", body: JSON.stringify({ home }) });
+  request<{ home: unknown; homeItems?: THomeItems }>("/api/couple/partner-home", { method: "PUT", body: JSON.stringify({ home }) });
 
 export interface IPetCheckout {
   /** 사고 남은 내 실타래 */
@@ -171,6 +177,8 @@ export interface IPetCheckout {
   character?: unknown;
   /** 구매하기로 꾸민 상대 캐릭터의 방. 보내지 않았으면 없다 */
   home?: unknown;
+  /** home과 같이 온다 */
+  homeItems?: THomeItems;
 }
 
 /**
