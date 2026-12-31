@@ -167,6 +167,22 @@ describe("rig", () => {
     }
   });
 
+  it("내린 팔을 늘이면 소매만 길어지고 팔의 굵기와 손의 크기는 그대로다", () => {
+    const gapOf = (reach: number, from: readonly [number, number], to: readonly [number, number]) => {
+      const pose = { armL: 0.5, reachL: reach };
+      const [a, b] = [moved("arm-l", SPEC, pose, ...from), moved("arm-l", SPEC, pose, ...to)];
+      return Math.hypot(a.x - b.x, a.y - b.y);
+    };
+    // 팔의 축은 어깨 (78, 135)에서 주먹 (57.5, 163.5)으로 간다. 앞의 둘은 그 축을 가로지르고 마지막은 축을 따라간다.
+    const acrossSleeve = [[63.5, 147.6], [71.6, 153.4]] as const;
+    const acrossFist = [[53.4, 160.6], [61.6, 166.4]] as const;
+    const alongSleeve = [[73.3, 141.5], [62.2, 157]] as const;
+    // 소매는 몸통에 붙은 쪽이 덜 늘어나서 굵기가 조금 달라진다. 통째로 키우면 1.4배가 된다.
+    expect(gapOf(1.4, ...acrossSleeve) / gapOf(1, ...acrossSleeve)).toBeLessThan(1.1);
+    expect(gapOf(1.4, ...acrossFist)).toBeCloseTo(gapOf(1, ...acrossFist), 1);
+    expect(gapOf(1.4, ...alongSleeve)).toBeGreaterThan(gapOf(1, ...alongSleeve) * 1.4);
+  });
+
   it("팔이 닿지 않는 자리는 길이를 한도까지만 늘인다", () => {
     expect(armTo(false, -80, 135).reach).toBe(1.8);
     expect(armTo(false, -80, 135, 0, 1.5).reach).toBe(1.5);

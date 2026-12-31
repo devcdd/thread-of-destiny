@@ -436,9 +436,18 @@ export const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace
         if (isLifted || isHeld) ({ x, y } = liftedAt(x, y, hand, armAngle, reach, fold));
         else {
           const angle = armAngle * w;
-          const long = 1 + (reach - 1) * w;
-          const dx = (x - SHOULDER.x) * long;
-          const dy = (y - SHOULDER.y) * long;
+          // 어깨에서 통째로 키우면 팔이 굵어지고 손도 커진다. 든 팔(liftedAt)처럼 소매만 팔 방향으로 늘인다.
+          const long = Math.hypot(hand.x - SHOULDER.x, hand.y - SHOULDER.y);
+          const [ax, ay] = [(hand.x - SHOULDER.x) / long, (hand.y - SHOULDER.y) / long];
+          const along = (x - SHOULDER.x) * ax + (y - SHOULDER.y) * ay;
+          const across = (y - SHOULDER.y) * ax - (x - SHOULDER.x) * ay;
+          const wrist = long - PALM;
+          const full = long * reach;
+          const stretched = along <= CUFF ? along : along < wrist ? CUFF + ((along - CUFF) * (full - PALM - CUFF)) / (wrist - CUFF) : along + full - long;
+          // 소매가 몸통에 붙은 선은 늘이지 않아야 겨드랑이가 벌어지지 않는다.
+          const at = along + (stretched - along) * w;
+          const dx = ax * at - ay * across;
+          const dy = ay * at + ax * across;
           x = SHOULDER.x + dx * Math.cos(angle) - dy * Math.sin(angle);
           y = SHOULDER.y + dx * Math.sin(angle) + dy * Math.cos(angle);
         }
