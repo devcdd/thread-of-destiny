@@ -178,6 +178,7 @@ const walkClips = () => [
     id: "link",
     label: "만나기에서 손잡고 걷는 한 걸음",
     gap: LINK_GAP,
+    gapFrom: "LINK_GAP",
     matePhase: 2.2,
     follows: true,
     span: () => strideSpan(150),
@@ -272,6 +273,8 @@ interface IPairRow {
   id: string;
   label: string;
   gap: number;
+  /** 서는 거리를 바꾼 시안은 그 값을 actor.ts에서 내보낸다. 그 이름을 적으면 시안의 값으로 세운다 */
+  gapFrom?: string;
   /** 뒤따르는 쪽이 걸음을 시작하는 때. 둘의 발이 똑같이 움직이지 않게 한다 */
   matePhase?: number;
   span: (lead: TActor) => ISpan;
@@ -284,7 +287,7 @@ const playDuo = (acts: readonly [TDuetAct, TDuetAct], lead: TActor, mate: TActor
   mate.begin(acts[1], undefined, -1, { x: lead.x, ground: lead.ground, place: lead.place, isLead: false, variant });
 };
 
-function pairClip({ id, label, gap, matePhase, span, start, follows }: IPairRow): IClip {
+function pairClip({ id, label, gap, gapFrom, matePhase, span, start, follows }: IPairRow): IClip {
   return {
     id,
     label,
@@ -295,7 +298,8 @@ function pairClip({ id, label, gap, matePhase, span, start, follows }: IPairRow)
       const { marks, world, faced } = createCast(studio);
       // 몸을 늘인 시안은 rig.ts에서 FIGURE_SCALE을 내보내고 같은 방에서도 더 작게 놓인다. 서는 거리도 그만큼 줄인다.
       const figureScale = (studio.pet as { FIGURE_SCALE?: number }).FIGURE_SCALE ?? 1;
-      const half = (gap * WORLD.scaleAt(GROUND) * figureScale) / 2;
+      const apart = (gapFrom ? (studio.pet as unknown as Record<string, number | undefined>)[gapFrom] : undefined) ?? gap;
+      const half = (apart * WORLD.scaleAt(GROUND) * figureScale) / 2;
       const [lead, mate] = [
         { x: 250 - half, ground: GROUND },
         { x: 250 + half, ground: GROUND, phase: matePhase },
