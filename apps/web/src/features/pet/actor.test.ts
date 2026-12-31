@@ -357,6 +357,65 @@ describe("actor", () => {
   });
 });
 
+describe("혼자 하는 동작", () => {
+  /** 동작을 끝까지 하고 선 뒤 1초까지, 몸을 가장 누른 배율과 가장 늘인 배율과 가장 길게 늘인 팔 */
+  const rangeOf = (name: TAct, holding: THolding = "none") => {
+    const { world, marks } = createWorld({ left: -5000, right: 5000 });
+    const actor = createActor(START);
+    actor.setDriven(true);
+    actor.setHolding(holding);
+    actor.update(1 / 60, world);
+    actor.begin(name);
+    const seen = { low: 1, high: 1, reach: 1 };
+    let rested = 0;
+    for (let frame = 0; frame < 600 && rested < 60; frame += 1) {
+      actor.update(1 / 60, world);
+      rested = !actor.act && actor.lift < 0.5 ? rested + 1 : 0;
+      seen.low = Math.min(seen.low, actor.place.stretchY);
+      seen.high = Math.max(seen.high, actor.place.stretchY);
+      seen.reach = Math.max(seen.reach, actor.pose.reachL, actor.pose.reachR);
+    }
+    return { ...seen, marks };
+  };
+
+  it("돌보기를 받는 동안 몸을 0.95배에서 1.05배 사이로만 누르고 늘인다", () => {
+    for (const name of ["eat", "pat", "hug", "love"] as const) {
+      const { low, high, reach } = rangeOf(name, "both");
+      expect(low, name).toBeGreaterThan(0.95);
+      expect(high, name).toBeLessThan(1.05);
+      expect(reach, name).toBe(1);
+    }
+  });
+
+  it("안고 있던 하트는 끝나기 직전에 작은 하트로 흩어진다", () => {
+    for (const name of ["hug", "love"] as const) {
+      const { world, marks } = createWorld();
+      const actor = createActor(START);
+      actor.setHolding("both");
+      actor.update(1 / 60, world);
+      actor.begin(name, 2);
+      run(actor, world, 1.9);
+      const before = marks.filter(mark => mark === "heart").length;
+      run(actor, world, 0.08);
+      expect(marks.filter(mark => mark === "heart").length - before, name).toBeGreaterThanOrEqual(6);
+    }
+  });
+
+  it("먹던 것은 마지막 한 입에 들어 올리면서 줄어든다", () => {
+    const { world } = createWorld();
+    const actor = createActor(START);
+    actor.setHolding("both");
+    actor.update(1 / 60, world);
+    actor.begin("eat", 2.2);
+    run(actor, world, 1.6);
+    expect(actor.pose.itemScale).toBeGreaterThan(0.9);
+    const armAt = actor.pose.armL;
+    run(actor, world, 0.48);
+    expect(actor.pose.itemScale).toBeLessThan(0.1);
+    expect(actor.pose.armL).toBeGreaterThan(armAt + 0.8);
+  });
+});
+
 describe("직접 몰기", () => {
   it("steer로 미는 쪽으로 걷고, 놓으면 선다", () => {
     const { world } = createWorld();

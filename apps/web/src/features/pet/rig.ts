@@ -287,6 +287,9 @@ const HANDS: Record<TArm, IPoint> = {
   hold: { x: HOLD_HAND[0], y: HOLD_HAND[1] },
   front: { x: FRONT_HAND[0], y: FRONT_HAND[1] },
 };
+/** 두 손으로 든 것을 키우고 줄일 때의 가운데와 범위 */
+const FRONT_CENTER: IPoint = { x: 100, y: 154 };
+const FRONT_SCALE = [0.6, 1.25] as const;
 const NIBBLE_SHIFT: IPoint = { x: NIBBLE_HAND[0] - FRONT_HAND[0], y: NIBBLE_HAND[1] - FRONT_HAND[1] };
 
 const distanceToSleeve = (x: number, y: number, pit: IPoint) => {
@@ -499,6 +502,12 @@ export const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace
         y -= (Math.sin(pose.time * 13 + x * 0.09) + 1) * 6 * up;
       }
       if (both && (part === "front" || part === "food")) {
+        if (part === "front") {
+          // 든 것에 주먹이 붙어 있어서 팔 끝과 어긋나지 않을 만큼만 키우고 줄인다.
+          const scale = clamp(pose.itemScale, FRONT_SCALE[0], FRONT_SCALE[1]);
+          x = FRONT_CENTER.x + (x - FRONT_CENTER.x) * scale;
+          y = FRONT_CENTER.y + (y - FRONT_CENTER.y) * scale;
+        }
         x += both.x;
         y += both.y;
       }

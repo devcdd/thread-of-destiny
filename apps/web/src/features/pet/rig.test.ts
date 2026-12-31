@@ -195,6 +195,15 @@ describe("rig", () => {
     expect(moved("hair-back", twin, { tuck: 1 }, 160, 30).x).toBeCloseTo(160);
   });
 
+  it("두 손으로 든 것은 주먹이 팔 끝에서 크게 어긋나지 않을 만큼만 커지고 줄어든다", () => {
+    const heart: ICharacterSpec = { ...SPEC, both: ["heart"] };
+    const widthAt = (itemScale: number) => moved("front", heart, { itemScale }, 120, 154).x - moved("front", heart, { itemScale }, 80, 154).x;
+    expect(widthAt(1)).toBeCloseTo(40);
+    expect(widthAt(1.2)).toBeCloseTo(48);
+    expect(widthAt(3)).toBeCloseTo(50);
+    expect(widthAt(0)).toBeCloseTo(24);
+  });
+
   it("팔이 닿지 않는 자리는 길이를 한도까지만 늘인다", () => {
     expect(armTo(false, -80, 135).reach).toBe(1.8);
     expect(armTo(false, -80, 135, 0, 1.5).reach).toBe(1.5);

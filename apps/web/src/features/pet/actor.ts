@@ -405,7 +405,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       bites = 0;
       channels.itemScale.p = 0.2;
     }
-    if (name === "hug" || name === "love") channels.itemScale.p = 0.3;
+    if (name === "hug" || name === "love") channels.itemScale.p = 0.6;
     if (name !== "sit") isSeated = false;
   };
 
@@ -480,6 +480,16 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       target[nearReach] = Math.max(target[nearReach], 1 + 0.3 * k);
     };
     const hop = (height: number, seconds: number) => jumpTo({ x, ground, lift: 0 }, height, seconds, () => (channels.stretch.v -= 1.5));
+    /** 안고 있던 하트가 작은 하트로 흩어진다. 돌보기가 끝나면 든 하트가 바로 없어져서, 그 직전에 터뜨려 사라진 까닭을 보여 준다 */
+    const burst = () => {
+      const from = toStage(place, 100, 150);
+      // 얼굴을 지나가지 않게 양옆으로 퍼진다.
+      for (let n = 0; n < 6; n++) {
+        const out = n < 3 ? -1 : 1;
+        const up = 0.15 + (n % 3) * 0.32;
+        world.emit("heart", from.x + out * 12 * place.scale, from.y, { vx: out * Math.cos(up) * 170, vy: -Math.sin(up) * 150, size: 0.55 + (n % 2) * 0.2 });
+      }
+    };
 
     switch (name) {
       case "wave": {
@@ -589,7 +599,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         target.yaw = 0.4 * side * fade;
         break;
       case "eat": {
-        const chew = [0.42, 0.78, 1.12, 1.46, 1.72].filter(at => at < seconds - 0.25);
+        const chew = [0.42, 0.78, 1.12, 1.46, 1.72].filter(at => at < seconds - 0.45);
         for (const [i, when] of chew.entries())
           if (passed(when, dt)) {
             bites = i + 1;
@@ -598,45 +608,87 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
             const from = mouth();
             for (let n = 0; n < 4; n++) world.emit("crumb", from.x + (n - 1.5) * 4, from.y + 6, { vx: (world.random() - 0.5) * 90, vy: -40 - world.random() * 60 });
           }
+        // 마지막 한 입은 들어 올려 입에 넣는다. 제자리에서 줄기만 하면 먹던 것이 그냥 사라진다.
+        const last = track(t, [[seconds - 0.46, 0], [seconds - 0.2, 1, easeIn]]);
         // 베어 물기 직전에 입을 크게 벌리고, 그 사이에는 오물오물 씹는다.
         const next = chew.find(at => at > t);
-        target.mouth = next !== undefined && next - t < 0.15 ? 1.2 : 0.5 + Math.sin(t * 22) * 0.2;
+        target.mouth = (next !== undefined && next - t < 0.15) || (last > 0 && last < 1) ? 1.2 : 0.5 + Math.sin(t * 22) * 0.2;
         target.pitch = 0.28 * fade;
         target.tilt = Math.sin(t * 8.5) * 0.035;
-        target.itemScale = left < 0.32 ? 0 : 1;
+        // 씹는 박자에 몸도 조금씩 들썩인다.
+        target.sway = Math.sin(t * 4.25) * 0.028 * fade;
+        target.stretch = Math.sin(t * 8.5) * 0.012 * fade;
+        if (last > 0) {
+          tempo.itemScale = [8, 1];
+          tempo.armL = tempo.armR = [5, 0.8];
+          target.itemScale = 1 - last;
+          target.armL = target.armR = 1.4 * last;
+        }
         target.legLy = Math.max(0, Math.sin(t * 9)) * -3;
         target.legRy = Math.max(0, -Math.sin(t * 9)) * -3;
+        if (passed(seconds - 0.2, dt)) channels.headY.v += 26;
         if (passed(seconds - 0.3, dt)) for (const dx of [-52, 50]) world.emit("sparkle", at.x + dx * place.scale, at.y + 40 * place.scale);
         break;
       }
       case "pat": {
+        // 손길이 닿으면 머리를 내밀고, 쓸어 주는 쪽으로 머리가 먼저 가고 몸이 한 박자 늦게 따라 흔들린다.
+        const on = track(t, [[0, 0], [0.24, 1, easeOut], [seconds - 0.34, 1], [seconds - 0.04, 0]]);
         const stroke = Math.sin(t * 9.5);
-        target.tilt = stroke * 0.1 * fade;
-        target.headX = stroke * 3.2 * fade;
-        target.stretch = -0.06 * fade;
-        target.pitch = 0.2 * fade;
+        target.tilt = stroke * 0.1 * on;
+        target.headX = stroke * 3.2 * on;
+        target.headY = (1.2 + Math.abs(stroke) * 1.3) * on;
+        target.sway = Math.sin(t * 9.5 - 0.9) * 0.022 * on;
+        target.stretch = (-0.028 - Math.abs(stroke) * 0.01) * on;
+        target.pitch = 0.22 * on;
+        target.armL = target.armR = 0.1 * on;
         if (every(0.62, dt)) world.emit(world.random() < 0.6 ? "heart" : "note", floatAt().x, floatAt().y);
+        // 손을 떼면 눌렸던 몸이 폴짝 펴진다.
+        if (passed(seconds - 0.14, dt)) channels.stretch.v += 0.6;
         break;
       }
       case "hug": {
-        const squeeze = Math.max(0, Math.sin(t * 5.6));
-        target.stretch = (0.1 - squeeze * 0.17) * fade;
-        target.sway = Math.sin(t * 2.8) * 0.07 * fade;
-        target.tilt = Math.sin(t * 2.8 + 0.5) * 0.09 * fade;
-        target.itemScale = 1 + squeeze * 0.14;
-        if (every(0.3, dt)) world.emit("heart", floatAt().x, floatAt().y, { size: 0.8 + world.random() * 0.6 });
+        // 하트를 턱 밑까지 끌어안고 볼을 댄 채 천천히 흔들다가 두 번 꼭 끌어안는다. 몸을 키웠다 줄이지 않는다.
+        const up = track(t, [[0, 0], [0.14, -0.22, easeOut], [0.46, 1, easeBack], [seconds - 0.5, 1], [seconds - 0.18, 0]]);
+        const hugging = track(t, [[0.3, 0], [0.55, 1], [seconds - 0.5, 1], [seconds - 0.25, 0]]);
+        const squeeze = hugging * (pulse(t, 0.62, 0.62) + pulse(t, 1.38, 0.62));
+        const rock = Math.sin((t - 0.46) * 2.9) * hugging;
+        tempo.stretch = [4.2, 0.55];
+        tempo.armL = tempo.armR = [3.2, 0.6];
+        target.armL = (0.78 + 0.12 * rock) * up + 0.1 * squeeze;
+        target.armR = (0.78 - 0.12 * rock) * up + 0.1 * squeeze;
+        target.pitch = 0.5 * hugging + 0.2 * squeeze;
+        target.headY = 2.5 * hugging + 1.5 * squeeze;
+        target.sway = rock * 0.055;
+        target.tilt = Math.sin((t - 0.46) * 2.9 - 0.7) * 0.1 * hugging;
+        target.stretch = -0.03 * Math.max(0, -up) + 0.02 * hugging - 0.06 * squeeze;
+        target.itemScale = 1 - 0.1 * squeeze;
+        if (hugging > 0.4) shut = true;
+        if (passed(0.9, dt) || passed(1.66, dt)) for (const out of [-1, 1]) world.emit("heart", at.x + out * 30 * place.scale, at.y + 26 * place.scale, { vx: out * 70, vy: -120, size: 0.9 });
+        if (passed(seconds - 0.2, dt)) channels.stretch.v += 0.8;
+        if (passed(seconds - 0.06, dt)) burst();
         break;
       }
       case "love": {
-        const thump = Math.max(0, Math.sin(t * 8.4)) ** 3;
-        target.itemScale = 1.05 + thump * 0.3;
-        target.stretch = 0.02 + thump * 0.05;
-        target.tilt = Math.sin(t * 4.2) * 0.08 * fade;
+        // 하트를 턱 밑으로 들어 내밀고, 두근두근 뛰는 박자에 하트가 커지고 몸이 들썩인다.
+        const up = track(t, [[0, 0], [0.12, -0.2, easeOut], [0.42, 1, easeBack], [seconds - 0.45, 1], [seconds - 0.15, 0]]);
+        const on = clamp(up, 0, 1);
+        const beat = (t - 0.5) % 0.66;
+        const thump = t < 0.5 ? 0 : (pulse(beat, 0, 0.18) + 0.6 * pulse(beat, 0.2, 0.18)) * on;
+        tempo.itemScale = [7, 0.6];
+        tempo.stretch = [4.4, 0.5];
+        tempo.armL = tempo.armR = [3.2, 0.6];
+        target.itemScale = 1 + thump * 0.2;
+        target.armL = target.armR = up;
+        target.rise = 1.5 * thump;
+        target.stretch = -0.03 * Math.max(0, -up) + 0.015 * on + 0.03 * thump;
+        target.tilt = Math.sin((t - 0.42) * 3.3) * 0.08 * on;
+        target.sway = Math.sin((t - 0.42) * 3.3 - 0.7) * 0.03 * on;
         if (every(0.16, dt)) {
           // 얼굴을 가리지 않게 양옆으로 퍼진다.
           const out = world.random() < 0.5 ? -1 : 1;
           world.emit("heart", place.x + out * 48 * place.scale, place.y - 70 * place.scale, { vx: out * (50 + world.random() * 130), vy: -110 - world.random() * 90, size: 0.7 + world.random() * 0.8 });
         }
+        if (passed(seconds - 0.06, dt)) burst();
         break;
       }
       case "listen": {
