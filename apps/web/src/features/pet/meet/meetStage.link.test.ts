@@ -4,6 +4,7 @@ import { sanitizeCharacter } from "@/features/pet/components/Character";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { DEFAULT_HOME } from "@/features/pet/home";
 import { EMPTY_ROOM } from "@/features/pet/room/roomPlan";
+import type { IMeetFrame } from "./meetPainter";
 import { createMeetStage, type IMeetHud, type IMeetState, type TMeetEvent } from "./meetStage";
 import { stubCanvas, stubPage } from "./stubCanvas";
 
@@ -21,12 +22,29 @@ vi.mock("@/features/pet/actor", async original => {
   };
 });
 
+// 카메라가 비추는 자리는 painter가 받는 장면으로만 알 수 있다. 그리지 않는 painter로 바꿔 끼우고 받은 view를 무대마다 남긴다.
+const shown: IMeetFrame["view"][][] = [];
+vi.mock("./meetPainter", async original => {
+  const real = await original<typeof import("./meetPainter")>();
+  return {
+    ...real,
+    createMeetPainter: () => {
+      const views: IMeetFrame["view"][] = [];
+      shown.push(views);
+      return new Proxy({}, { get: (_, key) => (key === "draw" ? (frame: IMeetFrame) => (views.push(frame.view), true) : () => {}) });
+    },
+  };
+});
+
 const LINK_UNITS = 118;
+/** 그림판에서 머리가 가운데에서 옆으로 나온 폭 */
+const HEAD_HALF = 67;
 let frames: ((now: number) => void)[] = [];
 let now = 0;
 
 interface IScreen {
   stage: ReturnType<typeof createMeetStage>;
+  views: IMeetFrame["view"][];
   me: TActor;
   mate: TActor;
   hud: IMeetHud | undefined;
@@ -38,7 +56,7 @@ interface IScreen {
 const SLIM = sanitizeCharacter(undefined);
 const WIDE = { ...SLIM, back: ["twintail", SLIM.hair[1]] as ICharacterSpec["back"] };
 
-const open = (venue: "market" | "partnerHome", givesWay: boolean, looks: [ICharacterSpec, ICharacterSpec] = [SLIM, SLIM]): IScreen => {
+const open = (venue: "market" | "partnerHome" | "ourRoom", givesWay: boolean, looks: [ICharacterSpec, ICharacterSpec] = [SLIM, SLIM]): IScreen => {
   const from = actors.length;
   const screen = { hud: undefined, queue: [], sentAt: -Infinity, sent: "" } as unknown as IScreen;
   screen.stage = createMeetStage(stubCanvas(), { onHud: hud => (screen.hud = hud), onSend: event => screen.queue.push(event), onFlush() {}, onCare() {}, onHaptic() {} }, venue, false, false);
@@ -53,6 +71,7 @@ const open = (venue: "market" | "partnerHome", givesWay: boolean, looks: [IChara
     isLoaded: true,
   } as never);
   [screen.me, screen.mate] = actors.slice(from) as [TActor, TActor];
+  screen.views = shown.at(-1)!;
   return screen;
 };
 
@@ -62,9 +81,9 @@ const step = () => {
 };
 
 /** 두 화면이 meetSync의 박자로 자리와 한 일을 주고받는다. 소식은 delay(ms)만큼 늦게 닿는다 */
-const pair = (delay = 100, looks: [ICharacterSpec, ICharacterSpec] = [SLIM, SLIM]) => {
-  const a = open("market", true, looks);
-  const b = open("market", false, [looks[1], looks[0]]);
+const pair = (delay = 100, looks: [ICharacterSpec, ICharacterSpec] = [SLIM, SLIM], venue: "market" | "ourRoom" = "market") => {
+  const a = open(venue, true, looks);
+  const b = open(venue, false, [looks[1], looks[0]]);
   const mail: { at: number; to: IScreen; state: IMeetState; events: TMeetEvent[] }[] = [];
   const tick = () => {
     step();
@@ -92,13 +111,15 @@ const pair = (delay = 100, looks: [ICharacterSpec, ICharacterSpec] = [SLIM, SLIM
       each?.();
     }
   };
-  // 들어와서 서로를 본 뒤, 벽에서 떨어진 데로 가서 손을 잡는다.
+  // 들어와서 서로를 본 뒤, 벽에서 떨어진 데로 가서 손을 잡는다. 우리 방은 들어온 자리가 방 가운데다.
   run(14);
-  a.stage.steer(-1, 0);
-  b.stage.steer(-1, 0);
-  run(2.2);
-  a.stage.steer(0, 0);
-  b.stage.steer(0, 0);
+  if (venue === "market") {
+    a.stage.steer(-1, 0);
+    b.stage.steer(-1, 0);
+    run(2.2);
+    a.stage.steer(0, 0);
+    b.stage.steer(0, 0);
+  }
   run(4);
   a.stage.link();
   run(4);
@@ -198,6 +219,31 @@ describe("들어와 있는 상대와 손잡고 걷기", () => {
     expect(moved.a).toBeLessThan(2);
     expect(moved.b).toBeLessThan(2);
     expect(Math.abs(a.me.x - b.me.x)).toBeGreaterThan(gapOn(a) * 0.75);
+  });
+
+  it("캐릭터가 크게 보이는 우리 방에서도 손을 잡고 걸으면 둘의 가운데를 비춰서 앞선 사람의 머리가 화면 안에 있다", () => {
+    vi.stubGlobal("window", { devicePixelRatio: 2 });
+    const { a, b, run } = pair(100, undefined, "ourRoom");
+    expect(a.hud?.isLinked && b.hud?.isLinked).toBe(true);
+    for (const screen of [a, b]) screen.stage.resize(390, 760);
+    run(3);
+    const centerOf = (screen: IScreen) => (screen.views.at(-1)!.left + screen.views.at(-1)!.right) / 2;
+    for (const screen of [a, b]) expect(Math.abs(centerOf(screen) - (screen.me.x + screen.mate.x) / 2)).toBeLessThan(2);
+    const away = Math.sign(a.me.x - a.mate.x);
+    const head = HEAD_HALF * a.me.place.scale;
+    /** 앞선 사람의 머리 끝이 화면 끝에서 떨어진 거리 가운데 가장 작은 것 */
+    const room = { lead: Infinity, follow: Infinity };
+    const from = a.me.x;
+    a.stage.steer(away, 0);
+    run(2, () => {
+      const [mine, theirs] = [a.views.at(-1)!, b.views.at(-1)!];
+      room.lead = Math.min(room.lead, (away > 0 ? mine.right - a.me.x : a.me.x - mine.left) - head);
+      room.follow = Math.min(room.follow, (away > 0 ? theirs.right - b.mate.x : b.mate.x - theirs.left) - head);
+    });
+    a.stage.steer(0, 0);
+    expect(Math.abs(a.me.x - from)).toBeGreaterThan(200);
+    expect(room.lead).toBeGreaterThan(24);
+    expect(room.follow).toBeGreaterThan(24);
   });
 
   it("끌던 사람이 서고 상대가 반대쪽으로 끌면 곧 받은 자리대로 보여 준다", () => {

@@ -323,7 +323,16 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     const [left, right] = venue.span;
     const pad = venue.isHome ? 44 : 0;
     if (width >= right - left + pad * 2) return (left + right - width) / 2;
-    return clamp((isPairInView() ? (me.x + mate.x) / 2 : me.x) - width / 2, left - pad, right + pad - width);
+    return clamp(focusX() - width / 2, left - pad, right + pad - width);
+  };
+
+  /** 화면 가운데에 둘 자리. 손을 잡으면 둘의 가운데를 비춘다. 나만 가운데 두면 집처럼 크게 보이는 장소에서 앞서 걷는 상대의 머리가 화면 끝에 잘린다 */
+  const focusX = () => {
+    if (isPairInView()) return (me.x + mate.x) / 2;
+    if (!isLinked || !isMateHere()) return me.x;
+    // 멀리 떨어진 상대가 오는 동안에는 손이 닿는 거리만큼만 상대 쪽으로 옮긴다.
+    const reach = gapOf(LINK_GAP);
+    return me.x + clamp((mate.x - me.x) / 2, -reach, reach);
   };
 
   const isPairInView = () => isClose && isMateHere() && Math.abs(me.x - mate.x) < css.width / zoom - 110;
