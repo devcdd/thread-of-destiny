@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { HOME_ROOM } from "./room/homePlan";
-import { ART_HEIGHT, canvasRatioOf, CENTER_X, fittingShot, followPan, fullShot, glideAt, homeShot, mixShot, panLimitsOf, restShot, ROOM_SPAN, STAGE_FLOOR_END, STANDING_HEIGHT, WALL_REACH } from "./stageView";
+import { ART_HEIGHT, canvasRatioOf, CENTER_X, fittingShot, followPan, fullShot, glideAt, HOME_SPAN, homeShot, mixShot, panLimitsOf, restShot, STAGE_FLOOR_END, STANDING_HEIGHT, WALL_REACH } from "./stageView";
 
 const seenOf = (height: number, { zoom, top }: { zoom: number; top: number }) => ({ above: top / zoom, below: (height - top) / zoom - ART_HEIGHT });
 
@@ -33,8 +33,11 @@ describe("fittingShot", () => {
 
 describe("homeShot", () => {
   const clear = { top: 150, bottom: 200 };
+  const room = HOME_ROOM.right - HOME_ROOM.left;
+  /** 서 있는 캐릭터의 발바닥부터 머리끝까지 높이 */
+  const BODY = 174;
   const floorOf = (width: number, height: number) => {
-    const shot = homeShot(width, height, clear);
+    const shot = homeShot(width, height, clear, room);
     return (height - clear.bottom - shot.top) / shot.zoom - ART_HEIGHT;
   };
 
@@ -44,13 +47,24 @@ describe("homeShot", () => {
     ["접는 폰 바깥 화면", 344, 882],
     ["긴 폰", 360, 880],
     ["태블릿", 768, 1000],
-  ])("%s에서 방 폭이 다 보이고, 바닥은 버튼 묶음 위로 올라오고, 그려 둔 벽과 바닥의 끝은 보이지 않는다", (_, width, height) => {
-    const shot = homeShot(width, height, clear);
+  ])("%s에서 방이 정한 폭보다 좁게 보이지 않고, 바닥은 버튼 묶음 위로 올라오고, 그려 둔 벽과 바닥의 끝은 보이지 않는다", (_, width, height) => {
+    const shot = homeShot(width, height, clear, room);
     const { above, below } = seenOf(height, shot);
-    expect(width / shot.zoom).toBeGreaterThanOrEqual(ROOM_SPAN - 1e-6);
+    expect(width / shot.zoom).toBeGreaterThanOrEqual(HOME_SPAN - 1e-6);
     expect(floorOf(width, height)).toBeGreaterThanOrEqual(26 - 1e-6);
     expect(above).toBeLessThanOrEqual(WALL_REACH);
     expect(below + ART_HEIGHT).toBeLessThanOrEqual(STAGE_FLOOR_END + 1e-6);
+  });
+
+  it("캐릭터가 위아래 버튼 사이의 30%를 넘지 않게 줄이고, 작은 폰에서는 0.8배에서 멈춘다", () => {
+    const shareOf = (width: number, height: number) => (homeShot(width, height, clear, room).zoom * BODY) / (height - clear.top - clear.bottom);
+    expect(shareOf(390, 900)).toBeLessThanOrEqual(0.3 + 1e-6);
+    expect(shareOf(768, 1100)).toBeLessThanOrEqual(0.3 + 1e-6);
+    expect(homeShot(375, 667, clear, room).zoom).toBeCloseTo(0.8);
+  });
+
+  it("넓은 화면에서도 방보다 넓게 보일 만큼 줄이지 않는다", () => {
+    expect(768 / homeShot(768, 760, clear, room).zoom).toBeLessThanOrEqual(room + 1e-6);
   });
 
   it("낮은 화면에서는 바닥 끝을 버튼 묶음 바로 위에 두고, 긴 화면에서는 방을 올려 앞쪽 바닥을 더 보인다", () => {
@@ -59,19 +73,19 @@ describe("homeShot", () => {
   });
 
   it("긴 화면에서도 방을 위쪽 버튼 밑으로 올리지 않는다", () => {
-    expect(homeShot(390, 1100, clear).top).toBeGreaterThan(clear.top);
+    expect(homeShot(390, 1100, clear, room).top).toBeGreaterThan(clear.top);
   });
 
   it("눕힌 폰처럼 낮은 화면에서는 서 있는 캐릭터가 위아래 버튼 사이에 들어가게 방을 줄인다", () => {
     const lying = { top: 104, bottom: 100 };
-    const shot = homeShot(768, 390, lying);
+    const shot = homeShot(768, 390, lying, room);
     expect(shot.zoom).toBeLessThan(768 / 390);
     expect(shot.top + (ART_HEIGHT - 245) * shot.zoom).toBeGreaterThanOrEqual(lying.top - 1e-6);
     expect((390 - lying.bottom - shot.top) / shot.zoom - ART_HEIGHT).toBeGreaterThanOrEqual(26 - 1e-6);
   });
 
   it("아무리 낮아도 방을 0.6배보다 작게 줄이지 않는다", () => {
-    expect(homeShot(768, 300, { top: 104, bottom: 100 }).zoom).toBeCloseTo(0.6);
+    expect(homeShot(768, 300, { top: 104, bottom: 100 }, room).zoom).toBeCloseTo(0.6);
   });
 });
 
@@ -152,8 +166,9 @@ describe("카메라", () => {
     expect(CENTER_X + right + half).toBeCloseTo(HOME_ROOM.right);
   });
 
-  it("방이 화면에 다 들어오면 밀지 않는다", () => {
-    expect(panLimitsOf(1400, 1, HOME_ROOM)).toEqual({ left: 0, right: 0 });
+  it("방이 화면에 다 들어오면 방 한가운데에 두고 밀지 않는다", () => {
+    const middle = (HOME_ROOM.left + HOME_ROOM.right) / 2 - CENTER_X;
+    expect(panLimitsOf(1400, 1, HOME_ROOM)).toEqual({ left: middle, right: middle });
   });
 
   it("캐릭터가 버튼에 가리지 않는 데에 있으면 그대로 두고, 멀리 가면 버튼에 가리지 않을 만큼 따라간다", () => {

@@ -9,8 +9,8 @@ export interface IShot {
   top: number;
 }
 
-/** 가구까지 방이 다 보이는 폭. 화면에 이보다 좁게 보이면 나머지는 캐릭터를 따라 옆으로 밀어서 보여 준다 */
-export const ROOM_SPAN = 390;
+/** 폰에서 평소에 보이는 방의 폭. 나머지는 캐릭터를 따라 옆으로 밀어서 보여 준다 */
+export const HOME_SPAN = 430;
 /** 크게 보기에서 세로로 보일 그림 높이. 이만큼 당기면 서 있는 캐릭터가 화면 높이의 3분의 1쯤 된다 */
 const FULL_SPAN = 520;
 /** 세로로 이보다 많이 보이면 천장에 매단 끈의 끝이 드러난다 */
@@ -52,6 +52,10 @@ const HOME_SLACK = 60;
 const HOME_LIFT = 0.25;
 /** home에서 위아래 버튼 사이에 다 보여야 하는 그림 높이. 서 있는 캐릭터의 머리끝부터 앞쪽 바닥까지다 */
 const HOME_STAND = 271;
+/** home에서 위아래 버튼 사이에 이만큼은 보여야 서 있는 캐릭터가 그 높이의 30%를 넘지 않는다 */
+const HOME_AIR = 580;
+/** HOME_AIR를 맞추려고 방을 이보다 작게 줄이지는 않는다. 작은 폰에서 캐릭터를 누르고 문지르기 어려워진다 */
+const HOME_SMALL_ZOOM = 0.8;
 /** 눕힌 폰처럼 낮은 화면에서도 방을 이보다 작게 줄이지는 않는다 */
 const HOME_MIN_ZOOM = 0.6;
 
@@ -70,20 +74,22 @@ export const fullShot = (width: number, height: number, restZoom: number): IShot
 };
 
 /**
- * 화면을 다 채운 평소 방. 방 폭이 다 보이게 맞추고 바닥을 아래 버튼 묶음 위에 놓는다. 화면이 낮아서 캐릭터가 버튼 사이에 다 들어가지 않으면 그만큼 방을 줄인다.
+ * 화면을 다 채운 평소 방. 캐릭터가 위아래 버튼 사이에서 30% 안쪽이 되게 줄이되, 방(roomSpan)보다 넓게 보이거나 폰에서 너무 작아지지 않는 데서 멈춘다. 바닥은 아래 버튼 묶음 위에 놓는다.
  * clear는 위아래에서 버튼이 덮는 높이(px)다. 그려 둔 벽과 바닥의 끝이 보이지 않는 데까지만 올리고 내린다
  */
-export const homeShot = (width: number, height: number, clear: { top: number; bottom: number }): IShot => {
-  const zoom = Math.min(width / ROOM_SPAN, Math.max(HOME_MIN_ZOOM, (height - clear.top - clear.bottom) / HOME_STAND));
+export const homeShot = (width: number, height: number, clear: { top: number; bottom: number }, roomSpan: number): IShot => {
+  const free = height - clear.top - clear.bottom;
+  const zoom = Math.min(width / HOME_SPAN, Math.max(HOME_SMALL_ZOOM, width / roomSpan, free / HOME_AIR), Math.max(HOME_MIN_ZOOM, free / HOME_STAND));
   const rest = height - clear.bottom - (ART_HEIGHT + HOME_FLOOR) * zoom;
   const top = rest - Math.max(0, rest - clear.top - HOME_SLACK) * HOME_LIFT;
   return { zoom, top: Math.min(WALL_REACH * zoom, Math.max(top, height - STAGE_FLOOR_END * zoom)) };
 };
 
-/** 쉴 때 비추는 가운데(CENTER_X)에서 카메라를 옆으로 밀 수 있는 거리. 방의 양 끝(left, right)보다 바깥은 비추지 않는다 */
+/** 쉴 때 비추는 가운데(CENTER_X)에서 카메라를 옆으로 밀 수 있는 거리. 방의 양 끝(left, right)보다 바깥은 비추지 않고, 방이 화면에 다 들어오면 방 한가운데에 둔다 */
 export const panLimitsOf = (width: number, zoom: number, { left, right }: { left: number; right: number }) => {
   const half = width / zoom / 2;
-  return { left: Math.min(0, left + half - CENTER_X), right: Math.max(0, right - half - CENTER_X) };
+  const middle = (left + right) / 2 - CENTER_X;
+  return { left: Math.min(middle, left + half - CENTER_X), right: Math.max(middle, right - half - CENTER_X) };
 };
 
 /** 캐릭터가 가운데에서 dx만큼 벗어났을 때 카메라를 밀 거리. reach는 캐릭터가 버튼에 가리지 않고 설 수 있는 거리다 */

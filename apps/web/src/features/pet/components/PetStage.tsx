@@ -4,6 +4,7 @@ import { haptic } from "@/shared/lib/haptics";
 import { cx } from "@/shared/ui/ui";
 import { createPetStage, type IStageAnchor, type IStageCover, type IStageInput, type TPetStage } from "@/features/pet/petStage";
 import { ART_HEIGHT, fittingShot, fullShot, homeShot, MIN_ZOOM, STANDING_HEIGHT, type TFraming } from "@/features/pet/stageView";
+import { HOME_ROOM } from "@/features/pet/room/homePlan";
 import { useGpuPainter } from "@/features/pet/useGpuPainter";
 import { CharacterPlaceholder } from "./Character";
 import { StageCurtain } from "./StageCurtain";
@@ -118,7 +119,7 @@ export const PetStage = ({
       // canvas가 화면만큼 커져도 패널이 붙은 방의 구도는 그 방 높이로 정한다.
       const restHeight = restRef.current!.offsetHeight;
       const restZoom = Math.min(1, Math.max(MIN_ZOOM, (restHeight - buttonsEnd - BUBBLE_HEIGHT) / STANDING_HEIGHT));
-      const home = homeShot(size.width, size.height, { top: buttonsEnd, bottom: cover.bottom });
+      const home = homeShot(size.width, size.height, { top: buttonsEnd, bottom: cover.bottom }, HOME_ROOM.right - HOME_ROOM.left);
       const shot = {
         close: () => fullShot(size.width, size.height, Math.max(restZoom, home.zoom)),
         home: () => home,

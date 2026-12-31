@@ -14,7 +14,7 @@ import { homeSpotsOf } from "./room/homeSpots";
 import { createRoomPainter } from "./room/roomPainter";
 import { createMarks } from "./stageMarks";
 import { isLampTime, type IBackdrop, type TSky } from "./stageRoom";
-import { ART_HEIGHT, canvasRatioOf, CENTER_X, followPan, glideAt, isTallFraming, mixShot, panLimitsOf, ROOM_SPAN, STAGE_FLOOR_END, WALL_REACH, type IShot, type TFraming } from "./stageView";
+import { ART_HEIGHT, canvasRatioOf, CENTER_X, followPan, glideAt, isTallFraming, mixShot, panLimitsOf, STAGE_FLOOR_END, WALL_REACH, type IShot, type TFraming } from "./stageView";
 import { FULL_VIEW_MS } from "./useFullView";
 
 /** 연인 키우기 방을 움직이고 손가락을 받는다. React는 무엇을 보여 줄지만 넘기고 움직임은 모두 여기서 계산한다. 그리는 일은 painter가 맡는다 */
@@ -269,7 +269,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
       pan.p = panGoal();
     }
     const shots = glide ? [glide.from, target] : [target];
-    const half = Math.max(ROOM_SPAN, ...shots.map(({ zoom }) => width / zoom)) / 2;
+    const half = Math.max(...shots.map(({ zoom }) => width / zoom)) / 2;
     backdrop = {
       ratio: ratio * Math.max(...shots.map(({ zoom }) => zoom)),
       box: {
