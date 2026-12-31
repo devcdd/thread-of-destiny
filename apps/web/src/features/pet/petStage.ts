@@ -95,6 +95,8 @@ export interface IStageCover {
   side: number;
 }
 const NO_COVER: IStageCover = { bottom: 0, side: 0 };
+/** 구도를 옮기는 동안 한 프레임에 나아가는 시간의 상한 */
+const GLIDE_STEP_MS = 40;
 /** 서 있는 몸의 반 폭 */
 const BODY_HALF = 46;
 
@@ -133,7 +135,8 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
   /** 지금 보이는 구도와 옮겨 갈 구도. 구도 종류가 바뀌는 동안만 둘이 다르다 */
   let shot: IShot = { zoom: 1, top: 0 };
   let nextShot = shot;
-  let glide: { from: IShot; fromPan: number; toPan: number; t: number } | undefined;
+  /** t는 옮기기 시작해서 지난 비율이다. 아직 첫 프레임을 그리지 않았으면 undefined다 */
+  let glide: { from: IShot; fromPan: number; toPan: number; t?: number } | undefined;
   let framing: TFraming = "panel";
   let cover = NO_COVER;
   const isTall = () => isTallFraming(framing);
@@ -206,7 +209,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     nextShot = target;
     framing = nextFraming;
     cover = nextCover;
-    if (isToggled && input && !isStill) glide = { from: shot, fromPan: pan.p, toPan: panGoal(), t: 0 };
+    if (isToggled && input && !isStill) glide = { from: shot, fromPan: pan.p, toPan: panGoal() };
     else if (!glide) {
       shot = target;
       pan.p = panGoal();
@@ -455,7 +458,8 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     room.update(dt, world);
     marks.update(dt);
     if (glide) {
-      glide.t += (dt * 1000) / FULL_VIEW_MS;
+      // 고르개를 처음 그리느라 멈춘 시간까지 세면 방이 시트보다 앞서 가서, 시트가 덮기 전에 그려 둔 바닥 끝이 보인다.
+      glide.t = glide.t === undefined ? 0 : glide.t + Math.min(dt * 1000, GLIDE_STEP_MS) / FULL_VIEW_MS;
       const k = glideAt(glide.t);
       shot = mixShot(glide.from, nextShot, k);
       Object.assign(pan, { p: glide.fromPan + (glide.toPan - glide.fromPan) * k, v: 0 });
