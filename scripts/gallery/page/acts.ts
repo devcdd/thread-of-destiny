@@ -1,4 +1,4 @@
-import { strideSeconds, type IWorld, type TAct, type TActor } from "@/features/pet/actor";
+import { LINK_GAP, strideSeconds, type IWorld, type TAct, type TActor } from "@/features/pet/actor";
 import type { TPetAction } from "@/features/pet/api";
 import type { IPoint } from "@/features/pet/ink";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
@@ -259,14 +259,13 @@ const touchClips = () => {
   return rows.map(soloClip);
 };
 
-/** 만나기에서 둘이 할 때 떨어져 서는 거리는 meetStage의 DUO_GAP이고, 손을 잡고 걸을 때는 LINK_GAP이다 */
+/** 만나기에서 둘이 할 때 떨어져 서는 거리는 meetStage의 DUO_GAP이고, 손을 잡고 걸을 때는 actor의 LINK_GAP이다 */
 export const DUETS: { id: string; label: string; acts: readonly [TDuetAct, TDuetAct]; gap: number }[] = [
   { id: "embrace", label: "안아주기", acts: ["embrace", "embrace"], gap: 122 },
   { id: "kiss", label: "뽀뽀", acts: ["kiss", "blush"], gap: 126 },
   { id: "caress", label: "쓰다듬기", acts: ["caress", "petted"], gap: 126 },
   { id: "five", label: "하이파이브", acts: ["five", "five"], gap: 162 },
 ];
-const LINK_GAP = 94;
 const DUET_CROP: ICrop = { left: 90, top: 32, width: 320, height: 280 };
 
 interface IPairRow {

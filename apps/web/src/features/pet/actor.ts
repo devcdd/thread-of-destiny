@@ -196,6 +196,14 @@ const HUG_REACH = 1.1;
 const HUG_HEAD_OUT = 13;
 const KISS_AT = 0.42;
 const HUG_LIFT = 15;
+/** 손을 잡고 걸을 때 둘이 떨어져 서는 거리. 두 손이 이 거리의 가운데에서 만나게 팔을 든다. 머리 너비(134)에 가까워서 얼굴이 가리지 않는다 */
+export const LINK_GAP = 118;
+/** 팔을 거의 옆으로 들어야 그 거리에서 손이 닿는다. 든 팔 그림으로 넘어가는 각도(0.8)보다 작게 둔다 */
+const LINK_ARM = 0.7;
+const LINK_REACH = 1.12;
+/** 손을 잡고 걸을 때 몸을 숙이는 정도와, 기운 몸의 각도를 팔의 각도로 되돌리는 비율 */
+const LINK_LEAN = 0.5;
+const LINK_LEVEL = 1.5;
 const FIVE_JUMP = 22;
 const FIVE_AIR = 0.42;
 /** 앉으면 발바닥이 이만큼 올라가서, 그만큼 몸을 내려야 바닥에 앉는다 */
@@ -1371,6 +1379,8 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         stoodFor += dt;
         walkedFor = 0;
       }
+      // 손을 잡고 걸으면서 몸을 숙이면 맞잡은 손이 위아래로 어긋난다.
+      if (link !== 0 && !act) target.sway *= LINK_LEAN;
       springTo(channels.sway, target.sway, ...(tempo.sway ?? CHANNELS.sway), dt);
       const scale = world.scaleAt(ground);
       Object.assign(place, { anchorX: 100, anchorY: GROUND_Y, x: x + channels.nudge.p * scale, y: ground - lift - (bob + channels.rise.p) * scale, angle: channels.sway.p, scale });
@@ -1385,8 +1395,12 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
 
     if (isSeated && act?.name !== "sit") isSeated = false;
     if (link !== 0 && mode === "free" && !act && !jump) {
-      target[link > 0 ? "armR" : "armL"] = 0.46;
-      target[link > 0 ? "reachR" : "reachL"] = 1.14;
+      // 출렁이다 든 팔 그림으로 넘어가면 팔이 한 번 튄다.
+      tempo[link > 0 ? "armR" : "armL"] = [3.6, 0.85];
+      tempo[link > 0 ? "reachR" : "reachL"] = [3.6, 1];
+      // 몸이 기운 만큼 팔을 올리거나 내려서 손의 높이를 지킨다. 든 팔 그림으로 넘어가는 각도(0.8)는 넘기지 않는다.
+      target[link > 0 ? "armR" : "armL"] = clamp(LINK_ARM + link * channels.sway.p * LINK_LEVEL, 0.5, 0.77);
+      target[link > 0 ? "reachR" : "reachL"] = LINK_REACH;
     }
     steadyHands();
     if (shelter && mode === "free" && !act?.duet) {

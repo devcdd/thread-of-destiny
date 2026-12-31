@@ -66,5 +66,5 @@ pnpm gallery shoot round --draft round --only character-top
 - 칸은 지금 코드의 목록으로 만든다. 시안에만 있는 새 옷은 `options.ts`에 이름을 넣어야 칸이 생긴다.
 - 시안은 타입 검사를 받지 않는다. 고른 것은 제자리로 옮기고 시안 폴더는 지운다.
 - 시안 폴더에 `draft.json`을 두면 `label`이 칸의 이름표로 쓰이고, `extends`에 적은 다른 시안 위에 얹힌다. 치수 파일 하나만 다른 시안을 여럿 만들 때 쓴다.
-- 손잡고 걷는 줄은 두 사람을 `meetStage`의 `LINK_GAP`만큼 띄워 세운다. 그 거리를 바꾼 시안은 `actor.ts`에서 `LINK_GAP`을 내보내면 그 값으로 선다.
+- 손잡고 걷는 줄은 두 사람을 `actor.ts`의 `LINK_GAP`만큼 띄워 세운다. 그 거리를 바꾼 시안은 시안의 값으로 선다.
 - `draft-acts`가 재는 값은 390px 화면의 px다. 어깨나 손의 자리를 옮긴 시안은 `rig.ts`에서 `MEASURE`(`page/drafts.ts`의 `IMeasure`)를 내보내야 옮긴 자리로 잰다.

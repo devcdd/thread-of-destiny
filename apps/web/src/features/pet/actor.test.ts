@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createActor, DUET_VARIANTS, strideSeconds, type IWorld, type TAct, type THolding, type TMark } from "./actor";
+import { createActor, DUET_VARIANTS, LINK_GAP, strideSeconds, type IWorld, type TAct, type THolding, type TMark } from "./actor";
 import type { ICharacterSpec } from "./parts.js";
 import { figureOf, toStage, warpOf } from "./rig";
 
@@ -453,6 +453,30 @@ describe("둘이 하는 동작", () => {
       expect(lead.act).toBeUndefined();
       expect(lead.lift).toBeCloseTo(0, 0);
     }
+  });
+
+  it("손을 잡으면 LINK_GAP만큼 떨어진 두 사람의 손이 가운데에서 만나고 팔을 늘이지 않는다", () => {
+    const { world } = createWorld({ left: -5000, right: 5000 });
+    const lead = createActor(START);
+    const mate = createActor({ x: START.x + LINK_GAP * SCALE, ground: START.ground, phase: 2.2 });
+    for (const actor of [lead, mate]) actor.setDriven(true);
+    lead.setLink(1);
+    mate.setLink(-1);
+    for (let frame = 0; frame < 150; frame += 1) {
+      for (const actor of [lead, mate]) {
+        // 서서 잡은 뒤 같이 걷는다.
+        actor.steer(frame < 60 ? 0 : 1, 0, 150);
+        actor.update(1 / 60, world);
+        expect(Math.max(actor.pose.reachL, actor.pose.reachR)).toBeLessThanOrEqual(1.12);
+      }
+      if (frame < 45) continue;
+      const [mine, theirs] = [fistOf(lead, 1), fistOf(mate, -1)];
+      expect(Math.abs(mine.x - theirs.x), `${frame}번째 프레임`).toBeLessThan(12 * SCALE);
+      expect(Math.abs(mine.y - theirs.y), `${frame}번째 프레임`).toBeLessThan(14 * SCALE);
+    }
+    lead.setLink(0);
+    run(lead, world, 0.6);
+    expect(lead.pose.reachR).toBeCloseTo(1, 1);
   });
 
   it("안으면 서로 다가섰다가 제자리로 돌아오고, 선 자리는 바뀌지 않는다", () => {
