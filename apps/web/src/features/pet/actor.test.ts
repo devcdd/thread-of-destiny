@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createActor, DUET_VARIANTS, type IWorld, type TAct, type THolding, type TMark } from "./actor";
+import { createActor, DUET_VARIANTS, strideSeconds, type IWorld, type TAct, type THolding, type TMark } from "./actor";
 import type { ICharacterSpec } from "./parts.js";
 import { figureOf, toStage, warpOf } from "./rig";
 
@@ -184,6 +184,49 @@ describe("actor", () => {
         lifted.right ||= legR.y < -6;
       });
       expect(lifted).toEqual({ left: true, right: true });
+    }
+  });
+
+  it("방에서 걸을 때는 1초에 세 걸음쯤 떼고, 빨리 갈수록 걸음이 잦아진다", () => {
+    const stepsPerSecond = (pace: number) => 2 / strideSeconds(pace);
+    expect(stepsPerSecond(56)).toBeGreaterThan(2.8);
+    expect(stepsPerSecond(56)).toBeLessThan(3.2);
+    expect(stepsPerSecond(150)).toBeGreaterThan(stepsPerSecond(56) + 1);
+  });
+
+  it("걷기 시작하고 걷다가 설 때까지 몸을 크게 누르거나 늘이지 않고 팔도 늘이지 않는다", () => {
+    const { world } = createWorld({ left: -5000, right: 5000 });
+    const moves: Array<(actor: TActor, t: number) => void> = [
+      (actor, t) => t === 0 && actor.walkTo({ x: 320, ground: 296 }),
+      (actor, t) => t === 0 && actor.walkTo({ x: 520, ground: 280 }, undefined, true),
+      (actor, t) => actor.steer(t < 2 ? 1 : 0, 0, 210),
+      (actor, t) => actor.steer(t % 0.5 < 0.15 ? 0.4 : 0, t < 1 ? 0.3 : 0, 150),
+    ];
+    for (const [index, move] of moves.entries()) {
+      const actor = createActor(START);
+      actor.setDriven(true);
+      actor.update(1 / 60, world);
+      for (let frame = 0; frame < 240; frame += 1) {
+        move(actor, frame / 60);
+        actor.update(1 / 60, world);
+        expect(actor.place.stretchY, `${index}번째`).toBeGreaterThan(0.95);
+        expect(actor.place.stretchY, `${index}번째`).toBeLessThan(1.05);
+        expect(Math.max(actor.pose.reachL, actor.pose.reachR)).toBeLessThanOrEqual(1.12);
+      }
+    }
+  });
+
+  it("걷는 중에 갈 곳을 다시 받아도 그때마다 웅크리지 않는다", () => {
+    // 만나기에서 상대 캐릭터는 220ms마다 받은 자리로 다시 걷는다.
+    const { world } = createWorld({ left: -5000, right: 5000 });
+    const [once, again] = [createActor(START), createActor(START)];
+    const to = { x: 900, ground: 296 };
+    for (let frame = 0; frame < 180; frame += 1) {
+      if (frame === 0) once.walkTo(to, undefined, false, 150);
+      if (frame % 13 === 0) again.walkTo(to, undefined, false, 150);
+      once.update(1 / 60, world);
+      again.update(1 / 60, world);
+      expect(again.place.stretchY).toBeCloseTo(once.place.stretchY, 5);
     }
   });
 

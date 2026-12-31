@@ -200,6 +200,9 @@ const FIVE_JUMP = 22;
 const FIVE_AIR = 0.42;
 /** 앉으면 발바닥이 이만큼 올라가서, 그만큼 몸을 내려야 바닥에 앉는다 */
 const SQUAT = 11;
+/** 이만큼(초) 서 있다가 걸을 때만 웅크렸다 떼고, 이만큼 걷다 설 때만 주저앉는다. 상대 화면의 캐릭터는 받은 자리를 따라 짧게 끊어 걸어서, 그때마다 움찔거리지 않게 한다 */
+const CROUCH_AFTER = 0.3;
+const SETTLE_AFTER = 0.45;
 
 interface IGrab {
   /** 잡힌 자리. 캐릭터 그림판 좌표다 */
@@ -294,6 +297,11 @@ const REST: Record<TChannel, number> = {
 /** 산책할 때 배경이 흘러가는 빠르기. 발걸음도 여기에 맞춘다 */
 export const STROLL_PACE = 66;
 
+/** 걸음이 도는 빠르기(rad/초). 천천히 걸을 때는 걸음을 크게 떼고, 뛸 때만 종종걸음이 된다. 다리가 짧아서 걸음이 잦으면 발이 떨리는 것처럼 보인다 */
+const cadenceOf = (pace: number) => 5.6 + pace * 0.066;
+/** pace로 걸을 때 두 발을 한 번씩 내딛는 데 드는 시간(초). 발자국처럼 걸음에 맞춰야 하는 것이 쓴다 */
+export const strideSeconds = (pace: number) => (Math.PI * 2) / cadenceOf(pace);
+
 const pick = <T,>(list: readonly T[], random: () => number) => list[Math.floor(random() * list.length)]!;
 
 export type TActorMode = "free" | "pinched" | "held" | "air" | "fallen";
@@ -314,6 +322,9 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
   let vy = 0;
   let spin = 0;
   let speed = 0;
+  /** 쉬지 않고 걸은 시간과 걷지 않고 있던 시간(초) */
+  let walkedFor = 0;
+  let stoodFor = 1;
   let phase = start.phase ?? 0;
   let isSeated = false;
   let act: { name: TAct; t: number; seconds: number; side: -1 | 1; duet?: IDuet } | undefined;
@@ -937,30 +948,41 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
    * towardX와 towardY는 나아가는 방향이고, 몸이 튀어 오른 높이를 돌려준다
    */
   const gait = (dt: number, pace: number, towardX: number, towardY: number) => {
-    const cadence = 7 + pace * 0.07;
+    const cadence = cadenceOf(pace);
     phase += cadence * dt;
     const s = Math.sin(phase);
     const c = Math.cos(phase);
+    /** 막 떼거나 멎는 걸음은 작다 */
+    const size = clamp(pace / 40, 0.3, 1);
+    const hurry = clamp((pace - 70) / 60, 0, 1);
     // 바닥을 디딘 발은 몸이 나아간 만큼 뒤로 밀려야 미끄러져 보이지 않는다.
-    const stride = Math.min(10, pace / (cadence * place.scale));
+    const stride = Math.min(11, pace / (cadence * place.scale));
     // 가운데로 모이는 쪽은 반만 옮긴다. 그대로 옮기면 두 신발이 겹쳐 하나로 보인다.
     const left = s * stride * towardX;
     const inward = left > 0 ? 0.5 : 1;
     target.legLx = left * inward;
     target.legRx = -left * inward;
-    target.legLy = Math.max(0, c) * -8.5 + s * stride * 0.5 * towardY;
-    target.legRy = Math.max(0, -c) * -8.5 - s * stride * 0.5 * towardY;
-    // 용수철이 늦게 따라오는 만큼 앞당겨서, 발을 가장 높이 들었을 때 몸이 가장 많이 기운다.
+    // 발을 재빨리 들어 잠깐 머물렀다 디딘다. 반원으로 들면 발이 늘 움직여서 어느 발을 디뎠는지 읽히지 않는다.
+    const lifted = (v: number) => Math.max(0, v) ** 0.55;
+    const high = (10 + 2.5 * hurry) * size;
+    target.legLy = -high * lifted(c) + s * stride * 0.5 * towardY;
+    target.legRy = -high * lifted(-c) - s * stride * 0.5 * towardY;
+    // 용수철이 늦게 따라오는 만큼 앞당겨서, 발을 가장 높이 들었을 때 몸이 가장 많이 기운다. 뛸 때는 가는 쪽으로 몸을 숙인다.
     const roll = Math.cos(phase + cadence * 0.09);
-    const swing = Math.cos(phase + cadence * 0.045);
-    target.sway = roll * 0.045;
-    target.tilt = roll * -0.028;
-    const spread = clamp(0.1 + pace * 0.0035, 0.2, 0.5);
-    target.armL = spread + swing * 0.18;
-    target.armR = spread - swing * 0.18;
-    target.bend = 2.5 * towardX;
-    target.stretch = Math.abs(c) * 0.035 - 0.012;
-    return Math.abs(c) * (2.6 + pace * 0.016);
+    target.sway = roll * (0.06 - 0.015 * hurry) * size + towardX * (0.02 + 0.055 * hurry);
+    // 머리는 몸보다 한 박자 늦게 같은 쪽으로 넘어가서 까딱인다. 거꾸로 세우면 몸만 흔들려서 뻣뻣해 보인다.
+    target.tilt = Math.cos(phase - 0.8) * 0.032 * size;
+    target.headX = -towardX * 1.5 * size;
+    // 팔은 든 발의 반대쪽이 나간다.
+    const spread = 0.14 + 0.24 * hurry;
+    const swing = Math.cos(phase + cadence * 0.045) * (0.24 + 0.08 * hurry) * size;
+    target.armL = spread - swing;
+    target.armR = spread + swing;
+    target.bend = (2.5 + 2 * hurry) * towardX;
+    // 디딜 때 눌리고 발을 바꿀 때 펴진다.
+    target.stretch = (Math.abs(c) * 0.05 - 0.022) * size;
+    tempo.stretch = [5, 0.45];
+    return Math.abs(c) ** 0.8 * (3.2 + pace * 0.017) * size;
   };
 
   const stepWalk = (dt: number, world: IWorld) => {
@@ -978,10 +1000,17 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       const { then } = goal;
       goal = undefined;
       speed = 0;
+      // 멈추면서 살짝 주저앉았다 선다.
+      if (walkedFor > SETTLE_AFTER) channels.stretch.v -= 0.5;
       nextIdle = 0.7 + world.random() * 1.8;
       idleFor = 0;
       then?.();
       return 0;
+    }
+    // 떼기 전에 가려는 반대쪽으로 몸을 조금 젖히며 웅크린다.
+    if (walkedFor === 0 && stoodFor > CROUCH_AFTER) {
+      channels.stretch.v -= 0.55;
+      channels.sway.v -= Math.sign(dx) * 0.5;
     }
     const step = Math.min(distance, speed * dt);
     const next = fitted(world, x + (dx / distance) * step, ground + ((dy / distance) * step) / 1.8);
@@ -1009,6 +1038,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     if (size <= 0.01 && speed < 6) {
       drive = undefined;
       speed = 0;
+      if (walkedFor > SETTLE_AFTER) channels.stretch.v -= 0.5;
       nextIdle = 2 + world.random() * 2;
       return 0;
     }
@@ -1333,6 +1363,13 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
           target.pitch = clamp((gaze.y - (ground - 100)) / 150, -0.8, 0.8);
         }
         if (idleFor > nextIdle) think(world);
+      }
+      if (goal || drive) {
+        walkedFor += dt;
+        stoodFor = 0;
+      } else {
+        stoodFor += dt;
+        walkedFor = 0;
       }
       springTo(channels.sway, target.sway, ...(tempo.sway ?? CHANNELS.sway), dt);
       const scale = world.scaleAt(ground);

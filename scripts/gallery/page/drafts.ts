@@ -1,4 +1,4 @@
-import type { TActor } from "@/features/pet/actor";
+import { strideSeconds, type TActor } from "@/features/pet/actor";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { DUETS, paintDuets, paintSolo, soloRow, strideOf, type IRow } from "./acts";
 import { cellWidth, type IBoard } from "./board";
@@ -144,8 +144,6 @@ const rangesOf = (studio: TStudio, start: (actor: TActor) => void, from: number,
   return { handX: round(spans.hand[1]! - spans.hand[0]!), handY: round(spans.hand[3]! - spans.hand[2]!), footX: round(spans.foot[1]! - spans.foot[0]!), footY: round(spans.foot[3]! - spans.foot[2]!) };
 };
 
-const stepSeconds = (pace: number) => (Math.PI * 2) / (7 + pace * 0.07);
-
 /** 서 있을 때의 팔과 다리 길이, 걸을 때와 손을 흔들 때 손발이 움직인 폭을 잰다 */
 const measure = (board: IBoard) => {
   for (const studio of board.studios) {
@@ -159,8 +157,8 @@ const measure = (board: IBoard) => {
       head: round((chin - top) * scale),
       arm: round(Math.hypot(hand[0] - shoulder[0], hand[1] - shoulder[1]) * scale),
       leg: round((ground - hipY) * scale),
-      walk: rangesOf(studio, each => each.walkTo({ x: 900, ground: GROUND }), 0.7, 0.7 + stepSeconds(56)),
-      drive: rangesOf(studio, each => each.steer(1, 0, 150), 0.7, 0.7 + stepSeconds(150)),
+      walk: rangesOf(studio, each => each.walkTo({ x: 900, ground: GROUND }), 0.7, 0.7 + strideSeconds(56)),
+      drive: rangesOf(studio, each => each.steer(1, 0, 150), 0.7, 0.7 + strideSeconds(150)),
       wave: rangesOf(studio, each => each.begin("wave"), 0, 1.6),
     });
   }

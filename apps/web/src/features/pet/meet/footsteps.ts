@@ -1,4 +1,4 @@
-import type { TActor } from "@/features/pet/actor";
+import { strideSeconds, type TActor } from "@/features/pet/actor";
 import type { TSurface } from "./groundPainter";
 import type { ISceneView } from "./venuePieces";
 import type { TVenueId } from "./venueIds";
@@ -118,7 +118,7 @@ export const createFootsteps = (random: () => number = Math.random) => {
       if (isWalking && !isSeated && speed > 20) {
         last.walked += moved;
         // actor의 gait가 한 발을 디디는 동안 나아가는 거리와 같다.
-        const pace = (speed * Math.PI) / (7 + speed * 0.07);
+        const pace = (speed * strideSeconds(speed)) / 2;
         if (last.walked >= pace) {
           last.walked = 0;
           last.side = last.side === 1 ? -1 : 1;

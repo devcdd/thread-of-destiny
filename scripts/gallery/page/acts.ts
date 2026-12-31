@@ -1,4 +1,4 @@
-import type { IWorld, TAct, TActor } from "@/features/pet/actor";
+import { strideSeconds, type IWorld, type TAct, type TActor } from "@/features/pet/actor";
 import type { TPetAction } from "@/features/pet/api";
 import type { IPoint } from "@/features/pet/ink";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
@@ -56,7 +56,7 @@ interface ISpan {
 const evenly = (seconds: number): ISpan => ({ seconds, times: frames => Array.from({ length: frames }, (_, i) => (seconds * i) / (frames - 1)) });
 /** 빠르기가 붙은 뒤의 한 걸음을 나눈 때. 걸음의 빠르기는 actor.ts의 gait가 정한다. 움직임 보기에서는 걷기 시작해서 세 걸음까지 본다 */
 const strideSpan = (pace: number, from = 0.7): ISpan => {
-  const seconds = (Math.PI * 2) / (7 + pace * 0.07);
+  const seconds = strideSeconds(pace);
   return { seconds: from + seconds * 3, times: frames => Array.from({ length: frames }, (_, i) => from + (seconds * i) / frames) };
 };
 
