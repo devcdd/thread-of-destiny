@@ -4,6 +4,7 @@ import { cellsOnPage, createBoard, styleGallery, type IBoard } from "./board";
 import { paintBasics, paintBottoms, paintGlasses, paintHair, paintHats, paintHeld, paintMoods, paintTops } from "./characters";
 import { paintDraftActs, paintDraftLineup, paintDraftLooks, paintDraftRooms, paintDraftSmall } from "./drafts";
 import { paintFurniture, paintObjets, paintOurFurniture, paintOurObjets } from "./furniture";
+import { paintHomes } from "./homes";
 import { wornLooks } from "./looks";
 import { createFilm, playClip } from "./reel";
 import { createStudio, type TPainterKind } from "./studio";
@@ -20,6 +21,7 @@ const SHEETS: Record<string, (board: IBoard) => Promise<void>> = {
   "character-held": paintHeld,
   "furniture-home": paintFurniture,
   "furniture-home-objet": paintObjets,
+  "furniture-home-room": paintHomes,
   "furniture-ours": paintOurFurniture,
   "furniture-ours-objet": paintOurObjets,
   ...Object.fromEntries((Object.keys(ACT_SHEETS) as TActSheet[]).map(name => [name, paintActs(name)])),

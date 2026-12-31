@@ -1,7 +1,9 @@
 import type { TActor } from "@/features/pet/actor";
 import type { IPainter, IStageFrame } from "@/features/pet/painter";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
+import type { IFurnishedHome } from "@/features/pet/room/homePlan";
 import { passTime, rest } from "./clock";
+import { WORLD } from "./world";
 
 export type TPainterKind = "gpu" | "2d";
 
@@ -16,7 +18,7 @@ export interface ICrop {
 /** features/pet의 모듈을 한 벌 불러온다. draft가 있으면 server.mjs의 draftOverlay가 시안 파일을 끼운 다른 한 벌이 온다 */
 const loadPet = async (draft: string | undefined) => {
   const from = <T>(file: string) => import(/* @vite-ignore */ `/src/features/pet/${file}${draft ? `?draft=${draft}` : ""}`) as Promise<T>;
-  const [actor, canvasPainter, gpuPainter, petStage, stageRoom, stageMarks, rig, home, options, wardrobe, care, ourRoom, roomPlan, mood, gauges, portrait] = await Promise.all([
+  const [actor, canvasPainter, gpuPainter, petStage, stageRoom, stageMarks, rig, home, options, wardrobe, care, ourRoom, roomPlan, homePlan, roomArt, mood, gauges, portrait] = await Promise.all([
     from<typeof import("@/features/pet/actor")>("actor.ts"),
     from<typeof import("@/features/pet/canvasPainter")>("canvasPainter.ts"),
     from<typeof import("@/features/pet/gpu/gpuPainter")>("gpu/gpuPainter.ts"),
@@ -30,11 +32,13 @@ const loadPet = async (draft: string | undefined) => {
     from<typeof import("@/features/pet/careActions")>("careActions.tsx"),
     from<typeof import("@/features/pet/room/roomPainter")>("room/roomPainter.ts"),
     from<typeof import("@/features/pet/room/roomPlan")>("room/roomPlan.ts"),
+    from<typeof import("@/features/pet/room/homePlan")>("room/homePlan.ts"),
+    from<typeof import("@/features/pet/room/roomArt")>("room/roomArt.ts"),
     from<typeof import("@/features/pet/mood")>("mood.ts"),
     from<typeof import("@/features/pet/gauges")>("gauges.ts"),
     from<typeof import("@/features/pet/portraitMount")>("portraitMount.ts"),
   ]);
-  return { ...actor, ...canvasPainter, ...gpuPainter, ...petStage, ...stageRoom, ...stageMarks, ...rig, ...home, ...options, ...wardrobe, ...care, ...ourRoom, ...roomPlan, ...mood, ...gauges, ...portrait };
+  return { ...actor, ...canvasPainter, ...gpuPainter, ...petStage, ...stageRoom, ...stageMarks, ...rig, ...home, ...options, ...wardrobe, ...care, ...ourRoom, ...roomPlan, ...homePlan, ...roomArt, ...mood, ...gauges, ...portrait };
 };
 
 /** 셰이더가 다 됐는지는 프레임마다 확인한다. 멈춰 둔 프레임을 기다리는 동안만 돌린다 */
@@ -130,11 +134,24 @@ export const createStudio = async (kind: TPainterKind, draft?: string) => {
 
 export type TStudio = Awaited<ReturnType<typeof createStudio>>;
 
-/** 방 배경을 그려 둔다. GPU로 그릴 때는 셰이더가 벽을 그려서 굽지 않는다 */
-export const roomOf = ({ pet, kind }: TStudio, crop: ICrop, ratio: number, furniture: string[] = []) => {
+const boxOfCrop = ({ left, top, width, height }: ICrop) => ({ left, right: left + width, top, bottom: top + height });
+
+/** 빈 방 배경을 그려 둔다. GPU로 그릴 때는 셰이더가 벽을 그려서 굽지 않는다 */
+export const roomOf = ({ pet, kind }: TStudio, crop: ICrop, ratio: number) => {
   const room = pet.createRoom();
   room.setBaked(kind === "2d");
-  const box = { left: crop.left, right: crop.left + crop.width, top: crop.top, bottom: crop.top + crop.height };
-  room.set({ box, ratio }, { ...pet.DEFAULT_HOME, furniture }, { kind: "clear", night: false }, false);
+  room.set({ box: boxOfCrop(crop), ratio }, pet.DEFAULT_HOME, { kind: "clear", night: false }, false);
   return room;
+};
+
+/** 각자의 집에 가구를 놓는다. shoot에 parts를 그대로 넘기면 앱의 돌보기 화면과 같은 순서로 그린다 */
+export const houseOf = ({ pet, kind }: TStudio, crop: ICrop, ratio: number, home: IFurnishedHome, night = false) => {
+  const house = pet.createRoomPainter(pet.HOME_ROOM);
+  house.setBaked(kind === "2d");
+  house.resize(ratio, boxOfCrop(crop));
+  house.set({ look: pet.lookOf(home), items: pet.itemsIn(home) }, { kind: "clear", night }, false);
+  // canvas 2D는 한 번 움직일 때마다 가구를 한 가지씩 입체로 굽는다.
+  if (kind === "2d") for (const _ of house.placed) house.update(1 / 60, WORLD);
+  const { drawBack, drawables, drawCeiling, drawLights } = house;
+  return { house, parts: { room: house.shell, home, placed: house.placedOnGpu(true), interior: { drawBack, drawables, drawCeiling, drawLights } } };
 };

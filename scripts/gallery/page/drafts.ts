@@ -5,7 +5,7 @@ import { cellWidth, type IBoard } from "./board";
 import { passTime, reseed, rest } from "./clock";
 import { frameBeside, standAt } from "./furniture";
 import { FIRST, WHO_LABELS, type TWho } from "./looks";
-import { roomOf, type ICrop, type TStudio } from "./studio";
+import { houseOf, roomOf, type ICrop, type TStudio } from "./studio";
 import { WORLD } from "./world";
 
 /** 몸의 비율이나 동작을 바꾼 시안을 지금 그림과 견주는 판. 옷과 머리는 몇 가지만 입혀서 같은 차림끼리 나란히 본다 */
@@ -188,12 +188,10 @@ export const paintDraftRooms = async (board: IBoard) => {
   const ratio = (cellWidth(4) * devicePixelRatio) / ROOM_CROP.width;
   for (const studio of board.studios) {
     reseed();
-    const home = { ...studio.pet.DEFAULT_HOME, furniture: ROOM_FURNITURE };
-    const room = roomOf(studio, ROOM_CROP, ratio, ROOM_FURNITURE);
-    room.update(TICK, WORLD);
+    const { parts: house } = houseOf(studio, ROOM_CROP, ratio, { ...studio.pet.DEFAULT_HOME, furniture: ROOM_FURNITURE });
     const [actor, mate] = [128, 236].map((x, i) => stand(studio, x, WORN[WHOS[i]!])) as [TActor, TActor];
     const parts = { actor, mate, spec: { ...WORN.male, name: "" }, mateSpec: { ...WORN.female, name: "" }, isShared: true };
-    board.add(studio, "room", "", studio.shoot(ROOM_CROP, ratio, { ...parts, room, marks: studio.pet.createMarks(), home, windows: [0] }));
+    board.add(studio, "room", "", studio.shoot(ROOM_CROP, ratio, { ...parts, ...house, marks: studio.pet.createMarks(), windows: [0] }));
     await rest();
   }
   const beside = BESIDE_SCALE * devicePixelRatio;
@@ -201,11 +199,9 @@ export const paintDraftRooms = async (board: IBoard) => {
     board.section(board.studios[0]!.pet.FURNITURE_LABELS[name]!);
     for (const studio of board.studios) {
       reseed();
-      const { x, crop } = frameBeside(studio.pet.buildItem(name)!.box, 96, 326);
-      const room = roomOf(studio, crop, beside, [name]);
-      room.update(TICK, WORLD);
-      const home = { ...studio.pet.DEFAULT_HOME, furniture: [name] };
-      board.add(studio, name, "", studio.shoot(crop, beside, { actor: standAt(studio, x, GROUND), room, marks: studio.pet.createMarks(), spec: { ...WORN.female, name: "" }, home }));
+      const { x, crop } = frameBeside(studio.pet.artOf(name)!.box, 96, 326);
+      const { parts } = houseOf(studio, crop, beside, { ...studio.pet.DEFAULT_HOME, furniture: [name] });
+      board.add(studio, name, "", studio.shoot(crop, beside, { ...parts, actor: standAt(studio, x, GROUND), marks: studio.pet.createMarks(), spec: { ...WORN.female, name: "" } }));
       await rest();
     }
   }

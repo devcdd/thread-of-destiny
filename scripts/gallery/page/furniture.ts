@@ -3,7 +3,7 @@ import type { IBox } from "@/features/pet/ink";
 import type { IBoard } from "./board";
 import { reseed, rest } from "./clock";
 import { PLAIN } from "./looks";
-import { roomOf, type ICrop, type TStudio } from "./studio";
+import { houseOf, type ICrop, type TStudio } from "./studio";
 import { WORLD } from "./world";
 
 /** 가구를 하나씩 캐릭터 옆에 세우는 판. 모든 칸의 배율이 같고, 한 줄은 바닥 높이도 같다 */
@@ -35,24 +35,21 @@ export const standAt = ({ pet }: TStudio, x: number, ground: number, scale?: num
 
 const SPEC = PLAIN.female;
 
-/** 각자의 집. 자리마다 정해진 데에 정해진 크기로 놓인다 */
+/** 각자의 집. 원래 자리에 놓는다 */
 const paintHome = async (board: IBoard, kinds: readonly TFurnitureKind[]) => {
   const ratio = SCALE * devicePixelRatio;
   const { pet } = board.studios[0]!;
   for (const kind of kinds) {
     board.section(pet.KIND_LABELS[kind]);
     const names = Object.keys(pet.FURNITURE_LABELS).filter(name => pet.kindOf(name) === kind);
-    const boxesOf = (studio: TStudio) => names.map(name => studio.pet.buildItem(name)!.box);
+    const boxesOf = (studio: TStudio) => names.map(name => studio.pet.artOf(name)!.box);
     const top = Math.max(HIGHEST, Math.min(112, ...board.studios.flatMap(boxesOf).map(box => box.top - MARGIN)));
     for (const name of names)
       for (const studio of board.studios) {
         reseed();
-        const { x, crop } = frameBeside(studio.pet.buildItem(name)!.box, top, 326);
-        const room = roomOf(studio, crop, ratio, [name]);
-        // canvas 2D는 한 번 움직일 때마다 가구를 하나씩 입체로 굽는다.
-        room.update(1 / 60, WORLD);
-        const home = { ...studio.pet.DEFAULT_HOME, furniture: [name] };
-        board.add(studio, name, pet.FURNITURE_LABELS[name]!, studio.shoot(crop, ratio, { actor: standAt(studio, x, 296), room, marks: studio.pet.createMarks(), spec: SPEC, home }));
+        const { x, crop } = frameBeside(studio.pet.artOf(name)!.box, top, 326);
+        const { parts } = houseOf(studio, crop, ratio, { ...studio.pet.DEFAULT_HOME, furniture: [name] });
+        board.add(studio, name, pet.FURNITURE_LABELS[name]!, studio.shoot(crop, ratio, { ...parts, actor: standAt(studio, x, 296), marks: studio.pet.createMarks(), spec: SPEC }));
         await rest();
       }
   }
