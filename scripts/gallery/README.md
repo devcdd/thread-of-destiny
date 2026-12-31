@@ -48,13 +48,28 @@ pnpm gallery film motion --clips act-duet/embrace1   # 동작 하나를 실제 �
 멈춘 그림으로는 빠르기와 완급을 알 수 없어서, 동작 판의 줄 하나하나를 실제 속도로 돌려 본다. 동작의 이름은 `act-duet/embrace1`처럼 판과 줄의 이름을 붙인 것이다.
 
 - 브라우저: `pnpm gallery`를 띄우고 `움직임 보기`를 누른다. 동작을 고르면 되풀이해서 돌고, 0.5배와 0.25배로 늦추거나 멈출 수 있다. 시안을 같이 고르면 지금 것 옆에 나란히 돈다.
-- 파일: `pnpm gallery film <이름> --clips act-duet/embrace1,act-walk/step --draft motion`은 동작마다 `dist/gallery/<이름>/act-duet-embrace1.webp`를 남긴다. 한 장씩 그려서 이어 붙여서 기기가 느려도 빠르기가 실제와 같다.
+- 파일: `pnpm gallery film <이름> --clips act-duet/embrace1,act-walk/step`은 동작마다 `dist/gallery/<이름>/act-duet-embrace1.webp`를 남긴다. 한 장씩 그려서 이어 붙여서 기기가 느려도 빠르기가 실제와 같다.
   - `--fps 30`: 초당 장수다. `--format gif`나 `--format mp4`로 바꿀 수 있다. WebP는 `img2webp`(`brew install webp`), 나머지는 `ffmpeg`가 있어야 한다.
   - `--draft`, `--who`, `--wear`, `--painter`, `--scale`은 `shoot`과 같다.
 
+## 동작을 고칠 때
+
+동작은 `apps/web/src/features/pet/actor.ts`의 `stepAct`에 동작마다 한 가지씩 있다. GPU와 canvas 2D가 같은 자세(`rig.ts`의 `warpOf`)로 그려서 한 곳만 고치면 된다.
+고치기 전에 `shoot`과 `film`으로 찍어 두고, 고친 뒤에 같은 줄을 다시 찍어 `diff`로 비교한다. 팔 길이와 몸이 눌리는 범위 같은 한도는 `actor.test.ts`가 지킨다.
+
+- `track(t, [[때, 값, 완급], ...])`(`timing.ts`): 자세와 때를 차례로 적는다. 동작마다 예비 동작과 여운의 길이를 다르게 줄 수 있다.
+- `pulse(t, from, seconds)`(`timing.ts`): 한 번 올라왔다 내려가는 힘이다. `Math.sin`으로 되풀이하던 것을 대신한다.
+- `tempo`(`actor.ts`): 동작이 그 프레임에 쓸 용수철 값을 채널마다 바꾼다. 적지 않으면 `CHANNELS`를 쓴다.
+- 머리, 몸, 팔은 같은 흐름을 0.1초쯤씩 늦춰 읽어서 차례로 움직이게 한다. 한꺼번에 움직이면 판자처럼 보인다.
+- `ARM_REACH`(`rig.ts`): 팔을 늘이는 기본 한도 1.12배다. 손을 머리 옆으로 올리거나 상대에게 얹는 동작만 `RAISED_REACH`로 1.5배까지 늘인다. 더 멀리 닿아야 하면 팔을 늘이지 않고 다가서거나 몸을 기울인다.
+- `foldL`, `foldR`(`IPose`): 팔꿈치를 굽힌다. `ARM_FOLD`보다 크게 굽힌 팔은 얼굴 뒤에 그려서, 머리 옆으로 든 손이 자기 얼굴을 가로지르지 않는다.
+- `IPose.tuck`(`rig.ts`): 상대에게 기댄 쪽의 뒷머리를 머리 뒤로 숨긴다.
+- `ACT_BEAT`(`actor.ts`): 걷다가 시작한 동작과 둘이 하는 동작이 시작하기 전에 서 있는 시간이다.
+- `stepFidget`(`actor.ts`): 가만히 서 있을 때 가끔 하는 몸짓이다. 움직임 줄이기에서는 하지 않는다.
+
 ## 시안 나란히 보기
 
-`drafts/<이름>/`에 `apps/web/src/features/pet` 아래와 같은 경로로 고친 파일을 둔다. 고칠 파일만 있으면 되고 나머지는 지금 것을 쓴다.
+그림체나 치수처럼 여러 방향을 놓고 골라야 할 때 쓴다. `drafts/<이름>/`에 `apps/web/src/features/pet` 아래와 같은 경로로 고친 파일을 둔다. 고칠 파일만 있으면 되고 나머지는 지금 것을 쓴다.
 
 ```sh
 mkdir -p scripts/gallery/drafts/round
