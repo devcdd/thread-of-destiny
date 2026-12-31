@@ -3,8 +3,9 @@ import { useIsScreenActive } from "@/app/screenStack";
 import { haptic } from "@/shared/lib/haptics";
 import { cx } from "@/shared/ui/ui";
 import { createPetStage, type IStageAnchor, type IStageCover, type IStageInput, type TPetStage } from "@/features/pet/petStage";
-import { ART_HEIGHT, fittingShot, fullShot, homeShot, MIN_ZOOM, STANDING_HEIGHT, type TFraming } from "@/features/pet/stageView";
+import { ART_HEIGHT, closeShot, fittingShot, homeShot, MIN_ZOOM, STANDING_HEIGHT, wholeShot, type TFraming } from "@/features/pet/stageView";
 import { HOME_ROOM } from "@/features/pet/room/homePlan";
+import { HOUSE_AREA } from "@/features/pet/room/houseCover";
 import { useGpuPainter } from "@/features/pet/useGpuPainter";
 import { CharacterPlaceholder } from "./Character";
 import { StageCurtain } from "./StageCurtain";
@@ -28,6 +29,7 @@ export const PetStage = ({
   tapLabel,
   onTap,
   onRub,
+  onDoubleTap,
   bubble,
   nameTag,
   framing,
@@ -40,6 +42,8 @@ export const PetStage = ({
   tapLabel: string;
   onTap?: () => void;
   onRub?: () => void;
+  /** 구경하는 동안 캐릭터가 아닌 데를 두 번 쳤을 때 */
+  onDoubleTap?: () => void;
   /** 없으면 말풍선을 숨긴다. 들리거나 던져졌을 때 하는 말은 여기서 따로 띄운다 */
   bubble?: string;
   nameTag?: ReactNode;
@@ -52,6 +56,7 @@ export const PetStage = ({
   isCovered?: boolean;
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const outsideRef = useRef<HTMLCanvasElement>(null);
   const restRef = useRef<HTMLDivElement>(null);
   const limitRef = useRef<HTMLDivElement>(null);
   const hudRef = useRef<HTMLDivElement>(null);
@@ -59,7 +64,7 @@ export const PetStage = ({
   const buttonRef = useRef<HTMLButtonElement>(null);
   const stageRef = useRef<TPetStage>(undefined);
   const measureRef = useRef<() => void>(undefined);
-  const handlers = useRef({ onTap, onRub, framing, cover });
+  const handlers = useRef({ onTap, onRub, onDoubleTap, framing, cover });
   const [playLine, setPlayLine] = useState<{ text: string }>();
   /** 캐릭터 대신 두는 실루엣의 배율과 canvas 아래에서 띄우는 높이 */
   const [stand, setStand] = useState({ zoom: 1, bottom: 30 });
@@ -67,7 +72,7 @@ export const PetStage = ({
   const { hostRef: gpuHostRef, isSettled } = useGpuPainter(stageRef);
 
   useLayoutEffect(() => {
-    handlers.current = { onTap, onRub, framing, cover };
+    handlers.current = { onTap, onRub, onDoubleTap, framing, cover };
   });
 
   useLayoutEffect(() => {
@@ -91,7 +96,8 @@ export const PetStage = ({
         const reach = Math.max(0, bubbleWidth / 2 - TAIL_INSET);
         bubbleRef.current.style.setProperty("--tail", `${Math.min(Math.max(-shift, -reach), reach).toFixed(1)}px`);
       }
-      if (buttonRef.current) buttonRef.current.style.transform = `translate(${anchor.x.toFixed(1)}px, ${anchor.top.toFixed(1)}px) translateX(-50%) scale(${anchor.zoom.toFixed(3)})`;
+      // 방을 옆으로 밀면 캐릭터가 화면 밖에 있기도 하다. 버튼까지 따라 나가면 키보드로 고를 때 방이 밀려 올라간다.
+      if (buttonRef.current) buttonRef.current.style.transform = `translate(${Math.min(Math.max(anchor.x, 0), width).toFixed(1)}px, ${anchor.top.toFixed(1)}px) translateX(-50%) scale(${anchor.zoom.toFixed(3)})`;
     };
 
     const stage = createPetStage(
@@ -102,8 +108,10 @@ export const PetStage = ({
         onSay: text => setPlayLine({ text }),
         onHaptic: haptic,
         onAnchor: place,
+        onDoubleTap: () => handlers.current.onDoubleTap?.(),
       },
       reducesMotion(),
+      outsideRef.current!,
     );
     stageRef.current = stage;
 
@@ -114,14 +122,15 @@ export const PetStage = ({
       size.bubbleWidth = bubbleRef.current?.offsetWidth ?? 0;
       const { framing, cover } = handlers.current;
       const buttonsEnd = limitRef.current!.offsetHeight;
-      // 크게 보는 동안에는 위 버튼 줄이 사라지고 fitting에서는 가운데가 비어서, 노치 바로 아래까지 쓴다.
-      size.limit = framing === "close" || framing === "fitting" ? parseFloat(getComputedStyle(limitRef.current!).paddingTop) : buttonsEnd;
+      // 구경하는 동안에는 위 버튼 줄이 사라지고 fitting에서는 가운데가 비어서, 노치 바로 아래까지 쓴다.
+      size.limit = framing !== "home" ? parseFloat(getComputedStyle(limitRef.current!).paddingTop) : buttonsEnd;
       // canvas가 화면만큼 커져도 패널이 붙은 방의 구도는 그 방 높이로 정한다.
       const restHeight = restRef.current!.offsetHeight;
       const restZoom = Math.min(1, Math.max(MIN_ZOOM, (restHeight - buttonsEnd - BUBBLE_HEIGHT) / STANDING_HEIGHT));
       const home = homeShot(size.width, size.height, { top: buttonsEnd, bottom: cover.bottom }, HOME_ROOM.right - HOME_ROOM.left);
       const shot = {
-        close: () => fullShot(size.width, size.height, Math.max(restZoom, home.zoom)),
+        whole: () => wholeShot(size.width, size.height, HOUSE_AREA),
+        close: () => closeShot(size.width, size.height, Math.max(restZoom, home.zoom)),
         home: () => home,
         fitting: () => fittingShot(size.width, restHeight, size.limit + BUBBLE_HEIGHT),
       }[framing]();
@@ -177,6 +186,7 @@ export const PetStage = ({
         onPointerCancel={event => stageRef.current?.pointerUp(event.pointerId, performance.now(), true)}
       />
       <div ref={gpuHostRef} aria-hidden className="pointer-events-none absolute inset-0" />
+      <canvas ref={outsideRef} aria-hidden width={1} height={1} className="pointer-events-none invisible absolute inset-0 size-full origin-top-left will-change-transform" />
       <div ref={restRef} className="pointer-events-none invisible absolute top-0 left-0 h-(--room)" aria-hidden />
       {/* 방 위쪽 버튼 줄이 끝나는 높이. 말풍선이 이 아래에서 멈춘다. */}
       <div ref={limitRef} className={cx("pointer-events-none invisible absolute top-0 left-0 box-content pt-[max(0.75rem,env(safe-area-inset-top))]", hasHud ? "h-[5.65rem]" : "h-[2.9rem]")} aria-hidden />

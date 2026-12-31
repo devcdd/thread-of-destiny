@@ -82,7 +82,7 @@ const styleUniforms = ({ wall, pattern, floor }: TStyle): TUniforms => {
 };
 
 export interface IGpuPainterOptions<TMore extends string> {
-  /** 그림을 굽는 배율. 비우면 크게 보기까지 견디는 배율이다 */
+  /** 그림을 굽는 배율. 비우면 가까이 보기까지 견디는 배율이다 */
   ratio?: number;
   /** 같은 canvas에 더 쓸 셰이더. fragment, vertex 순서다 */
   programs?: Record<TMore, readonly [fragment: string, vertex?: string]>;
@@ -138,7 +138,7 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
   }
   canvas.addEventListener("webglcontextlost", onLost);
 
-  // 화면을 당겨도 다시 굽지 않게 크게 보기까지 견디는 배율로 한 번만 굽는다.
+  // 화면을 당겨도 다시 굽지 않게 가까이 보기까지 견디는 배율로 한 번만 굽는다.
   const ratio = options.ratio ?? Math.min(4.8, Math.max(2, (window.devicePixelRatio || 1) * 1.6));
   const kiln = createKiln();
   const figures = createFigurePainter(gpu, programs, kiln, ratio);

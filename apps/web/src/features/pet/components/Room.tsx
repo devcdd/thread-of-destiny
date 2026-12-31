@@ -10,7 +10,7 @@ import type { TFraming } from "@/features/pet/stageView";
 import type { IFullView } from "@/features/pet/useFullView";
 import { haptic } from "@/shared/lib/haptics";
 import { cx } from "@/shared/ui/ui";
-import { CameraIcon, DoodleButton, ShrinkIcon } from "./PetIcons";
+import { CameraIcon, DoodleButton, NearIcon, ShrinkIcon, WholeIcon } from "./PetIcons";
 import { PetStage } from "./PetStage";
 import { RailKey } from "./RailKey";
 
@@ -76,7 +76,7 @@ export const Room = ({
   isDockHidden?: boolean;
   /** 꾸미기 화면이 방을 통째로 덮고 있다. 보이지 않는 동안에는 그리지도 눌리지도 않는다 */
   isCovered?: boolean;
-  /** 없으면 크게 보기 버튼을 두지 않는다 */
+  /** 없으면 구경하기 버튼을 두지 않는다 */
   fullView?: IFullView;
   spec: ICharacterSpec;
   /** 산책할 때 옆에서 같이 걷는 캐릭터 */
@@ -105,11 +105,17 @@ export const Room = ({
 }) => {
   const weather = useMapWeather(undefined, undefined);
   const mate = reaction?.action === "walk" ? walkMate : undefined;
-  const isClose = isWide && !!fullView?.isFull;
-  const framing: TFraming = isClose ? "close" : isWide ? "home" : "fitting";
+  const isTouring = isWide && !!fullView?.isFull;
+  // 산책길과 무대, 침대는 방이 아니라서 전체 구도로 보여 줄 것이 없다.
+  const isElsewhere = !!reaction?.scene && reaction.scene !== "room" && reaction.scene !== "love";
+  const framing: TFraming = isTouring ? (fullView?.isNear || isElsewhere ? "close" : "whole") : isWide ? "home" : "fitting";
   const hasFloats = isWide || isShrinking;
-  // 크게 보는 동안에는 캐릭터만 남기고, 패널이 올라오는 동안에는 패널보다 먼저 사라진다.
-  const isBare = isClose || !isWide;
+  // 구경하는 동안에는 방과 캐릭터만 남기고, 패널이 올라오는 동안에는 패널보다 먼저 사라진다.
+  const isBare = isTouring || !isWide;
+  const toggleNear = () => {
+    haptic("light");
+    fullView?.toggleNear();
+  };
   const floats = cx("transition-opacity duration-200", isBare && "opacity-0");
   const sectionRef = useRef<HTMLElement>(null);
   const railRef = useRef<HTMLDivElement>(null);
@@ -155,12 +161,13 @@ export const Room = ({
         tapLabel={tapLabel}
         onTap={onTap}
         onRub={onRub}
+        onDoubleTap={isElsewhere ? undefined : toggleNear}
         bubble={bubble}
         // 산책할 때는 둘이 나란히 걸어서 이름표가 누구 것인지 헷갈리지 않게 숨긴다.
         nameTag={mate ? undefined : nameTag}
       />
       {/* 버튼 사이 빈 자리를 눌러도 방이 눌리게 한다. */}
-      <div inert={isClose} className={cx("pointer-events-none @container absolute inset-x-0 top-0 z-10 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] transition-opacity duration-200", isClose && "opacity-0")}>
+      <div inert={isTouring} className={cx("pointer-events-none @container absolute inset-x-0 top-0 z-10 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] transition-opacity duration-200", isTouring && "opacity-0")}>
         <div className="flex items-center justify-between *:pointer-events-auto">{topBar}</div>
         {hasFloats && hud && (
           <div inert={isBare} className={cx("mt-2 *:pointer-events-auto motion-safe:animate-[fade-in_260ms_ease-out]", floats)}>
@@ -183,19 +190,28 @@ export const Room = ({
               {rightRail}
             </div>
             {fullView && (
-              <RailKey label={isClose ? "원래대로" : "크게 보기"} className={cx("pointer-events-auto transition-opacity duration-200", !isWide && "opacity-0")}>
-                <DoodleButton
-                  label={isClose ? "원래대로 보기" : "크게 보기"}
-                  disabled={!isWide}
-                  onClick={() => {
-                    haptic("light");
-                    if (isClose) fullView.close();
-                    else fullView.open();
-                  }}
-                >
-                  {isClose ? <ShrinkIcon className="size-8" /> : <CameraIcon className="size-8" />}
-                </DoodleButton>
-              </RailKey>
+              <>
+                <RailKey label={isTouring ? "원래대로" : "구경하기"} className={cx("pointer-events-auto transition-opacity duration-200", !isWide && "opacity-0")}>
+                  <DoodleButton
+                    label={isTouring ? "원래대로 보기" : "방 구경하기"}
+                    disabled={!isWide}
+                    onClick={() => {
+                      haptic("light");
+                      if (isTouring) fullView.close();
+                      else fullView.open();
+                    }}
+                  >
+                    {isTouring ? <ShrinkIcon className="size-8" /> : <CameraIcon className="size-8" />}
+                  </DoodleButton>
+                </RailKey>
+                {isTouring && !isElsewhere && (
+                  <RailKey label={fullView.isNear ? "방 전체" : "가까이"} className="pointer-events-auto motion-safe:animate-[fade-in_260ms_ease-out]">
+                    <DoodleButton label={fullView.isNear ? "방 전체 보기" : "가까이 보기"} onClick={toggleNear}>
+                      {fullView.isNear ? <WholeIcon className="size-8" /> : <NearIcon className="size-8" />}
+                    </DoodleButton>
+                  </RailKey>
+                )}
+              </>
             )}
           </div>
         </div>

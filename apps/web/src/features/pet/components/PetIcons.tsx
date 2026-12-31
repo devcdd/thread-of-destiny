@@ -375,7 +375,7 @@ export const DoorIcon = ({ className }: { className?: string }) => (
   </Doodle>
 );
 
-/** 크게 보기. 커다란 렌즈를 단 분홍 카메라 */
+/** 구경하기. 커다란 렌즈를 단 분홍 카메라 */
 export const CameraIcon = ({ className }: { className?: string }) => (
   <Doodle className={className}>
     <path d="M16.6 14.8 19 10c.4-.8 1-1.2 1.9-1.2h6.4c.9 0 1.5.4 1.9 1.2l2.4 4.8" fill="#f6cf5f" />
@@ -387,11 +387,29 @@ export const CameraIcon = ({ className }: { className?: string }) => (
   </Doodle>
 );
 
-/** 크게 보기에서 나오기. 가운데로 모이는 화살표 둘 */
+/** 구경하기에서 나오기. 가운데로 모이는 화살표 둘 */
 export const ShrinkIcon = ({ className }: { className?: string }) => (
   <Doodle className={className}>
     <path d="M39.2 8.8 28.6 19.4M27.8 10.6c-.2 3.2-.1 6.4.2 9.4 3 .3 6.2.4 9.6.2" strokeWidth={3.4} />
     <path d="M8.8 39.2l10.6-10.6M20.2 37.4c.2-3.2.1-6.4-.2-9.4-3-.3-6.2-.4-9.6-.2" strokeWidth={3.4} />
+  </Doodle>
+);
+
+/** 캐릭터를 가까이 보기. 더하기가 든 돋보기 */
+export const NearIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M30.4 30.8 39.6 40" strokeWidth={6.4} />
+    <circle cx="20.6" cy="20.8" r="12.8" fill="#cfe6f7" />
+    <path d="M20.6 15.2v11.2M15 20.8h11.2" strokeWidth={3.2} />
+  </Doodle>
+);
+
+/** 방 전체 보기. 빼기가 든 돋보기 */
+export const WholeIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M30.4 30.8 39.6 40" strokeWidth={6.4} />
+    <circle cx="20.6" cy="20.8" r="12.8" fill="#cfe6f7" />
+    <path d="M15 20.8h11.2" strokeWidth={3.2} />
   </Doodle>
 );
 

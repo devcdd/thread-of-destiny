@@ -94,7 +94,7 @@ export interface IStageFrame {
   bed: number;
   darkness: number;
   snore: number;
-  /** 크게 보기를 열고 닫는 중이다 */
+  /** 구도를 옮기는 중이다 */
   isGliding: boolean;
   isStill: boolean;
   /** 떠 둔 앞 장면을 동그랗게 걷어 내는 중이면 얼마나 걷었는지(0~1)와 그 가운데 */

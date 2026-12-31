@@ -181,6 +181,9 @@ export const createHomeShell = ({ span: [left, right], doorX, floorEdge, roof: r
       }
       ctx.restore();
     },
+    drawCornice(ctx: CanvasRenderingContext2D) {
+      drawPiece(ctx, kiln, cornice, 0);
+    },
     drawDoor(ctx: CanvasRenderingContext2D) {
       drawPiece(ctx, kiln, cornice, 0);
       door.draw(ctx, kiln);

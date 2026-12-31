@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { HOME_ROOM } from "./room/homePlan";
-import { ART_HEIGHT, canvasRatioOf, CENTER_X, fittingShot, followPan, fullShot, glideAt, HOME_SPAN, homeShot, mixShot, panLimitsOf, restShot, STAGE_FLOOR_END, STANDING_HEIGHT, WALL_REACH } from "./stageView";
+import { HOUSE_AREA } from "./room/houseCover";
+import { ART_HEIGHT, canvasRatioOf, CENTER_X, closeShot, fittingShot, followPan, glideAt, HOME_SPAN, homeShot, mixShot, panLimitsOf, restShot, STAGE_FLOOR_END, STANDING_HEIGHT, WALL_REACH, wholeShot } from "./stageView";
 
 const seenOf = (height: number, { zoom, top }: { zoom: number; top: number }) => ({ above: top / zoom, below: (height - top) / zoom - ART_HEIGHT });
 
@@ -89,7 +90,7 @@ describe("homeShot", () => {
   });
 });
 
-describe("fullShot", () => {
+describe("closeShot", () => {
   it.each([
     ["아이폰", 390, 755],
     ["작은 폰", 375, 612],
@@ -97,7 +98,7 @@ describe("fullShot", () => {
     ["접는 폰 바깥 화면", 344, 830],
     ["태블릿", 768, 1000],
   ])("%s에서 평소보다 당기고, 천장 끈과 바닥이 끝나는 데까지는 보이지 않는다", (_, width, height) => {
-    const shot = fullShot(width, height, 1);
+    const shot = closeShot(width, height, 1);
     const { above, below } = seenOf(height, shot);
     expect(shot.zoom).toBeGreaterThan(1);
     expect(above).toBeGreaterThan(0);
@@ -107,7 +108,23 @@ describe("fullShot", () => {
   });
 
   it("낮은 화면에서는 평소보다 작게 그리지 않는다", () => {
-    expect(fullShot(768, 300, 0.8).zoom).toBe(0.8);
+    expect(closeShot(768, 300, 0.8).zoom).toBe(0.8);
+  });
+});
+
+describe("wholeShot", () => {
+  it.each([
+    ["아이폰", 390, 844],
+    ["작은 폰", 375, 667],
+    ["접는 폰 바깥 화면", 344, 830],
+    ["태블릿", 768, 1000],
+  ])("%s에서 집이 화면에 다 들어오고 세로로 가운데에 놓인다", (_, width, height) => {
+    const { zoom, top } = wholeShot(width, height, HOUSE_AREA);
+    const above = top + HOUSE_AREA.top * zoom;
+    const below = height - (top + HOUSE_AREA.bottom * zoom);
+    expect((HOUSE_AREA.right - HOUSE_AREA.left) * zoom).toBeLessThanOrEqual(width + 1e-6);
+    expect(above).toBeGreaterThanOrEqual(-1e-6);
+    expect(above).toBeCloseTo(below);
   });
 });
 
@@ -157,7 +174,7 @@ describe("canvasRatioOf", () => {
 describe("카메라", () => {
   it.each([
     ["아이폰", 390, 1],
-    ["크게 본 아이폰", 390, 1.56],
+    ["가까이 본 아이폰", 390, 1.56],
     ["태블릿", 768, 1.97],
   ])("%s에서 끝까지 밀어도 방의 양 끝보다 바깥은 비추지 않는다", (_, width, zoom) => {
     const { left, right } = panLimitsOf(width, zoom, HOME_ROOM);

@@ -11,7 +11,7 @@ export interface IShot {
 
 /** 폰에서 평소에 보이는 방의 폭. 나머지는 캐릭터를 따라 옆으로 밀어서 보여 준다 */
 export const HOME_SPAN = 430;
-/** 크게 보기에서 세로로 보일 그림 높이. 이만큼 당기면 서 있는 캐릭터가 화면 높이의 3분의 1쯤 된다 */
+/** 가까이 보기에서 세로로 보일 그림 높이. 이만큼 당기면 서 있는 캐릭터가 화면 높이의 3분의 1쯤 된다 */
 const FULL_SPAN = 520;
 /** 세로로 이보다 많이 보이면 천장에 매단 끈의 끝이 드러난다 */
 const MAX_SPAN = 556;
@@ -33,10 +33,10 @@ export const canvasRatioOf = (width: number, height: number, deviceRatio: number
   return Math.max(1, Math.min(ratio, Math.sqrt(PIXEL_BUDGET / Math.max(1, width * height))));
 };
 
-/** panel은 아래에 패널이 붙은 낮은 방, fitting은 그 방 높이에 캐릭터를 꽉 채운 외형과 상점의 미리 보기, home은 화면을 다 채운 평소 방, close는 캐릭터를 가까이 당긴 크게 보기다 */
-export type TFraming = "fitting" | "home" | "close";
-/** 방이 화면 높이를 다 쓰는 구도인지. 나머지는 아래에 패널이 붙어서 그림판 높이에서 끝난다 */
-export const isTallFraming = (framing: TFraming) => framing === "home" || framing === "close";
+/** fitting은 패널 위의 낮은 방에 캐릭터를 꽉 채운 외형과 상점의 미리 보기, home은 화면을 다 채운 평소 방이다. whole과 close는 버튼을 치운 구경하기의 두 구도로, 집을 잘라 본 듯한 방 전체와 캐릭터에 가까운 모습이다 */
+export type TFraming = "fitting" | "home" | "whole" | "close";
+/** 방이 화면 높이를 다 쓰는 구도인지. fitting은 아래에 패널이 붙어서 그림판 높이에서 끝난다 */
+export const isTallFraming = (framing: TFraming) => framing !== "fitting";
 
 /** 서 있는 캐릭터의 발밑 여백부터 머리끝까지 높이 */
 export const STANDING_HEIGHT = 245;
@@ -66,11 +66,17 @@ export const restShot = (roomHeight: number, zoom: number): IShot => ({ zoom, to
 export const fittingShot = (width: number, roomHeight: number, clear: number): IShot =>
   restShot(roomHeight, Math.max(MIN_ZOOM, Math.min(FITTING_MAX_ZOOM, width / MIN_WIDTH, (roomHeight - clear) / STANDING_HEIGHT)));
 
-/** 크게 보기. 방을 당겨 캐릭터를 키우고, 그래도 남는 높이는 천장 쪽과 바닥 앞쪽에 나눈다 */
-export const fullShot = (width: number, height: number, restZoom: number): IShot => {
+/** 가까이 보기. 방을 당겨 캐릭터를 키우고, 그래도 남는 높이는 천장 쪽과 바닥 앞쪽에 나눈다 */
+export const closeShot = (width: number, height: number, restZoom: number): IShot => {
   const zoom = Math.max(restZoom, height / MAX_SPAN, Math.min(height / FULL_SPAN, width / MIN_WIDTH));
   const spare = Math.max(0, height / zoom - ART_HEIGHT);
   return { zoom, top: height - (ART_HEIGHT + Math.min(MAX_FLOOR, spare * 0.5)) * zoom };
+};
+
+/** 방 전체 보기. area(그림 좌표)가 화면에 다 들어오게 하고 세로로 가운데에 둔다 */
+export const wholeShot = (width: number, height: number, area: { left: number; right: number; top: number; bottom: number }): IShot => {
+  const zoom = Math.min(width / (area.right - area.left), height / (area.bottom - area.top));
+  return { zoom, top: height / 2 - ((area.top + area.bottom) / 2) * zoom };
 };
 
 /**
