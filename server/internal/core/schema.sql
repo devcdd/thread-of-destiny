@@ -447,6 +447,9 @@ alter table users add column if not exists night_quiet boolean not null default 
 alter table users add column if not exists character jsonb;
 -- 연인 키우기 방 꾸미기(벽지, 바닥, 커튼, 가구). character처럼 상대가 꾸며 주고, 비어 있으면 기본 방이다.
 alter table users add column if not exists home jsonb;
+-- 그 방에 자유롭게 놓은 가구의 좌표. {"items": [{"name", "x", "y", "flip"}], "base": [저장할 때의 home.furniture], "unowned": [산 기록 없이 놓여 있던 가구]}이고, 자유 배치로 저장한 적이 없으면 비어 있다.
+-- home과 어긋날 수 있어서 읽을 때 맞춘다(server/internal/pet/home_items.go).
+alter table users add column if not exists home_items jsonb;
 -- 연인 키우기 캐릭터의 성별. 상대가 처음 돌보기 화면에 들어올 때 고르고, 그 뒤로는 성별 교환권으로만 바꾼다. 비어 있으면 아직 고르지 않았다.
 alter table users add column if not exists pet_gender text check (pet_gender in ('male', 'female'));
 -- 상대가 성별을 골라 이 캐릭터를 키우기 시작한 때. 하루 동안은 게이지가 바닥까지 내려가지 않는다. 비어 있으면 이 칸이 생기기 전에 시작했다.

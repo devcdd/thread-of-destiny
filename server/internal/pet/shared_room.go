@@ -12,14 +12,13 @@ import (
 	"thread-of-destiny/server/internal/httpx"
 )
 
-// 우리 방은 두 사람이 함께 꾸미는 방이다. 각자의 방(users.home)과 달리 가구를 원하는 자리에 놓고, 가구마다 한 줄씩 저장해서
+// 우리 방은 두 사람이 함께 꾸미는 방이다. 한 사람이 통째로 저장하는 각자의 방(users.home, users.home_items)과 달리 가구마다 한 줄씩 저장해서
 // 둘이 동시에 꾸며도 서로 다른 가구를 만지는 동안에는 덮어쓰지 않는다.
 
-const (
-	sharedRoomMaxItems = 80
-	// 방 그림보다 넉넉한 범위. 자리가 맞는지는 화면이 정하고, 여기서는 터무니없는 값만 막는다.
-	sharedRoomMaxCoord = 2000
-)
+const sharedRoomMaxItems = 80
+
+// isRoomCoord는 방 그림보다 넉넉한 범위 안의 좌표인지 본다. 자리가 맞는지는 화면이 정하고, 여기서는 터무니없는 값만 막는다.
+func isRoomCoord(v int) bool { return v >= -2000 && v <= 2000 }
 
 type sharedRoomItem struct {
 	ID      string `json:"id"`
@@ -160,9 +159,8 @@ func (e sharedRoomEdit) check() error {
 	if len(e.Put) > sharedRoomMaxItems || len(e.Remove) > sharedRoomMaxItems {
 		return httpx.Error(http.StatusBadRequest, "한 번에 너무 많이 바꿨어요")
 	}
-	inRange := func(v int) bool { return v >= -sharedRoomMaxCoord && v <= sharedRoomMaxCoord }
 	for _, item := range e.Put {
-		if _, ok := FindShopItem("home:" + item.Name); !ok || !roomItemID.MatchString(item.ID) || !inRange(item.X) || !inRange(item.Y) {
+		if _, ok := FindShopItem("home:" + item.Name); !ok || !roomItemID.MatchString(item.ID) || !isRoomCoord(item.X) || !isRoomCoord(item.Y) {
 			return httpx.Error(http.StatusBadRequest, "가구를 놓지 못했어요. 다시 해 주세요")
 		}
 	}

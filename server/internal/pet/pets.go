@@ -322,7 +322,7 @@ func petStateOf(cares []petCare, now time.Time) map[string]any {
 }
 
 // GET /api/pet — 상대 캐릭터의 모습과 게이지, 돌봄별로 다시 할 수 있을 때까지 남은 초,
-// 상대의 지금 기분(mood)과 애정 레벨(affection), 의상 상점 목록과 상대 캐릭터의 옷장, 옷을 살 내 실타래, 상대가 돌보는 내 캐릭터의 모습과 게이지, 내 기분과 애정 레벨, 오늘 상대를 불렀는지, 아직 고맙다고 하지 않은 꾸며 준 것(mine).
+// 상대 캐릭터의 방(home)과 거기 자유롭게 놓은 가구(homeItems, 그렇게 저장한 적이 없으면 null), 상대의 지금 기분(mood)과 애정 레벨(affection), 의상 상점 목록과 상대 캐릭터의 옷장, 옷을 살 내 실타래, 상대가 돌보는 내 캐릭터의 모습과 게이지, 내 기분과 애정 레벨, 오늘 상대를 불렀는지, 아직 고맙다고 하지 않은 꾸며 준 것(mine).
 func (a *Service) HandleGetPet(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	u := core.CurrentUser(r)
@@ -331,10 +331,11 @@ func (a *Service) HandleGetPet(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	var character, home json.RawMessage
+	var layout *homeLayout
 	var gender, name *string
 	var renames int
-	if err := a.DB.QueryRow(ctx, `select character, home, pet_gender, pet_name, (select count(*) from pet_renames where user_id = users.id)
-		from users where id = $1`, partner).Scan(&character, &home, &gender, &name, &renames); err != nil {
+	if err := a.DB.QueryRow(ctx, `select character, home, home_items, pet_gender, pet_name, (select count(*) from pet_renames where user_id = users.id)
+		from users where id = $1`, partner).Scan(&character, &home, &layout, &gender, &name, &renames); err != nil {
 		return err
 	}
 	cares, err := a.PetCares(ctx, a.DB, partner)
@@ -355,11 +356,13 @@ func (a *Service) HandleGetPet(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	// 내 캐릭터는 상대가 돌봐서 나는 게이지만 본다.
-	var myCharacter, myHome json.RawMessage
+	var mine decoration
+	var myLayout *homeLayout
 	var myGender, myName *string
-	if err := a.DB.QueryRow(ctx, `select character, home, pet_gender, pet_name from users where id = $1`, u.ID).Scan(&myCharacter, &myHome, &myGender, &myName); err != nil {
+	if err := a.DB.QueryRow(ctx, `select character, home, home_items, pet_gender, pet_name from users where id = $1`, u.ID).Scan(&mine.character, &mine.home, &myLayout, &myGender, &myName); err != nil {
 		return err
 	}
+	mine.homeItems = myLayout.shownIn(mine.home, myOwned)
 	myCares, err := a.PetCares(ctx, a.DB, u.ID)
 	if err != nil {
 		return err
@@ -392,7 +395,7 @@ func (a *Service) HandleGetPet(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	made, err := a.petMakeoverOf(ctx, a.DB, u.ID, decoration{character: myCharacter, home: myHome})
+	made, err := a.petMakeoverOf(ctx, a.DB, u.ID, mine)
 	if err != nil {
 		return err
 	}
@@ -415,12 +418,13 @@ func (a *Service) HandleGetPet(w http.ResponseWriter, r *http.Request) error {
 	state["name"] = name
 	state["renamePrice"] = renamePriceOf(renames)
 	state["home"] = home
+	state["homeItems"] = layout.shownIn(home, owned)
 	state["history"] = history
 	state["shop"] = shopCatalog
 	state["free"] = free
 	state["owned"] = ownedList(owned)
 	state["points"] = points
-	state["mine"] = map[string]any{"character": myCharacter, "home": myHome, "gender": myGender, "name": myName, "stats": PetStatsOf(myCares, a.Now()), "history": myHistory, "mood": myMood, "affection": myAffection, "owned": ownedList(myOwned), "asked": asked, "makeover": made}
+	state["mine"] = map[string]any{"character": mine.character, "home": mine.home, "homeItems": mine.homeItems, "gender": myGender, "name": myName, "stats": PetStatsOf(myCares, a.Now()), "history": myHistory, "mood": myMood, "affection": myAffection, "owned": ownedList(myOwned), "asked": asked, "makeover": made}
 	state["mood"] = partnerMood
 	state["affection"] = affection
 	state["devMode"] = a.Cfg.DevLogin

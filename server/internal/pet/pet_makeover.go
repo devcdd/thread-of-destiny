@@ -26,7 +26,11 @@ const makeoverTTL = 7 * 24 * time.Hour
 const myPetPath = "/gifts/pet?view=mine"
 
 // decoration은 캐릭터 하나의 모습과 방이다. 꾸민 적이 없는 쪽은 비어 있다.
-type decoration struct{ character, home json.RawMessage }
+type decoration struct {
+	character, home json.RawMessage
+	// homeItems는 home에 자유롭게 놓은 가구다. 좌표를 모르는 화면이 보냈거나 자유 배치로 저장한 적이 없으면 nil이다.
+	homeItems []homeItem
+}
 
 // makeover는 상대가 꾸며 준 일이다. target은 알림에서 text 앞에 붙이는 말이고, '나' 화면은 text만 쓴다.
 type makeover struct {
@@ -42,66 +46,76 @@ type petMakeover struct {
 	At   time.Time `json:"at"`
 }
 
-// decoratePartner는 내가 키우는 상대 캐릭터의 모습이나 방을 next로 바꾸고, 달라졌으면 상대에게 알린다.
-func (a *Service) decoratePartner(r *http.Request, next decoration) error {
+// decoratePartner는 내가 키우는 상대 캐릭터의 모습이나 방을 next로 바꾸고, 달라졌으면 상대에게 알린다. 바꾼 뒤의 모습을 돌려준다.
+func (a *Service) decoratePartner(r *http.Request, next decoration) (after decoration, err error) {
 	ctx := r.Context()
 	u := core.CurrentUser(r)
 	tx, err := a.DB.Begin(ctx)
 	if err != nil {
-		return err
+		return after, err
 	}
 	defer tx.Rollback(ctx)
 	partner, err := a.PartnerID(ctx, tx, u)
 	if err != nil {
-		return err
+		return after, err
 	}
 	owned, err := ownedItemsOf(ctx, tx, partner)
 	if err != nil {
-		return err
+		return after, err
 	}
-	made, err := a.decorate(ctx, tx, partner, next, owned, nil)
+	after, made, err := a.decorate(ctx, tx, partner, next, owned, nil)
 	if err != nil {
-		return err
+		return after, err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		return err
+		return after, err
 	}
 	a.tellMakeover(ctx, u, made)
-	return nil
+	return after, nil
 }
 
 // decorate는 partner의 캐릭터와 방을 next로 바꾼다. next에서 빈 쪽은 그대로 둔다.
-// 화면에서 달라지는 것이 있으면 적어 두고 돌려준다. 없으면 nil이다. bought는 이번에 같이 산 것이다.
-func (a *Service) decorate(ctx context.Context, tx pgx.Tx, partner string, next decoration, owned map[string]bool, bought []shopItem) (*makeover, error) {
+// 바꾼 뒤의 모습과, 화면에서 달라지는 것이 있으면 적어 둔 것을 돌려준다. 없으면 made가 nil이다. bought는 이번에 같이 산 것이다.
+func (a *Service) decorate(ctx context.Context, tx pgx.Tx, partner string, next decoration, owned map[string]bool, bought []shopItem) (after decoration, made *makeover, err error) {
 	// 두 기기에서 같이 저장해도 앞서 저장한 모습과 견주게 잠근다.
 	var before decoration
-	if err := tx.QueryRow(ctx, `select character, home from users where id = $1 for no key update`, partner).Scan(&before.character, &before.home); err != nil {
-		return nil, err
+	var layout *homeLayout
+	if err := tx.QueryRow(ctx, `select character, home, home_items from users where id = $1 for no key update`, partner).Scan(&before.character, &before.home, &layout); err != nil {
+		return after, nil, err
 	}
-	after := before
+	before.homeItems = layout.shownIn(before.home, owned)
+	after = before
 	if next.character != nil {
 		if err := checkCharacterItems(ctx, tx, partner, next.character, owned); err != nil {
-			return nil, err
+			return after, nil, err
 		}
 		after.character = next.character
 	}
 	if next.home != nil {
 		if err := checkHomeItems(ctx, tx, partner, next.home, owned); err != nil {
-			return nil, err
+			return after, nil, err
 		}
-		after.home = next.home
+		// 좌표를 모르는 화면이 저장하면 home_items는 그대로 둔다. 숨어 있던 가구의 자리가 지워지지 않는다.
+		if next.homeItems != nil {
+			if layout, err = homeLayoutOf(next.homeItems, next.home, before, owned); err != nil {
+				return after, nil, err
+			}
+			if _, err := tx.Exec(ctx, `update users set home_items = $2 where id = $1`, partner, layout); err != nil {
+				return after, nil, err
+			}
+		}
+		after.home, after.homeItems = next.home, layout.shownIn(next.home, owned)
 	}
 	if _, err := tx.Exec(ctx, `update users set character = $2, home = $3 where id = $1`, partner, []byte(after.character), []byte(after.home)); err != nil {
-		return nil, err
+		return after, nil, err
 	}
-	made := makeoverOf(before, after, bought)
-	if made == nil {
-		return nil, nil
+	if made = makeoverOf(before, after, bought); made == nil {
+		return after, nil, nil
 	}
-	return made, a.recordMakeover(ctx, tx, partner, made)
+	return after, made, a.recordMakeover(ctx, tx, partner, made)
 }
 
-// makeoverOf는 before에서 after로 바꾼 일을 말로 적는다. 달라진 것이 없으면 nil이다.
+// makeoverOf는 before에서 after로 바꾼 일을 말로 적는다. 달라진 것이 없으면 nil이다. 가구를 옮기거나 뒤집기만 한 것은 달라진 것으로 보지 않는다.
 func makeoverOf(before, after decoration, bought []shopItem) *makeover {
 	isLookSame := isSameJSON(before.character, after.character)
 	if isLookSame && maps.Equal(before.placed(), after.placed()) {
@@ -145,6 +159,9 @@ func (d decoration) placed() map[string]bool {
 		if !freeItems[id] {
 			placed[id] = true
 		}
+	}
+	for _, item := range d.homeItems {
+		placed["home:"+item.Name] = true
 	}
 	return placed
 }

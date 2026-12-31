@@ -33,7 +33,7 @@ func (a *Service) HandlePutPartnerCharacter(w http.ResponseWriter, r *http.Reque
 	if err := httpx.ReadJSON(r, &body, 4<<10); err != nil || !isCharacterObject(body.Character) {
 		return httpx.Error(http.StatusBadRequest, "캐릭터를 읽지 못했어요")
 	}
-	if err := a.decoratePartner(r, decoration{character: body.Character}); err != nil {
+	if _, err := a.decoratePartner(r, decoration{character: body.Character}); err != nil {
 		return err
 	}
 	return httpx.WriteJSON(w, http.StatusOK, map[string]json.RawMessage{"character": body.Character})

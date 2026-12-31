@@ -5,7 +5,6 @@ import (
 	"context"
 	"encoding/json"
 	"fmt"
-	"maps"
 	"net/http"
 	"strings"
 	"time"
@@ -389,18 +388,21 @@ func homeItemsOf(raw json.RawMessage) ([]string, error) {
 }
 
 // PUT /api/couple/partner-home — 상대 캐릭터의 방을 꾸민다. 벽지, 바닥, 커튼, 가구 모두 무료이거나 상대 옷장에 있는 것만 쓴다.
-// 벽지와 바닥 같은 값은 화면이 그릴 때 다시 거른다.
+// 벽지와 바닥 같은 값은 화면이 그릴 때 다시 거른다. homeItems는 놓은 가구 전부의 좌표이고, 좌표를 모르는 예전 화면은 보내지 않는다.
+// 답의 homeItems가 없으면 좌표를 모르는 서버라서, 화면은 자유 배치가 저장되지 않은 것으로 본다.
 func (a *Service) HandlePutPartnerHome(w http.ResponseWriter, r *http.Request) error {
 	var body struct {
-		Home json.RawMessage `json:"home"`
+		Home      json.RawMessage `json:"home"`
+		HomeItems []homeItem      `json:"homeItems"`
 	}
-	if err := httpx.ReadJSON(r, &body, 4<<10); err != nil || !isCharacterObject(body.Home) {
+	if err := httpx.ReadJSON(r, &body, 20<<10); err != nil || !isCharacterObject(body.Home) {
 		return httpx.Error(http.StatusBadRequest, "방을 읽지 못했어요")
 	}
-	if err := a.decoratePartner(r, decoration{home: body.Home}); err != nil {
+	after, err := a.decoratePartner(r, decoration{home: body.Home, homeItems: body.HomeItems})
+	if err != nil {
 		return err
 	}
-	return httpx.WriteJSON(w, http.StatusOK, map[string]json.RawMessage{"home": body.Home})
+	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"home": body.Home, "homeItems": after.homeItems})
 }
 
 // checkHomeItems는 partner의 방에 놓으려는 것이 모두 기본값이거나 owned에 있거나 지금 놓여 있는 것인지 본다.
@@ -409,20 +411,13 @@ func checkHomeItems(ctx context.Context, q core.Queryer, partner string, home js
 	if err != nil {
 		return httpx.Error(http.StatusBadRequest, "방을 읽지 못했어요")
 	}
-	// 예전 상대가 사 줬던 꾸미기가 남은 방도 다른 곳만 고쳐 저장할 수 있게, 지금 놓여 있는 것은 갖고 있지 않아도 둔다.
-	var current json.RawMessage
-	if err := q.QueryRow(ctx, `select home from users where id = $1`, partner).Scan(&current); err != nil {
+	var now decoration
+	var layout *homeLayout
+	if err := q.QueryRow(ctx, `select home, home_items from users where id = $1`, partner).Scan(&now.home, &layout); err != nil {
 		return err
 	}
-	allowed := maps.Clone(owned)
-	if current != nil {
-		if keep, err := homeItemsOf(current); err == nil {
-			for _, id := range keep {
-				allowed[id] = true
-			}
-		}
-	}
-	if missing := missingItemsOf(placed, allowed); len(missing) > 0 {
+	now.homeItems = layout.shownIn(now.home, owned)
+	if missing := missingItemsOf(placed, placeableIn(now, owned)); len(missing) > 0 {
 		return httpx.Error(http.StatusConflict, "아직 사지 않은 꾸미기가 있어요. 상점에서 먼저 사 주세요")
 	}
 	return nil
@@ -456,7 +451,7 @@ func hasJSONValue(raw json.RawMessage) bool {
 }
 
 // POST /api/pet/checkout — 상점에서 담은 것을 한 번에 산다. 실타래가 모자라거나 하나라도 사지 못하면 아무것도 사지 않는다.
-// 구매하기는 내가 키우는 상대 캐릭터의 외형에 넣고, 같이 보낸 character와 home으로 바로 입히고 놓는다. 다른 기기에서 먼저 산 것은 값을 다시 받지 않는다.
+// 구매하기는 내가 키우는 상대 캐릭터의 외형에 넣고, 같이 보낸 character와 home, homeItems로 바로 입히고 놓는다. 다른 기기에서 먼저 산 것은 값을 다시 받지 않는다.
 // gift가 참이면 상대가 키우는 내 캐릭터의 외형에 넣고 선물로 알린다. 이미 받은 것이 하나라도 있으면 아무것도 사지 않는다.
 // owned는 내가 키우는 상대 캐릭터의 것이고, mineOwned는 상대가 키우는 내 캐릭터의 것이다.
 func (a *Service) HandlePetCheckout(w http.ResponseWriter, r *http.Request) error {
@@ -465,8 +460,9 @@ func (a *Service) HandlePetCheckout(w http.ResponseWriter, r *http.Request) erro
 		Gift      bool            `json:"gift"`
 		Character json.RawMessage `json:"character"`
 		Home      json.RawMessage `json:"home"`
+		HomeItems []homeItem      `json:"homeItems"`
 	}
-	if err := httpx.ReadJSON(r, &body, 16<<10); err != nil {
+	if err := httpx.ReadJSON(r, &body, 32<<10); err != nil {
 		return httpx.Error(http.StatusBadRequest, "담은 것을 읽지 못했어요")
 	}
 	items, err := checkoutItemsOf(body.IDs)
@@ -478,7 +474,8 @@ func (a *Service) HandlePetCheckout(w http.ResponseWriter, r *http.Request) erro
 	if wears && !isCharacterObject(body.Character) {
 		return httpx.Error(http.StatusBadRequest, "캐릭터를 읽지 못했어요")
 	}
-	if places && !isCharacterObject(body.Home) {
+	// homeItems만 오면 어느 방에 놓은 것인지 몰라서 저장하지 못한다. 버리면 산 뒤에 배치가 사라진 것을 화면이 모른다.
+	if places && !isCharacterObject(body.Home) || !body.Gift && !places && body.HomeItems != nil {
 		return httpx.Error(http.StatusBadRequest, "방을 읽지 못했어요")
 	}
 	ctx := r.Context()
@@ -562,11 +559,12 @@ func (a *Service) HandlePetCheckout(w http.ResponseWriter, r *http.Request) erro
 		next.character = body.Character
 	}
 	if places {
-		next.home = body.Home
+		next.home, next.homeItems = body.Home, body.HomeItems
 	}
+	var after decoration
 	var made *makeover
 	if wears || places {
-		if made, err = a.decorate(ctx, tx, partner, next, owned, bought); err != nil {
+		if after, made, err = a.decorate(ctx, tx, partner, next, owned, bought); err != nil {
 			return err
 		}
 	}
@@ -591,7 +589,7 @@ func (a *Service) HandlePetCheckout(w http.ResponseWriter, r *http.Request) erro
 		result["character"] = body.Character
 	}
 	if places {
-		result["home"] = body.Home
+		result["home"], result["homeItems"] = body.Home, after.homeItems
 	}
 	return httpx.WriteJSON(w, http.StatusOK, result)
 }
