@@ -35,6 +35,7 @@ export const Room = ({
   rightRail,
   dock,
   isWide = false,
+  isShrinking = false,
   isDockHidden = false,
   fullView,
   spec,
@@ -67,6 +68,8 @@ export const Room = ({
   /** 화면 아래에 띄우는 버튼 묶음. 캐릭터는 이 위까지만 걸어 나온다 */
   dock?: ReactNode;
   isWide?: boolean;
+  /** 패널이 올라와 덮는 중이다. 방 위의 버튼은 사라지지만 방은 패널이 다 올라올 때까지 화면 높이로 둔다 */
+  isShrinking?: boolean;
   /** 산책처럼 장면이 바뀌는 동안 아래 버튼 묶음을 치운다. 자리는 그대로 잡아 둬서 방이 움직이지 않는다 */
   isDockHidden?: boolean;
   /** 없으면 크게 보기 버튼을 두지 않는다 */
@@ -102,9 +105,9 @@ export const Room = ({
   const mate = reaction?.action === "walk" ? walkMate : undefined;
   const isClose = isWide && !!fullView?.isFull;
   const framing: TFraming = isClose ? "close" : isWide ? "home" : "panel";
-  const hasFloats = isWide;
-  // 크게 보는 동안에는 캐릭터만 남긴다.
-  const isBare = isClose;
+  const hasFloats = isWide || isShrinking;
+  // 크게 보는 동안에는 캐릭터만 남기고, 패널이 올라오는 동안에는 패널보다 먼저 사라진다.
+  const isBare = isClose || !isWide;
   const floats = cx("transition-opacity duration-200", isBare && "opacity-0");
   const sectionRef = useRef<HTMLElement>(null);
   const railRef = useRef<HTMLDivElement>(null);

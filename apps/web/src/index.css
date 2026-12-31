@@ -269,6 +269,17 @@ body {
     transform: translateY(0);
   }
 }
+/* 연인 키우기에서 방 아래 시트가 화면 밑에서 올라오고 내려간다 */
+@keyframes sheet-up {
+  from {
+    translate: 0 100%;
+  }
+}
+@keyframes sheet-down {
+  to {
+    translate: 0 100%;
+  }
+}
 @keyframes gift-open {
   0% {
     opacity: 0;

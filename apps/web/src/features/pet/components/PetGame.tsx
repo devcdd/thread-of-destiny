@@ -34,6 +34,7 @@ import { AMBIENT_BUBBLE_MS, idleLineOf, useBriefly } from "@/features/pet/petLin
 import { applyHomeItem, homeItemsOf, isSameFurnitureZone, isSameHome, sanitizeHome, type IHome } from "@/features/pet/home";
 import type { IFullView } from "@/features/pet/useFullView";
 import type { TScene } from "@/features/pet/painter";
+import { useSheetPhase } from "@/features/pet/sheetPhase";
 import { useEscapeKey } from "@/shared/hooks/useEscapeKey";
 import { RailKey } from "./RailKey";
 import { Room } from "./Room";
@@ -247,7 +248,12 @@ export const PetGame = ({
     if (value !== mode && !isSaving) onAskDiscard(() => changeMode(value));
   };
   useEscapeKey(() => goTo("care"), !isCare);
-  const shownMode = MODES.find(each => each.mode === mode);
+  const phase = useSheetPhase(!isCare);
+  // 시트가 내려가는 동안에는 방금까지 보던 모드를 그대로 그린다.
+  const [lastMode, setLastMode] = useState(mode);
+  if (!isCare && mode !== lastMode) setLastMode(mode);
+  const panelMode = isCare ? lastMode : mode;
+  const panel = phase === "closed" ? undefined : MODES.find(each => each.mode === panelMode);
 
   const saveHome = async () => {
     try {
@@ -394,6 +400,7 @@ export const PetGame = ({
     <>
       <Room
         isWide={isCare}
+        isShrinking={phase === "opening"}
         isDockHidden={AWAY_SCENES.has(reaction?.info.scene)}
         topBar={
           isCare ? (
@@ -455,9 +462,9 @@ export const PetGame = ({
         staysPut={mode === "dress" || mode === "shop"}
       />
 
-      {shownMode && (
-        <ModeFrame icon={shownMode.icon} label={shownMode.label} caption={shownMode.caption(partnerName)}>
-          {mode === "shop" ? (
+      {panel && phase !== "closed" && (
+        <ModeFrame icon={panel.icon} label={panel.label} caption={panel.caption(partnerName)} phase={phase}>
+          {panel.mode === "shop" ? (
             <ShopPanel
               spec={saved}
               home={savedHome}
@@ -484,7 +491,7 @@ export const PetGame = ({
                   : undefined
               }
             />
-          ) : mode === "home" ? (
+          ) : panel.mode === "home" ? (
             <section>
               <HomeEditor key={gifted.join()} home={room.draft} onChange={room.change} canUse={canWear} gifted={gifted} openShop={pet.shop && openShop} onOurRoom={() => onAskDiscard(() => navigate("/gifts/pet/meet?at=ourRoom"))} />
               <DraftBar history={room} isSaving={isSaving} saveLabel="이렇게 꾸미기" onSave={() => void saveHome()} />
