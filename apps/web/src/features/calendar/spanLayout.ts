@@ -39,7 +39,12 @@ interface ISpan {
 /** 우선순위로 올린 하루짜리 일정의 이름표와 그 칸. 막대와 같이 줄을 받는다 */
 interface IPin<T> extends Pick<ISpan, "from" | "to" | "isOurs"> {
   label: T;
+  /** 시각까지 두 줄이면 2 */
+  height?: number;
 }
+
+/** 바로 윗줄 이름표가 시각을 쓰느라 이어 차지한 줄 */
+export const TIME_ROW = "time";
 
 /** 이 주에 걸친 여러 날 일정과 그 칸. 일찍 시작하고 긴 것이 앞에 온다 */
 const spansIn = <T extends ISpan["item"]>(week: TWeek, items: readonly T[], rest: (item: T) => Pick<ISpan, "isOurs" | "isPriority" | "slotOf">): ISpan[] =>
@@ -55,15 +60,16 @@ const spansIn = <T extends ISpan["item"]>(week: TWeek, items: readonly T[], rest
 const daysOf = ({ from, to }: Pick<ISpan, "from" | "to">) => Array.from({ length: to - from + 1 }, (_, offset) => from + offset);
 
 /** 막대마다 처음부터 끝까지 비어 있는 가장 윗줄을 준다. limit줄을 넘기는 막대가 있으면 undefined다 */
-const lanesFor = <S extends Pick<ISpan, "from" | "to">>(spans: readonly S[], limit: number) => {
+const lanesFor = <S extends Pick<ISpan, "from" | "to"> & { height?: number }>(spans: readonly S[], limit: number) => {
   const taken: boolean[][] = [];
   const lanes = new Map<S, number>();
   for (const span of spans) {
+    const { height = 1 } = span;
+    const isTaken = (from: number) => daysOf(span).some(index => Array.from({ length: height }, (_, offset) => taken[from + offset]?.[index]).some(Boolean));
     let lane = 0;
-    while (daysOf(span).some(index => taken[lane]?.[index])) lane += 1;
-    if (lane >= limit) return undefined;
-    const row = (taken[lane] ??= []);
-    for (const index of daysOf(span)) row[index] = true;
+    while (isTaken(lane)) lane += 1;
+    if (lane + height > limit) return undefined;
+    for (let row = lane; row < lane + height; row += 1) for (const index of daysOf(span)) (taken[row] ??= [])[index] = true;
     lanes.set(span, lane);
   }
   return lanes;
@@ -85,6 +91,56 @@ export const dayTitlesOf = ({ schedules, anniversaries }: { schedules: ISchedule
   ...schedules.filter(each => coversDay(each, day)).sort((a, b) => cellRank(a) - cellRank(b)).map(each => each.title),
 ];
 
+type TRow<T extends object> = ISpanSlot | IPhoneSlot | T | typeof TIME_ROW | null | undefined;
+
+const isBar = <T extends object>(row: TRow<T>): row is ISpanSlot | IPhoneSlot => typeof row === "object" && row !== null && "length" in row;
+
+/**
+ * 한 칸의 limit줄 안에서 남는 줄을 이름표의 시각에 윗줄부터 나눠 준다. 보이던 이름표는 빼지 않고 막대의 줄도 옮기지 않는다.
+ * 우선순위로 올린 이름표는 시각을 넣으려고 막대 아래로 내리지 않는다
+ */
+const giveTimes = <T extends { time?: string; isPriority?: boolean }>(rows: TRow<T>[], limit: number) => {
+  const isFixed = (lane: number) => isBar(rows[lane]) || rows[lane] === TIME_ROW || rows[lane + 1] === TIME_ROW;
+  const labels = Array.from({ length: limit }, (_, lane) => lane).flatMap(lane => {
+    const label = rows[lane];
+    return !label || label === TIME_ROW || isBar(label) || isFixed(lane) ? [] : [{ label, lane }];
+  });
+  const barsAbove = (lane: number) => rows.slice(0, lane).filter(isBar).length;
+  const placeWith = (timed: ReadonlySet<T>) => {
+    const placed: { label: T; lane: number }[] = [];
+    let next = 0;
+    for (const { label, lane: before } of labels) {
+      const height = timed.has(label) ? 2 : 1;
+      let lane = next;
+      while (lane + height <= limit && (isFixed(lane) || (height === 2 && isFixed(lane + 1)))) lane += 1;
+      if (lane + height > limit || (label.isPriority && barsAbove(lane) !== barsAbove(before))) return undefined;
+      placed.push({ label, lane });
+      next = lane + height;
+    }
+    return placed;
+  };
+  let timed = new Set<T>();
+  let best: ReturnType<typeof placeWith>;
+  for (const { label } of labels) {
+    if (!label.time) continue;
+    const more = new Set([...timed, label]);
+    const placed = placeWith(more);
+    if (placed) [timed, best] = [more, placed];
+  }
+  if (!best) return;
+  for (const { lane } of labels) rows[lane] = undefined;
+  for (const { label, lane } of best) {
+    rows[lane] = label;
+    if (timed.has(label)) rows[lane + 1] = TIME_ROW;
+  }
+};
+
+/** 접힌 칸에는 자리가 없어 못 쓰고 주를 펼칠 때 시각이 나타날 이름표의 줄. 아래에 막대가 있으면 옆 칸과 줄이 어긋나서 뺀다 */
+export const lateTimeLanes = <T extends { time?: string }>(rows: readonly TRow<T>[]) => {
+  const lastBar = rows.findLastIndex(isBar);
+  return rows.flatMap((row, lane) => (lane > lastBar && row && row !== TIME_ROW && !isBar(row) && row.time && rows[lane + 1] !== TIME_ROW ? [lane] : []));
+};
+
 /**
  * 달력 한 주의 칸마다 그릴 줄을 정한다. rows는 다 펼쳤을 때의 줄이고 접었을 때는 앞의 limit줄만 보인다. null은 이웃 칸 막대와 줄을 맞추려고 비워 둔 줄이다.
  * 여러 날 막대는 이 주의 첫날부터 끝날까지 한 줄로 이을 수 있을 때만 limit줄 안에 놓고 하루짜리 이름표보다 먼저 줄을 준다. 폰 일정의 막대는 그날 우리 일정이 한 줄은 보이게 남긴다.
@@ -92,15 +148,16 @@ export const dayTitlesOf = ({ schedules, anniversaries }: { schedules: ISchedule
  * isPriority인 이름표는 막대보다 먼저 그날의 윗줄을 받고, 막대도 우선순위로 올린 일정부터 줄을 받는다. 올린 것끼리는 우리 일정이 폰 일정보다 위다.
  * 우선순위로 올린 폰 일정은 우리 일정의 줄을 남겨 두지 않는다.
  * 이을 수 없는 막대는 limit 아래에 두고, 이름표까지 넣고도 줄이 남는 날에만 조각으로 꺼내 보인다.
- * optional인 이름표는 그러고도 자리가 남을 때만 보이고, 넘쳐도 hiddenCount에 세지 않는다
+ * optional인 이름표는 그러고도 자리가 남을 때만 보이고, 넘쳐도 hiddenCount에 세지 않는다.
+ * time이 있는 이름표는 이름을 모두 놓고도 줄이 남을 때만 아랫줄(TIME_ROW)까지 차지한다
  */
-export const layoutWeek = <T extends { optional?: boolean; rank?: number; isPriority?: boolean }>(
+export const layoutWeek = <T extends { optional?: boolean; rank?: number; isPriority?: boolean; time?: string }>(
   week: TWeek,
   { schedules, phoneEvents, labelsOf }: { schedules: readonly ISchedule[]; phoneEvents: readonly IPhoneEvent[]; labelsOf: (day: string) => { ours: readonly T[]; others: readonly T[] } },
   limit: number,
 ) => {
   const labels = week.map(day => (day ? labelsOf(day) : { ours: [], others: [] }));
-  const rows = week.map((): (ISpanSlot | IPhoneSlot | T | undefined)[] => []);
+  const rows = week.map((): TRow<T>[] => []);
   const shown = week.map(() => new Set<ISpan>());
 
   const place = (span: ISpan, lane: number, from: number, to: number, isExcerpt: boolean) => {
@@ -140,10 +197,18 @@ export const layoutWeek = <T extends { optional?: boolean; rank?: number; isPrio
     (fits ? whole : folded).push(span);
   }
   // 우선순위 이름표와 우리 막대를 윗줄에 두되, 그러다 줄이 어긋나 끊기는 막대가 생기면 시작하는 순서로 놓는다. 하루에 겹친 것이 limit개 이하라 이 순서로는 늘 들어간다.
-  const lanes = lanesFor(whole, limit) ?? lanesFor([...whole].sort((a, b) => a.from - b.from), limit);
+  const spare = labels.map(({ ours, others }, index) => {
+    const bars = [...whole, ...folded].filter(each => !("label" in each) && each.from <= index && index <= each.to);
+    return limit - bars.length - ours.length - others.length;
+  });
+  const withTimes = whole.map(each => ("label" in each && each.label.time && spare[each.from]!-- > 0 ? { ...each, height: 2 } : each));
+  const lanes = lanesFor(withTimes, limit) ?? lanesFor(whole, limit) ?? lanesFor([...whole].sort((a, b) => a.from - b.from), limit);
   for (const [span, lane] of lanes ?? []) {
-    if ("label" in span) (rows[span.from] ??= [])[lane] = span.label;
-    else place(span, lane, span.from, span.to, false);
+    if ("label" in span) {
+      const cell = (rows[span.from] ??= []);
+      cell[lane] = span.label;
+      if (span.height === 2) cell[lane + 1] = TIME_ROW;
+    } else place(span, lane, span.from, span.to, false);
   }
   for (const [span, lane] of lanesFor(folded, Infinity) ?? []) place(span, limit + lane, span.from, span.to, false);
 
@@ -178,14 +243,21 @@ export const layoutWeek = <T extends { optional?: boolean; rank?: number; isPrio
   }
 
   queues.forEach((queue, index) => {
-    for (const label of queue) (rows[index] ??= [])[freeRow(index)] = label;
+    const cell = (rows[index] ??= []);
+    for (const label of queue) {
+      let row = freeRow(index);
+      while (label.time && cell[row + 1]) row = freeRow(index, row + 1);
+      cell[row] = label;
+      if (label.time) cell[row + 1] = TIME_ROW;
+    }
+    giveTimes(cell, limit);
   });
 
   return new Map(
     week.flatMap((day, index) => {
       if (!day) return [];
       const hiddenBars = folded.filter(span => span.from <= index && index <= span.to && !shown[index]?.has(span)).length;
-      const hiddenLabels = (rows[index] ?? []).slice(limit).filter(row => row && !("length" in row) && !row.optional).length;
+      const hiddenLabels = (rows[index] ?? []).slice(limit).filter(row => row && row !== TIME_ROW && !isBar(row) && !row.optional).length;
       return [[day, { rows: Array.from(rows[index] ?? [], row => row ?? null), hiddenCount: hiddenBars + hiddenLabels }] as const];
     }),
   );

@@ -301,6 +301,8 @@ export const useWeekPinch = ({
       height: `calc(${base}px + ${growth}px * ${progress})`,
       /** 접혀 있을 때 +n에 묻히던 줄. 칸이 그 줄까지 늘어나는 만큼 나타난다 */
       lineOpacity: (line: number) => `min(${progress} * 5, ${progress} * ${growth / openGap} + ${(base - heightOf(line + 1)) / openGap})`,
+      /** 접힌 칸에 자리가 없던 시각. 칸이 늘어나는 만큼 이름 아래로 한 줄이 벌어진다 */
+      lateTime: { height: `calc(${metrics.line + metrics.rem / 8}px * min(${progress}, 1))`, opacity: progress },
       moreTop: heightOf(limit) - metrics.rem / 8,
       moreOpacity: `calc(1 - ${progress} * 5)`,
     };

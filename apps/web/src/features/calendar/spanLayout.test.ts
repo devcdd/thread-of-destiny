@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { IAnniversary, ISchedule } from "./api";
 import type { IPhoneEvent } from "./phoneEvents";
 import { addDays } from "@/shared/lib/dates";
-import { cellRank, coversDay, dayTitlesOf, isMultiDay, layoutWeek } from "./spanLayout";
+import { cellRank, coversDay, dayTitlesOf, isMultiDay, lateTimeLanes, layoutWeek, TIME_ROW } from "./spanLayout";
 
 const schedule = (id: string, startsOn: string, endsOn: string, startTime: string | null = null): ISchedule => ({
   id,
@@ -29,6 +29,7 @@ interface ILabel {
   rank?: number;
   optional?: boolean;
   isPriority?: boolean;
+  time?: string;
 }
 
 const raised = (s: ISchedule): ISchedule => ({ ...s, priority: true });
@@ -42,7 +43,7 @@ const layout = (ours: ISchedule[], events: IPhoneEvent[] = [], { limit = 2, holi
   const singles = (items: readonly { id: string; startsOn: string; endsOn: string }[], day: string): ILabel[] =>
     items
       .filter(each => !isMultiDay(each) && each.startsOn === day)
-      .map(each => ({ key: each.id, ...("together" in each ? { rank: cellRank(each as ISchedule), isPriority: (each as ISchedule).priority } : { isPriority: (each as IPhoneEvent).isPriority }) }));
+      .map(each => ({ key: each.id, time: ("startTime" in each && (each.startTime as string | null)) || undefined, ...("together" in each ? { rank: cellRank(each as ISchedule), isPriority: (each as ISchedule).priority } : { isPriority: (each as IPhoneEvent).isPriority }) }));
   const labelsOf = (day: string) => ({ ours: singles(ours, day), others: [...singles(events, day), ...(holidays[day] ? [{ key: holidays[day], optional: true }] : [])] });
   return layoutWeek(week, { schedules: ours, phoneEvents: events, labelsOf }, limit);
 };
@@ -53,7 +54,8 @@ type TRow = NonNullable<ReturnType<TLayout["get"]>>["rows"][number];
 /** 줄마다 "이름 조각의 몇 번째 칸/조각 길이"로 적는다. 열어 그리는 쪽에는 <와 >를 붙인다 */
 const rowsOf = (cells: TLayout, day: string) =>
   (cells.get(day)?.rows ?? []).map(row => {
-    if (!row || !("length" in row)) return row && row.key;
+    if (!row || row === TIME_ROW) return row;
+    if (!("length" in row)) return row.key;
     const name = "event" in row ? row.event.id : row.schedule.id;
     return `${row.continuesBefore || row.joinsPrev ? "<" : ""}${name} ${row.index + 1}/${row.length}${row.continuesAfter || row.joinsNext ? ">" : ""}`;
   });
@@ -209,20 +211,25 @@ it("일정을 아무렇게나 놓아도 열린 쪽에는 이어진 조각이 있
   };
   for (let seed = 1; seed <= 2000; seed += 1) {
     const random = randomOf(seed);
-    const limit = seed % 3 ? 2 : 1;
-    const ours = Array.from({ length: Math.floor(random() * 7) }, (_, index) => ({ ...schedule(`s${index}`, ...span(random)), priority: random() < 0.3 }));
+    const limit = (seed % 5) + 1;
+    const ours = Array.from({ length: Math.floor(random() * 7) }, (_, index) => ({ ...schedule(`s${index}`, ...span(random), random() < 0.5 ? "10:00" : null), priority: random() < 0.3 }));
     const events = Array.from({ length: Math.floor(random() * 5) }, (_, index) => ({ ...phone(`p${index}`, ...span(random)), isPriority: random() < 0.3 }));
     const cells = layout(ours, events, { limit });
-    const idOf = (row: TRow | undefined) => row && ("schedule" in row ? row.schedule.id : "event" in row ? row.event.id : row.key);
+    const idOf = (row: TRow | undefined) => row && row !== TIME_ROW && ("schedule" in row ? row.schedule.id : "event" in row ? row.event.id : row.key);
     days.forEach((day, index) => {
       const { rows = [], hiddenCount } = cells.get(day) ?? {};
       const shown = rows.slice(0, limit);
       const expected = [...ours, ...events].filter(each => coversDay(each, day)).map(each => each.id);
-      const ids = shown.flatMap(row => (row ? [idOf(row)] : []));
+      const ids = shown.flatMap(row => (row && row !== TIME_ROW ? [idOf(row)] : []));
       expect(new Set(ids).size, `seed ${seed} ${day}`).toBe(ids.length);
       expect(ids.length + (hiddenCount ?? 0), `seed ${seed} ${day}`).toBe(expected.length);
       if (hiddenCount) expect(shown.filter(Boolean).length, `seed ${seed} ${day}`).toBe(limit);
       rows.forEach((row, lane) => {
+        if (row === TIME_ROW) {
+          const above = rows[lane - 1];
+          expect(lane !== limit && above && above !== TIME_ROW && !("length" in above) && above.time, `seed ${seed} ${day}`).toBeTruthy();
+          return;
+        }
         if (!row || !("length" in row)) return;
         const isLinked = (step: number) => idOf(cells.get(days[index + step] ?? "")?.rows[lane]) === idOf(row);
         if (row.joinsPrev || row.continuesBefore) expect(row.joinsPrev ? isLinked(-1) : index === 0, `seed ${seed} ${day}`).toBe(true);
@@ -230,6 +237,41 @@ it("일정을 아무렇게나 놓아도 열린 쪽에는 이어진 조각이 있
       });
     });
   }
+});
+
+describe("이름표의 시각", () => {
+  const day = "2026-12-02";
+  const at = (id: string, time: string) => schedule(id, day, day, time);
+
+  it("이름을 모두 놓고 남는 줄만큼 이른 일정부터 두 줄로 놓는다", () => {
+    const list = [at("lunch", "12:00"), at("dinner", "19:00")];
+    expect(rowsOf(layout(list, [], { limit: 4 }), day)).toEqual(["lunch", TIME_ROW, "dinner", TIME_ROW]);
+    expect(rowsOf(layout(list, [], { limit: 3 }), day)).toEqual(["lunch", TIME_ROW, "dinner"]);
+    expect(rowsOf(layout(list, [], { limit: 2 }), day)).toEqual(["lunch", "dinner"]);
+  });
+
+  it("시각이 없는 일정은 한 줄로 두고, 시각 때문에 공휴일을 밀어내지 않는다", () => {
+    expect(rowsOf(layout([schedule("trip", day, day), at("dinner", "19:00")], [], { limit: 3 }), day)).toEqual(["trip", "dinner", TIME_ROW]);
+    expect(shownOf(layout([at("dinner", "19:00")], [], { holidays: { [day]: "holiday" } }), day)).toEqual(["dinner", "holiday"]);
+  });
+
+  it("막대의 줄은 옮기지 않고 그 아래에서 두 줄로 놓는다", () => {
+    const cells = layout([schedule("bar", "2026-12-01", "2026-12-03"), at("dinner", "19:00")], [], { limit: 3 });
+    expect(rowsOf(cells, day)).toEqual(["<bar 2/3>", "dinner", TIME_ROW]);
+  });
+
+  it("우선순위로 올린 일정은 자리가 있으면 막대 위에서 두 줄로 놓는다", () => {
+    const list = [schedule("bar", "2026-12-01", "2026-12-03"), raised(at("clinic", "10:00"))];
+    expect(rowsOf(layout(list, [], { limit: 3 }), day)).toEqual(["clinic", TIME_ROW, "<bar 2/3>"]);
+    expect(rowsOf(layout(list, [], { limit: 2 }), day)).toEqual(["clinic", "<bar 2/3>"]);
+  });
+
+  it("접힌 줄 아래의 일정은 시각까지 놓고, 접힌 줄 안에서 빠진 시각은 펼칠 때 나타나게 알려 준다", () => {
+    const { rows = [], hiddenCount } = layout([at("a", "09:00"), at("b", "10:00"), at("c", "11:00")]).get(day) ?? {};
+    expect(rows.map(row => (row && row !== TIME_ROW && "key" in row ? row.key : row))).toEqual(["a", "b", "c", TIME_ROW]);
+    expect(hiddenCount).toBe(1);
+    expect(lateTimeLanes(rows)).toEqual([0, 1]);
+  });
 });
 
 describe("cellRank", () => {
@@ -258,7 +300,7 @@ describe("cellRank", () => {
       { ...schedule("dinner", day, day, "19:00"), together: true },
     ];
     const cells = layout(list, [phone("meeting", day, day)]);
-    expect(rowsOf(cells, day)).toEqual(["dentist", "dinner", "pilates", "meeting"]);
+    expect(rowsOf(cells, day)).toEqual(["dentist", "dinner", "pilates", TIME_ROW, "meeting"]);
     expect(cells.get(day)?.hiddenCount).toBe(2);
     expect(shownOf(layout(list, [], { limit: 1 }), day, 1)).toEqual(["dinner"]);
     expect(rowsOf(layout(list, [], { limit: 3 }), day)).toEqual(["pilates", "dentist", "dinner"]);
