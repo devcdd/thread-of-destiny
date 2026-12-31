@@ -131,6 +131,9 @@ const LEAD_SECONDS = 2.5;
 const LINK_SLACK = 10;
 /** 손을 잡고 따라 걷는 캐릭터는 앞선 쪽이 이만큼(초) 뒤에 가 있을 자리로 걷는다. 다 와서 걸음을 늦추는 만큼 뒤처지지 않게 한다 */
 const LINK_AHEAD = 0.27;
+/** 손을 잡은 상대의 반대쪽으로 넘어갈 때 앞뒤로 비켜 가는 폭과, 그렇게 비킨 채로 지나가는 좌우 폭. 손이 닿는 거리의 배수다 */
+const LINK_AROUND = 0.4;
+const LINK_PASS = 0.5;
 /** 손을 잡고 따라 걷는 캐릭터가 낼 수 있는 빠르기를 장소의 빠르기에 견준 비율. 조이스틱으로 걷는 쪽은 속도가 바로 붙어서, 같은 빠르기로는 발을 뗄 때 벌어진 거리를 좁히지 못한다 */
 const LINK_PACE = 1.5;
 /** 손을 잡은 채 이보다 멀어지면 손을 놓는다 */
@@ -798,7 +801,13 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       /** follower가 leader의 옆자리로 걷는다. leader가 가고 있을 자리를 겨누고, 벽에 막힌 쪽이면 반대쪽에 선다 */
       const keepBeside = (follower: TActor, leader: TActor, going: { x: number; ground: number }) => {
         const beside = besideOf(venue, spotOf(follower), spotOf(leader), gap, 1);
-        follower.walkTo(fitTo(venue, beside.x + going.x * LINK_AHEAD, beside.ground + going.ground * LINK_AHEAD), undefined, false, venue.pace * LINK_PACE);
+        const [from, to] = [follower.x - leader.x, beside.x - leader.x];
+        // 벽에 막혀 반대쪽으로 넘어갈 때는 leader의 앞으로 돌아서 간다. 곧게 건너가면 둘이 한자리에 포개진다. 앞이 막힌 데서는 뒤로 돈다.
+        const isAcross = from * to < 0;
+        const isPassing = isAcross || Math.abs(from) < gap * LINK_PASS;
+        const depth = isPassing ? gap * LINK_AROUND * (fitTo(venue, leader.x, leader.ground + gap * LINK_AROUND).ground - leader.ground > gap * LINK_AROUND * 0.6 ? 1 : -1) : 0;
+        const x = isAcross ? leader.x + Math.sign(to) * gap * LINK_PASS : beside.x;
+        follower.walkTo(fitTo(venue, x + going.x * LINK_AHEAD, beside.ground + depth + going.ground * LINK_AHEAD), undefined, false, venue.pace * LINK_PACE);
       };
       // 혼자 노는 캐릭터는 늘 내 옆자리를 지키고, 들어와 있는 상대와는 걷지 않는 쪽이 걷는 쪽의 옆자리를 지킨다. 걷는 쪽이 다가오면 지나치게 두지 않고 앞서 걷는다.
       if ((!isMateLive || isLed) && isFree(mate) && !mySeat) {

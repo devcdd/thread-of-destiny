@@ -7,6 +7,7 @@ import { EMPTY_ROOM } from "@/features/pet/room/roomPlan";
 import type { IMeetFrame } from "./meetPainter";
 import { createMeetStage, type IMeetHud, type IMeetState, type TMeetEvent } from "./meetStage";
 import { stubCanvas, stubPage } from "./stubCanvas";
+import { distanceOf } from "./venues";
 
 // 화면에 그려진 상대의 자리는 무대 밖으로 나오지 않아서, 무대가 만든 캐릭터를 차례로 받아 둔다. 무대마다 나, 상대 순서다.
 const actors: TActor[] = [];
@@ -199,6 +200,28 @@ describe("들어와 있는 상대와 손잡고 걷기", () => {
     expect(near.b).toBeGreaterThan(gap * 0.6);
     expect(Math.sign(a.mate.x - a.me.x)).toBe(toward);
     expect(Math.sign(b.me.x - b.mate.x)).toBe(toward);
+  });
+
+  it("벽에 막혀 반대쪽으로 넘어가는 쪽은 상대의 앞으로 돌아서 가서, 두 화면 모두에서 한자리에 포개지지 않는다", () => {
+    const { a, b, run } = pair();
+    const gap = gapOn(a);
+    const toward = Math.sign(a.mate.x - a.me.x);
+    const near = { a: Infinity, b: Infinity };
+    a.stage.steer(toward, 0);
+    run(9, () => {
+      near.a = Math.min(near.a, distanceOf(a.me, a.mate));
+      near.b = Math.min(near.b, distanceOf(b.me, b.mate));
+    });
+    a.stage.steer(0, 0);
+    run(5);
+    expect(Math.sign(a.mate.x - a.me.x)).toBe(-toward);
+    expect(Math.sign(b.me.x - b.mate.x)).toBe(-toward);
+    expect(near.a).toBeGreaterThan(gap * 0.3);
+    expect(near.b).toBeGreaterThan(gap * 0.3);
+    for (const screen of [a, b]) {
+      expect(Math.abs(screen.me.ground - screen.mate.ground)).toBeLessThan(3);
+      expect(Math.abs(apartOn(screen) - gap)).toBeLessThan(gap * 0.12);
+    }
   });
 
   it("둘 다 조이스틱을 놓고 있으면 서로를 따라 끌려다니지 않는다", () => {
