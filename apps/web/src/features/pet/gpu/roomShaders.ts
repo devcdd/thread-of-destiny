@@ -131,6 +131,8 @@ vec3 floorAt(vec2 p) {
     from = u_rows[i];
   }
   float v = dy - from, h = to - from;
+  // 맨 앞줄은 화면 끝까지 이어진다. 줄의 끝을 두면 그 아래가 이음매 색 띠로 남는다.
+  float rest = row == 8 ? 1000.0 : h - v;
   vec3 color = u_floor;
   float gap = 0.0;
   float relief = 0.0;
@@ -146,21 +148,21 @@ vec3 floorAt(vec2 p) {
     color *= 0.965 + (id - 0.5) * 0.13;
     color = mix(color, u_line, (0.12 + 0.2 * rings) * (0.55 + 0.6 * wander) + (fiber - 0.5) * 0.12);
     float side = min(u, 104.0 - u) * near;
-    gap = max(inside(min(v, h - v) - 0.5), inside(side - 0.5));
-    relief = smoothstep(2.6, 0.6, v) - smoothstep(2.4, 0.6, h - v);
+    gap = max(inside(min(v, rest) - 0.5), inside(side - 0.5));
+    relief = smoothstep(2.6, 0.6, v) - smoothstep(2.4, 0.6, rest);
   } else if (u_material == 1) {
     float col = floor((x - 180.0) / 46.0);
     float u = x - 180.0 - col * 46.0;
     float id = hash(vec2(col + 50.0, float(row) * 7.0 + 3.0));
     color *= 0.975 + (id - 0.5) * 0.07 + 0.035 * (fbm(vec2(x, dy) * 0.05 + id * 40.0) - 0.5);
     float side = min(u, 46.0 - u) * near;
-    gap = inside(min(min(v, h - v), side) - 0.7) * 0.8;
-    relief = smoothstep(2.8, 0.8, min(v, u * near)) - smoothstep(2.8, 0.8, min(h - v, (46.0 - u) * near));
+    gap = inside(min(min(v, rest), side) - 0.7) * 0.8;
+    relief = smoothstep(2.8, 0.8, min(v, u * near)) - smoothstep(2.8, 0.8, min(rest, (46.0 - u) * near));
   } else if (u_material == 2) {
     float u = mod(x - 180.0, 124.0);
     color *= 0.975 + 0.05 * fbm(vec2(x * 0.03, dy * 0.06));
     color = mix(color, u_line, 0.28 * smoothstep(0.52, 0.74, fbm(vec2(x * 0.045, dy * 0.12) + 31.0)));
-    gap = inside(min(min(v, h - v), min(u, 124.0 - u) * near) - 0.4) * 0.6;
+    gap = inside(min(min(v, rest), min(u, 124.0 - u) * near) - 0.4) * 0.6;
   } else {
     vec2 q = vec2(x, dy * 1.7 / near);
     float pile = noise(q * 1.1) * 0.55 + noise(q * 2.7 + 9.0) * 0.45;
