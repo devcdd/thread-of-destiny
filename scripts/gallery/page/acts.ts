@@ -375,7 +375,7 @@ const careClips = () =>
     ([action, label]): IClip => ({
       id: action,
       label,
-      open(studio, who, cell) {
+      open(studio, who, cell, looks = MOVING) {
         const zoom = cell / CARE_VIEW.width;
         const nothing = () => {};
         reseed();
@@ -385,8 +385,8 @@ const careClips = () =>
         if (studio.kind === "gpu") stage.replacePainter(painter, nothing);
         stage.resize(cell, Math.round(CARE_VIEW.height * zoom), { zoom, top: -CARE_VIEW.top * zoom }, "panel");
         const info = pet.ACTIONS.find(each => each.action === action)!;
-        const spec = MOVING[who];
-        const input = { spec, home: pet.DEFAULT_HOME, scene: "room" as const, weather: null, mate: MOVING[who === "male" ? "female" : "male"], stats: { fullness: 70, energy: 70, happiness: 70 }, staysPut: false, isWaiting: false };
+        const spec = looks[who];
+        const input = { spec, home: pet.DEFAULT_HOME, scene: "room" as const, weather: null, mate: looks[who === "male" ? "female" : "male"], stats: { fullness: 70, energy: 70, happiness: 70 }, staysPut: false, isWaiting: false };
         stage.set(input);
         passTime(200);
         stage.set({ ...input, spec: { ...spec, ...info.poses[0] }, scene: info.scene ?? "room", reaction: { action, key: 1, ms: info.ms } });
@@ -435,7 +435,7 @@ export const clipOf = (pet: TPet, name: string) => {
   return clip;
 };
 
-const paintClips = async (board: IBoard, clips: IClip[], looks = MOVING) => {
+const paintClips = async (board: IBoard, clips: IClip[], looks = board.looks) => {
   for (const clip of clips) {
     if (board.rows && !board.rows.includes(clip.id)) continue;
     board.section(clip.label);

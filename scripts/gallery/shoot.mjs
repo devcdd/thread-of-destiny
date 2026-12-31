@@ -7,7 +7,7 @@ import { startGallery } from "./server.mjs";
 const PAGE_WIDTH = 1580;
 
 /** 판마다 PNG 한 장과, 칸의 자리를 적은 JSON을 남긴다. JSON은 compare.mjs가 같은 칸끼리 견줄 때 쓴다 */
-export const shoot = async (name, { only, drafts = [], painter = "gpu", who, scale = 2, frames, rows }) => {
+export const shoot = async (name, { only, drafts = [], painter = "gpu", who, wear, scale = 2, frames, rows }) => {
   const out = shotsOf(name);
   mkdirSync(out, { recursive: true });
   const gallery = await startGallery({ isLive: false });
@@ -18,7 +18,7 @@ export const shoot = async (name, { only, drafts = [], painter = "gpu", who, sca
     page.on("pageerror", error => problems.push(error.stack ?? error.message));
     page.on("console", message => message.type() === "error" && problems.push(message.text()));
     const open = async sheet => {
-      const query = new URLSearchParams({ sheet, painter, ...(drafts.length ? { draft: drafts.join() } : {}), ...(who ? { who } : {}), ...(frames ? { frames } : {}), ...(rows ? { rows: rows.join() } : {}) });
+      const query = new URLSearchParams({ sheet, painter, ...(drafts.length ? { draft: drafts.join() } : {}), ...(who ? { who } : {}), ...(wear ? { wear } : {}), ...(frames ? { frames } : {}), ...(rows ? { rows: rows.join() } : {}) });
       await page.goto(`${gallery.url}?${query}`);
       // 화면이 requestAnimationFrame을 멈춰 두어서 프레임마다 확인하는 기본 방식으로는 끝난 줄 모른다.
       await page.waitForFunction(() => document.body.dataset.state, undefined, { timeout: 180_000, polling: 100 }).catch(() => problems.push(`${sheet} 판을 3분 안에 다 그리지 못했어요`));

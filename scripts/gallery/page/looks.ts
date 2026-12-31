@@ -29,3 +29,6 @@ export const MOVING: Record<TWho, ICharacterSpec> = {
   male: { ...DRESSED.male, hat: undefined, eyes: undefined, top: ["stripe", "#8fb4e3", "#ffffff"] },
   female: { ...DRESSED.female, right: undefined, mouth: "smile" },
 };
+
+/** 동작 판에 세운 캐릭터(who)에게 wear를 덧입힌 차림. 머리나 모자가 다를 때 동작이 어떻게 보이는지 볼 때 쓴다 */
+export const wornLooks = (who: TWho, wear: Partial<ICharacterSpec> | undefined): typeof MOVING => (wear ? { ...MOVING, [who]: { ...MOVING[who], ...wear } } : MOVING);

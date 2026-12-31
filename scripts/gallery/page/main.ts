@@ -4,6 +4,7 @@ import { cellsOnPage, createBoard, styleGallery, type IBoard } from "./board";
 import { paintBasics, paintBottoms, paintGlasses, paintHair, paintHats, paintHeld, paintMoods, paintTops } from "./characters";
 import { paintDraftActs, paintDraftLineup, paintDraftLooks, paintDraftRooms, paintDraftSmall } from "./drafts";
 import { paintFurniture, paintObjets, paintOurFurniture, paintOurObjets } from "./furniture";
+import { wornLooks } from "./looks";
 import { createFilm, playClip } from "./reel";
 import { createStudio, type TPainterKind } from "./studio";
 
@@ -69,9 +70,10 @@ const run = async () => {
   const studios = [await createStudio(painter)];
   for (const draft of picked) studios.push(await createStudio(painter, draft));
   const who = query.get("who") === "male" ? "male" : "female";
-  if (filmed) return void Object.assign(window, { galleryFilm: createFilm(studios, who, filmed, Number(query.get("fps")) || 30) });
-  if (played) return playClip(studios, who, played, query);
-  await paint!(createBoard(studios, { who, frames: Number(query.get("frames")) || PER_ROW, rows: query.get("rows")?.split(",").filter(Boolean) }));
+  const looks = wornLooks(who, query.has("wear") ? JSON.parse(query.get("wear")!) : undefined);
+  if (filmed) return void Object.assign(window, { galleryFilm: createFilm(studios, who, looks, filmed, Number(query.get("fps")) || 30) });
+  if (played) return playClip(studios, who, looks, played, query);
+  await paint!(createBoard(studios, { who, looks, frames: Number(query.get("frames")) || PER_ROW, rows: query.get("rows")?.split(",").filter(Boolean) }));
 };
 
 try {

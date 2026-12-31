@@ -21,6 +21,7 @@ pnpm gallery film motion --clips act-duet/embrace1   # 동작 하나를 실제 �
 - `--painter 2d`: GPU를 못 쓰는 기기의 화면처럼 canvas 2D로 찍는다. 기본은 GPU다.
 - `--draft <이름>`: 시안을 지금 그림 옆에 나란히 그린다.
 - `--who male`: 동작 판에 남자 캐릭터를 세운다. 기본은 여자다.
+- `--wear '{"back":["long","#7a5238"],"hat":["straw","#f6cf5f"]}'`: 동작 판에 세운 캐릭터의 차림(`ICharacterSpec`)을 덧입힌다. 머리와 모자가 다를 때의 동작을 볼 때 쓴다.
 - `--scale 1`: PNG의 폭을 1580px로 줄인다. 기본은 2배다. 비교할 두 벌은 배율이 같아야 한다.
 - `--frames 24`: 동작 판에서 동작마다 24장을 찍는다. 기본은 8장이고 한 줄에 8장씩 놓인다.
 - `--rows embrace1,embrace2`: 동작 판에서 그 줄만 찍는다. 줄의 이름은 `page/acts.ts`의 `id`다.
@@ -48,7 +49,7 @@ pnpm gallery film motion --clips act-duet/embrace1   # 동작 하나를 실제 �
 - 브라우저: `pnpm gallery`를 띄우고 `움직임 보기`를 누른다. 동작을 고르면 되풀이해서 돌고, 0.5배와 0.25배로 늦추거나 멈출 수 있다. 시안을 같이 고르면 지금 것 옆에 나란히 돈다.
 - 파일: `pnpm gallery film <이름> --clips act-duet/embrace1,act-walk/step --draft motion`은 동작마다 `dist/gallery/<이름>/act-duet-embrace1.webp`를 남긴다. 한 장씩 그려서 이어 붙여서 기기가 느려도 빠르기가 실제와 같다.
   - `--fps 30`: 초당 장수다. `--format gif`나 `--format mp4`로 바꿀 수 있다. WebP는 `img2webp`(`brew install webp`), 나머지는 `ffmpeg`가 있어야 한다.
-  - `--draft`, `--who`, `--painter`, `--scale`은 `shoot`과 같다.
+  - `--draft`, `--who`, `--wear`, `--painter`, `--scale`은 `shoot`과 같다.
 
 ## 시안 나란히 보기
 
