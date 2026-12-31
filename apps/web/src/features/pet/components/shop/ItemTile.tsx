@@ -34,22 +34,22 @@ export const ItemTile = memo(({
       aria-pressed={isPicked}
       onClick={() => onToggle(id)}
       className={cx(
-        "game-tile relative flex h-full w-full flex-col items-center rounded-2xl border border-line p-1 pb-1.5 text-center active:scale-95",
+        "game-tile relative flex h-full w-full flex-col items-center overflow-hidden rounded-2xl border border-line pb-1 text-center active:scale-95",
         isPicked ? "game-picked" : "hover:border-ink/30",
       )}
     >
-      <ItemThumb id={id} spec={spec} home={home} className="w-full" />
-      <span className="mt-1.5 text-[0.85rem] leading-tight font-bold break-keep">{itemLabelOf(id)}</span>
-      <span className="mt-auto flex h-6 items-center text-[0.8rem]">
+      <ItemThumb id={id} spec={spec} home={home} className="w-full rounded-none!" />
+      <span className="mt-1 px-0.5 text-[0.78rem] leading-tight font-bold break-keep">{itemLabelOf(id)}</span>
+      <span className="mt-auto flex h-5.5 items-center text-[0.75rem]">
         {!isOwned ? (
           <YarnCount value={price} iconClassName="size-3.5" />
         ) : (
           <span className="text-muted">{isInUse ? inUseWordOf(id) : "갖고"} 있음</span>
         )}
       </span>
-      {isNew && <span className="absolute top-2 left-2 rounded-full bg-thread px-1.5 text-[0.65rem] leading-5 font-bold text-paper">새로 나옴</span>}
+      {isNew && <span className="absolute top-1 left-1 rounded-full bg-thread px-1.5 text-[0.65rem] leading-4 font-bold text-paper">새로 나옴</span>}
       {isPicked && (
-        <span className="game-badge absolute top-2 right-2 flex size-5 items-center justify-center rounded-full">
+        <span className="game-badge absolute top-1 right-1 flex size-5 items-center justify-center rounded-full">
           <CheckIcon className="size-3.5" />
         </span>
       )}

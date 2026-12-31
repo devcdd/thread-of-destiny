@@ -26,6 +26,7 @@ export const PickTile = ({
     type="button"
     aria-label={isGifted && !isOn ? `${label}, 받은 선물이에요` : label}
     aria-pressed={isOn}
+    data-gifted={(isGifted && !isOn) || undefined}
     onClick={onClick}
     className={cx(
       "game-tile relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-line active:scale-95",

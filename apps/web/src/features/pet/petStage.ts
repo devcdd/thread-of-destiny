@@ -8,7 +8,7 @@ import type { ICharacterSpec } from "./parts.js";
 import { toStage } from "./rig";
 import { createMarks } from "./stageMarks";
 import { createRoom, type IBackdrop, type TSky } from "./stageRoom";
-import { ART_HEIGHT, canvasRatioOf, CENTER_X, glideAt, mixShot, panReachOf, ROOM_SPAN, STAGE_FLOOR_END, WALL_REACH, type IShot, type TFraming } from "./stageView";
+import { ART_HEIGHT, canvasRatioOf, CENTER_X, glideAt, isTallFraming, mixShot, panReachOf, ROOM_SPAN, STAGE_FLOOR_END, WALL_REACH, type IShot, type TFraming } from "./stageView";
 import { FULL_VIEW_MS } from "./useFullView";
 
 /** 연인 키우기 방을 움직이고 손가락을 받는다. React는 무엇을 보여 줄지만 넘기고 움직임은 모두 여기서 계산한다. 그리는 일은 painter가 맡는다 */
@@ -136,8 +136,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
   let glide: { from: IShot; fromPan: number; toPan: number; t: number } | undefined;
   let framing: TFraming = "panel";
   let cover = NO_COVER;
-  /** 방이 화면 높이를 다 쓰는지. 아래에 패널이 붙은 방만 그림판 높이에서 끝난다 */
-  const isTall = () => framing !== "panel";
+  const isTall = () => isTallFraming(framing);
   /** 지금 차림의 머리 맨 위(그림 좌표) */
   let crown = BARE_CROWN;
   /** 크게 보기에서 캐릭터를 따라 옆으로 민 거리 */
@@ -201,7 +200,8 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     const isSameCanvas = css.width === width && css.height === height && css.ratio === ratio;
     const isSameCover = cover.bottom === nextCover.bottom && cover.side === nextCover.side;
     if (isSameCanvas && nextShot.zoom === target.zoom && nextShot.top === target.top && framing === nextFraming && isSameCover) return;
-    const isToggled = framing !== nextFraming;
+    // 패널이 붙은 방끼리는 canvas 높이가 바로 바뀌어서, 구도만 미끄러지면 캐릭터가 패널 밑으로 꺼졌다 올라온다.
+    const isToggled = framing !== nextFraming && (isTall() || isTallFraming(nextFraming));
     Object.assign(css, { width, height, ratio });
     nextShot = target;
     framing = nextFraming;

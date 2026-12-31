@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef, type ReactNode } from "react";
-import { smoothScroll } from "@/shared/ui/ui";
+import { cx, smoothScroll } from "@/shared/ui/ui";
 import { IconTab } from "./IconTab";
 
 export interface ICategory {
@@ -11,7 +11,7 @@ export interface ICategory {
   startsGroup?: boolean;
 }
 
-/** 고르개 맨 위의 분류 탭 줄. 목록을 내려도 위에 붙어 있고, 분류가 많아 넘치면 옆으로 민다. children은 탭 줄 아래에 같이 붙어 있는 줄이다 */
+/** 고르개 맨 위의 분류 탭 줄. 목록을 내려도 위에 붙어 있고, 분류가 여덟 개까지는 휴대폰에서도 한눈에 보이고, 더 많으면 옆으로 민다. children은 탭 줄 아래에 같이 붙어 있는 줄이다 */
 export const CategoryBar = ({
   label,
   items,
@@ -35,10 +35,10 @@ export const CategoryBar = ({
   return (
     <div className="sticky top-0 z-10 -mx-4 sm:-mx-6">
       <div className="border-b border-line bg-paper">
-        <div ref={listRef} role="tablist" aria-label={label} className="relative flex gap-1 overflow-x-auto px-3 py-1 [scrollbar-width:none]">
+        <div ref={listRef} role="tablist" aria-label={label} className="relative flex overflow-x-auto px-2 py-1 [scrollbar-width:none]">
           {items.map(({ label: name, icon: Icon, hasNew, startsGroup }) => (
-            <div key={name} role="presentation" className="flex min-w-14 flex-1">
-              {startsGroup && <span className="mr-1 h-7 w-px shrink-0 self-center bg-line" aria-hidden />}
+            <div key={name} role="presentation" className={cx("flex flex-1", startsGroup ? "min-w-[3.1rem]" : "min-w-11")}>
+              {startsGroup && <span className="mx-0.5 h-7 w-px shrink-0 self-center bg-line" aria-hidden />}
               <IconTab label={hasNew ? `${name}, 새로 나온 것이 있어요` : name} text={name} isOn={value === name} onClick={() => onChange(name)}>
                 <span className="relative">
                   <Icon className="size-7" />

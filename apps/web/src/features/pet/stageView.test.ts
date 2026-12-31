@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ART_HEIGHT, canvasRatioOf, fullShot, glideAt, homeShot, mixShot, panReachOf, restShot, STAGE_FLOOR_END, WALL_REACH } from "./stageView";
+import { ART_HEIGHT, canvasRatioOf, fittingShot, fullShot, glideAt, homeShot, mixShot, panReachOf, restShot, STAGE_FLOOR_END, STANDING_HEIGHT, WALL_REACH } from "./stageView";
 
 const seenOf = (height: number, { zoom, top }: { zoom: number; top: number }) => ({ above: top / zoom, below: (height - top) / zoom - ART_HEIGHT });
 
@@ -7,6 +7,26 @@ describe("restShot", () => {
   it("그림을 방 아래에 붙인다", () => {
     expect(restShot(353, 1)).toEqual({ zoom: 1, top: 23 });
     expect(seenOf(260, restShot(260, 0.7)).below).toBeCloseTo(0);
+  });
+});
+
+describe("fittingShot", () => {
+  const clear = 48;
+
+  it.each([
+    ["외형, 아이폰", 390, 388],
+    ["외형, 작은 폰", 375, 282],
+    ["외형, 접는 폰 바깥 화면", 344, 380],
+    ["상점, 아이폰", 390, 245],
+  ])("%s에서 서 있는 캐릭터가 위에 비운 자리 아래를 꽉 채운다", (_, width, room) => {
+    const { zoom, top } = fittingShot(width, room, clear);
+    expect(top + (ART_HEIGHT - STANDING_HEIGHT) * zoom).toBeCloseTo(clear);
+    expect(width / zoom).toBeGreaterThanOrEqual(250);
+  });
+
+  it("방이 아주 낮거나 넓어도 0.7배와 1.5배 사이로 그린다", () => {
+    expect(fittingShot(375, 150, clear).zoom).toBe(0.7);
+    expect(fittingShot(768, 600, clear).zoom).toBe(1.5);
   });
 });
 

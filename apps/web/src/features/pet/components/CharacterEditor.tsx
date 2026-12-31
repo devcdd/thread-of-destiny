@@ -1,7 +1,7 @@
 import { memo, useState } from "react";
 import { Button } from "@/shared/ui/ui";
 import { lookViewOf, pressTile, rememberWorn, type ILookColor, type ILookGroup, type TLastWorn, type TLookTab } from "@/features/pet/lookTabs";
-import { useScrollTopOn } from "@/features/pet/panelScroll";
+import { useScrollToPicked } from "@/features/pet/panelScroll";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { isSameLook, itemId, tabLabelOf, WEAR_TABS, type TSlot } from "@/features/pet/wardrobe";
 import { CategoryBar, type ICategory } from "./CategoryBar";
@@ -25,6 +25,9 @@ const tabOf = (label?: string) => TABS.find(tab => tab.label === label) ?? TABS[
 
 /** 이 칸의 옷을 파는 상점 분류. 머리나 얼굴처럼 팔지 않는 것은 undefined다 */
 const shopLabelOf = (slot?: TSlot) => WEAR_TABS.find(({ slots }) => slot && slots.includes(slot))?.label;
+
+/** 고른 것의 이름과 색 줄을 두지 않는 분류. 고를 색이 없거나 색이 곧 칸이다 */
+const TABS_WITHOUT_ROW = new Set<TLookTab>(["얼굴", "신발"]);
 
 /** 분류를 바꾸자마자 그릴 칸 수. 넓은 화면(6열)에서 처음 보이는 네 줄이다 */
 const EAGER_TILES = 24;
@@ -53,7 +56,7 @@ export const CharacterEditor = ({
 }) => {
   const [tab, setTab] = useState(() => tabOf(gifted.map(id => tabLabelOf(id, WEAR_TABS)).find(label => label !== undefined)));
   const [last, setLast] = useState<TLastWorn>({});
-  const bodyRef = useScrollTopOn(tab.label);
+  const bodyRef = useScrollToPicked(tab.label);
   const view = lookViewOf(tab.label, spec, { hasBackHair, last });
 
   const wear = (next: ICharacterSpec) => {
@@ -65,7 +68,9 @@ export const CharacterEditor = ({
   return (
     <>
       <CategoryBar label="외형 분류" items={TABS} value={tab.label} onChange={label => setTab(tabOf(label))}>
-        <WornRow name={view.name} colors={view.colors} isLocked={isLocked} onPick={(color, name) => wear(color.wear(name))} />
+        {!view.blocked && !TABS_WITHOUT_ROW.has(tab.label) && (
+          <WornRow name={view.name} colors={view.colors} isLocked={isLocked} onPick={(color, name) => wear(color.wear(name))} />
+        )}
       </CategoryBar>
       <div key={tab.label} ref={bodyRef} className="min-h-56 space-y-4 pt-3">
         {view.blocked && (

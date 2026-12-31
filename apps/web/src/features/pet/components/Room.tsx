@@ -37,6 +37,7 @@ export const Room = ({
   isWide = false,
   isShrinking = false,
   isDockHidden = false,
+  isFitting = false,
   fullView,
   spec,
   walkMate,
@@ -72,6 +73,8 @@ export const Room = ({
   isShrinking?: boolean;
   /** 산책처럼 장면이 바뀌는 동안 아래 버튼 묶음을 치운다. 자리는 그대로 잡아 둬서 방이 움직이지 않는다 */
   isDockHidden?: boolean;
+  /** 패널이 붙은 방에서 방 대신 캐릭터를 크게 잡는다. 위 버튼 줄의 가운데를 비워 둬야 머리가 가리지 않는다 */
+  isFitting?: boolean;
   /** 없으면 크게 보기 버튼을 두지 않는다 */
   fullView?: IFullView;
   spec: ICharacterSpec;
@@ -104,7 +107,7 @@ export const Room = ({
   const weather = useMapWeather(undefined, undefined);
   const mate = reaction?.action === "walk" ? walkMate : undefined;
   const isClose = isWide && !!fullView?.isFull;
-  const framing: TFraming = isClose ? "close" : isWide ? "home" : "panel";
+  const framing: TFraming = isClose ? "close" : isWide ? "home" : isFitting ? "fitting" : "panel";
   const hasFloats = isWide || isShrinking;
   // 크게 보는 동안에는 캐릭터만 남기고, 패널이 올라오는 동안에는 패널보다 먼저 사라진다.
   const isBare = isClose || !isWide;

@@ -3,7 +3,7 @@ import { useIsScreenActive } from "@/app/screenStack";
 import { haptic } from "@/shared/lib/haptics";
 import { cx } from "@/shared/ui/ui";
 import { createPetStage, type IStageAnchor, type IStageCover, type IStageInput, type TPetStage } from "@/features/pet/petStage";
-import { ART_HEIGHT, fullShot, homeShot, restShot, type TFraming } from "@/features/pet/stageView";
+import { ART_HEIGHT, fittingShot, fullShot, homeShot, MIN_ZOOM, restShot, STANDING_HEIGHT, type TFraming } from "@/features/pet/stageView";
 import { useGpuPainter } from "@/features/pet/useGpuPainter";
 import { CharacterPlaceholder } from "./Character";
 import { StageCurtain } from "./StageCurtain";
@@ -11,13 +11,10 @@ import { StageCurtain } from "./StageCurtain";
 const PLAY_LINE_MS = 1700;
 /** 이름표와 말풍선이 화면 옆에 붙지 않게 두는 틈 */
 const EDGE = 8;
-/** 서 있는 캐릭터의 발밑 여백부터 머리끝까지 높이 */
-const STANDING_HEIGHT = 245;
 const BUBBLE_HEIGHT = 36;
 /** 꼬리가 말풍선의 둥근 모서리로 넘어가지 않게 양 끝에서 떨어지는 거리 */
 const TAIL_INSET = 27;
 const NAME_TAG_SPACE = 34;
-const MIN_ZOOM = 0.7;
 const NO_COVER: IStageCover = { bottom: 0, side: 0 };
 
 const reducesMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -122,13 +119,18 @@ export const PetStage = ({
       size.bubbleWidth = bubbleRef.current?.offsetWidth ?? 0;
       const { framing, cover } = handlers.current;
       const buttonsEnd = limitRef.current!.offsetHeight;
-      // 크게 보는 동안에는 위 버튼 줄이 사라져서 노치 바로 아래까지 쓴다.
-      size.limit = framing === "close" ? parseFloat(getComputedStyle(limitRef.current!).paddingTop) : buttonsEnd;
+      // 크게 보는 동안에는 위 버튼 줄이 사라지고 fitting에서는 가운데가 비어서, 노치 바로 아래까지 쓴다.
+      size.limit = framing === "close" || framing === "fitting" ? parseFloat(getComputedStyle(limitRef.current!).paddingTop) : buttonsEnd;
       // canvas가 화면만큼 커져도 패널이 붙은 방의 구도는 그 방 높이로 정한다.
       const restHeight = restRef.current!.offsetHeight;
       const restZoom = Math.min(1, Math.max(MIN_ZOOM, (restHeight - buttonsEnd - BUBBLE_HEIGHT) / STANDING_HEIGHT));
       const home = homeShot(size.width, size.height, { top: buttonsEnd, bottom: cover.bottom });
-      const shot = framing === "close" ? fullShot(size.width, size.height, Math.max(restZoom, home.zoom)) : framing === "home" ? home : restShot(restHeight, restZoom);
+      const shot = {
+        close: () => fullShot(size.width, size.height, Math.max(restZoom, home.zoom)),
+        home: () => home,
+        fitting: () => fittingShot(size.width, restHeight, size.limit + BUBBLE_HEIGHT),
+        panel: () => restShot(restHeight, restZoom),
+      }[framing]();
       size.isTight = framing === "panel" && shot.top + (ART_HEIGHT - STANDING_HEIGHT) * shot.zoom - size.limit - BUBBLE_HEIGHT < NAME_TAG_SPACE / 3;
       stage.resize(size.width, size.height, shot, framing, framing === "home" ? cover : NO_COVER);
       const bottom = size.height - shot.top - (ART_HEIGHT - 30) * shot.zoom;

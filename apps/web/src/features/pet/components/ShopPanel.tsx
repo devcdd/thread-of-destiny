@@ -96,7 +96,11 @@ export const ShopPanel = ({
   const [zoneChoice, setZoneChoice] = useState(start?.zone);
   const [isUnownedOnly, setIsUnownedOnly] = useState(false);
   const tab = SHOP_TABS.find(({ label }) => label === tabLabel);
-  const { zones, zone, sections } = tab ? browseTab(shop, tab, owned, { isUnownedOnly, zone: zoneChoice }) : { zones: [], zone: undefined, sections: [] };
+  // 사자마자 그 칸이 뒤로 가면 방금 누른 것을 놓쳐서, 분류를 펼칠 때 가지고 있던 것만 뒤로 보낸다.
+  const ownedBefore = useMemo(() => owned, [tabLabel]);
+  const { zones, zone, sections } = tab
+    ? browseTab(shop, tab, owned, { isUnownedOnly: isUnownedOnly && !!tab.zones, zone: zoneChoice, last: ownedBefore })
+    : { zones: [], zone: undefined, sections: [] };
   const { newIds, markSeen } = useNewShopItems(shop, tab);
   const categories: ICategory[] = [
     ...SHOP_TABS.map(each => ({
@@ -128,11 +132,12 @@ export const ShopPanel = ({
   return (
     <section ref={rootRef}>
       <CategoryBar label="상점 분류" items={categories} value={tabLabel} onChange={changeTab}>
-        {tab && (
+        {/* 자리가 없는 분류는 안 가진 것이 앞에 모여 있어서 칩 줄을 두지 않고 그만큼 목록을 더 보여 준다. */}
+        {tab && zones.length > 0 && (
           <ChipRow
             key={tabLabel}
             label="놓을 자리"
-            items={zones.length > 0 ? [{ key: "all" as const, label: "전체" }, ...zones.map(key => ({ key, label: ZONE_LABELS[key] }))] : []}
+            items={[{ key: "all" as const, label: "전체" }, ...zones.map(key => ({ key, label: ZONE_LABELS[key] }))]}
             value={zone ?? "all"}
             onChange={key => setZoneChoice(key === "all" ? undefined : key)}
             lead={

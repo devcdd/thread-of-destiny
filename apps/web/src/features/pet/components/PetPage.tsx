@@ -134,6 +134,9 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
     />
   );
 
+  // 외형과 상점은 캐릭터 머리가 위 버튼 줄까지 올라와서, 값을 치를 실타래만 오른쪽에 두고 가운데를 비운다.
+  const wallet = <StatusCard points={points} hasReward={false} isFever={false} onOpenLevel={openLevel} onOpenWallet={() => setIsWalletOpen(true)} />;
+
   const topBar = (
     <>
       <div className="flex shrink-0 items-center gap-1.5">
@@ -177,7 +180,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
 
   return (
     // 하단 탭이 없어서 방이 맨 위부터 화면 끝까지 채운다. 외형, 집 꾸미기, 상점에서는 방을 줄이고 아래에 붙는 패널만 안에서 스크롤한다.
-    // --room은 패널이 붙을 때의 방 높이다.
+    // --room은 패널이 붙을 때의 방 높이다. 외형과 상점은 PetGame이 따로 정한다.
     <main className="relative mx-auto flex h-dvh max-w-3xl flex-col overflow-hidden game-page [--room:calc(min(390px,max(250px,100dvh-460px))+env(safe-area-inset-top))]">
       <h1 className="sr-only">{view === "mine" ? "내 캐릭터" : `${pet?.name || partnerName} 키우기`}</h1>
       {pet && view === "mine" && mine ? (
@@ -209,6 +212,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
           isQuiet={me.quietMode ?? false}
           topBar={topBar}
           status={status}
+          wallet={wallet}
           fullView={fullView}
           onDrain={pet.devMode ? gauge => void drain("partner", gauge) : undefined}
           onDraftChange={setDraftKind}

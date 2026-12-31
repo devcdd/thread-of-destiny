@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ApiError } from "@/shared/api/client";
 import type { IPet, TPetMood, TPetMoodReply } from "@/features/pet/api";
 import { haptic } from "@/shared/lib/haptics";
@@ -50,16 +50,17 @@ type TMode = "care" | "dress" | "home" | "shop";
 /** 저장하지 않은 것. 외형이나 방을 고쳤거나 상점에서 담은 것이 있다 */
 export type TDraftKind = "look" | "home" | "picks";
 
-/** 돌보기 화면에서 들어가는 모드. caption은 고르개 머리에 이름 옆에 적는다 */
+/** 돌보기 화면에서 들어가는 모드. caption이 있으면 고르개 머리에 이름과 같이 적는다. room은 그 모드의 방 높이고 없으면 PetPage가 정한 높이다 */
 const MODES: {
   mode: Exclude<TMode, "care">;
   label: string;
   icon: (props: { className?: string }) => ReactNode;
-  caption: (partnerName: string) => string;
+  caption?: (partnerName: string) => string;
+  room?: string;
 }[] = [
-  { mode: "dress", label: "외형", icon: ShirtIcon, caption: name => `${name}에게 입혀 줘요` },
+  { mode: "dress", label: "외형", icon: ShirtIcon, room: "calc(clamp(15rem,60dvh - 7.4rem,27rem) + env(safe-area-inset-top))" },
   { mode: "home", label: "집 꾸미기", icon: HouseIcon, caption: name => `${name}네 방에 놓아 줘요` },
-  { mode: "shop", label: "상점", icon: ShopIcon, caption: () => "사서 입히거나 선물해요" },
+  { mode: "shop", label: "상점", icon: ShopIcon, room: "calc(clamp(11rem,29dvh,18rem) + env(safe-area-inset-top))" },
 ];
 
 /** 방이 통째로 다른 곳으로 바뀌는 장면. 그동안은 아래 돌보기 버튼을 치워서 장면을 가리지 않는다 */
@@ -80,6 +81,7 @@ export const PetGame = ({
   isQuiet,
   topBar,
   status,
+  wallet,
   fullView,
   onDrain,
   onDraftChange,
@@ -98,8 +100,10 @@ export const PetGame = ({
   isQuiet: boolean;
   /** 돌보기 화면의 위 버튼 줄 */
   topBar: ReactNode;
-  /** 모드에서 돌아가기 버튼 옆에 두는 애정 레벨과 실타래 */
+  /** 집 꾸미기에서 돌아가기 버튼 옆에 두는 애정 레벨과 실타래 */
   status: ReactNode;
+  /** 외형과 상점에서 오른쪽 위에 두는 실타래 */
+  wallet: ReactNode;
   fullView: IFullView;
   onDrain?: (gauge: TGaugeKey) => void;
   /** 저장하지 않은 것이 생기거나 없어질 때마다 부른다 */
@@ -248,6 +252,13 @@ export const PetGame = ({
     if (value !== mode && !isSaving) onAskDiscard(() => changeMode(value));
   };
   useEscapeKey(() => goTo("care"), !isCare);
+  const backButton = (
+    <DoodleButton label="돌보기로 돌아가기" onClick={() => goTo("care")}>
+      <BackIcon className="size-7" />
+    </DoodleButton>
+  );
+  // 외형과 상점의 미리 보기는 방이 아니라 캐릭터를 크게 잡는다.
+  const isFitting = mode === "dress" || mode === "shop";
   const phase = useSheetPhase(!isCare);
   // 시트가 내려가는 동안에는 방금까지 보던 모드를 그대로 그린다.
   const [lastMode, setLastMode] = useState(mode);
@@ -395,21 +406,26 @@ export const PetGame = ({
   const bubble = reaction?.line ?? busyLine ?? ambientLine;
   // DraftBar는 저장할 것이 없어도 되돌릴 것이 남아 있으면 떠 있다.
   const hasBar = draftKind !== undefined || (mode === "dress" && look.canUndo) || (mode === "home" && room.canUndo);
+  const roomHeight = panel?.room;
 
   return (
-    <>
+    <div className="contents" style={roomHeight ? ({ "--room": roomHeight } as CSSProperties) : undefined}>
       <Room
         isWide={isCare}
         isShrinking={phase === "opening"}
+        isFitting={isFitting}
         isDockHidden={AWAY_SCENES.has(reaction?.info.scene)}
         topBar={
           isCare ? (
             topBar
+          ) : isFitting ? (
+            <>
+              {backButton}
+              {wallet}
+            </>
           ) : (
             <div className="flex shrink-0 items-center gap-1.5">
-              <DoodleButton label="돌보기로 돌아가기" onClick={() => goTo("care")}>
-                <BackIcon className="size-7" />
-              </DoodleButton>
+              {backButton}
               {status}
             </div>
           )
@@ -448,7 +464,8 @@ export const PetGame = ({
           )
         }
         // 쓰다듬으려고 캐릭터를 누르다 이름표가 눌리지 않게, 이름은 상점의 이름 변경권으로만 바꾼다.
-        nameTag={pet.name ? <NameTag name={pet.name} /> : undefined}
+        // 외형과 상점에서는 이름표가 입혀 본 모자를 덮어서 숨긴다.
+        nameTag={pet.name && !isFitting ? <NameTag name={pet.name} /> : undefined}
         hasBar={hasBar}
         home={home}
         weatherOf="partner"
@@ -463,7 +480,7 @@ export const PetGame = ({
       />
 
       {panel && phase !== "closed" && (
-        <ModeFrame icon={panel.icon} label={panel.label} caption={panel.caption(partnerName)} phase={phase}>
+        <ModeFrame icon={panel.icon} label={panel.label} caption={panel.caption?.(partnerName)} phase={phase}>
           {panel.mode === "shop" ? (
             <ShopPanel
               spec={saved}
@@ -494,7 +511,7 @@ export const PetGame = ({
           ) : panel.mode === "home" ? (
             <section>
               <HomeEditor key={gifted.join()} home={room.draft} onChange={room.change} canUse={canWear} gifted={gifted} openShop={pet.shop && openShop} onOurRoom={() => onAskDiscard(() => navigate("/gifts/pet/meet?at=ourRoom"))} />
-              <DraftBar history={room} isSaving={isSaving} saveLabel="이렇게 꾸미기" onSave={() => void saveHome()} />
+              <DraftBar history={room} edge="top" isSaving={isSaving} saveLabel="이렇게 꾸미기" onSave={() => void saveHome()} />
             </section>
           ) : (
             <section>
@@ -560,7 +577,7 @@ export const PetGame = ({
           <HistoryList history={pet.history} />
         </Modal>
       )}
-    </>
+    </div>
   );
 };
 

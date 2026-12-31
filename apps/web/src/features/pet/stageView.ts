@@ -33,8 +33,17 @@ export const canvasRatioOf = (width: number, height: number, deviceRatio: number
   return Math.max(1, Math.min(ratio, Math.sqrt(PIXEL_BUDGET / Math.max(1, width * height))));
 };
 
-/** panel은 아래에 패널이 붙은 낮은 방, home은 화면을 다 채운 평소 방, close는 캐릭터를 가까이 당긴 크게 보기다 */
-export type TFraming = "panel" | "home" | "close";
+/** panel은 아래에 패널이 붙은 낮은 방, fitting은 그 방 높이에 캐릭터를 꽉 채운 외형과 상점의 미리 보기, home은 화면을 다 채운 평소 방, close는 캐릭터를 가까이 당긴 크게 보기다 */
+export type TFraming = "panel" | "fitting" | "home" | "close";
+/** 방이 화면 높이를 다 쓰는 구도인지. 나머지는 아래에 패널이 붙어서 그림판 높이에서 끝난다 */
+export const isTallFraming = (framing: TFraming) => framing === "home" || framing === "close";
+
+/** 서 있는 캐릭터의 발밑 여백부터 머리끝까지 높이 */
+export const STANDING_HEIGHT = 245;
+/** 패널이 붙은 방을 이보다 작게 줄이지는 않는다 */
+export const MIN_ZOOM = 0.7;
+/** 태블릿처럼 큰 화면에서도 이보다 크게 당기지 않는다 */
+const FITTING_MAX_ZOOM = 1.5;
 /** home에서 아래 버튼 묶음 위로 보여 줄 앞쪽 바닥 */
 const HOME_FLOOR = 26;
 /** home에서 위쪽 버튼과 방 사이가 이만큼 남기 전에는 방을 올리지 않는다. 낮은 화면에서 창문이 위쪽 버튼에 닿지 않게 한다 */
@@ -48,6 +57,10 @@ const HOME_MIN_ZOOM = 0.6;
 
 /** 평소 방. 그림을 방 아래에 붙인다 */
 export const restShot = (roomHeight: number, zoom: number): IShot => ({ zoom, top: roomHeight - ART_HEIGHT * zoom });
+
+/** 외형과 상점의 미리 보기. 위에서 clear만큼 비우고 남는 높이에 서 있는 캐릭터를 채운다 */
+export const fittingShot = (width: number, roomHeight: number, clear: number): IShot =>
+  restShot(roomHeight, Math.max(MIN_ZOOM, Math.min(FITTING_MAX_ZOOM, width / MIN_WIDTH, (roomHeight - clear) / STANDING_HEIGHT)));
 
 /** 크게 보기. 방을 당겨 캐릭터를 키우고, 그래도 남는 높이는 천장 쪽과 바닥 앞쪽에 나눈다 */
 export const fullShot = (width: number, height: number, restZoom: number): IShot => {

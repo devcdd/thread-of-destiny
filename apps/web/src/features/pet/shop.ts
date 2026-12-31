@@ -25,6 +25,8 @@ export interface IShopFilter {
   isUnownedOnly: boolean;
   /** 이 자리 것만 본다. 분류에 없는 자리면 무시한다 */
   zone?: TFurnitureZone;
+  /** 묶음마다 맨 뒤로 보낼 상품의 id */
+  last?: ReadonlySet<string>;
 }
 
 export interface IShopSection {
@@ -37,7 +39,8 @@ export const browseTab = (shop: IShopItem[], tab: IShopTab, owned: ReadonlySet<s
   const items = itemsInTab(shop, tab);
   const zones = tab.zones?.filter(zone => items.some(item => zoneOf(item) === zone)) ?? [];
   const zone = zones.find(each => each === filter.zone);
-  const shown = items.filter(item => !(filter.isUnownedOnly && owned.has(item.id)) && (!zone || zoneOf(item) === zone));
+  const isLast = ({ id }: IShopItem) => Number(filter.last?.has(id) ?? false);
+  const shown = items.filter(item => !(filter.isUnownedOnly && owned.has(item.id)) && (!zone || zoneOf(item) === zone)).sort((a, b) => isLast(a) - isLast(b));
   const sections: IShopSection[] = tab.zones ? zones.map(each => ({ zone: each, items: shown.filter(item => zoneOf(item) === each) })) : [{ items: shown }];
   return { zones, zone, sections: sections.filter(section => section.items.length > 0) };
 };

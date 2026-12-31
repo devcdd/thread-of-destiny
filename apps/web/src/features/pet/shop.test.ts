@@ -24,6 +24,14 @@ describe("상점 분류", () => {
     expect(idsOf(browse("모자"))).toEqual([["hat:flower", "hat:cap"]]);
   });
 
+  it("last에 든 것은 순서를 지킨 채 묶음마다 맨 뒤로 보낸다", () => {
+    const last = new Set(["hat:flower", "wall:pink", "home:sofa"]);
+    const sorted = (label: string) => idsOf(browseTab(shop, tabOf(label), last, { isUnownedOnly: false, last }));
+    expect(sorted("모자")).toEqual([["hat:cap", "hat:flower"]]);
+    expect(sorted("벽지")).toEqual([["pattern:dots", "wall:pink"]]);
+    expect(sorted("가구").map(ids => ids.includes("home:sofa") && ids.at(-1))).toContain("home:sofa");
+  });
+
   it("벽지 분류는 벽지 색과 무늬를 한 묶음으로 보여 준다", () => {
     expect(idsOf(browse("벽지"))).toEqual([["wall:pink", "pattern:dots"]]);
   });
