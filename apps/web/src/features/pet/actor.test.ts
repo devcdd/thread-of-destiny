@@ -128,6 +128,19 @@ describe("actor", () => {
     expect(actor.mode).toBe("free");
   });
 
+  it("높은 데서 떨어져도 몸이 0.82배 아래로 눌리지 않는다", () => {
+    const { world } = createWorld();
+    const actor = createActor(START);
+    dragFace(actor, world, { x: 180, y: 20 });
+    run(actor, world, 0.5);
+    actor.release(5000, world);
+    let low = 1;
+    run(actor, world, 5, () => (low = Math.min(low, actor.place.stretchY)));
+    expect(actor.mode).toBe("free");
+    expect(low).toBeLessThan(0.97);
+    expect(low).toBeGreaterThan(0.82);
+  });
+
   it("머리를 좌우로 문지르면 들지 않고 쓰다듬는다", () => {
     const { world } = createWorld();
     const actor = createActor(START);
@@ -387,6 +400,14 @@ describe("혼자 하는 동작", () => {
     }
   });
 
+  it("뛰어오르는 동작과 착지는 몸을 0.88배 아래로 누르지 않는다", () => {
+    for (const name of ["cheer", "hop", "show", "land"] as const) {
+      const { low, high } = rangeOf(name);
+      expect(low, name).toBeGreaterThan(0.88);
+      expect(high, name).toBeLessThan(1.15);
+    }
+  });
+
   it("안고 있던 하트는 끝나기 직전에 작은 하트로 흩어진다", () => {
     for (const name of ["hug", "love"] as const) {
       const { world, marks } = createWorld();
@@ -536,6 +557,13 @@ describe("둘이 하는 동작", () => {
     lead.setLink(0);
     run(lead, world, 0.6);
     expect(lead.pose.reachR).toBeCloseTo(1, 1);
+  });
+
+  it("같이 뛰어올라 치는 하이파이브는 몸을 0.88배 아래로 누르지 않는다", () => {
+    const { lead, mate, step } = pair("five", "five", 1, 162);
+    let low = 1;
+    step(3, () => (low = Math.min(low, lead.place.stretchY, mate.place.stretchY)));
+    expect(low).toBeGreaterThan(0.88);
   });
 
   it("안으면 서로 다가섰다가 제자리로 돌아오고, 선 자리는 바뀌지 않는다", () => {

@@ -302,6 +302,11 @@ const REST: Record<TChannel, number> = {
   rise: 0,
 };
 
+/** 뛰어오르는 동작 동안 몸이 눌리고 늘어나는 용수철. 머리가 몸의 반이 넘어서 많이 출렁이면 머리가 옆으로 퍼져 보인다 */
+const LEAP_TEMPO = [4.4, 0.42] as const;
+/** 뛰었다가 내려앉을 때와 들었다 놓쳐서 떨어졌을 때 몸이 눌리는 빠르기. 떨어졌을 때는 세게 떨어져도 이보다 더 눌리지 않는다 */
+const LEAP_THUD = 1.1;
+const DROP_THUD = 3.2;
 /** 산책할 때 배경이 흘러가는 빠르기. 발걸음도 여기에 맞춘다 */
 export const STROLL_PACE = 66;
 
@@ -479,7 +484,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       target[nearArm] = Math.max(target[nearArm], 0.95 * k);
       target[nearReach] = Math.max(target[nearReach], 1 + 0.3 * k);
     };
-    const hop = (height: number, seconds: number) => jumpTo({ x, ground, lift: 0 }, height, seconds, () => (channels.stretch.v -= 1.5));
+    const hop = (height: number, seconds: number) => jumpTo({ x, ground, lift: 0 }, height, seconds, () => (channels.stretch.v -= LEAP_THUD));
     /** 안고 있던 하트가 작은 하트로 흩어진다. 돌보기가 끝나면 든 하트가 바로 없어져서, 그 직전에 터뜨려 사라진 까닭을 보여 준다 */
     const burst = () => {
       const from = toStage(place, 100, 150);
@@ -516,8 +521,10 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       case "show": {
         // 뛰기 전에 무릎을 굽히듯 납작해졌다가 튀어 오른다.
         const isCrouching = t < 0.16 || (name === "cheer" && t > 0.62 && t < 0.76);
-        if (isCrouching) target.stretch = -0.17;
-        if (passed(0.18, dt)) jumpTo({ x, ground, lift: 0 }, name === "show" ? 15 : 24, 0.44, () => (channels.stretch.v -= 1.8));
+        // 머리가 몸의 반이 넘어서 많이 누르면 머리가 옆으로 퍼진다. 덜 누르고 덜 출렁이게 한다.
+        tempo.stretch = LEAP_TEMPO;
+        if (isCrouching) target.stretch = -0.09;
+        if (passed(0.18, dt)) jumpTo({ x, ground, lift: 0 }, name === "show" ? 15 : 24, 0.44, () => (channels.stretch.v -= LEAP_THUD));
         const up = clamp((t - 0.14) / 0.12, 0, 1) * clamp(left / 0.2, 0, 1);
         // 만세는 팔꿈치를 굽혀 손을 머리 옆으로 올린다. 새 옷을 보여 줄 때는 옷이 가리지 않게 옆으로만 벌린다.
         const [height, reach, fold] = name === "cheer" ? [0.92, 1, 0.86] : [0.92, 0.3, 0];
@@ -525,7 +532,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         target.reachL = target.reachR = 1 + reach * up;
         target.foldL = target.foldR = fold * up;
         if (name === "show" && passed(0.45, dt)) for (const dx of [-46, 44]) world.emit("sparkle", at.x + dx * place.scale, at.y + 26 * place.scale);
-        if (name === "cheer" && passed(0.76, dt)) jumpTo({ x, ground, lift: 0 }, 24, 0.44, () => (channels.stretch.v -= 1.8));
+        if (name === "cheer" && passed(0.76, dt)) jumpTo({ x, ground, lift: 0 }, 24, 0.44, () => (channels.stretch.v -= LEAP_THUD));
         break;
       }
       case "dance": {
@@ -588,7 +595,8 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         break;
       }
       case "land":
-        target.stretch = -0.16 * clamp(left / 0.3, 0, 1);
+        tempo.stretch = LEAP_TEMPO;
+        target.stretch = -0.08 * clamp(left / 0.3, 0, 1);
         target.armL = target.armR = 0.8 * fade;
         target.legLx = -5 * fade;
         target.legRx = 5 * fade;
@@ -940,8 +948,9 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
           const HIT = 0.46;
           closeTo(FIVE_APART - 8, hold(0, 1.2, 0.25, 0.3));
           const crouch = hold(0, 0.2, 0.12, 0.06);
-          if (crouch > 0) target.stretch = -0.2 * crouch;
-          if (passed(0.24, dt)) jumpTo({ x, ground, lift: 0 }, FIVE_JUMP, FIVE_AIR, () => (channels.stretch.v -= 1.8));
+          tempo.stretch = LEAP_TEMPO;
+          if (crouch > 0) target.stretch = -0.1 * crouch;
+          if (passed(0.24, dt)) jumpTo({ x, ground, lift: 0 }, FIVE_JUMP, FIVE_AIR, () => (channels.stretch.v -= LEAP_THUD));
           const back = span(HIT, HIT + 0.1) * (1 - span(HIT + 0.1, 0.72));
           const swing = span(0.26, 0.4) * (1 - span(0.6, 0.78));
           reachTo(palm(96, back * 14), swing, 1.9);
@@ -1164,7 +1173,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
   }, { x: 0, y: -Infinity });
 
   const bump = (impact: number, world: IWorld) => {
-    channels.stretch.v -= Math.min(5.5, impact / 190);
+    channels.stretch.v -= Math.min(DROP_THUD, impact / 190);
     world.haptic(impact > 900 ? "heavy" : impact > 520 ? "medium" : "light");
   };
 
