@@ -17,7 +17,7 @@ const MARGIN = 8;
 const HIGHEST = -36;
 
 /** 가구 옆에 선 캐릭터와 둘이 다 들어오는 자리 */
-const frameBeside = (box: IBox, top: number, bottom: number) => {
+export const frameBeside = (box: IBox, top: number, bottom: number) => {
   // 방을 가로지르는 줄은 밑에 세워야 폭이 두 배로 늘지 않는다.
   const isAcross = box.right - box.left > 230 && box.bottom < 150;
   const x = isAcross ? (box.left + box.right) / 2 : box.right + BESIDE;
@@ -26,7 +26,7 @@ const frameBeside = (box: IBox, top: number, bottom: number) => {
   return { x, crop: { left, top, width: right - left, height: bottom - top } satisfies ICrop };
 };
 
-const standAt = ({ pet }: TStudio, x: number, ground: number, scale?: number) => {
+export const standAt = ({ pet }: TStudio, x: number, ground: number, scale?: number) => {
   const actor = pet.createActor({ x, ground });
   actor.setStill(true);
   actor.update(0.1, scale === undefined ? WORLD : { ...WORLD, front: 480, scaleAt: () => scale });

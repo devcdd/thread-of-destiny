@@ -1,4 +1,4 @@
-import { existsSync, readdirSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { createRequire } from "node:module";
 import path from "node:path";
 import { pathToFileURL } from "node:url";
@@ -12,6 +12,20 @@ const isFile = file => existsSync(file) && statSync(file).isFile();
 
 export const draftNames = () => (existsSync(DRAFTS) ? readdirSync(DRAFTS).filter(name => statSync(path.join(DRAFTS, name)).isDirectory()) : []);
 
+/** 시안 폴더와, 그 시안이 draft.json의 extends로 바탕 삼은 시안들의 폴더. 앞에 있는 폴더의 파일을 먼저 쓴다 */
+const foldersOf = draft => {
+  const folders = [];
+  for (let name = draft; name; ) {
+    const folder = path.join(DRAFTS, name);
+    if (!draftNames().includes(name)) throw new Error(`${folder} 폴더가 없어요`);
+    if (folders.includes(folder)) throw new Error(`${draft} 시안의 extends가 돌고 돌아요`);
+    folders.push(folder);
+    const about = path.join(folder, "draft.json");
+    name = isFile(about) ? JSON.parse(readFileSync(about, "utf8")).extends : undefined;
+  }
+  return folders;
+};
+
 /**
  * `?draft=<이름>`이 붙은 모듈과 그 모듈이 불러오는 features/pet의 코드를 통째로 한 벌 더 만든다.
  * drafts/<이름>에 같은 경로의 파일이 있으면 그 파일로 바꿔 끼워서, 한 화면에서 지금 그림과 시안을 같이 그린다
@@ -23,31 +37,37 @@ const draftOverlay = () => ({
     const queryOf = id => new URLSearchParams(id?.split("?")[1] ?? "").get("draft");
     const draft = queryOf(source) ?? queryOf(importer);
     if (!draft) return null;
-    const folder = path.join(DRAFTS, draft);
-    if (!draftNames().includes(draft)) throw new Error(`${folder} 폴더가 없어요`);
+    const folders = foldersOf(draft);
+    const ownOf = file => folders.flatMap(folder => [file, ...[".ts", ".tsx", ".js"].map(end => file + end)].map(each => path.join(folder, each))).find(isFile);
     const [bare] = source.split("?");
     // 시안 파일은 features/pet의 제자리에 있는 것처럼 다른 파일을 부른다.
-    const from = importer?.split("?")[0].replace(folder + path.sep, PET + path.sep);
+    const asked = importer?.split("?")[0];
+    const home = folders.find(folder => asked?.startsWith(folder + path.sep));
+    const from = home ? asked.replace(home + path.sep, PET + path.sep) : asked;
     const wanted = bare.startsWith(".") && from ? path.resolve(path.dirname(from), bare) : bare.startsWith(PET_ALIAS) ? path.join(PET, bare.slice(PET_ALIAS.length)) : undefined;
     if (wanted?.startsWith(PET + path.sep)) {
-      const own = path.join(folder, path.relative(PET, wanted));
-      const found = [own, ...[".ts", ".tsx", ".js"].map(end => own + end)].find(isFile);
+      const found = ownOf(path.relative(PET, wanted));
       if (found) return `${found}?draft=${draft}`;
     }
     const resolved = await this.resolve(bare, from, { skipSelf: true });
     if (!resolved) return null;
     const file = resolved.id.split("?")[0];
     if (!file.startsWith(PET + path.sep) || !CODE.test(file)) return resolved;
-    const own = path.join(folder, path.relative(PET, file));
-    return `${isFile(own) ? own : file}?draft=${draft}`;
+    return `${ownOf(path.relative(PET, file)) ?? file}?draft=${draft}`;
   },
 });
+
+const labelOf = name => {
+  const about = path.join(DRAFTS, name, "draft.json");
+  return (isFile(about) && JSON.parse(readFileSync(about, "utf8")).label) || name;
+};
 
 const HTML = () => `<!doctype html>
 <html lang="ko">
   <head><meta charset="utf-8"><link rel="icon" href="data:,"><title>그림 갤러리</title></head>
   <body>
     <script type="application/json" id="drafts">${JSON.stringify(draftNames())}</script>
+    <script type="application/json" id="draft-labels">${JSON.stringify(Object.fromEntries(draftNames().map(name => [name, labelOf(name)])))}</script>
     <script type="module" src="/@fs${path.join(HERE, "page/main.ts")}"></script>
   </body>
 </html>`;

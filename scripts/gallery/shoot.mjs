@@ -35,8 +35,9 @@ export const shoot = async (name, { only, drafts = [], painter = "gpu", who, sca
       const from = Date.now();
       await open(sheet);
       const cells = await page.evaluate(() => window.galleryCells());
+      const notes = await page.evaluate(() => window.galleryNotes);
       await page.screenshot({ path: path.join(out, `${sheet}.png`), fullPage: true });
-      writeFileSync(path.join(out, `${sheet}.json`), JSON.stringify({ scale, cells }));
+      writeFileSync(path.join(out, `${sheet}.json`), JSON.stringify({ scale, cells, ...(notes && Object.keys(notes).length ? { notes } : {}) }));
       console.log(`${path.join(out, `${sheet}.png`)}  ${cells.length}칸  ${((Date.now() - from) / 1000).toFixed(1)}초`);
     }
     writeFileSync(path.join(out, "meta.json"), `${JSON.stringify({ commit: git("rev-parse", "--short", "HEAD"), isDirty: git("status", "--porcelain") !== "", shotAt: new Date().toISOString(), painter, drafts, sheets }, null, 2)}\n`);

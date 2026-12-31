@@ -21,7 +21,7 @@ type TCareAct = "eat" | "sleep" | "stroll" | "hug" | "pat" | "listen" | "love";
 type TDuetAct = "embrace" | "kiss" | "blush" | "five" | "caress" | "petted";
 type TSoloAct = Exclude<TAct, TCareAct | TDuetAct>;
 
-interface IRow {
+export interface IRow {
   id: string;
   label: string;
   /** 시작하고 나서 이만큼 지난 때마다 한 장씩 찍는다 */
@@ -54,7 +54,8 @@ const play = async (times: number[], step: (dt: number) => void, snap: (i: numbe
 /** 뛰기 전에 납작해질 때 양갈래가 옆으로 가장 멀리 나간다 */
 const SOLO_CROP: ICrop = { left: 134, top: 70, width: 232, height: 242 };
 
-const paintSolo = async (board: IBoard, rows: IRow[]) => {
+/** looks는 세울 차림이다 */
+export const paintSolo = async (board: IBoard, rows: IRow[], looks = MOVING) => {
   const ratio = (cellWidth(FRAMES) * devicePixelRatio) / SOLO_CROP.width;
   for (const { id, label, start, times, x = 250, look, follows } of rows) {
     board.section(label);
@@ -77,7 +78,7 @@ const paintSolo = async (board: IBoard, rows: IRow[]) => {
         },
         i => {
           const crop = follows ? { ...SOLO_CROP, left: actor.x - SOLO_CROP.width / 2 } : SOLO_CROP;
-          board.add(studio, `${id}/${i}`, secondsText(time), studio.shoot(crop, ratio, { actor, room, marks, spec: faced({ ...MOVING[board.who], ...look }, actor), time, isStill: false }));
+          board.add(studio, `${id}/${i}`, secondsText(time), studio.shoot(crop, ratio, { actor, room, marks, spec: faced({ ...looks[board.who], ...look }, actor), time, isStill: false }));
         },
       );
     }
@@ -106,7 +107,7 @@ const lookOf = (board: IBoard, act: TSoloAct) => {
   return board.studios[0]!.pet.GAUGES.find(({ key }) => key === gauge)?.face;
 };
 
-const soloRow = (board: IBoard, act: TSoloAct): IRow =>
+export const soloRow = (board: IBoard, act: TSoloAct): IRow =>
   act === "sit"
     ? // 바닥에 뛰어 앉았다가 일어나는 것까지 본다. 앉는 높이는 petStage의 FLOOR_SEAT다.
       { id: act, label: `${SOLO[act]} sit`, start: actor => actor.sitAt({ x: 250, ground: GROUND, lift: -9 }, 1.8), times: () => evenly(2.7) }
@@ -122,7 +123,7 @@ export const paintIdleActs = async (board: IBoard) => {
 };
 
 /** 빠르기가 붙은 뒤의 한 걸음을 나눈 때. 걸음의 빠르기는 actor.ts의 gait가 정한다 */
-const strideOf = (pace: number, from = 0.7) => {
+export const strideOf = (pace: number, from = 0.7) => {
   const seconds = (Math.PI * 2) / (7 + pace * 0.07);
   return () => Array.from({ length: FRAMES }, (_, i) => from + (seconds * i) / FRAMES);
 };
@@ -139,7 +140,7 @@ export const paintWalks = async (board: IBoard) => {
 };
 
 /** 만나기에서 둘이 할 때 떨어져 서는 거리는 meetStage의 DUO_GAP이다 */
-const DUETS: { id: string; label: string; acts: readonly [TDuetAct, TDuetAct]; gap: number }[] = [
+export const DUETS: { id: string; label: string; acts: readonly [TDuetAct, TDuetAct]; gap: number }[] = [
   { id: "embrace", label: "안아주기", acts: ["embrace", "embrace"], gap: 122 },
   { id: "kiss", label: "뽀뽀", acts: ["kiss", "blush"], gap: 126 },
   { id: "caress", label: "쓰다듬기", acts: ["caress", "petted"], gap: 126 },
@@ -147,16 +148,18 @@ const DUETS: { id: string; label: string; acts: readonly [TDuetAct, TDuetAct]; g
 ];
 const DUET_CROP: ICrop = { left: 90, top: 32, width: 320, height: 280 };
 
-const paintDuets = async (board: IBoard, picked: typeof DUETS) => {
+export const paintDuets = async (board: IBoard, picked: typeof DUETS, looks = MOVING, variants?: number) => {
   const ratio = (cellWidth(FRAMES) * devicePixelRatio) / DUET_CROP.width;
   const mateWho: TWho = board.who === "male" ? "female" : "male";
   for (const { id, label, acts, gap } of picked)
-    for (let variant = 0; variant < board.studios[0]!.pet.DUET_VARIANTS[id as "embrace"]; variant++) {
+    for (let variant = 0; variant < (variants ?? board.studios[0]!.pet.DUET_VARIANTS[id as "embrace"]); variant++) {
       board.section(`${label} ${acts.join(", ")} ${variant + 1}번째`);
       for (const studio of board.studios) {
         reseed();
         const { marks, world, faced } = createCast(studio);
-        const half = (gap * WORLD.scaleAt(GROUND)) / 2;
+        // 몸을 늘인 시안은 rig.ts에서 FIGURE_SCALE을 내보내고 같은 방에서도 더 작게 놓인다. 서는 거리도 그만큼 줄인다.
+        const figureScale = (studio.pet as { FIGURE_SCALE?: number }).FIGURE_SCALE ?? 1;
+        const half = (gap * WORLD.scaleAt(GROUND) * figureScale) / 2;
         const [lead, mate] = [250 - half, 250 + half].map(x => studio.pet.createActor({ x, ground: GROUND })) as [TActor, TActor];
         for (const actor of [lead, mate]) {
           actor.setDriven(true);
@@ -175,8 +178,8 @@ const paintDuets = async (board: IBoard, picked: typeof DUETS) => {
             marks.update(dt);
           },
           i => {
-            const spec = faced(MOVING[board.who], lead);
-            const mateSpec = faced(MOVING[mateWho], mate);
+            const spec = faced(looks[board.who], lead);
+            const mateSpec = faced(looks[mateWho], mate);
             board.add(studio, `${id}${variant + 1}/${i}`, secondsText(time), studio.shoot(DUET_CROP, ratio, { actor: lead, mate, spec, mateSpec, isShared: true, room, marks, time, isStill: false }));
           },
         );

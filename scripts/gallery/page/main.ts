@@ -2,6 +2,7 @@ import "./clock";
 import { paintCares, paintDuetActs, paintIdleActs, paintMoodActs, paintWalks } from "./acts";
 import { cellsOnPage, createBoard, type IBoard } from "./board";
 import { paintBasics, paintBottoms, paintGlasses, paintHair, paintHats, paintHeld, paintMoods, paintTops } from "./characters";
+import { paintDraftActs, paintDraftLineup, paintDraftLooks, paintDraftRooms, paintDraftSmall } from "./drafts";
 import { paintFurniture, paintObjets, paintOurFurniture, paintOurObjets } from "./furniture";
 import { createStudio, type TPainterKind } from "./studio";
 
@@ -24,6 +25,11 @@ const SHEETS: Record<string, (board: IBoard) => Promise<void>> = {
   "act-idle": paintIdleActs,
   "act-walk": paintWalks,
   "act-duet": paintDuetActs,
+  "draft-lineup": paintDraftLineup,
+  "draft-look": paintDraftLooks,
+  "draft-acts": paintDraftActs,
+  "draft-room": paintDraftRooms,
+  "draft-small": paintDraftSmall,
 };
 
 Object.assign(window, { gallerySheets: Object.keys(SHEETS), galleryCells: cellsOnPage });

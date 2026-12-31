@@ -9,6 +9,10 @@ export interface IBoard {
   title: (text: string) => void;
   /** 새 줄 묶음을 시작한다 */
   section: (text: string) => void;
+  /** 그림 한 벌의 이름. 지금 그림은 "지금"이고 시안은 draft.json의 label이다 */
+  nameOf: (studio: TStudio) => string;
+  /** 판에서 잰 값을 남긴다. 찍을 때 칸의 자리와 함께 JSON에 들어간다 */
+  note: (name: string, value: unknown) => void;
   /** caption은 칸 밑에 적는 글이다. 견준 그림에서는 앞에 줄 묶음의 이름이 붙는다. id는 판 안에서 겹치지 않아야 한다. 전과 후를 이 이름으로 짝짓는다 */
   add: (studio: TStudio, id: string, caption: string, canvas: HTMLCanvasElement) => void;
 }
@@ -38,7 +42,15 @@ export const createBoard = (studios: TStudio[], who: IBoard["who"]) => {
   let row: HTMLElement | undefined;
   let heading = "";
   const ids = new Set<string>();
+  const labels = JSON.parse(document.getElementById("draft-labels")?.textContent ?? "{}") as Record<string, string>;
+  const nameOf = ({ draft }: TStudio) => (draft ? (labels[draft] ?? draft) : "지금");
+  const notes: Record<string, unknown> = {};
+  Object.assign(window, { galleryNotes: notes });
   const board: IBoard = {
+    nameOf,
+    note(name, value) {
+      notes[name] = value;
+    },
     studios,
     who,
     title: text => put("h1", text),
@@ -48,14 +60,15 @@ export const createBoard = (studios: TStudio[], who: IBoard["who"]) => {
       row = Object.assign(document.createElement("div"), { className: "cells" });
       document.body.append(row);
     },
-    add({ draft }, id, caption, canvas) {
+    add(studio, id, caption, canvas) {
+      const { draft } = studio;
       const name = draft ? `${id}@${draft}` : id;
       if (ids.has(name)) throw new Error(`칸 이름이 겹쳐요: ${name}`);
       ids.add(name);
       const figure = document.createElement("figure");
       const width = canvas.width / devicePixelRatio;
       Object.assign(canvas.style, { width: `${width}px`, height: `${canvas.height / devicePixelRatio}px` });
-      const text = draft ? `${caption} (${draft})` : caption;
+      const text = draft ? (caption ? `${caption} (${nameOf(studio)})` : nameOf(studio)) : caption || nameOf(studio);
       Object.assign(figure.dataset, { id: name, caption: `${heading} / ${text}`, ...(draft ? { draft } : {}) });
       const label = Object.assign(document.createElement("figcaption"), { textContent: text });
       label.style.width = `${width}px`;

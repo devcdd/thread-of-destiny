@@ -32,6 +32,9 @@ pnpm gallery diff before after      # 바뀐 칸만 전, 후, 바뀐 곳을 나�
 | `furniture-home`, `furniture-home-objet` | 각자의 집에 놓이는 크기의 가구와 오브제. 모든 칸의 배율이 같고 옆에 캐릭터가 선다 |
 | `furniture-ours`, `furniture-ours-objet` | 우리 방에 놓이는 크기의 가구와 오브제 |
 | `act-*` | 동작마다 8장을 시간 순서로 늘어놓은 것. 돌보기는 앱의 `petStage`를 그대로 돌린다 |
+| `draft-lineup`, `draft-look` | 남녀가 나란히 선 모습과, 눈과 입과 옷 몇 가지를 지금 것과 시안으로 번갈아 놓은 것 |
+| `draft-acts` | 손 흔들기, 걷는 한 걸음, 만나기의 안아주기를 지금 것과 시안으로 줄마다 놓은 것. 팔과 다리의 길이, 걸을 때 손발이 움직인 폭을 재서 JSON의 `notes`에 남긴다 |
+| `draft-room`, `draft-small` | 가구를 놓은 방과 가구 옆에 세운 모습, 지도 핀과 위젯 크기로 줄인 모습 |
 
 옷과 가구는 `options.ts`와 `home.ts`의 목록에서 읽어서 새로 더한 것도 저절로 나온다. 동작(`TAct`)을 더하면 `page/acts.ts`에 넣을 때까지 타입 검사가 막는다.
 
@@ -49,3 +52,5 @@ pnpm gallery shoot round --draft round --only character-top
 - 분홍 테두리가 시안이다. `--draft a,b`로 여러 개를 같이 볼 수 있다.
 - 칸은 지금 코드의 목록으로 만든다. 시안에만 있는 새 옷은 `options.ts`에 이름을 넣어야 칸이 생긴다.
 - 시안은 타입 검사를 받지 않는다. 고른 것은 제자리로 옮기고 시안 폴더는 지운다.
+- 시안 폴더에 `draft.json`을 두면 `label`이 칸의 이름표로 쓰이고, `extends`에 적은 다른 시안 위에 얹힌다. 치수 파일 하나만 다른 시안을 여럿 만들 때 쓴다.
+- `draft-acts`가 재는 값은 390px 화면의 px다. 어깨나 손의 자리를 옮긴 시안은 `rig.ts`에서 `MEASURE`(`page/drafts.ts`의 `IMeasure`)를 내보내야 옮긴 자리로 잰다.
