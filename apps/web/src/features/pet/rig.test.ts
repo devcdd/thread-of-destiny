@@ -174,6 +174,20 @@ describe("rig", () => {
     }
   });
 
+  it("팔꿈치를 굽힌 팔도 armTo로 구한 각도와 길이로 주먹이 그 자리에 간다", () => {
+    for (const [isRight, x, y, bend, fold] of [
+      [true, 166, 100, 0, 0.55],
+      [true, 172, 108, 5, 0.3],
+      [false, 34, 96, -6, 0.55],
+      [false, 26, 112, 0, 0.9],
+    ] as const) {
+      const hand = armTo(isRight, x, y, bend, 2, fold);
+      const pose = isRight ? { armR: hand.angle, reachR: hand.reach, foldR: fold, bend } : { armL: hand.angle, reachL: hand.reach, foldL: fold, bend };
+      const fist = moved(isRight ? "lift-r" : "lift-l", SPEC, pose, isRight ? 142.5 : 57.5, 163.5);
+      expect(Math.hypot(fist.x - x, fist.y - y), `${isRight ? "오른팔" : "왼팔"} ${x},${y}`).toBeLessThan(3);
+    }
+  });
+
   it("내린 팔을 늘이면 소매만 길어지고 팔의 굵기와 손의 크기는 그대로다", () => {
     const gapOf = (reach: number, from: readonly [number, number], to: readonly [number, number]) => {
       const pose = { armL: 0.5, reachL: reach };

@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { createActor, DUET_VARIANTS, GRIP, LINK_GAP, strideSeconds, type IWorld, type TAct, type THolding, type TMark } from "./actor";
 import type { ICharacterSpec } from "./parts.js";
-import { figureOf, toStage, warpOf } from "./rig";
+import { figureOf, liftsOf, toStage, warpOf } from "./rig";
 
 const createWorld = (overrides: Partial<IWorld> = {}) => {
   const marks: TMark[] = [];
@@ -540,11 +540,28 @@ describe("직접 몰기", () => {
 describe("둘이 하는 동작", () => {
   const SCALE = 0.83;
 
-  /** 상대 쪽 주먹이 화면의 어디에 있는지 */
-  const fistOf = (actor: TActor, side: -1 | 1) => {
+  /** 그림판의 한 점이 자세를 따라 화면의 어디로 가는지 */
+  const partAt = (actor: TActor, part: string, x: number, y: number) => {
     const out = { x: 0, y: 0 };
-    warpOf(side > 0 ? "arm-r" : "arm-l", figureOf(SPEC), actor.pose, actor.place)(100 + side * 42.5, 163.5, out);
+    warpOf(part, figureOf(SPEC), actor.pose, actor.place)(x, y, out);
     return out;
+  };
+
+  /** 상대 쪽 주먹이 화면의 어디에 있는지. 높이 들거나 굽힌 팔은 든 팔 그림으로 그린다 */
+  const fistOf = (actor: TActor, side: -1 | 1) => {
+    const arm = side > 0 ? "arm-r" : "arm-l";
+    const part = liftsOf(figureOf(SPEC), actor.pose).has(arm) ? arm.replace("arm", "lift") : arm;
+    return partAt(actor, part, 100 + side * 42.5, 163.5);
+  };
+
+  /** 머리 둘레에서 높이 y인 곳의 오른쪽 끝 */
+  const headEdgeAt = (actor: TActor, y: number) => {
+    let edge = -Infinity;
+    for (let turn = -90; turn <= 90; turn += 2) {
+      const at = partAt(actor, "head", 100 + 67 * Math.cos((turn * Math.PI) / 180), 86 + 66 * Math.sin((turn * Math.PI) / 180));
+      if (Math.abs(at.y - y) < 3 * SCALE) edge = Math.max(edge, at.x);
+    }
+    return edge;
   };
 
   /** 왼쪽에 선 lead가 gap(그림판 단위)만큼 떨어진 mate에게 청한다 */
@@ -691,24 +708,76 @@ describe("둘이 하는 동작", () => {
     step(0.6);
     expect(mate.face).toBe("surprised");
     expect(mate.front).toBeGreaterThan(lead.front);
+    // 앞에 그리는 쪽의 뒷머리가 뽀뽀하는 얼굴을 덮지 않는다.
+    expect(mate.pose.tuck).toBeLessThan(-0.9);
     expect(lead.pose.yaw).toBeGreaterThan(0.8);
     step(0.8);
     expect(mate.face).toBe("happy");
     expect(Math.min(mate.pose.armL, mate.pose.armR)).toBeGreaterThan(1.2);
   });
 
-  it("쓰다듬는 손은 쪼그려 앉은 상대의 머리 위쪽에 얹힌다", () => {
+  it("쓰다듬는 손은 앉아서 기대 온 상대의 머리 위쪽에 얹히고, 내 머리에 가리지 않는다", () => {
     for (const variant of [0, 1]) {
       const { lead, mate, step } = pair("caress", "petted", variant);
-      step(1.2);
-      const fist = fistOf(lead, 1);
-      const head = toStage(mate.place, 100, 86);
-      expect(mate.pose.sit, `변주 ${variant}`).toBeGreaterThan(0.9);
-      expect(fist.y, `변주 ${variant}`).toBeLessThan(head.y - 10 * SCALE);
-      expect(Math.abs(fist.x - head.x), `변주 ${variant}`).toBeLessThan(62 * SCALE);
-      step(1.8);
+      step(0.8);
+      step(1.2, () => {
+        const fist = fistOf(lead, 1);
+        const head = partAt(mate, "head", 100, 86);
+        expect(mate.pose.sit, `변주 ${variant}`).toBeGreaterThan(0.9);
+        expect(fist.y, `변주 ${variant}`).toBeLessThan(head.y - 14 * SCALE);
+        expect(Math.abs(fist.x - head.x), `변주 ${variant}`).toBeLessThan(46 * SCALE);
+        expect(fist.x, `변주 ${variant}`).toBeGreaterThan(headEdgeAt(lead, fist.y) + 4 * SCALE);
+      });
+      expect(lead.pose.tuck).toBeGreaterThan(0.9);
+      expect(mate.pose.tuck).toBeLessThan(-0.9);
+      step(1);
       expect(mate.pose.sit).toBeLessThan(0.05);
     }
+  });
+
+  it("쓰다듬기와 하이파이브는 든 팔의 소매를 1.5배까지만 늘이고, 뽀뽀는 팔을 늘이지 않는다", () => {
+    for (const [mine, theirs, gap, limit] of [
+      ["caress", "petted", 126, 1.5],
+      ["five", "five", 162, 1.5],
+      ["kiss", "blush", 126, 1.12],
+    ] as const) {
+      for (let variant = 0; variant < 3; variant += 1) {
+        const { lead, mate, step } = pair(mine, theirs, variant, gap);
+        let reach = 1;
+        step(3.4, () => (reach = Math.max(reach, lead.pose.reachL, lead.pose.reachR, mate.pose.reachL, mate.pose.reachR)));
+        expect(reach, `${mine} ${variant}`).toBeLessThanOrEqual(limit);
+      }
+    }
+  });
+
+  it("쓰다듬기와 뽀뽀를 받는 쪽은 몸을 0.95배 아래로 누르지 않고, 뛰지 않으면 1.05배 넘게 늘이지 않는다", () => {
+    for (const [mine, theirs] of [
+      ["caress", "petted"],
+      ["kiss", "blush"],
+    ] as const) {
+      for (let variant = 0; variant < 3; variant += 1) {
+        const { mate, step } = pair(mine, theirs, variant);
+        const seen = { low: 1, high: 1 };
+        step(3.4, () => {
+          seen.low = Math.min(seen.low, mate.place.stretchY);
+          seen.high = Math.max(seen.high, mate.place.stretchY);
+        });
+        expect(seen.low, `${theirs} ${variant}`).toBeGreaterThan(0.95);
+        // 마주 보고 뽀뽀한 뒤에는 둘이 폴짝 뛴다.
+        if (theirs === "petted" || variant < 2) expect(seen.high, `${theirs} ${variant}`).toBeLessThan(1.05);
+      }
+    }
+  });
+
+  it("볼을 잡은 손은 내 머리 밖으로 나와서, 늘어나는 볼의 끝을 따라간다", () => {
+    const { lead, mate, step } = pair("caress", "petted", 2);
+    step(0.7);
+    step(1.3, () => {
+      const fist = fistOf(lead, 1);
+      const cheek = partAt(mate, "head", 100 - 62, 108);
+      expect(Math.hypot(fist.x - cheek.x, fist.y - cheek.y)).toBeLessThan(12 * SCALE);
+      expect(fist.x).toBeGreaterThan(headEdgeAt(lead, fist.y) + 6 * SCALE);
+    });
   });
 
   it("볼을 잡아 늘이면 받는 쪽의 볼이 청한 쪽으로 당겨진다", () => {

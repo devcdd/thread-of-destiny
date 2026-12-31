@@ -183,9 +183,9 @@ const DUET_APART = 140;
 // 동작마다 두 사람의 가운데가 이만큼 떨어지게 다가선다. 머리 너비가 134라서 이보다 가까우면 머리가 겹친다.
 const HUG_APART = 72;
 const KISS_APART = 106;
-const PET_APART = 110;
-const CHEEK_APART = 118;
-const FIVE_APART = 162;
+const PET_APART = 116;
+const CHEEK_APART = 130;
+const FIVE_APART = 146;
 /** 안거나 입술이 닿는 때(초) */
 const HUG_AT = 0.52;
 /** 안은 팔을 푸는 때(초) */
@@ -206,6 +206,28 @@ const LINK_REACH = ARM_REACH;
 /** 손을 잡고 걸을 때 몸을 숙이는 정도와, 기운 몸의 각도를 팔의 각도로 되돌리는 비율 */
 const LINK_LEAN = 0.5;
 const LINK_LEVEL = 1.5;
+/** 쓰다듬는 손이 얹히는 자리. 상대 그림판에서 가운데에서 내 쪽으로 잰 거리와 높이다. 정수리는 팔이 닿지 않아서 머리 옆 위쪽이다 */
+const PET_HAND: IPoint = { x: 42, y: 70 };
+/** 쓰다듬는 팔의 팔꿈치를 굽히는 정도. ARM_FOLD보다 커야 팔이 내 얼굴 뒤로 간다 */
+const PET_FOLD = 0.55;
+/** 쓰다듬기를 받는 쪽이 고개를 움츠리는 깊이 */
+const PET_DUCK = 8;
+/** 토닥이는 손이 처음 닿는 때와 그 뒤의 간격(초) */
+const PAT_FROM = 0.5;
+const PAT_EVERY = 0.34;
+/** 볼을 잡는 손이 놓이는 자리. 상대의 가운데에서 내 쪽으로 잰 거리다 */
+const CHEEK_GRIP = 58;
+/** 볼을 잡는 팔의 팔꿈치를 굽히는 정도. ARM_FOLD보다 커야 팔이 내 얼굴 뒤로 간다 */
+const CHEEK_FOLD = 0.3;
+/** 볼을 잡아 늘이는 동안 볼이 청한 쪽으로 끌려 나오는 폭. 잡은 손과 늘어나는 볼이 같은 값을 쓴다 */
+const cheekPull = (t: number) => (4 + 5 * (1 - Math.cos((t - 0.5) * 7.5))) * ease((t - 0.42) / 0.2) * (1 - ease((t - 2.12) / 0.12));
+/** 하이파이브에서 손바닥이 만나는 높이. 위는 볼 아래의 틈이고 아래는 허리께다 */
+const FIVE_HIGH = 112;
+const FIVE_LOW = 150;
+/** 손바닥을 칠 때 어깨를 내미는 폭 */
+const FIVE_LEAN = 6;
+/** 다가서고 어깨를 내밀어도 모자란 만큼만 든 팔의 소매를 늘인다 */
+const FIVE_REACH = 1.45;
 const FIVE_JUMP = 22;
 const FIVE_AIR = 0.42;
 /** 앉으면 발바닥이 이만큼 올라가서, 그만큼 몸을 내려야 바닥에 앉는다 */
@@ -307,8 +329,6 @@ const REST: Record<TChannel, number> = {
 
 /** 손을 머리 옆으로 올리는 손 흔들기, 만세, 하품에서 소매를 늘이는 정도. 팔이 머리 너비의 반보다 짧아서 그대로 들면 손이 머리 뒤에 가린다 */
 const RAISED_REACH = 0.5;
-/** 쓰다듬기와 하이파이브가 아직 쓰는 긴 팔. 다가서는 거리를 고칠 때 ARM_REACH로 내린다 */
-const LONG_REACH = 1.8;
 /** 우산을 받친 팔은 허리를 밀어도 손이 손잡이에서 떨어지지 않을 만큼만 더 늘인다 */
 const GRIP_REACH = 1.2;
 /** 뛰어오르는 동작 동안 몸이 눌리고 늘어나는 용수철. 머리가 몸의 반이 넘어서 많이 출렁이면 머리가 옆으로 퍼져 보인다 */
@@ -482,11 +502,13 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       const point = mateAt(inward, y);
       return toRest(place, point.x, point.y);
     };
-    const handTo = (point: IPoint, max?: number) => armTo(side > 0, point.x, point.y, channels.bend.p, max);
-    const reachTo = (point: IPoint, k: number, max?: number) => {
-      const hand = handTo(point, max);
+    const handTo = (point: IPoint, max?: number, fold?: number) => armTo(side > 0, point.x, point.y, channels.bend.p, max, fold);
+    /** fold를 주면 팔꿈치를 굽혀서 팔이 얼굴 뒤로 가고 손만 머리 옆으로 나온다 */
+    const reachTo = (point: IPoint, k: number, max?: number, fold = 0) => {
+      const hand = handTo(point, max, fold);
       target[nearArm] = hand.angle * k;
       target[nearReach] = 1 + (hand.reach - 1) * k;
+      target[side > 0 ? "foldR" : "foldL"] = fold * k;
     };
     const cheer = (k: number) => {
       target[farArm] = Math.max(target[farArm], 0.95 * k);
@@ -825,6 +847,11 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         target.stretch = 0.05 * lean;
         target.mouth = 1 - 0.65 * lean;
         shut = lean > 0.35;
+        // 고개만 내밀지 않게 몸도 기울이고, 발돋움하면서 뒷발을 든다.
+        target.sway = side * 0.035 * lean;
+        target.rise = 2.5 * lean;
+        target[side > 0 ? "legLy" : "legRy"] = -6 * lean;
+        target[side > 0 ? "legLx" : "legRx"] = -side * 3 * lean;
         for (const peck of pecks) {
           if (!passed(peck, dt)) continue;
           const lips = mouth();
@@ -834,8 +861,8 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         }
         // 떨어진 뒤에는 수줍어서 몸을 꼰다.
         const shy = hold(last + 0.5, 2, 0.2, 0.2);
-        target.sway = Math.sin(t * 9) * 0.035 * shy;
-        target.armL = target.armR = -0.14 * shy;
+        target.sway += Math.sin(t * 9) * 0.035 * shy;
+        target.armL = target.armR = -0.14 * Math.max(shy, lean);
         if (isBoth) {
           if (passed(1.3, dt)) hop(13, 0.34);
           cheer(hold(1.3, 1.75, 0.12, 0.2));
@@ -849,6 +876,8 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         const pecks = kind === 1 ? [KISS_AT, KISS_AT + 0.34, KISS_AT + 0.68] : [KISS_AT];
         const last = pecks.at(-1)!;
         closeTo(isBoth ? KISS_APART + 14 : KISS_APART, near);
+        // 앞에 그리는 쪽이라, 상대 쪽 뒷머리를 숨기지 않으면 뽀뽀하는 얼굴을 덮는다.
+        tuck = side * ease(near * 1.6);
         const press = Math.max(...pecks.map(peck => hold(peck - 0.04, peck + (pecks.length > 1 ? 0.08 : 0.4), 0.07, 0.16)));
         if (isBoth) {
           const lean = hold(0.08, 1.05, KISS_AT - 0.1, 0.3);
@@ -866,12 +895,14 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         if (press > 0.02) dent = { x: 100 + side * 56, y: 106, dx: -side * 8 * press, dy: 0, reach: 34 };
         target.yaw = -side * 0.12 * near;
         target.tilt = -side * 0.05 * press;
+        target.headX = -side * 3 * press;
         target.rise = 5 * hold(KISS_AT, KISS_AT + 0.12, 0.06, 0.2);
         if (passed(KISS_AT, dt)) channels.stretch.v += 1.5;
         const glad = hold(last + 0.5, 2, 0.2, 0.22);
-        target.armL = target.armR = 1.62 * glad;
+        // 볼에 닿는 순간 어깨가 움찔한다.
+        target.armL = target.armR = Math.max(1.62 * glad, 0.3 * press);
         target.tilt += Math.sin(t * 10.5) * 0.06 * glad;
-        target.stretch = -0.045 * glad;
+        target.stretch = -0.03 * glad;
         if (glad > 0.4 && every(0.3, dt)) world.emit("heart", floatAt().x, floatAt().y, { size: 0.7 + world.random() * 0.5 });
         break;
       }
@@ -890,26 +921,37 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         const on = hold(0.3, 2.15, 0.25, 0.3);
         target.yaw = side * 0.7 * fade;
         if (kind === 2) {
-          // 볼을 잡고 말랑말랑 늘인다.
+          // 볼을 잡고 말랑말랑 늘인다. 당기면 손이 늘어나는 볼과 같이 내 쪽으로 온다.
           closeTo(CHEEK_APART, hold(0, 2.3, 0.3, 0.35));
-          const pull = 0.5 - 0.5 * Math.cos((t - 0.5) * 7.5);
-          reachTo(onMate(50 - 9 * pull * on, 108), on, LONG_REACH);
-          target.bend = side * 2 * on;
+          const pull = cheekPull(t);
+          reachTo(onMate(CHEEK_GRIP + pull, 108), on, 1 + RAISED_REACH, CHEEK_FOLD);
+          // 잡은 손과 늘어난 볼이 내 머리에 가리지 않게 머리를 뒤로 빼고, 당길 때는 몸도 같이 젖힌다.
+          target.bend = side * 5 * on;
+          target.sway = -side * 0.003 * pull * on;
+          target.headX = -side * 10 * on;
+          target.tilt = -side * 0.15 * on;
+          tuck = side * ease(on * 1.6);
           break;
         }
         closeTo(PET_APART, hold(0, 2.3, 0.3, 0.35));
-        // 상대가 앉아도 정수리는 어깨보다 한참 높아서, 발돋움하고 팔을 길게 뻗는다.
-        target.stretch = 0.06 * on;
-        target.rise = 3 * on;
-        target.bend = side * 3 * on;
-        target.headX = -side * 6 * on;
-        const beat = (t - 0.5) / 0.34;
-        // 0: 머리 위를 좌우로 문지른다, 1: 토닥토닥 두드린다.
+        // 상대가 앉아도 정수리는 어깨보다 한참 높아서, 발돋움하고 몸을 기울여 기대 온 머리에 손을 얹는다.
+        target.stretch = 0.04 * on;
+        target.rise = 5 * on;
+        target.bend = side * 6 * on;
+        target.sway = side * 0.03 * on;
+        // 든 손이 내 머리에 가리지 않게 머리를 반대쪽으로 기울인다.
+        target.headX = -side * 14 * on;
+        target.tilt = -side * 0.16 * on;
+        target.pitch = 0.15 * on;
+        tuck = side * ease(on * 1.6);
+        const beat = (t - PAT_FROM) / PAT_EVERY;
+        // 0: 머리를 좌우로 문지른다, 1: 토닥토닥 두드린다.
         const rub = kind === 1 ? 0 : Math.sin((t - 0.4) * 8.5);
         const up = kind === 1 ? Math.abs(Math.sin(beat * Math.PI)) : 0;
-        reachTo(onMate(36 + rub * 13, 46 + Math.abs(rub) * 5 - up * 13), on, 1.95);
-        if (kind === 1 && on > 0.8 && every(0.34, dt)) {
-          const hand = mateAt(36, 36);
+        // 토닥이는 손은 팔이 닿는 끝보다 조금 아래에 얹어야 뗄 자리가 남는다.
+        reachTo(onMate(PET_HAND.x + rub * 4 + up * 2, PET_HAND.y + Math.abs(rub) * 2 + (kind === 1 ? 4 - up * 8 : 0)), on, 1 + RAISED_REACH, PET_FOLD);
+        if (kind === 1 && on > 0.8 && Math.floor(beat) !== Math.floor(beat - dt / PAT_EVERY)) {
+          const hand = mateAt(PET_HAND.x, PET_HAND.y - 14);
           world.emit("sparkle", hand.x, hand.y, { size: 0.7, vy: -80 });
           world.haptic("light");
         }
@@ -921,38 +963,47 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         if (kind === 2) {
           closeTo(CHEEK_APART, hold(0, 2.3, 0.3, 0.35));
           const on = hold(0.42, 2.12, 0.2, 0.12);
-          const pull = 0.5 - 0.5 * Math.cos((t - 0.5) * 7.5);
+          tuck = side * ease(hold(0.3, 2.15, 0.25, 0.3) * 1.6);
+          const pull = cheekPull(t);
           // 놓으면 볼이 출렁이며 돌아간다.
           const wobble = Math.sin((t - 2.12) * 26) * Math.exp(-(t - 2.12) * 9) * (t > 2.12 ? 1 : 0);
-          dent = { x: 100 + side * 52, y: 108, dx: side * ((4 + 10 * pull) * on + 5 * wobble), dy: -1.5 * on, reach: 36 };
-          target.tilt = side * (0.05 + 0.05 * pull) * on;
-          target.bend = side * 2.5 * pull * on;
+          dent = { x: 100 + side * 52, y: 108, dx: side * (pull + 5 * wobble), dy: -1.5 * on, reach: 36 };
+          target.tilt = side * 0.007 * pull;
+          target.bend = side * 0.18 * pull;
           target.armL = 0.28 * on + Math.sin(t * 13) * 0.16 * on;
           target.armR = 0.28 * on - Math.sin(t * 13) * 0.16 * on;
           if (passed(2.2, dt)) world.emit("heart", floatAt().x, floatAt().y, { size: 1 });
           break;
         }
         closeTo(PET_APART, hold(0, 2.3, 0.3, 0.35));
+        // 몸을 누르는 대신 앉으면서 고개를 움츠리고 몸과 머리를 손 쪽으로 기댄다.
         const down = hold(0.1, 2.2, 0.26, 0.26);
         target.sit = down;
         target.rise = -SQUAT * down;
-        target.stretch = -0.14 * down;
-        target.bend = side * 3 * down;
+        target.stretch = -0.035 * down;
+        target.headY = PET_DUCK * down;
+        target.sway = side * 0.06 * down;
+        target.bend = side * 5 * down;
         target.armL = target.armR = 0.18 * down;
+        tuck = side * ease(down * 1.6);
         if (kind === 1) {
-          const beat = (t - 0.5) / 0.34;
-          target.tilt = side * 0.12 * down;
-          if (down > 0.8 && every(0.34, dt)) channels.stretch.v -= 0.9;
-          target.pitch = 0.1 * down * Math.abs(Math.cos(beat * Math.PI));
-        } else target.tilt = side * 0.12 * down + Math.sin((t - 0.4) * 8.5) * 0.04 * down;
+          const beat = (t - PAT_FROM) / PAT_EVERY;
+          const tap = Math.abs(Math.cos(beat * Math.PI)) ** 3 * (t > PAT_FROM ? 1 : 0);
+          target.tilt = side * 0.16 * down;
+          target.headY += 2.5 * tap * down;
+          target.pitch = (0.3 + 0.2 * tap) * down;
+        } else {
+          target.tilt = side * 0.16 * down + Math.sin((t - 0.4) * 8.5) * 0.035 * down;
+          target.pitch = 0.3 * down;
+        }
         if (passed(2.3, dt)) {
-          channels.stretch.v += 1.2;
+          channels.stretch.v += 0.5;
           world.emit("heart", floatAt().x, floatAt().y, { size: 1 });
         }
         break;
       }
       case "five": {
-        // 머리가 커서 손바닥은 두 볼 사이의 틈에서 만난다.
+        // 머리가 커서 손바닥은 두 볼 아래의 틈에서 만난다. 팔을 늘이는 대신 다가서서 어깨를 내민다.
         const palm = (y: number, back = 0): IPoint => ({ x: 100 + side * (between / 2 - 5 - back), y });
         const clap = (y: number, size: number) => {
           channels.stretch.v += 1.3;
@@ -962,23 +1013,32 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
           world.emit("pop", hit.x, hit.y, { vx: 0, vy: 0, size });
           for (const out of [-1, 0, 1]) world.emit("star", hit.x + out * 8 * place.scale, hit.y - 6 * place.scale, { vx: out * 150, vy: out === 0 ? -290 : -210, size: 0.6 * size });
         };
+        /** 어깨만 내밀고 머리는 제자리에 둬서 두 머리가 붙지 않는다 */
+        const lean = (k: number) => {
+          target.bend = side * FIVE_LEAN * k;
+          target.headX = -side * FIVE_LEAN * k;
+        };
         target.yaw = side * 0.62 * fade;
+        // 팔이 느리게 따라가면 치는 순간에 두 손이 닿지 않는다.
+        tempo[nearReach] = [9, 1];
+        tempo[nearArm] = [4.6, 0.6];
         const kind = variant % DUET_VARIANTS.five;
         if (kind === 1) {
           // 같이 뛰어올라 공중에서 친다.
           const HIT = 0.46;
-          closeTo(FIVE_APART - 8, hold(0, 1.2, 0.25, 0.3));
+          closeTo(FIVE_APART, hold(0, 1.2, 0.25, 0.3));
           const crouch = hold(0, 0.2, 0.12, 0.06);
           tempo.stretch = LEAP_TEMPO;
           if (crouch > 0) target.stretch = -0.1 * crouch;
           if (passed(0.24, dt)) jumpTo({ x, ground, lift: 0 }, FIVE_JUMP, FIVE_AIR, () => (channels.stretch.v -= LEAP_THUD));
           const back = span(HIT, HIT + 0.1) * (1 - span(HIT + 0.1, 0.72));
-          const swing = span(0.26, 0.4) * (1 - span(0.6, 0.78));
-          reachTo(palm(96, back * 14), swing, 1.9);
+          const swing = span(0.24, 0.38) * (1 - span(0.6, 0.78));
+          lean(swing);
+          reachTo(palm(FIVE_HIGH, back * 14), swing, FIVE_REACH);
           target[nearArm] -= 0.3 * crouch;
           target[farArm] = -0.3 * crouch + 0.9 * swing;
-          target[farReach] = 1 + 0.25 * swing;
-          if (passed(HIT, dt)) clap(96, 1.5);
+          target[farReach] = 1 + (ARM_REACH - 1) * swing;
+          if (passed(HIT, dt)) clap(FIVE_HIGH, 1.5);
           if (passed(0.24 + FIVE_AIR, dt) && isLead) world.emit("dust", place.x + (side * between * place.scale) / 2, ground - 4);
           cheer(hold(0.9, 1.3, 0.14, 0.2));
           break;
@@ -990,14 +1050,14 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
           closeTo(FIVE_APART, hold(0, 1.3, 0.25, 0.3));
           const low = hold(0.14, LOW + 0.03, 0.18, 0.14);
           const high = hold(0.62, HIGH + 0.12, 0.18, 0.2);
-          const lowHand = handTo(palm(162), LONG_REACH);
-          const highHand = handTo(palm(104, span(HIGH, HIGH + 0.1) * 12), 1.9);
+          lean(Math.max(low, high));
+          const lowHand = handTo(palm(FIVE_LOW), FIVE_REACH);
+          const highHand = handTo(palm(FIVE_HIGH, span(HIGH, HIGH + 0.1) * 12), FIVE_REACH);
           target[nearArm] = lowHand.angle * low + highHand.angle * high - 0.25 * hold(0.46, 0.6, 0.1, 0.08);
           target[nearReach] = 1 + (lowHand.reach - 1) * low + (highHand.reach - 1) * high;
-          target.bend = side * (3 * low + 2 * high);
-          target.stretch = -0.07 * low + 0.05 * high;
-          if (passed(LOW, dt)) clap(162, 1.1);
-          if (passed(HIGH, dt)) clap(104, 1.5);
+          target.stretch = -0.05 * low + 0.04 * high;
+          if (passed(LOW, dt)) clap(FIVE_LOW, 1.1);
+          if (passed(HIGH, dt)) clap(FIVE_HIGH, 1.5);
           if (passed(1.08, dt)) hop(15, 0.36);
           cheer(hold(1.08, 1.4, 0.12, 0.18));
           break;
@@ -1008,12 +1068,13 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         const wind = hold(0, 0.26, 0.16, 0.12);
         const swing = span(0.26, 0.4) * (1 - span(0.6, 0.76));
         const back = span(HIT, HIT + 0.08);
-        const hand = handTo(palm(104, back * 16), 1.9);
+        lean(swing);
+        const hand = handTo(palm(FIVE_HIGH, back * 16), FIVE_REACH);
         target[nearArm] = 1.95 * wind * (1 - swing) + hand.angle * swing;
         target[nearReach] = 1 + 0.2 * wind * (1 - swing) + (hand.reach - 1) * swing;
-        target.bend = side * (-5 * wind * (1 - swing) + 2 * swing);
+        target.bend += side * -5 * wind * (1 - swing);
         target.stretch = -0.08 * wind * (1 - swing);
-        if (passed(HIT, dt)) clap(104, 1.5);
+        if (passed(HIT, dt)) clap(FIVE_HIGH, 1.5);
         if (passed(0.8, dt)) hop(17, 0.38);
         cheer(hold(0.66, 1.28, 0.16, 0.2));
         break;

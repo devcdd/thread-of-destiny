@@ -388,21 +388,39 @@ const ARM_REST: IPoint = { x: HANDS.down.x - SHOULDER.x, y: HANDS.down.y - SHOUL
 /** 팔을 늘이는 기본 한도. 이보다 길면 팔이 막대처럼 보여서, 닿지 않는 거리는 다가서거나 몸을 기울여 줄인다 */
 export const ARM_REACH = 1.12;
 
+/** 팔꿈치를 fold만큼 굽힌 팔의 손이 어깨에서 놓이는 자리. 굽히지 않은 팔의 방향을 x축으로 잰다. full은 늘인 팔의 길이다 */
+const foldedHand = (full: number, fold: number): IPoint => {
+  if (fold < 0.001) return { x: full, y: 0 };
+  const from = full * ELBOW - ELBOW_ROUND;
+  const round = (ELBOW_ROUND * 2) / fold;
+  const rest = Math.max(0, full - from - ELBOW_ROUND * 2);
+  return { x: from + round * Math.sin(fold) + rest * Math.cos(fold), y: round * (1 - Math.cos(fold)) + rest * Math.sin(fold) };
+};
+
 /**
  * 내린 팔의 손이 그림판의 (x, y)에 닿는 팔 각도와 길이. bend는 그때 허리를 민 폭이다.
- * 팔이 못 가는 쪽이면 가장 가까운 각도로 자르고, 길이는 max배까지만 늘인다
+ * 팔이 못 가는 쪽이면 가장 가까운 각도로 자르고, 길이는 max배까지만 늘인다.
+ * fold를 주면 팔꿈치를 그만큼 굽힌 팔(liftedAt)로 닿는 값을 준다
  */
-export const armTo = (isRight: boolean, x: number, y: number, bend = 0, max = ARM_REACH): { angle: number; reach: number } => {
+export const armTo = (isRight: boolean, x: number, y: number, bend = 0, max = ARM_REACH, fold = 0): { angle: number; reach: number } => {
   const straight = x - bend * ramp(186, 122, y);
   const dx = (isRight ? 200 - straight : straight) - SHOULDER.x;
   const dy = y - SHOULDER.y;
   const turn = Math.atan2(dy, dx) - Math.atan2(ARM_REST.y, ARM_REST.x);
   const angle = Math.atan2(Math.sin(turn), Math.cos(turn));
-  return {
-    // 몸 안쪽 위는 팔이 돌아가지 않는 쪽이라 가장 높이 든 것으로 본다.
-    angle: angle < -1.2 ? ARM_LIMIT : clamp(angle, -0.5, ARM_LIMIT),
-    reach: clamp(Math.hypot(dx, dy) / Math.hypot(ARM_REST.x, ARM_REST.y), 0.8, max),
-  };
+  const long = Math.hypot(ARM_REST.x, ARM_REST.y);
+  const far = Math.hypot(dx, dy);
+  // 굽힌 팔은 같은 길이로도 손이 덜 멀리 가서, 손이 그 거리에 놓이는 길이를 찾는다.
+  let full = far;
+  for (let n = 0; fold > 0 && n < 3; n += 1) {
+    const hand = foldedHand(full, fold);
+    full *= far / Math.hypot(hand.x, hand.y);
+  }
+  const reach = clamp(full / long, 0.8, max);
+  const hand = foldedHand(long * reach, fold);
+  // 몸 안쪽 위는 팔이 돌아가지 않는 쪽이라 가장 높이 든 것으로 본다.
+  const raised = angle < -1.2 ? ARM_LIMIT : angle;
+  return { angle: clamp(raised - Math.atan2(hand.y, hand.x), -0.5, ARM_LIMIT), reach };
 };
 
 /** 높이 들어서 lifted로 바꿔 그릴 팔. 이름은 원래 팔의 부위다 */
