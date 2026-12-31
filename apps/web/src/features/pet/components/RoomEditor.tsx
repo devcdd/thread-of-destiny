@@ -2,7 +2,9 @@ import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type R
 import { FURNITURE_LABELS, HOME_LABELS } from "@/features/pet/home";
 import { createRoomBoard, type TRoomBoard } from "@/features/pet/room/roomBoard";
 import { freeSpotOf, leftOf, movedTo, placeOf, removalOf, withLook, type IRoom, type IRoomEdit, type IRoomPlan, type TPlace } from "@/features/pet/room/roomPlan";
+import type { TSheetPhase } from "@/features/pet/sheetPhase";
 import type { TSky } from "@/features/pet/stageRoom";
+import { FULL_VIEW_MS } from "@/features/pet/useFullView";
 import { itemId, splitItem } from "@/features/pet/wardrobe";
 import { useEscapeKey } from "@/shared/hooks/useEscapeKey";
 import { haptic } from "@/shared/lib/haptics";
@@ -67,6 +69,7 @@ export const RoomEditor = ({
   lead,
   done,
   side,
+  phase = "open",
   onShop,
   onEscape,
 }: {
@@ -90,6 +93,8 @@ export const RoomEditor = ({
   done: ReactNode;
   /** 위 버튼 줄 아래에 양 끝으로 벌려 두는 버튼. 가구를 고르거나 끄는 동안에는 가리지 않게 숨긴다 */
   side?: ReactNode;
+  /** 드나드는 단계. 돌보기 화면 위에 열 때만 넘긴다. 방은 다가오고 아래 칸은 화면 밑에서 올라온다 */
+  phase?: Exclude<TSheetPhase, "closed">;
   /** 상점으로 간다. 상점이 없는 예전 서버면 넘기지 않는다 */
   onShop?: (group: TRoomGroup) => void;
   onEscape: () => void;
@@ -197,9 +202,18 @@ export const RoomEditor = ({
   const isTakingOut = !!drag && !drag.isNew;
 
   return (
-    <section role="dialog" aria-modal aria-label={label} className="absolute inset-0 z-30 flex flex-col bg-paper text-ink lying:flex-row">
-      <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-[#bfe0f6]">
-        <canvas ref={canvasRef} aria-hidden className="absolute inset-0 size-full touch-none select-none [-webkit-touch-callout:none]" />
+    <section role="dialog" aria-modal aria-label={label} className={cx("absolute inset-0 z-30 flex flex-col text-ink lying:flex-row", phase === "open" && "bg-paper")}>
+      <div className={cx("relative min-h-0 min-w-0 flex-1 overflow-hidden", phase === "open" && "bg-[#bfe0f6]")}>
+        <canvas
+          ref={canvasRef}
+          aria-hidden
+          className={cx(
+            "absolute inset-0 size-full touch-none select-none [-webkit-touch-callout:none]",
+            phase === "opening" && "animate-[room-near_cubic-bezier(0.32,0.72,0,1)_backwards]",
+            phase === "closing" && "animate-[room-far_cubic-bezier(0.32,0.72,0,1)_forwards]",
+          )}
+          style={{ animationDuration: `${FULL_VIEW_MS}ms` }}
+        />
         <p className="sr-only">가구를 고른 뒤 방향키로 옮기고, Shift와 함께 누르면 크게 옮겨요. Delete로 치워요.</p>
         <ul className="sr-only">
           {room.items.map(item => (
@@ -247,7 +261,10 @@ export const RoomEditor = ({
         className={cx(
           "relative z-10 -mt-4 shrink-0 rounded-t-3xl bg-paper pt-1.5 pb-[max(0.6rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(45,43,40,0.12)]",
           "lying:mt-0 lying:flex lying:w-72 lying:flex-col lying:rounded-none lying:pr-[env(safe-area-inset-right)]",
+          phase === "opening" && "animate-[sheet-up_cubic-bezier(0.32,0.72,0,1)_backwards]",
+          phase === "closing" && "animate-[sheet-down_cubic-bezier(0.32,0.72,0,1)_forwards]",
         )}
+        style={{ animationDuration: `${FULL_VIEW_MS}ms` }}
       >
         {!loading ? (
           <>

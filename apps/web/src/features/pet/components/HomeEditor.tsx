@@ -1,12 +1,13 @@
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { useIsScreenActive } from "@/app/screenStack";
 import { useMapWeather } from "@/features/map/queries";
 import type { useDraftHistory } from "@/features/pet/draftHistory";
 import { FURNITURE_LABELS, HOME_LABELS } from "@/features/pet/home";
 import { editHome, HOME_ROOM, inOldSpots, itemsIn, type IFurnishedHome } from "@/features/pet/room/homePlan";
 import { lookOf, type IRoom } from "@/features/pet/room/roomPlan";
+import type { TSheetPhase } from "@/features/pet/sheetPhase";
 import { itemId } from "@/features/pet/wardrobe";
-import { ChevronIcon } from "@/shared/ui/ui";
+import { ChevronIcon, cx } from "@/shared/ui/ui";
 import { BackIcon, DoodleButton } from "./PetIcons";
 import { FloatButton, RoomEditor, type TRoomGroup } from "./RoomEditor";
 import type { IShopStart } from "./ShopPanel";
@@ -33,6 +34,7 @@ export const HomeEditor = ({
   canUse,
   gifted,
   isSaving,
+  phase,
   openShop,
   onOurRoom,
   onSave,
@@ -44,6 +46,7 @@ export const HomeEditor = ({
   canUse: (id: string) => boolean;
   gifted: string[];
   isSaving: boolean;
+  phase: Exclude<TSheetPhase, "closed">;
   openShop?: (start: IShopStart) => void;
   /** 만나기의 우리 방으로 간다 */
   onOurRoom: () => void;
@@ -52,7 +55,11 @@ export const HomeEditor = ({
 }) => {
   const isActive = useIsScreenActive();
   const weather = useMapWeather(undefined, undefined);
-  const { draft, change, undo, canUndo, isDirty, revert } = history;
+  const isClosing = phase === "closing";
+  // 버리고 나가면 고치던 방이 바로 원래대로 돌아가서, 사라지는 동안에는 나갈 때의 방을 그대로 보여 준다.
+  const heldRef = useRef(history);
+  if (!isClosing) heldRef.current = history;
+  const { draft, change, undo, canUndo, isDirty, revert } = heldRef.current;
   const names = Object.keys(FURNITURE_LABELS).filter(name => canUse(itemId("home", name)));
   const looks = SURFACES.flatMap(slot => Object.keys(HOME_LABELS[slot]).map(part => itemId(slot, part))).filter(canUse);
   // 원래 자리로 되돌아가 전과 같은 방이 되어도, 판이 끌어다 놓은 모습을 버리고 다시 그리게 한다.
@@ -63,12 +70,14 @@ export const HomeEditor = ({
     [draft, returned, names.join(), looks.join()],
   );
   return (
-    <div className="absolute inset-0 z-30 motion-safe:animate-[fade-in_180ms_ease-out]">
+    <div inert={isClosing} className={cx("absolute inset-0 z-30", isClosing ? "animate-[fade-out_260ms_ease-in-out_forwards]" : "motion-safe:animate-[fade-in_220ms_ease-out]")}>
       <RoomEditor
         label="집 꾸미기"
+        phase={phase}
         plan={HOME_ROOM}
         room={room}
         edit={edit => {
+          if (isClosing) return;
           const next = editHome(draft, edit);
           if (knowsSpots) return change(next);
           change(inOldSpots(next));
@@ -77,7 +86,7 @@ export const HomeEditor = ({
         undo={undo}
         canUndo={canUndo && !isSaving}
         sky={weather?.partner}
-        isOn={isActive}
+        isOn={isActive && !isClosing}
         gifted={gifted}
         idOf={name => name}
         lead={
@@ -107,7 +116,7 @@ export const HomeEditor = ({
           </>
         }
         onShop={openShop && (group => openShop(SHOP_STARTS[group]))}
-        onEscape={onClose}
+        onEscape={() => !isClosing && onClose()}
       />
     </div>
   );

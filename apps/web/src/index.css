@@ -335,6 +335,17 @@ body {
     translate: 0 100%;
   }
 }
+/* 집 꾸미기의 방은 돌보기보다 가까이 보여서, 들어갈 때 다가오고 나올 때 물러난다 */
+@keyframes room-near {
+  from {
+    scale: 0.88;
+  }
+}
+@keyframes room-far {
+  to {
+    scale: 0.88;
+  }
+}
 @keyframes gift-open {
   0% {
     opacity: 0;
@@ -1108,6 +1119,11 @@ body {
   }
   to {
     opacity: 1;
+  }
+}
+@keyframes fade-out {
+  to {
+    opacity: 0;
   }
 }
 

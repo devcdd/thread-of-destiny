@@ -264,6 +264,7 @@ export const PetGame = ({
   // 외형과 상점의 미리 보기는 방이 아니라 캐릭터를 크게 잡는다.
   const isFitting = mode === "dress" || mode === "shop";
   const phase = useSheetPhase(isFitting);
+  const homePhase = useSheetPhase(isDecorating);
   // 시트가 내려가는 동안에는 방금까지 보던 모드를 그대로 그린다.
   const [lastMode, setLastMode] = useState(mode);
   if (isFitting && mode !== lastMode) setLastMode(mode);
@@ -538,8 +539,9 @@ export const PetGame = ({
           )}
         </ModeFrame>
       )}
-      {isDecorating && (
+      {homePhase !== "closed" && (
         <HomeEditor
+          phase={homePhase}
           key={gifted.join()}
           history={room}
           knowsSpots={knowsSpots}

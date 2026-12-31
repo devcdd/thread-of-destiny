@@ -115,8 +115,8 @@ export const Room = ({
   const isElsewhere = !!reaction?.scene && reaction.scene !== "room" && reaction.scene !== "love";
   const framing: TFraming = isTouring ? (fullView?.isNear || isElsewhere ? "close" : "whole") : isWide ? "home" : "fitting";
   const hasFloats = isWide || isShrinking;
-  // 구경하는 동안에는 방과 캐릭터만 남기고, 패널이 올라오는 동안에는 패널보다 먼저 사라진다.
-  const isBare = isTouring || !isWide;
+  // 구경하는 동안에는 방과 캐릭터만 남기고, 꾸미기 화면이 덮으면 그 화면의 버튼과 겹쳐 비치지 않게 치우고, 패널이 올라오는 동안에는 패널보다 먼저 사라진다.
+  const isBare = isTouring || !isWide || isCovered;
   const toggleNear = () => {
     haptic("light");
     fullView?.toggleNear();
@@ -173,8 +173,11 @@ export const Room = ({
         float={gain && <CareGain key={gain.key} gain={gain} />}
       />
       {/* 버튼 사이 빈 자리를 눌러도 방이 눌리게 한다. */}
-      <div inert={isTouring} className={cx("pointer-events-none @container absolute inset-x-0 top-0 z-10 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] transition-opacity duration-200", isTouring && "opacity-0")}>
-        <div className="flex items-center justify-between *:pointer-events-auto">{topBar}</div>
+      <div inert={isTouring} className={cx("pointer-events-none @container absolute inset-x-0 top-0 z-10 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] transition-opacity duration-200", (isTouring || isCovered) && "opacity-0")}>
+        {/* 패널이 드나들면 버튼이 통째로 바뀌어서, 방이 움직이는 동안 새 버튼이 배어 나오게 한다. */}
+        <div key={String(isWide)} className="flex items-center justify-between *:pointer-events-auto motion-safe:animate-[fade-in_260ms_ease-out]">
+          {topBar}
+        </div>
         {hasFloats && hud && (
           <div inert={isBare} className={cx("mt-2 *:pointer-events-auto motion-safe:animate-[fade-in_260ms_ease-out]", floats)}>
             {hud}
@@ -197,7 +200,7 @@ export const Room = ({
             </div>
             {fullView && (
               <>
-                <RailKey label={isTouring ? "원래대로" : "구경하기"} className={cx("pointer-events-auto transition-opacity duration-200", !isWide && "opacity-0")}>
+                <RailKey label={isTouring ? "원래대로" : "구경하기"} className={cx("pointer-events-auto transition-opacity duration-200", (!isWide || isCovered) && "opacity-0")}>
                   <DoodleButton
                     label={isTouring ? "원래대로 보기" : "방 구경하기"}
                     disabled={!isWide}
