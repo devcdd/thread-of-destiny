@@ -1,16 +1,14 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
-import { navigate } from "@/app/router";
 import { FURNITURE_LABELS, HOME_LABELS } from "@/features/pet/home";
 import { createRoomBoard, type TRoomBoard } from "@/features/pet/room/roomBoard";
 import { freeSpotOf, leftOf, movedTo, placeOf, removalOf, withLook, type IRoom, type IRoomEdit, type IRoomPlan, type TPlace } from "@/features/pet/room/roomPlan";
-import type { TSharedRoom } from "@/features/pet/room/useSharedRoom";
 import type { TSky } from "@/features/pet/stageRoom";
-import { itemId } from "@/features/pet/wardrobe";
+import { itemId, splitItem } from "@/features/pet/wardrobe";
 import { useEscapeKey } from "@/shared/hooks/useEscapeKey";
 import { haptic } from "@/shared/lib/haptics";
 import { isTextField } from "@/shared/lib/keyboard";
-import { newId } from "@/shared/lib/newId";
-import { LoadState } from "@/shared/ui/LoadState";
+import { topOverlay } from "@/shared/lib/overlays";
+import { LoadState, type ILoadQuery } from "@/shared/ui/LoadState";
 import { cx, TAP_AREA_Y } from "@/shared/ui/ui";
 import { ChipRow } from "./ChipRow";
 import { FurnitureThumb } from "./FurnitureThumb";
@@ -19,9 +17,9 @@ import { DoodleButton, ShopIcon, UndoIcon } from "./PetIcons";
 import { LazyArt, PickTile } from "./PickTile";
 
 type TSurface = "wall" | "pattern" | "floor" | "curtain";
-type TGroup = `put:${TPlace}` | TSurface;
+export type TRoomGroup = `put:${TPlace}` | TSurface;
 
-const GROUPS: { key: TGroup; label: string }[] = [
+const GROUPS: { key: TRoomGroup; label: string }[] = [
   { key: "put:floor", label: "가구" },
   { key: "put:small", label: "소품" },
   { key: "put:rug", label: "러그" },
@@ -33,7 +31,13 @@ const GROUPS: { key: TGroup; label: string }[] = [
   { key: "curtain", label: "커튼" },
 ];
 
-const placeIn = (group: TGroup) => (group.startsWith("put:") ? (group.slice(4) as TPlace) : undefined);
+/** 상품이 들어 있는 분류 */
+const groupOf = (id: string): TRoomGroup => {
+  const { slot, part } = splitItem(id);
+  return slot === "home" ? `put:${placeOf(part)}` : (slot as TSurface);
+};
+
+const placeIn = (group: TRoomGroup) => (group.startsWith("put:") ? (group.slice(4) as TPlace) : undefined);
 
 /** 방향키 한 번에 옮기는 거리. Shift를 누르면 크게 옮긴다 */
 const NUDGE = 8;
@@ -47,33 +51,59 @@ const HINT_MS = 7000;
 
 const reducesMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
-/** 우리 방 꾸미기. 만나기 위를 덮고, 바꾸는 대로 바로 저장한다 */
+/** 가구를 끌어다 놓는 방 꾸미기. 화면을 통째로 덮는다. 바꾼 것은 edit으로 넘기고, 언제 저장할지는 부르는 쪽이 정한다 */
 export const RoomEditor = ({
+  label,
   plan,
-  ours: { query, room, edit, undo, canUndo },
+  room,
+  edit,
+  undo,
+  canUndo,
+  loading,
   sky,
   isOn,
-  hasShop,
-  onClose,
+  gifted = [],
+  idOf,
+  lead,
+  done,
+  side,
+  onShop,
+  onEscape,
 }: {
+  label: string;
   plan: IRoomPlan;
-  ours: TSharedRoom;
+  room: IRoom;
+  edit: (change: IRoomEdit) => void;
+  undo: () => void;
+  canUndo: boolean;
+  /** 방을 아직 받지 못했으면 기다리는 쿼리를 넘긴다 */
+  loading?: ILoadQuery;
   sky: TSky | null | undefined;
   /** 화면이 보이는 동안만 그린다 */
   isOn: boolean;
-  hasShop: boolean;
-  onClose: () => void;
+  /** 꾸미러 온 받은 선물의 상품 id. 처음에 그 분류를 펼치고 놓기 전까지 칸에 표시한다 */
+  gifted?: readonly string[];
+  /** 새로 놓을 가구의 id */
+  idOf: (name: string) => string;
+  /** 위 버튼 줄의 맨 앞과 맨 끝에 두는 버튼 */
+  lead?: ReactNode;
+  done: ReactNode;
+  /** 위 버튼 줄 아래에 양 끝으로 벌려 두는 버튼. 가구를 고르거나 끄는 동안에는 가리지 않게 숨긴다 */
+  side?: ReactNode;
+  /** 상점으로 간다. 상점이 없는 예전 서버면 넘기지 않는다 */
+  onShop?: (group: TRoomGroup) => void;
+  onEscape: () => void;
 }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
   const trayRef = useRef<HTMLDivElement>(null);
   const barRef = useRef<HTMLDivElement>(null);
   const boardRef = useRef<TRoomBoard>(undefined);
-  const [group, setGroup] = useState<TGroup>("put:floor");
+  const [group, setGroup] = useState<TRoomGroup>(() => (gifted[0] ? groupOf(gifted[0]) : "put:floor"));
   const [selectedId, setSelectedId] = useState<string>();
   const [drag, setDrag] = useState<{ isNew: boolean; isOut: boolean }>();
   const [isWhole, setIsWhole] = useState(false);
   const [hasHint, setHasHint] = useState(true);
-  const isReady = !!query.data;
+  const isReady = !loading;
   const selected = room.items.find(item => item.id === selectedId);
 
   const editRef = useRef(edit);
@@ -114,7 +144,7 @@ export const RoomEditor = ({
 
   useEffect(() => boardRef.current?.setPaused(!isOn), [isOn]);
 
-  useEscapeKey(() => (selectedId ? boardRef.current?.select(undefined) : onClose()));
+  useEscapeKey(() => (selectedId ? boardRef.current?.select(undefined) : onEscape()));
 
   const change = (next: IRoomEdit) => {
     haptic("light");
@@ -127,7 +157,7 @@ export const RoomEditor = ({
     change(removalOf(plan, room.items, selected.id));
   };
   const add = (name: string) => {
-    const id = newId();
+    const id = idOf(name);
     change({ put: [{ id, name, flip: false, ...freeSpotOf(plan, room.items, name, boardRef.current!.middle) }] });
     // 바뀐 방을 판이 받은 뒤라야 놓은 자리를 안다.
     requestAnimationFrame(() => boardRef.current?.select(id));
@@ -143,7 +173,8 @@ export const RoomEditor = ({
   const keys = useRef<(event: KeyboardEvent) => void>(undefined);
   useLayoutEffect(() => {
     keys.current = event => {
-      if (!selected || event.metaKey || event.ctrlKey || event.altKey || isTextField(document.activeElement)) return;
+      // 버릴지 묻는 창이 떠 있는 동안에 누른 키는 그 창의 것이다.
+      if (!selected || topOverlay() || event.metaKey || event.ctrlKey || event.altKey || isTextField(document.activeElement)) return;
       const step = NUDGES[event.key];
       if (step) {
         event.preventDefault();
@@ -166,7 +197,7 @@ export const RoomEditor = ({
   const isTakingOut = !!drag && !drag.isNew;
 
   return (
-    <section role="dialog" aria-modal aria-label="우리 방 꾸미기" className="absolute inset-0 z-30 flex flex-col bg-paper text-ink lying:flex-row">
+    <section role="dialog" aria-modal aria-label={label} className="absolute inset-0 z-30 flex flex-col bg-paper text-ink lying:flex-row">
       <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden bg-[#bfe0f6]">
         <canvas ref={canvasRef} aria-hidden className="absolute inset-0 size-full touch-none select-none [-webkit-touch-callout:none]" />
         <p className="sr-only">가구를 고른 뒤 방향키로 옮기고, Shift와 함께 누르면 크게 옮겨요. Delete로 치워요.</p>
@@ -181,17 +212,19 @@ export const RoomEditor = ({
         </ul>
 
         <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] *:pointer-events-auto">
+          {lead}
           <DoodleButton label="되돌리기" disabled={!canUndo} onClick={() => (haptic("light"), undo())} className="text-[#2d2b28] transition-opacity disabled:opacity-45">
             <UndoIcon className="size-7" />
           </DoodleButton>
           <FloatButton onClick={() => (haptic("selection"), boardRef.current?.toggleWhole())}>{isWhole ? "크게 보기" : "전체 보기"}</FloatButton>
-          <button autoFocus type="button" onClick={onClose} className="game-key ml-auto h-11 shrink-0 rounded-full px-5.5 text-[1rem] font-bold outline-offset-2 [--key:#ffb65c]">
-            완료
-          </button>
+          {done}
         </div>
+        {side && !selected && !drag && (
+          <div className="pointer-events-none absolute inset-x-0 top-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)] z-10 flex items-center justify-between px-3 *:pointer-events-auto">{side}</div>
+        )}
 
         {hasHint && isReady && !canUndo && !drag && (
-          <p className="pointer-events-none absolute inset-x-0 top-[calc(max(0.75rem,env(safe-area-inset-top))+4rem)] z-10 mx-auto w-fit max-w-[calc(100%-1.5rem)] rounded-full bg-[#4a332b]/80 px-3.5 py-1.5 text-center text-[0.85rem] font-bold break-keep text-white">
+          <p className={cx("pointer-events-none absolute inset-x-0 z-10 mx-auto w-fit max-w-[calc(100%-1.5rem)] rounded-full bg-[#4a332b]/80 px-3.5 py-1.5 text-center text-[0.85rem] font-bold break-keep text-white", side ? "top-[calc(max(0.75rem,env(safe-area-inset-top))+7rem)]" : "top-[calc(max(0.75rem,env(safe-area-inset-top))+4rem)]")}>
             가구를 방으로 끌어다 놓아요
           </p>
         )}
@@ -216,19 +249,19 @@ export const RoomEditor = ({
           "lying:mt-0 lying:flex lying:w-72 lying:flex-col lying:rounded-none lying:pr-[env(safe-area-inset-right)]",
         )}
       >
-        {isReady ? (
+        {!loading ? (
           <>
             <div className="shrink-0 px-4 sm:px-6">
               <ChipRow label="꾸미기 분류" items={GROUPS} value={group} onChange={setGroup} />
             </div>
             {place ? (
-              <FurnitureTray key={group} place={place} room={room} hasShop={hasShop} selectedName={selected?.name} boardRef={boardRef} onAdd={add} onFind={find} />
+              <FurnitureTray key={group} place={place} room={room} gifted={gifted} selectedName={selected?.name} boardRef={boardRef} idOf={idOf} onAdd={add} onFind={find} onShop={onShop && (() => onShop(group))} />
             ) : (
-              <SurfaceTray key={group} slot={group as TSurface} room={room} hasShop={hasShop} onPick={part => change({ look: withLook(room.look, group as TSurface, part) })} />
+              <SurfaceTray key={group} slot={group as TSurface} room={room} gifted={gifted} onPick={part => change({ look: withLook(room.look, group as TSurface, part) })} onShop={onShop && (() => onShop(group))} />
             )}
           </>
         ) : (
-          <LoadState query={query} className="py-10" />
+          <LoadState query={loading} className="py-10" />
         )}
         {isTakingOut && (
           <div aria-hidden className={cx("pointer-events-none absolute inset-0 flex items-center justify-center gap-2 rounded-t-3xl text-[0.95rem] font-bold lying:rounded-none", drag.isOut ? "bg-thread text-paper" : "bg-paper/92 text-muted")}>
@@ -241,7 +274,7 @@ export const RoomEditor = ({
   );
 };
 
-const FloatButton = ({ onClick, children }: { onClick: () => void; children: ReactNode }) => (
+export const FloatButton = ({ onClick, children }: { onClick: () => void; children: ReactNode }) => (
   <button type="button" onClick={onClick} className={cx("game-key h-9 shrink-0 rounded-full px-3.5 text-[0.88rem] font-bold", TAP_AREA_Y)}>
     {children}
   </button>
@@ -255,22 +288,30 @@ const ART_SIZE = 58;
 const FurnitureTray = ({
   place,
   room,
-  hasShop,
+  gifted,
   selectedName,
   boardRef,
+  idOf,
   onAdd,
   onFind,
+  onShop,
 }: {
   place: TPlace;
   room: IRoom;
-  hasShop: boolean;
+  gifted: readonly string[];
   selectedName?: string;
   boardRef: { current: TRoomBoard | undefined };
+  idOf: (name: string) => string;
   onAdd: (name: string) => void;
   onFind: (name: string) => void;
+  onShop?: () => void;
 }) => {
   const press = useRef<{ pointerId: number; x: number; y: number; isTaken: boolean }>(undefined);
-  const names = Object.keys(FURNITURE_LABELS).filter(name => (room.stock[name] ?? 0) > 0 && placeOf(name) === place);
+  const isGifted = (name: string) => gifted.includes(itemId("home", name));
+  const names = Object.keys(FURNITURE_LABELS)
+    .filter(name => (room.stock[name] ?? 0) > 0 && placeOf(name) === place)
+    // 받은 선물이 줄 밖에 있으면 꾸미러 와서도 찾지 못한다.
+    .sort((a, b) => Number(isGifted(b)) - Number(isGifted(a)));
 
   const move = (event: PointerEvent<HTMLButtonElement>, name: string) => {
     const now = press.current;
@@ -279,7 +320,7 @@ const FurnitureTray = ({
     if (leftOf(room, name) <= 0 || Math.hypot(event.clientX - now.x, event.clientY - now.y) < TAKE_SLOP) return;
     now.isTaken = true;
     event.currentTarget.setPointerCapture(event.pointerId);
-    boardRef.current?.take({ id: newId(), name, x: 0, y: 0, flip: false }, event);
+    boardRef.current?.take({ id: idOf(name), name, x: 0, y: 0, flip: false }, event);
   };
   const end = (event: PointerEvent<HTMLButtonElement>, isDropped: boolean) => {
     if (press.current?.pointerId !== event.pointerId) return;
@@ -292,11 +333,12 @@ const FurnitureTray = ({
       {names.map(name => {
         const left = leftOf(room, name);
         const isAllPlaced = left <= 0;
+        const isGift = isGifted(name) && !isAllPlaced;
         return (
           <button
             key={name}
             type="button"
-            aria-label={isAllPlaced ? `${FURNITURE_LABELS[name]}, 다 놓았어요. 방에서 찾기` : `${FURNITURE_LABELS[name]} 놓기, ${left}개 남음`}
+            aria-label={isAllPlaced ? `${FURNITURE_LABELS[name]}, 다 놓았어요. 방에서 찾기` : `${FURNITURE_LABELS[name]} 놓기, ${isGift ? "받은 선물이에요" : `${left}개 남음`}`}
             onPointerDown={event => {
               if (event.pointerType !== "mouse" || event.button === 0) press.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, isTaken: false };
             }}
@@ -319,17 +361,18 @@ const FurnitureTray = ({
               <FurnitureThumb name={name} size={ART_SIZE} />
             </span>
             <span className={cx("w-full truncate px-1 text-center text-[0.72rem] leading-5", isAllPlaced && "text-muted")}>{isAllPlaced ? "놓았어요" : FURNITURE_LABELS[name]}</span>
+            {isGift && <span className="absolute top-1 left-1 rounded-full bg-thread px-1.5 text-[0.65rem] leading-4 font-bold text-paper">선물</span>}
             {left > 1 && <span className="absolute top-1 right-1 min-w-5 rounded-full bg-[#e8695a] px-1.5 text-center text-[0.72rem] leading-5 font-bold text-white shadow-[0_1px_2px_rgb(58_34_24/0.35)]">{left}</span>}
           </button>
         );
       })}
       {names.length === 0 && <p className="flex h-22 items-center px-1 text-[0.85rem] break-keep text-muted">아직 놓을 것이 없어요</p>}
-      {hasShop && <ShopTile />}
+      {onShop && <ShopTile onClick={onShop} />}
     </div>
   );
 };
 
-const SurfaceTray = ({ slot, room, hasShop, onPick }: { slot: TSurface; room: IRoom; hasShop: boolean; onPick: (part: string) => void }) => {
+const SurfaceTray = ({ slot, room, gifted, onPick, onShop }: { slot: TSurface; room: IRoom; gifted: readonly string[]; onPick: (part: string) => void; onShop?: () => void }) => {
   const parts = Object.keys(HOME_LABELS[slot]).filter(part => room.looks.includes(itemId(slot, part)) || room.look[slot] === part);
   return (
     <div role="group" aria-label={GROUPS.find(({ key }) => key === slot)?.label} className={ROW}>
@@ -337,7 +380,7 @@ const SurfaceTray = ({ slot, room, hasShop, onPick }: { slot: TSurface; room: IR
         const isOn = room.look[slot] === part;
         return (
           <div key={part} className="flex w-22 shrink-0 flex-col lying:w-[calc((100%-0.5rem)/2)]">
-            <PickTile label={HOME_LABELS[slot][part]!} isOn={isOn} onClick={() => !isOn && onPick(part)}>
+            <PickTile label={HOME_LABELS[slot][part]!} isOn={isOn} isGifted={gifted.includes(itemId(slot, part))} onClick={() => !isOn && onPick(part)}>
               <LazyArt isEager className="aspect-[12/8]">
                 <HomeItemArt home={{ ...room.look, furniture: [] }} slot={slot} part={part} />
               </LazyArt>
@@ -346,15 +389,15 @@ const SurfaceTray = ({ slot, room, hasShop, onPick }: { slot: TSurface; room: IR
           </div>
         );
       })}
-      {hasShop && <ShopTile />}
+      {onShop && <ShopTile onClick={onShop} />}
     </div>
   );
 };
 
-const ShopTile = () => (
+const ShopTile = ({ onClick }: { onClick: () => void }) => (
   <button
     type="button"
-    onClick={() => navigate("/gifts/pet?tab=shop")}
+    onClick={onClick}
     className="flex min-h-22 w-20 shrink-0 flex-col items-center justify-center gap-0.5 rounded-2xl border border-dashed border-ink/30 text-[0.72rem] leading-tight text-muted active:scale-95 lying:w-[calc((100%-1rem)/3)]"
   >
     <ShopIcon className="size-7" />

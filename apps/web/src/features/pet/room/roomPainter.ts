@@ -4,7 +4,7 @@ import type { IDrawable, IGlow } from "@/features/pet/meet/venuePieces";
 import type { IStagePlaced } from "@/features/pet/painter";
 import { cordsAbove, createRoom, drawItem, FLOOR_END, isItemLit, isPlayingMusic, lightItem, LIGHTS, pokeItem, sculptItem, shadeUnder, updateItem, type IItem, type IRoomOptions, type TLayer, type TMover, type TSky } from "@/features/pet/stageRoom";
 import { artOf, bakeArt, linesOf } from "./roomArt";
-import { OUR_ROOM, settle, type IPlacedItem, type IRoom, type IRoomPlan } from "./roomPlan";
+import { frameOf, OUR_ROOM, settle, type IPlacedItem, type IRoom, type IRoomPlan } from "./roomPlan";
 
 /** 가구를 원하는 데에 놓은 방을 canvas에 그린다. 벽과 바닥, 창문은 stageRoom의 것을 도면의 폭만큼 쓰고, 가구는 놓인 자리와 배율대로 따로 그린다. 만나기 장면과 꾸미기 화면이 같이 쓴다 */
 
@@ -17,14 +17,6 @@ interface IFigure {
 }
 
 const HELD_LIFT = 10;
-
-/** 놓인 가구가 방에서 차지하는 네모. 천장에 거는 것은 긴 줄을 빼고 잰다 */
-export const frameOf = ({ place, x, y, k, width, height }: IPlacedItem): IBox => ({
-  left: x - width / 2,
-  right: x + width / 2,
-  top: place === "wall" ? y - height / 2 : place === "ceiling" ? Math.max(y - height, y - 90 * k) : y - height,
-  bottom: place === "wall" ? y + height / 2 : y,
-});
 
 export type TRoomHit = { kind: "item"; item: IPlacedItem } | { kind: "window" };
 

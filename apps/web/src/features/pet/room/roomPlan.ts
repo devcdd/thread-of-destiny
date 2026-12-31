@@ -1,4 +1,5 @@
 import { applyHomeItem, DEFAULT_HOME, FURNITURE_LABELS, FURNITURE_ZONES, sanitizeHome, type IHome, type TFurnitureZone } from "@/features/pet/home";
+import type { IBox } from "@/features/pet/ink";
 import type { ISeat } from "@/features/pet/meet/venues";
 import { SEATS, type TLayer } from "@/features/pet/stageRoom";
 import { artOf } from "./roomArt";
@@ -26,12 +27,18 @@ export interface IRoomPlan {
   door: { x: number; ground: number };
   /** 벽에서 문이 차지하는 자리. 벽 장식이 여기 걸리면 문 뒤로 가려진다 */
   doorWall: { left: number; right: number; top: number };
+  /** 문 앞에 세우는 것이 물러날 수 있는 맨 뒤. 이보다 뒤로 끌면 문을 막아서 옆이나 앞으로 민다. 없으면 막지 않는다 */
+  doorstep?: number;
+  /** 꾸미기를 열 때 화면 가운데에 두는 x. 없으면 방의 한가운데다 */
+  middle?: number;
   /** 가구를 놓을 수 있는 바닥의 앞뒤. wallside보다 뒤에 놓은 것은 모두 벽에 붙인 것이라, 앞뒤를 가리지 않고 놓은 순서로 겹친다 */
   floor: { back: number; wallside: number; front: number };
   /** 작은 것을 얹는 창틀의 높이와, 거기 얹은 것의 깊이 */
   sill: { y: number; ground: number };
   /** 그림에 곱하는 배율. ground는 놓은 깊이고, 벽과 천장에 거는 것은 깊이가 없다 */
   scaleOf: (name: string, ground?: number) => number;
+  /** 칸을 눌러서 놓을 때 먼저 보는 자리. 다른 것이 막고 있거나 없으면 rows에서 찾는다 */
+  spotOf?: (name: string) => { x: number; y: number } | undefined;
   /** 칸을 눌러서 놓을 때 빈자리를 찾아보는 높이 */
   rows: Record<TPlace, readonly number[]>;
   /** 가구를 찍는 순서. back과 wall은 캐릭터보다 늘 뒤에 있고, floor만 캐릭터와 앞뒤를 견준다 */
@@ -150,6 +157,14 @@ export interface IPlacedItem extends IRoomItem {
   on?: string;
 }
 
+/** 놓인 가구가 방에서 차지하는 네모. 천장에 거는 것은 긴 줄을 빼고 잰다 */
+export const frameOf = ({ place, x, y, k, width, height }: IPlacedItem): IBox => ({
+  left: x - width / 2,
+  right: x + width / 2,
+  top: place === "wall" ? y - height / 2 : place === "ceiling" ? Math.max(y - height, y - 90 * k) : y - height,
+  bottom: place === "wall" ? y + height / 2 : y,
+});
+
 interface ITop {
   id?: string;
   left: number;
@@ -169,15 +184,11 @@ const topsOf = ({ windows, sill }: IRoomPlan, placed: readonly IPlacedItem[]): I
 /** 끌어온 자리가 윗면에서 이만큼 안쪽이면 얹는다 */
 const TOP_REACH = { x: 16, y: 40 };
 
-/** 문과 겹치는 벽 장식을 문 왼쪽, 오른쪽, 위 가운데 가장 가까운 빈자리로 민다 */
-const besideDoor = ({ left, right, ceiling, doorWall }: IRoomPlan, x: number, y: number, halfWidth: number, halfHeight: number) => {
-  if (x + halfWidth <= doorWall.left || x - halfWidth >= doorWall.right || y + halfHeight <= doorWall.top) return { x, y };
-  const spots = [
-    { x: doorWall.left - halfWidth, y },
-    { x: doorWall.right + halfWidth, y },
-    { x, y: doorWall.top - halfHeight },
-  ].filter(at => at.x - halfWidth >= left && at.x + halfWidth <= right && at.y - halfHeight >= ceiling);
-  return spots.sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0] ?? { x, y };
+/** 문 왼쪽과 오른쪽, 그리고 clear 가운데 (x, y)에서 가장 가까운 자리. 방 밖으로 나가는 자리는 뺀다 */
+const besideDoor = ({ left, right, doorWall }: IRoomPlan, x: number, y: number, halfWidth: number, clear: { x: number; y: number } | undefined) => {
+  if (x + halfWidth <= doorWall.left || x - halfWidth >= doorWall.right) return { x, y };
+  const sides = [doorWall.left - halfWidth, doorWall.right + halfWidth].filter(at => at - halfWidth >= left && at + halfWidth <= right).map(at => ({ x: at, y }));
+  return [...sides, ...(clear ? [clear] : [])].sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0] ?? { x, y };
 };
 
 const settleOne = (plan: IRoomPlan, item: IRoomItem, tops: readonly ITop[]): IPlacedItem => {
@@ -192,8 +203,10 @@ const settleOne = (plan: IRoomPlan, item: IRoomItem, tops: readonly ITop[]): IPl
   if (place === "wall") {
     const half = (box.height * size) / 2;
     const halfWidth = (box.width * size) / 2;
-    const spot = besideDoor(plan, clamp(item.x, left + halfWidth, right - halfWidth), clamp(item.y, ceiling + half + 6, foot - half - 8), halfWidth, half);
-    return at(spot.x, spot.y, size, 0);
+    const spot = { x: clamp(item.x, left + halfWidth, right - halfWidth), y: clamp(item.y, ceiling + half + 6, foot - half - 8) };
+    const above = plan.doorWall.top - half;
+    const { x, y } = spot.y <= above ? spot : besideDoor(plan, spot.x, spot.y, halfWidth, above - half >= ceiling ? { x: spot.x, y: above } : undefined);
+    return at(x, y, size, 0);
   }
   // 줄이 천장에 닿아 있어야 해서, 그림에 그려 둔 줄의 길이보다 낮게는 내리지 않는다.
   if (place === "ceiling") return at(item.x, clamp(item.y, ceiling + 84 * size, ceiling + box.height * size - 4), size, floor.front);
@@ -204,7 +217,13 @@ const settleOne = (plan: IRoomPlan, item: IRoomItem, tops: readonly ITop[]): IPl
     if (near) return at(clamp(item.x, near.left, near.right), near.y, plan.scaleOf(item.name, near.ground), near.ground, near.id);
   }
   const y = clamp(item.y, place === "rug" ? floor.back + box.height * size : floor.back, place === "rug" ? edge - 6 : floor.front);
-  return at(item.x, y, plan.scaleOf(item.name, y), Math.max(y, floor.wallside));
+  const k = plan.scaleOf(item.name, y);
+  if (place !== "rug" && plan.doorstep !== undefined && y < plan.doorstep) {
+    const halfWidth = (box.width * k) / 2;
+    const spot = besideDoor(plan, clamp(item.x, left + halfWidth, right - halfWidth), y, halfWidth, { x: item.x, y: plan.doorstep });
+    return at(spot.x, spot.y, plan.scaleOf(item.name, spot.y), Math.max(spot.y, floor.wallside));
+  }
+  return at(item.x, y, k, Math.max(y, floor.wallside));
 };
 
 /** 저장된 자리를 자리 규칙에 맞춘다. 얹혀 있던 책장을 상대가 치웠으면 바닥으로 내려온다 */
@@ -273,7 +292,7 @@ export const sanitizeRoom = (raw: unknown): IRoom => {
 };
 
 /** 바꾼 것을 방에 적용한다. 만진 가구는 겹친 것 가운데 맨 위로 온다 */
-export const applyEdit = (room: IRoom, { look, put = [], remove = [] }: IRoomEdit): IRoom => {
+export const applyEdit = <T extends Pick<IRoom, "look" | "items">>(room: T, { look, put = [], remove = [] }: IRoomEdit): T => {
   const touched = new Set([...remove, ...put.map(item => item.id)]);
   return { ...room, look: look ?? room.look, items: [...room.items.filter(item => !touched.has(item.id)), ...put] };
 };
@@ -303,14 +322,32 @@ export const withLook = (look: IRoomLook, slot: "wall" | "pattern" | "floor" | "
 
 const STEPS = [0, -96, 96, -192, 192, -288, 288];
 
-/** 칸을 눌러서 놓을 때의 자리. 보고 있는 가운데부터 찾아서, 같은 방식으로 놓는 것과 겹치지 않는 첫 자리를 고른다 */
-export const freeSpotOf = (plan: IRoomPlan, items: readonly IRoomItem[], name: string, middle: number): { x: number; y: number } => {
+/** 작은 쪽이 이만큼 가려지면 막힌 자리로 본다. 자리마다 하나씩 놓던 방에서 이웃한 자리끼리는 이보다 덜 겹치고, 같은 자리끼리는 더 겹친다 */
+const BLOCKED = 0.54;
+
+const isBlocked = (at: IPlacedItem, placed: readonly IPlacedItem[]) => {
+  const a = frameOf(at);
+  return placed.some(each => {
+    if ((each.place === "rug") !== (at.place === "rug") || (each.place === "wall") !== (at.place === "wall")) return false;
+    const b = frameOf(each);
+    const width = Math.min(a.right, b.right) - Math.max(a.left, b.left);
+    const height = Math.min(a.bottom, b.bottom) - Math.max(a.top, b.top);
+    const smaller = Math.min((a.right - a.left) * (a.bottom - a.top), (b.right - b.left) * (b.bottom - b.top));
+    return width > 0 && height > 0 && width * height > smaller * BLOCKED;
+  });
+};
+
+/** 칸을 눌러서 놓을 때의 자리. 도면이 정한 자리가 비어 있으면 거기고, 아니면 보고 있는 가운데부터 찾아서 같은 방식으로 놓는 것과 겹치지 않는 첫 자리를 고른다. taken은 가구가 아니어도 비워 둘 자리다 */
+export const freeSpotOf = (plan: IRoomPlan, items: readonly IRoomItem[], name: string, middle: number, taken: readonly Pick<IPlacedItem, "place" | "x" | "y" | "width">[] = []): { x: number; y: number } => {
   const placed = settle(plan, items);
   const place = placeOf(name);
   const tops = topsOf(plan, placed);
+  const spot = plan.spotOf?.(name);
+  const first = spot && settleOne(plan, { id: "", name, ...spot, flip: false }, tops);
+  if (first && !isBlocked(first, placed)) return { x: first.x, y: first.y };
   const spots = plan.rows[place].flatMap(y => STEPS.map(dx => settleOne(plan, { id: "", name, x: middle + dx, y, flip: false }, tops)));
   const overlapOf = (at: IPlacedItem) =>
-    placed.reduce((sum, each) => {
+    [...placed, ...taken].reduce((sum, each) => {
       if ((each.place === "rug") !== (place === "rug") || (each.place === "wall") !== (place === "wall")) return sum;
       const dx = Math.max(0, (each.width + at.width) / 2 - Math.abs(each.x - at.x));
       return sum + (Math.abs(each.y - at.y) < 60 ? dx : 0);

@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
+import { navigate } from "@/app/router";
 import { useIsScreenActive } from "@/app/screenStack";
 import { useMapWeather } from "@/features/map/queries";
 import type { IPet } from "@/features/pet/api";
@@ -22,6 +23,7 @@ import { colorsOf } from "@/shared/lib/colors";
 import { errorText } from "@/shared/lib/errorText";
 import { haptic } from "@/shared/lib/haptics";
 import { isTextField, useKeyboardOpen } from "@/shared/lib/keyboard";
+import { newId } from "@/shared/lib/newId";
 import { usePageScrollLock } from "@/shared/lib/pageScrollLock";
 import { LoadState } from "@/shared/ui/LoadState";
 import { goBackOr } from "@/shared/ui/PageHeader";
@@ -437,7 +439,27 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
         />
       )}
 
-      {isDecorating && <RoomEditor plan={OUR_ROOM} ours={ours} sky={weather?.mine} isOn={isOn} hasShop={!!pet.shop} onClose={() => setIsDecorating(false)} />}
+      {isDecorating && (
+        <RoomEditor
+          label="우리 방 꾸미기"
+          plan={OUR_ROOM}
+          room={room}
+          edit={ours.edit}
+          undo={ours.undo}
+          canUndo={ours.canUndo}
+          loading={ours.query.data ? undefined : ours.query}
+          sky={weather?.mine}
+          isOn={isOn}
+          idOf={newId}
+          done={
+            <button autoFocus type="button" onClick={() => setIsDecorating(false)} className="game-key ml-auto h-11 shrink-0 rounded-full px-5.5 text-[1rem] font-bold outline-offset-2 [--key:#ffb65c]">
+              완료
+            </button>
+          }
+          onShop={pet.shop && (() => navigate("/gifts/pet?tab=shop"))}
+          onEscape={() => setIsDecorating(false)}
+        />
+      )}
       {isDecorating && invite && (
         // 꾸미기 화면이 장면의 초대 카드를 덮어서, 꾸미는 동안에는 그 위에 띄운다.
         <div className="pointer-events-none absolute inset-0 z-40 *:pointer-events-auto lying:right-72">

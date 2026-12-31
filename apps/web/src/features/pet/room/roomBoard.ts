@@ -4,8 +4,8 @@ import { houseLookOf } from "@/features/pet/meet/venueLayout";
 import { BAKE_RATIO } from "@/features/pet/meet/venuePieces";
 import { createMarks } from "@/features/pet/stageMarks";
 import type { TSky } from "@/features/pet/stageRoom";
-import { applyEdit, movedTo, removalOf, settle, type IPlacedItem, type IRoom, type IRoomEdit, type IRoomItem, type IRoomPlan } from "./roomPlan";
-import { createRoomPainter, frameOf } from "./roomPainter";
+import { applyEdit, frameOf, movedTo, removalOf, settle, type IPlacedItem, type IRoom, type IRoomEdit, type IRoomItem, type IRoomPlan } from "./roomPlan";
+import { createRoomPainter } from "./roomPainter";
 
 /**
  * 도면(plan)의 방을 꾸미는 판. canvas에 방을 그리고 손가락과 마우스를 받는다.
@@ -85,7 +85,7 @@ export const createRoomBoard = (plan: IRoomPlan, canvas: HTMLCanvasElement, tray
   let zoom = 1;
   let baked = 0;
   let bakeTimer: ReturnType<typeof setTimeout> | undefined;
-  let middle = { x: (plan.left + plan.right) / 2, y: (plan.ceiling + plan.edge) / 2 };
+  let middle = { x: plan.middle ?? (plan.left + plan.right) / 2, y: (plan.ceiling + plan.edge) / 2 };
   let selectedId: string | undefined;
   let drag: IDrag | undefined;
   /** 방을 밀거나 가구를 누른 손가락 */
