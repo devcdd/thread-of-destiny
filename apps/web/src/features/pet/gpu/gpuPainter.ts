@@ -490,9 +490,10 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
       // 자리를 따로 정한 가구는 깊이가 저마다 달라서 캐릭터와 한 줄로 세워 뒤에서부터 그린다.
       const row = [
         ...placed.filter(each => each.layer === "floor").map(each => ({ ground: each.ground, draw: () => drawPlaced(each) })),
-        ...cast.filter(({ who }) => !isUp(who)).map(({ index, who }) => ({ ground: who.ground + 0.5 + who.front, draw: () => placeActor(index, who) })),
+        ...cast.filter(({ who }) => !isBedUp && !isUp(who)).map(({ index, who }) => ({ ground: who.ground + 0.5 + who.front, draw: () => placeActor(index, who) })),
       ];
       for (const { draw } of row.sort((a, b) => a.ground - b.ground)) draw();
+      if (isBedUp && spec) drawBed();
     } else {
       for (const { index, who } of cast) if (!isNear(who) && !isUp(who)) placeActor(index, who);
       if (!isFront) drawLayer("floor");

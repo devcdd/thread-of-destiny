@@ -1,10 +1,11 @@
 import { useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { useMapWeather } from "@/features/map/queries";
 import type { IPet, TPetAction } from "@/features/pet/api";
-import { WALLS, type IHome } from "@/features/pet/home";
+import { WALLS } from "@/features/pet/home";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import type { TScene } from "@/features/pet/painter";
 import type { IStageCover } from "@/features/pet/petStage";
+import type { IFurnishedHome } from "@/features/pet/room/homePlan";
 import type { TFraming } from "@/features/pet/stageView";
 import type { IFullView } from "@/features/pet/useFullView";
 import { haptic } from "@/shared/lib/haptics";
@@ -80,7 +81,7 @@ export const Room = ({
   spec: ICharacterSpec;
   /** 산책할 때 옆에서 같이 걷는 캐릭터 */
   walkMate?: ICharacterSpec;
-  home: IHome;
+  home: IFurnishedHome;
   label: string;
   /** 없으면 말풍선을 숨긴다 */
   bubble?: string;

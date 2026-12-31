@@ -2,7 +2,7 @@ import type { IWorld } from "@/features/pet/actor";
 import type { IBox } from "@/features/pet/ink";
 import type { IDrawable, IGlow } from "@/features/pet/meet/venuePieces";
 import type { IStagePlaced } from "@/features/pet/painter";
-import { createRoom, drawItem, FLOOR_END, isItemLit, isPlayingMusic, lightItem, LIGHTS, pokeItem, sculptItem, shadeUnder, updateItem, type IItem, type TMover, type TSky } from "@/features/pet/stageRoom";
+import { cordsAbove, createRoom, drawItem, FLOOR_END, isItemLit, isPlayingMusic, lightItem, LIGHTS, pokeItem, sculptItem, shadeUnder, updateItem, type IItem, type IRoomOptions, type TLayer, type TMover, type TSky } from "@/features/pet/stageRoom";
 import { artOf, bakeArt, linesOf } from "./roomArt";
 import { OUR_ROOM, settle, type IPlacedItem, type IRoom, type IRoomPlan } from "./roomPlan";
 
@@ -16,8 +16,6 @@ interface IFigure {
   anchorY: number;
 }
 
-/** 가구를 굽는 배율. 자리마다 크기가 조금씩 달라도 이 그림 하나를 쓴다 */
-const BAKED_SCALE = 1.5;
 const HELD_LIFT = 10;
 
 /** 놓인 가구가 방에서 차지하는 네모. 천장에 거는 것은 긴 줄을 빼고 잰다 */
@@ -30,39 +28,55 @@ export const frameOf = ({ place, x, y, k, width, height }: IPlacedItem): IBox =>
 
 export type TRoomHit = { kind: "item"; item: IPlacedItem } | { kind: "window" };
 
-export const createRoomPainter = (plan: IRoomPlan) => {
-  const shell = createRoom();
-  /** 화면 배율에 맞춰 구운 그림. 같은 가구를 여럿 놓아도 하나씩만 둔다 */
+export const createRoomPainter = (plan: IRoomPlan, options: IRoomOptions = {}) => {
+  const { finish, layerOf } = plan;
+  const shell = createRoom(options);
+  /** 화면 배율에 맞춰 구운 그림. 같은 가구를 여럿 놓아도 배율마다 하나씩만 둔다 */
   const sprites = new Map<string, IItem["sprite"]>();
-  /** 아직 입체로 굽지 못해 평평한 그림으로 그리는 가구의 이름 */
-  const rough = new Set<string>();
+  /** 아직 입체로 굽지 못해 평평한 그림으로 그리는 가구. sprites와 같은 열쇠를 쓴다 */
+  const rough = new Map<string, { name: string; k: number }>();
   let figures: IFigure[] = [];
-  let room: IRoom | undefined;
+  let room: Pick<IRoom, "look" | "items"> | undefined;
   let sky: TSky | null | undefined;
   let ratio = 0;
+  /** 벽과 바닥을 그려 둘 범위 */
+  let area: IBox = { left: plan.left - 30, right: plan.right + 30, top: plan.ceiling - 70, bottom: FLOOR_END };
+  let isBaked = true;
   let time = 0;
   let heldId: string | undefined;
   let isHeldFaint = false;
 
-  const spriteOf = (name: string) => {
-    const art = artOf(name);
-    if (!sprites.has(name) && ratio > 0 && art) {
-      sprites.set(name, bakeArt(art, ratio, BAKED_SCALE));
-      if (art.still.length) rough.add(name);
+  /** 가구마다 구울 배율. 자리마다 크기가 조금씩 달라도 정해 둔 배율의 그림을 같이 쓴다 */
+  const bakeOf = ({ k }: IPlacedItem) => finish.bakes.find(each => k <= each + 0.05) ?? finish.bakes.at(-1)!;
+  const keyOf = (at: IPlacedItem) => `${at.name} ${bakeOf(at)}`;
+
+  /** 천장에 매단 끈을 화면 맨 위까지 이은 그림 */
+  const stillOf = (art: IItem): Pick<IItem, "still" | "box"> => {
+    const cords = options.cordsTo === undefined ? [] : cordsAbove(art.still, options.cordsTo);
+    return cords.length === 0 ? art : { still: [...art.still, ...cords], box: { ...art.box, top: Math.min(art.box.top, options.cordsTo!) } };
+  };
+
+  const spriteOf = (at: IPlacedItem) => {
+    const key = keyOf(at);
+    const art = artOf(at.name);
+    if (!sprites.has(key) && isBaked && ratio > 0 && art) {
+      sprites.set(key, bakeArt(stillOf(art), ratio, bakeOf(at)));
+      if (art.still.length) rough.set(key, { name: at.name, k: bakeOf(at) });
     }
-    return sprites.get(name);
+    return sprites.get(key);
   };
 
   /** 입체로 굽는 데는 오래 걸려서 한 프레임에 한 가지씩만 굽는다 */
   const sculptNext = () => {
-    const [name] = rough;
-    if (!name) return;
-    rough.delete(name);
-    const shown = figures.filter(({ at }) => at.name === name);
+    const [next] = rough;
+    if (!next) return;
+    const [key, { name, k }] = next;
+    rough.delete(key);
+    const shown = figures.filter(({ at }) => keyOf(at) === key);
     const art = artOf(name);
     if (!art || shown.length === 0) return;
-    const sprite = sculptItem(art, ratio * BAKED_SCALE);
-    sprites.set(name, sprite);
+    const sprite = sculptItem(stillOf(art), ratio * k);
+    sprites.set(key, sprite);
     for (const { item } of shown) item.sprite = sprite;
   };
 
@@ -71,9 +85,14 @@ export const createRoomPainter = (plan: IRoomPlan) => {
     if (!art) return undefined;
     const { box } = art;
     const isWall = at.place === "wall";
+    const isHung = isWall || at.place === "ceiling";
+    const spot = finish.anchorOf?.(at.name);
+    const still = { sprite: spriteOf(at), swing: { p: 0, v: 0 }, squash: { p: 0, v: 0 }, drop: { p: 0, v: 0 } };
+    // 원래 자리에 맞추는 방은 흔들리는 축도 그림에 적어 둔 것을 쓴다.
+    if (spot) return { at, item: { ...art, ...still }, anchorX: spot.x, anchorY: spot.y };
     return {
       at,
-      item: { ...art, sprite: spriteOf(at.name), pivotX: (box.left + box.right) / 2, pivotY: isWall || at.place === "ceiling" ? box.top : box.bottom, isHung: isWall || at.place === "ceiling", swing: { p: 0, v: 0 }, squash: { p: 0, v: 0 }, drop: { p: 0, v: 0 } },
+      item: { ...art, ...still, pivotX: (box.left + box.right) / 2, pivotY: isHung ? box.top : box.bottom, isHung },
       anchorX: (box.left + box.right) / 2,
       anchorY: isWall ? (box.top + box.bottom) / 2 : box.bottom,
     };
@@ -96,13 +115,14 @@ export const createRoomPainter = (plan: IRoomPlan) => {
     ctx.translate(-anchorX, -anchorY);
   };
 
+  /** 바닥에 닿아서 그림자를 드리우는지 */
+  const isGrounded = (at: IPlacedItem) => (at.place === "floor" || at.place === "small") && at.on === undefined && at.y >= plan.foot;
+
   const drawFigure = (ctx: CanvasRenderingContext2D, figure: IFigure) => {
     const { at, item } = figure;
     ctx.save();
     if (at.id === heldId && isHeldFaint) ctx.globalAlpha = 0.4;
-    if ((at.place === "floor" || at.place === "small") && at.on === undefined && at.y >= plan.foot) {
-      shadeUnder(ctx, at.x, at.y, (at.width / 2) * 0.94, (at.id === heldId ? 1.4 : 1) / (1 + item.drop.p / 60));
-    }
+    if (isGrounded(at)) shadeUnder(ctx, at.x, at.y - finish.shade.up, (at.width / 2) * finish.shade.flat, (at.id === heldId ? 1.4 : 1) / (1 + item.drop.p / 60));
     ctx.save();
     enter(ctx, figure);
     drawItem(ctx, item, { time, isNight: shell.isNight, lines: linesOf(at.k), isFlipped: at.flip });
@@ -112,12 +132,15 @@ export const createRoomPainter = (plan: IRoomPlan) => {
 
   const refreshShell = (isAnimated: boolean) => {
     if (!room || ratio <= 0) return;
-    const box: IBox = { left: plan.left - 30, right: plan.right + 30, top: plan.ceiling - 70, bottom: FLOOR_END };
-    shell.set({ ratio, box }, { ...room.look, furniture: [] }, sky, isAnimated);
+    shell.set({ ratio, box: area }, { ...room.look, furniture: [] }, sky, isAnimated);
   };
 
   const byDepth = (a: IFigure, b: IFigure) => a.at.ground - b.at.ground;
-  const placedIn = (...places: IPlacedItem["place"][]) => figures.filter(({ at }) => places.includes(at.place));
+  const inLayer = (layer: TLayer) => {
+    const found = figures.filter(({ at }) => layerOf(at) === layer);
+    return layer === "back" || layer === "floor" ? found.sort(byDepth) : found;
+  };
+  const depthOf = ({ at }: IFigure) => at.ground - finish.setback;
 
   return {
     /** 가구가 없는 빈 방. 벽과 창문, 바깥 날씨가 여기 있다 */
@@ -131,8 +154,11 @@ export const createRoomPainter = (plan: IRoomPlan) => {
     get hasMusic() {
       return figures.some(({ item }) => isPlayingMusic(item));
     },
+    get isBusy() {
+      return shell.isBusy || rough.size > 0 || figures.some(({ item: { playing, swing, squash, drop } }) => playing > 0 || Math.abs(swing.v) + Math.abs(squash.v) + Math.abs(drop.p) + Math.abs(swing.p) + Math.abs(squash.p) > 0.01);
+    },
     /** 방에 놓인 것이 바뀌면 부른다. isAnimated면 새로 놓은 것이 위에서 떨어지거나 흔들린다 */
-    set(next: IRoom, nextSky: TSky | null | undefined, isAnimated: boolean) {
+    set(next: Pick<IRoom, "look" | "items">, nextSky: TSky | null | undefined, isAnimated: boolean) {
       const kept = new Map(figures.map(figure => [figure.at.id, figure]));
       const isFirst = !room;
       room = next;
@@ -142,25 +168,41 @@ export const createRoomPainter = (plan: IRoomPlan) => {
         const old = kept.get(at.id);
         if (old && old.at.name === at.name) {
           old.at = at;
+          old.item.sprite = spriteOf(at);
           return [old];
         }
         const figure = newFigure(at);
         if (!figure) return [];
         if (isAnimated && !isFirst) {
-          if (figure.item.isHung) figure.item.swing.v = 2.4;
-          else if (at.place !== "rug") figure.item.drop.p = 46;
+          const { drop, swing, squash, fallsRug } = finish.landing;
+          if (figure.item.isHung) {
+            figure.item.swing.v = swing;
+            figure.item.squash.p = squash;
+          } else if (fallsRug || at.place !== "rug") figure.item.drop.p = drop;
         }
         return [figure];
       });
     },
-    /** 화면 배율이 바뀌면 다시 굽는다 */
-    resize(next: number) {
-      if (next === ratio) return;
+    /** 화면 배율이 바뀌면 다시 굽는다. box를 주면 벽과 바닥을 도면보다 넓게 그려 둔다 */
+    resize(next: number, box = area) {
+      const isSameRatio = next === ratio;
+      if (isSameRatio && box === area) return;
       ratio = next;
+      area = box;
+      refreshShell(false);
+      if (isSameRatio) return;
       sprites.clear();
       rough.clear();
-      refreshShell(false);
-      for (const { at, item } of figures) item.sprite = spriteOf(at.name);
+      for (const { at, item } of figures) item.sprite = spriteOf(at);
+    },
+    /** 방을 GPU로 그리는 동안에는 canvas 2D용 그림을 굽지 않는다 */
+    setBaked(next: boolean) {
+      if (isBaked === next) return;
+      isBaked = next;
+      shell.setBaked(next);
+      sprites.clear();
+      rough.clear();
+      for (const { at, item } of figures) item.sprite = spriteOf(at);
     },
     /** 끌고 있는 가구는 살짝 들어 올려 그린다. 놓으면 내려앉는다. 놓으면 치워질 때는 흐리게 그린다 */
     hold(id: string | undefined, isFaint = false) {
@@ -177,33 +219,33 @@ export const createRoomPainter = (plan: IRoomPlan) => {
       sculptNext();
       for (const figure of figures) updateItem(figure.item, dt, time, worldAt(figure, world));
     },
-    drawBack(ctx: CanvasRenderingContext2D) {
-      shell.drawBack(ctx, false, plan.windows);
-      for (const figure of placedIn("wall")) drawFigure(ctx, figure);
-      for (const figure of placedIn("rug")) drawFigure(ctx, figure);
+    drawBack(ctx: CanvasRenderingContext2D, isLove = false) {
+      shell.drawBack(ctx, isLove, plan.windows);
+      for (const layer of ["wall", "rug", "back"] as const) for (const figure of inLayer(layer)) drawFigure(ctx, figure);
     },
-    /** GPU로 그릴 때 넘길 가구. 자리와 크기는 canvas 2D로 그릴 때와 같다 */
-    placedOnGpu: (): IStagePlaced[] =>
-      figures.map(figure => {
+    /** GPU로 그릴 때 넘길 가구. 자리와 크기는 canvas 2D로 그릴 때와 같다. 불빛을 lamps로 따로 넘기지 않는 방은 hasLights를 켠다 */
+    placedOnGpu: (hasLights = false): IStagePlaced[] =>
+      (["wall", "rug", "back", "floor", "ceiling"] as const).flatMap(inLayer).map(figure => {
         const { at, item } = figure;
         return {
           key: [at.id, at.x, at.y, at.k, at.flip].join(),
           item,
-          layer: at.place === "small" ? "floor" : at.place,
-          ground: at.ground,
+          layer: layerOf(at),
+          ground: depthOf(figure),
           isLit: isItemLit(item, shell.isNight),
+          lights: hasLights ? LIGHTS[item.name]?.map(({ x, y, r, tint }) => ({ ...toRoom(figure, x, y), r: r * at.k, tint })) : undefined,
           isFlipped: !!at.flip,
           place: pen => enter(pen, figure),
-          shadow: (at.place === "floor" || at.place === "small") && at.on === undefined && at.y >= plan.foot ? [at.x + 2, at.y, (at.width / 2) * 0.94] : undefined,
+          shadow: isGrounded(at) ? [at.x + 2, at.y, (at.width / 2) * finish.shade.gpu] : undefined,
         };
       }),
     /** 캐릭터와 앞뒤를 견줘 그릴 것 */
-    drawables: (): IDrawable[] => placedIn("floor", "small").map(figure => ({ ground: figure.at.ground, draw: ctx => drawFigure(ctx, figure) })),
+    drawables: (): IDrawable[] => inLayer("floor").map(figure => ({ ground: depthOf(figure), draw: ctx => drawFigure(ctx, figure) })),
     drawFloor(ctx: CanvasRenderingContext2D) {
-      for (const figure of placedIn("floor", "small").sort(byDepth)) drawFigure(ctx, figure);
+      for (const figure of inLayer("floor")) drawFigure(ctx, figure);
     },
     drawCeiling(ctx: CanvasRenderingContext2D) {
-      for (const figure of placedIn("ceiling")) drawFigure(ctx, figure);
+      for (const figure of inLayer("ceiling")) drawFigure(ctx, figure);
     },
     glows: (darkness: number): IGlow[] =>
       figures.flatMap(figure =>
@@ -223,7 +265,7 @@ export const createRoomPainter = (plan: IRoomPlan) => {
     },
     /** 누른 자리에 있는 것. 겹쳐 있으면 위에 보이는 것이다. reach는 작은 것을 누르기 쉽게 넓히는 여백이다 */
     hit(x: number, y: number, reach = 6): TRoomHit | undefined {
-      const order = [...placedIn("ceiling").reverse(), ...placedIn("floor", "small").sort(byDepth).reverse(), ...placedIn("rug").reverse(), ...placedIn("wall").reverse()];
+      const order = (["ceiling", "floor", "back", "rug", "wall"] as const).flatMap(layer => inLayer(layer).reverse());
       const found = order.find(({ at }) => {
         const box = frameOf(at);
         return x > box.left - reach && x < box.right + reach && y > box.top - reach && y < box.bottom + reach;
@@ -235,8 +277,15 @@ export const createRoomPainter = (plan: IRoomPlan) => {
       const figure = figures.find(({ at }) => at.id === id);
       if (figure) pokeItem(figure.item, shell.isNight, worldAt(figure, world));
     },
-    pokeWindow: (world: IWorld) => shell.poke({ kind: "window" }, world),
+    pokeWindow: shell.pokeWindow,
+    /** 캐릭터가 밟거나 앉으면 가구도 눌린다 */
+    press(id: string) {
+      const figure = figures.find(({ at }) => at.id === id);
+      if (figure) figure.item.squash.v -= 3.2;
+    },
   };
 };
+
+export type TRoomPainter = ReturnType<typeof createRoomPainter>;
 
 export const createOurRoom = () => createRoomPainter(OUR_ROOM);

@@ -34,6 +34,7 @@ import { AMBIENT_BUBBLE_MS, idleLineOf, useBriefly } from "@/features/pet/petLin
 import { applyHomeItem, homeItemsOf, isSameFurnitureZone, isSameHome, sanitizeHome, type IHome } from "@/features/pet/home";
 import type { IFullView } from "@/features/pet/useFullView";
 import type { TScene } from "@/features/pet/painter";
+import { furnishedOf, savedAfter } from "@/features/pet/room/homePlan";
 import { useSheetPhase } from "@/features/pet/sheetPhase";
 import { useEscapeKey } from "@/shared/hooks/useEscapeKey";
 import { RailKey } from "./RailKey";
@@ -474,7 +475,7 @@ export const PetGame = ({
         // 외형과 상점에서는 이름표가 입혀 본 모자를 덮어서 숨긴다.
         nameTag={pet.name && !isFitting ? <NameTag name={pet.name} /> : undefined}
         hasBar={hasBar}
-        home={home}
+        home={furnishedOf(home, savedAfter(pet.homeItems, savedHome, home))}
         weatherOf="partner"
         label={pet.name ? `${partnerName}의 캐릭터 ${pet.name}` : `${partnerName}의 캐릭터`}
         bubble={bubble}

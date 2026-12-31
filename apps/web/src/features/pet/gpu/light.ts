@@ -88,19 +88,17 @@ const shareLight = (lamps: ILamp[]): ILamp[] =>
   });
 
 /** 켜 둔 조명. 어두울수록 세게 빛난다 */
-export const lampsIn = ({ room, time, darkness }: Pick<IStageFrame, "room" | "time" | "darkness">): ILamp[] =>
+export const lampsIn = ({ room, placed = [], time, darkness }: Pick<IStageFrame, "room" | "placed" | "time" | "darkness">): ILamp[] =>
   shareLight(
-    room.state.items
-      .filter(item => room.isLit(item))
-      .flatMap(item =>
-        LIGHTS[item.name]!.map(({ x, y, r, tint }, i) => ({
-          x,
-          y: y - item.drop.p,
-          r: r * (1 + nightOf(darkness) * 0.85),
-          color: tint ? (TINTS[tint] ?? WARM) : WARM,
-          strength: (0.3 + nightOf(darkness) * 1.05 + deepOf(darkness) * 0.1) * (TWINKLING.has(item.name) ? 0.72 + Math.sin(time * 3 + i * 1.9) * 0.28 : 0.95 + Math.sin(time * 1.7) * 0.05),
-        })),
-      ),
+    [...room.state.items.filter(item => room.isLit(item)).map(item => ({ item, lights: LIGHTS[item.name]! })), ...placed.flatMap(({ item, isLit, lights }) => (isLit && lights ? [{ item, lights }] : []))].flatMap(({ item, lights }) =>
+      lights.map(({ x, y, r, tint }, i) => ({
+        x,
+        y: y - item.drop.p,
+        r: r * (1 + nightOf(darkness) * 0.85),
+        color: tint ? (TINTS[tint] ?? WARM) : WARM,
+        strength: (0.3 + nightOf(darkness) * 1.05 + deepOf(darkness) * 0.1) * (TWINKLING.has(item.name) ? 0.72 + Math.sin(time * 3 + i * 1.9) * 0.28 : 0.95 + Math.sin(time * 1.7) * 0.05),
+      })),
+    ),
   );
 
 /** 셰이더가 한 번에 셀 수 있는 만큼만 큰 조명부터 넘긴다 */

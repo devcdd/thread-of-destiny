@@ -5,7 +5,7 @@ import type { ICharacterSpec } from "./parts.js";
 import type { IFigure } from "./rig";
 import type { TMarks } from "./stageMarks";
 import type { ILamp } from "./gpu/light";
-import type { IItem, TLayer, TMover, TRoom } from "./stageRoom";
+import type { IItem, ILight, TLayer, TMover, TRoom } from "./stageRoom";
 
 /** night는 재우기, love는 사랑해다. 둘 다 방에서 하고, 산책과 노래는 장소를 옮긴다 */
 export type TScene = "room" | "night" | "park" | "stage" | "love";
@@ -31,7 +31,7 @@ export interface IStageExtra {
   glow?: number;
 }
 
-/** 자리와 크기를 따로 정해 놓은 가구. 우리 방에서 쓴다 */
+/** 자리와 크기를 따로 정해 놓은 가구. 각자의 집과 우리 방에서 쓴다 */
 export interface IStagePlaced {
   /** 자리가 바뀌면 달라지는 값. 그려 둔 뒤쪽 장면을 다시 그릴지 가린다 */
   key: string;
@@ -45,6 +45,18 @@ export interface IStagePlaced {
   place: (pen: TMover) => void;
   /** 바닥에 드리울 그림자의 가운데와 반지름. 다른 가구 위에 놓인 것에는 없다 */
   shadow?: readonly [x: number, y: number, half: number];
+  /** 켜 둔 조명이면 방의 자리로 옮긴 불빛. 불빛을 lamps로 따로 넘기는 방에는 없다 */
+  lights?: readonly ILight[];
+}
+
+/** canvas 2D로 그리는 방. 가구를 좌표로 놓은 집이 room 대신 넘긴다 */
+export interface IStageInterior {
+  /** 벽과 바닥, 캐릭터보다 늘 뒤에 있는 가구 */
+  drawBack: (ctx: CanvasRenderingContext2D, isLove: boolean) => void;
+  /** 캐릭터와 앞뒤를 견줘 그릴 것 */
+  drawables: () => { ground: number; draw: (ctx: CanvasRenderingContext2D) => void }[];
+  drawCeiling: (ctx: CanvasRenderingContext2D) => void;
+  drawLights: (ctx: CanvasRenderingContext2D, darkness: number) => void;
 }
 
 /** 한 장면을 그리는 데 필요한 것. petStage가 움직임을 다 계산해서 넘기고, 그리는 쪽은 읽기만 한다 */
@@ -62,6 +74,8 @@ export interface IStageFrame {
   mateSpec?: ICharacterSpec;
   /** 옆 캐릭터가 방에도 함께 있다. 만나기에서 집에 둘이 있을 때다 */
   isShared?: boolean;
+  /** canvas 2D로 그릴 때만 본다. 없으면 room의 가구를 그린다 */
+  interior?: IStageInterior;
   /** 벽과 뒤쪽 가구 위에 그려 두는 것. 모양과 자리가 바뀌지 않아야 한다. GPU로 그릴 때만 본다 */
   extras?: IStageExtra[];
   /** 창문이 여럿이면 방 그림의 창에서 옆으로 벗어난 거리들. GPU로 그릴 때만 본다 */

@@ -61,7 +61,7 @@ export const usePutPartnerHomeMutation = () => {
   const client = useQueryClient();
   return useMutation({
     mutationFn: putPartnerHome,
-    onSuccess: result => patchPet(client, prev => ({ ...prev, home: result.home })),
+    onSuccess: ({ home, homeItems }) => patchPet(client, prev => ({ ...prev, home, homeItems })),
   });
 };
 
@@ -219,14 +219,14 @@ export const usePetCheckoutMutation = () => {
   const client = useQueryClient();
   return useMutation({
     mutationFn: checkoutPetItems,
-    onSuccess: ({ points, owned, mineOwned, character, home }) => {
+    onSuccess: ({ points, owned, mineOwned, character, home, homeItems }) => {
       patchPet(client, prev => ({
         ...prev,
         points,
         owned,
         mine: prev.mine && { ...prev.mine, owned: mineOwned },
         ...(character !== undefined && { character }),
-        ...(home !== undefined && { home }),
+        ...(home !== undefined && { home, homeItems }),
       }));
       syncGifts(client, points);
       // 선물했으면 채팅에 선물 카드가 올라간다.

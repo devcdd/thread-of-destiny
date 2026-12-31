@@ -1,7 +1,7 @@
 import { isValidElement, type ReactNode } from "react";
 import type { ISpring } from "@/features/pet/actor";
-import type { IHome } from "@/features/pet/home";
 import { boxOf, inkOfNode, type IInk } from "@/features/pet/ink";
+import type { IFurnishedHome } from "@/features/pet/room/homePlan";
 import type { IRoom } from "@/features/pet/room/roomPlan";
 import type { TSky } from "@/features/pet/stageRoom";
 import { seeded } from "./random";
@@ -25,8 +25,8 @@ export interface IDrawable {
 }
 
 export interface ILook {
-  mine: IHome;
-  partner: IHome;
+  mine: IFurnishedHome;
+  partner: IFurnishedHome;
   ours: IRoom;
   sky: TSky | null | undefined;
 }

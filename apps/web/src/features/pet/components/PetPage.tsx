@@ -3,7 +3,9 @@ import { flushSync } from "react-dom";
 import { type IMe } from "@/shared/api/types";
 import { haptic } from "@/shared/lib/haptics";
 import { useClaimPetLevelRewardMutation, useDrainPetGaugeMutation } from "@/features/pet/mutations";
+import { sanitizeHome } from "@/features/pet/home";
 import { usePet } from "@/features/pet/queries";
+import { furnishedOf } from "@/features/pet/room/homePlan";
 import { WalletDialog } from "@/features/gifts/components/WalletDialog";
 import { useGifts } from "@/features/gifts/queries";
 import { goBackOr } from "@/shared/ui/PageHeader";
@@ -187,7 +189,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
         <MyPetStatus
           character={withGender(sanitizeCharacter(mine.character), mine.gender)}
           isEmpty={mine.gender == null}
-          home={mine.home}
+          home={furnishedOf(sanitizeHome(mine.home), mine.homeItems)}
           stats={mine.stats}
           history={mine.history}
           mood={mine.mood}

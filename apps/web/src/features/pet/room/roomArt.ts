@@ -14,7 +14,7 @@ export const artOf = (name: string) => {
 export const linesOf = (k: number) => 1 / (0.5 + k * 0.5);
 
 /** 움직이지 않는 부분을 구운 그림. k는 놓았을 때의 배율이고, ratio는 화면 배율이다 */
-export const bakeArt = ({ box, still }: IItem, ratio: number, k: number) => bake(box, ratio * k, ctx => drawInks(ctx, still, { shade: FURNITURE_SHADE, scale: linesOf(k) }));
+export const bakeArt = ({ box, still }: Pick<IItem, "box" | "still">, ratio: number, k: number) => bake(box, ratio * k, ctx => drawInks(ctx, still, { shade: FURNITURE_SHADE, scale: linesOf(k) }));
 
 const sculpted = new Map<string, ReturnType<typeof sculptItem>>();
 

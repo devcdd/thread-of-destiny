@@ -2,12 +2,14 @@ import type { IWeather } from "@/features/map/api";
 import type { TPetAction } from "./api";
 import { createActor, springTo, STROLL_PACE, type ISpring, type IWorld, type TAct, type TFace, type THolding } from "./actor";
 import { createCanvasPainter } from "./canvasPainter";
-import type { IHome } from "./home";
 import type { IPainter, IStageFrame, IView, TScene } from "./painter";
 import type { ICharacterSpec } from "./parts.js";
 import { toStage } from "./rig";
+import { HOME_ROOM, itemsIn, type IFurnishedHome } from "./room/homePlan";
+import { homeSpotsOf } from "./room/homeSpots";
+import { createRoomPainter } from "./room/roomPainter";
 import { createMarks } from "./stageMarks";
-import { createRoom, type IBackdrop, type TSky } from "./stageRoom";
+import type { IBackdrop, TSky } from "./stageRoom";
 import { ART_HEIGHT, canvasRatioOf, CENTER_X, glideAt, isTallFraming, mixShot, panReachOf, ROOM_SPAN, STAGE_FLOOR_END, WALL_REACH, type IShot, type TFraming } from "./stageView";
 import { FULL_VIEW_MS } from "./useFullView";
 
@@ -53,7 +55,7 @@ const ACT_OF: Record<TPetAction, TAct> = {
 export interface IStageInput {
   /** 아직 성별을 고르지 않아 캐릭터가 없으면 비운다 */
   spec?: ICharacterSpec;
-  home: IHome;
+  home: IFurnishedHome;
   scene: TScene;
   weather?: IWeather | null;
   reaction?: { action: TPetAction; key: number; ms: number };
@@ -99,6 +101,8 @@ const NO_COVER: IStageCover = { bottom: 0, side: 0 };
 const GLIDE_STEP_MS = 40;
 /** 서 있는 몸의 반 폭 */
 const BODY_HALF = 46;
+/** 창에서 이만큼 떨어지면 벽과 바닥이 가장 어둡다. 방의 폭에 맞추면 창 가까이까지 밝아져서 정해 둔다 */
+const DIM_AT = 420;
 
 /** 그릇째 들고 먹는 음식. 베어 문 자국을 내면 그릇이 깨져 보인다 */
 const IN_BOWL = new Set(["ricebowl", "noodles", "pudding"]);
@@ -121,7 +125,8 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
   let coming: { painter: IPainter; onReady: () => void } | undefined;
   /** 빠뜨린 그림이 있어서 바로 다음 프레임에 이어서 준비해야 한다 */
   let isUnfinished = false;
-  const room = createRoom({ floorEnd: STAGE_FLOOR_END, cordsTo: -WALL_REACH });
+  const house = createRoomPainter(HOME_ROOM, { floorEnd: STAGE_FLOOR_END, cordsTo: -WALL_REACH, dimAt: DIM_AT });
+  const room = house.shell;
   const marks = createMarks();
   const actor = createActor({ x: CENTER_X, ground: HOME_GROUND });
   const mate = createActor({ x: CENTER_X + 56, ground: HOME_GROUND, phase: 2.2 });
@@ -182,7 +187,8 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     if (!input || view.width === 0) return;
     // 재우면 창밖도 밤이 된다.
     const sky: TSky | null | undefined = scene === "night" ? { kind: input.weather?.kind ?? "clear", night: true } : input.weather;
-    room.set(backdrop!, input.home, sky, isAnimated);
+    house.resize(backdrop!.ratio, backdrop!.box);
+    house.set({ look: input.home, items: itemsIn(input.home) }, sky, isAnimated);
   };
 
   const frame = () => {
@@ -315,7 +321,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     actor.setHolding(next.spec ? holdingOf(next.spec) : "none");
     enter(next.reaction || !previous ? next.scene : "room");
     paintRoom(!!previous && !isStill);
-    world.spots = room.spots(world);
+    world.spots = homeSpotsOf(house, world);
     if (next.reaction && next.reaction.key !== previous?.reaction?.key) react(next.reaction, previous?.reaction?.action === next.reaction.action);
     else if (!next.reaction && previous?.reaction) {
       const { action, ms } = previous.reaction;
@@ -359,7 +365,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
   const takeOver = ({ painter: next, onReady }: NonNullable<typeof coming>) => {
     coming = undefined;
     painter = next;
-    room.setBaked(false);
+    house.setBaked(false);
     // 안 쓰는 canvas가 화면 크기만 한 메모리를 쥐고 있지 않게 줄인다. 새 그림이 서서히 덮는 동안은 앞의 그림을 남겨 둔다.
     setTimeout(() => painter === next && canvasPainter.resize(1, 1), COVER_MS);
     onReady();
@@ -387,6 +393,8 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
       isGliding: !!glide,
       isStill,
       iris,
+      placed: house.placedOnGpu(true),
+      interior: house,
     };
     isUnfinished = !painter.draw(next);
     // 앞 장면을 걷어 내는 중에 바꾸면 걷던 것이 툭 끊긴다.
@@ -431,7 +439,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
 
   const advance = (dt: number) => {
     time += dt;
-    world.hasMusic = room.hasMusic;
+    world.hasMusic = house.hasMusic;
     const isSleeping = actor.act === "sleep";
     const sleepLeft = sleepLeftOf();
     springTo(bed, sleepLeft > 0.4 ? 1 : 0, 2.2, 0.82, dt);
@@ -455,7 +463,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
         marks.emit("sleep", at.x, at.y, { vx: 16, vy: -26, size: 0.9 });
       }
     }
-    room.update(dt, world);
+    house.update(dt, world);
     marks.update(dt);
     if (glide) {
       // 고르개를 처음 그리느라 멈춘 시간까지 세면 방이 시트보다 앞서 가서, 시트가 덮기 전에 그려 둔 바닥 끝이 보인다.
@@ -478,7 +486,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
   };
 
   const isQuick = () =>
-    !!coming || isUnfinished || actor.mode !== "free" || (!!actor.act && !isSittingToWait()) || actor.isWalking || actor.isLively || marks.isBusy || room.isBusy || !!iris || !!glide || Math.abs(pan.v) > 0.5 || scene !== "room" || bed.p > 0.01 || Math.abs(darkness.p - darknessGoal()) > 0.01;
+    !!coming || isUnfinished || actor.mode !== "free" || (!!actor.act && !isSittingToWait()) || actor.isWalking || actor.isLively || marks.isBusy || house.isBusy || !!iris || !!glide || Math.abs(pan.v) > 0.5 || scene !== "room" || bed.p > 0.01 || Math.abs(darkness.p - darknessGoal()) > 0.01;
 
   const tick = (now: number) => {
     if (!isRunning) return;
@@ -534,7 +542,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
       if (painter === canvasPainter) return;
       painter = canvasPainter;
       iris = undefined;
-      room.setBaked(true);
+      house.setBaked(true);
       painter.resize(Math.round(css.width * css.ratio), Math.round(css.height * css.ratio));
       draw();
       wake();
@@ -601,9 +609,12 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
         return;
       }
       if (isCancelled || isAway() || input?.reaction) return;
-      const spot = room.hit(startX, startY);
-      if (spot) {
-        room.poke(spot, world);
+      const found = house.hit(startX, startY);
+      // 러그는 밟고 다니는 것이라 누르면 그리로 걸어가게 둔다.
+      const isFloor = !found || (found.kind === "item" && found.item.place === "rug");
+      if (!isFloor) {
+        if (found.kind === "window") house.pokeWindow(world);
+        else house.poke(found.item.id, world);
         actor.lookAt(startX, startY, 2);
       } else if (startY > 214 && input?.spec && !input.spec.collapsed && !input.staysPut && actor.mode === "free") {
         // 빈 바닥을 누르면 그리로 뛰어온다.

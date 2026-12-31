@@ -179,7 +179,7 @@ export const MOTIONS: Record<string, TMotion> = {
 /** 몸통 뒤에 붙어서 몸통보다 먼저 그리는 조각 */
 export const BEHIND = new Set(["tail", "wag", "paw", "bird"]);
 
-interface ILight {
+export interface ILight {
   x: number;
   y: number;
   r: number;
@@ -457,8 +457,6 @@ export const pokeItem = (item: IItem, isNight: boolean, world: IWorld) => {
   else world.emit(mark, item.name === "cat" ? x - 14 : x, top, { size: 0.95 });
 };
 
-export type TRoomSpot = { kind: "item"; name: string } | { kind: "window" };
-
 /** 창문을 낼 자리. 벽 그림에 있는 창에서 옆으로 벗어난 거리다 */
 const ONE_WINDOW: readonly number[] = [0];
 
@@ -486,9 +484,11 @@ export interface IRoomOptions {
   floorEnd?: number;
   /** 천장에 매단 끈을 이 높이까지 이어 긋는다 */
   cordsTo?: number;
+  /** 창에서 이만큼 떨어지면 벽과 바닥이 가장 어둡다. 없으면 그려 두는 폭에 맞춘다 */
+  dimAt?: number;
 }
 
-export const createRoom = ({ floorEnd = FLOOR_END, cordsTo }: IRoomOptions = {}) => {
+export const createRoom = ({ floorEnd = FLOOR_END, cordsTo, dimAt }: IRoomOptions = {}) => {
   let backdrop: IBackdrop | undefined;
   let home: IHome | undefined;
   let weather: TSky | null | undefined;
@@ -520,7 +520,7 @@ export const createRoom = ({ floorEnd = FLOOR_END, cordsTo }: IRoomOptions = {})
 
   /** 창에서 퍼지는 빛과, 창에서 멀어질수록 짙어지는 그늘 */
   const spread = (ctx: CanvasRenderingContext2D, box: IBox, top: number, bottom: number, from: { x: number; y: number }, shade: number) => {
-    const reach = Math.max(420, (box.right - box.left) * 0.8);
+    const reach = dimAt ?? Math.max(420, (box.right - box.left) * 0.8);
     const light = ctx.createRadialGradient(from.x, from.y, 0, from.x, from.y, reach * 0.62);
     const color = isNight ? "150, 170, 255" : when === "golden" ? "255, 186, 122" : "255, 243, 206";
     for (const [stop, alpha] of [[0, 1], [0.25, 0.72], [0.5, 0.36], [0.75, 0.11], [1, 0]] as const) light.addColorStop(stop, `rgba(${color}, ${alpha * (isNight ? 0.1 : 0.34)})`);
@@ -735,43 +735,10 @@ export const createRoom = ({ floorEnd = FLOOR_END, cordsTo }: IRoomOptions = {})
       }
       ctx.restore();
     },
-    hit(x: number, y: number): TRoomSpot | undefined {
-      const order: TLayer[] = ["floor", "ceiling", "back", "wall"];
-      for (const layer of order)
-        for (const item of items)
-          if (item.layer === layer && x > item.box.left - 6 && x < item.box.right + 6 && y > Math.max(item.box.top, -40) - 6 && y < item.box.bottom + 6) return { kind: "item", name: item.name };
-      return x > 18 && x < 146 && y > 52 && y < 160 ? { kind: "window" } : undefined;
-    },
-    poke(spot: TRoomSpot, world: IWorld) {
-      if (spot.kind === "window") {
-        curtainSway.v += 6;
-        world.haptic("light");
-        world.emit(isNight ? "sparkle" : weather?.kind === "rain" ? "sweat" : "leaf", 82, 120, { vx: 40, vy: isNight ? -40 : -60 });
-        return;
-      }
-      const item = items.find(each => each.name === spot.name);
-      if (item) pokeItem(item, isNight, world);
-    },
-    /** 캐릭터가 밟거나 앉으면 가구도 눌린다 */
-    press(name: string) {
-      const item = items.find(each => each.name === name);
-      if (item) item.squash.v -= 3.2;
-    },
-    spots(world: IWorld): ISpot[] {
-      const spots: ISpot[] = [];
-      // 캐릭터가 혼자 구경하는 것이라 휴대폰을 울리지 않고, 사용자가 켜고 끈 조명도 바꾸지 않는다.
-      const quiet = { ...world, haptic: () => {} };
-      const visit = (name: string) => (LIGHTS[name] ? this.press(name) : this.poke({ kind: "item", name }, quiet));
-      for (const zone of ["left", "right"] as const) {
-        const item = items.find(each => FURNITURE_ZONES[each.name] === zone);
-        if (!item) continue;
-        const seat = SEATS[item.name];
-        if (seat) spots.push({ ...seat, act: "sit", onArrive: () => this.press(item.name) });
-        else spots.push({ x: zone === "left" ? 126 : 234, ground: 298, faces: zone === "left" ? -1 : 1, act: "admire", onArrive: () => visit(item.name) });
-      }
-      if (items.some(item => item.layer === "rug")) spots.push({ x: 180, ground: 290, seat: -9, faces: 1, act: "sit" });
-      spots.push({ x: 108, ground: world.back + 3, faces: -1, act: "admire" });
-      return spots;
+    pokeWindow(world: IWorld) {
+      curtainSway.v += 6;
+      world.haptic("light");
+      world.emit(isNight ? "sparkle" : weather?.kind === "rain" ? "sweat" : "leaf", 82, 120, { vx: 40, vy: isNight ? -40 : -60 });
     },
   };
 };

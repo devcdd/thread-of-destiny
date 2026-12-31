@@ -2,25 +2,24 @@ import { type IWorld, type ISpot } from "@/features/pet/actor";
 import type { IHome } from "@/features/pet/home";
 import type { IStageExtra, IStagePlaced } from "@/features/pet/painter";
 import type { IRoom } from "@/features/pet/room/roomPlan";
-import { createRoom, FLOOR_END, isLampTime, whenOf, type TRoom, type TSky, type TWhen } from "@/features/pet/stageRoom";
+import { isLampTime, whenOf, type TRoom, type TSky, type TWhen } from "@/features/pet/stageRoom";
 import { isGreen, shiftOf } from "@/features/pet/gpu/tint";
 import { createGround, settledOf, type TSurface } from "./groundPainter";
 import { daylightOf, paintCloud, paintHaze, paintLowSun, paintMoon, paintSky, paintSun, SKY_TOP } from "./skyPainter";
 import { paintWater } from "./waterPainter";
 import { createMotes } from "./airPainter";
 import { createStillKiln, type TStillKiln } from "./stillKiln";
-import { createOurHome } from "@/features/pet/room/roomScene";
-import { CEILING, createHomeShell } from "./homeShell";
+import { createHome, createOurHome } from "@/features/pet/room/roomScene";
 import { seeded } from "./random";
 import { Ball, GroundLantern, LAMP_GLASS_Y, LANTERN_FLAME_Y } from "./venueArt";
-import { FRONT_EDGE, houseLookOf } from "./venueLayout";
+import { FRONT_EDGE } from "./venueLayout";
 import { LAYOUTS } from "./venueLayouts";
 import { BAKE_RATIO, drawCast, drawNear, drawPiece, glow, isSeen, runsOf, stand, type IDrawable, type IGlow, type ILook, type ISceneView } from "./venuePieces";
 import type { IToyPlay } from "./venueProps";
-import { DEPTH, fitTo, HOME_DOOR, type ISpotAt, type IToy, type IVenue, type TOutdoorId } from "./venues";
+import { DEPTH, fitTo, type ISpotAt, type IToy, type IVenue, type TOutdoorId } from "./venues";
 
 /**
- * 만나기 장소 한 곳의 그림과 그 안에서 움직이는 것. 집은 방 그림(stageRoom)을 그대로 쓰고 문만 더한다.
+ * 만나기 장소 한 곳의 그림과 그 안에서 움직이는 것. 집과 우리 방은 roomScene이 도면대로 그린다.
  * 바깥 장소는 배치(venueLayouts)에 적힌 대로 그리고, 장소마다 다른 놀 것과 움직임은 배치가 고른 prop(venueProps)에 맡긴다.
  * 캐릭터는 모른다. 캐릭터와 앞뒤를 견줘 그릴 것은 깊이(ground)를 붙여 넘기고, 순서는 그리는 쪽(meetPainter)이 정한다
  */
@@ -47,8 +46,8 @@ export interface IScene {
   /** 집 안이면 그 방이다 */
   room?: TRoom;
   /**
-   * 방을 GPU로 그릴 때 쓸 것. 벽과 가구는 room에서 읽고, extras는 벽에 얹는 문이다. drawOutside는 방을 뺀 집 둘레만 그린다.
-   * 우리 방은 창이 여럿이고 가구의 자리가 저마다 달라서 windows와 placed로 따로 넘긴다
+   * 방을 GPU로 그릴 때 쓸 것. 벽은 room에서 읽고, extras는 벽에 얹는 문이다. drawOutside는 방을 뺀 집 둘레만 그린다.
+   * 창의 자리와 수는 방마다 다르고 가구의 자리도 저마다 달라서 windows와 placed로 따로 넘긴다
    */
   inside?: {
     home: IHome;
@@ -75,7 +74,7 @@ export interface IScene {
   /** 카메라 앞에 떠다니는 것. 어둠을 씌운 뒤에 그린다 */
   drawAir?: (ctx: CanvasRenderingContext2D, view: ISceneView) => void;
   drawLights: (ctx: CanvasRenderingContext2D, darkness: number, blend?: GlobalCompositeOperation) => void;
-  /** 바깥 장소와 우리 방에 켜진 불빛. 두 사람의 집에 켠 조명은 room에서 읽는다 */
+  /** 바깥 장소와 우리 방에 켜진 불빛. 두 사람의 집에 켠 조명은 inside.placed에 있다 */
   glows: (darkness: number) => IGlow[];
   /** 공처럼 움직이는 것은 지금 자리를 준다 */
   toyAt: (toy: IToy) => ISpotAt;
@@ -508,73 +507,6 @@ const createOutdoor = (venue: IVenue, look: ILook, isStill: boolean): IScene => 
     spots: () => [],
     get hasMusic() {
       return props.some(prop => prop.hasMusic?.());
-    },
-  };
-};
-
-/** 방바닥이 끝나는 높이 */
-const FLOOR_EDGE = 404;
-
-/** 집 안. 방 그림 둘레에 지붕과 벽 두께, 마당을 덧그려서 집을 잘라 본 단면처럼 보인다 */
-const createHome = (venue: IVenue, home: IHome, sky: TSky | null | undefined, isStill: boolean): IScene => {
-  const room = createRoom();
-  const [left, right] = venue.span;
-  const shell = createHomeShell({ span: venue.span, doorX: HOME_DOOR.x, floorEdge: FLOOR_EDGE, roof: houseLookOf(home, false).roof, sky });
-  let hasMusic = false;
-
-  return {
-    venue,
-    get isNight() {
-      return room.isNight;
-    },
-    when: whenOf(sky),
-    weather: sky?.kind ?? "clear",
-    room,
-    kiln: shell.kiln,
-    inside: { home, extras: shell.extras, drawOutside: shell.drawOutside },
-    frame: { top: CEILING - 240, bottom: 560 },
-    resize(ratio) {
-      const baked = Math.min(ratio, BAKE_RATIO);
-      room.set({ ratio: baked, box: { left: left - 30, right: right + 30, top: CEILING - 70, bottom: FLOOR_END } }, home, sky, false);
-      shell.resize(baked);
-    },
-    release: () => shell.release(),
-    update(dt, world) {
-      if (!isStill) shell.update(dt);
-      room.update(dt, world);
-      hasMusic = room.hasMusic;
-    },
-    drawBack(ctx) {
-      room.drawBack(ctx, false);
-      shell.drawDoor(ctx);
-    },
-    drawables: () => [{ ground: room.floorBase, draw: ctx => room.drawFloorItems(ctx) }],
-    drawFront(ctx, view) {
-      room.drawCeiling(ctx);
-      shell.drawOutside(ctx, view);
-    },
-    drawLights(ctx, darkness, blend) {
-      shell.drawLights(ctx, darkness, blend, () => room.drawLights(ctx, darkness, blend));
-    },
-    glows: shell.glows,
-    toyAt: toy => toy,
-    verbOf: toy => toy.verb,
-    use: () => 0,
-    apply: () => {},
-    states: () => ({}),
-    kick: () => {},
-    seatShift: () => ({ dx: 0, lift: 0 }),
-    poke(x, y, world) {
-      if (x < left || x > right || y < CEILING || y > FLOOR_EDGE) return undefined;
-      const spot = room.hit(x, y);
-      if (!spot) return undefined;
-      room.poke(spot, world);
-      return spot.kind === "item" ? spot.name : "window";
-    },
-    pokeNamed: (name, world) => room.poke(name === "window" ? { kind: "window" } : { kind: "item", name }, world),
-    spots: world => room.spots(world),
-    get hasMusic() {
-      return hasMusic;
     },
   };
 };

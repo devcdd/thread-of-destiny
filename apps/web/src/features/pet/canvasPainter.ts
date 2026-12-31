@@ -7,7 +7,7 @@ import { drawInks, inkOfNode } from "./ink";
 import { settledOf } from "./meet/groundPainter";
 import { seeded } from "./meet/random";
 import { drawWeather } from "./meet/weatherPainter";
-import { castsShadow, type IPainter, type IStageFrame, type IView } from "./painter";
+import { castsShadow, type IPainter, type IStageFrame, type IStageInterior, type IView } from "./painter";
 import { bakePark, PARK_AREAS, PARK_TILE, releaseSheets, type TParkLayer, type TParkSheets } from "./parkPainter";
 import type { ICharacterSpec } from "./parts.js";
 import { drawFigure, figureOf, toStage } from "./rig";
@@ -198,18 +198,21 @@ export const createCanvasPainter = (canvas: HTMLCanvasElement): IPainter => {
       ctx.fillStyle = FLOORS[home.floor].color;
       ctx.fillRect(-view.originX, -view.originY, view.width, view.height);
     }
-    room.drawBack(ctx, scene === "love");
+    const inside: IStageInterior = frame.interior ?? {
+      drawBack: room.drawBack,
+      drawables: () => [{ ground: room.floorBase - 1.5, draw: room.drawFloorItems }],
+      drawCeiling: room.drawCeiling,
+      drawLights: room.drawLights,
+    };
+    inside.drawBack(ctx, scene === "love");
     const isBedUp = bed > 0.02;
     // 손에 들렸거나 날아가는 동안은 가구와 천장 장식보다 앞에 있다.
     const isUp = !isBedUp && (actor.mode === "held" || actor.mode === "air");
-    const isFront = isBedUp || actor.ground >= room.floorBase - 2;
-    if (spec && !isFront && !isUp) drawActor(actor, spec);
-    room.drawFloorItems(ctx);
-    if (spec && isFront && !isUp) {
-      if (isBedUp) drawBed(spec);
-      else drawActor(actor, spec);
-    }
-    room.drawCeiling(ctx);
+    const row = inside.drawables();
+    if (spec && !isBedUp && !isUp) row.push({ ground: actor.ground + 0.5, draw: () => drawActor(actor, spec) });
+    for (const { draw } of row.sort((a, b) => a.ground - b.ground)) draw(ctx);
+    if (spec && isBedUp) drawBed(spec);
+    inside.drawCeiling(ctx);
     if (spec && isUp) drawActor(actor, spec);
     if (darkness > 0.005) {
       // 얼굴은 보이게 캐릭터 둘레만 덜 어둡게 한다.
@@ -220,7 +223,7 @@ export const createCanvasPainter = (canvas: HTMLCanvasElement): IPainter => {
       ctx.fillStyle = dusk;
       ctx.fillRect(-view.originX, -view.originY, view.width, view.height);
     }
-    room.drawLights(ctx, darkness);
+    inside.drawLights(ctx, darkness);
   };
 
   const drawHand = () => {

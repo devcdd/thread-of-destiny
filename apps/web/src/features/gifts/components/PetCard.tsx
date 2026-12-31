@@ -36,7 +36,7 @@ export const PetCard = ({
       className="relative isolate block aspect-[356/218] max-h-60 w-full overflow-hidden rounded-3xl border border-line text-left transition-transform active:scale-[0.985]"
       style={{ background: WALLS[home.wall].color }}
     >
-      {pet && <HomeArt home={home} view={ROOM_VIEW} className="absolute inset-0 -z-1 object-[50%_70%] dark:brightness-90 motion-safe:animate-[fade-in_240ms_ease-out]" />}
+      {pet && <HomeArt home={home} saved={pet.homeItems} view={ROOM_VIEW} className="absolute inset-0 -z-1 object-[50%_70%] dark:brightness-90 motion-safe:animate-[fade-in_240ms_ease-out]" />}
       <span className="absolute inset-x-3 top-3 flex items-center justify-between gap-2">
         <span className="relative flex h-8 min-w-0 items-center rounded-full bg-card px-3.5 font-bold">
           <span className="truncate">{partnerName} 키우기</span>

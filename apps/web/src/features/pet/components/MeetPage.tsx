@@ -13,6 +13,7 @@ import { useMinigame } from "@/features/pet/meet/useMinigame";
 import { venueLabelOf, type TVenueId } from "@/features/pet/meet/venues";
 import { useCallMeetMutation, useCarePetMutation } from "@/features/pet/mutations";
 import { usePet } from "@/features/pet/queries";
+import { furnishedOf } from "@/features/pet/room/homePlan";
 import { OUR_ROOM } from "@/features/pet/room/roomPlan";
 import { useSharedRoom } from "@/features/pet/room/useSharedRoom";
 import type { IMe } from "@/shared/api/types";
@@ -143,12 +144,12 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
       mate: withGender(sanitizeCharacter(pet.character), pet.gender),
       names: { me: mine?.name || me.user.nickname, mate: pet.name || partnerName },
       givesWay: !!me.partner && me.user.id > me.partner.id,
-      homes: { mine: sanitizeHome(mine?.home), partner: sanitizeHome(pet.home), ours: room },
+      homes: { mine: furnishedOf(sanitizeHome(mine?.home), mine?.homeItems), partner: furnishedOf(sanitizeHome(pet.home), pet.homeItems), ours: room },
       weather: { mine: weather?.mine, partner: weather?.partner },
       isLoaded: !!weather && !!ours.query.data,
     }),
     // 연인 키우기 정보는 다시 받을 때마다 새 객체라서, 그림에 쓰는 값이 바뀌었을 때만 장면을 다시 만든다.
-    [JSON.stringify([mine?.character, mine?.gender, mine?.name, mine?.home, pet.character, pet.gender, pet.name, pet.home, weather]), room, !!ours.query.data, me.user.id, me.user.nickname, me.partner?.id, partnerName],
+    [JSON.stringify([mine?.character, mine?.gender, mine?.name, mine?.home, mine?.homeItems, pet.character, pet.gender, pet.name, pet.home, pet.homeItems, weather]), room, !!ours.query.data, me.user.id, me.user.nickname, me.partner?.id, partnerName],
   );
 
   const handlers = useRef({ care: care.mutate, onGame: minigame.receive });

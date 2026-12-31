@@ -1,6 +1,6 @@
 import { applyHomeItem, DEFAULT_HOME, FURNITURE_LABELS, FURNITURE_ZONES, sanitizeHome, type IHome, type TFurnitureZone } from "@/features/pet/home";
 import type { ISeat } from "@/features/pet/meet/venues";
-import { SEATS } from "@/features/pet/stageRoom";
+import { SEATS, type TLayer } from "@/features/pet/stageRoom";
 import { artOf } from "./roomArt";
 
 /**
@@ -34,6 +34,23 @@ export interface IRoomPlan {
   scaleOf: (name: string, ground?: number) => number;
   /** 칸을 눌러서 놓을 때 빈자리를 찾아보는 높이 */
   rows: Record<TPlace, readonly number[]>;
+  /** 가구를 찍는 순서. back과 wall은 캐릭터보다 늘 뒤에 있고, floor만 캐릭터와 앞뒤를 견준다 */
+  layerOf: (item: Pick<IPlacedItem, "name" | "place" | "ground">) => TLayer;
+  finish: IRoomFinish;
+}
+
+/** 가구를 찍는 방법. 각자의 집은 자리마다 하나씩 놓던 때와 같아 보여야 해서 우리 방과 조금씩 다르다 */
+export interface IRoomFinish {
+  /** 그림에서 놓은 자리(x, y)에 맞출 점. 없으면 벽에 거는 것은 한가운데, 나머지는 밑변의 가운데다 */
+  anchorOf?: (name: string) => { x: number; y: number } | undefined;
+  /** 가구를 구워 두는 배율. 놓은 크기를 덮는 가장 작은 것으로 굽고, 다 작으면 마지막 것을 늘려 쓴다 */
+  bakes: readonly number[];
+  /** 바닥 그림자의 폭에 곱하는 값과, canvas 2D에서 밑변보다 올려 그리는 높이 */
+  shade: { flat: number; gpu: number; up: number };
+  /** 새로 놓은 것이 떨어지는 높이와, 걸린 것이 흔들리고 펴지는 정도. 러그는 fallsRug일 때만 떨어진다 */
+  landing: { drop: number; swing: number; squash: number; fallsRug: boolean };
+  /** 캐릭터와 앞뒤를 견줄 때 밑변에서 뒤로 물리는 깊이. 의자에 걸터앉은 캐릭터가 의자에 가리지 않게 한다 */
+  setback: number;
 }
 
 /** 창 가운데와, 창틀에 얹을 수 있는 폭의 절반 */
@@ -109,6 +126,8 @@ export const OUR_ROOM: IRoomPlan = {
   sill: { y: 153, ground: 206 },
   scaleOf: (name, ground) => sizeOf(name) * (ground === undefined ? 1 : nearOf(ground)),
   rows: { floor: [330, 400, 262], small: [153, 420, 360], rug: [390, 330, 450], wall: [40, -50, 120], ceiling: [20, -10] },
+  layerOf: ({ place }) => (place === "small" ? "floor" : place),
+  finish: { bakes: [1.5], shade: { flat: 0.94, gpu: 0.94, up: 0 }, landing: { drop: 46, swing: 2.4, squash: 0, fallsRug: false }, setback: 0 },
 };
 
 /** 방에 놓은 가구 하나. 같은 가구를 여럿 놓을 수 있어서 이름 대신 id로 가린다 */

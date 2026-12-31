@@ -1,6 +1,5 @@
-import type { IHome } from "@/features/pet/home";
+import { HOME_ROOM, HOME_WALK, homeSeatsOf, type IFurnishedHome } from "@/features/pet/room/homePlan";
 import { OUR_ROOM, roomSeatsOf, settle, type IRoom } from "@/features/pet/room/roomPlan";
-import { SEATS } from "@/features/pet/stageRoom";
 import type { TOutdoorId, TVenueId } from "./venueIds";
 import { OUTDOORS } from "./venuePlans";
 
@@ -81,30 +80,15 @@ export interface IVenue {
   rest?: ISpotAt;
 }
 
-const HOME_FLOOR = { left: -26, right: 512, back: 262, front: 378 };
-/** 방 오른쪽 벽에 난 문 앞 */
-export const HOME_DOOR: ISpotAt = { x: 452, ground: 266 };
-
-/** 방에 놓인 가구 가운데 앉을 수 있는 것. 러그가 깔려 있으면 그 위에 둘이 앉는다 */
-export const homeSeatsOf = (home: IHome): ISeat[] => {
-  const seats: ISeat[] = [];
-  for (const name of home.furniture) {
-    const seat = SEATS[name];
-    if (seat) seats.push({ id: name, kind: "bench", x: seat.x, ground: seat.ground, lift: seat.seat ?? 0, slots: name === "sofa" ? [-21, 21] : [0] });
-  }
-  if (home.furniture.some(name => name.endsWith("rug"))) seats.push({ id: "rug", kind: "floor", x: 180, ground: 294, lift: -9, slots: [-36, 36] });
-  return seats;
-};
-
-const homeOf = (id: "myHome" | "partnerHome", home: IHome): IVenue => ({
+const homeOf = (id: "myHome" | "partnerHome", home: IFurnishedHome): IVenue => ({
   id,
   isHome: true,
-  floor: HOME_FLOOR,
-  span: [-96, 560],
+  floor: HOME_WALK,
+  span: [HOME_ROOM.left, HOME_ROOM.right],
   scale: [0.75, 0.92],
   pace: 150,
   blocks: [],
-  portals: [{ id: "door", ...HOME_DOOR, to: "village", at: id === "myHome" ? "myDoor" : "partnerDoor", verb: "동네로 나가기", label: { x: HOME_DOOR.x, y: 44 } }],
+  portals: [{ id: "door", ...HOME_ROOM.door, to: "village", at: id === "myHome" ? "myDoor" : "partnerDoor", verb: "동네로 나가기", label: { x: HOME_ROOM.door.x, y: 44 } }],
   seats: homeSeatsOf(home),
   toys: [],
   spawn: { x: 400, ground: 300 },
@@ -127,8 +111,8 @@ const ourRoomOf = ({ items }: IRoom): IVenue => ({
 });
 
 export interface IHomes {
-  mine: IHome;
-  partner: IHome;
+  mine: IFurnishedHome;
+  partner: IFurnishedHome;
   ours: IRoom;
 }
 

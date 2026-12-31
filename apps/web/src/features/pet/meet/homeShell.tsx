@@ -10,7 +10,7 @@ import { posy, tufts, wildBlooms } from "./venueLayout";
 import { drawNear, drawPiece, glow, grow, isSeen, pieceOf, type IGlow, type ISceneView } from "./venuePieces";
 
 const WALL_CUT = "#fff6ec";
-export const CEILING = -150;
+const CEILING = -150;
 /** 집 뒤로 흘러가는 구름. x는 집 가운데에서, y는 천장에서 잰다 */
 const CLOUDS = [
   { x: -560, y: -190, k: 0.9, speed: 5 },

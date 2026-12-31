@@ -2,11 +2,11 @@ import { useState, type ReactNode } from "react";
 import { ApiError } from "@/shared/api/client";
 import type { IPet, IPetHistory, IPetMakeover, IPetMood, TPetMood } from "@/features/pet/api";
 import type { TGaugeKey } from "@/features/pet/gauges";
-import { sanitizeHome } from "@/features/pet/home";
 import { bottomedGaugeOf, MOOD_CROP, MOOD_REPLIES, moodFaceOf, MOODS, moodInfoOf } from "@/features/pet/mood";
 import { useAskPetMutation, useSetPetMoodMutation, useThankPetMakeoverMutation } from "@/features/pet/mutations";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { idleLineOf, useBriefly } from "@/features/pet/petLines";
+import type { IFurnishedHome } from "@/features/pet/room/homePlan";
 import type { IFullView } from "@/features/pet/useFullView";
 import { haptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
@@ -108,7 +108,7 @@ export const MyPetStatus = ({
   isEmpty,
 }: {
   character: ICharacterSpec;
-  home: unknown;
+  home: IFurnishedHome;
   stats: IPet["stats"];
   history?: IPetHistory[];
   mood?: IPetMood | null;
@@ -168,7 +168,7 @@ export const MyPetStatus = ({
         isWide
         topBar={topBar}
         spec={sanitizeCharacter(character)}
-        home={sanitizeHome(home)}
+        home={home}
         weatherOf="mine"
         label="내 캐릭터"
         tapLabel="내 캐릭터"
@@ -207,7 +207,7 @@ export const MyPetStatus = ({
           </>
         }
         spec={isWaiting ? character : { ...character, ...moodFaceOf(stats, moodInfo ?? (isDelighted ? moodInfoOf("happy") : undefined)) }}
-        home={sanitizeHome(home)}
+        home={home}
         weatherOf="mine"
         label={petName ? `내 캐릭터 ${petName}` : "내 캐릭터"}
         nameTag={petName ? <NameTag name={petName} /> : undefined}
