@@ -228,6 +228,8 @@ const FIVE_LEAN = 6;
 const FIVE_REACH = 1.45;
 const FIVE_JUMP = 22;
 const FIVE_AIR = 0.42;
+/** 걷다가 시작하는 동작과 둘이 하는 동작은 이만큼(초) 서서 숨을 고른 뒤에 시작한다. 바로 시작하면 걸음이 멎기도 전에 팔부터 나간다 */
+export const ACT_BEAT = 0.14;
 /** 앉으면 발바닥이 이만큼 올라가서, 그만큼 몸을 내려야 바닥에 앉는다 */
 const SQUAT = 11;
 /** 이만큼(초) 서 있다가 걸을 때만 웅크렸다 떼고, 이만큼 걷다 설 때만 주저앉는다. 상대 화면의 캐릭터는 받은 자리를 따라 짧게 끊어 걸어서, 그때마다 움찔거리지 않게 한다 */
@@ -431,7 +433,8 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
   };
 
   const begin = (name: TAct, seconds = ACT_SECONDS[name], side: -1 | 1 = 1, duet?: IDuet) => {
-    act = { name, t: 0, seconds, side, duet };
+    // 둘이 하는 동작은 걸어온 쪽과 서 있던 쪽이 같이 기다려야 박자가 어긋나지 않는다.
+    act = { name, t: duet || walkedFor > SETTLE_AFTER ? -ACT_BEAT : 0, seconds, side, duet };
     goal = drive = undefined;
     idleFor = 0;
     if (name === "eat") {
@@ -466,11 +469,12 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
 
   /** 지난 프레임과 이번 프레임 사이에 t초를 지났는지 */
   const passed = (at: number, dt: number) => !!act && act.t >= at && act.t - dt < at;
-  const every = (gap: number, dt: number) => !!act && Math.floor(act.t / gap) !== Math.floor((act.t - dt) / gap);
+  const every = (gap: number, dt: number) => !!act && act.t >= dt && Math.floor(act.t / gap) !== Math.floor((act.t - dt) / gap);
 
   const stepAct = (dt: number, world: IWorld) => {
     if (!act) return;
     act.t += dt;
+    if (act.t < 0) return;
     const { name, t, seconds, side } = act;
     const left = seconds - t;
     const fade = clamp(t / 0.2, 0, 1) * clamp(left / 0.25, 0, 1);
@@ -1692,7 +1696,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       return act?.name;
     },
     get actTime() {
-      return act?.t ?? 0;
+      return Math.max(0, act?.t ?? 0);
     },
     get actLeft() {
       return act ? act.seconds - act.t : 0;
@@ -1822,7 +1826,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       act = goal = jump = drive = undefined;
       isSeated = false;
       dizzy = ouchFor = shaken = 0;
-      speed = 0;
+      speed = walkedFor = 0;
       if (lift !== 0) jumpTo({ x, ground, lift: 0 }, 10, 0.28);
     },
     /** 걷는 범위가 바뀌어서 그 밖에 서 있게 되면 안으로 폴짝 들어온다. isSoft가 아니면 바로 옮긴다 */

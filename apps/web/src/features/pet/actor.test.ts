@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { createActor, DUET_VARIANTS, GRIP, LINK_GAP, strideSeconds, type IWorld, type TAct, type THolding, type TMark } from "./actor";
+import { ACT_BEAT, createActor, DUET_VARIANTS, GRIP, LINK_GAP, strideSeconds, type IWorld, type TAct, type THolding, type TMark } from "./actor";
 import type { ICharacterSpec } from "./parts.js";
 import { figureOf, liftsOf, toStage, warpOf } from "./rig";
 
@@ -585,6 +585,55 @@ describe("기분 동작", () => {
   });
 });
 
+describe("동작 사이 잇기", () => {
+  it("걷다가 시작한 동작은 걸음이 멎을 때까지 한 박자 기다렸다가 팔을 든다", () => {
+    const { world } = createWorld({ left: -400, right: 800 });
+    const waveAfter = (isWalking: boolean) => {
+      const actor = createActor(START);
+      actor.setDriven(true);
+      actor.update(1 / 60, world);
+      if (isWalking) {
+        actor.steer(1, 0, 110);
+        run(actor, world, 1);
+      }
+      actor.begin("wave");
+      run(actor, world, ACT_BEAT - 1 / 60);
+      return actor;
+    };
+    const standing = waveAfter(false);
+    const walking = waveAfter(true);
+    const armsOf = (actor: TActor) => Math.abs(actor.pose.armR) + Math.abs(actor.pose.armL);
+    expect(standing.actTime).toBeGreaterThan(ACT_BEAT - 2 / 60);
+    expect(walking.act).toBe("wave");
+    expect(walking.actTime).toBe(0);
+    expect(armsOf(walking)).toBeLessThan(0.2);
+    run(walking, world, 0.5);
+    expect(armsOf(walking)).toBeGreaterThan(0.5);
+  });
+
+  it("둘이 하는 동작은 걸어온 쪽과 서 있던 쪽이 같은 때에 시작한다", () => {
+    const { world } = createWorld({ left: -400, right: 800 });
+    const lead = createActor({ x: 60, ground: 296 });
+    const mate = createActor({ x: 300, ground: 296 });
+    for (const actor of [lead, mate]) {
+      actor.setDriven(true);
+      actor.update(1 / 60, world);
+    }
+    lead.steer(1, 0, 110);
+    for (let t = 0; t < 1; t += 1 / 60) {
+      lead.update(1 / 60, world);
+      mate.update(1 / 60, world);
+    }
+    lead.begin("embrace", undefined, 1, { x: mate.x, ground: mate.ground, place: mate.place, isLead: true, variant: 0 });
+    mate.begin("embrace", undefined, -1, { x: lead.x, ground: lead.ground, place: lead.place, isLead: false, variant: 0 });
+    for (let t = 0; t < 0.5; t += 1 / 60) {
+      lead.update(1 / 60, world);
+      mate.update(1 / 60, world);
+      expect(lead.actLeft).toBeCloseTo(mate.actLeft, 5);
+    }
+  });
+});
+
 describe("직접 몰기", () => {
   it("steer로 미는 쪽으로 걷고, 놓으면 선다", () => {
     const { world } = createWorld();
@@ -680,6 +729,8 @@ describe("둘이 하는 동작", () => {
         each?.();
       }
     };
+    // 둘이 하는 동작은 한 박자 서 있다가 시작한다. 테스트의 때는 시작한 뒤부터 잰다.
+    step(ACT_BEAT);
     return { world, marks, lead, mate, step };
   };
 
