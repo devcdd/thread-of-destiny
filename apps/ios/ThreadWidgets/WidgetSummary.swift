@@ -36,6 +36,12 @@ struct WidgetSummary: Codable, Sendable {
         var color: String?
 
         var isPhone: Bool { owner == PhoneItems.owner }
+
+        /// 시작하는 시각. 웹 dates.ts의 formatClock처럼 "오후 7:00"으로 쓴다
+        var clockLabel: String? {
+            guard let parts = startTime?.split(separator: ":").compactMap({ Int($0) }), parts.count >= 2 else { return nil }
+            return "\(parts[0] < 12 ? "오전" : "오후") \(parts[0] % 12 == 0 ? 12 : parts[0] % 12):\(String(format: "%02d", parts[1]))"
+        }
     }
 
     struct Deco: Codable, Sendable {
@@ -235,13 +241,13 @@ extension WidgetSummary {
 
     private static var sampleCalendar: CalendarInfo {
         func day(_ offset: Int) -> String { Day.text(Date().addingTimeInterval(Double(offset) * 86400)) }
-        func item(_ title: String, _ from: Int, _ to: Int, _ owner: String) -> CalendarItem {
-            CalendarItem(title: title, startsOn: day(from), endsOn: day(to), owner: owner)
+        func item(_ title: String, _ from: Int, _ to: Int, _ owner: String, _ time: String? = nil) -> CalendarItem {
+            CalendarItem(title: title, startsOn: day(from), endsOn: day(to), owner: owner, startTime: time)
         }
         return CalendarInfo(
             items: [
-                item("300일", 5, 5, "anniversary"), item("제주도 여행", 12, 14, "both"), item("저녁 약속", 0, 0, "both"), item("영화", 3, 3, "both"), item("전시", -6, -6, "both"),
-                item("치과", 0, 0, "me"), item("회식", 1, 1, "partner"), item("필라테스", -2, -2, "partner"), item("헬스", 6, 6, "me"),
+                item("300일", 5, 5, "anniversary"), item("제주도 여행", 12, 14, "both"), item("저녁 약속", 0, 0, "both", "19:00"), item("영화", 3, 3, "both", "14:30"), item("전시", -6, -6, "both"),
+                item("치과", 0, 0, "me", "10:00"), item("회식", 1, 1, "partner", "18:30"), item("필라테스", -2, -2, "partner", "07:30"), item("헬스", 6, 6, "me"),
             ],
             holidays: [],
             decos: [

@@ -17,18 +17,20 @@ extension Color {
     static let muted = themed(light: 0x736f68, dark: 0x9c988f)
     /// 달력의 일요일과 쉬는 날
     static let redInk = inked("")
+    /// 이름표에 적는 시각. 회색 그대로는 이름표 배경 위에서 흐려서 글자색을 섞는다. 웹 CalendarPage.tsx의 TIME_INK와 맞춘다
+    static let timeInk = blended(.muted, 0.5, with: .ink)
     static let thread = themed(light: 0xc4463c, dark: 0xe0675c)
     /// 캐릭터 얼굴 뒤에 까는 살구색. 그림 안의 색이라 어두운 화면에서도 같다
     static let cream = Color(uiColor: UIColor(hex: 0xfff6ec))
 
     /// 카드 위에 color를 amount만큼 칠한 불투명한 색. color를 읽지 못하면 실 색이다
-    static func onCard(_ color: String, _ amount: CGFloat) -> Color { blended(color, amount, with: .card) }
+    static func onCard(_ color: String, _ amount: CGFloat) -> Color { blended(Color(hex: color), amount, with: .card) }
 
     /// 작은 글자도 읽히게 글자색에 섞은 color
-    static func inked(_ color: String) -> Color { blended(color, color.isEmpty ? 0.8 : 0.6, with: .ink) }
+    static func inked(_ color: String) -> Color { blended(Color(hex: color), color.isEmpty ? 0.8 : 0.6, with: .ink) }
 
-    private static func blended(_ color: String, _ amount: CGFloat, with base: Color) -> Color {
-        let top = UIColor(Color(hex: color)), bottom = UIColor(base)
+    private static func blended(_ color: Color, _ amount: CGFloat, with base: Color) -> Color {
+        let top = UIColor(color), bottom = UIColor(base)
         return Color(uiColor: UIColor { traits in
             let mixed = zip(top.resolvedColor(with: traits).rgb, bottom.resolvedColor(with: traits).rgb).map { $0 * amount + $1 * (1 - amount) }
             return UIColor(red: mixed[0], green: mixed[1], blue: mixed[2], alpha: 1)

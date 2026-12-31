@@ -132,9 +132,11 @@ struct CalendarSlot {
     let item: WidgetSummary.CalendarItem
     let from: Int
     let length: Int
-    let lane: Int
+    var lane: Int
     /// 한 줄로 이을 수 없는 막대를 빈 줄이 있는 날에만 꺼내 보인 조각인지
     var isExcerpt = false
+    /// 이름 아랫줄에 시각을 적어 두 줄을 차지하는지
+    var hasTime = false
 
     var days: Range<Int> { from..<from + length }
 }
@@ -215,6 +217,32 @@ struct CalendarWeekLayout {
                 }
             }
         }
+        for day in week.indices { giveTimes(on: day, limit: limits[day]) }
+    }
+
+    /// 그날 남는 줄을 하루짜리 일정의 시각에 윗줄부터 나눠 준다. 보이던 이름표는 빼지 않고 막대의 줄도 옮기지 않는다. 웹 spanLayout.ts의 giveTimes와 맞춘다
+    private mutating func giveTimes(on day: Int, limit: Int) {
+        let today = slots.indices.filter { slots[$0].days.contains(day) }
+        let labels = today.filter { slots[$0].item.startsOn == slots[$0].item.endsOn }.sorted { slots[$0].lane < slots[$1].lane }
+        let bars = Set(today.filter { !labels.contains($0) }.map { slots[$0].lane })
+        func lanes(timed: Set<Int>) -> [Int]? {
+            var next = 0, placed: [Int] = []
+            for label in labels {
+                let height = timed.contains(label) ? 2 : 1
+                while next + height <= limit, (next..<next + height).contains(where: bars.contains) { next += 1 }
+                guard next + height <= limit else { return nil }
+                placed.append(next)
+                next += height
+            }
+            return placed
+        }
+        var timed: Set<Int> = []
+        for label in labels where slots[label].item.startTime != nil {
+            guard let placed = lanes(timed: timed.union([label])) else { continue }
+            timed.insert(label)
+            for (index, lane) in zip(labels, placed) { slots[index].lane = lane }
+        }
+        for label in timed { slots[label].hasTime = true }
     }
 
     /// 기념일과 종일 일정, 이른 시각 순이고 폰 일정은 우리 일정 뒤다. 때가 같으면 받은 순서를 지킨다
@@ -509,8 +537,8 @@ private struct CalendarWeekRow: View {
             }
             ForEach(isDots ? 0..<0 : layout.slots.indices, id: \.self) { index in
                 let slot = layout.slots[index]
-                label(slot.item)
-                    .frame(width: cell * CGFloat(slot.length) - 3, height: labelHeight)
+                label(slot)
+                    .frame(width: cell * CGFloat(slot.length) - 3, height: labelHeight + (slot.hasTime ? laneHeight : 0))
                     .opacity(slot.days.allSatisfy { isOutside(week[$0]) } ? 0.4 : 1)
                     .offset(x: cell * CGFloat(slot.from) + 1.5, y: Self.labelsTop + CGFloat(slot.lane) * laneHeight)
             }
@@ -599,7 +627,14 @@ private struct CalendarWeekRow: View {
         }
     }
 
-    private func label(_ item: WidgetSummary.CalendarItem) -> some View {
+    private func time(_ text: String) -> some View {
+        Text(text).font(.hand(9.7 * labelScale)).foregroundStyle(Color.timeInk).lineLimit(1)
+    }
+
+    private func label(_ slot: CalendarSlot) -> some View {
+        let item = slot.item
+        // 여러 날 일정은 가로로 길어서 시작하는 날에만 이름 뒤에 시각을 잇는다.
+        let barTime = item.startsOn < item.endsOn && item.startsOn == week[slot.from] ? item.clockLabel : nil
         let mine = summary.me?.color ?? "", partner = summary.partner?.color ?? ""
         let shape = RoundedRectangle(cornerRadius: 3.5, style: .continuous)
         let (ink, fill): (Color, LinearGradient) = switch item.owner {
@@ -609,10 +644,19 @@ private struct CalendarWeekRow: View {
         case PhoneItems.owner: (.inked(item.color ?? ""), .flat(.onCard(item.color ?? "", 0.16)))
         default: (.redInk, .flat(.onCard("", 0.14)))
         }
-        return Text(title(item.title))
-            .foregroundStyle(ink)
-            .lineLimit(1)
+        return VStack(alignment: .leading, spacing: Self.laneGap) {
+            HStack(spacing: 3) {
+                Text(title(item.title)).foregroundStyle(ink).lineLimit(1)
+                if let barTime { time(barTime) }
+            }
             .fixedSize()
+            .frame(minWidth: 0, maxWidth: .infinity, alignment: .leading)
+            .frame(height: labelHeight)
+            if slot.hasTime, let clock = item.clockLabel {
+                // 좁은 칸에서 시각의 끝자리가 잘리지 않게 글자를 줄인다.
+                time(clock).minimumScaleFactor(0.7).frame(height: labelHeight)
+            }
+        }
             .padding(.leading, 2.5)
             // 최솟값이 없으면 긴 제목만큼 넓어져 옆 칸으로 넘치고, 글꼴의 줄 높이만큼 높아져 아랫줄과 겹친다.
             .frame(minWidth: 0, maxWidth: .infinity, minHeight: 0, maxHeight: .infinity, alignment: .leading)
@@ -623,7 +667,7 @@ private struct CalendarWeekRow: View {
     }
 
     private func spoken(_ day: String) -> String {
-        let titles = items.filter { $0.startsOn <= day && day <= $0.endsOn }.map(\.title)
+        let titles = items.filter { $0.startsOn <= day && day <= $0.endsOn }.map { [$0.startsOn == day ? $0.clockLabel : nil, $0.title].compactMap { $0 }.joined(separator: " ") }
         return ([Day.label(day)] + titles).joined(separator: ", ")
     }
 }
