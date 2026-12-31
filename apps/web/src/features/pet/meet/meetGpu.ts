@@ -1,6 +1,6 @@
 import type { ITarget, TUniforms } from "@/features/pet/gpu/gl";
 import { createGpuPainter } from "@/features/pet/gpu/gpuPainter";
-import { lampsIn, lampUniforms, outdoorLight, roomLight, type ILamp } from "@/features/pet/gpu/light";
+import { lampUniforms, outdoorLight, roomLight, type ILamp } from "@/features/pet/gpu/light";
 import { CAST_FRAGMENT, CAST_SLANT, COVERED } from "@/features/pet/gpu/lightShaders";
 import { PATCH_VERTEX } from "@/features/pet/gpu/roomShaders";
 import { COMMON } from "@/features/pet/gpu/shaders";
@@ -77,7 +77,7 @@ const LAMP_REACH = 3.2;
 const lightOf = ({ scene, darkness }: IMeetFrame) => {
   const { room } = scene;
   const base = room ? roomLight({ room, darkness: 0 }).uniforms : outdoorLight(scene.weather, scene.when);
-  const lamps = [...(room ? lampsIn({ room, time: room.state.time, darkness }) : []), ...scene.glows(darkness).map(lampOf)];
+  const lamps = scene.glows(darkness).map(lampOf);
   return (at: { x: number; y: number }): TUniforms => ({
     ...base,
     ...lampUniforms(lamps.filter(lamp => Math.hypot(lamp.x - at.x, lamp.y - at.y) < lamp.r * LAMP_REACH + REACH)),

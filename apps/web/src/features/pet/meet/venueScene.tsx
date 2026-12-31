@@ -1,7 +1,6 @@
 import { type IWorld, type ISpot } from "@/features/pet/actor";
-import type { IHome } from "@/features/pet/home";
 import type { IStageExtra, IStagePlaced } from "@/features/pet/painter";
-import type { IRoom } from "@/features/pet/room/roomPlan";
+import type { IRoom, IRoomLook } from "@/features/pet/room/roomPlan";
 import { isLampTime, whenOf, type TRoom, type TSky, type TWhen } from "@/features/pet/stageRoom";
 import { isGreen, shiftOf } from "@/features/pet/gpu/tint";
 import { createGround, settledOf, type TSurface } from "./groundPainter";
@@ -50,7 +49,7 @@ export interface IScene {
    * 창의 자리와 수는 방마다 다르고 가구의 자리도 저마다 달라서 windows와 placed로 따로 넘긴다
    */
   inside?: {
-    home: IHome;
+    home: IRoomLook;
     extras: IStageExtra[];
     drawOutside: (ctx: CanvasRenderingContext2D, view: ISceneView) => void;
     windows?: readonly number[];

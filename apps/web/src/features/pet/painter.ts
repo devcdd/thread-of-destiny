@@ -1,10 +1,10 @@
 import type { TActor } from "./actor";
-import type { IHome } from "./home";
 import type { IInk } from "./ink";
 import type { ICharacterSpec } from "./parts.js";
 import type { IFigure } from "./rig";
 import type { TMarks } from "./stageMarks";
 import type { ILamp } from "./gpu/light";
+import type { IRoomLook } from "./room/roomPlan";
 import type { IItem, ILight, TLayer, TMover, TRoom } from "./stageRoom";
 
 /** night는 재우기, love는 사랑해다. 둘 다 방에서 하고, 산책과 노래는 장소를 옮긴다 */
@@ -63,7 +63,7 @@ export interface IStageInterior {
 export interface IStageFrame {
   view: IView;
   scene: TScene;
-  home: IHome;
+  home: IRoomLook;
   room: TRoom;
   marks: TMarks;
   actor: TActor;
@@ -76,15 +76,15 @@ export interface IStageFrame {
   isShared?: boolean;
   /** 캐릭터가 걸으면 카메라가 따라가는 화면. 뒤쪽 장면을 화면보다 넓게 그려 두고 밀어서 쓴다 */
   isRoaming?: boolean;
-  /** canvas 2D로 그릴 때만 본다. 없으면 room의 가구를 그린다 */
+  /** 방에 놓인 가구와 문을 그리는 방법. canvas 2D로 그릴 때만 보고, 없으면 빈 방이다 */
   interior?: IStageInterior;
   /** 벽과 뒤쪽 가구 위에 그려 두는 것. 모양과 자리가 바뀌지 않아야 한다. GPU로 그릴 때만 본다 */
   extras?: IStageExtra[];
   /** 창문이 여럿이면 방 그림의 창에서 옆으로 벗어난 거리들. GPU로 그릴 때만 본다 */
   windows?: readonly number[];
-  /** room의 가구 말고 더 그릴 가구. GPU로 그릴 때만 본다 */
+  /** 방에 놓인 가구. GPU로 그릴 때만 본다 */
   placed?: IStagePlaced[];
-  /** room의 조명 말고 더 켜진 조명. GPU로 그릴 때만 본다 */
+  /** 가구의 조명 말고 더 켜진 조명. GPU로 그릴 때만 본다 */
   lamps?: ILamp[];
   /** 바닥에 그리는 표시. 프레임마다 움직여도 되고, 바닥에 놓인 가구와 캐릭터보다 아래에 그린다. GPU로 그릴 때만 본다 */
   signs?: IStageExtra[];

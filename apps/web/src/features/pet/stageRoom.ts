@@ -2,10 +2,11 @@ import { createElement } from "react";
 import type { IWeather } from "@/features/map/api";
 import { Floor, furnitureArtOf, ROOM_LIFT, Wall } from "./components/Scenery";
 import { springTo, type ISpot, type ISpring, type IWorld, type TMark } from "./actor";
-import { CURTAINS, FLOORS, FURNITURE_ZONES, inDrawOrder, isSameHome, WALLS, type IHome, type TFurnitureZone } from "./home";
+import { CURTAINS, FLOORS, FURNITURE_ZONES, WALLS, type TFurnitureZone } from "./home";
 import { FROM_WINDOW } from "./gpu/light";
 import { boxOf, drawInks, inkOfNode, inkOfSvg, type IBox, type IInk } from "./ink";
 import { sculpt } from "./meet/sculpt";
+import type { IRoomLook } from "./room/roomPlan";
 import { drawSunPatch, drawWindow, windowArtOf, type IWindowArt } from "./windowArt";
 
 /** 창밖에 보일 하늘 */
@@ -67,7 +68,6 @@ interface IMovingPart {
 
 export interface IItem {
   name: string;
-  layer: TLayer;
   /** 움직이지 않는 부분의 선. 화면 배율이 바뀌면 이것으로 sprite를 다시 굽는다 */
   still: IInk[];
   /** canvas 2D로 그릴 때만 굽는다 */
@@ -87,23 +87,7 @@ export interface IItem {
   playing: number;
 }
 
-const ZONE_LAYERS: Record<TFurnitureZone, TLayer> = {
-  wall: "wall",
-  art: "wall",
-  sill: "wall",
-  rug: "rug",
-  stand: "back",
-  shelf: "back",
-  green: "back",
-  under: "back",
-  left: "floor",
-  right: "floor",
-  ceiling: "ceiling",
-  corner: "ceiling",
-};
 const HUNG_ZONES = new Set<TFurnitureZone>(["wall", "art", "ceiling", "corner"]);
-/** 바닥 가구의 밑변. 캐릭터가 이보다 뒤에 서면 가구에 가린다 */
-const FLOOR_BASE = 300;
 
 /** 시계마다 바늘이 도는 가운데와 시침, 분침 길이 */
 export const CLOCKS: Record<string, readonly [x: number, y: number, hour: number, minute: number]> = {
@@ -257,8 +241,6 @@ export const SEATS: Record<string, Pick<ISpot, "x" | "ground" | "seat" | "faces"
   sofa: { x: 274, ground: 303, seat: 4, faces: -1 },
 };
 
-const bakeItem = ({ box, still }: Pick<IItem, "box" | "still">, ratio: number) => bake(box, ratio, ctx => drawInks(ctx, still, { shade: FURNITURE_SHADE }));
-
 /** 가구를 창에서 드는 빛으로 입체감 있게 굽는다. 그냥 그리는 것보다 오래 걸려서 한 프레임에 하나씩만 굽는다 */
 export const sculptItem = ({ still }: Pick<IItem, "still">, ratio: number): ISprite => {
   const { box, image } = sculpt(still, ratio, { sunFrom: FROM_WINDOW });
@@ -294,7 +276,6 @@ export const buildItem = (name: string): IItem | undefined => {
   const parts = [...new Set(inks.filter(ink => MOTIONS[ink.part]).map(ink => ink.part))];
   return {
     name,
-    layer: ZONE_LAYERS[zone],
     still,
     moving: parts.map(part => {
       const own = inks.filter(ink => ink.part === part);
@@ -484,19 +465,17 @@ export const shadeUnder = (ctx: CanvasRenderingContext2D, x: number, y: number, 
 export interface IRoomOptions {
   /** 바닥을 그려 두는 끝 */
   floorEnd?: number;
-  /** 천장에 매단 끈을 이 높이까지 이어 긋는다 */
-  cordsTo?: number;
   /** 창에서 이만큼 떨어지면 벽과 바닥이 가장 어둡다. 없으면 그려 두는 폭에 맞춘다 */
   dimAt?: number;
 }
 
-export const createRoom = ({ floorEnd = FLOOR_END, cordsTo, dimAt }: IRoomOptions = {}) => {
+/** 가구가 없는 빈 방. 벽과 바닥, 창문과 창밖을 그린다. 가구는 roomPainter가 놓인 자리대로 그린다 */
+export const createRoom = ({ floorEnd = FLOOR_END, dimAt }: IRoomOptions = {}) => {
   let backdrop: IBackdrop | undefined;
-  let home: IHome | undefined;
+  let look: IRoomLook | undefined;
   let weather: TSky | null | undefined;
   let isNight = false;
   let when: TWhen = "day";
-  let items: IItem[] = [];
   let wall: ISprite | undefined;
   let floor: ISprite | undefined;
   let back: IInk[] = [];
@@ -510,10 +489,7 @@ export const createRoom = ({ floorEnd = FLOOR_END, cordsTo, dimAt }: IRoomOption
   let fading: { wall?: ISprite; floor?: ISprite; left: number } | undefined;
   /** canvas 2D로 그릴 그림을 구워 두는지 */
   let isBaked = true;
-  /** 아직 입체로 굽지 못해 평평한 그림으로 그리는 가구 */
-  const rough = new Set<IItem>();
-
-  const readWalls = (next: IHome) => {
+  const readWalls = (next: IRoomLook) => {
     wallColor = WALLS[next.wall].color;
     back = inkOfNode(createElement(Wall, { home: next }), { width: ROOM_WIDTH, wobble: 0.6 });
     curtainColor = CURTAINS[next.curtain].color;
@@ -571,24 +547,6 @@ export const createRoom = ({ floorEnd = FLOOR_END, cordsTo, dimAt }: IRoomOption
     });
   };
 
-  const bakeSprite = (item: IItem, { ratio }: IBackdrop) => {
-    if (!isBaked) return;
-    item.sprite = bakeItem(item, ratio);
-    if (item.still.length) rough.add(item);
-  };
-
-  const drawShadow = (ctx: CanvasRenderingContext2D, item: IItem) => {
-    shadeUnder(ctx, item.pivotX, item.box.bottom - 1, ((item.box.right - item.box.left) / 2) * 0.96, 1 / (1 + item.drop.p / 60));
-  };
-
-  const drawLayer = (ctx: CanvasRenderingContext2D, layer: TLayer) => {
-    for (const item of items) {
-      if (item.layer !== layer) continue;
-      if (layer === "back" || layer === "floor") drawShadow(ctx, item);
-      drawItem(ctx, item, { time, isNight });
-    }
-  };
-
   return {
     get isNight() {
       return isNight;
@@ -597,90 +555,48 @@ export const createRoom = ({ floorEnd = FLOOR_END, cordsTo, dimAt }: IRoomOption
       return when;
     },
     get isBusy() {
-      return (
-        !!fading ||
-        Math.abs(curtainSway.p) + Math.abs(curtainSway.v) > 0.02 ||
-        items.some(item => item.playing > 0 || Math.abs(item.swing.v) + Math.abs(item.squash.v) + Math.abs(item.drop.p) + Math.abs(item.swing.p) + Math.abs(item.squash.p) > 0.01)
-      );
+      return !!fading || Math.abs(curtainSway.p) + Math.abs(curtainSway.v) > 0.02;
     },
     /** GPU로 그리는 쪽이 읽는 지금 상태 */
     get state() {
-      return { items, time, kind: weather?.kind ?? "clear", curtain: curtainSway.p, fade: Math.max(0, fading?.left ?? 0) };
+      return { time, kind: weather?.kind ?? "clear", curtain: curtainSway.p, fade: Math.max(0, fading?.left ?? 0) };
     },
-    isLit: (item: IItem) => isItemLit(item, isNight),
     /** 방을 GPU로 그리는 동안에는 canvas 2D용 그림을 굽지 않는다 */
     setBaked(next: boolean) {
       if (isBaked === next) return;
       isBaked = next;
       wall = floor = fading = panes = undefined;
-      if (next && home && backdrop) {
-        readWalls(home);
+      if (next && look && backdrop) {
+        readWalls(look);
         paintWalls(backdrop);
       }
-      for (const item of items) {
-        item.sprite = undefined;
-        if (backdrop) bakeSprite(item, backdrop);
-      }
     },
-    get hasMusic() {
-      return items.some(isPlayingMusic);
-    },
-    /** 방이나 날씨, 화면 크기가 바뀌면 다시 그려 둔다. 새로 놓은 가구는 위에서 떨어진다 */
-    set(next: IBackdrop, nextHome: IHome, nextWeather: TSky | null | undefined, isAnimated: boolean) {
+    /** 벽지나 날씨, 화면 크기가 바뀌면 다시 그려 둔다 */
+    set(next: IBackdrop, nextLook: IRoomLook, nextWeather: TSky | null | undefined, isAnimated: boolean) {
       const isSameView = !!backdrop && backdrop.ratio === next.ratio && (["left", "top", "right", "bottom"] as const).every(side => backdrop!.box[side] === next.box[side]);
       const isSameWeather = weather?.kind === nextWeather?.kind && when === whenOf(nextWeather);
-      const isSameRoom = !!home && isSameHome(home, nextHome);
-      if (isSameView && isSameWeather && isSameRoom) return;
-      const before = home;
-      const hasNewWalls = !before || before.wall !== nextHome.wall || before.pattern !== nextHome.pattern || before.floor !== nextHome.floor || before.curtain !== nextHome.curtain;
+      const before = look;
+      const hasNewWalls = !before || (["wall", "pattern", "floor", "curtain"] as const).some(slot => before[slot] !== nextLook[slot]);
+      if (isSameView && isSameWeather && !hasNewWalls) return;
       if (isAnimated && before && isSameView && hasNewWalls) {
         fading = { wall, floor, left: 1 };
-        if (before.curtain !== nextHome.curtain) curtainSway.v += 5;
+        if (before.curtain !== nextLook.curtain) curtainSway.v += 5;
       }
       weather = nextWeather;
       isNight = !!nextWeather?.night;
       when = whenOf(nextWeather);
-      if (isBaked && (!isSameWeather || hasNewWalls)) readWalls(nextHome);
+      if (isBaked && (!isSameWeather || hasNewWalls)) readWalls(nextLook);
       if (isBaked && (!isSameView || !isSameWeather || hasNewWalls)) paintWalls(next);
-      const kept = new Map(items.map(item => [item.name, item]));
-      items = inDrawOrder(nextHome.furniture).flatMap(name => {
-        const old = kept.get(name);
-        if (old) {
-          if (!isSameView) bakeSprite(old, next);
-          return [old];
-        }
-        const item = buildItem(name);
-        if (!item) return [];
-        const cords = cordsTo === undefined ? [] : cordsAbove(item.still, cordsTo);
-        if (cords.length > 0) {
-          item.still.push(...cords);
-          item.box = { ...item.box, top: Math.min(item.box.top, cordsTo!) };
-        }
-        bakeSprite(item, next);
-        if (isAnimated && before) {
-          if (item.isHung) {
-            item.swing.v = 3.4;
-            item.squash.p = -0.5;
-          } else item.drop.p = 90;
-        }
-        return [item];
-      });
       backdrop = next;
-      home = nextHome;
+      look = nextLook;
     },
-    update(dt: number, world: IWorld) {
+    update(dt: number) {
       time += dt;
-      const [next] = rough;
-      if (next && backdrop) {
-        rough.delete(next);
-        if (isBaked && items.includes(next)) next.sprite = sculptItem(next, backdrop.ratio);
-      }
       if (fading) {
         fading.left -= dt / 0.32;
         if (fading.left <= 0) fading = undefined;
       }
       springTo(curtainSway, 0, 0.9, 0.16, dt);
-      for (const item of items) updateItem(item, dt, time, world);
     },
     /** windows는 창문을 낼 자리다. 넓은 방은 같은 창을 여럿 낸다 */
     drawBack(ctx: CanvasRenderingContext2D, isLove: boolean, windows = ONE_WINDOW) {
@@ -707,7 +623,6 @@ export const createRoom = ({ floorEnd = FLOOR_END, cordsTo, dimAt }: IRoomOption
         drawWindow(ctx, panes, { kind, isNight, time }, Math.sin(time * 0.8) * 1.3 + curtainSway.p * 7);
         ctx.restore();
       }
-      drawLayer(ctx, "wall");
       stamp(ctx, floor);
       if (fading?.floor) {
         ctx.globalAlpha = Math.max(0, fading.left);
@@ -721,21 +636,6 @@ export const createRoom = ({ floorEnd = FLOOR_END, cordsTo, dimAt }: IRoomOption
           drawSunPatch(ctx);
           ctx.restore();
         }
-      drawLayer(ctx, "rug");
-      drawLayer(ctx, "back");
-    },
-    /** 바닥 가구. 캐릭터와 앞뒤를 견줘 그리게 밑변을 같이 준다 */
-    floorBase: FLOOR_BASE,
-    drawFloorItems: (ctx: CanvasRenderingContext2D) => drawLayer(ctx, "floor"),
-    drawCeiling: (ctx: CanvasRenderingContext2D) => drawLayer(ctx, "ceiling"),
-    /** 켜 둔 조명의 번짐. 어두울수록 진하다. 그림이 있는 데만 밝힐 때는 blend를 source-atop으로 넘긴다 */
-    drawLights(ctx: CanvasRenderingContext2D, darkness: number, blend: GlobalCompositeOperation = "screen") {
-      ctx.save();
-      ctx.globalCompositeOperation = blend;
-      for (const item of items) {
-        if (isItemLit(item, isNight)) lightItem(ctx, item, time, darkness);
-      }
-      ctx.restore();
     },
     pokeWindow(world: IWorld) {
       curtainSway.v += 6;

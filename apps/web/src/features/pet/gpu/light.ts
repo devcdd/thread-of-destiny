@@ -1,6 +1,6 @@
 import type { IWeather } from "@/features/map/api";
 import type { IStageFrame } from "@/features/pet/painter";
-import { LIGHTS, TWINKLING, type TWhen } from "@/features/pet/stageRoom";
+import { TWINKLING, type TWhen } from "@/features/pet/stageRoom";
 import type { TUniforms } from "./gl";
 import { LAMP_LIMIT } from "./shaders";
 import { linearOf, type TRgb } from "./tint";
@@ -88,10 +88,10 @@ const shareLight = (lamps: ILamp[]): ILamp[] =>
   });
 
 /** 켜 둔 조명. 어두울수록 세게 빛난다 */
-export const lampsIn = ({ room, placed = [], time, darkness }: Pick<IStageFrame, "room" | "placed" | "time" | "darkness">): ILamp[] =>
+export const lampsIn = ({ placed = [], time, darkness }: Pick<IStageFrame, "placed" | "time" | "darkness">): ILamp[] =>
   shareLight(
-    [...room.state.items.filter(item => room.isLit(item)).map(item => ({ item, lights: LIGHTS[item.name]! })), ...placed.flatMap(({ item, isLit, lights }) => (isLit && lights ? [{ item, lights }] : []))].flatMap(({ item, lights }) =>
-      lights.map(({ x, y, r, tint }, i) => ({
+    placed.flatMap(({ item, isLit, lights = [] }) =>
+      (isLit ? lights : []).map(({ x, y, r, tint }, i) => ({
         x,
         y: y - item.drop.p,
         r: r * (1 + nightOf(darkness) * 0.85),

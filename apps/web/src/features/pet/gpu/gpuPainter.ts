@@ -1,14 +1,15 @@
 import type { TActor } from "@/features/pet/actor";
 import { GLASS } from "@/features/pet/components/Scenery";
-import { CURTAINS, FLOORS, WALLS, type IHome, type TFloorMaterial } from "@/features/pet/home";
+import { CURTAINS, FLOORS, WALLS, type TFloorMaterial } from "@/features/pet/home";
 import type { IInk } from "@/features/pet/ink";
 import { castsShadow, type IPainter, type IStageExtra, type IStageFrame, type IStagePlaced, type IView } from "@/features/pet/painter";
 import { settledOf, type TSettled } from "@/features/pet/meet/groundPainter";
 import { bakePark, PARK_AREAS, PARK_LAMPS, PARK_TILE, releaseSheets, type TParkLayer, type TParkSheets } from "@/features/pet/parkPainter";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { toStage } from "@/features/pet/rig";
+import type { IRoomLook } from "@/features/pet/room/roomPlan";
 import { markInks } from "@/features/pet/stageMarks";
-import { BEHIND, CLOCKS, MOTIONS, WALL_HEARTS, type IItem, type TLayer } from "@/features/pet/stageRoom";
+import { BEHIND, CLOCKS, MOTIONS, WALL_HEARTS, type TLayer } from "@/features/pet/stageRoom";
 import { ART_HEIGHT, CENTER_X } from "@/features/pet/stageView";
 import { bakeInks } from "./bake";
 import { createFigurePainter } from "./figure";
@@ -31,7 +32,7 @@ import { linearOf } from "./tint";
  * 움직임은 petStage가 계산한 것을 그대로 써서 canvas 2D로 그릴 때와 똑같이 움직인다
  */
 
-const PATTERN_IDS: Record<IHome["pattern"], number> = { none: 0, dots: 1, stripes: 2, hearts: 3, check: 4 };
+const PATTERN_IDS: Record<IRoomLook["pattern"], number> = { none: 0, dots: 1, stripes: 2, hearts: 3, check: 4 };
 /** 가로줄이 놓이는 깊이는 Scenery의 FLOOR_ROWS와 같다. 셰이더 배열 길이에 맞춰 뒤를 채운다 */
 const FLOOR_LOOKS: Record<TFloorMaterial, { id: number; gloss: number; rows: readonly number[] }> = {
   plank: { id: 0, gloss: 0.85, rows: [16, 36, 61, 92, 134, 186, 248, 320] },
@@ -71,7 +72,7 @@ interface IDrawOptions {
 const FIREFLIES = 9;
 const FIREFLY = [0.72, 1, 0.34] as const;
 
-const styleOf = ({ wall, pattern, floor }: IHome) => ({ wall, pattern, floor });
+const styleOf = ({ wall, pattern, floor }: IRoomLook) => ({ wall, pattern, floor });
 type TStyle = ReturnType<typeof styleOf>;
 
 const styleUniforms = ({ wall, pattern, floor }: TStyle): TUniforms => {
@@ -299,13 +300,10 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
     placeFigure(index, who);
   };
 
-  const drawItem = (item: IItem, { layer, isLit, isFlipped }: Pick<IStagePlaced, "layer" | "isLit" | "isFlipped"> = { layer: item.layer, isLit: frame.room.isLit(item), isFlipped: false }, hasShadow = true) => {
+  const drawItem = ({ item, layer, isLit, isFlipped }: IStagePlaced) => {
     const { name, pivotX, pivotY, playing } = item;
     const { time } = frame;
     const look = lookOf(name);
-    const isOnGround = layer === "back" || layer === "floor";
-    if (isOnGround && hasShadow) groundShadow(pivotX + 2, item.box.bottom - 1, ((item.box.right - item.box.left) / 2) * 0.92, 7, 0.72 / (1 + item.drop.p / 60));
-
     pen.within(() => {
       pen.translate(pivotX, pivotY - item.drop.p);
       pen.rotate(item.swing.p);
@@ -353,13 +351,12 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
     if (shadow) groundShadow(shadow[0], shadow[1] - 1, shadow[2], 7, 0.72 / (1 + item.drop.p / 60));
     pen.within(() => {
       move(pen);
-      drawItem(item, placed, false);
+      drawItem(placed);
     });
   };
 
   const drawLayer = (layer: TLayer) => {
-    for (const item of frame.room.state.items) if (item.layer === layer) drawItem(item);
-    for (const placed of frame.placed ?? []) if (placed.layer === layer && layer !== "floor") drawPlaced(placed);
+    for (const placed of frame.placed ?? []) if (placed.layer === layer) drawPlaced(placed);
   };
 
   const drawExtra = ({ key, inks, place: move, alpha, glow }: IStageExtra) =>
@@ -431,7 +428,7 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
   };
 
   /** 벽과 바닥, 창문, 캐릭터보다 뒤에 있는 가구 */
-  const drawBehind = (isFront: boolean, beam: TUniforms) => {
+  const drawBehind = (beam: TUniforms) => {
     const { room, home } = frame;
     const next = styleOf(home);
     if (!style || next.wall !== style.wall || next.pattern !== style.pattern || next.floor !== style.floor) {
@@ -453,7 +450,6 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
     drawLayer("back");
     for (const extra of frame.extras ?? []) drawExtra(extra);
     drawBeam(beam, false);
-    if (isFront) drawLayer("floor");
   };
 
   const drawBeam = (beam: TUniforms, isFront: boolean) => {
@@ -472,13 +468,10 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
     const isBedUp = bed > 0.02;
     // 손에 들렸거나 날아가는 동안은 가구와 천장 장식보다 앞에 있다.
     const isUp = (who: TActor) => !isBedUp && (who.mode === "held" || who.mode === "air");
-    const isNear = (who: TActor) => isBedUp || who.ground >= room.floorBase - 2;
-    // 바닥의 표시는 프레임마다 움직여서, 그 위에 놓이는 가구를 뒤쪽 장면에 미리 그려 두지 못한다.
-    const { placed } = frame;
-    const isFront = !frame.signs?.length && !placed && (cast.length > 0 ? cast.every(({ who }) => isNear(who)) : isNear(actor));
-    const { kind, items } = room.state;
-    const key = [view.ratio, view.originY, name, isFront, darkness.toFixed(3), room.isNight, kind, frame.extras?.length, ...Object.values(home), ...items.map(room.isLit), ...(placed ?? []).map(each => each.key + each.isLit)].join();
-    const isRestless = !!placed?.some(({ item }) => item.playing > 0 || Math.abs(item.swing.v) + Math.abs(item.squash.v) + Math.abs(item.drop.p) + Math.abs(item.swing.p) + Math.abs(item.squash.p) > 0.01);
+    const { placed = [] } = frame;
+    const { kind } = room.state;
+    const key = [view.ratio, view.originY, name, darkness.toFixed(3), room.isNight, kind, frame.extras?.length, ...Object.values(home), ...placed.map(each => each.key + each.isLit)].join();
+    const isRestless = placed.some(({ item }) => item.playing > 0 || Math.abs(item.swing.v) + Math.abs(item.squash.v) + Math.abs(item.drop.p) + Math.abs(item.swing.p) + Math.abs(item.squash.p) > 0.01);
     const every = kind === "rain" || kind === "snow" || name === "love" ? BEHIND_SECONDS_LIVELY : BEHIND_SECONDS;
     const spare = spareOf(frame);
     const isPast = Math.abs(view.originX - behindX) * pixelRatio() > spare;
@@ -492,7 +485,7 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
       behindView = [sx! * shrink, sy!, dx! * shrink, dy!];
       place = { u_view: behindView };
       canvasTarget = behind;
-      drawBehind(isFront, air);
+      drawBehind(air);
       canvasTarget = scene;
       place = seen;
     }
@@ -501,21 +494,13 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
     gpu.draw(programs.behind, scene, { ...place, u_behind: behind!, u_drawnView: behindView, ...(isMirrored ? { u_layer: layerAt(0) } : {}), u_ground: isMirrored ? actor.ground : NO_GROUND });
     for (const sign of frame.signs ?? []) drawExtra(sign);
 
-    if (placed) {
-      // 자리를 따로 정한 가구는 깊이가 저마다 달라서 캐릭터와 한 줄로 세워 뒤에서부터 그린다.
-      const row = [
-        ...placed.filter(each => each.layer === "floor").map(each => ({ ground: each.ground, draw: () => drawPlaced(each) })),
-        ...cast.filter(({ who }) => !isBedUp && !isUp(who)).map(({ index, who }) => ({ ground: who.ground + 0.5 + who.front, draw: () => placeActor(index, who) })),
-      ];
-      for (const { draw } of row.sort((a, b) => a.ground - b.ground)) draw();
-      if (isBedUp && spec) drawBed();
-    } else {
-      for (const { index, who } of cast) if (!isNear(who) && !isUp(who)) placeActor(index, who);
-      if (!isFront) drawLayer("floor");
-      if (isBedUp) {
-        if (spec) drawBed();
-      } else for (const { index, who } of cast) if (isNear(who) && !isUp(who)) placeActor(index, who);
-    }
+    // 가구마다 깊이가 달라서 캐릭터와 한 줄로 세워 뒤에서부터 그린다.
+    const row = [
+      ...placed.filter(each => each.layer === "floor").map(each => ({ ground: each.ground, draw: () => drawPlaced(each) })),
+      ...cast.filter(({ who }) => !isBedUp && !isUp(who)).map(({ index, who }) => ({ ground: who.ground + 0.5 + who.front, draw: () => placeActor(index, who) })),
+    ];
+    for (const { draw } of row.sort((a, b) => a.ground - b.ground)) draw();
+    if (isBedUp && spec) drawBed();
     drawLayer("ceiling");
     for (const { index, who } of cast) if (isUp(who)) placeActor(index, who);
     drawBeam(air, true);

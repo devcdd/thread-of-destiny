@@ -20,7 +20,12 @@ const HELD_LIFT = 10;
 
 export type TRoomHit = { kind: "item"; item: IPlacedItem } | { kind: "window" };
 
-export const createRoomPainter = (plan: IRoomPlan, options: IRoomOptions = {}) => {
+interface IPainterOptions extends IRoomOptions {
+  /** 천장에 매단 끈을 이 높이까지 이어 긋는다 */
+  cordsTo?: number;
+}
+
+export const createRoomPainter = (plan: IRoomPlan, { cordsTo, ...options }: IPainterOptions = {}) => {
   const { finish, layerOf } = plan;
   const shell = createRoom(options);
   /** 화면 배율에 맞춰 구운 그림. 같은 가구를 여럿 놓아도 배율마다 하나씩만 둔다 */
@@ -44,8 +49,8 @@ export const createRoomPainter = (plan: IRoomPlan, options: IRoomOptions = {}) =
 
   /** 천장에 매단 끈을 화면 맨 위까지 이은 그림 */
   const stillOf = (art: IItem): Pick<IItem, "still" | "box"> => {
-    const cords = options.cordsTo === undefined ? [] : cordsAbove(art.still, options.cordsTo);
-    return cords.length === 0 ? art : { still: [...art.still, ...cords], box: { ...art.box, top: Math.min(art.box.top, options.cordsTo!) } };
+    const cords = cordsTo === undefined ? [] : cordsAbove(art.still, cordsTo);
+    return cords.length === 0 ? art : { still: [...art.still, ...cords], box: { ...art.box, top: Math.min(art.box.top, cordsTo!) } };
   };
 
   const spriteOf = (at: IPlacedItem) => {
@@ -124,7 +129,7 @@ export const createRoomPainter = (plan: IRoomPlan, options: IRoomOptions = {}) =
 
   const refreshShell = (isAnimated: boolean) => {
     if (!room || ratio <= 0) return;
-    shell.set({ ratio, box: area }, { ...room.look, furniture: [] }, sky, isAnimated);
+    shell.set({ ratio, box: area }, room.look, sky, isAnimated);
   };
 
   const byDepth = (a: IFigure, b: IFigure) => a.at.ground - b.at.ground;
@@ -207,7 +212,7 @@ export const createRoomPainter = (plan: IRoomPlan, options: IRoomOptions = {}) =
     },
     update(dt: number, world: IWorld) {
       time += dt;
-      shell.update(dt, world);
+      shell.update(dt);
       sculptNext();
       for (const figure of figures) updateItem(figure.item, dt, time, worldAt(figure, world));
     },

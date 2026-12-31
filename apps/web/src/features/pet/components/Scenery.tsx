@@ -192,7 +192,7 @@ export const furnitureArtOf = (name: string): ReactNode | undefined =>
   FURNITURE[name] ? <g transform={`translate(0 ${-ROOM_LIFT})`}>{FURNITURE[name]}</g> : (ZONE_FURNITURE_ART[name] ?? OBJET_ART[name]);
 
 /** 벽지와 걸레받이. 창문과 가구는 이 위에 그린다 */
-export const Wall = ({ home }: { home: IHome }) => (
+export const Wall = ({ home }: { home: Pick<IHome, "wall" | "pattern"> }) => (
   <>
     <rect x={LEFT} y={-BLEED_Y} width={RIGHT - LEFT} height={230 + BLEED_Y} fill={WALLS[home.wall].color} stroke="none" />
     <WallPattern pattern={home.pattern} />

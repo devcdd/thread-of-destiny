@@ -47,7 +47,7 @@ export const createRoomScene = (plan: IRoomPlan, { bottom, hasLights, seatsOf, s
       return shell.kiln;
     },
     get inside() {
-      return { home: { ...shown.look, furniture: [] }, extras: shell.extras, drawOutside: shell.drawOutside, windows: plan.windows, placed: () => painter.placedOnGpu(hasLights) };
+      return { home: shown.look, extras: shell.extras, drawOutside: shell.drawOutside, windows: plan.windows, placed: () => painter.placedOnGpu(hasLights) };
     },
     frame: { top: plan.ceiling - 240, bottom },
     resize(ratio) {

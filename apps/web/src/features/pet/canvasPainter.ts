@@ -7,7 +7,7 @@ import { drawInks, inkOfNode } from "./ink";
 import { settledOf } from "./meet/groundPainter";
 import { seeded } from "./meet/random";
 import { drawWeather } from "./meet/weatherPainter";
-import { castsShadow, type IPainter, type IStageFrame, type IStageInterior, type IView } from "./painter";
+import { castsShadow, type IPainter, type IStageFrame, type IView } from "./painter";
 import { bakePark, PARK_AREAS, PARK_TILE, releaseSheets, type TParkLayer, type TParkSheets } from "./parkPainter";
 import type { ICharacterSpec } from "./parts.js";
 import { drawFigure, figureOf, toStage } from "./rig";
@@ -198,21 +198,16 @@ export const createCanvasPainter = (canvas: HTMLCanvasElement): IPainter => {
       ctx.fillStyle = FLOORS[home.floor].color;
       ctx.fillRect(-view.originX, -view.originY, view.width, view.height);
     }
-    const inside: IStageInterior = frame.interior ?? {
-      drawBack: room.drawBack,
-      drawables: () => [{ ground: room.floorBase - 1.5, draw: room.drawFloorItems }],
-      drawCeiling: room.drawCeiling,
-      drawLights: room.drawLights,
-    };
-    inside.drawBack(ctx, scene === "love");
+    const { interior } = frame;
+    (interior ?? room).drawBack(ctx, scene === "love");
     const isBedUp = bed > 0.02;
     // 손에 들렸거나 날아가는 동안은 가구와 천장 장식보다 앞에 있다.
     const isUp = !isBedUp && (actor.mode === "held" || actor.mode === "air");
-    const row = inside.drawables();
+    const row = interior?.drawables() ?? [];
     if (spec && !isBedUp && !isUp) row.push({ ground: actor.ground + 0.5, draw: () => drawActor(actor, spec) });
     for (const { draw } of row.sort((a, b) => a.ground - b.ground)) draw(ctx);
     if (spec && isBedUp) drawBed(spec);
-    inside.drawCeiling(ctx);
+    interior?.drawCeiling(ctx);
     if (spec && isUp) drawActor(actor, spec);
     if (darkness > 0.005) {
       // 얼굴은 보이게 캐릭터 둘레만 덜 어둡게 한다.
@@ -223,7 +218,7 @@ export const createCanvasPainter = (canvas: HTMLCanvasElement): IPainter => {
       ctx.fillStyle = dusk;
       ctx.fillRect(-view.originX, -view.originY, view.width, view.height);
     }
-    inside.drawLights(ctx, darkness);
+    interior?.drawLights(ctx, darkness);
   };
 
   const drawHand = () => {
