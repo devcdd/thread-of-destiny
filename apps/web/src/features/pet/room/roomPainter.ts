@@ -4,9 +4,9 @@ import type { IDrawable, IGlow } from "@/features/pet/meet/venuePieces";
 import type { IStagePlaced } from "@/features/pet/painter";
 import { createRoom, drawItem, FLOOR_END, isItemLit, isPlayingMusic, lightItem, LIGHTS, pokeItem, sculptItem, shadeUnder, updateItem, type IItem, type TMover, type TSky } from "@/features/pet/stageRoom";
 import { artOf, bakeArt, linesOf } from "./roomArt";
-import { ROOM, ROOM_WINDOWS, settle, type IPlacedItem, type IRoom } from "./roomPlan";
+import { OUR_ROOM, settle, type IPlacedItem, type IRoom, type IRoomPlan } from "./roomPlan";
 
-/** 우리 방을 canvas에 그린다. 벽과 바닥, 창문은 각자의 방(stageRoom)의 것을 넓게 쓰고, 가구는 놓인 자리와 배율대로 따로 그린다. 만나기 장면과 꾸미기 화면이 같이 쓴다 */
+/** 가구를 원하는 데에 놓은 방을 canvas에 그린다. 벽과 바닥, 창문은 stageRoom의 것을 도면의 폭만큼 쓰고, 가구는 놓인 자리와 배율대로 따로 그린다. 만나기 장면과 꾸미기 화면이 같이 쓴다 */
 
 interface IFigure {
   at: IPlacedItem;
@@ -30,7 +30,7 @@ export const frameOf = ({ place, x, y, k, width, height }: IPlacedItem): IBox =>
 
 export type TRoomHit = { kind: "item"; item: IPlacedItem } | { kind: "window" };
 
-export const createOurRoom = () => {
+export const createRoomPainter = (plan: IRoomPlan) => {
   const shell = createRoom();
   /** 화면 배율에 맞춰 구운 그림. 같은 가구를 여럿 놓아도 하나씩만 둔다 */
   const sprites = new Map<string, IItem["sprite"]>();
@@ -100,7 +100,7 @@ export const createOurRoom = () => {
     const { at, item } = figure;
     ctx.save();
     if (at.id === heldId && isHeldFaint) ctx.globalAlpha = 0.4;
-    if ((at.place === "floor" || at.place === "small") && at.on === undefined && at.y >= ROOM.foot) {
+    if ((at.place === "floor" || at.place === "small") && at.on === undefined && at.y >= plan.foot) {
       shadeUnder(ctx, at.x, at.y, (at.width / 2) * 0.94, (at.id === heldId ? 1.4 : 1) / (1 + item.drop.p / 60));
     }
     ctx.save();
@@ -112,7 +112,7 @@ export const createOurRoom = () => {
 
   const refreshShell = (isAnimated: boolean) => {
     if (!room || ratio <= 0) return;
-    const box: IBox = { left: ROOM.left - 30, right: ROOM.right + 30, top: ROOM.ceiling - 70, bottom: FLOOR_END };
+    const box: IBox = { left: plan.left - 30, right: plan.right + 30, top: plan.ceiling - 70, bottom: FLOOR_END };
     shell.set({ ratio, box }, { ...room.look, furniture: [] }, sky, isAnimated);
   };
 
@@ -138,7 +138,7 @@ export const createOurRoom = () => {
       room = next;
       sky = nextSky;
       refreshShell(isAnimated && !isFirst);
-      figures = settle(next.items).flatMap(at => {
+      figures = settle(plan, next.items).flatMap(at => {
         const old = kept.get(at.id);
         if (old && old.at.name === at.name) {
           old.at = at;
@@ -178,7 +178,7 @@ export const createOurRoom = () => {
       for (const figure of figures) updateItem(figure.item, dt, time, worldAt(figure, world));
     },
     drawBack(ctx: CanvasRenderingContext2D) {
-      shell.drawBack(ctx, false, ROOM_WINDOWS);
+      shell.drawBack(ctx, false, plan.windows);
       for (const figure of placedIn("wall")) drawFigure(ctx, figure);
       for (const figure of placedIn("rug")) drawFigure(ctx, figure);
     },
@@ -194,7 +194,7 @@ export const createOurRoom = () => {
           isLit: isItemLit(item, shell.isNight),
           isFlipped: !!at.flip,
           place: pen => enter(pen, figure),
-          shadow: (at.place === "floor" || at.place === "small") && at.on === undefined && at.y >= ROOM.foot ? [at.x + 2, at.y, (at.width / 2) * 0.94] : undefined,
+          shadow: (at.place === "floor" || at.place === "small") && at.on === undefined && at.y >= plan.foot ? [at.x + 2, at.y, (at.width / 2) * 0.94] : undefined,
         };
       }),
     /** 캐릭터와 앞뒤를 견줘 그릴 것 */
@@ -229,7 +229,7 @@ export const createOurRoom = () => {
         return x > box.left - reach && x < box.right + reach && y > box.top - reach && y < box.bottom + reach;
       });
       if (found) return { kind: "item", item: found.at };
-      return ROOM_WINDOWS.some(dx => x > 18 + dx && x < 146 + dx) && y > 52 && y < 160 ? { kind: "window" } : undefined;
+      return plan.windows.some(dx => x > 18 + dx && x < 146 + dx) && y > 52 && y < 160 ? { kind: "window" } : undefined;
     },
     poke(id: string, world: IWorld) {
       const figure = figures.find(({ at }) => at.id === id);
@@ -239,4 +239,4 @@ export const createOurRoom = () => {
   };
 };
 
-export type TOurRoom = ReturnType<typeof createOurRoom>;
+export const createOurRoom = () => createRoomPainter(OUR_ROOM);

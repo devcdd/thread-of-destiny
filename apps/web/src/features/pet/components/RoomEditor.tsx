@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type R
 import { navigate } from "@/app/router";
 import { FURNITURE_LABELS, HOME_LABELS } from "@/features/pet/home";
 import { createRoomBoard, type TRoomBoard } from "@/features/pet/room/roomBoard";
-import { freeSpotOf, leftOf, movedTo, placeOf, removalOf, withLook, type IRoom, type IRoomEdit, type TPlace } from "@/features/pet/room/roomPlan";
+import { freeSpotOf, leftOf, movedTo, placeOf, removalOf, withLook, type IRoom, type IRoomEdit, type IRoomPlan, type TPlace } from "@/features/pet/room/roomPlan";
 import type { TSharedRoom } from "@/features/pet/room/useSharedRoom";
 import type { TSky } from "@/features/pet/stageRoom";
 import { itemId } from "@/features/pet/wardrobe";
@@ -49,12 +49,14 @@ const reducesMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)"
 
 /** 우리 방 꾸미기. 만나기 위를 덮고, 바꾸는 대로 바로 저장한다 */
 export const RoomEditor = ({
+  plan,
   ours: { query, room, edit, undo, canUndo },
   sky,
   isOn,
   hasShop,
   onClose,
 }: {
+  plan: IRoomPlan;
   ours: TSharedRoom;
   sky: TSky | null | undefined;
   /** 화면이 보이는 동안만 그린다 */
@@ -87,6 +89,7 @@ export const RoomEditor = ({
   useLayoutEffect(() => {
     const canvas = canvasRef.current!;
     const board = createRoomBoard(
+      plan,
       canvas,
       () => trayRef.current,
       () => barRef.current,
@@ -103,7 +106,7 @@ export const RoomEditor = ({
       board.destroy();
       boardRef.current = undefined;
     };
-  }, []);
+  }, [plan]);
 
   useLayoutEffect(() => {
     if (isReady) boardRef.current?.set(room, sky);
@@ -121,11 +124,11 @@ export const RoomEditor = ({
   const remove = () => {
     if (!selected) return;
     boardRef.current?.select(undefined);
-    change(removalOf(room.items, selected.id));
+    change(removalOf(plan, room.items, selected.id));
   };
   const add = (name: string) => {
     const id = newId();
-    change({ put: [{ id, name, flip: false, ...freeSpotOf(room.items, name, boardRef.current!.middle) }] });
+    change({ put: [{ id, name, flip: false, ...freeSpotOf(plan, room.items, name, boardRef.current!.middle) }] });
     // 바뀐 방을 판이 받은 뒤라야 놓은 자리를 안다.
     requestAnimationFrame(() => boardRef.current?.select(id));
   };
@@ -145,7 +148,7 @@ export const RoomEditor = ({
       if (step) {
         event.preventDefault();
         const size = event.shiftKey ? BIG_NUDGE : NUDGE;
-        edit({ put: movedTo(room.items, selected.id, selected.x + step[0] * size, selected.y + step[1] * size) });
+        edit({ put: movedTo(plan, room.items, selected.id, selected.x + step[0] * size, selected.y + step[1] * size) });
         boardRef.current?.select(selected.id);
       } else if (event.key === "Delete" || event.key === "Backspace") {
         event.preventDefault();

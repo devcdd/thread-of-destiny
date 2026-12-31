@@ -4,24 +4,40 @@ import { SEATS } from "@/features/pet/stageRoom";
 import { artOf } from "./roomArt";
 
 /**
- * 둘이 함께 꾸미는 우리 방의 자리 규칙. 가구 그림은 각자의 방(stageRoom)과 같은 것을 쓰지만, 정해진 자리 대신 놓은 데(x, y)에 그린다.
+ * 가구를 원하는 데(x, y)에 놓는 방의 자리 규칙. 방마다 다른 크기와 창문, 문은 도면(IRoomPlan)으로 받는다. 가구 그림은 자리가 정해진 방(stageRoom)과 같은 것을 쓴다.
  * 좌표는 방 그림의 것을 그대로 이어서 왼쪽 창문이 제자리에 있다. y는 바닥에 놓는 것과 천장에 거는 것은 밑변, 벽에 거는 것은 가운데다.
  * 서버는 좌표의 뜻을 모르고, 처음 놓아 두는 기본 가구의 자리(server/internal/pet/shared_room.go)만 이 규칙에 맞춰 적어 두었다
  */
 
-export const ROOM = { left: -130, right: 790, ceiling: -150, foot: 206, edge: 480 } as const;
-/** 두 창문의 자리. 방 그림의 창에서 옆으로 벗어난 거리다 */
-export const ROOM_WINDOWS: readonly number[] = [0, 380];
-export const ROOM_DOOR = { x: 690, ground: 244 } as const;
-/** 벽에서 문이 차지하는 자리. 벽 장식이 여기 걸리면 문 뒤로 가려진다 */
-const DOOR_WALL = { left: 638, right: 742, top: 50 } as const;
-/** 가구를 놓을 수 있는 바닥의 앞뒤 */
-const FLOOR = { back: 214, front: 466 } as const;
-/** 화분을 얹는 창틀의 높이와 창 가운데에서의 폭 */
-const SILL = { y: 153, x: 81, half: 46 } as const;
-
 /** 놓는 방식. small은 바닥뿐 아니라 책장 위나 창틀에도 얹고, rug는 바닥에 깔려서 다른 것에 깔린다 */
 export type TPlace = "floor" | "small" | "rug" | "wall" | "ceiling";
+
+/** 방의 도면 */
+export interface IRoomPlan {
+  left: number;
+  right: number;
+  ceiling: number;
+  /** 벽과 바닥이 만나는 높이 */
+  foot: number;
+  /** 바닥이 끝나는 높이 */
+  edge: number;
+  /** 창문의 자리. 방 그림의 창에서 옆으로 벗어난 거리다 */
+  windows: readonly number[];
+  door: { x: number; ground: number };
+  /** 벽에서 문이 차지하는 자리. 벽 장식이 여기 걸리면 문 뒤로 가려진다 */
+  doorWall: { left: number; right: number; top: number };
+  /** 가구를 놓을 수 있는 바닥의 앞뒤 */
+  floor: { back: number; front: number };
+  /** 작은 것을 얹는 창틀의 높이와, 거기 얹은 것의 깊이 */
+  sill: { y: number; ground: number };
+  /** 그림에 곱하는 배율. ground는 놓은 깊이고, 벽과 천장에 거는 것은 깊이가 없다 */
+  scaleOf: (name: string, ground?: number) => number;
+  /** 칸을 눌러서 놓을 때 빈자리를 찾아보는 높이 */
+  rows: Record<TPlace, readonly number[]>;
+}
+
+/** 창 가운데와, 창틀에 얹을 수 있는 폭의 절반 */
+const SILL = { x: 81, half: 46 } as const;
 
 const PLACES: Record<TFurnitureZone, TPlace> = {
   wall: "wall",
@@ -38,7 +54,7 @@ const PLACES: Record<TFurnitureZone, TPlace> = {
   corner: "ceiling",
 };
 
-/** 각자의 방에서는 뒤쪽 자리의 가구를 작게 그려 두었다. 아무 데나 놓으면 소파 옆 책장이 장난감처럼 보여서 자리마다 키우는 배율을 달리한다 */
+/** 우리 방에서 자리마다 키우는 배율. 그림은 뒤쪽 자리의 가구를 작게 그려 둔 것이라, 아무 데나 놓으면 소파 옆 책장이 장난감처럼 보인다 */
 const SIZES: Record<TFurnitureZone, number> = {
   wall: 1.2,
   art: 1.2,
@@ -75,8 +91,25 @@ const boxOf = (name: string) => {
 
 const clamp = (v: number, min: number, max: number) => Math.min(Math.max(min, max), Math.max(min, v));
 
+const OUR_FLOOR = { back: 214, front: 466 } as const;
 /** 바닥 앞쪽에 놓을수록 커지는 배율 */
-const nearOf = (ground: number) => 0.92 + (clamp(ground, FLOOR.back, FLOOR.front) - FLOOR.back) * 0.001;
+const nearOf = (ground: number) => 0.92 + (clamp(ground, OUR_FLOOR.back, OUR_FLOOR.front) - OUR_FLOOR.back) * 0.001;
+
+/** 둘이 함께 꾸미는 우리 방 */
+export const OUR_ROOM: IRoomPlan = {
+  left: -130,
+  right: 790,
+  ceiling: -150,
+  foot: 206,
+  edge: 480,
+  windows: [0, 380],
+  door: { x: 690, ground: 244 },
+  doorWall: { left: 638, right: 742, top: 50 },
+  floor: OUR_FLOOR,
+  sill: { y: 153, ground: 206 },
+  scaleOf: (name, ground) => sizeOf(name) * (ground === undefined ? 1 : nearOf(ground)),
+  rows: { floor: [330, 400, 262], small: [153, 420, 360], rug: [390, 330, 450], wall: [40, -50, 120], ceiling: [20, -10] },
+};
 
 /** 방에 놓은 가구 하나. 같은 가구를 여럿 놓을 수 있어서 이름 대신 id로 가린다 */
 export interface IRoomItem {
@@ -106,10 +139,8 @@ interface ITop {
   ground: number;
 }
 
-const SILLS: ITop[] = ROOM_WINDOWS.map(dx => ({ left: SILL.x + dx - SILL.half, right: SILL.x + dx + SILL.half, y: SILL.y, ground: FLOOR.back - 8 }));
-
-const topsOf = (placed: readonly IPlacedItem[]): ITop[] => [
-  ...SILLS,
+const topsOf = ({ windows, sill }: IRoomPlan, placed: readonly IPlacedItem[]): ITop[] => [
+  ...windows.map(dx => ({ left: SILL.x + dx - SILL.half, right: SILL.x + dx + SILL.half, y: sill.y, ground: sill.ground })),
   ...placed.flatMap(item => {
     const top = TOPS[item.name];
     return top ? [{ id: item.id, left: item.x - top.half * item.k, right: item.x + top.half * item.k, y: item.y - top.up * item.k, ground: item.ground + 0.2 }] : [];
@@ -120,59 +151,60 @@ const topsOf = (placed: readonly IPlacedItem[]): ITop[] => [
 const TOP_REACH = { x: 16, y: 40 };
 
 /** 문과 겹치는 벽 장식을 문 왼쪽, 오른쪽, 위 가운데 가장 가까운 빈자리로 민다 */
-const besideDoor = (x: number, y: number, halfWidth: number, halfHeight: number) => {
-  if (x + halfWidth <= DOOR_WALL.left || x - halfWidth >= DOOR_WALL.right || y + halfHeight <= DOOR_WALL.top) return { x, y };
+const besideDoor = ({ left, right, ceiling, doorWall }: IRoomPlan, x: number, y: number, halfWidth: number, halfHeight: number) => {
+  if (x + halfWidth <= doorWall.left || x - halfWidth >= doorWall.right || y + halfHeight <= doorWall.top) return { x, y };
   const spots = [
-    { x: DOOR_WALL.left - halfWidth, y },
-    { x: DOOR_WALL.right + halfWidth, y },
-    { x, y: DOOR_WALL.top - halfHeight },
-  ].filter(at => at.x - halfWidth >= ROOM.left && at.x + halfWidth <= ROOM.right && at.y - halfHeight >= ROOM.ceiling);
+    { x: doorWall.left - halfWidth, y },
+    { x: doorWall.right + halfWidth, y },
+    { x, y: doorWall.top - halfHeight },
+  ].filter(at => at.x - halfWidth >= left && at.x + halfWidth <= right && at.y - halfHeight >= ceiling);
   return spots.sort((a, b) => Math.hypot(a.x - x, a.y - y) - Math.hypot(b.x - x, b.y - y))[0] ?? { x, y };
 };
 
-const settleOne = (item: IRoomItem, tops: readonly ITop[]): IPlacedItem => {
+const settleOne = (plan: IRoomPlan, item: IRoomItem, tops: readonly ITop[]): IPlacedItem => {
+  const { left, right, ceiling, foot, edge, floor } = plan;
   const place = placeOf(item.name);
-  const size = sizeOf(item.name);
+  const size = plan.scaleOf(item.name);
   const box = boxOf(item.name);
   const at = (x: number, y: number, k: number, ground: number, on?: string): IPlacedItem => {
-    const half = Math.min((box.width * k) / 2, (ROOM.right - ROOM.left) / 2);
-    return { ...item, x: Math.round(clamp(x, ROOM.left + half, ROOM.right - half)), y: Math.round(y), place, k, ground, width: box.width * k, height: box.height * k, ...(on !== undefined && { on }) };
+    const half = Math.min((box.width * k) / 2, (right - left) / 2);
+    return { ...item, x: Math.round(clamp(x, left + half, right - half)), y: Math.round(y), place, k, ground, width: box.width * k, height: box.height * k, ...(on !== undefined && { on }) };
   };
   if (place === "wall") {
     const half = (box.height * size) / 2;
     const halfWidth = (box.width * size) / 2;
-    const spot = besideDoor(clamp(item.x, ROOM.left + halfWidth, ROOM.right - halfWidth), clamp(item.y, ROOM.ceiling + half + 6, ROOM.foot - half - 8), halfWidth, half);
+    const spot = besideDoor(plan, clamp(item.x, left + halfWidth, right - halfWidth), clamp(item.y, ceiling + half + 6, foot - half - 8), halfWidth, half);
     return at(spot.x, spot.y, size, 0);
   }
   // 줄이 천장에 닿아 있어야 해서, 그림에 그려 둔 줄의 길이보다 낮게는 내리지 않는다.
-  if (place === "ceiling") return at(item.x, clamp(item.y, ROOM.ceiling + 84 * size, ROOM.ceiling + box.height * size - 4), size, FLOOR.front);
+  if (place === "ceiling") return at(item.x, clamp(item.y, ceiling + 84 * size, ceiling + box.height * size - 4), size, floor.front);
   if (place === "small") {
     const near = tops
       .filter(top => item.x > top.left - TOP_REACH.x && item.x < top.right + TOP_REACH.x && Math.abs(item.y - top.y) < TOP_REACH.y)
       .sort((a, b) => Math.abs(item.y - a.y) - Math.abs(item.y - b.y))[0];
-    if (near) return at(clamp(item.x, near.left, near.right), near.y, size * nearOf(near.ground), near.ground, near.id);
+    if (near) return at(clamp(item.x, near.left, near.right), near.y, plan.scaleOf(item.name, near.ground), near.ground, near.id);
   }
-  const y = clamp(item.y, place === "rug" ? FLOOR.back + box.height * size : FLOOR.back, place === "rug" ? ROOM.edge - 6 : FLOOR.front);
-  return at(item.x, y, size * nearOf(y), y);
+  const y = clamp(item.y, place === "rug" ? floor.back + box.height * size : floor.back, place === "rug" ? edge - 6 : floor.front);
+  return at(item.x, y, plan.scaleOf(item.name, y), y);
 };
 
 /** 저장된 자리를 자리 규칙에 맞춘다. 얹혀 있던 책장을 상대가 치웠으면 바닥으로 내려온다 */
-export const settle = (items: readonly IRoomItem[]): IPlacedItem[] => {
+export const settle = (plan: IRoomPlan, items: readonly IRoomItem[]): IPlacedItem[] => {
   const known = items.filter(item => isFurniture(item.name));
-  const tops = topsOf(known.filter(item => TOPS[item.name]).map(item => settleOne(item, [])));
-  return known.map(item => settleOne(item, tops));
+  const tops = topsOf(plan, known.filter(item => TOPS[item.name]).map(item => settleOne(plan, item, [])));
+  return known.map(item => settleOne(plan, item, tops));
 };
 
 const plain = ({ id, name, x, y, flip }: IRoomItem): IRoomItem => ({ id, name, x, y, flip });
 
 /** 가구를 (x, y)로 끌었을 때 자리가 바뀌는 것들. 위에 얹은 것도 같이 옮긴다 */
-export const movedTo = (items: readonly IRoomItem[], id: string, x: number, y: number): IRoomItem[] => {
-  const placed = settle(items);
+export const movedTo = (plan: IRoomPlan, items: readonly IRoomItem[], id: string, x: number, y: number): IRoomItem[] => {
+  const placed = settle(plan, items);
   const item = placed.find(each => each.id === id);
   if (!item) return [];
   const others = placed.filter(each => each.id !== id);
-  const next = settleOne({ ...plain(item), x, y }, topsOf(others));
-  const [top] = topsOf([next]).filter(each => each.id === id);
+  const next = settleOne(plan, { ...plain(item), x, y }, topsOf(plan, others));
+  const [top] = topsOf(plan, [next]).filter(each => each.id === id);
   const riders = top ? others.filter(each => each.on === id).map(each => ({ ...plain(each), x: Math.round(each.x + next.x - item.x), y: Math.round(top.y) })) : [];
   return [plain(next), ...riders];
 };
@@ -238,8 +270,8 @@ export const undoOf = (room: IRoom, { look, put = [], remove = [] }: IRoomEdit):
 export const isEmptyEdit = ({ look, put = [], remove = [] }: IRoomEdit) => !look && put.length === 0 && remove.length === 0;
 
 /** 가구를 치운다. 위에 얹은 것은 그 앞 바닥으로 내린다 */
-export const removalOf = (items: readonly IRoomItem[], id: string): IRoomEdit => {
-  const placed = settle(items);
+export const removalOf = (plan: IRoomPlan, items: readonly IRoomItem[], id: string): IRoomEdit => {
+  const placed = settle(plan, items);
   const item = placed.find(each => each.id === id);
   const riders = placed.filter(each => each.on === id).map(each => ({ ...plain(each), y: item!.y }));
   return { remove: [id], ...(riders.length > 0 && { put: riders }) };
@@ -251,14 +283,13 @@ export const leftOf = ({ stock, items }: IRoom, name: string) => (stock[name] ??
 export const withLook = (look: IRoomLook, slot: "wall" | "pattern" | "floor" | "curtain", part: string): IRoomLook => lookOf(applyHomeItem({ ...look, furniture: [] }, slot, part));
 
 const STEPS = [0, -96, 96, -192, 192, -288, 288];
-const ROWS: Record<TPlace, readonly number[]> = { floor: [330, 400, 262], small: [SILL.y, 420, 360], rug: [390, 330, 450], wall: [40, -50, 120], ceiling: [20, -10] };
 
 /** 칸을 눌러서 놓을 때의 자리. 보고 있는 가운데부터 찾아서, 같은 방식으로 놓는 것과 겹치지 않는 첫 자리를 고른다 */
-export const freeSpotOf = (items: readonly IRoomItem[], name: string, middle: number): { x: number; y: number } => {
-  const placed = settle(items);
+export const freeSpotOf = (plan: IRoomPlan, items: readonly IRoomItem[], name: string, middle: number): { x: number; y: number } => {
+  const placed = settle(plan, items);
   const place = placeOf(name);
-  const tops = topsOf(placed);
-  const spots = ROWS[place].flatMap(y => STEPS.map(dx => settleOne({ id: "", name, x: middle + dx, y, flip: false }, tops)));
+  const tops = topsOf(plan, placed);
+  const spots = plan.rows[place].flatMap(y => STEPS.map(dx => settleOne(plan, { id: "", name, x: middle + dx, y, flip: false }, tops)));
   const overlapOf = (at: IPlacedItem) =>
     placed.reduce((sum, each) => {
       if ((each.place === "rug") !== (place === "rug") || (each.place === "wall") !== (place === "wall")) return sum;

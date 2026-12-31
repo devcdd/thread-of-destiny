@@ -4,11 +4,11 @@ import { houseLookOf } from "@/features/pet/meet/venueLayout";
 import { BAKE_RATIO } from "@/features/pet/meet/venuePieces";
 import { createMarks } from "@/features/pet/stageMarks";
 import type { TSky } from "@/features/pet/stageRoom";
-import { applyEdit, movedTo, removalOf, ROOM, ROOM_DOOR, settle, type IPlacedItem, type IRoom, type IRoomEdit, type IRoomItem } from "./roomPlan";
-import { createOurRoom, frameOf } from "./roomPainter";
+import { applyEdit, movedTo, removalOf, settle, type IPlacedItem, type IRoom, type IRoomEdit, type IRoomItem, type IRoomPlan } from "./roomPlan";
+import { createRoomPainter, frameOf } from "./roomPainter";
 
 /**
- * 우리 방을 꾸미는 판. canvas에 방을 그리고 손가락과 마우스를 받는다.
+ * 도면(plan)의 방을 꾸미는 판. canvas에 방을 그리고 손가락과 마우스를 받는다.
  * 가구를 끌면 옮기고, 빈 곳을 끌면 방을 옆으로 밀고, 두 손가락으로 벌리면 키운다. 저장은 하지 않고 바꾼 것만 onEdit으로 알린다
  */
 
@@ -58,16 +58,16 @@ const BRISK_MS = 400;
 
 const clamp = (v: number, min: number, max: number) => Math.min(Math.max(v, min), max);
 
-export const createRoomBoard = (canvas: HTMLCanvasElement, trayOf: () => HTMLElement | null, barOf: () => HTMLElement | null, events: IRoomBoardEvents, isStill: boolean) => {
+export const createRoomBoard = (plan: IRoomPlan, canvas: HTMLCanvasElement, trayOf: () => HTMLElement | null, barOf: () => HTMLElement | null, events: IRoomBoardEvents, isStill: boolean) => {
   const ctx = canvas.getContext("2d")!;
-  const painter = createOurRoom();
+  const painter = createRoomPainter(plan);
   const marks = createMarks();
   const world: IWorld = {
-    left: ROOM.left,
-    right: ROOM.right,
-    back: ROOM.foot,
-    front: ROOM.edge,
-    top: ROOM.ceiling,
+    left: plan.left,
+    right: plan.right,
+    back: plan.foot,
+    front: plan.edge,
+    top: plan.ceiling,
     scaleAt: () => 1,
     emit: marks.emit,
     say: () => {},
@@ -85,7 +85,7 @@ export const createRoomBoard = (canvas: HTMLCanvasElement, trayOf: () => HTMLEle
   let zoom = 1;
   let baked = 0;
   let bakeTimer: ReturnType<typeof setTimeout> | undefined;
-  let middle = { x: (ROOM.left + ROOM.right) / 2, y: (ROOM.ceiling + ROOM.edge) / 2 };
+  let middle = { x: (plan.left + plan.right) / 2, y: (plan.ceiling + plan.edge) / 2 };
   let selectedId: string | undefined;
   let drag: IDrag | undefined;
   /** 방을 밀거나 가구를 누른 손가락 */
@@ -97,9 +97,9 @@ export const createRoomBoard = (canvas: HTMLCanvasElement, trayOf: () => HTMLEle
   let isPaused = false;
 
   const ratioOf = () => Math.min(window.devicePixelRatio || 1, 3);
-  const wholeZoom = () => Math.min(css.width / (ROOM.right - ROOM.left + MARGIN * 2), css.height / (ROOM.edge - ROOM.ceiling + MARGIN * 2));
+  const wholeZoom = () => Math.min(css.width / (plan.right - plan.left + MARGIN * 2), css.height / (plan.edge - plan.ceiling + MARGIN * 2));
   /** 가구를 집기 좋은 크기. 방의 천장부터 바닥까지가 화면에 꽉 찬다 */
-  const nearZoom = () => Math.max(wholeZoom(), clamp(css.height / (ROOM.edge - ROOM.ceiling + MARGIN), 0.62, 1.3));
+  const nearZoom = () => Math.max(wholeZoom(), clamp(css.height / (plan.edge - plan.ceiling + MARGIN), 0.62, 1.3));
 
   const viewOf = () => {
     const width = css.width / zoom;
@@ -110,8 +110,8 @@ export const createRoomBoard = (canvas: HTMLCanvasElement, trayOf: () => HTMLEle
   const fitMiddle = () => {
     const fit = (v: number, size: number, min: number, max: number) => (size >= max - min ? (min + max) / 2 : clamp(v, min + size / 2, max - size / 2));
     middle = {
-      x: fit(middle.x, css.width / zoom, ROOM.left - MARGIN, ROOM.right + MARGIN),
-      y: fit(middle.y, css.height / zoom, ROOM.ceiling - MARGIN, ROOM.edge + MARGIN),
+      x: fit(middle.x, css.width / zoom, plan.left - MARGIN, plan.right + MARGIN),
+      y: fit(middle.y, css.height / zoom, plan.ceiling - MARGIN, plan.edge + MARGIN),
     };
   };
 
@@ -156,7 +156,7 @@ export const createRoomBoard = (canvas: HTMLCanvasElement, trayOf: () => HTMLEle
   const itemsWith = ({ item, isNew }: IDrag) => (isNew && !room!.items.some(each => each.id === item.id) ? [...room!.items, item] : room!.items);
   const placeOfDrag = (now: IDrag) => {
     const at = toRoom(now.clientX, now.clientY);
-    return movedTo(itemsWith(now), now.item.id, at.x + now.dx, at.y + now.dy);
+    return movedTo(plan, itemsWith(now), now.item.id, at.x + now.dx, at.y + now.dy);
   };
 
   /** 끌고 있는 가구를 손가락 자리에 놓아 본 방을 보여 준다 */
@@ -212,7 +212,7 @@ export const createRoomBoard = (canvas: HTMLCanvasElement, trayOf: () => HTMLEle
     if (!isDropped || !moved || (done.isNew && done.isOut)) return show(false);
     if (done.isOut) {
       select(undefined);
-      events.onEdit(removalOf(room.items, done.item.id));
+      events.onEdit(removalOf(plan, room.items, done.item.id));
       return;
     }
     // 저장을 기다리는 동안에도 놓은 자리에 있게, 부르는 쪽이 바뀐 방을 곧바로 다시 넘긴다.
@@ -415,7 +415,7 @@ export const createRoomBoard = (canvas: HTMLCanvasElement, trayOf: () => HTMLEle
       if (key !== shellKey) {
         shellKey = key;
         shell?.release();
-        shell = createHomeShell({ span: [ROOM.left, ROOM.right], doorX: ROOM_DOOR.x, floorEdge: ROOM.edge, roof: houseLookOf(next.look, false).roof, sky });
+        shell = createHomeShell({ span: [plan.left, plan.right], doorX: plan.door.x, floorEdge: plan.edge, roof: houseLookOf(next.look, false).roof, sky });
         if (baked) shell.resize(baked);
       }
       show(!isFirst && !isStill);
@@ -441,7 +441,7 @@ export const createRoomBoard = (canvas: HTMLCanvasElement, trayOf: () => HTMLEle
       zoomTo(isWhole() ? nearZoom() : wholeZoom());
     },
     get middle() {
-      return clamp(middle.x, ROOM.left + 60, ROOM.right - 60);
+      return clamp(middle.x, plan.left + 60, plan.right - 60);
     },
     select(id: string | undefined) {
       select(id);
@@ -451,7 +451,7 @@ export const createRoomBoard = (canvas: HTMLCanvasElement, trayOf: () => HTMLEle
     take(item: IRoomItem, event: { pointerId: number; pointerType: string; clientX: number; clientY: number }) {
       if (!room || drag) return;
       select(undefined);
-      const [at] = settle([item]);
+      const [at] = settle(plan, [item]);
       const lift = event.pointerType === "mouse" ? 0 : FINGER_LIFT / zoom;
       startDrag({ pointerId: event.pointerId, item, isNew: true, isOut: true, dx: 0, dy: (at?.place === "wall" ? 0 : Math.min(at?.height ?? 0, 150) / 2) - lift, clientX: event.clientX, clientY: event.clientY });
     },

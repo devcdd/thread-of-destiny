@@ -5,14 +5,14 @@ import { BAKE_RATIO } from "@/features/pet/meet/venuePieces";
 import type { IScene } from "@/features/pet/meet/venueScene";
 import type { IVenue } from "@/features/pet/meet/venues";
 import { createOurRoom } from "./roomPainter";
-import { EMPTY_ROOM, ROOM, ROOM_DOOR, ROOM_WINDOWS, roomSeatsOf, settle, shortIdOf, type IRoom } from "./roomPlan";
+import { EMPTY_ROOM, OUR_ROOM, roomSeatsOf, settle, shortIdOf, type IRoom } from "./roomPlan";
 
 const WINDOW_ID = "window";
 
 /** 만나기에서 들어가 노는 우리 방. 집처럼 잘라 본 단면이고, 가구를 옮기거나 새로 놓으면 그 자리에서 바뀐다 */
 export const createOurHome = (first: IVenue, room: IRoom, sky: TSky | null | undefined, isStill: boolean): IScene => {
   const painter = createOurRoom();
-  const newShell = () => createHomeShell({ span: first.span, doorX: ROOM_DOOR.x, floorEdge: ROOM.edge, roof: houseLookOf(shown.look, false).roof, sky });
+  const newShell = () => createHomeShell({ span: first.span, doorX: OUR_ROOM.door.x, floorEdge: OUR_ROOM.edge, roof: houseLookOf(shown.look, false).roof, sky });
   let shown = room;
   let venue = first;
   let shell = newShell();
@@ -33,9 +33,9 @@ export const createOurHome = (first: IVenue, room: IRoom, sky: TSky | null | und
       return shell.kiln;
     },
     get inside() {
-      return { home: { ...shown.look, furniture: [] }, extras: shell.extras, drawOutside: shell.drawOutside, windows: ROOM_WINDOWS, placed: painter.placedOnGpu };
+      return { home: { ...shown.look, furniture: [] }, extras: shell.extras, drawOutside: shell.drawOutside, windows: OUR_ROOM.windows, placed: painter.placedOnGpu };
     },
-    frame: { top: ROOM.ceiling - 240, bottom: ROOM.edge + 132 },
+    frame: { top: OUR_ROOM.ceiling - 240, bottom: OUR_ROOM.edge + 132 },
     resize(ratio) {
       baked = Math.min(ratio, BAKE_RATIO);
       painter.resize(baked);
@@ -48,7 +48,7 @@ export const createOurHome = (first: IVenue, room: IRoom, sky: TSky | null | und
       // 방을 처음 받았을 때는 가구가 한꺼번에 떨어지지 않게 놓인 채로 보인다.
       painter.set(next, sky, shown !== EMPTY_ROOM);
       shown = next;
-      venue = { ...venue, seats: roomSeatsOf(settle(next.items)) };
+      venue = { ...venue, seats: roomSeatsOf(settle(OUR_ROOM, next.items)) };
       if (!hasNewRoof) return;
       shell.release();
       shell = newShell();
@@ -79,7 +79,7 @@ export const createOurHome = (first: IVenue, room: IRoom, sky: TSky | null | und
     kick: () => {},
     seatShift: () => ({ dx: 0, lift: 0 }),
     poke(x, y, world) {
-      if (x < ROOM.left || x > ROOM.right || y < ROOM.ceiling || y > ROOM.edge) return undefined;
+      if (x < OUR_ROOM.left || x > OUR_ROOM.right || y < OUR_ROOM.ceiling || y > OUR_ROOM.edge) return undefined;
       const found = painter.hit(x, y);
       // 러그는 밟고 다니는 것이라 누르면 그리로 걸어가게 둔다.
       if (!found || (found.kind === "item" && found.item.place === "rug")) return undefined;

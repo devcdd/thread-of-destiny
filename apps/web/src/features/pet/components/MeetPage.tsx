@@ -13,6 +13,7 @@ import { useMinigame } from "@/features/pet/meet/useMinigame";
 import { venueLabelOf, type TVenueId } from "@/features/pet/meet/venues";
 import { useCallMeetMutation, useCarePetMutation } from "@/features/pet/mutations";
 import { usePet } from "@/features/pet/queries";
+import { OUR_ROOM } from "@/features/pet/room/roomPlan";
 import { useSharedRoom } from "@/features/pet/room/useSharedRoom";
 import type { IMe } from "@/shared/api/types";
 import { usePageVisible } from "@/shared/hooks/usePageVisible";
@@ -435,7 +436,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
         />
       )}
 
-      {isDecorating && <RoomEditor ours={ours} sky={weather?.mine} isOn={isOn} hasShop={!!pet.shop} onClose={() => setIsDecorating(false)} />}
+      {isDecorating && <RoomEditor plan={OUR_ROOM} ours={ours} sky={weather?.mine} isOn={isOn} hasShop={!!pet.shop} onClose={() => setIsDecorating(false)} />}
       {isDecorating && invite && (
         // 꾸미기 화면이 장면의 초대 카드를 덮어서, 꾸미는 동안에는 그 위에 띄운다.
         <div className="pointer-events-none absolute inset-0 z-40 *:pointer-events-auto lying:right-72">

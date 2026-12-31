@@ -1,5 +1,5 @@
 import type { IHome } from "@/features/pet/home";
-import { ROOM, ROOM_DOOR, roomSeatsOf, settle, type IRoom } from "@/features/pet/room/roomPlan";
+import { OUR_ROOM, roomSeatsOf, settle, type IRoom } from "@/features/pet/room/roomPlan";
 import { SEATS } from "@/features/pet/stageRoom";
 import type { TOutdoorId, TVenueId } from "./venueIds";
 import { OUTDOORS } from "./venuePlans";
@@ -115,13 +115,13 @@ const homeOf = (id: "myHome" | "partnerHome", home: IHome): IVenue => ({
 const ourRoomOf = ({ items }: IRoom): IVenue => ({
   id: "ourRoom",
   isHome: true,
-  floor: { left: ROOM.left + 36, right: ROOM.right - 36, back: 240, front: ROOM.edge - 22 },
-  span: [ROOM.left, ROOM.right],
+  floor: { left: OUR_ROOM.left + 36, right: OUR_ROOM.right - 36, back: 240, front: OUR_ROOM.edge - 22 },
+  span: [OUR_ROOM.left, OUR_ROOM.right],
   scale: [0.75, 1],
   pace: 170,
   blocks: [],
-  portals: [{ id: "door", ...ROOM_DOOR, to: "village", at: "ourDoor", verb: "동네로 나가기", label: { x: ROOM_DOOR.x, y: 44 } }],
-  seats: roomSeatsOf(settle(items)),
+  portals: [{ id: "door", ...OUR_ROOM.door, to: "village", at: "ourDoor", verb: "동네로 나가기", label: { x: OUR_ROOM.door.x, y: 44 } }],
+  seats: roomSeatsOf(settle(OUR_ROOM, items)),
   toys: [],
   spawn: { x: 600, ground: 400 },
 });
