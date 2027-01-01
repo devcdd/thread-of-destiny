@@ -3,9 +3,10 @@ import type { TSky } from "@/features/pet/stageRoom";
 import type { IMeetGpu } from "@/features/pet/meet/meetPainter";
 import type { TMeetStage } from "@/features/pet/meet/meetStage";
 import type { TVenueId } from "@/features/pet/meet/venueIds";
+import { PER_ROW, type IClip } from "./acts";
 import { cellWidth, type IBoard } from "./board";
 import { passTime, reseed, rest } from "./clock";
-import { PLAIN } from "./looks";
+import { PLAIN, wornLooks, type TLooks, type TWho } from "./looks";
 import { withFrames, type TStudio } from "./studio";
 
 /** 만나기의 무대(meetStage)를 그대로 돌려서 캐릭터가 놀 것을 쓰고, 우산을 쓰고, 물에 들어가는 모습을 시간 순서로 늘어놓는 판 */
@@ -35,19 +36,22 @@ interface IMeetRow {
   /** 화면이 열리면 할 일. 놀 것을 쓰면 쓴 때부터, 아니면 이것을 부른 때부터 시간을 잰다 */
   start: (stage: TMeetStage) => void;
   isUse?: boolean;
+  /** 도중에 할 일. 때는 times처럼 잰다 */
+  then?: { at: number; act: (stage: TMeetStage) => void };
   /** 찍을 때(초) */
   times: readonly number[];
 }
 
 const loadMeet = async (draft: string | undefined) => {
   const from = <T>(file: string) => import(/* @vite-ignore */ `/src/features/pet/meet/${file}${draft ? `?draft=${draft}` : ""}`) as Promise<T>;
-  const [stage, gpu, plans, venues] = await Promise.all([
+  const [stage, gpu, plans, venues, routines] = await Promise.all([
     from<typeof import("@/features/pet/meet/meetStage")>("meetStage.ts"),
     from<typeof import("@/features/pet/meet/meetGpu")>("meetGpu.ts"),
     from<typeof import("@/features/pet/meet/venuePlans")>("venuePlans.ts"),
     from<typeof import("@/features/pet/meet/venues")>("venues.ts"),
+    from<typeof import("@/features/pet/meet/routines")>("routines/index.ts"),
   ]);
-  return { ...stage, ...gpu, ...plans, ...venues };
+  return { ...stage, ...gpu, ...plans, ...venues, ...routines };
 };
 type TMeet = Awaited<ReturnType<typeof loadMeet>>;
 
@@ -89,6 +93,8 @@ const BODY_ROWS: IMeetRow[] = [
   { id: "hand-rain", label: "우산을 쓰고 쓰다듬기", venue: "village", at: { x: 1300, ground: 656 }, sky: RAIN, start: stage => stage.goTo("cat"), isUse: true, times: USES },
   { id: "hand-fire", label: "왼쪽에 있는 모닥불 피우기", venue: "camp", at: { x: 1215, ground: 730 }, me: PLAIN.male, start: stage => stage.goTo("fire"), isUse: true, times: USES },
   { id: "eat-held", label: "물건을 든 채 붕어빵 먹기", venue: "market", at: { x: 330, ground: 640 }, me: plain({ right: ["icecream"] }), start: stage => stage.goTo("bun"), isUse: true, times: USES },
+  { id: "act-held", label: "물건을 들고 우산을 쓴 채 안무가 있는 놀 것 쓰기", venue: "park", at: { x: 1195, ground: 716 }, sky: RAIN, me: plain({ right: ["icecream"] }), start: stage => stage.goTo("pond"), isUse: true, times: [0.2, 0.5, 1.1, 2.4, 3.4] },
+  { id: "act-stop", label: "안무를 하다가 걸어 나가기", venue: "spa", at: { x: 560, ground: 660 }, start: stage => stage.goTo("egg"), then: { at: 1.4, act: stage => stage.steer(-1, 0) }, isUse: true, times: [1, 1.3, 1.5, 1.7, 2] },
   { id: "eat-rain", label: "우산을 쓰고 붕어빵 먹기", venue: "market", at: { x: 330, ground: 640 }, sky: RAIN, start: stage => stage.goTo("bun"), isUse: true, times: USES },
   { id: "ball-run", label: "공을 몰고 가기", venue: "park", at: { x: 760, ground: 690 }, start: stage => stage.steer(1, 0), times: [0.3, 0.45, 0.6, 0.8, 1.1] },
   { id: "ride-carousel", label: "회전목마 타기", venue: "fair", at: { x: 560, ground: 745 }, start: stage => stage.act(), times: [0.5, 1, 1.6, 2.4, 3.2] },
@@ -112,14 +118,25 @@ const BODY_ROWS: IMeetRow[] = [
   { id: "door-village", label: "동네의 내 집 문 앞", venue: "village", at: { x: 500, ground: 600 }, start: still, times: SHOTS },
 ];
 
-const shootRow = (studio: TStudio, meet: TMeet, gpu: IMeetGpu | undefined, row: IMeetRow) => {
+interface IMeetView {
+  width: number;
+  height: number;
+  /** 미니게임을 할 때처럼 당겨 비춘다. 이때는 안무가 카메라를 옮기지 않는다 */
+  isClose: boolean;
+  /** 아래에서 skips만큼 잘라내고 그 위로 keeps만큼(CSS px)만 남긴다 */
+  keeps?: number;
+  skips?: number;
+}
+
+/** 무대를 만들고 놀 것을 쓰기 시작할 때(안무가 있으면 안무가 시작할 때)까지 돌려 둔다 */
+const openRow = (studio: TStudio, meet: TMeet, gpu: IMeetGpu | undefined, row: IMeetRow, { width, height, isClose, keeps = height, skips = 0 }: IMeetView) => {
   const { pet } = studio;
   const canvas = document.createElement("canvas");
   let isUsed = !row.isUse;
   const use = () => {
     isUsed = true;
   };
-  const events = { onHud() {}, onSend: (event: { k: string }) => event.k === "ball" && use(), onFlush() {}, onCare() {}, onHaptic() {}, onUse: use, onMateFind() {}, onWrite: use };
+  const events = { onHud() {}, onSend: (event: { k: string }) => (event.k === "ball" || event.k === "toy") && use(), onFlush() {}, onCare() {}, onHaptic() {}, onUse: use, onMateFind() {}, onWrite: use };
   const home = pet.furnishedOf({ ...pet.DEFAULT_HOME, furniture: ["clock", "frame", "tulips", "rug", "lamp", "shelf", "plant", "sofa"] }, null);
   const homes = { mine: home, partner: home, ours: pet.EMPTY_ROOM };
   const venue = meet.venueOf(row.venue, homes);
@@ -127,8 +144,8 @@ const shootRow = (studio: TStudio, meet: TMeet, gpu: IMeetGpu | undefined, row: 
   const { spawn } = venue;
   if (!venue.isHome) venue.spawn = row.at;
   const stage = meet.createMeetStage(canvas, events, row.venue, false, !!gpu);
-  stage.setClose(true);
-  stage.resize(CELL.width, CELL.height);
+  stage.setClose(isClose);
+  stage.resize(width, height);
   stage.setGpu(gpu);
   const sky = row.sky ?? CLEAR;
   stage.set({ me: row.me ?? PLAIN.female, mate: row.mate?.look ?? PLAIN.male, names: { me: "나", mate: "상대" }, givesWay: false, homes, weather: { mine: sky, partner: sky }, isLoaded: true });
@@ -143,39 +160,133 @@ const shootRow = (studio: TStudio, meet: TMeet, gpu: IMeetGpu | undefined, row: 
   }
   row.start(stage);
   for (let waited = 0; !isUsed && waited < WAIT_SECONDS * 1000; waited += TICK_MS) passTime(TICK_MS);
+  return {
+    stage,
+    shoot(shot = document.createElement("canvas")) {
+      shot.width = canvas.width;
+      shot.height = Math.round((canvas.height * keeps) / height);
+      const ctx = shot.getContext("2d")!;
+      for (const layer of [canvas, ...(gpu ? [gpu.canvas, gpu.top] : [])]) ctx.drawImage(layer, 0, shot.height - Math.round(canvas.height * (1 - skips / height)), canvas.width, canvas.height);
+      return shot;
+    },
+    close: () => stage.destroy(),
+  };
+};
+
+const shootRow = (studio: TStudio, meet: TMeet, gpu: IMeetGpu | undefined, row: IMeetRow, view: IMeetView) => {
+  const opened = openRow(studio, meet, gpu, row, view);
   let time = 0;
   const shots = row.times.map(at => {
+    if (row.then && time < row.then.at && at >= row.then.at) {
+      passTime((row.then.at - time) * 1000);
+      time = row.then.at;
+      row.then.act(opened.stage);
+    }
     passTime((at - time) * 1000);
     time = at;
-    const shot = document.createElement("canvas");
-    shot.width = canvas.width;
-    shot.height = canvas.height;
-    const ctx = shot.getContext("2d")!;
-    for (const layer of [canvas, ...(gpu ? [gpu.canvas, gpu.top] : [])]) ctx.drawImage(layer, 0, 0, shot.width, shot.height);
-    return shot;
+    return opened.shoot();
   });
-  stage.destroy();
+  opened.close();
   return shots;
 };
 
-const paintRows = (title: string, rowsOf: (meet: TMeet) => IMeetRow[]) => async (board: IBoard) => {
+const readyMeet = async (studio: TStudio) => {
+  const meet = await loadMeet(studio.draft);
+  const [middle, top] = [document.createElement("canvas"), document.createElement("canvas")];
+  const gpu = studio.kind === "gpu" ? await withFrames(meet.createMeetGpu(middle, top, () => {
+    throw new Error("그리다가 GPU를 잃었어요");
+  })) : undefined;
+  return { meet, gpu };
+};
+type TReadyMeet = Awaited<ReturnType<typeof readyMeet>>;
+
+/** 안무가 있는 놀 것을 왼쪽, 오른쪽, 앞에서 쓰는 모습과 상대 캐릭터가 쓰는 모습. 안무가 없는 놀 것도 같은 이름으로 찍을 수 있다 */
+const actRows = ({ OUTDOORS, fitTo, routineOf }: TMeet, who: TWho, looks: TLooks, frames: number): (IMeetRow & { hasRoutine: boolean; seconds: number })[] =>
+  Object.values(OUTDOORS).flatMap(venue =>
+    venue.toys.flatMap(toy => {
+      const routine = routineOf(venue.id, toy.id);
+      const seconds = (routine?.seconds ?? 2.2) + 0.3;
+      const out = Math.min(toy.reach, 90);
+      const from = (x: number, ground: number) => fitTo(venue, toy.x + x, toy.ground + ground);
+      const spots = { left: from(-out, 20), right: from(out, 20), front: from(-12, 200), back: from(20, -200), far: from(-toy.reach, 60) };
+      // 상대가 쓸 때는 안무에서 설 자리에 상대를 세우고, 나는 가리지 않게 그 뒤 옆에 선다.
+      const stand = routine?.stand ? from(-routine.stand.out * 0.6, routine.stand.front ?? 0) : spots.left;
+      const base = {
+        venue: venue.id,
+        isUse: true,
+        hasRoutine: !!routine,
+        seconds,
+        me: looks[who],
+        times: Array.from({ length: frames }, (_, i) => (seconds * (i + 0.5)) / frames),
+      };
+      return [
+        ...Object.entries(spots).map(([side, at]) => ({ ...base, id: `${venue.id}-${toy.id}-${side}`, label: `${toy.verb} (${SIDES[side]})`, at, start: (stage: TMeetStage) => stage.goTo(toy.id) })),
+        {
+          ...base,
+          id: `${venue.id}-${toy.id}-mate`,
+          label: `${toy.verb} (상대가 쓸 때)`,
+          at: fitTo(venue, stand.x - 46, stand.ground - 26),
+          mate: { ...stand, look: looks.mate },
+          // 상대 화면이 보낸 것처럼 자리와 사건을 같이 받는다.
+          start: (stage: TMeetStage) => stage.remote({ v: venue.id, x: stand.x, g: stand.ground }, [{ k: "toy", id: toy.id, v: 1 }]),
+          isUse: false,
+        },
+      ];
+    }),
+  );
+const SIDES: Record<string, string> = { left: "놀 것의 왼쪽에서", right: "오른쪽에서", front: "앞에서", back: "뒤에서", far: "멀리서" };
+
+/** 만나기는 화면을 다 덮어서 휴대폰과 같은 높이로 그려야 실제로 보이는 크기가 된다. 하늘과 발 아래는 잘라낸다 */
+const PHONE = { height: 844, isClose: false, keeps: 500, skips: 120 };
+/** film meet/<줄 이름>으로 찍는 동작. 만나기의 모듈과 GPU를 먼저 준비해야 해서 acts.ts의 clipOf와 따로 둔다 */
+export const meetClip = async (studios: TStudio[], name: string): Promise<IClip> => {
+  const ready = new Map<TStudio, TReadyMeet>();
+  for (const studio of studios) ready.set(studio, await readyMeet(studio));
+  const id = name.slice(MEET_CLIP.length);
+  const rowOf = (meet: TMeet, who: TWho, looks: TLooks) => {
+    const row = actRows(meet, who, looks, PER_ROW).find(each => each.id === id);
+    if (!row) throw new Error(`없는 동작이에요: ${name}`);
+    return row;
+  };
+  return {
+    id,
+    label: id,
+    open(studio, who, cell, looks = wornLooks(who)) {
+      reseed();
+      const { meet, gpu } = ready.get(studio)!;
+      const row = rowOf(meet, who, looks);
+      const { shoot, close } = openRow(studio, meet, gpu, row, { width: cell, ...PHONE });
+      let time = 0;
+      return {
+        timesFor: frames => Array.from({ length: frames }, (_, i) => (row.seconds * i) / (frames - 1)),
+        seconds: row.seconds,
+        get time() {
+          return time;
+        },
+        // 무대가 requestAnimationFrame으로 돌아서 시계만 돌리면 된다.
+        usesClock: true,
+        step(dt) {
+          time += dt;
+        },
+        shoot,
+        close,
+      };
+    },
+  };
+};
+export const MEET_CLIP = "meet/";
+
+const paintRows = (title: string, rowsOf: (meet: TMeet, board: IBoard) => IMeetRow[], view: IMeetView = { ...CELL, isClose: true }) => async (board: IBoard) => {
   board.title(title);
-  const meets = new Map<TStudio, { meet: TMeet; gpu: IMeetGpu | undefined }>();
-  for (const studio of board.studios) {
-    const meet = await loadMeet(studio.draft);
-    const [middle, top] = [document.createElement("canvas"), document.createElement("canvas")];
-    const gpu = studio.kind === "gpu" ? await withFrames(meet.createMeetGpu(middle, top, () => {
-      throw new Error("그리다가 GPU를 잃었어요");
-    })) : undefined;
-    meets.set(studio, { meet, gpu });
-  }
-  const rows = rowsOf(meets.get(board.studios[0]!)!.meet).filter(({ id }) => !board.rows || board.rows.some(asked => id === asked || id.startsWith(`${asked}-`)));
+  const ready = new Map<TStudio, TReadyMeet>();
+  for (const studio of board.studios) ready.set(studio, await readyMeet(studio));
+  const rows = rowsOf(ready.get(board.studios[0]!)!.meet, board).filter(({ id }) => !board.rows || board.rows.some(asked => id === asked || id.startsWith(`${asked}-`)));
   for (const row of rows) {
     board.section(`${row.label} · ${row.id}`);
     for (const studio of board.studios) {
       reseed();
-      const { meet, gpu } = meets.get(studio)!;
-      for (const [index, shot] of shootRow(studio, meet, gpu, row).entries()) board.add(studio, `${row.id}-${index}`, `${row.times[index]!.toFixed(2)}초`, shot);
+      const { meet, gpu } = ready.get(studio)!;
+      for (const [index, shot] of shootRow(studio, meet, gpu, row, view).entries()) board.add(studio, `${row.id}-${index}`, `${row.times[index]!.toFixed(2)}초`, shot);
       await rest();
     }
   }
@@ -183,3 +294,9 @@ const paintRows = (title: string, rowsOf: (meet: TMeet) => IMeetRow[]) => async 
 
 export const paintMeetToys = paintRows("만나기의 놀 것", toyRows);
 export const paintMeetBody = paintRows("만나기의 우산, 물, 말풍선, 문", () => BODY_ROWS);
+/** 줄을 고르지 않으면 안무가 있는 놀 것만 그린다 */
+export const paintMeetActs = paintRows(
+  "놀 것을 쓰는 안무",
+  (meet, { who, looks, frames, rows }) => actRows(meet, who, looks, frames).filter(({ hasRoutine }) => hasRoutine || rows),
+  { width: cellWidth(PER_ROW), height: 380, isClose: true, keeps: 225 },
+);

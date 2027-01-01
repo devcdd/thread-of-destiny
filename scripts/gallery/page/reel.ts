@@ -1,4 +1,4 @@
-import { advance, clipNames, clipOf, TICK, type IScene } from "./acts";
+import { advance, clipNames, TICK, type IClip, type IScene } from "./acts";
 import { real } from "./clock";
 import type { TLooks, TWho } from "./looks";
 import type { TStudio } from "./studio";
@@ -25,8 +25,7 @@ const STYLE = `
 `;
 
 /** 브라우저에서 한 동작을 지금 것과 시안으로 나란히 되풀이한다. query는 다른 동작으로 가는 링크를 만들 때 쓴다 */
-export const playClip = (studios: TStudio[], who: TWho, looks: TLooks, name: string, query: URLSearchParams) => {
-  const clip = clipOf(studios[0]!.pet, name);
+export const playClip = (studios: TStudio[], who: TWho, looks: TLooks, name: string, clip: IClip, query: URLSearchParams) => {
   document.head.append(Object.assign(document.createElement("style"), { textContent: STYLE }));
   const make = <K extends keyof HTMLElementTagNameMap>(tag: K, props: Partial<HTMLElementTagNameMap[K]> = {}) => Object.assign(document.createElement(tag), props);
 
@@ -111,8 +110,7 @@ export const playClip = (studios: TStudio[], who: TWho, looks: TLooks, name: str
 };
 
 /** 한 동작을 초당 fps장으로 찍는다. 지금 것과 시안을 한 장에 나란히 붙인다 */
-export const createFilm = (studios: TStudio[], who: TWho, looks: TLooks, name: string, fps: number) => {
-  const clip = clipOf(studios[0]!.pet, name);
+export const createFilm = (studios: TStudio[], who: TWho, looks: TLooks, clip: IClip, fps: number) => {
   const scenes = studios.map(studio => clip.open(studio, who, PANEL, looks));
   const cells = scenes.map(scene => scene.shoot());
   const seconds = Math.max(...scenes.map(scene => scene.seconds));

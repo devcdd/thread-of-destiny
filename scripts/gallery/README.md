@@ -42,7 +42,8 @@ pnpm gallery film motion --clips act-duet/embrace1   # 동작 하나를 실제 �
 | `seat` | 만나기에서 앉는 자리마다 두 사람을 앉힌 모습. 한 사람 자리에는 `--who`로 고른 캐릭터가 앉는다. `--wear`와 `--mate-wear`로 키를 바꿔 볼 수 있다. 자리를 더하거나 앉는 자세를 고친 뒤 엉덩이와 발이 자리에 맞는지 본다. `--rows park/bench,lake`처럼 자리나 장소를 고른다 |
 | `seat-wear` | 하의와 다리까지 내려오는 상의마다 남녀를 바닥과 의자에 앉힌 모습. 옷을 더하거나 `features/pet/seated.ts`를 고친 뒤 다리와 자락이 접힌 모양을 본다 |
 | `meet-toy` | 만나기의 무대(`meetStage`)를 그대로 돌려 캐릭터가 놀 것마다 걸어가서 쓰는 모습을 5장씩 늘어놓은 것. 손이 물건에 닿는지 본다. 줄 이름은 `village-cat`처럼 장소와 놀 것의 id다 |
-| `meet-body` | 만나기에서 우산, 물, 먹기, 탈것, 표현, 말풍선, 문과 가구가 몸에 맞물리는 모습. 줄은 `rain`, `hand`, `eat`, `ride`, `wade`, `soak`, `emote`, `say`, `door`, `home`으로 시작한다. 두 판은 줄이 많아서 한 번에 다 찍으면 PNG가 너무 길어진다. `--rows`로 나눠 찍는다 |
+| `meet-act` | 안무가 있는 놀 것마다 여러 쪽에서 쓰는 모습과 상대 캐릭터가 쓰는 모습. 줄 이름은 `park-pond-left`처럼 장소, 놀 것, 선 쪽이고 쪽은 `left`, `right`, `front`, `back`, `far`, `mate` 가운데 하나다. `--rows`에 적으면 안무가 없는 놀 것도 나온다. 기본은 8장이고 `--frames 24`로 늘린다 |
+| `meet-body` | 만나기에서 우산, 물, 먹기, 안무, 탈것, 표현, 말풍선, 문과 가구가 몸에 맞물리는 모습. 줄은 `rain`, `hand`, `act`, `eat`, `ride`, `wade`, `soak`, `emote`, `say`, `door`, `home`으로 시작한다. 두 판은 줄이 많아서 한 번에 다 찍으면 PNG가 너무 길어진다. `--rows`로 나눠 찍는다 |
 | `outing` | 돌보기에서 나가는 산책길(낮과 밤)과 노래 무대 |
 | `act-*` | 동작마다 8장을 시간 순서로 늘어놓은 것. 돌보기는 앱의 `petStage`를 그대로 돌린다. `act-touch`는 손가락으로 누르고 당기고 들어 던지는 것을 흉내 낸다 |
 | `draft-lineup`, `draft-look` | 남녀가 나란히 선 모습과, 눈과 입과 옷 몇 가지를 지금 것과 시안으로 번갈아 놓은 것 |
@@ -54,6 +55,8 @@ pnpm gallery film motion --clips act-duet/embrace1   # 동작 하나를 실제 �
 ## 움직임 보기
 
 멈춘 그림으로는 빠르기와 완급을 알 수 없어서, 동작 판의 줄 하나하나를 실제 속도로 돌려 본다. 동작의 이름은 `act-duet/embrace1`처럼 판과 줄의 이름을 붙인 것이다.
+
+만나기에서 놀 것을 쓰는 동작은 `meet/park-pond-left`처럼 `meet/` 뒤에 `meet-act`의 줄 이름을 붙인다. 휴대폰과 같은 크기의 무대를 돌려서 카메라와 효과까지 나온다.
 
 - 브라우저: `pnpm gallery`를 띄우고 `움직임 보기`를 누른다. 동작을 고르면 되풀이해서 돌고, 0.5배와 0.25배로 늦추거나 멈출 수 있다. 시안을 같이 고르면 지금 것 옆에 나란히 돈다.
 - 파일: `pnpm gallery film <이름> --clips act-duet/embrace1,act-walk/step`은 동작마다 `dist/gallery/<이름>/act-duet-embrace1.webp`를 남긴다. 한 장씩 그려서 이어 붙여서 기기가 느려도 빠르기가 실제와 같다.
@@ -74,6 +77,39 @@ pnpm gallery film motion --clips act-duet/embrace1   # 동작 하나를 실제 �
 - `IPose.tuck`(`rig.ts`): 상대에게 기댄 쪽의 뒷머리를 머리 뒤로 숨긴다.
 - `ACT_BEAT`(`actor.ts`): 걷다가 시작한 동작과 둘이 하는 동작이 시작하기 전에 서 있는 시간이다.
 - `stepFidget`(`actor.ts`): 가만히 서 있을 때 가끔 하는 몸짓이다. 움직임 줄이기에서는 하지 않는다.
+
+## 놀 것의 안무를 만들 때
+
+만나기에서 놀 것을 쓰는 동작은 `actor.ts`에 더하지 않고 `features/pet/meet/routines/<장소>.ts`에 놀 것의 id마다 하나씩 적는다. 없는 놀 것은 `meetStage.ts`의 `TOY_ACTS`로 돈다.
+쓸 수 있는 도구와 좌표는 `features/pet/routine.ts`의 `IRoutine`과 `IMoves`에 적혀 있다. 물건을 던지는 본보기는 `park.ts`의 `pond`, 손에 들고 바꿔 가는 본보기는 `spa.ts`의 `egg`다.
+
+```ts
+export const snow: TRoutines = {
+  snowball: {
+    seconds: 2.4,
+    hit: 1.1,            // 손이 닿거나 놓는 때. 이 전에 걸어가면 아무 일도 없던 것이 된다
+    effect: "landing",   // 던진 것이 떨어질 때 효과를 낸다. 비우면 hit에 낸다
+    stand: { out: 70 },  // 놀 것에서 떨어져 설 거리. 배율과 키는 무대가 곱한다
+    play(m) {
+      const down = m.hold(0, 0.4, 0.3, 0.3);
+      m.pose({ crouch: 34 * down, bow: 18 * down });
+      m.hand("near", m.path([[0, m.hang("near")], [0.4, m.floor(27, 4)], [0.7, m.body(15, 88)]]));
+      if (m.t >= 0.4 && m.t < 1.1) m.carry("near", SNOWBALL, { grip: "pinch" });
+      if (m.passed(1.1)) m.toss("near", SNOWBALL, m.target, { arc: 50, seconds: 0.6 });
+      m.look(m.flying ?? { x: m.target.x, y: m.target.ground });
+    },
+  },
+};
+```
+
+- `play`는 프레임마다 불린다. 부르지 않은 몸과 손은 선 자세로 돌아가니, 끝에서 따로 되돌리지 않는다. 물건은 `carry`를 부르는 동안만 손에 있다.
+- 놀 것이 있는 쪽 손이 `near`다. 왼쪽과 오른쪽을 나눠 적지 않는다.
+- 손이 갈 점은 `body`(몸), `floor`(선 바닥), `spot`(장소), `mate`(상대), `hang`(내린 손)으로 만든다. 그러면 배율과 키가 달라도 닿는다. 팔을 휘두를 때만 `arm`으로 관절을 적는다.
+- 소리와 진동과 표시는 `if (m.passed(때))` 안에서 낸다. 놀 것의 효과와 소리, 줍도감, 할 일은 `hit`과 `effect`에 맞춰 무대가 낸다. `venueProps`의 `apply`가 내던 그림을 안무가 대신 내면 `apply`에서는 뺀다.
+- 손이 몸을 가로지르거나 머리로 올라갈 때는 팔꿈치 둘레를 바깥으로 도는 점을 `path`에 하나 넣는다. 곧장 지나가면 아래팔이 뒤집힌다.
+- 얼굴 앞에 오는 팔은 `layer`로 차례를 정한다. 머리 뒤로 빼는 팔은 `-1`, 입에 대는 팔은 `1`이다.
+- 낚시처럼 이어지는 동작은 `loop: { from, to, rounds }`로 되풀이할 사이를 정한다. 다시 누르면 `to`부터 이어서 마친다.
+- `routines.test.ts`가 적어 둔 안무를 모두 돌려서 손이 튀거나 발이 미끄러지는 프레임을 찾는다. 그다음 `film`으로 왼쪽과 오른쪽, `mate`, `--wear '{"height":140}'`과 `'{"height":200}'`을 본다.
 
 ## 시안 나란히 보기
 

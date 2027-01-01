@@ -1,5 +1,5 @@
 import "./clock";
-import { ACT_SHEETS, paintActs, PER_ROW, type TActSheet } from "./acts";
+import { ACT_SHEETS, clipOf, paintActs, PER_ROW, type TActSheet } from "./acts";
 import { cellsOnPage, createBoard, styleGallery, type IBoard } from "./board";
 import { paintBasics, paintBottoms, paintGlasses, paintHair, paintHats, paintHeld, paintMoods, paintTops } from "./characters";
 import { paintCrops } from "./crops";
@@ -7,7 +7,7 @@ import { paintDraftActs, paintDraftLineup, paintDraftLooks, paintDraftRooms, pai
 import { paintFurniture, paintObjets, paintOurFurniture, paintOurObjets } from "./furniture";
 import { paintHomes } from "./homes";
 import { wornLooks } from "./looks";
-import { paintMeetBody, paintMeetToys } from "./meets";
+import { MEET_CLIP, meetClip, paintMeetActs, paintMeetBody, paintMeetToys } from "./meets";
 import { paintOutings } from "./outings";
 import { createFilm, playClip } from "./reel";
 import { paintSeatedWear, paintSeats } from "./seats";
@@ -34,6 +34,7 @@ const SHEETS: Record<string, (board: IBoard) => Promise<void>> = {
   seat: paintSeats,
   "seat-wear": paintSeatedWear,
   "meet-toy": paintMeetToys,
+  "meet-act": paintMeetActs,
   "meet-body": paintMeetBody,
   outing: paintOutings,
   ...Object.fromEntries((Object.keys(ACT_SHEETS) as TActSheet[]).map(name => [name, paintActs(name)])),
@@ -87,8 +88,9 @@ const run = async () => {
   const mate = query.get("mate");
   const wearOf = (name: string) => (query.has(name) ? JSON.parse(query.get(name)!) : undefined);
   const looks = wornLooks(who, { mate: mate === "male" || mate === "female" ? mate : undefined, wear: wearOf("wear"), mateWear: wearOf("mateWear") });
-  if (filmed) return void Object.assign(window, { galleryFilm: createFilm(studios, who, looks, filmed, Number(query.get("fps")) || 30) });
-  if (played) return playClip(studios, who, looks, played, query);
+  const findClip = (name: string) => (name.startsWith(MEET_CLIP) ? meetClip(studios, name) : clipOf(studios[0]!.pet, name));
+  if (filmed) return void Object.assign(window, { galleryFilm: createFilm(studios, who, looks, await findClip(filmed), Number(query.get("fps")) || 30) });
+  if (played) return playClip(studios, who, looks, played, await findClip(played), query);
   await paint!(createBoard(studios, { who, looks, frames: Number(query.get("frames")) || PER_ROW, rows: query.get("rows")?.split(",").filter(Boolean) }));
 };
 
