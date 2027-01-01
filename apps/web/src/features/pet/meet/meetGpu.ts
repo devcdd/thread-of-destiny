@@ -125,7 +125,8 @@ const TARGET_RING = inkOfSvg(
 );
 
 /** 길목과 쓸 것이 있는 자리를 바닥에 표시하는 고리. meetPainter가 canvas 2D로 그리는 것과 같은 자리다 */
-const signsOf = ({ scene, target, view, time, isStill }: IMeetFrame): IStageExtra[] => {
+const signsOf = ({ scene, target, view, time, isStill, cut }: IMeetFrame): IStageExtra[] => {
+  if (cut) return [];
   const pulse = isStill ? 0.5 : (Math.sin(time * 3.2) + 1) / 2;
   const signs = scene.venue.portals
     .filter(portal => portal !== target && portal.x > view.left - 80 && portal.x < view.right + 80)

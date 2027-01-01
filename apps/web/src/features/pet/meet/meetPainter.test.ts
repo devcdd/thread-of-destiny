@@ -59,4 +59,20 @@ describe("createMeetPainter", () => {
     expect(covers?.get(behind)?.sketches).toEqual([between]);
     expect(covers?.get(ahead)?.sketches).toEqual([]);
   });
+
+  it("사진으로 담을 때 화소 수가 다른 canvas도 같은 네모를 겹친다", () => {
+    const sized = (width: number, height: number) => Object.assign(stubCanvas(), { width, height });
+    const [canvas, webgl, top] = [sized(780, 1688), sized(390, 844), sized(780, 1688)];
+    const painter = createMeetPainter(canvas);
+    painter.setGpu({ canvas: webgl, top, resize() {}, draw: () => ({}) as IGpuShot });
+    const drawImage = vi.fn();
+    vi.stubGlobal("document", { createElement: () => ({ width: 0, height: 0, getContext: () => ({ drawImage }) }) });
+
+    painter.capture({ left: 20, top: 200, width: 600, height: 800 }, 400);
+    expect(drawImage.mock.calls).toEqual([
+      [canvas, 20, 200, 600, 800, 0, 0, 300, 400],
+      [webgl, 10, 100, 300, 400, 0, 0, 300, 400],
+      [top, 20, 200, 600, 800, 0, 0, 300, 400],
+    ]);
+  });
 });

@@ -4,6 +4,7 @@ import { bubbleLinesOf } from "./bubbleLines";
 import { HEART_GLINT, HEART_PATH, WAITING_HEARTS } from "@/features/pet/heartPath";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { drawFigure, figureOf, toStage } from "@/features/pet/rig";
+import { fitSize } from "@/shared/lib/resizePhoto";
 import type { TMarks } from "@/features/pet/stageMarks";
 import { createNight, gloomLight, nightLight, veilNight, type ISceneLight } from "./nightPainter";
 import { createDrawProbe } from "./drawProbe";
@@ -61,6 +62,8 @@ export interface IMeetFrame {
   target?: ISpotAt;
   partnerName: string;
   isStill: boolean;
+  /** 사진에 담을 네모. 있으면 길목과 쓸 것의 표시, 이름표를 그리지 않고 말풍선은 이 안에 놓는다 */
+  cut?: IBox;
 }
 
 export interface IGpuShot {
@@ -83,7 +86,7 @@ export interface IMeetGpu {
   draw: (frame: IMeetFrame) => IGpuShot;
 }
 
-interface IBox {
+export interface IBox {
   left: number;
   right: number;
   top: number;
@@ -228,7 +231,8 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
   };
 
   /** 머리 위의 말풍선. 돌보기 화면의 말풍선(PetStage의 SpeechBubble)과 같은 모양이고, 꼬리가 몸통에서 부드럽게 이어지게 한 선으로 그린다. y는 꼬리 끝이고, below와 겹치면 그 위로 올린다. 차지한 자리를 돌려준다 */
-  const bubble = (ctx: CanvasRenderingContext2D, x: number, y: number, { line = "", lineAge = 1, lineLeft = 1, isMine }: IShownActor, { zoom, view, isStill }: IMeetFrame, below?: IBox) => {
+  const bubble = (ctx: CanvasRenderingContext2D, x: number, y: number, { line = "", lineAge = 1, lineLeft = 1, isMine }: IShownActor, { zoom, view: whole, cut, isStill }: IMeetFrame, below?: IBox) => {
+    const view = cut ?? whole;
     const px = 1 / zoom;
     ctx.font = `700 ${15 * px}px ${family}`;
     const rows = bubbleLinesOf(line, text => ctx.measureText(text).width, Math.min(230 * px, view.right - view.left - 56 * px));
@@ -396,18 +400,26 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
       gpu.top.height = canvas.height;
       gpu.resize(canvas.width, canvas.height);
     },
-    /** 방금 그린 화면을 한 장에 담는다. WebGL canvas는 그린 직후에만 읽혀서 draw를 부른 자리에서 바로 불러야 한다 */
-    capture() {
+    /**
+     * 방금 그린 화면을 한 장에 담는다. WebGL canvas는 그린 직후에만 읽혀서 draw를 부른 자리에서 바로 불러야 한다.
+     * cut(화소)을 주면 그 네모만 담고, 긴 변이 side보다 길면 줄인다
+     */
+    capture(cut = { left: 0, top: 0, width: canvas.width, height: canvas.height }, side = Infinity) {
       const image = document.createElement("canvas");
-      image.width = canvas.width;
-      image.height = canvas.height;
+      [image.width, image.height] = fitSize(cut.width, cut.height, side);
       const ctx = image.getContext("2d");
-      for (const layer of [canvas, ...(gpu ? [gpu.canvas, gpu.top] : [])]) ctx?.drawImage(layer, 0, 0, image.width, image.height);
+      if (ctx) ctx.imageSmoothingQuality = "high";
+      for (const layer of [canvas, ...(gpu ? [gpu.canvas, gpu.top] : [])]) {
+        // 느린 기기에서는 GPU canvas의 화소가 더 적다.
+        const [kx, ky] = [layer.width / canvas.width, layer.height / canvas.height];
+        ctx?.drawImage(layer, cut.left * kx, cut.top * ky, cut.width * kx, cut.height * ky, 0, 0, image.width, image.height);
+      }
       return image;
     },
     /** 한 장면을 그린다. GPU로 그릴 것을 다 그렸으면 true를 돌려준다 */
     draw(frame: IMeetFrame) {
-      const { zoom, ratio, view, lean, scene, actors, marks, footsteps, umbrellas, flights, time, darkness, iris, past, title, target, partnerName, isStill } = frame;
+      const { zoom, ratio, view, lean, scene, actors, marks, footsteps, umbrellas, flights, time, darkness, iris, past, title, target, partnerName, isStill, cut } = frame;
+      const portals = cut ? [] : scene.venue.portals;
       const shot = gpu?.draw(frame);
       const onGpu = shot?.actors;
       wipeOver();
@@ -434,7 +446,7 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
         scene.drawBack(under, view);
 
         const pulse = isStill ? 0.5 : (Math.sin(time * 3.2) + 1) / 2;
-        for (const portal of scene.venue.portals) {
+        for (const portal of portals) {
           // 손이 닿는 문에는 아래의 노란 고리만 그린다.
           if (portal === target || portal.x < view.left - 80 || portal.x > view.right + 80) continue;
           drawPortal(under, portal.x, portal.ground + 4, isStill ? 0 : time, pulse);
@@ -534,7 +546,7 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
         front.fillRect(view.left, view.top, view.right - view.left, view.bottom - view.top);
       }
       front.globalAlpha = 1 - lean;
-      for (const portal of scene.venue.portals) {
+      for (const portal of portals) {
         const at = portal.label ?? { x: portal.x, y: portal.ground - 172 };
         if (at.x < view.left - 80 || at.x > view.right + 80) continue;
         const bob = isStill ? 0 : Math.sin(time * 2.4 + portal.x) * 3 * px;
@@ -559,7 +571,7 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
       let spoken: IBox | undefined;
       for (const { shown, x, y } of tags) {
         front.globalAlpha = 1 - lean;
-        const height = pill(front, x, y, shown.name, zoom, shown.isMine ? { fill: "#cc6079", color: "#ffffff" } : { fill: "#69647f", color: "#ffffff" });
+        const height = cut ? 0 : pill(front, x, y, shown.name, zoom, shown.isMine ? { fill: "#cc6079", color: "#ffffff" } : { fill: "#69647f", color: "#ffffff" });
         front.globalAlpha = 1;
         if (!shown.line) continue;
         spoken = bubble(front, x, y - height - 5 * px, shown, frame, spoken);

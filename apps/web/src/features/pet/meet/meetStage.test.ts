@@ -68,3 +68,42 @@ describe("createMeetStage의 조이스틱", () => {
     expect(Math.abs(stage.state().x - stopped)).toBeLessThan(5);
   });
 });
+
+describe("createMeetStage의 사진 찍기", () => {
+  const finder = { left: 12, top: 120, width: 366, height: 488, isNear: true };
+  beforeEach(() => {
+    vi.stubGlobal("window", { devicePixelRatio: 1 });
+    for (const name of ["Path2D", "DOMMatrix"])
+      vi.stubGlobal(name, function () {
+        return stubCanvas().getContext("2d");
+      });
+  });
+
+  it("네모 안만 비율을 지켜 담고, 긴 변을 줄인다", async () => {
+    const stage = enter();
+    stage.resize(390, 844);
+    stage.setFinder(finder);
+    const snapped = stage.snap(244);
+    run(1);
+    const image = await snapped;
+    expect([image?.width, image?.height]).toEqual([183, 244]);
+  });
+
+  it("네모가 없거나 멈춰 있으면 찍지 않는다", async () => {
+    const stage = enter();
+    stage.resize(390, 844);
+    expect(await stage.snap(1280)).toBeUndefined();
+    stage.setFinder(finder);
+    stage.setPaused(true);
+    expect(await stage.snap(1280)).toBeUndefined();
+  });
+
+  it("찍는 사이에 화면을 나가면 기다리지 않고 끝난다", async () => {
+    const stage = enter();
+    stage.resize(390, 844);
+    stage.setFinder(finder);
+    const snapped = stage.snap(1280);
+    stage.setFinder(undefined);
+    expect(await snapped).toBeUndefined();
+  });
+});
