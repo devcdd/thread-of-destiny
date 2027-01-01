@@ -7,6 +7,12 @@ import { LoadState } from "@/shared/ui/LoadState";
 
 const FAILED = new Error("화면을 불러오지 못했어요. 인터넷 연결을 확인하고 다시 시도해 주세요");
 
+/**
+ * 이만큼 지나도 받기가 끝나지 않으면 실패로 본다. 와이파이와 LTE가 바뀐 직후처럼 요청이 실패하지도 않고 멈출 때가 있고,
+ * 한번 멈춘 파일은 문서를 새로 열기 전에는 다시 받지 않는다
+ */
+const STUCK_MS = 15_000;
+
 const isBusy = () => isOverlayOpen() || hasLeaveGuard() || isTextField(document.activeElement);
 
 /**
@@ -16,11 +22,16 @@ const isBusy = () => isOverlayOpen() || hasLeaveGuard() || isTextField(document.
 export const lazyScreen = <P extends object>(load: () => Promise<ComponentType<P>>, renderWaiting: (loadState: ReactNode, props: P) => ReactNode) => {
   let Screen: ComponentType<P> | undefined;
   let loading: Promise<void> | undefined;
+  let isStuck = false;
   const preload = () =>
     (loading ??= load().then(
-      loaded => void (Screen = loaded),
+      loaded => {
+        Screen = loaded;
+        isStuck = false;
+      },
       (error: unknown) => {
         loading = undefined;
+        isStuck = false;
         throw error;
       },
     ));
@@ -32,13 +43,26 @@ export const lazyScreen = <P extends object>(load: () => Promise<ComponentType<P
 
     const fetchScreen = async (isAsked: boolean) => {
       setIsFetching(true);
+      let timer: ReturnType<typeof setTimeout> | undefined;
       try {
-        await preload();
+        if (isStuck) throw FAILED;
+        const loaded = preload();
+        const stuck = new Promise<never>((_, reject) => {
+          timer = setTimeout(() => {
+            isStuck = true;
+            // 느려서 늦은 것이면 다 받은 때에 화면을 보여 준다.
+            loaded.then(() => isShownRef.current && setError(undefined), () => undefined);
+            reject(FAILED);
+          }, STUCK_MS);
+        });
+        await Promise.race([loaded, stuck]);
         setError(undefined);
       } catch {
         // 새로 불러오기 시작했으면 문서가 바뀔 때까지 받는 중으로 둔다.
-        if (isShownRef.current && (isAsked || !isBusy()) && (await reloadForMissingFile({ isAsked }))) return;
+        if (isShownRef.current && (isAsked || !isBusy()) && (await reloadForMissingFile({ isAsked: isAsked || isStuck }))) return;
         setError(FAILED);
+      } finally {
+        clearTimeout(timer);
       }
       setIsFetching(false);
     };

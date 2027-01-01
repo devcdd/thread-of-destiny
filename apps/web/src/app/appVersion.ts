@@ -5,12 +5,14 @@ import { isTextField } from "@/shared/lib/keyboard";
 
 const CURRENT = import.meta.env.VITE_APP_VERSION as string | undefined;
 const CHECK_INTERVAL_MS = 5 * 60 * 1000;
+/** 연결이 바뀐 직후에는 요청이 실패하지도 않고 멈춰 있다. 이만큼 답이 없으면 닿지 않는 것으로 본다 */
+const VERSION_TIMEOUT_MS = 5000;
 
 let hasUpdate = false;
 
 const fetchVersion = async () => {
   try {
-    const response = await fetch("/version.json", { cache: "no-store" });
+    const response = await fetch("/version.json", { cache: "no-store", signal: AbortSignal.timeout(VERSION_TIMEOUT_MS) });
     if (!response.ok) return undefined;
     const { version } = (await response.json()) as { version?: string };
     return version;
