@@ -181,6 +181,7 @@ func TestKeepsakeDailyLimit(t *testing.T) {
 	// 다른 종류와 상대는 따로 센다.
 	leave(t, a, me, 60, "wish", "소원")
 	leave(t, a, you, 61, letterKind, "답장")
+	a.Notifying.Wait() // 뒤에서 도는 편지 알림도 a.Now를 읽는다
 	now = now.Add(time.Minute)
 	leave(t, a, me, 62, letterKind, "다음 날 편지")
 }
@@ -244,6 +245,7 @@ func TestLetterStaysClosedUntilRead(t *testing.T) {
 		t.Fatalf("연 편지가 다릅니다: %+v", read)
 	}
 	first := now
+	a.Notifying.Wait() // 뒤에서 도는 편지 알림도 a.Now를 읽는다
 	now = now.Add(time.Hour)
 	decodeOK[meetKeepsake](t, callAt(a.HandleReadLetter, you, "id", talkID(1), ""))
 	if sent := listKeepsakes(t, a, me, letterKind, "").Items[0]; sent.ReadAt == nil || !sent.ReadAt.Equal(first) {
