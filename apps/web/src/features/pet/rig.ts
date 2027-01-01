@@ -581,12 +581,14 @@ export interface IArmTrail {
   aimed: number;
   /** 팔꿈치에서 손까지의 길이 */
   length: number;
+  /** 팔이 막대로 접히지 않게 정한 데에서 팔꿈치를 옮겨 둔 각 */
+  opened: number;
 }
 /** 지금 팔의 모습에서 이어 가는 첫 자취 */
 export const trailOf = (raise: number, fold: number, reach: number, fore: number, turn: number): IArmTrail => {
   const long = Math.hypot(ARM_REST.x, ARM_REST.y);
   const plain = long * (reach - ELBOW) - ELBOW_ROUND - PALM;
-  return { raise, lay: raise + fold, aimed: raise + fold, length: PALM + plain * forearmOf(fold, turn) * (1 + fore) };
+  return { raise, lay: raise + fold, aimed: raise + fold, length: PALM + plain * forearmOf(fold, turn) * (1 + fore), opened: 0 };
 };
 /**
  * 팔이 손을 놓쳤을 때 따라붙는 빠르기. 위팔과 아래팔은 초당 rad, 길이는 초당 그림판 단위다.
@@ -619,6 +621,23 @@ const elbowNear = (wanted: number, raise: number, { toward, low, high, inmost }:
   return clamp(wanted, own[0], own[1]);
 };
 
+/** 벌린 위팔과 아래팔의 사이를 이보다 좁히지 않는다(rad). 더 접히면 팔이 짧은 막대 하나로 보인다 */
+const ELBOW_OPEN = 0.65;
+/** 위팔을 이만큼까지만 벌리면 바짝 접어도 옆구리에 붙인 팔이라 자연스럽다 */
+const ELBOW_TUCKED = 0.7;
+/** 팔꿈치를 덜 접히는 데로 옮기는 빠르기(1/초). 바로 옮기면 한 프레임에 튄다 */
+const ELBOW_EASE = 22;
+/** wanted에 둔 팔꿈치가 바짝 접히면 덜 접히는 데까지 내린다. 손이 어깨를 지나 머리로 갈 때 팔꿈치가 먼저 내려갔다가 손을 따라 들린다 */
+const openElbow = (wanted: number, toward: number, far: number, upper: number) => {
+  if (wanted <= ELBOW_TUCKED) return wanted;
+  const k = (upper * Math.sin(ELBOW_OPEN)) / Math.max(far, 1);
+  if (k >= 1) return ELBOW_TUCKED;
+  const [near, away] = [Math.asin(k) - ELBOW_OPEN, Math.PI - Math.asin(k) - ELBOW_OPEN];
+  // 손과 어깨를 잇는 선의 아래와 위에서 팔꿈치가 충분히 벌어지는 데 가운데, 지금보다 낮고 가장 가까운 데를 고른다.
+  const open = [[toward + near, toward + away], [toward - away, toward - near]].filter(([low]) => low! <= wanted).map(([, high]) => Math.min(wanted, high!));
+  return Math.max(ELBOW_TUCKED, ...open);
+};
+
 /**
  * 팔꿈치를 elbow(내린 팔에서 바깥으로 든 각)에 두고 손이 그림판의 (x, y)에 꼭 닿는 팔. 두 손으로 물건을 다루거나 입에 가져갈 때 쓴다.
  * 이쪽을 향해 내민 아래팔은 짧아 보이게 해서, 손이 몸 가까이 와도 팔꿈치가 양옆으로 솟지 않는다.
@@ -645,7 +664,7 @@ export const handTo = (isRight: boolean, x: number, y: number, { elbow, trail, d
   const isStraight = far >= long * 0.995;
   if (isStraight && (!trail || (Math.abs(turnOf(toward - trail.raise)) < ELBOW_SPEED * dt && Math.abs(turnOf(toward - trail.lay)) < FOREARM_SPEED * dt))) {
     const angle = clamp(toward, inmost, ARM_LIMIT);
-    if (trail) Object.assign(trail, { raise: angle, lay: angle, aimed: angle, length: far - long * ELBOW });
+    if (trail) Object.assign(trail, { raise: angle, lay: angle, aimed: angle, length: far - long * ELBOW, opened: 0 });
     return { angle: angle + hang, reach: clamp(far / long, 1, max), fold: 0, fore: 0 };
   }
   const upper = long * ELBOW;
@@ -663,7 +682,9 @@ export const handTo = (isRight: boolean, x: number, y: number, { elbow, trail, d
     const awayAt = (reach: number) => Math.acos(clamp((upper * upper + far * far - reach * reach) / (2 * upper * Math.max(far, 1)), -1, 1));
     // 팔이 다 펴질수록 아래팔을 늘이지 않아야 곧은 팔로 이어진다.
     const longest = fore * (1 + (FOREARM_LONG - 1) * (1 - ramp(long * 0.8, long * 0.99, far)));
-    const meant = elbowNear(angle, trail.raise, { toward, low: awayAt(PALM + (fore - PALM) * FOREARM_MIN), high: awayAt(longest), inmost });
+    const open = angle < 0 ? -openElbow(-angle, -toward, far, upper) : openElbow(angle, toward, far, upper);
+    trail.opened += (open - angle - trail.opened) * (1 - Math.exp(-ELBOW_EASE * dt));
+    const meant = elbowNear(angle + trail.opened, trail.raise, { toward, low: awayAt(PALM + (fore - PALM) * FOREARM_MIN), high: awayAt(longest), inmost });
     angle = trail.raise + clamp(meant - trail.raise, -ELBOW_SPEED * hurry * dt, ELBOW_SPEED * hurry * dt);
   } else {
     if (apartAt(angle) > fore * FOREARM_LONG) angle = nearest(angle);

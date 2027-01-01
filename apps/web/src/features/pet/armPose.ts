@@ -54,12 +54,16 @@ export const liftedAt = (x: number, y: number, hand: IPoint, angle: number, reac
   const from = full * ELBOW - ELBOW_ROUND;
   const turned = clamp((at - from) / (ELBOW_ROUND * 2), 0, 1) * fold;
   let [cx, cy] = [at, 0];
-  if (Math.abs(fold) > 0.001 && at > from) {
-    const round = arcOf(fold) / fold;
+  if (at > from) {
     const past = Math.max(0, at - from - ELBOW_ROUND * 2);
     const rest = past - Math.min(past, full - PALM - from - ELBOW_ROUND * 2) * (1 - forearmOf(fold, turn) * (1 + fore));
-    cx = from + round * Math.sin(turned) + rest * Math.cos(fold);
-    cy = round * (1 - Math.cos(turned)) + rest * Math.sin(fold);
+    // 팔꿈치가 펴진 순간에도 짧아 보이던 아래팔은 그대로 짧다.
+    if (Math.abs(fold) < 0.001) cx = Math.min(at, from + ELBOW_ROUND * 2) + rest;
+    else {
+      const round = arcOf(fold) / fold;
+      cx = from + round * Math.sin(turned) + rest * Math.cos(fold);
+      cy = round * (1 - Math.cos(turned)) + rest * Math.sin(fold);
+    }
   }
   cx -= across * Math.sin(turned);
   cy += across * Math.cos(turned);
@@ -119,7 +123,7 @@ export const downBones = (shoulder: IPoint, angle: number, reach: number, fold: 
   const restOf = (at: number) => CUFF + ((at - CUFF) * (wrist - CUFF)) / (full - PALM - CUFF);
   const rest = full - PALM - upper - ELBOW_ROUND * 2;
   const isBent = Math.abs(fold) > 0.001;
-  return { shoulder, aim: AIM + angle, fold: isBent ? fold : 0, upper, arc: isBent ? arcOf(fold) : ELBOW_ROUND * 2, fore: isBent ? rest * forearmOf(fold, turn) * (1 + fore) : rest, from: restOf(upper), to: restOf(upper + ELBOW_ROUND * 2), wrist, grip };
+  return { shoulder, aim: AIM + angle, fold: isBent ? fold : 0, upper, arc: isBent ? arcOf(fold) : ELBOW_ROUND * 2, fore: rest * forearmOf(fold, turn) * (1 + fore), from: restOf(upper), to: restOf(upper + ELBOW_ROUND * 2), wrist, grip };
 };
 
 /** 물건을 든 팔은 팔꿈치가 각지게 꺾여서 둥근 데가 이보다 길게 팔을 깎아 먹지 않게 한다 */
