@@ -182,7 +182,8 @@ const BLOSSOM: IVenue = {
   pace: PACE,
   blocks: [
     { x: 420, ground: 604, rx: 46, ry: 9 },
-    { x: 1120, ground: 640, rx: 36, ry: 12 },
+    // 소원 나무는 꽃이 낮게 드리워서 뒤에 서면 얼굴까지 가린다. 가운데를 바닥의 맨 뒤보다 뒤에 둬야 옆에서 걸어오다가 걸리지 않고 앞으로 돌아간다.
+    { x: 1120, ground: 578, rx: 128, ry: 74 },
     { x: 1560, ground: 612, rx: 30, ry: 10 },
   ],
   portals: [lane("toFarm", 74, "farm", "toBlossom", "목장 가기"), lane("toPark", 2126, "park", "toBlossom", "공원 가기")],
