@@ -46,6 +46,7 @@ describe("createMeetPainter", () => {
       marks: { draw: nothing },
       footsteps: { draw: nothing },
       umbrellas: { drawables: () => [], keepDry: nothing, topOf: nothing },
+      flights: { drawables: () => [] },
       time: 0,
       darkness: 0,
       title: "시장",

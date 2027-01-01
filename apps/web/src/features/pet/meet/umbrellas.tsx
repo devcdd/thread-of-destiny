@@ -34,7 +34,7 @@ const OWN_SIZE = 0.72;
 const SHARED_SIZE = 0.92;
 const PLAIN = "#f6cf5f";
 /** 우산을 든 손까지 쓰는 동작. 하는 동안 우산을 접는다 */
-const HANDS_ON = new Set(["embrace", "kiss", "blush", "five", "stroke", "reach", "caress", "petted"]);
+const HANDS_ON = new Set(["embrace", "kiss", "blush", "five", "stroke", "reach", "caress", "petted", "perform"]);
 
 const colorOf = (color: string | undefined) => (color && !isGreen(color) && isDarker(color, "#e6e1d8") && !isDarker(color, "#4a4a55") ? color : PLAIN);
 const ease = (from: number, to: number, seconds: number, dt: number) => (from < to ? Math.min(to, from + dt / seconds) : Math.max(to, from - dt / seconds));

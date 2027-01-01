@@ -87,6 +87,7 @@ export const createRoomScene = (plan: IRoomPlan, { bottom, hasLights, seatsOf, s
     glows: darkness => [...(hasLights ? [] : painter.glows(darkness)), ...shell.glows(darkness)],
     toyAt: toy => toy,
     verbOf: toy => toy.verb,
+    roll: () => 0,
     use: () => 0,
     apply: () => {},
     states: () => ({}),

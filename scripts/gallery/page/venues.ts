@@ -28,15 +28,16 @@ const STARTERS = [
 
 const loadMeet = async (draft: string | undefined) => {
   const from = <T>(file: string) => import(/* @vite-ignore */ `/src/features/pet/meet/${file}${draft ? `?draft=${draft}` : ""}`) as Promise<T>;
-  const [painter, gpu, scene, venues, footsteps, umbrellas] = await Promise.all([
+  const [painter, gpu, scene, venues, footsteps, umbrellas, flights] = await Promise.all([
     from<typeof import("@/features/pet/meet/meetPainter")>("meetPainter.ts"),
     from<typeof import("@/features/pet/meet/meetGpu")>("meetGpu.ts"),
     from<typeof import("@/features/pet/meet/venueScene")>("venueScene.tsx"),
     from<typeof import("@/features/pet/meet/venues")>("venues.ts"),
     from<typeof import("@/features/pet/meet/footsteps")>("footsteps.ts"),
     from<typeof import("@/features/pet/meet/umbrellas")>("umbrellas.tsx"),
+    from<typeof import("@/features/pet/meet/flights")>("flights.ts"),
   ]);
-  return { ...painter, ...gpu, ...scene, ...venues, ...footsteps, ...umbrellas };
+  return { ...painter, ...gpu, ...scene, ...venues, ...footsteps, ...umbrellas, ...flights };
 };
 
 export const createMeet = async ({ kind, draft, pet }: TStudio) => {
@@ -83,7 +84,7 @@ const shootVenue = ({ pet }: TStudio, { meet, painter, homes }: Awaited<ReturnTy
   const [footsteps, umbrellas, marks] = [meet.createFootsteps(), meet.createUmbrellas(true), pet.createMarks()];
   for (let i = 0; i < FRAMES; i++) {
     scene.update(1 / 60, world);
-    painter.draw({ zoom, ratio, view, lean: 0, scene, actors, marks, footsteps, umbrellas, time: 1.3, darkness: when === "night" ? (venue.isHome ? 0.36 : 0.46) : 0, title: "", partnerName: "상대", isStill: true });
+    painter.draw({ zoom, ratio, view, lean: 0, scene, actors, marks, footsteps, umbrellas, flights: meet.createFlights(), time: 1.3, darkness: when === "night" ? (venue.isHome ? 0.36 : 0.46) : 0, title: "", partnerName: "상대", isStill: true });
   }
   const shot = painter.capture();
   scene.release();

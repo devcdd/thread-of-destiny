@@ -10,6 +10,7 @@ import { createDrawProbe } from "./drawProbe";
 import { createStampList, type ICover, type TStampList } from "./reliefLight";
 import { contactShadow } from "./venuePieces";
 import type { TFootsteps } from "./footsteps";
+import type { TFlights } from "./flights";
 import type { TUmbrellas } from "./umbrellas";
 import type { IDrawable, IScene, ISceneView } from "./venueScene";
 import { venueLabelOf, type ISpotAt } from "./venues";
@@ -47,6 +48,7 @@ export interface IMeetFrame {
   marks: TMarks;
   footsteps: TFootsteps;
   umbrellas: TUmbrellas;
+  flights: TFlights;
   time: number;
   darkness: number;
   /** 장소를 옮길 때 화면을 동그랗게 닫았다 여는 정도. 0.5에서 다 닫힌다. held는 새 장소의 그림이 준비되기를 닫은 채 기다린 시간(초)이다 */
@@ -405,7 +407,7 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
     },
     /** 한 장면을 그린다. GPU로 그릴 것을 다 그렸으면 true를 돌려준다 */
     draw(frame: IMeetFrame) {
-      const { zoom, ratio, view, lean, scene, actors, marks, footsteps, umbrellas, time, darkness, iris, past, title, target, partnerName, isStill } = frame;
+      const { zoom, ratio, view, lean, scene, actors, marks, footsteps, umbrellas, flights, time, darkness, iris, past, title, target, partnerName, isStill } = frame;
       const shot = gpu?.draw(frame);
       const onGpu = shot?.actors;
       wipeOver();
@@ -454,7 +456,7 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
           const at = isStill ? 0.8 : time;
           for (const isFront of [false, true]) list.push({ ground: ground + (isFront ? 0.1 : -0.1), draw: ctx => drawRipples(ctx, actor, waterline, at, isFront) });
         }
-        list.push(...umbrellas.drawables(scene.kiln, time));
+        list.push(...umbrellas.drawables(scene.kiln, time), ...flights.drawables(scene.kiln));
         list.sort((a, b) => a.ground - b.ground);
         // 캐릭터 앞에 놓인 것도 아래 canvas에 한 번만 그리고, 그 모양대로 GPU가 캐릭터를 가린다. 위 canvas에 또 그리면 받는 빛이 달라서 겹친 자리가 네모나게 어두워진다.
         for (const each of list) {

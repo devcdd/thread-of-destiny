@@ -1,7 +1,8 @@
 import type { ICharacterSpec } from "@/features/pet/parts.js";
-import { BITES, figureOf, LID_AT, liftsOf, seatedPartsOf, seatKindOf, warpOf, type IFigure, type IPlace, type IPose } from "@/features/pet/rig";
+import { BITES, figureOf, heldPiecesOf, LID_AT, liftsOf, seatedPartsOf, seatKindOf, warpOf, type IFigure, type IHeldPiece, type IPlace, type IPose } from "@/features/pet/rig";
 import type { TSeatKind } from "@/features/pet/seated";
-import { createPartsOf, ON_FACE, type IPart } from "./figureParts";
+import { bakeFlat } from "./bake";
+import { createPartsOf, keyOf, ON_FACE, type IPart } from "./figureParts";
 import type { Gpu, IProgram, ITarget, TUniforms } from "./gl";
 import { bendSprite, createSprite, createSpriteCache, drawSprite, rectOf, type ISprite, type TKiln } from "./sprite";
 
@@ -59,6 +60,11 @@ const LIMB_GRID = 3.5;
 const SPRITE_LIMIT = 70;
 const BITTEN = new Float32Array(BITES.flat());
 
+/** 손에 쥔 물건이 몸과 얼굴에 드리우는 그늘. 손가락은 물건에 바로 닿아 있어서 드리우지 않는다 */
+const HELD_CAST: ICast = { dx: 0.5, dy: 1, strength: 0.22, tint: ON_SKIN };
+/** 물건은 휘지 않아서 격자를 성기게 놓는다 */
+const HELD_GRID = 12;
+
 const HOME: IPlace = { anchorX: 0, anchorY: 0, x: 0, y: 0, angle: 0, scale: 1, stretchX: 1, stretchY: 1 };
 
 /** 고개를 돌리면 앞머리가 얼굴보다 더 밀린다. 그만큼 그늘도 밀어서 얼굴 좌표로 돌려준다 */
@@ -69,6 +75,13 @@ const fringeShiftOf = (figure: IFigure, pose: IPose) => {
     return at;
   });
   return [FRINGE_CAST.dx + front!.x - face!.x, FRINGE_CAST.dy + front!.y - face!.y];
+};
+
+const heldKeys = new WeakMap<object, string>();
+const heldKeyOf = (name: string, inks: IHeldPiece["inks"]) => {
+  const key = heldKeys.get(inks) ?? keyOf(name, inks);
+  heldKeys.set(inks, key);
+  return key;
 };
 
 /** ratio는 그림 한 칸을 구울 화소 수다 */
@@ -146,12 +159,28 @@ export const createFigurePainter = (gpu: Gpu, programs: { figure: IProgram; figu
         });
       };
 
+      const drawHeld = ({ name, inks, warp }: IHeldPiece) => {
+        const isCurl = name.startsWith("curl");
+        const sprite = sprites.get(heldKeyOf(name, inks), () => createSprite(gpu, bakeFlat(inks, ratio, !isCurl), HELD_GRID));
+        if (!sprite) return;
+        bendSprite(sprite, warp);
+        if (!isCurl) drawSprite(gpu, programs.figureShade, target, sprite, { ...uniforms, u_shift: [HELD_CAST.dx * place.scale, HELD_CAST.dy * place.scale], u_tint: HELD_CAST.tint, u_strength: HELD_CAST.strength }, "shade");
+        drawSprite(gpu, programs.figure, target, sprite, { ...uniforms, u_castStrength: 0, u_alpha: 1, u_puff: 1, u_glow: 0, u_bites: BITTEN, u_biteCount: 0 });
+      };
+      const drawArm = (own: string, piece: IPiece) => {
+        const held = heldPiecesOf(figure, pose, place, own);
+        for (const each of held) if (each.isUnder) drawHeld(each);
+        drawPiece(piece);
+        for (const each of held) if (!each.isUnder) drawHeld(each);
+      };
+
       for (const piece of pieces) {
         const lift = lifts.get(piece.part);
-        if (!lift) drawPiece(seatedOn(piece.at) ?? piece);
-        else if (!lift.isInFront) drawPiece(liftedOf(lift.arm.part)!);
+        if (lift?.isInFront) continue;
+        if (piece.part === "arm-l" || piece.part === "arm-r") drawArm(piece.part, lift ? liftedOf(lift.arm.part)! : piece);
+        else drawPiece(seatedOn(piece.at) ?? piece);
       }
-      for (const { arm, isInFront } of lifts.values()) if (isInFront) drawPiece(liftedOf(arm.part)!);
+      for (const [own, { arm, isInFront }] of [...lifts].sort(([, a], [, b]) => a.layer - b.layer)) if (isInFront) drawArm(own, liftedOf(arm.part)!);
     },
     sweep: () => sprites.sweep(),
   };

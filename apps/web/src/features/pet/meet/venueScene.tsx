@@ -80,6 +80,8 @@ export interface IScene {
   toyAt: (toy: IToy) => ISpotAt;
   /** 지금 만질 수 있으면 버튼에 쓸 말을 준다. 주운 조개처럼 없어진 것은 undefined다 */
   verbOf: (toy: IToy) => string | undefined;
+  /** 만진 결과를 정하기만 한다. 안무가 있는 놀 것은 손이 닿는 때에 apply를 따로 부른다 */
+  roll: (toy: IToy, world: IWorld) => number;
   /** 만진 결과를 정해서 적용하고, 상대 화면에 그대로 옮길 값을 돌려준다 */
   use: (toy: IToy, world: IWorld) => number;
   apply: (toyId: string, value: number, world: IWorld) => void;
@@ -370,6 +372,8 @@ const createOutdoor = (venue: IVenue, look: ILook, isStill: boolean): IScene => 
     return glows;
   };
 
+  const rollOf = (toy: IToy, world: IWorld) => plays.get(toy.id)?.roll?.(world) ?? 1;
+
   return {
     venue,
     isNight,
@@ -475,10 +479,10 @@ const createOutdoor = (venue: IVenue, look: ILook, isStill: boolean): IScene => 
       const play = plays.get(toy.id);
       return play?.verb ? play.verb() : toy.verb;
     },
+    roll: rollOf,
     use(toy, world) {
-      const play = plays.get(toy.id);
-      const value = play?.roll?.(world) ?? 1;
-      play?.apply(value, world);
+      const value = rollOf(toy, world);
+      plays.get(toy.id)?.apply(value, world);
       return value;
     },
     apply: (toyId, value, world) => plays.get(toyId)?.apply(value, world),

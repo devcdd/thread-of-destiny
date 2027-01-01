@@ -48,6 +48,8 @@ interface ICue {
   gapMs?: number;
 }
 
+/** 상대가 놀 것을 쓰는 소리의 음량 */
+const MATE_ACT = 0.5;
 /** 버튼이나 놀 것을 연타해도 같은 소리는 이 간격으로만 낸다(ms) */
 const GAP_MS = 250;
 
@@ -126,7 +128,11 @@ export const TOY_SOUNDS: Readonly<Record<string, TSound>> = {
 export const toySoundOf = ({ id, kind }: Pick<IToy, "id" | "kind">): TSound => TOY_SOUNDS[id] ?? KIND_SOUNDS[kind] ?? "pop";
 
 /** 내가 놀 것을 썼을 때 낸다. 불을 끄거나 쌓은 것을 무너뜨린 것처럼 되돌렸으면 누르는 소리만 낸다 */
-export const playToySound = (toy: Pick<IToy, "id" | "kind">, isUndo: boolean) => petSound.play(isUndo ? "tap" : toySoundOf(toy), 0, { gapMs: GAP_MS });
+export const playToySound = (toy: Pick<IToy, "id" | "kind">, isUndo: boolean, by: TActorSide = "me") => petSound.play(isUndo ? "tap" : toySoundOf(toy), 0, { gapMs: GAP_MS, loudness: by === "me" ? 1 : MATE_ACT });
+
+/** 안무가 손짓에 맞춰 내는 소리. 달걀을 두 번 두드리는 것처럼 잇달아 나는 것은 그대로 둔다 */
+export const playRoutineSound = (sound: TSound, { loudness = 1, step = 0 }: { loudness?: number; step?: number } = {}, by: TActorSide = "me") =>
+  petSound.play(sound, step, { gapMs: 60, loudness: loudness * (by === "me" ? 1 : MATE_ACT) });
 
 /** afterMs는 화면이 고른 것을 펼치는 때에 맞춰 미루는 시간(ms)이다 */
 type TMinigameCue = readonly [cue: TMeetCue, by: TActorSide, afterMs?: number];

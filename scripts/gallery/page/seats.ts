@@ -76,7 +76,7 @@ const shootSeat = (board: IBoard, { pet }: TStudio, { meet, painter, homes }: TM
     // 자전거처럼 사람을 싣고 달리는 자리는 사람을 따라가며 비춘다.
     const middle = sitters.reduce((sum, { actor, dx }) => sum + actor.x - dx, 0) / sitters.length;
     const view = { left: middle - VIEW.width / 2, right: middle + VIEW.width / 2, top: seat.ground + FRONT - VIEW.height, bottom: seat.ground + FRONT };
-    if (i > FRAMES - 30) painter.draw({ zoom: 1, ratio, view, lean: 0, scene, actors: sitters, marks, footsteps, umbrellas, time: 1.3, darkness: 0, title: "", partnerName: "상대", isStill: true });
+    if (i > FRAMES - 30) painter.draw({ zoom: 1, ratio, view, lean: 0, scene, actors: sitters, marks, footsteps, umbrellas, flights: meet.createFlights(), time: 1.3, darkness: 0, title: "", partnerName: "상대", isStill: true });
   }
   const shot = painter.capture();
   scene.release();

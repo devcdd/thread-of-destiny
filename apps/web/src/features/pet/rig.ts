@@ -1,5 +1,6 @@
 import { CX, EYE, FRONT_CENTER as FRONT_AT, GROUND, HANDS as HANDS_AT, HEAD_CENTER as HEAD_AT, hy, M, MOUTH_Y, NECK as NECK_AT, NIBBLE_AT, SEAT_FROM, SHOULDER as SHOULDER_AT, type TArmPose } from "./body.js";
 import { boxOf, createClipper, FAR, fillInk, inkOfSvg, pathOf, strokeInk, type IInk, type IPoint, type TWarp } from "./ink";
+import { curledInks, type IHeldArt, type TGrip } from "./heldProp";
 import { character, COVERING_HATS, FIRE_BASE, lids, type ICharacterSpec } from "./parts.js";
 import { seatedOf, seatedY, type ISeated, type TSeatKind } from "./seated";
 
@@ -35,6 +36,23 @@ export interface IPull {
   reach: number;
 }
 
+/** 안무(routine.ts)가 손에 쥐여 준 물건. 차림으로 드는 물건(spec.left, spec.right)과 다르게 손을 따라 돌고, 손가락이 그 위를 덮는다 */
+export interface IHeldProp {
+  art: IHeldArt;
+  isRight: boolean;
+  /** 손이 내려져 있을 때를 0으로 본 각(rad). follow가 1이면 손과 같이 돌고 0이면 손이 돌아도 이 각을 지킨다 */
+  angle: number;
+  follow: number;
+  scale: number;
+  /** 손바닥 가운데에서 손끝 쪽(y)과 몸 쪽(x)으로 옮겨 쥐는 거리 */
+  x: number;
+  y: number;
+  grip: TGrip;
+}
+
+/** 팔을 그리는 차례. 0이면 든 각도가 정하고, -1은 언제나 머리 뒤, 1은 얼굴 앞, 2는 1로 그린 다른 팔과 그 물건보다도 앞이다 */
+export type TArmLayer = -1 | 0 | 1 | 2;
+
 export interface IPose {
   /** 얼굴 방향. -1은 왼쪽, 1은 오른쪽이고 세로는 1이 아래다 */
   yaw: number;
@@ -55,6 +73,17 @@ export interface IPose {
   /** 팔꿈치를 굽히는 각(rad). 양수면 아래팔을 바깥으로 꺾어 올리고, 음수면 팔꿈치를 밖으로 뺀 채 아래팔을 몸 쪽으로 접는다 */
   foldL: number;
   foldR: number;
+  /** 아래팔이 보이는 길이를 늘이고 줄이는 비율. 0이면 팔꿈치를 굽힌 각이 정하는 길이 그대로다 */
+  foreL: number;
+  foreR: number;
+  /** 손가락을 오므린 정도. 1이면 물건을 쥔 손이다 */
+  gripL: number;
+  gripR: number;
+  overL: TArmLayer;
+  overR: TArmLayer;
+  held: readonly IHeldProp[];
+  /** 앞으로 숙여서 어깨와 머리가 내려온 높이. 허리 아래는 그대로고 팔은 길이를 지킨 채 어깨를 따라 내려온다 */
+  bow: number;
   /** 발을 옮기는 거리 */
   legL: IPoint;
   legR: IPoint;
@@ -101,6 +130,14 @@ export const restPose = (): IPose => ({
   reachR: 1,
   foldL: 0,
   foldR: 0,
+  foreL: 0,
+  foreR: 0,
+  gripL: 0,
+  gripR: 0,
+  overL: 0,
+  overR: 0,
+  held: [],
+  bow: 0,
   legL: { x: 0, y: 0 },
   legR: { x: 0, y: 0 },
   kneeL: 0,
@@ -168,6 +205,7 @@ export interface IFigure {
   /** 뜬 눈이 감겼을 때 눈알 대신 긋는 선 */
   lids: IInk[];
   arms: readonly [TArm, TArm];
+  skin: string;
   /** 높이 든 팔. 소매의 잘린 끝에 둥근 어깨를 달아서 통째로 돌려도 단면이 보이지 않는다. 두 손을 모은 팔에는 없다 */
   lifted: { part: "lift-l" | "lift-r"; inks: IInk[]; isBare: boolean }[];
   /** 앉거나 꿇으면 바꿔 그리는 하체. 구운 그림을 격자로 접으면 눌린 선이 끊기고 무릎이 납작해져서, 선을 접어 새로 긋는다 */
@@ -240,6 +278,7 @@ const buildFigure = (spec: ICharacterSpec, wobble = WOBBLE): IFigure => {
     head: inks.find(ink => ink.part === "head"),
     lids: inkOfSvg(lids(eyes.some(ink => ink.points[0]! < 100), eyes.some(ink => ink.points[0]! > 100), !!spec.lashes), { wobble }),
     arms: spec.nibble ? ["nibble", "nibble"] : spec.both ? ["front", "front"] : [one(spec.left), one(spec.right)],
+    skin: spec.skin ?? "#ffe3cf",
     lifted: isBoth ? [] : [...liftedArmOf(inks, "l"), ...liftedArmOf(inks, "r")],
     ...(spec.collapsed ? { seated: () => [], folds: {} } : seatedOf(groups, SKIRTS.has(spec.bottom[0]), LONG_TOPS.has(spec.top[0]))),
     seams: [seamOf(inks, "arm-l"), seamOf(inks, "arm-r")],
@@ -297,6 +336,9 @@ const ELBOW_ROUND = M.ea * 1.45;
 const FOREARM_SHORT = 0.52;
 /** 팔을 늘여도 그대로인 손과 소매 윗부분의 길이 */
 const PALM = 9;
+/** 오므린 손이 접히기 시작하는 자리와 접혀서 짧아지는 정도 */
+const CURL_FROM = 1.5;
+const CURL = 0.5;
 const CUFF = 6;
 /** 팔을 이보다 들면 머리 위에서 두 손이 엇갈린다 */
 const ARM_LIMIT = 2.9;
@@ -370,7 +412,7 @@ const forearmOf = (fold: number) => 1 - FOREARM_SHORT * ramp(0, 1.35, -fold);
  * 높이 든 팔의 한 점. 굵기와 손의 크기는 그대로 두고 소매만 늘인 뒤, 팔꿈치에서 fold만큼 위로 꺾는다.
  * fold가 0이면 손은 어깨에서 angle만큼 돌려 reach배 늘인 자리(armTo)에 놓인다
  */
-const liftedAt = (x: number, y: number, hand: IPoint, angle: number, reach: number, fold: number): IPoint => {
+const liftedAt = (x: number, y: number, hand: IPoint, angle: number, reach: number, fold: number, fore = 0, grip = 0): IPoint => {
   const long = Math.hypot(hand.x - SHOULDER.x, hand.y - SHOULDER.y);
   const [ax, ay] = [(hand.x - SHOULDER.x) / long, (hand.y - SHOULDER.y) / long];
   const [dx, dy] = [x - SHOULDER.x, y - SHOULDER.y];
@@ -378,14 +420,16 @@ const liftedAt = (x: number, y: number, hand: IPoint, angle: number, reach: numb
   const across = dy * ax - dx * ay;
   const full = long * reach;
   const wrist = long - PALM;
-  const at = along <= CUFF ? along : along < wrist ? CUFF + ((along - CUFF) * (full - PALM - CUFF)) / (wrist - CUFF) : along + full - long;
+  // 오므린 손은 손가락이 접혀서 손끝만 짧아진다.
+  const tip = Math.max(0, along - long + CURL_FROM) * CURL * grip;
+  const at = along <= CUFF ? along : along < wrist ? CUFF + ((along - CUFF) * (full - PALM - CUFF)) / (wrist - CUFF) : along + full - long - tip;
   const from = full * ELBOW - ELBOW_ROUND;
   const turned = clamp((at - from) / (ELBOW_ROUND * 2), 0, 1) * fold;
   let [cx, cy] = [at, 0];
   if (Math.abs(fold) > 0.001 && at > from) {
     const round = (ELBOW_ROUND * 2) / fold;
     const past = Math.max(0, at - from - ELBOW_ROUND * 2);
-    const rest = past - Math.min(past, full - PALM - from - ELBOW_ROUND * 2) * (1 - forearmOf(fold));
+    const rest = past - Math.min(past, full - PALM - from - ELBOW_ROUND * 2) * (1 - forearmOf(fold) * (1 + fore));
     cx = from + round * Math.sin(turned) + rest * Math.cos(fold);
     cy = round * (1 - Math.cos(turned)) + rest * Math.sin(fold);
   }
@@ -407,16 +451,16 @@ const ARM_REST: IPoint = { x: HANDS.down.x - SHOULDER.x, y: HANDS.down.y - SHOUL
 export const ARM_REACH = 1.12;
 
 /** 팔꿈치를 fold만큼 굽힌 팔의 손이 어깨에서 놓이는 자리. 굽히지 않은 팔의 방향을 x축으로 잰다. full은 늘인 팔의 길이다 */
-const foldedHand = (full: number, fold: number): IPoint => {
+const foldedHand = (full: number, fold: number, fore = 0): IPoint => {
   if (Math.abs(fold) < 0.001) return { x: full, y: 0 };
   const from = full * ELBOW - ELBOW_ROUND;
   const round = (ELBOW_ROUND * 2) / fold;
-  const rest = PALM + Math.max(0, full - PALM - from - ELBOW_ROUND * 2) * forearmOf(fold);
+  const rest = PALM + Math.max(0, full - PALM - from - ELBOW_ROUND * 2) * forearmOf(fold) * (1 + fore);
   return { x: from + round * Math.sin(fold) + rest * Math.cos(fold), y: round * (1 - Math.cos(fold)) + rest * Math.sin(fold) };
 };
 
 /** 숨을 쉬고 허리를 밀 때 그 높이의 점이 따라가는 정도. 골반 아래는 0, 어깨 위는 1이다 */
-const aboveWaist = (y: number) => ramp(M.yc - 4, M.ys + 14, y);
+export const aboveWaist = (y: number) => ramp(M.yc - 4, M.ys + 14, y);
 
 /**
  * 내린 팔의 손이 그림판의 (x, y)에 닿는 팔 각도와 길이. bend는 그때 허리를 민 폭이다.
@@ -471,16 +515,115 @@ export const bendTo = (isRight: boolean, x: number, y: number, elbow: "down" | "
   return { angle: clamp(raised - Math.atan2(hand.y, hand.x), -0.6, ARM_LIMIT), reach: 1, fold };
 };
 
-/** 높이 들어서 lifted로 바꿔 그릴 팔. 이름은 원래 팔의 부위다 */
+/** 어깨와 팔꿈치가 이보다 가깝거나 아래팔이 이보다 짧아 보이면 팔이 몸에서 떨어진 토막처럼 보인다 */
+const FOREARM_MIN = 0.36;
+const ELBOW_OUT = 0.5;
+const ELBOW_IN = -0.1;
+/** 손을 얼굴까지 올릴 때는 어깨도 같이 들려서, 팔꿈치를 옮기지 않고 아래팔이 이만큼까지 길어 보여도 된다 */
+const FOREARM_LONG = 1.16;
+
+/**
+ * 팔꿈치를 elbow(내린 팔에서 바깥으로 든 각)에 두고 손이 그림판의 (x, y)에 꼭 닿는 팔. 두 손으로 물건을 다루거나 입에 가져갈 때 쓴다.
+ * 이쪽을 향해 내민 아래팔은 짧아 보이게 해서, 손이 몸 가까이 와도 팔꿈치가 양옆으로 솟지 않는다.
+ * 팔꿈치를 비우면 팔이 접힌 만큼 저절로 정하고, 팔을 다 펴도 닿지 않으면 max배까지 늘인 곧은 팔을 준다
+ */
+export const handTo = (isRight: boolean, x: number, y: number, { elbow, bend = 0, bow = 0, max = ARM_REACH }: { elbow?: number; bend?: number; bow?: number; max?: number } = {}) => {
+  const top = y - bow;
+  const straight = x - bend * aboveWaist(top);
+  const dx = (isRight ? 200 - straight : straight) - SHOULDER.x;
+  const dy = top - SHOULDER.y;
+  const far = Math.hypot(dx, dy);
+  const long = Math.hypot(ARM_REST.x, ARM_REST.y);
+  const rest = Math.atan2(ARM_REST.y, ARM_REST.x);
+  const turnOf = (angle: number) => Math.atan2(Math.sin(angle), Math.cos(angle));
+  const aim = Math.atan2(dy, dx);
+  // 몸 앞을 지나 반대쪽으로 간 손은 팔을 안쪽으로 돌린 것이지 머리 위로 넘긴 것이 아니다.
+  const swung = turnOf(aim - rest);
+  const toward = swung < -2.2 ? swung + Math.PI * 2 : swung;
+  if (far >= long * 0.995) return { angle: clamp(toward, -0.9, ARM_LIMIT), reach: clamp(far / long, 1, max), fold: 0, fore: 0 };
+  const upper = long * ELBOW;
+  const fore = long - upper;
+  const open = Math.acos(clamp((upper * upper + far * far - fore * fore) / (2 * upper * Math.max(far, 1)), -1, 1));
+  // 아래팔이 짧아 보이지 않는 팔꿈치의 자리는 둘이다. 정한 데에서 가까운 쪽을 골라야 손이 어깨 위를 지날 때 팔꿈치가 뒤집히지 않는다.
+  const sides = [toward + open, toward - open].map(turnOf).filter(each => each >= -0.9 && each <= ARM_LIMIT);
+  const nearest = (wanted: number) => (sides.length ? sides.reduce((near, each) => (Math.abs(each - wanted) < Math.abs(near - wanted) ? each : near)) : toward);
+  const apartAt = (raise: number) => Math.hypot(dx - upper * Math.cos(rest + raise), dy - upper * Math.sin(rest + raise));
+  // 정하지 않은 팔꿈치는 몸에 붙인 것과 바깥으로 내민 것 가운데 손에서 먼 쪽에 둔다. 손과 겹치면 아래팔이 어디로 향할지 알 수 없다.
+  let angle = elbow ?? (apartAt(ELBOW_IN) > apartAt(ELBOW_OUT) ? ELBOW_IN : ELBOW_OUT);
+  if (apartAt(angle) > fore * FOREARM_LONG) angle = nearest(angle);
+  angle = clamp(angle, -0.9, ARM_LIMIT);
+  const along = { x: dx * Math.cos(rest + angle) + dy * Math.sin(rest + angle), y: dy * Math.cos(rest + angle) - dx * Math.sin(rest + angle) };
+  const from = upper - ELBOW_ROUND;
+  let fold = 0;
+  let length = fore;
+  // 팔꿈치는 점이 아니라 둥글게 굽어서, 굽힌 각에 따라 아래팔이 시작하는 자리가 조금씩 옮겨 간다.
+  for (let n = 0; n < 6; n += 1) {
+    const round = Math.abs(fold) < 0.001 ? undefined : (ELBOW_ROUND * 2) / fold;
+    const start = round === undefined ? { x: from + ELBOW_ROUND * 2, y: 0 } : { x: from + round * Math.sin(fold), y: round * (1 - Math.cos(fold)) };
+    const next = Math.atan2(along.y - start.y, along.x - start.x);
+    fold = clamp(Math.abs(next) > 2.6 && fold !== 0 && Math.sign(next) !== Math.sign(fold) ? next - Math.sign(next) * Math.PI * 2 : next, -Math.PI, Math.PI);
+    length = Math.hypot(along.x - start.x, along.y - start.y);
+  }
+  const plain = (long - PALM - from - ELBOW_ROUND * 2) * forearmOf(fold);
+  return { angle, reach: 1, fold, fore: clamp((length - PALM) / plain, FOREARM_MIN, 1.9) - 1 };
+};
+
+/** 빈손으로 내린 팔의 손바닥 가운데가 그림판에서 놓인 자리와, 손끝이 아래에서 돌아간 각(rad). 오른손도 화면에서 도는 쪽 그대로다 */
+export const palmOf = (pose: IPose, isRight: boolean): IPoint & { angle: number } => {
+  const [angle, reach, fold, fore] = isRight ? [pose.armR, pose.reachR, pose.foldR, pose.foreR] : [pose.armL, pose.reachL, pose.foldL, pose.foreL];
+  const at = (down: number) => {
+    const point = liftedAt(HANDS.down.x, HANDS.down.y + down, HANDS.down, Math.min(ARM_LIMIT, angle), reach, fold, fore);
+    return { x: (isRight ? 200 - point.x : point.x) + pose.bend * aboveWaist(point.y), y: point.y + pose.bow };
+  };
+  const [palm, tip] = [at(0), at(3)];
+  return { ...palm, angle: Math.atan2(palm.x - tip.x, tip.y - palm.y) };
+};
+
+/** 높이 들어서 lifted로 바꿔 그리거나, 안무가 차례를 옮긴 팔. 이름은 원래 팔의 부위다 */
 export const liftsOf = (figure: IFigure, pose: IPose) => {
-  const lifts = new Map<string, { arm: IFigure["lifted"][number]; isInFront: boolean }>();
-  for (const arm of figure.lifted) {
-    const [angle, fold] = arm.part === "lift-r" ? [pose.armR, pose.foldR] : [pose.armL, pose.foldL];
+  const lifts = new Map<string, { arm: { part: string; inks: IInk[] }; isInFront: boolean; layer: TArmLayer }>();
+  for (const lifted of figure.lifted) {
+    const isRight = lifted.part === "lift-r";
+    const [angle, fold, layer] = isRight ? [pose.armR, pose.foldR, pose.overR] : [pose.armL, pose.foldL, pose.overL];
+    const own = isRight ? "arm-r" : "arm-l";
     const isBent = Math.abs(fold) > ARM_FOLD;
     // 팔꿈치만 굽힌 팔까지 통째로 돌리면 소매가 솔기에서 떨어져 어깨가 빠져 보인다.
-    if (angle > (isBent && arm.isBare ? BARE_LIFT : ARM_LIFT) || angle + fold > ARM_RETURN) lifts.set(arm.part === "lift-r" ? "arm-r" : "arm-l", { arm, isInFront: isBent ? angle + fold > ARM_RETURN : angle > ARM_FRONT });
+    const isLifted = angle > (isBent && lifted.isBare ? BARE_LIFT : ARM_LIFT) || angle + fold > ARM_RETURN;
+    const arm = isLifted ? lifted : figure.groups.find(({ part }) => part === own);
+    if (!arm || (!isLifted && layer < 1)) continue;
+    lifts.set(own, { arm, isInFront: layer === 0 ? (isBent ? angle + fold > ARM_RETURN : angle > ARM_FRONT) : layer > 0, layer });
   }
   return lifts;
+};
+
+/** 손에 쥔 물건과 그것을 덮는 손가락. isUnder면 팔보다 먼저 그려서 손 전체가 물건을 덮는다 */
+export interface IHeldPiece {
+  name: string;
+  inks: IInk[];
+  isUnder: boolean;
+  warp: TWarp;
+}
+
+/** 한쪽 손에 쥔 것을 그리는 차례대로 돌려준다. GPU와 canvas 2D가 같이 쓴다 */
+export const heldPiecesOf = ({ skin }: IFigure, pose: IPose, place: IPlace, part: string): IHeldPiece[] => {
+  const isRight = part.endsWith("-r");
+  const held = pose.held.filter(each => each.isRight === isRight);
+  if (held.length === 0) return [];
+  const palm = palmOf(pose, isRight);
+  const side = isRight ? -1 : 1;
+  const on = (angle: number, scaleX: number, scaleY: number, x: number, y: number): TWarp => {
+    const [cos, sin] = [Math.cos(angle), Math.sin(angle)];
+    const [palmCos, palmSin] = [Math.cos(palm.angle), Math.sin(palm.angle)];
+    return (px, py, out) => {
+      const [lx, ly] = [px * scaleX, py * scaleY];
+      Object.assign(out, toStage(place, palm.x + x * palmCos - y * palmSin + lx * cos - ly * sin, palm.y + x * palmSin + y * palmCos + lx * sin + ly * cos));
+    };
+  };
+  return held.flatMap(({ art, angle, follow, scale, x, y, grip }) => {
+    const prop = { name: art.name, inks: art.inks, isUnder: grip === "cover", warp: on(palm.angle * follow + angle, scale, scale, x * side, y) };
+    const fingers = curledInks(grip, skin);
+    return fingers ? [prop, { name: `curl-${grip}`, inks: fingers, isUnder: false, warp: on(palm.angle, side, 1, 0, 0) }] : [prop];
+  });
 };
 
 /** 이만큼 앉으면 접어 둔 그림(seated)으로 바꾼다. 거의 다 접힌 뒤라 모양이 튀지 않는다 */
@@ -578,6 +721,10 @@ export const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace
   const armAngle = both ? 0 : Math.min(ARM_LIMIT, isRight ? pose.armR : pose.armL);
   const reach = both ? 1 : isRight ? pose.reachR : pose.reachL;
   const fold = both ? 0 : isRight ? pose.foldR : pose.foldL;
+  const fore = both ? 0 : isRight ? pose.foreR : pose.foreL;
+  const grip = both ? 0 : isRight ? pose.gripR : pose.gripL;
+  /** 숙일 때 눌리지 않고 어깨와 같이 통째로 내려오는 부위 */
+  const isBowed = isArm || isHeld || isHead || part === "neck" || part === "front" || part === "food";
   const seam = figure.seams[isRight ? 1 : 0];
   const itemAngle = (isRight ? pose.itemR : pose.itemL) + armAngle * ITEM_FOLLOW;
   const itemCos = Math.cos(itemAngle);
@@ -607,9 +754,9 @@ export const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace
         const iy = isHeld ? (y - hand.y) * pose.itemScale : 0;
         if (isHeld) ({ x, y } = hand);
         const w = isHeld ? 1 : armWeight(x, y, seam);
-        if (isLifted || isHeld) ({ x, y } = liftedAt(x, y, hand, armAngle, reach, fold));
+        if (isLifted || isHeld) ({ x, y } = liftedAt(x, y, hand, armAngle, reach, fold, fore, grip));
         // 소매가 몸통에 붙은 선은 돌리지도 늘이지도 않아야 겨드랑이가 벌어지지 않는다.
-        else ({ x, y } = liftedAt(x, y, hand, armAngle * w, 1 + (reach - 1) * w, fold));
+        else ({ x, y } = liftedAt(x, y, hand, armAngle * w, 1 + (reach - 1) * w, fold, fore, grip));
         x += ix * itemCos - iy * itemSin;
         y += ix * itemSin + iy * itemCos;
         if (both) {
@@ -725,7 +872,7 @@ export const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace
       }
       const above = aboveWaist(y);
       x += pose.bend * above;
-      y -= pose.breath * above;
+      y += pose.bow * (isBowed ? 1 : above) - pose.breath * above;
     }
     for (const pull of pose.pulls) {
       const d = ((x - pull.x) ** 2 + (y - pull.y) ** 2) / (pull.reach * pull.reach);
@@ -835,11 +982,31 @@ export const drawFigure = (ctx: CanvasRenderingContext2D, figure: IFigure, pose:
     if (part.endsWith("torso") || part === "neck" || part.startsWith("arm") || part.startsWith("lift")) for (const { ink, path } of drawn) if (ink.fill && !ink.clip && ink.area > BODY_AREA) bodyPaths.push(path);
   };
 
+  const drawHeld = ({ inks, warp }: IHeldPiece) => {
+    ctx.save();
+    const clipTo = createClipper(ctx, warp);
+    for (const ink of inks) {
+      const path = pathOf(ink, warp);
+      clipTo(ink.clip);
+      fillInk(ctx, ink, path);
+      strokeInk(ctx, ink, path, scale);
+    }
+    clipTo(undefined);
+    ctx.restore();
+  };
+  const drawArm = (own: string, arm: { part: string; inks: IInk[] }) => {
+    const held = heldPiecesOf(figure, pose, place, own);
+    for (const piece of held) if (piece.isUnder) drawHeld(piece);
+    drawGroup(arm);
+    for (const piece of held) if (!piece.isUnder) drawHeld(piece);
+  };
+
   for (const [at, group] of figure.groups.entries()) {
     const lift = lifts.get(group.part);
     if (lift?.isInFront) continue;
-    drawGroup(lift?.arm ?? seated.get(at) ?? group);
+    if (group.part === "arm-l" || group.part === "arm-r") drawArm(group.part, lift?.arm ?? group);
+    else drawGroup(lift?.arm ?? seated.get(at) ?? group);
   }
-  for (const { arm, isInFront } of lifts.values()) if (isInFront) drawGroup(arm);
+  for (const [own, { arm, isInFront }] of [...lifts].sort(([, a], [, b]) => a.layer - b.layer)) if (isInFront) drawArm(own, arm);
   ctx.globalAlpha = 1;
 };

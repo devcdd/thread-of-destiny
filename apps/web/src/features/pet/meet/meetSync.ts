@@ -52,6 +52,8 @@ export const readMeetEvent = (raw: unknown): TMeetEvent | undefined => {
       const states = Object.fromEntries(Object.entries(raw.s).filter((entry): entry is [string, number] => isId(entry[0]) && isNumber(entry[1])));
       return { k: "sync", s: states };
     }
+    case "done":
+      return isId(raw.id) ? { k: "done", id: raw.id } : undefined;
     case "link":
       return raw.on === 0 || raw.on === 1 ? { k: "link", on: raw.on } : undefined;
     case "lead":

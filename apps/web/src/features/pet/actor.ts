@@ -1,7 +1,10 @@
 import { CHEEK, CROWN, GROUND, HANDS, HEAD_CENTER, KNEEL_DROP, M, MOUTH_Y, SEAT_DROP, SHOULDER } from "./body.js";
+import { createPerformance, FOOT, type IRoutine, type IScenery, type TPerformance } from "./routine";
 import { ARM_REACH, bendTo, CENTER, GROUND_Y, restPose, toRest, toStage, type IPlace, type IPose, type IPull } from "./rig";
 import type { IPoint } from "./ink";
-import { clamp, ease, easeBack, easeIn, easeOut, pulse, track } from "./timing";
+import { clamp, ease, easeBack, easeIn, easeOut, pulse, springTo, track, type ISpring } from "./timing";
+
+export { springTo, type ISpring };
 
 /**
  * 방 안의 캐릭터 한 명이 움직이는 규칙. 혼자 서성이고, 손에 잡히면 늘어나다 들리고, 놓으면 떨어진다.
@@ -31,23 +34,7 @@ const HULL: readonly IPoint[] = (
 /** 몸 가운데에서 팔까지의 폭 */
 export const BODY_HALF = 28;
 
-export interface ISpring {
-  p: number;
-  v: number;
-}
-
 const spring = (p = 0): ISpring => ({ p, v: 0 });
-
-/** hz만큼 빠르게 target으로 간다. zeta가 1보다 작으면 지나쳤다 돌아오며 출렁인다 */
-export const springTo = (s: ISpring, target: number, hz: number, zeta: number, dt: number) => {
-  const w = hz * Math.PI * 2;
-  // 반만 앞질러 계산해서 프레임이 끊겨 dt가 커져도 튀지 않는다.
-  const f = 1 + 2 * dt * zeta * w;
-  const det = 1 / (f + dt * dt * w * w);
-  const p = (f * s.p + dt * s.v + dt * dt * w * w * target) * det;
-  s.v = (s.v + dt * w * w * (target - s.p)) * det;
-  s.p = p;
-};
 
 const wrap = (angle: number) => {
   const turn = (angle + Math.PI) % (Math.PI * 2);
@@ -56,7 +43,7 @@ const wrap = (angle: number) => {
 
 export type TMark = "heart" | "note" | "sparkle" | "star" | "flower" | "sleep" | "crumb" | "dust" | "sweat" | "bubble" | "question" | "surprise" | "leaf" | "pop";
 
-export type TFace = "surprised" | "dizzy" | "ouch" | "pinched" | "happy" | "sleepy" | "crying";
+export type TFace = "surprised" | "dizzy" | "ouch" | "pinched" | "happy" | "sleepy" | "crying" | "bite" | "munch" | "focus" | "wince";
 
 export interface IWorld {
   /** 캐릭터가 설 수 있는 바닥 범위. back이 벽 쪽, front가 화면 쪽이다 */
@@ -121,7 +108,9 @@ export type TAct =
   | "stroke"
   | "reach"
   | "caress"
-  | "petted";
+  | "petted"
+  /** 놀 것마다 따로 적은 안무(routine.ts)를 한다 */
+  | "perform";
 
 /** 돌보기는 화면(PetPage)이 정한 시간만큼 하고, 나머지는 여기 적은 시간(초)만큼 한다 */
 const ACT_SECONDS: Record<TAct, number> = {
@@ -152,6 +141,7 @@ const ACT_SECONDS: Record<TAct, number> = {
   reach: 1.2,
   caress: 2.7,
   petted: 2.7,
+  perform: 2,
 };
 
 export interface IMindset {
@@ -190,6 +180,7 @@ interface IAct {
   side: -1 | 1;
   duet?: IDuet;
   aim?: IPoint;
+  show?: TPerformance;
 }
 
 /** 청한 쪽의 동작마다 있는 변주의 수 */
@@ -331,6 +322,7 @@ const CHANNELS = {
   headX: [3, 0.6],
   headY: [3.4, 0.5],
   bend: [2.4, 0.5],
+  bow: [4, 0.85],
   armL: [3.6, 0.45],
   armR: [3.6, 0.45],
   // 팔의 길이는 출렁이면 한도를 넘어서 지나치지 않게 한다.
@@ -338,6 +330,10 @@ const CHANNELS = {
   reachR: [4.4, 1],
   foldL: [3.6, 0.7],
   foldR: [3.6, 0.7],
+  foreL: [5, 1],
+  foreR: [5, 1],
+  gripL: [9, 1],
+  gripR: [9, 1],
   legLx: [7, 0.7],
   legLy: [7, 0.7],
   legRx: [7, 0.7],
@@ -370,12 +366,17 @@ const REST: Record<TChannel, number> = {
   headX: 0,
   headY: 0,
   bend: 0,
+  bow: 0,
   armL: 0,
   armR: 0,
   reachL: 1,
   reachR: 1,
   foldL: 0,
   foldR: 0,
+  foreL: 0,
+  foreR: 0,
+  gripL: 0,
+  gripR: 0,
   legLx: 0,
   legLy: 0,
   legRx: 0,
@@ -398,6 +399,9 @@ const REST: Record<TChannel, number> = {
   nudge: 0,
   rise: 0,
 };
+
+/** 안무를 시작할 때 걷던 발을 선 자리로 모으는 시간(초) */
+const PLANT_SECONDS = 0.14;
 
 /** 뛰어오르는 동작 동안 몸이 눌리고 늘어나는 용수철. 많이 출렁이면 머리가 옆으로 퍼져 보인다 */
 const LEAP_TEMPO = [4.4, 0.42] as const;
@@ -524,6 +528,36 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     }
     if (name === "hug" || name === "love") channels.itemScale.p = 0.6;
     if (name !== "sit") isSeated = false;
+  };
+
+  /** 안무를 시작한다. 놀 것이 side 쪽에 있다 */
+  const perform = (routine: IRoutine, scenery: IScenery, side: -1 | 1) => {
+    begin("perform", routine.seconds, side);
+    act!.show = createPerformance(routine, scenery, side, {
+      place,
+      pose,
+      standing: () => ({ x, ground }),
+      now: channel => channels[channel].p,
+      aim: (channel, value, hz) => {
+        target[channel] = value;
+        if (hz) tempo[channel] = [hz, 1];
+      },
+      put: (channel, value) => {
+        target[channel] = value;
+        Object.assign(channels[channel], { p: value, v: 0 });
+      },
+    });
+  };
+
+  /** 안무를 하는 동안에는 몸을 어디로 옮기든 두 발이 선 자리에 붙어 있다. 다리 채널도 같이 맞춰 둬서 끝나거나 그만둘 때 튀지 않는다 */
+  const plantFeet = ({ footL, footR }: TPerformance["shown"], k: number) => {
+    for (const [foot, rest, moved, legX, legY] of [[footL, FOOT.left, pose.legL, channels.legLx, channels.legLy], [footR, FOOT.right, pose.legR, channels.legRx, channels.legRy]] as const) {
+      const at = toRest(place, x + (rest.x + foot.x - CENTER.x) * place.scale, ground - lift + sunk + (rest.y + foot.y - GROUND) * place.scale);
+      moved.x += (at.x - rest.x - moved.x) * k;
+      moved.y += (at.y - rest.y - moved.y) * k;
+      Object.assign(legX, { p: moved.x, v: 0 });
+      Object.assign(legY, { p: moved.y + crouched(), v: 0 });
+    }
   };
 
   const jumpTo = (to: { x: number; ground: number; lift: number }, height: number, seconds: number, then?: () => void) => {
@@ -687,6 +721,9 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     };
 
     switch (name) {
+      case "perform":
+        act.t = act.show!.step(t, dt, world);
+        break;
       case "wave": {
         const swing = Math.sin(t * 15);
         if (holding === "both") {
@@ -1697,7 +1734,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       target[fold] = 0;
     };
     // 둘이 하는 동작은 물건을 든 팔도 상대에게 뻗는다.
-    if (act?.duet) return;
+    if (act?.duet || act?.show) return;
     if (holding === "left" || holding === "each") steady("armL", "reachL", "foldL");
     if (holding === "right" || holding === "each") steady("armR", "reachR", "foldR");
   };
@@ -1914,7 +1951,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       target[link > 0 ? "foldR" : "foldL"] = 0;
     }
     steadyHands();
-    if (shelter && mode === "free" && !act?.duet) {
+    if (shelter && mode === "free" && !act?.duet && !act?.show) {
       const grip = bendTo(shelter > 0, shelter > 0 ? GRIP.x : 200 - GRIP.x, GRIP.y, "down", channels.bend.p);
       target[shelter > 0 ? "armR" : "armL"] = grip.angle;
       target[shelter > 0 ? "reachR" : "reachL"] = grip.reach;
@@ -1930,6 +1967,10 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     const stretch = clamp(channels.stretch.p, -0.34, 0.34);
     place.stretchY = 1 + stretch;
     place.stretchX = 1 - stretch * 0.72;
+
+    const shown = act && act.t >= 0 ? act.show?.shown : undefined;
+    if (shown?.isShut) shut = true;
+    if (shown?.dent) dent = shown.dent;
 
     // 가끔 두 번 잇달아 깜빡인다.
     if (time > blinkAt) blinkAt = time + (world.random() < 0.18 ? 0.3 : 2.2 + world.random() * 3.6);
@@ -1966,10 +2007,19 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       itemScale: Math.max(0, channels.itemScale.p),
       blink: lid,
       mouthOpen: clamp(channels.mouth.p, 0.1, 1.5),
+      foreL: channels.foreL.p,
+      foreR: channels.foreR.p,
+      gripL: clamp(channels.gripL.p, 0, 1),
+      gripR: clamp(channels.gripR.p, 0, 1),
+      bow: channels.bow.p,
+      held: shown?.held ?? [],
+      overL: shown?.overL ?? 0,
+      overR: shown?.overR ?? 0,
       bites,
       time,
       tuck,
     });
+    if (shown) plantFeet(shown, clamp(act!.t / PLANT_SECONDS, 0, 1));
     updatePulls(dt);
   };
 
@@ -2029,6 +2079,10 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     get isWalking() {
       return !!goal || !!drive;
     },
+    /** 걸어가는 마지막 자리 */
+    get heading() {
+      return goal && (goal.via.at(-1) ?? goal);
+    },
     /** 지금 걷는 빠르기. 서 있으면 0이다 */
     get speed() {
       return goal || drive ? speed : 0;
@@ -2063,6 +2117,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       if (act?.name === "blush" && act.duet?.variant !== 2 && act.t > KISS_AT) return act.duet?.variant !== 1 && act.t < 1 ? "surprised" : "happy";
       if ((act?.name === "kiss" || act?.name === "blush") && act.t > 1.25) return "happy";
       if (act?.name === "yawn") return "sleepy";
+      if (act?.show) return act.show.shown.face;
       return undefined;
     },
     setMind(next: IMindset) {
@@ -2085,6 +2140,11 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       isStill = next;
     },
     begin,
+    perform,
+    /** 지금 하는 안무. 그만뒀는지와 손이 닿았는지를 장면 쪽에서 볼 때 쓴다 */
+    get show() {
+      return act?.show;
+    },
     /** 하던 행동을 처음으로 되돌리지 않고 지금부터 seconds만큼 더 이어 간다. 연타할 때 쓴다 */
     extend(seconds: number) {
       if (act) act.seconds = act.t + seconds;

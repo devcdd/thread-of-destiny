@@ -52,6 +52,11 @@ export const FACES: Record<TFace, Partial<ICharacterSpec>> = {
   happy: { eyes: "smile", mouth: "open" },
   sleepy: { eyes: "sleepy", mouth: "yawn" },
   crying: { eyes: "sob", mouth: "yawn" },
+  // 안무(routine.ts)가 고르는 얼굴이다.
+  bite: { eyes: "smile", mouth: "shout" },
+  munch: { eyes: "smile", mouth: "smile" },
+  focus: { eyes: "dot", mouth: "flat" },
+  wince: { eyes: "squeeze", mouth: "smile" },
 };
 
 const ACT_OF: Record<TPetAction, TAct> = {

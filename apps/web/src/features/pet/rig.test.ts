@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { armTo, figureOf, liftsOf, restPose, seatedPartsOf, toRest, toStage, warpOf, type IPlace, type IPose } from "./rig";
+import { armTo, figureOf, handTo, liftsOf, palmOf, restPose, seatedPartsOf, toRest, toStage, warpOf, type IPlace, type IPose } from "./rig";
 import { CX, EYE, GROUND, HANDS, KNEEL_DROP, M, SEAT_DROP, SHOULDER } from "./body.js";
 import { boxOf, type IInk } from "./ink";
 import * as parts from "./parts.js";
@@ -362,5 +362,40 @@ describe("rig", () => {
     expect(seated.map(({ part }) => part)).toEqual(expect.arrayContaining(["sat-l", "sat-r", "sat-bottom"]));
     const standing = figure.groups.find(({ part }) => part === "leg-l")!;
     expect(boxOf(seated.find(({ part }) => part === "sat-l")!.inks).bottom).toBeCloseTo(boxOf(standing.inks).bottom - SEAT_DROP, 0);
+  });
+});
+
+describe("손을 한 점에 대는 팔", () => {
+  /** 달걀을 두드리는 이마, 베어 무는 입, 가슴 앞, 허리, 옆, 머리 위 */
+  const spots = [
+    [88, 30],
+    [97, 56],
+    [90, 90],
+    [70, 130],
+    [50, 90],
+    [62, 20],
+  ] as const;
+
+  const palmAt = (isRight: boolean, x: number, y: number, how: Parameters<typeof handTo>[3] = {}) => {
+    const arm = handTo(isRight, x, y, how);
+    const pose = { ...restPose(), bend: how.bend ?? 0, bow: how.bow ?? 0 };
+    Object.assign(pose, isRight ? { armR: arm.angle, reachR: arm.reach, foldR: arm.fold, foreR: arm.fore } : { armL: arm.angle, reachL: arm.reach, foldL: arm.fold, foreL: arm.fore });
+    return { arm, palm: palmOf(pose, isRight) };
+  };
+
+  it.each([false, true])("두 손 모두 정한 점에 닿고, 몸을 기울이거나 숙여도 그 점에 남는다 (오른손 %s)", isRight => {
+    for (const [left, y] of spots) {
+      const x = isRight ? 200 - left : left;
+      for (const how of [{}, { bend: 0.18 }, { bow: 14 }]) {
+        const { palm } = palmAt(isRight, x, y, how);
+        expect(Math.hypot(palm.x - x, palm.y - y), `${x}, ${y}, ${JSON.stringify(how)}`).toBeLessThan(2.5);
+      }
+    }
+  });
+
+  it("팔 길이보다 먼 점에는 팔을 정한 만큼만 늘이고 그쪽을 가리킨다", () => {
+    const { arm } = palmAt(false, -80, 130, { max: 1.1 });
+    expect(arm.reach).toBe(1.1);
+    expect(arm.fold).toBe(0);
   });
 });

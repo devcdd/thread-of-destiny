@@ -3,15 +3,18 @@ import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { GROUND, HEAD_CENTER, M } from "@/features/pet/body.js";
 import { EMPTY_HANDS, FACES, holdingOf, IN_BOWL } from "@/features/pet/petStage";
 import { figureOf } from "@/features/pet/rig";
+import type { IRoutine, TPerformance } from "@/features/pet/routine";
 import { createMarks } from "@/features/pet/stageMarks";
 import { statureOf } from "@/features/pet/stature";
 import { bathLookOf } from "./bathLook";
 import type { TFindId } from "./finds";
+import { createFlights, flightAt } from "./flights";
 import { createFootsteps } from "./footsteps";
 import type { IKeepsakeCounts } from "./keepsakes";
 import type { TSky } from "@/features/pet/stageRoom";
 import { createMeetPainter, TITLE_DELAY, type IMeetFrame, type IMeetGpu, type IShownActor } from "./meetPainter";
-import { playMeetSound, playToySound } from "./meetSound";
+import { playMeetSound, playRoutineSound, playToySound } from "./meetSound";
+import { routineOf } from "./routines";
 import { createUmbrellas, type ISheltered } from "./umbrellas";
 import { createScene, type IScene } from "./venueScene";
 import {
@@ -38,6 +41,7 @@ import {
   type IHomes,
   type ISeat,
   type ISpotAt,
+  type IToy,
   type IVenue,
   type TNearby,
   type TToyKind,
@@ -57,7 +61,10 @@ export type TMeetEvent =
   | { k: "act"; a: TEmote }
   | { k: "duo"; a: TDuo; n?: number }
   | { k: "say"; t: string }
+  /** 놀 것을 쓰기 시작했다. 안무가 있으면 받은 화면도 같은 안무를 하고 같은 때에 효과를 낸다 */
   | { k: "toy"; id: string; v: number }
+  /** 이어지는 안무를 마치기 시작했다 */
+  | { k: "done"; id: string }
   | { k: "ball"; x: number; g: number; vx: number; vg: number; vz: number }
   | { k: "poke"; id: string }
   | { k: "find"; id: TFindId }
@@ -146,6 +153,28 @@ const BODY_UP = GROUND - M.yw;
 /** 둘이 붙어 다정하게 있는 동작. 이 동안에는 카메라가 두 사람에게 다가간다 */
 const TENDER_ACTS = new Set<string | undefined>([...DUO_ACTS.embrace, ...DUO_ACTS.kiss, ...DUO_ACTS.stroke]);
 const LEAN_ZOOM = { indoors: 1.7, outdoors: 2 };
+/** 안무가 카메라를 옮길 때 비추는 가운데가 따라가는 빠르기 */
+const LENS_RATE = 3.2;
+
+/** 안무를 하러 설 자리에서 이만큼(장소 좌표) 안에 있으면 걸어가지 않고 그 자리에서 한다 */
+const STAND_SLACK = 7;
+/** 상대가 안무를 그만둔 소식은 늦게 온다. 손이 닿기 이만큼(초) 전에 그만둔 것으로 보이면 이미 닿은 것으로 본다 */
+const LATE_STOP = 0.25;
+
+/** 놀 것을 쓰는 안무 하나. 둘이 하나씩 할 수 있다 */
+interface IShowing {
+  toy: IToy;
+  routine: IRoutine;
+  /** 상대 것은 소식을 받은 때, 내 것은 시작한 때 */
+  from: number;
+  /** 상대가 안무를 하는 자리. 걸어가는 동안 다른 데로 옮기지 않았는지 본다 */
+  at: ISpotAt;
+  /** 자리까지 걸어간 뒤에 생긴다 */
+  show?: TPerformance;
+  /** 놀 것의 효과를 냈거나, 던진 것이 날아가는 중이다 */
+  isDone: boolean;
+  effect: (isSilent: boolean) => void;
+}
 
 /** 글을 남기는 놀 것 옆에 비켜설 때 그 그림의 끝에서 떨어지는 거리. 머리가 그림을 가리지 않는 만큼이다 */
 const ASIDE_TOY = 34;
@@ -202,6 +231,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   const marks = createMarks();
   const footsteps = createFootsteps();
   const umbrellas = createUmbrellas(isStill);
+  const flights = createFlights();
   const me = createActor({ x: 0, ground: 0 });
   const mate = createActor({ x: 0, ground: 0, phase: 2.2 });
   me.setDriven(true);
@@ -222,6 +252,15 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   /** 카메라가 두 사람에게 다가간 정도. 0이면 평소 화면이다 */
   const lean: ISpring = { p: 0, v: 0 };
   let leanAt = { x: 0, y: 0 };
+  /** 두 사람이 다정하게 붙어 있어서 다가간 정도. 안무 때문에 다가갈 때는 화면을 물들이지 않는다 */
+  const warmth: ISpring = { p: 0, v: 0 };
+  /** 내 안무가 이번 프레임에 비춰 달라는 정도와 자리 */
+  let lens: { close: number; at: { x: number; y: number }; pan: number } | undefined;
+  /** 비추는 가운데를 leanAt으로 옮긴 정도. 안무는 다가가지 않고 옆만 더 보여 줄 수 있어서 lean과 따로 둔다 */
+  const pan: ISpring = { p: 0, v: 0 };
+  let myShowing: IShowing | undefined;
+  let mateShowing: IShowing | undefined;
+  let wasPerforming = { me: false, mate: false };
   /** 미니게임이나 대화를 하느라 화면이 낮아진 동안 두 캐릭터를 당겨 비춘다 */
   let isClose = false;
   let time = 0;
@@ -356,14 +395,15 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   /** 지금 비추는 자리와 배율. 다가가는 동안에도 평소 화면 밖은 비추지 않아서 그림이 끝나는 데가 드러나지 않는다 */
   const lensOf = () => {
     const view = viewOf();
-    const amount = clamp(lean.p, 0, 1);
-    if (amount < 0.002) return { zoom, view, lean: 0 };
+    const [amount, aside] = [clamp(lean.p, 0, 1), clamp(pan.p, 0, 1)];
+    if (amount < 0.002 && aside < 0.002) return { zoom, view, lean: 0 };
     const near = 1 + (LEAN_ZOOM[venue.isHome ? "indoors" : "outdoors"] - 1) * amount;
     const width = (view.right - view.left) / near;
     const height = (view.bottom - view.top) / near;
-    const left = clamp(view.left + (leanAt.x - width / 2 - view.left) * amount, view.left, view.right - width);
-    const top = clamp(view.top + (leanAt.y - height * 0.46 - view.top) * amount, view.top, view.bottom - height);
-    return { zoom: zoom * near, view: { left, right: left + width, top, bottom: top + height }, lean: amount };
+    const [first, last] = venue.isHome ? [view.left, view.right] : [Math.min(view.left, venue.span[0]), Math.max(view.right, venue.span[1])];
+    const left = clamp(view.left + (leanAt.x - width / 2 - view.left) * aside, first, last - width);
+    const top = clamp(view.top + (leanAt.y - height * 0.46 - view.top) * aside, view.top, view.bottom - height);
+    return { zoom: zoom * near, view: { left, right: left + width, top, bottom: top + height }, lean: Math.min(amount, clamp(warmth.p, 0, 1)) };
   };
 
   const followTender = (dt: number) => {
@@ -372,7 +412,14 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       const ground = Math.max(me.ground, mate.ground);
       leanAt = { x: (me.x + mate.x) / 2, y: ground - gapOf(FACE_UP * 0.86, ground) };
     }
-    springTo(lean, isTender ? 1 : 0, 0.8, 1, dt);
+    const wanted = !isTender && !isStill && !isClose && !iris ? lens : undefined;
+    if (wanted) {
+      const k = Math.max(lean.p, pan.p) < 0.02 ? 1 : 1 - Math.exp(-dt * LENS_RATE);
+      leanAt = { x: leanAt.x + (wanted.at.x - leanAt.x) * k, y: leanAt.y + (wanted.at.y - leanAt.y) * k };
+    }
+    springTo(lean, isTender ? 1 : (wanted?.close ?? 0), 0.8, 1, dt);
+    springTo(pan, isTender ? 1 : (wanted?.pan ?? 0), 0.8, 1, dt);
+    springTo(warmth, isTender ? 1 : 0, 0.8, 1, dt);
   };
 
   const camGoal = () => {
@@ -405,10 +452,17 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     Object.assign(cam, { p: camGoal(), v: 0 });
     Object.assign(foot, { p: footGoal(), v: 0 });
     Object.assign(lean, { p: 0, v: 0 });
+    Object.assign(pan, { p: 0, v: 0 });
+    Object.assign(warmth, { p: 0, v: 0 });
   };
 
   const use = (id: TVenueId) => {
     const next = sceneOf(id);
+    if (scene && venueId !== id) {
+      flights.settle();
+      if (mateShowing) stopShowing(mateShowing, true);
+      myShowing = mateShowing = undefined;
+    }
     // 떠난 장소의 구운 그림은 버리고, 돌아오면 보이는 것부터 다시 굽는다.
     if (scene && scene !== next) scene.release();
     venueId = id;
@@ -458,7 +512,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   };
 
   const hud = () => {
-    const verb = mySeat ? "일어나기" : nearby?.kind === "portal" ? nearby.portal.verb : nearby?.kind === "seat" ? "앉기" : nearby?.kind === "toy" ? scene.verbOf(nearby.toy) : canSoak() ? "몸 담그기" : undefined;
+    const verb = mySeat ? "일어나기" : me.show?.isLooping ? "그만하기" : nearby?.kind === "portal" ? nearby.portal.verb : nearby?.kind === "seat" ? "앉기" : nearby?.kind === "toy" ? scene.verbOf(nearby.toy) : canSoak() ? "몸 담그기" : undefined;
     const next: IMeetHud = {
       venue: venueId,
       verb,
@@ -601,6 +655,153 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     events.onSend({ k: "ball", x: Math.round(ball.x), g: Math.round(ball.ground), vx: Math.round(ball.vx), vg: Math.round(ball.vg), vz: Math.round(ball.vz) });
   };
 
+  /** 안무를 시작한다. 상대 것도 같은 안무를 그려서 손이 닿는 때와 던진 것이 떨어지는 때가 같다 */
+  const perform = (who: "me" | "mate", showing: IShowing, value: number) => {
+    const isMine = who === "me";
+    const [actor, world, other] = isMine ? [me, myWorld, mate] : [mate, mateWorld, me];
+    const { toy, routine } = showing;
+    const at = scene.toyAt(toy);
+    const target = routine.target?.(value, at) ?? at;
+    actor.perform(
+      routine,
+      {
+        toy: { x: at.x, ground: at.ground },
+        target,
+        value,
+        mate: () => (isMateHere() ? other.place : undefined),
+        onHit: () => {
+          showing.isDone = true;
+          if (isMine) {
+            events.onHaptic("soft");
+            events.onUse(venueId, toy.id, value, scene.verbOf(toy) !== toy.verb);
+          }
+          if (routine.effect !== "landing") showing.effect(false);
+        },
+        sound: (sound, options) => playRoutineSound(sound, options, who),
+        toss: toss => {
+          const from = time;
+          let isLanded = false;
+          flights.add(toss, isSilent => {
+            isLanded = true;
+            if (!toss.isEffect) return;
+            showing.effect(isSilent);
+            if (isMine && !isSilent) events.onHaptic("light");
+          });
+          return () => {
+            if (isLanded) return undefined;
+            const now = flightAt(toss, (time - from) / toss.seconds);
+            return { x: now.x, y: now.ground - now.lift };
+          };
+        },
+        lens: (close, point, aside) => {
+          if (isMine) lens = { close, at: point, pan: aside };
+        },
+      },
+      target.x >= actor.x ? 1 : -1,
+    );
+    showing.show = actor.show;
+    actor.update(0, world);
+  };
+
+  const showingOf = (who: "me" | "mate", toy: IToy, routine: IRoutine, value: number, at: ISpotAt): IShowing => {
+    const [own, world] = [scene, who === "me" ? myWorld : mateWorld];
+    return {
+      toy,
+      routine,
+      from: time,
+      at,
+      isDone: false,
+      effect: isSilent => {
+        // 날씨가 바뀌어 장면을 새로 만들었으면 지금 장면에 낸다.
+        const place = own.venue.id === venueId ? scene : own;
+        if (!isSilent) playToySound(toy, place.verbOf(toy) !== toy.verb, who);
+        place.apply(toy.id, value, isSilent ? { ...world, emit: () => {} } : world);
+      },
+    };
+  };
+
+  /** 상대가 안무를 도중에 그만뒀을 때, 그쪽 화면에서 이미 손이 닿았을 것이면 효과를 내고 아니면 없던 일로 한다 */
+  const stopShowing = (showing: IShowing, isSilent = false) => {
+    if (showing.isDone) return;
+    showing.isDone = true;
+    if (isSilent || time - showing.from >= showing.routine.hit - LATE_STOP) showing.effect(isSilent);
+  };
+
+  /** 안무에서 설 자리. 키와 배율만큼 줄이고 늘여서, 작은 캐릭터는 더 다가서고 큰 캐릭터는 조금 떨어져 선다 */
+  const standOf = (toy: IToy, { stand }: IRoutine): ISpotAt => {
+    const from = spotOf(me);
+    if (!stand) return from;
+    const at = scene.toyAt(toy);
+    const ground = at.ground + (stand.front ?? 0);
+    const out = stand.out * scaleAt(venue, ground) * me.stature;
+    const side = from.x <= at.x ? -1 : 1;
+    const [mine, other] = [side, -side].map(each => fitTo(venue, at.x + each * out, ground));
+    // 내가 있는 쪽이 막혀서 밀려나면 반대쪽에 선다.
+    const missOf = (spot: ISpotAt) => Math.abs(Math.abs(spot.x - at.x) - out) + Math.abs(spot.ground - ground);
+    return missOf(mine!) > out * 0.3 && missOf(other!) < missOf(mine!) ? other! : mine!;
+  };
+
+  const playRoutine = (toy: IToy, routine: IRoutine) => {
+    if (me.show && myShowing?.toy.id === toy.id) {
+      if (me.show.isLooping) return finishRoutine();
+      // 손이 닿기 전에 연타하면 처음부터 다시 하느라 끝나지 않는다.
+      if (!me.show.isHit) return;
+    }
+    const start = () => {
+      if (iris || !scene.verbOf(toy)) return;
+      const from = spotOf(me);
+      const value = routine.roll?.({ ...from, scale: me.place.scale }, scene.toyAt(toy), Math.random) ?? scene.roll(toy, myWorld);
+      myShowing = showingOf("me", toy, routine, value, from);
+      perform("me", myShowing, value);
+      events.onSend({ k: "toy", id: toy.id, v: value });
+      events.onFlush();
+    };
+    const to = standOf(toy, routine);
+    if (distanceOf(spotOf(me), to) <= STAND_SLACK && !me.isWalking) start();
+    else walkMe(to, start);
+  };
+
+  /** 이어지는 안무를 마치고 일어선다 */
+  const finishRoutine = () => {
+    if (!me.show || !myShowing) return;
+    me.show.finish();
+    events.onSend({ k: "done", id: myShowing.toy.id });
+    events.onFlush();
+  };
+
+  /** 상대가 놀 것을 쓰기 시작했다. 안무가 없거나 지금 할 수 없으면 효과만 바로 낸다 */
+  const playMates = (id: string, value: number) => {
+    const toy = venue.toys.find(each => each.id === id);
+    const routine = toy && routineOf(venueId, id);
+    if (mateShowing) {
+      if (!mateShowing.isDone) mateShowing.effect(false);
+      mateShowing = undefined;
+    }
+    if (!toy || !routine || mateSeat || iris || mate.mode !== "free") return scene.apply(id, value, mateWorld);
+    const at = mateLast ? { x: mateLast.x, ground: mateLast.g } : spotOf(mate);
+    const showing = showingOf("mate", toy, routine, value, at);
+    mateShowing = showing;
+    const start = () => perform("mate", showing, value);
+    // 상대 캐릭터는 받은 자리를 조금 늦게 따라와서, 다 온 뒤에 시작해야 놀 것에서 떨어진 채로 손을 뻗지 않는다.
+    const gap = distanceOf(spotOf(mate), at);
+    if (gap > 10 && gap < 700) mate.walkTo(at, start, true, clamp(gap / 0.25, 140, 460));
+    else start();
+  };
+
+  /** 안무를 도중에 그만뒀는지 본다. 내 것은 손이 닿기 전이면 아무 일도 없던 것이 되고, 상대 것은 늦게 온 소식인지 가린다 */
+  const checkShowings = () => {
+    if (myShowing && me.show !== myShowing.show) myShowing = undefined;
+    // 아직 걸어가는 중이면 가던 데가 바뀌었는지로 안다. 소식이 온 사이에 옆으로 비켜 선 만큼은 봐준다.
+    if (mateShowing && (mateShowing.show ? mate.show !== mateShowing.show : distanceOf(mate.heading ?? spotOf(mate), mateShowing.at) > 12 || (!mate.isWalking && mate.lift < 1))) {
+      stopShowing(mateShowing);
+      mateShowing = undefined;
+    }
+    const isPerforming = { me: !!me.show, mate: !!mate.show };
+    if (wasPerforming.me && !isPerforming.me) me.popItem();
+    if (wasPerforming.mate && !isPerforming.mate) mate.popItem();
+    wasPerforming = isPerforming;
+  };
+
   const useThing = (thing: TNearby) => {
     if (iris) return;
     if (thing.kind === "portal") return travel(thing.portal.to, thing.portal.at);
@@ -618,6 +819,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       playMeetSound("open");
       return events.onWrite(toy.id);
     }
+    const routine = routineOf(venueId, toy.id);
+    if (routine) return playRoutine(toy, routine);
     playToySound(toy, verb !== toy.verb);
     if (toy.kind === "ball") return kick(560, me, true);
     const side = at.x >= me.place.x ? 1 : -1;
@@ -643,6 +846,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       playMeetSound("seat");
       return standUp();
     }
+    if (me.show?.isLooping) return finishRoutine();
     if (nearby) useThing(nearby);
     else if (canSoak()) soak();
   };
@@ -773,7 +977,10 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         playMeetSound("say", "mate");
         break;
       case "toy":
-        scene.apply(event.id, event.v, mateWorld);
+        playMates(event.id, event.v);
+        break;
+      case "done":
+        if (mateShowing?.toy.id === event.id) mate.show?.finish();
         break;
       case "ball":
         if (scene.ball) Object.assign(scene.ball, { x: event.x, ground: event.g, vx: event.vx, vg: event.vg, vz: event.vz });
@@ -985,8 +1192,11 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       }
     }
 
+    lens = undefined;
     me.update(dt, myWorld);
     if (here) mate.update(dt, mateWorld);
+    checkShowings();
+    flights.update(dt);
     scene.update(dt, myWorld);
     marks.update(dt);
     if (umbrellas.update(dt, !venue.isHome && scene.weather === "rain", shelteredOf())) {
@@ -1022,6 +1232,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     ...(actor.act === "kiss" ? { eyes: "smile", mouth: "open" } : {}),
     ...(actor.act === "sulk" ? { eyes: "angry", mouth: "frown" } : {}),
     ...(isEating(actor) ? { ...EMPTY_HANDS, nibble: eaten } : {}),
+    // 안무는 두 손을 다 써서 차림으로 들고 있던 것을 잠깐 넣어 둔다.
+    ...(actor.show ? EMPTY_HANDS : {}),
   });
   const isSoaking = (held: typeof mySeat) => !!held?.isDown && held.seat.kind === "bath";
 
@@ -1105,7 +1317,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     if (isEating(me) && IN_BOWL.has(eaten!)) me.pose.bites = 0;
     if (mine) actors.push({ actor: me, spec: dressed(mine, me, isSoaking(mySeat)), name: input.names.me, ...spokenBy("me"), waterline: waterlineOf(me), isMine: true });
     if (theirs && isMateHere()) actors.push({ actor: mate, spec: dressed(theirs, mate, isSoaking(mateSeat)), name: input.names.mate, ...spokenBy("mate"), waterline: waterlineOf(mate), isMine: false });
-    const target = nearby && !mySeat ? (nearby.kind === "portal" ? nearby.portal : nearby.kind === "seat" ? nearby.seat : scene.toyAt(nearby.toy)) : undefined;
+    const target = nearby && !mySeat && !me.show ? (nearby.kind === "portal" ? nearby.portal : nearby.kind === "seat" ? nearby.seat : scene.toyAt(nearby.toy)) : undefined;
     const next: IMeetFrame = {
       ...lensOf(),
       ratio: css.ratio,
@@ -1114,6 +1326,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       marks,
       footsteps,
       umbrellas,
+      flights,
       partnerName: input.names.mate,
       time,
       darkness: scene.isNight ? (venue.isHome ? 0.36 : 0.46) : 0,
@@ -1128,7 +1341,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   };
 
   const isQuick = () =>
-    me.isWalking || !!me.act || me.isLively || (isMateHere() && (mate.isWalking || !!mate.act || mate.isLively)) || marks.isBusy || footsteps.isBusy || !!iris || !!past || isLineMoving("me") || isLineMoving("mate") || Math.abs(cam.v) > 0.5 || Math.abs(foot.v) > 0.5 || lean.p > 0.002 || (!!scene.ball && (Math.abs(scene.ball.vx) > 1 || scene.ball.lift > 0));
+    me.isWalking || !!me.act || me.isLively || (isMateHere() && (mate.isWalking || !!mate.act || mate.isLively)) || marks.isBusy || flights.isBusy || footsteps.isBusy || !!iris || !!past || isLineMoving("me") || isLineMoving("mate") || Math.abs(cam.v) > 0.5 || Math.abs(foot.v) > 0.5 || lean.p > 0.002 || pan.p > 0.002 || (!!scene.ball && (Math.abs(scene.ball.vx) > 1 || scene.ball.lift > 0));
 
   const tick = (now: number) => {
     if (!isRunning) return;
@@ -1412,7 +1625,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         // 내 옆에 세워 둔 동안에는 받은 자리로 끌고 가지 않는다.
         if (!isLed) {
           if (apart > 700) mate.moveTo(to.x, to.ground);
-          else if (apart > 8 && !happened.some(event => event.k === "duo" || event.k === "act")) mate.walkTo(to, undefined, false, clamp(apart / within, 80, 460));
+          // 안무를 하러 걸어가는 중에 같은 자리를 다시 받으면 걸음을 새로 시작하지 않는다.
+          else if (apart > 8 && !(mateShowing && distanceOf(to, mateShowing.at) < 12) && !happened.some(event => event.k === "duo" || event.k === "act")) mate.walkTo(to, undefined, false, clamp(apart / within, 80, 460));
         }
       }
       for (const event of happened) applyEvent(event);

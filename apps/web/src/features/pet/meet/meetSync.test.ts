@@ -12,6 +12,8 @@ describe("readMeetEvent", () => {
     expect(readMeetEvent({ k: "duo", a: "five", n: -1 })).toEqual({ k: "duo", a: "five" });
     expect(readMeetEvent({ k: "toy", id: "castle", v: 2 })).toEqual({ k: "toy", id: "castle", v: 2 });
     expect(readMeetEvent({ k: "toy", id: "castle" })).toBeUndefined();
+    expect(readMeetEvent({ k: "done", id: "fishing" })).toEqual({ k: "done", id: "fishing" });
+    expect(readMeetEvent({ k: "done" })).toBeUndefined();
     expect(readMeetEvent({ k: "poke", id: "<b>" })).toBeUndefined();
     expect(readMeetEvent({ k: "find", id: "pearlShell" })).toEqual({ k: "find", id: "pearlShell" });
     expect(readMeetEvent({ k: "find", id: "dragon" })).toBeUndefined();
