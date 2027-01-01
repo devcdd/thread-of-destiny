@@ -208,6 +208,9 @@ export const decoPiecesOf = (week: (string | null)[], decos: ICalendarDeco[]): I
   });
 };
 
+/** 가운데에 같은 무늬가 겹치면 꾸미기 하나가 한 주에서 여러 조각이 된다. key가 겹치면 달을 넘겨도 조각이 지워지지 않아서 시작 칸까지 넣는다 */
+export const decoPieceKey = ({ deco, from }: IDecoPiece, weekIndex: number) => `${deco.id}:${weekIndex}:${from}`;
+
 /** 거꾸로 그어도 앞선 날이 시작이다 */
 export const strokeRange = (from: string, to: string) => (from <= to ? { startsOn: from, endsOn: to } : { startsOn: to, endsOn: from });
 

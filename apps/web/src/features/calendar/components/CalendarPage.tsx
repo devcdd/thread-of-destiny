@@ -39,7 +39,7 @@ import { ScheduleDialog } from "./ScheduleDialog";
 import { ScheduleScanDialog } from "./ScheduleScanDialog";
 import { ScheduleLegend } from "./ScheduleLegend";
 import { dayCellLabel } from "@/features/calendar/dayCellLabel";
-import { decoPiecesOf } from "@/features/calendar/decos";
+import { decoPieceKey, decoPiecesOf } from "@/features/calendar/decos";
 import { byCellOrder, dayRowsOf } from "@/features/calendar/dayRows";
 import { foodRecordsOf } from "@/features/calendar/foodRecords";
 import { useLabelSize } from "@/features/calendar/useLabelSize";
@@ -529,7 +529,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
             const drawPieces = (kind: TDecoKind) =>
               pieces
                 .filter(piece => piece.deco.kind === kind)
-                .map(piece => <DecoPiece key={`${piece.deco.id}:${weekIndex}`} piece={piece} row={row} isGhost={piece.deco.id === GHOST_ID} />);
+                .map(piece => <DecoPiece key={decoPieceKey(piece, weekIndex)} piece={piece} row={row} isGhost={piece.deco.id === GHOST_ID} />);
             // 배경 위에서도 날짜가 나뉘어 보이고 테이프는 끊기지 않게, 칸 경계선을 배경과 테이프 사이에 긋는다.
             const borders = week.map((_, weekday) => (
               <span

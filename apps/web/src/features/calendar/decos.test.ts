@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import type { ICalendarDeco, TDecoKind } from "./api";
-import { applySteps, changesOf, cutDecos, decoPiecesOf, FILL_STYLES, findDecoStyle, parseHex, strokeRange, TAPE_PATTERNS, withRecentColor } from "./decos";
+import { applySteps, changesOf, cutDecos, decoPieceKey, decoPiecesOf, FILL_STYLES, findDecoStyle, parseHex, strokeRange, TAPE_PATTERNS, withRecentColor } from "./decos";
 import { monthGrid } from "@/shared/lib/dates";
 
 const deco = (id: string, kind: TDecoKind, startsOn: string, endsOn: string, style = kind === "tape" ? "pink-check" : "pink"): ICalendarDeco => ({ id, kind, style, startsOn, endsOn, ownerId: null });
@@ -39,6 +39,12 @@ describe("decoPiecesOf", () => {
     const made: ICalendarDeco = { ...deco("made", "fill", "2026-12-08", "2026-12-09", "solid"), color: "#f0899d", opacity: 14 };
     const pieces = decoPiecesOf(weeks[1]!, [deco("a", "fill", "2026-12-07", "2026-12-10"), made]);
     expect(pieces.map(({ deco: { id }, from, to }) => [id, from, to])).toEqual([["a", 1, 1], ["a", 4, 4], ["made", 2, 3]]);
+  });
+
+  it("가운데에 같은 무늬를 덧붙여 나뉜 조각은 key가 겹치지 않는다", () => {
+    const pieces = decoPiecesOf(monthGrid("2026-12", 1)[3]!, [deco("long", "tape", "2026-12-18", "2026-12-27"), deco("short", "tape", "2026-12-24", "2026-12-24")]);
+    expect(pieces.map(({ deco: { id }, from, to }) => [id, from, to])).toEqual([["long", 0, 2], ["long", 4, 6], ["short", 3, 3]]);
+    expect(new Set(pieces.map(piece => decoPieceKey(piece, 3))).size).toBe(pieces.length);
   });
 
   it("먼저 붙인 테이프도 배경보다 뒤에 온다", () => {
