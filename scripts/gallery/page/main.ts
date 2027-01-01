@@ -2,6 +2,7 @@ import "./clock";
 import { ACT_SHEETS, clipOf, paintActs, PER_ROW, type TActSheet } from "./acts";
 import { cellsOnPage, createBoard, styleGallery, type IBoard } from "./board";
 import { paintBasics, paintBottoms, paintGlasses, paintHair, paintHats, paintHeld, paintMoods, paintTops } from "./characters";
+import { paintCritters } from "./critters";
 import { paintCrops } from "./crops";
 import { paintDraftActs, paintDraftLineup, paintDraftLooks, paintDraftRooms, paintDraftSmall } from "./drafts";
 import { paintFurniture, paintObjets, paintOurFurniture, paintOurObjets } from "./furniture";
@@ -38,6 +39,7 @@ const SHEETS: Record<string, (board: IBoard) => Promise<void>> = {
   "meet-toy": paintMeetToys,
   "meet-act": paintMeetActs,
   "meet-body": paintMeetBody,
+  critter: paintCritters,
   outing: paintOutings,
   ...Object.fromEntries((Object.keys(ACT_SHEETS) as TActSheet[]).map(name => [name, paintActs(name)])),
   "draft-lineup": paintDraftLineup,
