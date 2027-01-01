@@ -404,10 +404,8 @@ export const SPA: ILayout = {
       for (let i = 0; i < 5; i++) world.emit("bubble", toy.x + (i - 2) * 16, toy.ground - 70, { vx: (i - 2) * 30, vy: -120 - (i % 2) * 40, size: 0.8 });
       world.emit("sweat", toy.x + 30, toy.ground - 90);
     }),
-    burst("egg", (toy, _, world) => {
-      for (const side of [-1, 1]) world.emit("crumb", toy.x + side * 12, toy.ground - 60, { vx: side * 36, color: "#fff6ec" });
-      world.emit("heart", toy.x + 26, toy.ground - 90);
-    }),
+    // 껍질과 하트는 먹는 사람의 손과 얼굴에서 나와야 해서 안무(routines/spa.ts)가 낸다.
+    burst("egg", () => {}),
     falling({ shape: MAPLE_LEAF, count: 22, colors: MAPLE_LEAVES, size: [5, 8], fall: 40, drift: 40, wind: 10 }),
     puffs(
       [

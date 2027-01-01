@@ -8,6 +8,7 @@ import { Campfire, POND, SWING_ROPE, SwingFrame, SwingSeat } from "./venueArt";
 import { Butterfly, Crab, Duck } from "./venueArtCritters";
 import { seeded } from "./random";
 import { drawPiece, flat, glow, runsOf, stand, type IDrawable, type IGlow, type ILook, type IPiece, type ISceneView } from "./venuePieces";
+import { createSplashes } from "./venueSplash";
 import type { ISeat, ISpotAt, IToy, IVenue } from "./venues";
 import { paintPool } from "./waterPainter";
 
@@ -201,18 +202,26 @@ export const pond =
   kit => {
     const toy = kit.toy(id);
     const ripples = createRipples();
+    const splashes = createSplashes();
     return {
       toys: {
         [id]: {
           roll: world => Math.round((world.random() - 0.5) * 260),
           apply(value, world) {
-            ripples.add(toy.x + value, toy.ground + ((value * 7) % 30));
-            world.emit("bubble", toy.x + value, toy.ground - 6, { size: 0.7 });
+            const [x, ground] = [toy.x + value, toy.ground + ((value * 7) % 30)];
+            splashes.add(x, ground);
+            ripples.add(x, ground, 0.04);
+            ripples.add(x, ground, 0.24, 0.72);
+            ripples.add(x, ground, 0.5, 0.5);
             world.emit("note", toy.x + Math.cos(kit.now() * 0.22) * 130, toy.ground - 26, { size: 0.8 });
           },
         },
       },
-      update: dt => ripples.update(dt),
+      update(dt) {
+        ripples.update(dt);
+        splashes.update(dt);
+      },
+      drawables: () => splashes.drawables(kit.kiln),
       ground: ctx => paintPool(ctx, { x: toy.x, y: toy.ground, ...POND, shallow: "#a6e6dc", deep: "#3f9fd2" }, kit.now(), kit.isNight),
       back: ctx => ripples.draw(ctx),
     };
