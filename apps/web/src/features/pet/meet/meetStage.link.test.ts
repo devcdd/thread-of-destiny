@@ -716,6 +716,18 @@ describe("나란히 앉기", () => {
     });
     return { lead, side, frames };
   };
+  it("작은 쪽이 우산을 들고 나란히 앉아 있으면 기대기가 끝난 뒤 두 화면에서 모두 상대의 뒤로 간다", () => {
+    // 비가 오면 b가 우산을 든다.
+    const { a, b, run } = sitTogether(looksOf([200, 140]));
+    for (const screen of [a, b]) screen.rain();
+    run(3);
+    const isHolderFront = () => [b.me.front > b.mate.front, a.mate.front > a.me.front];
+    expect(isHolderFront()).toEqual([true, true]);
+    run(12);
+    expect([b.me.shelter, a.mate.shelter]).not.toContain(0);
+    expect(isHolderFront()).toEqual([false, false]);
+  });
+
   it.each(HEIGHTS)("키가 %i와 %i여도 쓰다듬고 거두는 손이 상대의 눈과 입 앞을 지나지 않는다", (...heights) => {
     const { frames } = strokeWith(heights, false);
     for (const { t, inward, down } of frames.filter(each => each.t > SEAT_TOUCH.stroke)) expect(Math.abs(inward) > M.a * 0.85 || down < -M.h * 0.28 || down > M.h * 0.3, `${t.toFixed(2)}초 ${inward.toFixed(1)}, ${down.toFixed(1)}`).toBe(true);

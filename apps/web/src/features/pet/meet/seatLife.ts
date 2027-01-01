@@ -114,6 +114,8 @@ export interface ISeatedPair extends ISeated {
   slot: number;
   /** 둘 가운데 누가 말하는 중이면 서로 본다 */
   isTalking: boolean;
+  /** 둘 사이의 손에 우산을 든 쪽 */
+  umbrella?: "own" | "other";
 }
 export interface ISeatedAlone extends ISeated {
   /** 혼자 앉은 지 지난 시간(초) */
@@ -277,6 +279,8 @@ export const pairedPose = (pair: ISeatedPair, dt: number): ISeatCue => {
   const beat = cozyBeatAt(t, pair.seat, isClose);
   if (!beat) return cue;
   const { kind, n, u, seconds } = beat;
+  // 우산대가 상대의 얼굴을 가리지 않게 우산을 든 쪽이 뒤로 간다. 기대거나 감싸는 동안에는 기댄 얼굴이 상대의 어깨와 팔 뒤로 숨어서 그대로 둔다.
+  if (pair.umbrella && kind !== "lean" && kind !== "wrap") pose.isFront = pair.umbrella === "other";
   const on = track(u, [[0, 0], [COME, 1], [seconds - LEAVE, 1], [seconds, 0]]);
   const breath = Math.sin(t * 1.15);
   const toward: -1 | 1 = roll(seed, n + 40) < 0.5 ? -1 : 1;

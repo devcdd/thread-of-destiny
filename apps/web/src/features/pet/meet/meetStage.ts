@@ -1518,13 +1518,13 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       const free = seat.slots.findIndex((_, each) => each !== slot);
       const isCalled = free >= 0 && isMateHere() && !other.isSeated && !(who === "me" ? mateSeat : mySeat) && distanceOf(spotOf(actor), spotOf(other)) < ONLOOK_REACH;
       held.calledAt = isCalled ? (held.calledAt ?? time) : undefined;
-      const pair: ISeatedPair | undefined = pairedAt === undefined ? undefined : { ...base, t: isStill ? STILL_COZY : (lastAt - pairedAt) / 1000, apart: Math.abs(seat.slots[0]! - seat.slots[1]!) / own, taller: other.place.scale / own, isClose: isCozySeat(seat, scaleAt(venue, seat.ground)), side: slot === 0 ? 1 : -1, slot, isTalking: !!spokenBy("me") || !!spokenBy("mate") };
+      const pair: ISeatedPair | undefined = pairedAt === undefined ? undefined : { ...base, t: isStill ? STILL_COZY : (lastAt - pairedAt) / 1000, apart: Math.abs(seat.slots[0]! - seat.slots[1]!) / own, taller: other.place.scale / own, isClose: isCozySeat(seat, scaleAt(venue, seat.ground)), side: slot === 0 ? 1 : -1, slot, isTalking: !!spokenBy("me") || !!spokenBy("mate"), umbrella: actor.shelter === side ? "own" : other.shelter === -side ? "other" : undefined };
       const calm = pair
         ? pairedPose(pair, dt)
         : isStill ? undefined : alonePose({ ...base, t: time - held.from, invite: held.calledAt === undefined ? undefined : { seat: free > slot ? 1 : -1, to: side, t: time - held.calledAt } }, dt);
       const emote = seatEmotes[who];
       const done = seatDuo && pair
-        ? seatDuoPose({ ...calm!, nudge: held.nudge }, pair, seatDuo.name, { u: time - seatDuo.at, variant: seatDuo.variant, isLead: seatDuo.by === who, isArmFull: (seatDuo.by === who ? actor.shelter === side : other.shelter === -side), isStill }, dt)
+        ? seatDuoPose({ ...calm!, nudge: held.nudge }, pair, seatDuo.name, { u: time - seatDuo.at, variant: seatDuo.variant, isLead: seatDuo.by === who, isArmFull: pair.umbrella === (seatDuo.by === who ? "own" : "other"), isStill }, dt)
         : emote && seatEmotePose(calm ?? startCue(time - held.from), emote.name, { u: time - emote.at, variant: 0, isStill, toward: facing(actor, other), isClose: !!pair?.isClose }, dt);
       const shownBy = seatEmotes[who === "me" ? "mate" : "me"];
       const cue = done ?? (shownBy && pair?.isClose ? seatWatchPose(calm!, pair, shownBy.name, { u: time - shownBy.at, variant: 0, isStill }, dt) : calm);

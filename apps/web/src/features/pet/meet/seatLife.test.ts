@@ -64,6 +64,15 @@ describe("나란히 앉은 둘", () => {
     expect(sideOf(t, 0, [1, 1]).pose.isFront).not.toBe(sideOf(t, 1, [1, 1]).pose.isFront);
   });
 
+  it("우산을 든 쪽은 상대의 뒤로 가고, 기대거나 감싸는 동안에는 기댄 쪽이 앞에 남는다", () => {
+    for (const scales of [[0.84, 1.2], [1.2, 0.84], [1, 1]] as [number, number][])
+      for (const holder of [0, 1] as const) {
+        const isFrontAt = (kind: string, slot: 0 | 1, umbrella?: "own" | "other") => sideOf(beatOf(kind), slot, scales, { umbrella }).pose.isFront;
+        for (const kind of ["hands", "eyes", "view"]) expect([isFrontAt(kind, holder, "own"), isFrontAt(kind, holder === 0 ? 1 : 0, "other")], kind).toEqual([false, true]);
+        for (const kind of ["lean", "wrap"]) expect(isFrontAt(kind, holder, "own"), kind).toBe(isFrontAt(kind, holder));
+      }
+  });
+
   it("키가 달라도 포갠 두 손이 한자리에 놓인다", () => {
     for (const scales of [[1, 1], [0.84, 1.2], [1.2, 0.84], [0.95, 1.03]] as [number, number][]) {
       const t = beatOf("hands");
