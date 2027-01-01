@@ -20,7 +20,6 @@ export { EFFECT, FACE, FIRE_BASE } from "./face.js";
 export { HAIR_BACK, HAIR_FRONT } from "./hair.js";
 export { COVERING_HATS, HAT } from "./hats.js";
 
-const TUCKED_IN_BERET = new Set(["buns", "topbun"]);
 /** 머리뼈에 붙는 머리 위에서 머리에 얹는 것이 떠 보이지 않게 내리는 높이(머리 높이의 배수). 헤드폰은 귀에 걸려서 조금만 내린다 */
 const LOW_SEAT = { crown: 0.11, ribbon: 0.11, catears: 0.11, bunny: 0.11, party: 0.11, sprout: 0.11, flower: 0.11, beret: 0.08, headphones: 0.07 };
 const seated = (svg, drop) => (svg && drop ? `<g transform="translate(0 ${n2(drop * M.h)})">${svg}</g>` : svg);
@@ -82,10 +81,9 @@ const standing = (s) => {
   const [style, color] = s.hair;
   const covered = COVERING_HATS.has(s.hat?.[0]);
   const po = s.nibble ? ["nibble", "nibble"] : s.both ? ["front", "front"] : [s.left ? "hold" : "down", s.right ? "hold" : "down"];
-  // 베레모는 덮는 모자는 아니지만 정수리에 묶은 머리는 그 안에 들어간 셈 친다
-  const back = s.hat?.[0] === "beret" && TUCKED_IN_BERET.has(s.back?.[0]) ? "none" : (s.back?.[0] ?? "none");
-  const hair = hairOf({ front: style, back, color, tieColor: s.back?.[1] ?? "#e8695a", cover: hood ? "hood" : covered ? "hat" : undefined });
-  const onHead = s.hat?.[0] === "beret" ? underBeret : (svg) => svg;
+  const isBeret = s.hat?.[0] === "beret";
+  const hair = hairOf({ front: style, back: s.back?.[0] ?? "none", color, tieColor: s.back?.[1] ?? "#e8695a", cover: hood ? "hood" : covered ? "hat" : isBeret ? "beret" : undefined });
+  const onHead = isBeret ? underBeret : (svg) => svg;
   // 눈썹은 머리 색에 잉크를 섞은 색이다.
   const eyes = FACE.eyes[s.eyes ?? "dot"]({ color: mix(color, PEN, 0.6), isLashed: !!s.lashes });
   const isDress = TOPS_AS_DRESS.has(s.top[0]);

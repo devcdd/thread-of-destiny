@@ -27,7 +27,7 @@ const HOOD_NARROW = 0.76;
 const HAT_EDGE = 0.29;
 const HOOD_EDGE = 1.06;
 /** 모자나 후드보다 넓은 머리는 그 밑에서 나오는 자리를 좁혀야 잘린 단면이 옆으로 보이지 않는다 */
-const PRESS = { hat: { at: HAT_EDGE, until: 0.62, half: 1.14 }, hood: { at: HOOD_EDGE, until: 1.5, half: 0.95 / HOOD_NARROW } };
+const PRESS = { hat: { at: HAT_EDGE, until: 0.62, half: 1.14 }, beret: { at: 0.1, until: 0.42, half: 1.05 }, hood: { at: HOOD_EDGE, until: 1.5, half: 0.95 / HOOD_NARROW } };
 /** 뒤통수는 자르지 않고 낮춘다. 자르면 모자 뒤로 나온 포니테일이 끊긴다 */
 const SINK = 0.1;
 const pressedStyle = (style, cover) => {
@@ -89,7 +89,7 @@ const below = (k) => `M-100 ${n2(k * h)} L100 ${n2(k * h)} L100 220 L-100 220 Z`
 /** 덮는 모자나 후드를 쓰면 정수리에 묶은 머리는 그 안에 들어간 셈 치고 다른 뒷머리로 그린다 */
 const BACK_UNDER_HAT = { buns: "none", topbun: "none", halfup: "long" };
 /** 후드는 머리 옆까지 덮어서, 옆으로 묶은 머리도 풀어서 안에 넣은 것으로 그린다 */
-const BACK_UNDER = { hat: BACK_UNDER_HAT, hood: { ...BACK_UNDER_HAT, twintail: "long", pony: "long", lowbun: "none" } };
+const BACK_UNDER = { hat: BACK_UNDER_HAT, beret: { buns: "none", topbun: "none" }, hood: { ...BACK_UNDER_HAT, twintail: "long", pony: "long", lowbun: "none" } };
 const BELOW_HAT = below(HAT_EDGE);
 const BELOW_HOOD = below(HOOD_EDGE);
 /** 이마를 드러낸 머리가 후드에 눌려 내려오는 길이. 그대로 두면 앞머리가 얼굴 구멍 위에 가려서 머리가 없어 보인다 */
@@ -98,13 +98,14 @@ const inHood = (svg) => svg && `<g transform="scale(${HOOD_NARROW} 1)">${svg}</g
 
 /**
  * 머리 한 벌을 부위로 나눠 준다. behind는 몸 뒤, front는 얼굴과 어깨 앞, tie는 뒷머리를 따라 움직이는 머리끈이다.
- * cover는 머리에 쓴 것이다. 정수리를 덮는 모자면 "hat", 후드면 "hood"고, 후드를 쓰면 얼굴 구멍으로 보일 앞머리를 window로 따로 준다.
+ * cover는 머리에 쓴 것이다. 정수리를 덮는 모자면 "hat", 베레모면 "beret", 후드면 "hood"고, 후드를 쓰면 얼굴 구멍으로 보일 앞머리를 window로 따로 준다.
  * back과 nape, drape와 front는 저마다 한 덩어리로 합쳐서 사이에 선이 생기지 않는다
  */
 export const hairOf = ({ front, back: picked, color, tieColor, cover }) => {
   const back = BACK_UNDER[cover]?.[picked] ?? picked;
   const f = styleOf(HAIR_FRONT[front], cover);
-  const b = f.bareBack && back === "none" ? {} : styleOf(HAIR_BACK[back], cover);
+  // 베레모는 이마 위에만 얹혀서 뒷머리를 누르지 않는다
+  const b = f.bareBack && back === "none" ? {} : styleOf(HAIR_BACK[back], cover === "beret" ? undefined : cover);
   const crown = f.bareBack && back !== "none" ? [CROWN_CAP, ...f.front] : f.front;
   const tones = tonesOf(color);
   // 어깨 앞으로 내려온 머리가 있으면 장식과 삐친 머리카락은 그 위에 놓여서 같이 움직여야 한다.
