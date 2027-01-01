@@ -1,3 +1,4 @@
+import type { IBadgeClaim, IBadges } from "@/features/pet/badges";
 import type { IFind, IFound } from "@/features/pet/meet/finds";
 import type { IKeepsake, IKeepsakeCounts, IKeepsakePage, TKeepsakeKind } from "@/features/pet/meet/keepsakes";
 import type { TMinigame } from "@/features/pet/meet/minigame";
@@ -21,6 +22,8 @@ export interface IPetState {
   history?: IPetHistory[];
   /** 상대 캐릭터의 애정 레벨과 보상. 예전 서버는 보내지 않는다 */
   affection?: IPetAffection;
+  /** 지금 받을 수 있는 배지의 수. 예전 서버는 보내지 않는다 */
+  badgesReady?: number;
 }
 
 /** 애정 레벨. 게이지를 실제로 채운 양이 경험치(xp)로 쌓인다 */
@@ -189,6 +192,12 @@ export const getPetTasks = () => request<ITasks>("/api/pet/tasks");
 
 /** 서버가 다른 요청으로는 모르는 일을 했다고 알린다. 오늘의 할 일이 아니면 지금 상태만 온다 */
 export const tellPetTask = (told: TToldTask) => request<ITasks & Partial<ITaskNews>>("/api/pet/tasks", { method: "POST", body: JSON.stringify(told) });
+
+/** 배지마다 지금까지 한 수와 받은 단계. 기록 창의 숫자도 여기서 읽는다 */
+export const getPetBadges = () => request<IBadges>("/api/pet/badges");
+
+/** 배지 하나에서 채운 단계를 모두 받는다. badge를 빼면 모든 배지에서 받는다. 받을 게 없으면 409가 온다 */
+export const claimPetBadges = (badge = "") => request<IBadges & IBadgeClaim>("/api/pet/badges", { method: "POST", body: JSON.stringify({ badge }) });
 
 /** 둘이 함께 꾸미는 우리 방. 그리기 전에 sanitizeRoom으로 거른다 */
 export const getSharedRoom = () => request<unknown>("/api/pet/room");

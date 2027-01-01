@@ -1,7 +1,8 @@
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
-import { askPet, callMeet, carePet, checkoutPetItems, claimPetLevelReward, deleteMeetKeepsake, drainPetGauge, editSharedRoom, pickPetGender, postMeetFind, postMeetKeepsake, postMinigame, putPartnerCharacter, putPartnerHome, readMeetLetter, renamePet, replyPetMood, sendMeetTalk, setPetMood, swapPetGender, tellPetTask, thankPetMakeover, type IMeetTalk, type IPet, type TPetAction, type TPetGender, type TPetMood, type TPetMoodReply } from "./api";
+import { askPet, callMeet, carePet, checkoutPetItems, claimPetBadges, claimPetLevelReward, deleteMeetKeepsake, drainPetGauge, editSharedRoom, pickPetGender, postMeetFind, postMeetKeepsake, postMinigame, putPartnerCharacter, putPartnerHome, readMeetLetter, renamePet, replyPetMood, sendMeetTalk, setPetMood, swapPetGender, tellPetTask, thankPetMakeover, type IMeetTalk, type IPet, type TPetAction, type TPetGender, type TPetMood, type TPetMoodReply } from "./api";
 import { type IGifts } from "@/features/gifts/api";
+import { readyCountOf, type IBadges } from "@/features/pet/badges";
 import { withFound, type IFind } from "@/features/pet/meet/finds";
 import { countedWith, withKeepsake, withoutKeepsake, withReadLetter, type IKeepsakeCounts, type TKeepsakeKind, type TKeepsakePages } from "@/features/pet/meet/keepsakes";
 import { withTalk, type TTalkPages } from "@/features/pet/meet/talk";
@@ -83,6 +84,26 @@ export const useClaimPetLevelRewardMutation = () => {
       syncGifts(client, result.points);
     },
     onError: () => void refetchPet(client),
+  });
+};
+
+/** 배지를 받는다. 배지의 id를 빼면 받을 수 있는 것을 모두 받는다 */
+export const useClaimPetBadgesMutation = () => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (badge?: string) => claimPetBadges(badge),
+    onSuccess: async ({ got: _got, earned: _earned, points, ...state }) => {
+      // 받기 전에 시작된 다시 받기가 예전 단계로 덮지 않게 버린다. 답에 지금 상태가 다 들어 있다.
+      await client.cancelQueries({ queryKey: queryKeys.petBadges });
+      client.setQueryData<IBadges>(queryKeys.petBadges, state);
+      patchPet(client, prev => ({ ...prev, points, badgesReady: readyCountOf(state.badges) }));
+      syncGifts(client, points);
+    },
+    // 다른 기기에서 먼저 받았으면 받은 모습으로 다시 그린다.
+    onError: () => {
+      void client.invalidateQueries({ queryKey: queryKeys.petBadges });
+      void refetchPet(client);
+    },
   });
 };
 

@@ -50,6 +50,7 @@ export const queryKeys = {
   meetKeepsakes: ["meet-keepsakes"] as const,
   meetKeepsakeCounts: ["meet-keepsakes", "counts"] as const,
   meetKeepsakesOf: (kind: TKeepsakeKind) => ["meet-keepsakes", kind] as const,
+  petBadges: ["pet-badges"] as const,
   sharedRoom: ["shared-room"] as const,
   receivedPoke: ["received-poke"] as const,
   superPoke: ["super-poke"] as const,

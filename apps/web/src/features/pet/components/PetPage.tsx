@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { flushSync } from "react-dom";
 import { type IMe } from "@/shared/api/types";
 import { haptic } from "@/shared/lib/haptics";
-import { useClaimPetLevelRewardMutation, useDrainPetGaugeMutation } from "@/features/pet/mutations";
+import type { TBadgeId } from "@/features/pet/badges";
+import { useClaimPetBadgesMutation, useClaimPetLevelRewardMutation, useDrainPetGaugeMutation } from "@/features/pet/mutations";
 import { sanitizeHome } from "@/features/pet/home";
 import { usePet } from "@/features/pet/queries";
 import { furnishedOf } from "@/features/pet/room/homePlan";
@@ -11,6 +12,7 @@ import { useGifts } from "@/features/gifts/queries";
 import { goBackOr } from "@/shared/ui/PageHeader";
 import { usePageScrollLock } from "@/shared/lib/pageScrollLock";
 import { navigate, setLeaveGuard, useRoute } from "@/app/router";
+import { useIsScreenActive } from "@/app/screenStack";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { LoadState } from "@/shared/ui/LoadState";
 import { useToast } from "@/shared/ui/Toast";
@@ -28,6 +30,7 @@ import { useFullView } from "@/features/pet/useFullView";
 import { AffectionModal } from "./AffectionModal";
 import { MyPetStatus } from "./MyPetStatus";
 import { PetGame, type TDraftKind } from "./PetGame";
+import { RecordModal } from "./RecordModal";
 import { StatusCard } from "./StatusCard";
 import { TaskCard } from "./TaskCard";
 
@@ -46,8 +49,17 @@ const PET_REFRESH_MS = 60_000;
 export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolean }) => {
   usePageScrollLock();
   const soundProps = usePetSound(me.quietMode ?? false);
-  const petQuery = usePet({ refetchInterval: PET_REFRESH_MS });
+  // 만나기에서 한 것은 이 화면의 요청이 아니라서, 돌아오면 방금 받은 것이 있어도 받을 배지의 수를 다시 받는다.
+  const petQuery = usePet({ refetchInterval: PET_REFRESH_MS, refetchOnMount: "always" });
   const pet = petQuery.data;
+  // 앱에서는 이 화면이 만나기 밑에 숨어 있다가 다시 보여서 새로 그려지지 않는다.
+  const isActive = useIsScreenActive();
+  const wasHidden = useRef(false);
+  const { refetch } = petQuery;
+  useEffect(() => {
+    if (isActive && wasHidden.current) void refetch();
+    wasHidden.current = !isActive;
+  }, [isActive, refetch]);
   const partnerName = me.partner?.nickname ?? "상대";
   // 고른 쪽을 주소(?view=mine)에 남겨서 새로 고쳐도 그대로다. 주소가 바뀌면 App이 이 화면을 새로 그린다.
   const view = startMine ? "mine" : "partner";
@@ -76,8 +88,9 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
   };
 
   const [isLevelOpen, setIsLevelOpen] = useState(false);
+  const [isRecordOpen, setIsRecordOpen] = useState(false);
   const [levelUp, setLevelUp] = useState<ILevelUp>();
-  const taskCards = useTaskCards({ isCovered: !!levelUp || isLevelOpen });
+  const taskCards = useTaskCards({ isCovered: !!levelUp || isLevelOpen || isRecordOpen });
   const [isGuideOpen, setIsGuideOpen] = useState(false);
   const [isWalletOpen, setIsWalletOpen] = useState(false);
   // 성별을 막 골랐으면 처음 한 번 무료인 이름 짓기를 바로 연다. 그러지 않으면 상점의 기타 칸에 숨어 있다.
@@ -97,6 +110,19 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
     } catch (error) {
       toast(error instanceof Error ? error.message : "보상을 받지 못했어요", "error");
       return 0;
+    }
+  };
+
+  const claimBadges = useClaimPetBadgesMutation();
+  const claimBadge = async (id?: TBadgeId) => {
+    try {
+      const result = await claimBadges.mutateAsync(id);
+      haptic("success");
+      petSound.play("acquire");
+      return result;
+    } catch (error) {
+      toast(error instanceof Error ? error.message : "배지를 받지 못했어요", "error");
+      return undefined;
     }
   };
 
@@ -132,8 +158,8 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
     setIsLevelOpen(true);
   };
 
-  // 레벨 보상은 레벨 창 위에 받은 실타래 창이 또 떠서, 둘 다 닫힌 뒤에 센다.
-  const tally = { points, knowsPoints: !!gifts, holdsPoints: isLevelOpen || isWalletOpen };
+  // 레벨과 배지의 보상은 그 창 위에 받은 실타래 창이 또 떠서, 둘 다 닫힌 뒤에 센다.
+  const tally = { points, knowsPoints: !!gifts, holdsPoints: isLevelOpen || isRecordOpen || isWalletOpen };
   const status = pet && (
     <StatusCard
       {...tally}
@@ -231,6 +257,10 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
           points={points}
           onOpenLevel={openLevel}
           onOpenGuide={() => setIsGuideOpen(true)}
+          onOpenRecord={() => {
+            haptic("selection");
+            setIsRecordOpen(true);
+          }}
           onLevelUp={level => setLevelUp({ level, key: Date.now() })}
           startTab={startTab}
           startItems={startItems}
@@ -266,6 +296,16 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
             setIsGuideOpen(true);
           }}
           onClose={() => setIsLevelOpen(false)}
+        />
+      )}
+      {isRecordOpen && pet && (
+        <RecordModal
+          partnerName={partnerName}
+          history={pet.history}
+          badgesReady={pet.badgesReady ?? 0}
+          isClaiming={claimBadges.isPending}
+          onClaim={claimBadge}
+          onClose={() => setIsRecordOpen(false)}
         />
       )}
       {isGuideOpen && <PetGuide partnerName={partnerName} onClose={() => setIsGuideOpen(false)} />}

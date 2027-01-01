@@ -6,18 +6,16 @@ import { josa } from "@/shared/lib/josa";
 import { usePetCheckoutMutation, usePutPartnerCharacterMutation, usePutPartnerHomeMutation, useRenamePetMutation, useReplyPetMoodMutation, useSwapPetGenderMutation } from "@/features/pet/mutations";
 import { dropQueryParam, navigate, type TPetTab } from "@/app/router";
 import { useToast } from "@/shared/ui/Toast";
-import { Modal } from "@/shared/ui/ui";
 import { agoOf } from "@/features/pet/ago";
 import { sanitizeCharacter, withGender } from "./Character";
 import { ACTIONS } from "@/features/pet/careActions";
 import { isAllFilled } from "@/features/pet/careRules";
 import type { TGaugeKey } from "@/features/pet/gauges";
 import { CharacterEditor } from "./CharacterEditor";
-import { BackIcon, HouseIcon, ShirtIcon, ChartIcon, DoodleButton, ShopIcon } from "./PetIcons";
+import { BackIcon, HouseIcon, ShirtIcon, DoodleButton, ShopIcon } from "./PetIcons";
 import { CareDock } from "./CareDock";
 import { Gauges } from "./Gauges";
 import { GENDER_LABELS } from "./GenderSetup";
-import { HistoryList } from "./HistoryList";
 import { HomeEditor } from "./HomeEditor";
 import { AcquiredSplash, type IAcquired } from "./shop/AcquiredSplash";
 import { MoodBadge } from "./MoodBadge";
@@ -38,6 +36,7 @@ import { petSound } from "@/features/pet/sound/player";
 import { useSheetPhase } from "@/features/pet/sheetPhase";
 import { useEscapeKey } from "@/shared/hooks/useEscapeKey";
 import { RailKey } from "./RailKey";
+import { RecordButton } from "./RecordButton";
 import { Room } from "./Room";
 import { DraftBar } from "./DraftBar";
 import { RenameModal } from "./RenameModal";
@@ -92,6 +91,7 @@ export const PetGame = ({
   points,
   onOpenLevel,
   onOpenGuide,
+  onOpenRecord,
   onLevelUp,
   startTab,
   startItems = [],
@@ -117,6 +117,7 @@ export const PetGame = ({
   points: number;
   onOpenLevel: () => void;
   onOpenGuide: () => void;
+  onOpenRecord: () => void;
   onLevelUp: (level: number) => void;
   /** 주소의 ?tab=. 받은 선물을 꾸미러 가거나 상점으로 바로 올 때 그 탭을 펼친다 */
   startTab?: TPetTab;
@@ -131,7 +132,6 @@ export const PetGame = ({
   const [mode, setMode] = useState<TMode>(modeOfTab(startTab));
   const [picks, setPicks] = useState<string[]>([]);
   const [shopStart, setShopStart] = useState<IShopStart>();
-  const [isStatsOpen, setIsStatsOpen] = useState(false);
   const [isTasksOpen, setIsTasksOpen] = useState(false);
   const [isReplying, setIsReplying] = useState(false);
   const [isRenaming, setIsRenaming] = useState(false);
@@ -460,10 +460,8 @@ export const PetGame = ({
             <RailKey label="할 일">
               <TaskButton onOpen={() => setIsTasksOpen(true)} />
             </RailKey>
-            <RailKey label="통계">
-              <DoodleButton label="돌보기 통계" onClick={() => setIsStatsOpen(true)}>
-                <ChartIcon className="size-8" />
-              </DoodleButton>
+            <RailKey label="기록">
+              <RecordButton badgesReady={pet.badgesReady ?? 0} onOpen={onOpenRecord} />
             </RailKey>
           </>
         }
@@ -602,11 +600,6 @@ export const PetGame = ({
         />
       )}
       {isTasksOpen && <TaskSheet partnerName={partnerName} mateAt={pet.meet?.partnerAt} onGo={onAskDiscard} onOpenGuide={onOpenGuide} onClose={() => setIsTasksOpen(false)} />}
-      {isStatsOpen && (
-        <Modal label="돌보기 통계" title={`${partnerName}에게 해 준 돌보기`} onClose={() => setIsStatsOpen(false)}>
-          <HistoryList history={pet.history} />
-        </Modal>
-      )}
     </div>
   );
 };

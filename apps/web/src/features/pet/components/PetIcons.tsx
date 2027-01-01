@@ -279,7 +279,7 @@ export const VaseIcon = ({ className }: { className?: string }) => (
   </Doodle>
 );
 
-/** 돌보기 통계. 웃는 얼굴을 단 막대 셋과 반짝이 */
+/** 돌보기 기록. 웃는 얼굴을 단 막대 셋과 반짝이 */
 export const ChartIcon = ({ className }: { className?: string }) => (
   <Doodle className={className}>
     <path d="M6.6 40.6c11.6-.8 23.4-.8 35 0" />

@@ -681,7 +681,7 @@ const AppBody = () => {
         <DevModeFab
           current={me ? devKey : me === null ? "guest" : undefined}
           onSelect={switchMode}
-          // 연인 키우기는 오른쪽 아래에 통계 버튼이, 채팅은 입력칸이 있어서 한 칸 올린다.
+          // 연인 키우기는 오른쪽 아래에 기록 버튼이, 채팅은 입력칸이 있어서 한 칸 올린다.
           raise={["pet", "pet-meet", "chat"].includes(route.name) || !(hidesTabBar || HAS_NATIVE_TAB_BAR) ? 1 : 0}
         />
       )}

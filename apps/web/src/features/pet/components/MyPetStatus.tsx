@@ -202,8 +202,8 @@ export const MyPetStatus = ({
               <MeetButton startAt="myHome" partnerAt={meetAt} />
             </RailKey>
             {history.length > 0 && (
-              <RailKey label="통계">
-                <DoodleButton label="받은 돌보기 통계" onClick={() => setIsHistoryOpen(true)}>
+              <RailKey label="기록">
+                <DoodleButton label="받은 돌보기 기록" onClick={() => setIsHistoryOpen(true)}>
                   <ChartIcon className="size-8" />
                 </DoodleButton>
               </RailKey>
@@ -248,7 +248,7 @@ export const MyPetStatus = ({
         }
       />
       {isHistoryOpen && (
-        <Modal label="받은 돌보기 통계" title={`${partnerIs} 해 준 돌보기`} onClose={() => setIsHistoryOpen(false)}>
+        <Modal label="받은 돌보기 기록" title={`${partnerIs} 해 준 돌보기`} onClose={() => setIsHistoryOpen(false)}>
           <HistoryList history={history} doneOnly />
         </Modal>
       )}

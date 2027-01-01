@@ -1,10 +1,10 @@
 import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { IPetAffection } from "@/features/pet/api";
-import { GiftStage } from "@/features/gifts/components/GiftStage";
 import { josa } from "@/shared/lib/josa";
-import { Button, cx, HeartIcon, Modal } from "@/shared/ui/ui";
+import { Button, cx, Modal } from "@/shared/ui/ui";
 import { AffectionIcon, ClaimedIcon, PadlockIcon, YarnBallIcon } from "./PetIcons";
 import { XP_GREEN, XpTrack } from "./XpTrack";
+import { YarnReceived } from "./YarnReceived";
 
 /** 애정 레벨 팝업. 돌보는 사람(canClaim)은 레벨마다 실타래 보상을 받는다. 받은 보상도 빼지 않고 연하게 남겨서 깬 레벨이 보이게 한다 */
 export const AffectionModal = ({
@@ -92,10 +92,12 @@ export const AffectionModal = ({
         </Button>
       </Modal>
       {/* Modal은 포털 없이 그 자리에 그려서, 레벨 팝업 안이 아니라 옆에 둬야 화면 전체를 덮는다. */}
-      {received && <LevelRewardReceived {...received} onClose={() => setReceived(undefined)} />}
+      {received && <YarnReceived points={received.points} note={levelNoteOf(received.levels)} onClose={() => setReceived(undefined)} />}
     </>
   );
 };
+
+const levelNoteOf = (levels: number[]) => (levels.length > 1 ? `애정 레벨 Lv.${levels[0]}부터 Lv.${levels[levels.length - 1]}까지 보상` : `애정 레벨 Lv.${levels[0]} 보상`);
 
 /** 레벨 보상 한 칸. 받을 수 있는 칸은 통째로 누르는 버튼이다 */
 const RewardTile = ({ level, points, bonus, claimed, isReached, disabled, onClaim }: NonNullable<IPetAffection["rewards"]>[number] & { isReached: boolean; disabled: boolean; onClaim: () => void }) => {
@@ -121,26 +123,3 @@ const RewardTile = ({ level, points, bonus, claimed, isReached, disabled, onClai
     </button>
   );
 };
-
-/** 레벨 보상을 받으면 띄우는 팝업. 운영자가 실타래를 보냈을 때 뜨는 팝업(GiftWatcher)과 같은 모양이다 */
-const LevelRewardReceived = ({ points, levels, onClose }: { points: number; levels: number[]; onClose: () => void }) => (
-  <Modal label="받은 실타래" onClose={onClose}>
-    <div className="flex animate-[gift-open_320ms_ease-out] flex-col items-center pt-2 text-center">
-      <GiftStage className="my-6 [--rays:16rem]">
-        <YarnBallIcon className="size-28 motion-safe:gift-sway" />
-      </GiftStage>
-      <p className="mt-3 flex items-center justify-center gap-1.5 text-[1.05rem] font-bold break-keep">
-        <span>실타래 {points.toLocaleString("ko-KR")}개를 받았어요</span>
-        <HeartIcon filled className="size-5 shrink-0 text-thread" />
-      </p>
-      <p className="mt-1.5 text-[0.9rem] break-keep text-muted">
-        {levels.length > 1 ? `애정 레벨 Lv.${levels[0]}부터 Lv.${levels[levels.length - 1]}까지 보상` : `애정 레벨 Lv.${levels[0]} 보상`}
-      </p>
-    </div>
-    <div className="mt-6 flex justify-center">
-      <Button variant="primary" onClick={onClose}>
-        고마워요
-      </Button>
-    </div>
-  </Modal>
-);
