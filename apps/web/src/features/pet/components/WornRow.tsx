@@ -20,7 +20,7 @@ export const WornRow = ({
   return (
     <div className="flex h-11 items-center gap-2">
       {/* 이름 길이가 달라도 색 견본이 같은 자리에서 시작하게 폭을 고정한다. */}
-      <div className={cx("min-w-0", color ? "w-24 shrink-0" : "flex-1")}>
+      <div className={cx("min-w-0", color ? "w-26 shrink-0" : "flex-1")}>
         <p className={cx("text-[0.9rem] leading-tight font-bold break-keep", colors.length > 1 ? "truncate" : "line-clamp-2")}>{name}</p>
         {colors.length > 1 && (
           <div role="radiogroup" aria-label="바꿀 색" className="mt-0.5 flex rounded-full bg-card p-0.5 shadow-[inset_0_0_0_var(--game-line-width)_var(--game-line)]">
@@ -31,7 +31,7 @@ export const WornRow = ({
                 role="radio"
                 aria-checked={item === color}
                 onClick={() => setLabel(item.label)}
-                className={cx("h-5 flex-auto rounded-full px-1 text-[0.7rem] whitespace-nowrap", TAP_AREA_ROW, item === color ? "bg-(--game-accent) font-bold text-(--game-ink-day)" : "text-muted")}
+                className={cx("h-5 flex-1 rounded-full text-[0.7rem] whitespace-nowrap", TAP_AREA_ROW, item === color ? "bg-(--game-accent) font-bold text-(--game-ink-day)" : "text-muted")}
               >
                 {item.label}
               </button>

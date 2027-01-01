@@ -101,7 +101,7 @@ export const HomeEditor = ({
             onClick={onSave}
             className="game-key ml-auto h-11 min-w-0 truncate rounded-full px-5 text-[1rem] font-bold outline-offset-2 transition-opacity [--key:#ffb65c] disabled:opacity-60 max-[359px]:px-1.5 max-[359px]:text-[0.8125rem]"
           >
-            {isSaving ? "저장하는 중" : "이렇게 꾸미기"}
+            {isSaving ? "저장하는 중" : "저장하기"}
           </button>
         }
         side={
