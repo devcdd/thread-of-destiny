@@ -192,7 +192,7 @@ const fireOn: IRoutine = {
       if (m.passed(at + 0.05) || m.passed(at + 0.16)) m.emit("dust", m.mouth(), { vx: 90, vy: 34, size: 0.35 });
     }
     if (puff > 0.3) m.shut();
-    m.face(puff > 0.3 ? "surprised" : t > 0.4 && t < KINDLED + 0.1 ? "focus" : isWarm || (t > PUFFS[1] + 0.4 && t < UP + 0.5) ? "happy" : undefined);
+    m.face(puff > 0.3 ? "surprised" : t > 0.4 && t < KINDLED + 0.1 ? "focus" : isWarm ? "tender" : t > PUFFS[1] + 0.4 && t < UP + 0.5 ? "proud" : undefined);
     if (isWarm && m.every(2.8)) m.emit("heart", m.body(-16, 26), { vx: -8, size: 0.7 });
     m.lens(0.4 * m.hold(0.1, UP, 0.7, 0.6), { x: m.toy.x - m.side * 22, y: m.toy.ground - 42 });
   },
@@ -293,7 +293,7 @@ const warm: Pick<IRoutine, "seconds" | "hit" | "busy" | "loop" | "onlook" | "pla
     m.hand("near", m.path([[0, m.hang("near")], [0.1, m.hang("near")], [0.4, m.body(24, 116)], [HEAT.from, near], [HEAT.to, near], [HEATED + 0.2, m.body(26, 118)], [HEATED + 0.66, m.hang("near")]]), shape);
     m.hand("far", m.path([[0, m.hang("far")], [0.12, m.hang("far")], [0.42, m.body(12, 116)], [HEAT.from, far], [HEAT.to, far], [HEATED + 0.2, m.body(12, 118)], [HEATED + 0.66, m.hang("far")]]), shape);
     m.look({ x: m.toy.x, y: m.toy.ground - 18 }, m.hold(0, HEATED, 0.2, 0.3) * (1 - 0.35 * rub));
-    m.face(t > 0.4 && t < HEATED + 0.4 ? "happy" : undefined);
+    m.face(t > 0.4 && t < HEATED + 0.4 ? "tender" : undefined);
     if (isIn && m.every(2.8)) m.emit("heart", m.body(-16, 26), { vx: -8, size: 0.7 });
     m.lens(0.4 * m.hold(0.1, HEATED, 0.7, 0.6), { x: m.toy.x - m.side * 22, y: m.toy.ground - 42 });
   },

@@ -126,7 +126,7 @@ export const farm: TRoutines = {
       if (m.passed(STOP + 0.25)) m.emit("note", m.body(-26, 14), { vx: -12, vy: -40, size: 0.8 });
 
       m.look(t < LIFTED - 0.2 || t > STOP + 0.4 ? { x: m.stood.x + m.side * BESIDE * m.scale, y: m.stood.ground } : { x: m.stood.x + m.side * 80 * m.scale, y: m.stood.ground - 40 }, m.hold(0, DROP, 0.25, 0.3));
-      m.face(glad > 0.4 ? "happy" : undefined);
+      m.face(glad > 0.4 ? "proud" : undefined);
       m.lens(0.45 * m.hold(0.2, DROP, 0.7, 0.5), { x: m.stood.x + m.side * 58 * m.scale, y: m.stood.ground - 100 * m.scale });
     },
   },

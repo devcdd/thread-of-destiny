@@ -90,7 +90,7 @@ const castleStages: readonly TStage[] = [
         m.haptic("soft");
       }
       m.look({ x: m.toy.x, y: m.toy.ground - 12 }, m.hold(0, 2.1, 0.2, 0.4));
-      m.face(t > 2.1 ? "happy" : t > 0.3 ? "focus" : undefined);
+      m.face(t > 2.1 ? "smile" : t > 0.3 ? "focus" : undefined);
     },
   },
   {
@@ -119,7 +119,7 @@ const castleStages: readonly TStage[] = [
         m.haptic("soft");
       }
       m.look({ x: m.toy.x, y: m.toy.ground - 34 }, m.hold(0, 2.3, 0.2, 0.4));
-      m.face(t > 2.15 ? "happy" : t > 0.3 ? "focus" : undefined);
+      m.face(t > 2.15 ? "smile" : t > 0.3 ? "focus" : undefined);
     },
   },
   {
@@ -142,7 +142,7 @@ const castleStages: readonly TStage[] = [
       if (m.passed(2)) m.emit("star", m.body(30, 40), { vx: 20, vy: -50, size: 0.8 });
       if (m.passed(2.22)) m.emit("heart", m.body(-24, 26), { vx: -14, vy: -46, size: 0.8 });
       m.look({ x: m.toy.x, y: m.toy.ground - 50 }, m.hold(0.4, 3, 0.3, 0.4));
-      m.face(t > 0.5 && t < 1.2 ? "focus" : t > 1.6 ? "happy" : undefined);
+      m.face(t > 0.5 && t < 1.2 ? "focus" : t > 1.6 ? "proud" : undefined);
     },
   },
 ];
@@ -202,7 +202,7 @@ const snowStages: readonly TStage[] = [
       }
       if (m.passed(2.5)) m.emit("sweat", m.body(18, 22), { vx: 16, vy: -14, size: 0.7 });
       m.look({ x: x, y: m.toy.ground - r }, m.hold(0, 2.2, 0.2, 0.4));
-      m.face(t > 2.3 ? "happy" : t > 0.3 ? "focus" : undefined);
+      m.face(t > 2.3 ? "smile" : t > 0.3 ? "focus" : undefined);
     },
   },
   {
@@ -250,7 +250,7 @@ const snowStages: readonly TStage[] = [
         m.haptic("soft");
       }
       m.look({ x: m.toy.x, y: m.toy.ground - (t < 0.9 ? 10 : 70) }, m.hold(0, 2.7, 0.2, 0.4));
-      m.face(t > 0.86 && t < 1.66 ? "wince" : t > 2.6 ? "happy" : "focus");
+      m.face(t > 0.86 && t < 1.66 ? "wince" : t > 2.6 ? "smile" : "focus");
     },
   },
   {
@@ -281,7 +281,7 @@ const snowStages: readonly TStage[] = [
       if (m.passed(2.42)) m.emit("heart", m.body(28, 34), { vx: 18, vy: -48, size: 0.9 });
       if (m.passed(2.62)) m.emit("heart", m.body(-24, 28), { vx: -14, vy: -44, size: 0.7 });
       m.look({ x: m.toy.x, y: m.toy.ground - 84 }, m.hold(0.3, 3.3, 0.3, 0.4));
-      m.face(t > 2 ? "happy" : t > 0.6 && t < 1.3 ? "focus" : undefined);
+      m.face(t > 2 ? "proud" : t > 0.6 && t < 1.3 ? "focus" : undefined);
     },
   },
 ];
@@ -349,7 +349,7 @@ const putStone = (index: number): TStage => {
       if (isLast) for (const at of [0.6 + Math.PI / 10, 0.6 + Math.PI / 5]) if (m.passed(free + at)) m.sound("tap", { loudness: 0.35 });
       if (isLast && m.passed(free + 0.7)) m.emit("sparkle", m.body(30, 50), { vx: 10, vy: -30, size: 0.8 });
       m.look({ x: m.toy.x, y: m.toy.ground + (t < grab ? 8 : y) }, m.hold(0, seconds - 0.5, 0.2, 0.4));
-      m.face(t > hit - 0.4 && t < free ? "focus" : t > free + 0.3 ? "happy" : undefined);
+      m.face(t > hit - 0.4 && t < free ? "focus" : t > free + 0.3 ? "smile" : undefined);
     },
   };
 };

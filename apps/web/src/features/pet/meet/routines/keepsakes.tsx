@@ -71,7 +71,7 @@ export const wish: IRoutine = {
     if (t > PRAY.from && t < PRAY.to && m.every(0.7)) m.emit("sparkle", m.body(-26 + 52 * ((t * 1.7) % 1), 46), { vy: -26, size: 0.45 });
     if (pray > 0.5) m.shut();
     else m.look(t < 0.8 ? { x: m.stood.x + m.side * 12 * m.scale, y: m.stood.ground - 110 * m.scale } : { x: m.target.x, y: m.toy.ground + wishSpot(m.value)[1] }, m.hold(0.1, 4.2, 0.3, 0.3));
-    m.face(t > 1.1 && t < 1.9 ? "focus" : t > 0.4 ? "happy" : undefined);
+    m.face(t > 1.1 && t < 1.9 ? "focus" : t > PRAY.to ? "happy" : t > PRAY.from ? "tender" : t > 0.4 ? "smile" : undefined);
     m.lens(0.45 * m.hold(0.1, 4, 0.6, 0.5), { x: m.stood.x + m.side * 12 * m.scale, y: m.stood.ground - 112 * m.scale });
   },
 };
@@ -120,7 +120,7 @@ export const lock: IRoutine = {
     for (const at of TUGS) if (m.passed(at)) m.sound("tap", { loudness: 0.35 });
     if (m.passed(3.2)) m.emit("heart", m.body(20, 26), { vx: 14, vy: -46, size: 0.9 });
     m.look(t < 0.84 ? { x: m.stood.x + m.side * 24 * m.scale, y: m.stood.ground - 110 * m.scale } : { x: m.target.x, y: m.toy.ground + up }, m.hold(0.1, 3.9, 0.3, 0.3));
-    m.face(t > 0.9 && t < 2.1 ? "focus" : t > 0.4 ? "happy" : undefined);
+    m.face(t > 0.9 && t < 2.1 ? "focus" : t > 2.9 ? "proud" : t > 2.1 ? "tender" : t > 0.4 ? "smile" : undefined);
     m.lens(0.45 * m.hold(0.1, 3.6, 0.6, 0.5), { x: m.stood.x + m.side * 16 * m.scale, y: m.stood.ground - (112 - 34 * low * down) * m.scale });
   },
 };
@@ -175,7 +175,7 @@ export const mailbox: IRoutine = {
     if (t < 0.9) m.look({ x: m.stood.x + m.side * 16 * m.scale, y: m.stood.ground - 116 * m.scale }, m.span(0.2, 0.5));
     else m.look({ x: m.toy.x + 4, y: m.toy.ground + SLOT_Y }, m.hold(0.9, 3.6, 0.2, 0.3));
     if (kiss > 0.5) m.shut();
-    m.face(t > 1.1 && t < PUSH + 0.1 ? "focus" : t > 0.4 ? "happy" : undefined);
+    m.face(t > 1.1 && t < PUSH + 0.1 ? "focus" : t > FLAG.up ? "shy" : t > PUSH ? "smile" : t > 0.4 ? "tender" : undefined);
     m.lens(0.45 * m.hold(0.1, 3.4, 0.6, 0.5), { x: m.stood.x + m.side * 20 * m.scale, y: m.stood.ground - 108 * m.scale });
   },
 };

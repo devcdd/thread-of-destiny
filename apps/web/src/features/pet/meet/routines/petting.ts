@@ -137,7 +137,7 @@ const petting = ({ stand, height, squats, lean, sinks, rest, behind, ...front }:
     m.hand("far", m.path([[0.1, m.hang("far")], [sinks, knee], [UP, knee], [UP + 0.4, m.hang("far")]]));
 
     m.look(placeOf(m, head), track(t, [[0, 0], [0.16, 1], [UP + 0.2, 1], [SECONDS, 0]]));
-    if (glad > 0.5) m.face("munch");
+    if (glad > 0.5) m.face("tender");
     if (t < TOUCH) m.tell({});
     m.lens(0.5 * m.hold(0.1, UP, 0.6, 0.5), { x: (m.stood.x + m.toy.x) / 2, y: m.stood.ground - 84 * m.scale });
   },

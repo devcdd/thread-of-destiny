@@ -89,7 +89,7 @@ export const bubbles: IRoutine = {
     else if (t < to + 0.1) m.look({ x: m.stood.x + side * 90 * m.scale, y: m.stood.ground - 155 * m.scale }, 1.1);
     else if (t < poke - 0.5) m.look({ x: m.stood.x + side * 130 * m.scale, y: m.stood.ground - 260 * m.scale });
     else if (t < poke + 0.1) m.look({ x: m.stood.x + side * 40 * m.scale, y: m.stood.ground - 150 * m.scale }, 1.4);
-    m.face(blowing > 0.1 ? "focus" : t > poke - 0.02 && t < poke + 0.12 ? "wince" : glad > 0.3 || gaze > 0.4 ? "happy" : undefined);
+    m.face(blowing > 0.1 ? "focus" : t > poke - 0.02 && t < poke + 0.12 ? "wince" : glad > 0.3 ? "happy" : gaze > 0.4 ? "smile" : undefined);
     if (inhale > 0.2) m.cheek(3.4 * inhale);
     m.lens(0.4 * m.hold(0.1, 4.9, 0.7, 0.6), { x: m.stood.x + side * 24 * m.scale, y: m.stood.ground - 130 * m.scale });
   },

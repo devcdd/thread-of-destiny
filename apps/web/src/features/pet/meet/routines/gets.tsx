@@ -108,7 +108,7 @@ export const claw: IRoutine = {
     else if (isWon && t < WON.reach + 0.2) m.look({ x: m.toy.x, y: m.toy.ground - 16 }, m.span(JUDGED + 0.1, JUDGED + 0.3));
     else if (proud > 0.3) m.look({ x: m.stood.x, y: m.stood.ground - 230 * m.scale }, 0.7);
     if (sulk > 0.6 && t > JUDGED + 0.44) m.shut();
-    m.face(jolt > 0.2 ? "surprised" : proud > 0.3 ? "happy" : sulk > 0.3 ? "wince" : t > grip && t < JUDGED ? "focus" : undefined);
+    m.face(jolt > 0.2 ? "surprised" : proud > 0.3 ? "proud" : sulk > 0.3 ? "wince" : t > grip && t < JUDGED ? "focus" : undefined);
     m.lens(0.4 * m.hold(0.1, (isWon ? WON.end : LOST) - 0.6, 0.7, 0.5), { x: m.stood.x + side * 16, y: m.stood.ground - 118 * m.scale });
   },
 };

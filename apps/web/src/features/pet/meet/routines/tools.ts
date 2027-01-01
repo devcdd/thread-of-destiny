@@ -410,7 +410,7 @@ export const guitar: IRoutine = {
     if (reach > 0.3) m.look({ x: m.toy.x, y: m.toy.ground - 50 }, reach);
     else m.look({ x: m.stood.x + 40 * m.scale, y: m.stood.ground - (loopBeat > 4 ? 190 : 110) * m.scale }, 0.9 * held);
     if (ring > 0.5) m.shut();
-    m.face(held > 0.6 ? "happy" : undefined);
+    m.face(held > 0.6 ? "smile" : undefined);
     m.lens(0.4 * m.hold(0.1, PUT_BACK - 0.3, 0.7, 0.6), { x: m.stood.x + 10 * m.scale, y: m.stood.ground - 112 * m.scale });
   },
 };

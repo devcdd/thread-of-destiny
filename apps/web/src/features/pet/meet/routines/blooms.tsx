@@ -65,7 +65,7 @@ export const flowers: IRoutine = {
 
     if (t < free + 0.3) m.look({ x: head.x, y: head.y }, m.span(0, 0.2));
     if (t > near + 0.1 && t < out - 0.04) m.shut();
-    m.face(sigh > 0.3 || glad > 0.3 ? "happy" : undefined);
+    m.face(sigh > 0.3 ? "tender" : glad > 0.3 ? "happy" : undefined);
     m.lens(0.55 * m.hold(0.1, free + 0.1, 0.7, 0.6), { x: m.stood.x + side * 24 * m.scale, y: m.stood.ground - 90 * m.scale });
   },
 };
@@ -130,7 +130,7 @@ export const sunflowers: IRoutine = {
     if (t < give) m.look(head, m.span(0, 0.24) * (tall > 0.3 ? 1.2 : 1));
     else if (t > lean && t < done) m.look({ x: m.stood.x + side * 50, y: m.stood.ground - 360 * m.scale });
     if (laugh > 0.4) m.shut();
-    m.face(tall > 0.3 ? "focus" : laugh > 0.3 || cuddle > 0.3 ? "happy" : undefined);
+    m.face(tall > 0.3 ? "focus" : laugh > 0.3 ? "happy" : cuddle > 0.3 ? "tender" : undefined);
     m.lens(0.3 * m.hold(0.1, done, 0.7, 0.6), { x: m.stood.x + side * 24 * m.scale, y: m.stood.ground - 130 * m.scale });
   },
 };
@@ -222,7 +222,7 @@ export const bouquet: IRoutine = {
     else if (t > PICKS[0] && t < sniff) m.look({ x: m.stood.x + side * 40 * m.scale, y: m.stood.ground - 150 * m.scale }, 1.2);
     else if (showing > 0.3) m.look({ x: m.stood.x + side * 50 * m.scale, y: m.stood.ground - 130 * m.scale }, 1.1);
     if (smelling > 0.6) m.shut();
-    m.face((t > sniff + 0.4 && t < back - 0.4) || pondering > 0.5 ? "happy" : undefined);
+    m.face(t > sniff + 0.4 && t < back - 0.4 ? "tender" : pondering > 0.5 ? "smile" : undefined);
     m.lens(0.42 * m.hold(0.1, back - 0.2, 0.7, 0.6), { x: m.stood.x + side * 18 * m.scale, y: m.stood.ground - 125 * m.scale });
   },
 };

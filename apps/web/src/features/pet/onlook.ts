@@ -59,7 +59,7 @@ export const onlookAt = (kind: TOnlook, t: number): IOnlookPose => {
     case "watch": {
       // 가끔 고개를 갸웃하고 몸을 조금 내밀어 들여다본다.
       const peer = track(t % 4.6, [[1.1, 0], [1.6, 1], [2.9, 1], [3.5, 0]]);
-      return { turn: 0.42, gaze: 1, tilt: 0.05 * peer, bend: 1.5 + 2.5 * peer, bow: 2 * peer, face: peer > 0.5 ? "happy" : undefined };
+      return { turn: 0.42, gaze: 1, tilt: 0.05 * peer, bend: 1.5 + 2.5 * peer, bow: 2 * peer, face: peer > 0.5 ? "smile" : undefined };
     }
     case "listen": {
       const sway = Math.sin((t / SWAY) * Math.PI * 2);
@@ -67,12 +67,12 @@ export const onlookAt = (kind: TOnlook, t: number): IOnlookPose => {
       const bob = Math.sin((t / SWAY) * Math.PI * 8);
       // 두 손을 앞에 모아 쥐고 몸을 맡긴다.
       const clasp = { y: 131, k: on, layer: 1, elbow: 0.22 } as const;
-      return { turn: 0.24, gaze: 0.5, tilt: 0.075 * late * on, bend: 4.2 * sway * on, crouch: (1.5 + 1.5 * bob) * on, headY: 0.9 * bob * on, near: { ...clasp, x: 3 }, far: { ...clasp, x: -3 }, face: "happy", isShut: t % 7 > 3.4 && t % 7 < 5.4 };
+      return { turn: 0.24, gaze: 0.5, tilt: 0.075 * late * on, bend: 4.2 * sway * on, crouch: (1.5 + 1.5 * bob) * on, headY: 0.9 * bob * on, near: { ...clasp, x: 3 }, far: { ...clasp, x: -3 }, face: "smile", isShut: t % 7 > 3.4 && t % 7 < 5.4 };
     }
     case "gaze": {
       // 손차양을 하고 올려다보다가, 팔이 아프면 내리고 본다.
       const shade = track(t % 6.4, [[0.3, 0], [0.72, 1, easeOut], [3.6, 1], [4.1, 0]]);
-      return { turn: 0.3, gaze: 1, headY: -1.5 * on, stretch: 0.014 * on, rise: 1.5 * shade, tilt: -0.03, near: { x: 21, y: 24, k: shade, layer: 1, elbow: 1.1 }, face: shade > 0.5 ? undefined : "happy" };
+      return { turn: 0.3, gaze: 1, headY: -1.5 * on, stretch: 0.014 * on, rise: 1.5 * shade, tilt: -0.03, near: { x: 21, y: 24, k: shade, layer: 1, elbow: 1.1 }, face: shade > 0.5 ? undefined : "smile" };
     }
     case "clap": {
       const beat = Math.abs(Math.cos((t / CLAP_GAP) * Math.PI));

@@ -217,7 +217,7 @@ export const ramen: IRoutine = {
       m.cheek(4.2 * chewing + chew, "far");
     }
     if (drinking > 0.5 || sigh > 0.5) m.shut();
-    m.face(blowing > 0.3 ? "focus" : slurping > 0.3 ? "bite" : chewing > 0.2 ? "munch" : sigh > 0.3 ? "happy" : undefined);
+    m.face(blowing > 0.3 ? "focus" : slurping > 0.3 ? "bite" : chewing > 0.2 ? "munch" : sigh > 0.3 ? "tender" : undefined);
     closeUp(m, 0.55, 5.2);
   },
 };
@@ -309,7 +309,7 @@ export const candy: IRoutine = {
       m.shut();
       m.cheek(1.8 * melting);
     }
-    m.face(startled > 0.3 ? "surprised" : diving > 0.3 ? "bite" : melting > 0.3 || glad > 0.3 || admire > 0.5 ? "happy" : t > eat - 0.14 && t < eat + 0.14 ? "bite" : undefined);
+    m.face(startled > 0.3 ? "surprised" : diving > 0.3 ? "bite" : admire > 0.5 ? "smile" : melting > 0.3 || glad > 0.3 ? "happy" : t > eat - 0.14 && t < eat + 0.14 ? "bite" : undefined);
     closeUp(m, 0.55, 4.5);
   },
 };
@@ -412,7 +412,7 @@ export const fishcake: IRoutine = {
     else if (proud > 0.3) m.look({ x: m.stood.x + side * 60 * m.scale, y: m.stood.ground - 200 * m.scale }, 1.2);
     if (chewing > 0.1) m.cheek(3.4 * chewing + chew);
     if (swallowed > 0.4) m.shut();
-    m.face(blowing > 0.3 ? "focus" : hot > 0.3 ? "surprised" : bite > 0.2 || rip > 0.2 ? "bite" : proud > 0.3 ? "happy" : chewing > 0.2 ? "munch" : undefined);
+    m.face(blowing > 0.3 ? "focus" : hot > 0.3 ? "surprised" : bite > 0.2 || rip > 0.2 ? "bite" : proud > 0.3 ? "proud" : chewing > 0.2 ? "munch" : undefined);
     closeUp(m, 0.5, 4.6);
   },
 };

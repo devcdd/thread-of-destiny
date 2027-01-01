@@ -47,7 +47,7 @@ export const shell = (id: keyof typeof SHELLS) =>
       if (at > LISTEN + 0.12 && at < LISTENED) m.shut();
       if (m.passed(SHELL_RAISED + LISTEN + 0.18)) m.emit("note", m.body(38, 24), { vx: 16, vy: -36, size: 0.7 });
       if (m.passed(SHELL_RAISED + LISTEN + 0.62)) m.emit("note", m.body(34, 16), { vx: 22, vy: -40, size: 0.6 });
-      m.face(at > LISTEN ? "happy" : undefined);
+      m.face(at > LISTEN ? "smile" : undefined);
     },
   });
 
@@ -81,7 +81,7 @@ export const acorn = pickUp({
   extra(m) {
     if (m.passed(ACORN_GRAB)) m.emit("leaf", m.floor(28, 4), { vx: 18, vy: -40, size: 0.5 });
     if (m.passed(ACORN_RAISED + 0.66)) m.emit("sparkle", m.body(38, 18), { vy: -12, size: 0.55 });
-    m.face(m.t > ACORN_RAISED + 0.5 ? "happy" : undefined);
+    m.face(m.t > ACORN_RAISED + 0.5 ? "proud" : undefined);
   },
 });
 
@@ -217,7 +217,7 @@ export const apple: IRoutine = { ...pickUp({
     for (const rub of [0.1, 0.3, 0.5]) if (m.passed(APPLE_RAISED + rub)) m.sound("tap", { loudness: 0.35 });
     if (m.passed(APPLE_RAISED + 0.86)) m.emit("sparkle", m.body(36, 50), { vy: -14, size: 0.7 });
     if (m.passed(APPLE_RAISED + 1.02)) m.emit("heart", m.body(-22, 18), { vx: -10, vy: -44, size: 0.7 });
-    m.face(m.t > 0.3 && m.t < APPLE_GRAB ? "focus" : at > 0.7 ? "happy" : undefined);
+    m.face(m.t > 0.3 && m.t < APPLE_GRAB ? "focus" : at > 0.7 ? "proud" : undefined);
   },
 }), umbrella: "aside" };
 
