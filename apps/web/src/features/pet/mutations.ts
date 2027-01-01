@@ -13,14 +13,21 @@ import { emitTaskDone } from "@/features/pet/taskBus";
 import type { ITaskNews, ITasks } from "@/features/pet/tasks";
 import { queryKeys } from "@/shared/api/queryClient";
 
-/**
- * waitSeconds가 없는 응답으로 pet을 고친다.
- * 화면은 pet을 받은 시각(dataUpdatedAt)부터 남은 시간을 세므로, 그 시각을 그대로 둬야 남은 시간이 다시 늘어나지 않는다
- */
-const patchPet = (client: QueryClient, patch: (pet: IPet) => IPet) =>
-  client.setQueryData<IPet>(queryKeys.pet, prev => (prev ? patch(prev) : prev), { updatedAt: client.getQueryState(queryKeys.pet)?.dataUpdatedAt });
-
 const refetchPet = (client: QueryClient) => client.invalidateQueries({ queryKey: queryKeys.pet });
+
+/**
+ * 쓰기의 답으로 pet을 고친다. 고치기 전에 시작된 다시 받기는 예전 값을 들고 와서 덮을 수 있어서, 버리고 새로 받는다.
+ * 답에 waitSeconds가 없으면 updatedAt에 pet을 받은 시각을 그대로 넘긴다. 화면은 그 시각부터 남은 시간을 센다
+ */
+const changePet = async (client: QueryClient, patch: (pet: IPet) => IPet, updatedAt?: number) => {
+  const wasFetching = client.isFetching({ queryKey: queryKeys.pet }) > 0;
+  if (wasFetching) await client.cancelQueries({ queryKey: queryKeys.pet });
+  client.setQueryData<IPet>(queryKeys.pet, prev => (prev ? patch(prev) : prev), { updatedAt });
+  if (wasFetching) void refetchPet(client);
+};
+
+/** waitSeconds가 없는 응답으로 pet을 고친다 */
+const patchPet = (client: QueryClient, patch: (pet: IPet) => IPet) => changePet(client, patch, client.getQueryState(queryKeys.pet)?.dataUpdatedAt);
 
 /** 실타래를 받거나 쓴 뒤에 부른다. 실타래 수와 주고받은 기록, 캐릭터 모습은 gifts에도 있어서 수는 바로 고치고 나머지는 다시 받는다 */
 const syncGifts = (client: QueryClient, points: number) => {
@@ -36,7 +43,7 @@ const applyTask = async (client: QueryClient, news: (ITasks & Partial<ITaskNews>
   await client.cancelQueries({ queryKey: queryKeys.petTasks });
   client.setQueryData<ITasks>(queryKeys.petTasks, tasks);
   if (!done || points === undefined) return;
-  patchPet(client, prev => ({ ...prev, points }));
+  await patchPet(client, prev => ({ ...prev, points }));
   syncGifts(client, points);
   emitTaskDone({ ...tasks, done, earned, points });
 };
@@ -54,18 +61,21 @@ export const useApplyTask = () => {
 export const useCarePetMutation = ({ onLevelUp, onXp }: { onLevelUp?: (level: number) => void; onXp?: (action: TPetAction, xp: number) => void } = {}) => {
   const client = useQueryClient();
   return useMutation({
-    mutationFn: ({ action, count = 1 }: { action: TPetAction; count?: number }) => carePet(action, count),
-    onSuccess: async ({ task, ...next }, { action }) => {
-      // 돌보는 사이에 시작된 다시 받기는 돌보기 전 값을 들고 와서 방금 돌본 결과를 덮을 수 있다. 버리고 아래에서 새로 받는다.
-      const wasFetching = client.isFetching({ queryKey: queryKeys.pet }) > 0;
-      if (wasFetching) await client.cancelQueries({ queryKey: queryKeys.pet });
+    mutationFn: async ({ action, count = 1 }: { action: TPetAction; count?: number }) => {
+      // 답을 기다리는 사이에 다시 받은 pet에 이번에 오른 경험치가 먼저 들어 있을 수 있어서, 보내기 전의 것과 견준다.
       const before = client.getQueryData<IPet>(queryKeys.pet)?.affection;
-      client.setQueryData<IPet>(queryKeys.pet, prev => (prev ? { ...prev, ...next } : prev));
+      return { ...(await carePet(action, count)), before };
+    },
+    // 답이 뒤바뀌어 오면 먼저 한 돌보기의 답이 나중 것을 덮어서 차례로 보낸다.
+    scope: { id: "pet-care" },
+    onSuccess: async ({ task, before, ...next }, { action }) => {
+      await changePet(client, prev => ({ ...prev, ...next }));
       if (before && next.affection && next.affection.xp > before.xp) onXp?.(action, next.affection.xp - before.xp);
       if (before && next.affection && next.affection.level > before.level) onLevelUp?.(next.affection.level);
       await applyTask(client, task);
-      if (wasFetching) void refetchPet(client);
     },
+    // 다른 기기에서 먼저 돌봐서 거절됐으면 게이지와 남은 시간이 화면이 아는 것과 다르다.
+    onError: () => void refetchPet(client),
   });
 };
 
@@ -81,8 +91,8 @@ export const useClaimPetLevelRewardMutation = () => {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (level?: number) => claimPetLevelReward(level),
-    onSuccess: result => {
-      patchPet(client, prev => ({ ...prev, affection: result.affection, points: result.points }));
+    onSuccess: async result => {
+      await patchPet(client, prev => ({ ...prev, affection: result.affection, points: result.points }));
       syncGifts(client, result.points);
     },
     onError: () => void refetchPet(client),
@@ -98,7 +108,7 @@ export const useClaimPetBadgesMutation = () => {
       // 받기 전에 시작된 다시 받기가 예전 단계로 덮지 않게 버린다. 답에 지금 상태가 다 들어 있다.
       await client.cancelQueries({ queryKey: queryKeys.petBadges });
       client.setQueryData<IBadges>(queryKeys.petBadges, state);
-      patchPet(client, prev => ({ ...prev, points, badgesReady: readyCountOf(state.badges) }));
+      await patchPet(client, prev => ({ ...prev, points, badgesReady: readyCountOf(state.badges) }));
       syncGifts(client, points);
     },
     // 다른 기기에서 먼저 받았으면 받은 모습으로 다시 그린다.
@@ -121,8 +131,8 @@ export const usePutPartnerCharacterMutation = () => {
   const client = useQueryClient();
   return useMutation({
     mutationFn: putPartnerCharacter,
-    onSuccess: ({ character }) => {
-      patchPet(client, prev => ({ ...prev, character }));
+    onSuccess: async ({ character }) => {
+      await patchPet(client, prev => ({ ...prev, character }));
       void client.invalidateQueries({ queryKey: queryKeys.gifts });
     },
   });
@@ -132,8 +142,8 @@ export const useSwapPetGenderMutation = () => {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (to: TPetGender) => swapPetGender(to),
-    onSuccess: result => {
-      patchPet(client, prev => ({ ...prev, gender: result.gender, character: result.character, points: result.points }));
+    onSuccess: async result => {
+      await patchPet(client, prev => ({ ...prev, gender: result.gender, character: result.character, points: result.points }));
       syncGifts(client, result.points);
     },
     // 답을 받지 못한 앞선 요청으로 이미 바뀌어 있으면 그 성별로 다시 받는다.
@@ -145,8 +155,8 @@ export const usePickPetGenderMutation = () => {
   const client = useQueryClient();
   return useMutation({
     mutationFn: (gender: TPetGender) => pickPetGender(gender),
-    onSuccess: result => {
-      patchPet(client, prev => ({ ...prev, gender: result.gender, character: result.character, stats: result.stats }));
+    onSuccess: async result => {
+      await patchPet(client, prev => ({ ...prev, gender: result.gender, character: result.character, stats: result.stats }));
       void client.invalidateQueries({ queryKey: queryKeys.gifts });
     },
     // 다른 기기에서 먼저 골랐으면 그 성별로 다시 받는다.
@@ -158,8 +168,8 @@ export const useRenamePetMutation = () => {
   const client = useQueryClient();
   return useMutation({
     mutationFn: renamePet,
-    onSuccess: result => {
-      patchPet(client, prev => ({ ...prev, name: result.name, points: result.points, renamePrice: result.renamePrice }));
+    onSuccess: async result => {
+      await patchPet(client, prev => ({ ...prev, name: result.name, points: result.points, renamePrice: result.renamePrice }));
       syncGifts(client, result.points);
     },
   });
@@ -238,7 +248,7 @@ export const useMeetFindMutation = () => {
       client.setQueryData<IFind[]>(queryKeys.meetFinds, finds => finds && withFound(finds, found, new Date().toISOString()));
       if (wasFetching) void client.invalidateQueries({ queryKey: queryKeys.meetFinds });
       if (found.reward > 0) {
-        patchPet(client, prev => ({ ...prev, points: found.points }));
+        await patchPet(client, prev => ({ ...prev, points: found.points }));
         syncGifts(client, found.points);
       }
       await applyTask(client, task);
@@ -322,7 +332,7 @@ export const useHarvestGardenMutation = () => {
     mutationFn: harvestGarden,
     onSuccess: async ({ task, points, ...garden }) => {
       await syncGarden(client, garden);
-      patchPet(client, prev => ({ ...prev, points }));
+      await patchPet(client, prev => ({ ...prev, points }));
       syncGifts(client, points);
       await applyTask(client, task);
     },
@@ -423,8 +433,8 @@ export const usePetCheckoutMutation = () => {
   const client = useQueryClient();
   return useMutation({
     mutationFn: checkoutPetItems,
-    onSuccess: ({ points, owned, mineOwned, character, home, homeItems }) => {
-      patchPet(client, prev => ({
+    onSuccess: async ({ points, owned, mineOwned, character, home, homeItems }) => {
+      await patchPet(client, prev => ({
         ...prev,
         points,
         owned,
