@@ -283,8 +283,8 @@ const backs = {
     const side = (sx, d) => {
       const at = flip(sx);
       const s = {
-        // 다발 사이 틈으로 옷이 비치지 않게 아래에 까는 다발
-        under: at(wave([1.0, 0.3], 2.5, { mean: [86, 92, 92], sway: [0, 20, 20], period: 1.3, phase: 0.4 })),
+        // 다발 사이 틈으로 옷이 비치지 않게 아래에 까는 덩어리. 다발의 바깥 윤곽보다 안쪽에 두어 실루엣은 그대로다
+        under: at([[0.84, 0.3], [1.18, 0.34], [1.3, 0.62], [1.22, 0.95], [1.3, 1.25], [1.27, 1.5], [1.08, 1.66], [0.9, 1.69], [0.74, 1.62], [0.78, 1.46], [0.74, 1.2], [0.78, 0.9], [0.9, 0.6]]),
         outer: at(wave([0.74, 0.06], 4.15 + d * 2, { mean: [60, 78, 84, 94, 98], sway: [0, 20, 44, 46, 44], period: 1.35, phase: 0.5 + d, hook: -100, hookFrom: 0.82 })),
         mid: at(wave([0.84, 0.14], 4.2 - d, { mean: [76, 86, 92, 96, 94], sway: [0, 20, 44, 46, 42], period: 1.28, phase: 0.18 + d, hook: 110, hookFrom: 0.84 })),
         inner: at(wave([0.98, 0.24], 3.75 + d, { mean: [90, 97, 99, 92], sway: [0, 28, 44, 42], period: 1.22, phase: 0.62 - d, hook: -95, hookFrom: 0.82 })),
@@ -293,7 +293,7 @@ const backs = {
       return {
         s,
         pieces: [
-          ...ribbon(s.under, 0.62, { root: 0.4, belly: 0.5, sharp: 2, rim: 1 }),
+          mass(s.under),
           ...ribbon(s.outer, 0.46, { root: 0.6, belly: 0.5, sharp: 1.7, rim: 0.2, forks: [[sx * 0.17, 0.95, 0.34], [sx * -0.16, 0.9, 0.3]], lines: [[sx * 0.3, 0.3, 0.72], [sx * -0.3, 0.5, 0.86]], shine: [[0.3, 0.44, 0.032]] }),
           ...ribbon(s.inner, 0.36, { root: 0.3, belly: 0.5, sharp: 1.7, rim: 0.16, forks: [[sx * -0.16, 0.92, 0.36]], lines: [[sx * 0.1, 0.36, 0.8]], shine: [[0.5, 0.64, 0.03]] }),
           ...ribbon(s.mid, 0.44, { root: 0.6, belly: 0.5, sharp: 1.7, rim: 0.2, forks: [[sx * -0.16, 0.94, 0.34]], lines: [[sx * 0.3, 0.26, 0.6], [sx * -0.25, 0.45, 0.84]], shine: [[0.3, 0.42, 0.03], [0.58, 0.7, 0.034]] }),
@@ -328,7 +328,7 @@ const backs = {
     const side = (sx, d, { midTurn, innerTurn, innerLength }) => {
       const at = flip(sx);
       const s = {
-        under: at(wave([1.02, 0.34], 2.45, { mean: [84, 88, 92], sway: [0, 20, 20], period: 1.4, phase: 0.4 })),
+        under: at([[0.86, 0.34], [1.2, 0.36], [1.34, 0.65], [1.26, 0.9], [1.32, 1.2], [1.22, 1.44], [1.0, 1.44], [0.86, 1.47], [0.66, 1.43], [0.68, 1.26], [0.8, 1.05], [0.86, 0.8], [0.9, 0.6]]),
         outer: at(wave([0.74, 0.06], 3.95 + d, { mean: [60, 76, 76, 92, 98], sway: [0, 0, 44, 66, 64], period: 1.5, phase: 0.42 + d, hook: 200, hookFrom: 0.76 })),
         mid: at(wave([0.84, 0.14], 4.6 - d, { mean: [76, 84, 88, 97, 97], sway: [0, 0, 46, 62, 52], period: 1.42, phase: 0.2 + d, hook: midTurn, hookFrom: 0.79 })),
         inner: at(wave([0.98, 0.24], innerLength, { mean: [90, 98, 96, 90], sway: [0, 8, 56, 56], period: 1.36, phase: 0.6 - d, hook: innerTurn, hookFrom: 0.71 })),
@@ -337,7 +337,7 @@ const backs = {
       return {
         s,
         pieces: [
-          ...ribbon(s.under, 0.68, { root: 0.4, belly: 0.5, sharp: 2.4, rim: 1 }),
+          mass(s.under),
           ...ribbon(s.outer, 0.48, { root: 0.6, belly: 0.55, sharp: 1.8, rim: 0.2, forks: [[sx * 0.15, 0.95, 0.34], [sx * -0.14, 0.88, 0.3]], lines: [[sx * 0.3, 0.3, 0.76], [sx * -0.3, 0.5, 0.88]], shine: [[0.4, 0.56, 0.038]] }),
           ...ribbon(s.inner, 0.36, { root: 0.3, belly: 0.55, sharp: 1.8, rim: 0.16, forks: [[sx * 0.19, 0.9, 0.36], [sx * 0.1, 0.95, 0.3]], lines: [[sx * 0.1, 0.36, 0.82]], shine: [[0.56, 0.7, 0.03]] }),
           ...ribbon(s.cross, 0.24, { root: 0.3, belly: 0.5, sharp: 1.6, rim: 0.25 }),
