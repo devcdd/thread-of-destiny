@@ -41,6 +41,8 @@ export interface IMeetFrame {
   /** 그림 한 칸의 CSS 픽셀 수 */
   zoom: number;
   ratio: number;
+  /** 위쪽 버튼 줄이 가리는 높이(CSS px) */
+  clearTop?: number;
   view: ISceneView;
   /** 둘이 다정하게 붙어 있어서 카메라가 다가간 정도. 1에 가까울수록 이름표가 옅어지고 가장자리가 물든다 */
   lean: number;
@@ -99,6 +101,9 @@ const boxOf = ({ place }: TActor): IBox => {
   const middle = toStage(place, 100, 105);
   return { left: middle.x - 120 * size, right: middle.x + 120 * size, top: middle.y - 140 * size, bottom: middle.y + 125 * size };
 };
+
+/** 위쪽 버튼 줄과 길목 이름표의 아래 끝 사이(CSS px) */
+const LABEL_ROOM = 34;
 
 const INK = "#4a3a34";
 /** 풍경 위에 뜨는 글자 칸의 잉크 선과 납작한 그림자. 길이는 CSS 픽셀이고, DOM으로 그린 버튼과 말풍선에 맞춰 index.css의 --game-line-day, --game-line-width, --game-drop과 같은 값을 쓴다 */
@@ -421,7 +426,7 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
     },
     /** 한 장면을 그린다. GPU로 그릴 것을 다 그렸으면 true를 돌려준다 */
     draw(frame: IMeetFrame) {
-      const { zoom, ratio, view, lean, scene, actors, marks, footsteps, umbrellas, flights, time, darkness, iris, past, title, target, partnerName, isStill, cut } = frame;
+      const { zoom, ratio, clearTop = 0, view, lean, scene, actors, marks, footsteps, umbrellas, flights, time, darkness, iris, past, title, target, partnerName, isStill, cut } = frame;
       const portals = cut ? [] : scene.venue.portals;
       const shot = gpu?.draw(frame);
       const onGpu = shot?.actors;
@@ -555,7 +560,9 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
         if (at.x < view.left - 80 || at.x > view.right + 80) continue;
         const bob = isStill ? 0 : Math.sin(time * 2.4 + portal.x) * 3 * px;
         const x = Math.min(Math.max(at.x, view.left + 44 * px), view.right - 44 * px);
-        pill(front, x, at.y + bob, venueLabelOf(portal.to, partnerName), zoom, { fill: "#fdf8f1", color: "#4a3a34", size: 13 });
+        // 길목 위로 많이 당겨 보면 이름표가 위쪽 버튼 밑에 깔린다.
+        const y = Math.max(at.y, view.top + (clearTop + LABEL_ROOM) * px);
+        pill(front, x, y + bob, venueLabelOf(portal.to, partnerName), zoom, { fill: "#fdf8f1", color: "#4a3a34", size: 13 });
       }
       const tags = actors.map(shown => {
         const top = toStage(shown.actor.place, 100, Math.min(BARE_CROWN, figureOf(shown.spec).crown));

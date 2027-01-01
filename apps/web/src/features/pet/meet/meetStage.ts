@@ -7,6 +7,7 @@ import { routineFor, type IRoutine, type TPerformance } from "@/features/pet/rou
 import { createMarks } from "@/features/pet/stageMarks";
 import { statureOf } from "@/features/pet/stature";
 import { bathLookOf } from "./bathLook";
+import { closeZoomOf, createCamera, HOME_PAD, restZoomOf, tenderZoomOf, wideZoomOf, type ICameraSubject } from "./camera";
 import type { TFindId } from "./finds";
 import { createFlights, flightAt } from "./flights";
 import { createFootsteps } from "./footsteps";
@@ -166,9 +167,12 @@ const FACE_UP = GROUND - HEAD_CENTER[1];
 const BODY_UP = GROUND - M.yw;
 /** 둘이 붙어 다정하게 있는 동작. 이 동안에는 카메라가 두 사람에게 다가간다 */
 const TENDER_ACTS = new Set<string | undefined>([...DUO_ACTS.embrace, ...DUO_ACTS.kiss, ...DUO_ACTS.stroke]);
-/** 집에서는 방 옆의 마당까지 이만큼 비춘다 */
-const HOME_PAD = 44;
-const LEAN_ZOOM = { indoors: 1.7, outdoors: 2 };
+/** 다정하게 있을 때의 배율이 평소와 비슷해지는 큰 화면에서도 이만큼은 다가간다 */
+const LEAN_MIN = 1.12;
+/** 안무가 카메라를 옆으로 옮겨도 내 캐릭터에서 화면 끝까지 남기는 폭. 캐릭터 배율을 곱해 쓴다 */
+const ACTOR_SIDE = 75;
+/** 구워 둔 그림을 이 범위의 배율 안에서는 늘이거나 줄여 쓴다. 시트를 열 때마다 장소의 그림을 모두 다시 굽지 않게 한다 */
+const BAKED_SLACK = { min: 0.72, max: 1.05 };
 /** 안무가 카메라를 옮길 때 비추는 가운데가 따라가는 빠르기 */
 const LENS_RATE = 3.2;
 
@@ -221,8 +225,6 @@ const SAY_SECONDS = 3.6;
 const TALK_NEAR = 320;
 /** 말풍선이 나오고 들어가는 움직임이 이어지는 시간(초) */
 const SAY_EASE = 0.3;
-/** 가까이 비출 때 화면 높이에 담는 그림의 높이. 캐릭터 키에 이름표와 말풍선 자리를 더한 만큼이다 */
-const CLOSE_HEIGHT = 300;
 /** 사진에서 캐릭터의 키 가운데를 네모의 가운데보다 이만큼(네모 높이의 배수) 아래에 둔다. 머리 위의 풍경이 더 많이 담긴다 */
 const AIM_LOW = 0.1;
 /** 두 캐릭터가 사진에 같이 담길 때 양옆에 남길 폭. 캐릭터 배율을 곱해 쓴다 */
@@ -271,11 +273,10 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   let scene!: IScene;
   const scenes = new Map<TVenueId, { scene: IScene; key: string }>();
 
-  const css = { width: 0, height: 0, ratio: 1 };
-  let zoom = 1;
-  const cam: ISpring = { p: 0, v: 0 };
-  /** 화면 아래 끝이 비추는 자리 */
-  const foot: ISpring = { p: 0, v: 0 };
+  const css = { width: 0, height: 0, ratio: 1, clear: { top: 0, bottom: 0 } };
+  const camera = createCamera(isStill);
+  /** 장면마다 그림을 구운 배율 */
+  const baked = new WeakMap<IScene, number>();
   /** 카메라가 두 사람에게 다가간 정도. 0이면 평소 화면이다 */
   const lean: ISpring = { p: 0, v: 0 };
   let leanAt = { x: 0, y: 0 };
@@ -288,8 +289,6 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   let myShowing: IShowing | undefined;
   let mateShowing: IShowing | undefined;
   let wasPerforming = { me: false, mate: false };
-  /** 미니게임이나 대화를 하느라 화면이 낮아진 동안 두 캐릭터를 당겨 비춘다 */
-  let isClose = false;
   /** 사진을 찍는 네모. 있는 동안 카메라가 이 안에 캐릭터를 담는다 */
   let finder: IFinder | undefined;
   /** 네모의 가운데가 비추는 자리와 당긴 정도 */
@@ -407,43 +406,45 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     }
     kept?.scene.release();
     const made = createScene(venueOf(id, homes), { ...homes, sky }, isStill);
-    made.resize(css.ratio * zoomOf(made));
+    bake(made);
     scenes.set(id, { scene: made, key });
     return made;
   };
 
-  const zoomOf = ({ venue: { isHome, span } }: IScene) => {
-    const width = span[1] - span[0];
-    if (css.height === 0) return 1;
-    if (isClose) return Math.max(clamp(css.height / CLOSE_HEIGHT, 0.55, 1.25), isHome ? 0 : css.width / width);
-    // 집은 방이 화면보다 좁아도 마당을 보여 주면 되지만, 바깥 장소는 그림이 끝나는 데가 보이지 않게 폭에 맞춰 당긴다.
-    return isHome ? clamp(css.height / 800, 0.6, 1.5) : Math.max(clamp(css.height / 920, 0.5, 1.3), css.width / width);
-  };
-
-  const viewOf = () => {
-    const width = css.width / zoom;
-    const height = css.height / zoom;
-    return { left: cam.p, right: cam.p + width, top: foot.p - height, bottom: foot.p };
+  /** 장면의 그림을 지금 화면에서 보일 크기로 굽는다 */
+  const bake = (made: IScene) => {
+    if (css.height === 0) return;
+    const ratio = css.ratio * (camera.isClose ? closeZoomOf : restZoomOf)(css, made.venue);
+    const was = baked.get(made);
+    if (was && ratio >= was * BAKED_SLACK.min && ratio <= was * BAKED_SLACK.max) return;
+    baked.set(made, ratio);
+    made.resize(ratio);
   };
 
   /** 지금 비추는 자리와 배율. 다가가는 동안에도 평소 화면 밖은 비추지 않아서 그림이 끝나는 데가 드러나지 않는다 */
   const lensOf = (): Pick<IMeetFrame, "zoom" | "view" | "lean" | "cut"> => {
     if (finder) return finderLensOf(finder);
-    const view = viewOf();
+    const { zoom } = camera;
+    const view = camera.view(scene);
     const [amount, aside] = [clamp(lean.p, 0, 1), clamp(pan.p, 0, 1)];
     if (amount < 0.002 && aside < 0.002) return { zoom, view, lean: 0 };
-    const near = 1 + (LEAN_ZOOM[venue.isHome ? "indoors" : "outdoors"] - 1) * amount;
+    const near = 1 + (Math.max(LEAN_MIN, tenderZoomOf(css, venue) / zoom) - 1) * amount;
     const width = (view.right - view.left) / near;
     const height = (view.bottom - view.top) / near;
     const [first, last] = venue.isHome ? [view.left, view.right] : [Math.min(view.left, venue.span[0]), Math.max(view.right, venue.span[1])];
-    const left = clamp(view.left + (leanAt.x - width / 2 - view.left) * aside, first, last - width);
+    // 멀리 던진 것을 비추는 동안에도 던진 내가 화면 끝에 잘리지 않게 한다.
+    const edge = Math.min(ACTOR_SIDE * me.place.scale, width / 2);
+    const left = clamp(clamp(view.left + (leanAt.x - width / 2 - view.left) * aside, me.x + edge - width, me.x - edge), first, last - width);
     const top = clamp(view.top + (leanAt.y - height * 0.46 - view.top) * aside, view.top, view.bottom - height);
     return { zoom: zoom * near, view: { left, right: left + width, top, bottom: top + height }, lean: Math.min(amount, clamp(warmth.p, 0, 1)) };
   };
 
+  /** 사진의 배율. 평소 화면이 당겨져 있어도 넓게 담을 때는 풍경이 다 들어간다 */
+  const finderZoomOf = (near: number) => wideZoomOf(css, venue) + (tenderZoomOf(css, venue) - wideZoomOf(css, venue)) * near;
+
   /** 네모가 그림이 끝나는 데를 비추지 않게 가운데를 옮긴다. 네모 밖은 화면이 가리고 있어서 보지 않는다 */
   const finderLensOf = ({ left, top, width, height }: IFinder) => {
-    const at = zoom * (1 + (LEAN_ZOOM[venue.isHome ? "indoors" : "outdoors"] - 1) * clamp(aim.near.p, 0, 1));
+    const at = finderZoomOf(clamp(aim.near.p, 0, 1));
     const [halfWidth, halfHeight] = [width / at / 2, height / at / 2];
     const inside = (v: number, min: number, max: number) => (min > max ? (min + max) / 2 : clamp(v, min, max));
     const pad = venue.isHome ? HOME_PAD : 0;
@@ -460,7 +461,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
 
   const followFinder = (dt: number) => {
     if (!finder) return;
-    const at = zoom * (finder.isNear ? LEAN_ZOOM[venue.isHome ? "indoors" : "outdoors"] : 1);
+    const at = finderZoomOf(finder.isNear ? 1 : 0);
     const isPair = isMateHere() && Math.abs(me.x - mate.x) < finder.width / at - AIM_SIDE * scaleAt(venue, me.ground);
     const ground = isPair ? (me.ground + mate.ground) / 2 : me.ground;
     const goals = { x: isPair ? (me.x + mate.x) / 2 : me.x, y: ground - 108 * scaleAt(venue, ground) - (finder.height / at) * AIM_LOW, near: finder.isNear ? 1 : 0 };
@@ -486,12 +487,12 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   };
 
   const followTender = (dt: number) => {
-    const isTender = !isStill && !isClose && !iris && isMateHere() && TENDER_ACTS.has(me.act) && TENDER_ACTS.has(mate.act);
+    const isTender = !isStill && !camera.isClose && !iris && isMateHere() && TENDER_ACTS.has(me.act) && TENDER_ACTS.has(mate.act);
     if (isTender) {
       const ground = Math.max(me.ground, mate.ground);
       leanAt = { x: (me.x + mate.x) / 2, y: ground - gapOf(FACE_UP * 0.86, ground) };
     }
-    const wanted = !isTender && !isStill && !isClose && !iris ? lens : undefined;
+    const wanted = !isTender && !isStill && !camera.isClose && !iris ? lens : undefined;
     if (wanted) {
       const k = Math.max(lean.p, pan.p) < 0.02 ? 1 : 1 - Math.exp(-dt * LENS_RATE);
       leanAt = { x: leanAt.x + (wanted.at.x - leanAt.x) * k, y: leanAt.y + (wanted.at.y - leanAt.y) * k };
@@ -501,35 +502,18 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     springTo(warmth, isTender ? 1 : 0, 0.8, 1, dt);
   };
 
-  const camGoal = () => {
-    const width = css.width / zoom;
-    const [left, right] = venue.span;
-    const pad = venue.isHome ? HOME_PAD : 0;
-    if (width >= right - left + pad * 2) return (left + right - width) / 2;
-    return clamp(focusX() - width / 2, left - pad, right + pad - width);
-  };
-
-  /** 화면 가운데에 둘 자리. 손을 잡으면 둘의 가운데를 비춘다. 나만 가운데 두면 집처럼 크게 보이는 장소에서 앞서 걷는 상대의 머리가 화면 끝에 잘린다 */
-  const focusX = () => {
-    if (isPairInView()) return (me.x + mate.x) / 2;
-    if (!isLinked || !isMateHere()) return me.x;
-    // 멀리 떨어진 상대가 오는 동안에는 손이 닿는 거리만큼만 상대 쪽으로 옮긴다.
-    const reach = gapOf(LINK_GAP);
-    return me.x + clamp((mate.x - me.x) / 2, -reach, reach);
-  };
-
-  const isPairInView = () => isClose && isMateHere() && Math.abs(me.x - mate.x) < css.width / zoom - 70;
-
-  const footGoal = () => {
-    const { top, bottom } = scene.frame;
-    if (!isClose) return bottom;
-    const ground = isPairInView() ? Math.max(me.ground, mate.ground) : me.ground;
-    return clamp(ground + 44, Math.min(bottom, top + css.height / zoom), bottom);
-  };
+  const subjectOf = (drift = 0): ICameraSubject => ({
+    me: spotOf(me),
+    mate: isMateHere() ? spotOf(mate) : undefined,
+    link: isLinked ? { reach: gapOf(LINK_GAP) } : undefined,
+    isMateNear,
+    drift,
+    isWalking: me.isWalking,
+    toy: me.show && myShowing ? scene.toyAt(myShowing.toy) : undefined,
+  });
 
   const snapCamera = () => {
-    Object.assign(cam, { p: camGoal(), v: 0 });
-    Object.assign(foot, { p: footGoal(), v: 0 });
+    camera.snap(subjectOf(), scene);
     Object.assign(lean, { p: 0, v: 0 });
     Object.assign(pan, { p: 0, v: 0 });
     Object.assign(warmth, { p: 0, v: 0 });
@@ -550,7 +534,6 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     if (keepsakes) scene.setKeepsakes?.(keepsakes);
     if (garden) scene.setGarden?.(garden);
     venue = scene.venue;
-    zoom = zoomOf(scene);
     myWorld = worldOf(true);
     mateWorld = worldOf(false);
     footsteps.enter(id, scene.surface);
@@ -1305,8 +1288,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       if (here && mate.sunk < 2) footsteps.follow(1, mate);
       footsteps.update(dt);
     }
-    springTo(cam, camGoal(), 1.6, 1, dt);
-    springTo(foot, footGoal(), 1.6, 1, dt);
+    camera.step(dt, subjectOf(me.isWalking ? drift.x : 0), scene);
     followTender(dt);
     if (dt > 0) followFinder(dt);
 
@@ -1419,6 +1401,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     const next: IMeetFrame = {
       ...lensOf(),
       ratio: css.ratio,
+      clearTop: css.clear.top,
       scene,
       actors,
       marks,
@@ -1440,7 +1423,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   };
 
   const isQuick = () =>
-    me.isWalking || !!me.act || me.isLively || (isMateHere() && (mate.isWalking || !!mate.act || mate.isLively)) || marks.isBusy || flights.isBusy || footsteps.isBusy || !!iris || !!past || isLineMoving("me") || isLineMoving("mate") || Math.abs(cam.v) > 0.5 || Math.abs(foot.v) > 0.5 || lean.p > 0.002 || pan.p > 0.002 || (!!finder && Object.values(aim).some(({ v }) => Math.abs(v) > 0.02)) || !!snapping || (!!scene.ball && (Math.abs(scene.ball.vx) > 1 || scene.ball.lift > 0));
+    me.isWalking || !!me.act || me.isLively || (isMateHere() && (mate.isWalking || !!mate.act || mate.isLively)) || marks.isBusy || flights.isBusy || footsteps.isBusy || !!iris || !!past || isLineMoving("me") || isLineMoving("mate") || camera.isMoving || lean.p > 0.002 || pan.p > 0.002 || (!!finder && Object.values(aim).some(({ v }) => Math.abs(v) > 0.02)) || !!snapping || (!!scene.ball && (Math.abs(scene.ball.vx) > 1 || scene.ball.lift > 0));
 
   const tick = (now: number) => {
     if (!isRunning) return;
@@ -1505,17 +1488,22 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       }
       wake();
     },
-    resize(width: number, height: number) {
+    /** clear는 위아래에 뜬 버튼 줄이 가리는 높이(CSS px)다 */
+    resize(width: number, height: number, clear = { top: 0, bottom: 0 }) {
       if (width === 0 || height === 0) return;
       const ratio = Math.min(3, Math.max(1, window.devicePixelRatio || 1));
-      if (css.width === width && css.height === height && css.ratio === ratio) return;
-      dropPast();
-      Object.assign(css, { width, height, ratio });
-      painter.resize(Math.round(width * ratio), Math.round(height * ratio));
+      if (css.width === width && css.height === height && css.ratio === ratio && css.clear.top === clear.top && css.clear.bottom === clear.bottom) return;
+      const isFirst = css.width === 0;
+      // 버튼 줄의 높이만 바뀌었으면 캔버스를 다시 잡지 않는다.
+      const isResized = css.width !== width || css.height !== height || css.ratio !== ratio;
+      if (isResized) dropPast();
+      Object.assign(css, { width, height, ratio, clear });
+      camera.resize(css);
+      if (isResized) painter.resize(Math.round(width * ratio), Math.round(height * ratio));
       if (!input) return;
-      for (const kept of scenes.values()) kept.scene.resize(ratio * zoomOf(kept.scene));
-      zoom = zoomOf(scene);
-      snapCamera();
+      for (const kept of scenes.values()) bake(kept.scene);
+      // 화면을 덮고 있으면 미끄러질 까닭이 없다.
+      if (isFirst || isStill || iris) snapCamera();
       draw();
       wake();
     },
@@ -1530,9 +1518,9 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     giveUpGpu() {
       isGpuComing = false;
     },
-    /** 두 캐릭터를 당겨 비춘다. 켜고 끌 때 canvas 크기도 함께 바뀌어서 배율은 resize가 맞춘다 */
+    /** 두 캐릭터를 당겨 비춘다. 켜고 끌 때 canvas 크기도 함께 바뀐다 */
     setClose(next: boolean) {
-      isClose = next;
+      camera.setClose(next);
       wake();
     },
     /** 사진을 찍는 네모를 놓거나 치운다 */

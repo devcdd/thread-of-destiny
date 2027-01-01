@@ -224,12 +224,14 @@ export const createMeetGpu = async (canvas: HTMLCanvasElement, top: HTMLCanvasEl
     const mine = frame.actors.find(shown => shown.isMine) ?? frame.actors[0]!;
     const face = toStage(mine.actor.place, HEAD_CENTER[0], HEAD_CENTER[1]);
     const dusk = [face.x, face.y, ...(scene.venue.isHome ? HOME_VEIL : VEIL).map(strength => frame.darkness * strength)];
-    // 장소에서 가장 크게 보일 때에 맞춰 두면 걸어 다니는 동안 장을 다시 만들지 않는다.
-    const side = Math.ceil(REACH * 2 * scene.venue.scale[1] * k);
-    if (layer?.width !== side) {
+    // 장소에서 가장 크게 보일 때에 맞추고 조금 넉넉히 잡는다. 카메라가 다가가고 물러나는 프레임마다 장을 다시 만들지 않게 한다.
+    const need = Math.ceil(REACH * 2 * scene.venue.scale[1] * k);
+    if (!layer || layer.width < need || layer.width > need * 2) {
       gpu.dropTarget(layer);
-      layer = gpu.target(side, side, false);
+      const size = Math.ceil(need * 1.2);
+      layer = gpu.target(size, size, false);
     }
+    const side = layer.width;
     for (const [i, shown] of ready.sort((a, b) => depthOf(a) - depthOf(b)).entries()) {
       const { place, pose } = shown.actor;
       const middle = toStage(place, 100, 110);

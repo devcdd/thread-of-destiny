@@ -109,6 +109,8 @@ export const MeetPage = ({ me, startAt }: { me: IMe; startAt?: TVenueId }) => {
 
 const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: TVenueId; onLeave: () => void }) => {
   const canvasRef = useRef<HTMLCanvasElement>(null);
+  const topRowRef = useRef<HTMLDivElement>(null);
+  const bottomRowRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<TMeetStage>(undefined);
   const linkRef = useRef<TMeetLink>(undefined);
   const [hud, setHud] = useState<IMeetHud>({ venue: startAt, isSeated: false, isMateNear: false, isLinked: false });
@@ -217,10 +219,11 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
       !isForced2d,
     );
     stageRef.current = stage;
-    const measure = () => stage.resize(canvas.clientWidth, canvas.clientHeight);
+    const measure = () => stage.resize(canvas.clientWidth, canvas.clientHeight, { top: topRowRef.current!.offsetHeight, bottom: bottomRowRef.current!.offsetHeight });
     measure();
     const observer = new ResizeObserver(measure);
     observer.observe(canvas);
+    observer.observe(bottomRowRef.current!);
     return () => {
       observer.disconnect();
       stage.destroy();
@@ -365,6 +368,10 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
       <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
         <canvas ref={canvasRef} aria-hidden className="absolute inset-0 size-full" />
         <div ref={gpuHostRef} aria-hidden className="pointer-events-none absolute inset-0" />
+        {/* 위쪽과 아래쪽 버튼 줄이 차지하는 높이. 카메라가 캐릭터를 그 사이에 세운다. */}
+        <div ref={topRowRef} aria-hidden className="pointer-events-none invisible absolute top-0 left-0 box-content h-11 pt-[max(0.75rem,env(safe-area-inset-top))]" />
+        {/* 펼친 판까지 더한 높이다. 눕힌 폰에서는 판이 버튼 옆에 펼쳐져서 더하지 않는다. */}
+        <div ref={bottomRowRef} aria-hidden className={cx("pointer-events-none invisible absolute bottom-0 left-0 box-content pb-[max(0.75rem,env(safe-area-inset-bottom))]", tray.open ? "h-33 lying:h-14" : "h-14")} />
         {/* 장소를 옮기거나 대화처럼 아래 줄을 치우는 화면이 열리면 새로 만들어서, 대고 있던 손가락을 뗀 것으로 본다. */}
         <TouchStick key={`${hud.venue} ${hasDock}`} canSteer={!isCovered && !isShooting && isOn && !levelUp} onSteer={steerByTouch} onTap={tapScene} onGrab={tray.close} />
         <p className="sr-only">방향키나 W, A, S, D로 움직이고 스페이스로 가까이 있는 것을 써요.</p>
