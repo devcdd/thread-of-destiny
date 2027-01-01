@@ -59,6 +59,7 @@
   상대에게 오라고 알리는 것은 부르기(`POST /api/pet/meet/call`)다. 둘이 하는 안아주기, 뽀뽀, 쓰다듬기는 돌보기 횟수로 센다. 바깥 장소는 바닥(`venuePlans.ts`), 그림 배치(`venueLayouts*.tsx`), 그림 조각(`venueArt*.tsx`), 움직이는 것과 놀 것의 동작(`venueProps*.tsx`)으로 나뉘고 장면(`venueScene.tsx`)은 장소를 가리지 않고 배치만 돌린다.
   GPU로 그린 모습이 기준이고 canvas 2D는 GPU를 못 쓰는 기기와 준비되는 동안에만 쓰는 안전망이다. 얼굴은 `face.js`에서만 그리고 GPU도 그 조각을 구워 쓴다(`gpu/figureParts.ts`). GPU로 그릴 때는 바깥 장소도 불빛과 달빛, 노을, 구름 그늘로 비춘다(`reliefLight.ts`). 장소 이름을 보지 않고 `kiln.draw`로 찍힌 그림을 받아 비춰서 장소를 더해도 따로 할 일이 없다. 대신 장소의 물건은 `ctx`에 바로 그리지 말고 `drawPiece`나 `kiln.draw`로 찍고, 불빛은 `glows`로 내면서 바닥에 선 등이면 `ground`도 적는다. 그래야 그 물건과 불빛이 조명에 들어간다.
   놀 것을 쓰는 동작은 안무고 코드에서는 routine(`features/pet/meet/routines`)이다. 동물처럼 따로 다루는 것 말고는 놀 것마다 하나씩 있다. 놀 것을 더하면 안무를 만들고, 손이 닿는 자리를 `routines.test.ts`의 `TOUCHES`에 넣는다.
+  손짓의 소리와 진동은 안무에서 그 동작의 상수로 `m.sound`, `m.haptic`을 불러서 낸다. 둘이 하는 동작은 `actor.ts`가 몸이 닿는 프레임에 내고(`world.sound`, `world.haptic`), 미리 예약하거나 시각을 따로 적지 않는다. 상대가 혼자 한 일로는 진동을 울리지 않는다.
   곁에 가만히 있는 사람의 반응은 안무의 `onlook`에, 이어지는 안무에 끼어들어 둘이 같이 하는 동작은 `join`에, 비 오는 날 우산을 두는 데는 `umbrella`에 적는다. 끼어든 것(`JOINED`)은 할 일과 줍도감에 세지 않는다.
   상대가 내 안무의 설 자리에 서 있으면 상대가 비키고, 그 자리에서 놀 것을 쓰고 있으면 내가 다른 쪽이나 그 뒤에 선다(`routines/stand.ts`). 낚싯대는 마주 보게 둘을 세워서 둘이 같이 낚는다. 놀 것은 하나(`fish`)고 선 쪽으로 낚싯대를 가른다(`rod.ts`의 `ROD_APART`).
   동물은 `features/pet/meet/critters`에 한 종류가 한 파일로 있고 코드에서는 critter라고 한다. 부위마다 따로 구운 조각을 `puppet.ts`의 펜으로 관절을 움직여 찍는다. 숨쉬기, 깜빡임, 쳐다보기, 딴짓, 쓰다듬을 때의 기분은 그림을 모르는 `mind.ts`가 정하고, 장소에는 `critters/props.ts`의 `pet`, `chick`, `crab`, `ducks`, `butterflies`로 놓는다.
