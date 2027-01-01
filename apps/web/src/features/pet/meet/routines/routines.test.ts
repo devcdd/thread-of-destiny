@@ -50,7 +50,7 @@ const perform = ({ venue: venueId, id, routine: whole }: (typeof CASES)[number],
   const routine = routineFor(whole, value);
   const target = routine.target?.(value, toy) ?? toy;
   let hits = 0;
-  actor.perform(routine, { toy, target, value, onHit: () => (hits += 1), sound() {}, toss: () => () => undefined, lens() {}, tell, touch: part => (part === "reel" ? { x: at.x + side * 44 * actor.place.scale, y: at.ground - 107 * actor.place.scale } : (touch?.(part) ?? (toy.touch && petSpotOf(toy.touch, toy, part)))) }, target.x >= at.x ? 1 : -1);
+  actor.perform(routine, { toy, target, value, onHit: () => (hits += 1), sound: (_, options) => expect(options?.step ?? 0).toBeGreaterThanOrEqual(0), toss: () => () => undefined, lens() {}, tell, touch: part => (part === "reel" ? { x: at.x + side * 44 * actor.place.scale, y: at.ground - 107 * actor.place.scale } : (touch?.(part) ?? (toy.touch && petSpotOf(toy.touch, toy, part)))) }, target.x >= at.x ? 1 : -1);
   let t = 0;
   for (; actor.show && t < 40; t += DT) {
     actor.update(DT, world);

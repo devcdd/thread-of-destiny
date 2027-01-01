@@ -404,7 +404,7 @@ export const guitar: IRoutine = {
     m.step(strum, { y: play * 3.5 * Math.max(0, Math.sin(beat * Math.PI * 2 - 0.6)) });
     if (isHeld) m.tell({ playing: t >= FIRST && t < LAST_STRUM + 0.4 ? 1 : 0 });
     if (m.passed(TAKEN) || m.passed(PUT_BACK)) m.sound("tap", { loudness: 0.6 });
-    for (let each = 1; each < 10; each += 1) if (m.passed(FIRST + each * BEAT) && each % 2 === 0) m.sound("strum", { loudness: 0.55, step: [0, 2, -2, 1][((each - 2) / 2) % 4] });
+    for (let each = 1; each < 10; each += 1) if (m.passed(FIRST + each * BEAT) && each % 2 === 0) m.sound("strum", { loudness: 0.55, step: [1, 3, 0, 2][((each - 2) / 2) % 4] });
     if (m.passed(LAST_STRUM)) m.sound("strum", { loudness: 0.9 });
     if (isIn && m.every(BEAT * 1.5)) m.emit("note", on(-30 - 6 * sway, 96), { vx: -side * 26, vy: -60, size: 0.75 });
     if (reach > 0.3) m.look({ x: m.toy.x, y: m.toy.ground - 50 }, reach);
