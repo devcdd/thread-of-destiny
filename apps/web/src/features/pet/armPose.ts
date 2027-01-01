@@ -17,6 +17,11 @@ export const FOLD_LIMIT = 2.8;
 /** 팔꿈치가 놓이는 자리와 둥글게 굽는 폭의 반. 자리는 어깨에서 손까지의 길이에 곱한다 */
 export const ELBOW = 0.46;
 export const ELBOW_ROUND = M.ea * 1.45;
+/** 다 접은 팔꿈치에서 둥근 데가 줄어드는 비율과, 줄기 시작하는 각(rad) */
+const ELBOW_TIGHT = 0.85;
+const TIGHT_FROM = 2.75;
+/** 팔꿈치를 fold만큼 굽힐 때 둥근 데의 길이. 다 접으면 점에 가까워져야 아래팔이 위팔의 이쪽에서 저쪽으로 넘어갈 때 팔꿈치가 옆으로 튀지 않는다 */
+export const arcOf = (fold: number) => ELBOW_ROUND * 2 * (1 - ELBOW_TIGHT * ramp(TIGHT_FROM, Math.PI, Math.abs(fold)));
 /** 몸 앞으로 접은 아래팔은 이쪽을 향해 나와서 이만큼까지 짧아 보인다. 길이를 그대로 두면 팔꿈치가 양옆으로 솟는다 */
 const FOREARM_SHORT = 0.52;
 /** 팔을 늘여도 그대로인 손과 소매 윗부분의 길이 */
@@ -50,7 +55,7 @@ export const liftedAt = (x: number, y: number, hand: IPoint, angle: number, reac
   const turned = clamp((at - from) / (ELBOW_ROUND * 2), 0, 1) * fold;
   let [cx, cy] = [at, 0];
   if (Math.abs(fold) > 0.001 && at > from) {
-    const round = (ELBOW_ROUND * 2) / fold;
+    const round = arcOf(fold) / fold;
     const past = Math.max(0, at - from - ELBOW_ROUND * 2);
     const rest = past - Math.min(past, full - PALM - from - ELBOW_ROUND * 2) * (1 - forearmOf(fold, turn) * (1 + fore));
     cx = from + round * Math.sin(turned) + rest * Math.cos(fold);
@@ -68,7 +73,7 @@ export const ARM_REST: IPoint = { x: HANDS.down.x - SHOULDER.x, y: HANDS.down.y 
 export const foldedHand = (full: number, fold: number, turn = 0): IPoint => {
   if (Math.abs(fold) < 0.001) return { x: full, y: 0 };
   const from = full * ELBOW - ELBOW_ROUND;
-  const round = (ELBOW_ROUND * 2) / fold;
+  const round = arcOf(fold) / fold;
   const rest = PALM + Math.max(0, full - PALM - from - ELBOW_ROUND * 2) * forearmOf(fold, turn);
   return { x: from + round * Math.sin(fold) + rest * Math.cos(fold), y: round * (1 - Math.cos(fold)) + rest * Math.sin(fold) };
 };
@@ -114,7 +119,7 @@ export const downBones = (shoulder: IPoint, angle: number, reach: number, fold: 
   const restOf = (at: number) => CUFF + ((at - CUFF) * (wrist - CUFF)) / (full - PALM - CUFF);
   const rest = full - PALM - upper - ELBOW_ROUND * 2;
   const isBent = Math.abs(fold) > 0.001;
-  return { shoulder, aim: AIM + angle, fold: isBent ? fold : 0, upper, arc: ELBOW_ROUND * 2, fore: isBent ? rest * forearmOf(fold, turn) * (1 + fore) : rest, from: restOf(upper), to: restOf(upper + ELBOW_ROUND * 2), wrist, grip };
+  return { shoulder, aim: AIM + angle, fold: isBent ? fold : 0, upper, arc: isBent ? arcOf(fold) : ELBOW_ROUND * 2, fore: isBent ? rest * forearmOf(fold, turn) * (1 + fore) : rest, from: restOf(upper), to: restOf(upper + ELBOW_ROUND * 2), wrist, grip };
 };
 
 /** 물건을 든 팔은 팔꿈치가 각지게 꺾여서 둥근 데가 이보다 길게 팔을 깎아 먹지 않게 한다 */

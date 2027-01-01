@@ -1,4 +1,4 @@
-import { alongOf, ARM_LIMIT, ARM_REST, downBones, ELBOW, elbowFor, ELBOW_ROUND, FOLD_LIMIT, foldedHand, forearmOf, HANDS, heldBones, liftedAt, PALM, SHOULDER } from "./armPose";
+import { alongOf, arcOf, ARM_LIMIT, ARM_REST, downBones, ELBOW, elbowFor, ELBOW_ROUND, FOLD_LIMIT, foldedHand, forearmOf, HANDS, heldBones, liftedAt, PALM, SHOULDER } from "./armPose";
 import { armAt, foreShapeOf, isOverlapped, limbOf, pullOf, rootOf, strokesOf, withoutHole, type IArm, type ILimb, type IStroke } from "./armShape";
 import { ARM_POSES, CX, EYE, FRONT_CENTER as FRONT_AT, GROUND, HANDS as HANDS_AT, HEAD_CENTER as HEAD_AT, hy, M, MOUTH_Y, NECK as NECK_AT, NIBBLE_AT, SEAT_FROM, SHOULDER as SHOULDER_AT, type TArmPose } from "./body.js";
 import { boxOf, createClipper, FAR, fillInk, inkOfSvg, pathOf, strokeInk, type IBox, type IInk, type IPoint, type TWarp } from "./ink";
@@ -565,18 +565,67 @@ export const bendTo = (isRight: boolean, x: number, y: number, elbow: "down" | "
 };
 
 /** 어깨와 팔꿈치가 이보다 가깝거나 아래팔이 이보다 짧아 보이면 팔이 몸에서 떨어진 토막처럼 보인다 */
-const FOREARM_MIN = 0.36;
+const FOREARM_MIN = 0.17;
+const FOREARM_MAX = 1.9;
 const ELBOW_OUT = 0.5;
 const ELBOW_IN = -0.1;
 /** 손을 얼굴까지 올릴 때는 어깨도 같이 들려서, 팔꿈치를 옮기지 않고 아래팔이 이만큼까지 길어 보여도 된다 */
 const FOREARM_LONG = 1.16;
 
+/** 이어서 움직이는 팔이 지난 프레임에 있던 모습. 각은 내린 팔에서 돌아간 각(rad)이다 */
+export interface IArmTrail {
+  /** 위팔과 아래팔이 돌아간 각 */
+  raise: number;
+  lay: number;
+  /** 늦지 않았다면 아래팔이 돌아가 있었을 각 */
+  aimed: number;
+  /** 팔꿈치에서 손까지의 길이 */
+  length: number;
+}
+/** 지금 팔의 모습에서 이어 가는 첫 자취 */
+export const trailOf = (raise: number, fold: number, reach: number, fore: number, turn: number): IArmTrail => {
+  const long = Math.hypot(ARM_REST.x, ARM_REST.y);
+  const plain = long * (reach - ELBOW) - ELBOW_ROUND - PALM;
+  return { raise, lay: raise + fold, aimed: raise + fold, length: PALM + plain * forearmOf(fold, turn) * (1 + fore) };
+};
+/**
+ * 팔이 손을 놓쳤을 때 따라붙는 빠르기. 위팔과 아래팔은 초당 rad, 길이는 초당 그림판 단위다.
+ * 손이 팔꿈치 바로 옆을 지나면 풀이가 반대편으로 건너뛰는데, 사람 팔은 그 사이를 돌아가야 한다
+ */
+const ELBOW_SPEED = 14;
+const FOREARM_SPEED = 18;
+const FOREARM_SLIDE = 900;
+/** 한 프레임에 이보다 많이 돌면 팔이 움직인 것이 아니라 풀이가 건너뛴 것이다(rad) */
+const LEAP = 0.6;
+/**
+ * 지난 프레임의 팔꿈치(raise)에서 이어 갈 수 있는 데 가운데 wanted에 가장 가까운 팔꿈치. 아래팔이 너무 짧거나 길어 보이지 않는 데로만 다닌다.
+ * 손에서 잰 거리만 맞추면 팔꿈치가 놓일 데가 두 군데라서, 이어져 있는 쪽을 따라가야 팔이 한 프레임에 뒤집히지 않는다
+ */
+const elbowNear = (wanted: number, raise: number, { toward, low, high, inmost }: { toward: number; low: number; high: number; inmost: number }) => {
+  let own: readonly [from: number, to: number] = [inmost, ARM_LIMIT];
+  let least = Infinity;
+  for (const round of [-1, 0, 1])
+    for (const side of [-1, 1]) {
+      const base = toward + round * Math.PI * 2;
+      const from = Math.max(side < 0 ? base - high : base + low, inmost);
+      const to = Math.min(side < 0 ? base - low : base + high, ARM_LIMIT);
+      // low가 0이면 두 쪽이 이어져 있어서 팔꿈치가 그 사이를 그대로 지나간다.
+      const [start, end] = low < 0.001 ? [Math.max(base - high, inmost), Math.min(base + high, ARM_LIMIT)] : [from, to];
+      const gap = Math.abs(clamp(raise, start, end) - raise);
+      if (start > end || gap >= least) continue;
+      own = [start, end];
+      least = gap;
+    }
+  return clamp(wanted, own[0], own[1]);
+};
+
 /**
  * 팔꿈치를 elbow(내린 팔에서 바깥으로 든 각)에 두고 손이 그림판의 (x, y)에 꼭 닿는 팔. 두 손으로 물건을 다루거나 입에 가져갈 때 쓴다.
  * 이쪽을 향해 내민 아래팔은 짧아 보이게 해서, 손이 몸 가까이 와도 팔꿈치가 양옆으로 솟지 않는다.
- * 팔꿈치를 비우면 팔이 접힌 만큼 저절로 정하고, 팔을 다 펴도 닿지 않으면 max배까지 늘인 곧은 팔을 준다
+ * 팔꿈치를 비우면 팔이 접힌 만큼 저절로 정하고, 팔을 다 펴도 닿지 않으면 max배까지 늘인 곧은 팔을 준다.
+ * trail을 주면 지난 프레임의 팔에서 dt초만큼 이어서 움직이고 trail을 고쳐 적는다. 휘두르는 팔은 hurry로 더 빨리 돌린다. 팔이 못 따라가면 손이 잠깐 늦게 닿는다
  */
-export const handTo = (isRight: boolean, x: number, y: number, { elbow, bend = 0, bow = 0, max = ARM_REACH, turn = 0 }: { elbow?: number; bend?: number; bow?: number; max?: number; turn?: number } = {}) => {
+export const handTo = (isRight: boolean, x: number, y: number, { elbow, trail, dt = 0, hurry = 1, bend = 0, bow = 0, max = ARM_REACH, turn = 0 }: { elbow?: number; trail?: IArmTrail; dt?: number; hurry?: number; bend?: number; bow?: number; max?: number; turn?: number } = {}) => {
   const top = y - bow;
   const straight = x - bend * aboveWaist(top);
   const dx = (isRight ? 200 - straight : straight) - SHOULDER.x - shoulderIn(turn);
@@ -593,7 +642,12 @@ export const handTo = (isRight: boolean, x: number, y: number, { elbow, bend = 0
   // 몸 앞을 지나 반대쪽으로 간 손은 팔을 안쪽으로 돌린 것이지 머리 위로 넘긴 것이 아니다.
   const swung = turnOf(aim - rest);
   const toward = swung < -2.2 ? swung + Math.PI * 2 : swung;
-  if (far >= long * 0.995) return { angle: clamp(toward, inmost, ARM_LIMIT) + hang, reach: clamp(far / long, 1, max), fold: 0, fore: 0 };
+  const isStraight = far >= long * 0.995;
+  if (isStraight && (!trail || (Math.abs(turnOf(toward - trail.raise)) < ELBOW_SPEED * dt && Math.abs(turnOf(toward - trail.lay)) < FOREARM_SPEED * dt))) {
+    const angle = clamp(toward, inmost, ARM_LIMIT);
+    if (trail) Object.assign(trail, { raise: angle, lay: angle, aimed: angle, length: far - long * ELBOW });
+    return { angle: angle + hang, reach: clamp(far / long, 1, max), fold: 0, fore: 0 };
+  }
   const upper = long * ELBOW;
   const fore = long - upper;
   const open = Math.acos(clamp((upper * upper + far * far - fore * fore) / (2 * upper * Math.max(far, 1)), -1, 1));
@@ -605,22 +659,49 @@ export const handTo = (isRight: boolean, x: number, y: number, { elbow, bend = 0
   // 돌아선 몸에서는 아래팔이 짧아 보이지 않아서, 팔꿈치를 가는 쪽의 반대로 뺀 자리가 하나로 정해진다.
   const back = turnOf(toward + (isRight === turn > 0 ? -open : open));
   let angle = elbow ?? (isTurned ? back : apartAt(ELBOW_IN) > apartAt(ELBOW_OUT) ? ELBOW_IN : ELBOW_OUT);
-  if (apartAt(angle) > fore * FOREARM_LONG) angle = nearest(angle);
-  angle = clamp(angle, inmost, ARM_LIMIT);
+  if (trail) {
+    const awayAt = (reach: number) => Math.acos(clamp((upper * upper + far * far - reach * reach) / (2 * upper * Math.max(far, 1)), -1, 1));
+    // 팔이 다 펴질수록 아래팔을 늘이지 않아야 곧은 팔로 이어진다.
+    const longest = fore * (1 + (FOREARM_LONG - 1) * (1 - ramp(long * 0.8, long * 0.99, far)));
+    const meant = elbowNear(angle, trail.raise, { toward, low: awayAt(PALM + (fore - PALM) * FOREARM_MIN), high: awayAt(longest), inmost });
+    angle = trail.raise + clamp(meant - trail.raise, -ELBOW_SPEED * hurry * dt, ELBOW_SPEED * hurry * dt);
+  } else {
+    if (apartAt(angle) > fore * FOREARM_LONG) angle = nearest(angle);
+    angle = clamp(angle, inmost, ARM_LIMIT);
+  }
   const along = { x: dx * Math.cos(rest + angle) + dy * Math.sin(rest + angle), y: dy * Math.cos(rest + angle) - dx * Math.sin(rest + angle) };
   const from = upper - ELBOW_ROUND;
   let fold = 0;
   let length = fore;
+  const startOf = () => {
+    const round = Math.abs(fold) < 0.001 ? undefined : arcOf(fold) / fold;
+    return round === undefined ? { x: from + ELBOW_ROUND * 2, y: 0 } : { x: from + round * Math.sin(fold), y: round * (1 - Math.cos(fold)) };
+  };
   // 팔꿈치는 점이 아니라 둥글게 굽어서, 굽힌 각에 따라 아래팔이 시작하는 자리가 조금씩 옮겨 간다.
   for (let n = 0; n < 6; n += 1) {
-    const round = Math.abs(fold) < 0.001 ? undefined : (ELBOW_ROUND * 2) / fold;
-    const start = round === undefined ? { x: from + ELBOW_ROUND * 2, y: 0 } : { x: from + round * Math.sin(fold), y: round * (1 - Math.cos(fold)) };
+    const start = startOf();
     const next = Math.atan2(along.y - start.y, along.x - start.x);
     fold = clamp(Math.abs(next) > 2.6 && fold !== 0 && Math.sign(next) !== Math.sign(fold) ? next - Math.sign(next) * Math.PI * 2 : next, -Math.PI, Math.PI);
     length = Math.hypot(along.x - start.x, along.y - start.y);
   }
-  const plain = (long - PALM - from - ELBOW_ROUND * 2) * forearmOf(fold, turn);
-  return { angle: angle + hang, reach: 1, fold, fore: clamp((length - PALM) / plain, FOREARM_MIN, 1.9) - 1 };
+  if (trail) {
+    const aimed = angle + fold;
+    const moved = Math.abs(turnOf(aimed - trail.aimed));
+    const sweep = FOREARM_SPEED * hurry * dt + (moved < LEAP ? moved : 0);
+    const off = turnOf(aimed - trail.lay);
+    fold = turnOf(trail.lay + clamp(off, -sweep, sweep) - angle);
+    if (Math.abs(off) > sweep) {
+      const start = startOf();
+      const wanted = (along.x - start.x) * Math.cos(fold) + (along.y - start.y) * Math.sin(fold);
+      length = clamp(clamp(wanted, trail.length - FOREARM_SLIDE * hurry * dt, trail.length + FOREARM_SLIDE * hurry * dt), PALM, fore * FOREARM_LONG);
+    } else length = clamp(length, trail.length - FOREARM_SLIDE * 1.5 * hurry * dt, trail.length + FOREARM_SLIDE * 1.5 * hurry * dt);
+    Object.assign(trail, { raise: angle, lay: angle + fold, aimed });
+  }
+  const whole = long - PALM - from - ELBOW_ROUND * 2;
+  // 길이의 한도는 팔꿈치를 어느 쪽으로 접었든 같아야 팔이 다 접힌 채로 넘어갈 때 손이 튀지 않는다.
+  const shown = clamp(length - PALM, whole * FOREARM_MIN, whole * FOREARM_MAX);
+  if (trail) trail.length = PALM + shown;
+  return { angle: angle + hang, reach: 1, fold, fore: shown / (whole * forearmOf(fold, turn)) - 1 };
 };
 
 /** 빈손으로 내린 팔의 손바닥 가운데가 그림판에서 놓인 자리와, 손끝이 아래에서 돌아간 각(rad). 오른손도 화면에서 도는 쪽 그대로다 */

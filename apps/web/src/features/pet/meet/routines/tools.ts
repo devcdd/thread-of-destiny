@@ -12,6 +12,8 @@ import { GUITAR_GRIP, GUITAR_HELD, LINE_KNOT, MALLET_GRIP, MALLET_HELD, REEL_HEL
 
 /** 쥔 손에 바로 붙어 다니는 빠르기. 도구와 두 손이 따로 놀지 않는다 */
 const GRIP_HZ = 22;
+/** 내려치는 동안 팔꿈치가 따라붙는 빠르기. 두 손이 자루를 놓치지 않는 데 든다 */
+const SWING_HZ = 60;
 
 /** 손에서 angle(곧게 내린 데에서 놀 것 쪽으로 든 각)로 long(그림판 단위)만큼 떨어진 점 */
 const along = (m: IMoves, from: IPoint, angle: number, long: number): IPoint => ({ x: from.x + m.side * long * Math.sin(angle), y: from.y + long * Math.cos(angle) });
@@ -104,7 +106,7 @@ export const striker: IRoutine = {
       [LET_GO + 0.3, m.hang("far")],
     ]);
     const isHeld = t >= LIFT && t < LET_GO;
-    const swift = t > SWING - 0.1 && t < JUDGED ? { elbowHz: GRIP_HZ } : {};
+    const swift = t > SWING - 0.1 && t < JUDGED ? { elbowHz: SWING_HZ } : {};
     const overhead = t > WOUND - 0.2 && t < SWING + 0.07;
     m.hand("far", end, { hz: t > LIFT - 0.1 && t < LET_GO ? GRIP_HZ : 8, ...swift, layer: overhead ? -1 : 0, elbow: t > RAISED + 0.1 && t < SWING ? 1.2 : t > SWING + 0.05 && t < SET_DOWN ? 0.3 : undefined });
     // 앞손은 머리 가까이 잡고 들었다가, 내려치는 동안 자루 끝으로 미끄러진다.

@@ -4,7 +4,8 @@ import { CHEEK, CX, GROUND, HANDS, HEAD_CENTER, M, MOUTH_Y } from "./body.js";
 import type { IHeldArt, TGrip } from "./heldProp";
 import type { IPoint } from "./ink";
 import type { IOnlookCue } from "./onlook";
-import { aboveWaist, handTo, palmOf, toRest, toStage, type IHeldProp, type IPlace, type IPose, type IPull, type TArmLayer } from "./rig";
+import { aboveWaist, handTo, palmOf, toRest, toStage, trailOf, type IArmTrail, type IHeldProp, type IPlace, type IPose, type IPull, type TArmLayer } from "./rig";
+import { armHang } from "./turn";
 import type { THeldPart } from "./meet/venues";
 import type { TSound } from "./sound/recipes";
 import { clamp, ease, springTo, track, type ISpring, type TEase } from "./timing";
@@ -291,6 +292,9 @@ const HAND_HZ = 8;
 const POSE_HZ = 5;
 /** 팔꿈치가 정한 자리로 옮겨 가는 빠르기 */
 const ELBOW_HZ = 3.2;
+/** 팔꿈치나 손을 이보다 빨리 옮기라고 한 안무는 움직이는 물건을 쥐고 있는 것이라 팔이 도는 한도도 그만큼 올린다 */
+const SWIFT_HZ = 12;
+const GRIP_HZ = 14;
 /** 볼을 부풀릴 때 따라 나오는 둘레의 크기 */
 const CHEEK_REACH = 7;
 /** 고개를 다 돌려서 보는 거리. 그림판 단위다 */
@@ -321,7 +325,7 @@ export const createPerformance = (routine: IRoutine, scenery: IScenery, side: -1
    * 점을 따라가는 손의 자리와 팔꿈치. 각도가 아니라 자리를 용수철로 옮기고 팔은 프레임마다 새로 푼다.
    * 각도를 옮기면 팔꿈치가 안팎으로 바뀔 때 팔이 곧게 펴지면서 밖으로 휘둘린다
    */
-  const reaches: Partial<Record<THand, { x: ISpring; y: ISpring; elbow: ISpring }>> = {};
+  const reaches: Partial<Record<THand, { x: ISpring; y: ISpring; elbow: ISpring; trail: IArmTrail }>> = {};
 
   const isRight = (hand: THand) => (hand === "near") === side > 0;
   const named = <T extends string>(name: T, hand: THand) => `${name}${isRight(hand) ? "R" : "L"}` as `${T}${"L" | "R"}`;
@@ -395,12 +399,14 @@ export const createPerformance = (routine: IRoutine, scenery: IScenery, side: -1
     },
     hand: (hand, to, { elbow, layer = 0, hz = HAND_HZ, elbowHz = ELBOW_HZ } = {}) => {
       const from = palmOf(pose, isRight(hand));
-      const at = (reaches[hand] ??= { x: { p: from.x, v: 0 }, y: { p: from.y, v: 0 }, elbow: { p: now(named("arm", hand)), v: 0 } });
+      const turn = now("turn") + now("twist");
+      const raised = now(named("arm", hand)) - armHang(turn);
+      const at = (reaches[hand] ??= { x: { p: from.x, v: 0 }, y: { p: from.y, v: 0 }, elbow: { p: raised, v: 0 }, trail: trailOf(raised, now(named("fold", hand)), now(named("reach", hand)), now(named("fore", hand)), turn) });
       springTo(at.x, to.x, hz, 1, dt);
       springTo(at.y, to.y, hz, 1, dt);
-      const solve = (raise?: number) => handTo(isRight(hand), at.x.p, at.y.p, { elbow: raise, bend: now("bend"), bow: now("bow"), turn: now("turn") + now("twist") });
-      springTo(at.elbow, elbow ?? solve().angle, elbowHz, 1, dt);
-      const { angle, reach, fold, fore } = solve(at.elbow.p);
+      const solve = (way: { elbow?: number; trail?: IArmTrail; dt?: number; hurry?: number } = {}) => handTo(isRight(hand), at.x.p, at.y.p, { ...way, bend: now("bend"), bow: now("bow"), turn });
+      springTo(at.elbow, elbow ?? solve().angle - armHang(turn), elbowHz, 1, dt);
+      const { angle, reach, fold, fore } = solve({ elbow: at.elbow.p, trail: at.trail, dt, hurry: Math.max(1, elbowHz / SWIFT_HZ, hz / GRIP_HZ) });
       put(named("arm", hand), angle);
       put(named("reach", hand), reach);
       put(named("fold", hand), fold);
