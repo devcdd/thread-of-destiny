@@ -342,6 +342,10 @@ const CHANNELS = {
   legLy: [7, 0.7],
   legRx: [7, 0.7],
   legRy: [7, 0.7],
+  kneeL: [5, 0.9],
+  kneeR: [5, 0.9],
+  // 두 발을 바닥에 둔 채 무릎을 굽혀 몸을 낮춘 높이. 발과 몸에 같은 값을 써야 발이 바닥에서 뜨거나 꺼지지 않는다.
+  crouch: [6, 0.9],
   sit: [5, 0.75],
   kneel: [5, 0.75],
   hairX: [2.1, 0.22],
@@ -376,6 +380,9 @@ const REST: Record<TChannel, number> = {
   legLy: 0,
   legRx: 0,
   legRy: 0,
+  kneeL: 0,
+  kneeR: 0,
+  crouch: 0,
   sit: 0,
   kneel: 0,
   hairX: 0,
@@ -542,6 +549,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
 
   /** 앉거나 무릎을 꿇은 만큼 몸이 내려가는 높이 */
   const dropOf = () => SEAT_DROP * channels.sit.p * (1 - channels.kneel.p) + KNEEL_DROP * channels.kneel.p;
+  const crouched = () => Math.max(0, channels.crouch.p);
 
   /** 안거나 쓰다듬는 쪽은 팔이 상대 위로 가게, 뽀뽀는 받는 쪽의 볼이 입술을 덮게 앞에 그린다. 키 차이가 커서 머리가 가슴에 안기면 작은 쪽의 얼굴이 가리지 않게 앞에 둔다 */
   const isInFront = ({ name, duet }: IAct) => {
@@ -1331,29 +1339,41 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     target.legLx = left;
     target.legRx = -left;
     // 발을 재빨리 들어 잠깐 머물렀다 디딘다. 반원으로 들면 발이 늘 움직여서 어느 발을 디뎠는지 읽히지 않는다.
-    const lifted = (v: number) => Math.max(0, v) ** 0.55;
+    // 앞발이 다 내려앉은 뒤에 떼야 두 발이 같이 뜨지 않는다.
+    const lifted = (v: number) => clamp((v - 0.17) / 0.83, 0, 1) ** 0.55;
     const high = (13 + 5 * hurry) * size;
-    target.legLy = -high * lifted(c) + s * stride * 0.5 * towardY;
-    target.legRy = -high * lifted(-c) - s * stride * 0.5 * towardY;
+    // 뒤에 남은 발은 바닥을 뜨기 전에 뒤꿈치부터 들린다.
+    const push = (v: number) => Math.max(0, -v) ** 3 * 2.6 * size;
+    target.legLy = -high * lifted(c) + s * stride * 0.5 * towardY - push(s);
+    target.legRy = -high * lifted(-c) - s * stride * 0.5 * towardY - push(-s);
+    // 무릎은 가는 쪽으로 굽는다. 몸이 앞을 보고 있어서 옆모습만큼 다 굽히지는 않는다.
+    target.kneeL = target.kneeR = towardX * (0.62 + 0.12 * hurry);
+    // 두 발이 다 바닥에 있을 때 몸이 낮아져야 벌린 두 다리가 컴퍼스처럼 뻣뻣하지 않다.
+    target.crouch = (1 - Math.abs(c)) ** 1.5 * 1.8 * size;
+    tempo.legLy = tempo.legRy = [9.5, 0.85];
     // 용수철이 늦게 따라오는 만큼 앞당겨서, 발을 가장 높이 들었을 때 몸이 가장 많이 기운다. 뛸 때는 가는 쪽으로 몸을 숙인다.
     const roll = Math.cos(phase + cadence * 0.09);
     target.sway = roll * (0.035 - 0.01 * hurry) * size + towardX * (0.02 + 0.055 * hurry);
     // 머리는 몸보다 한 박자 늦게 같은 쪽으로 넘어가서 까딱인다. 거꾸로 세우면 몸만 흔들려서 뻣뻣해 보인다.
     target.tilt = Math.cos(phase - 0.8) * 0.032 * size;
     target.headX = -towardX * 0.7 * size;
-    // 팔은 든 발의 반대쪽이 나간다.
-    // 팔이 길어서 조금만 흔들어도 손이 크게 움직인다.
-    const spread = 0.04 + 0.06 * hurry;
-    const swing = Math.cos(phase + cadence * 0.045) * (0.1 + 0.03 * hurry) * size;
-    target.armL = spread - swing;
-    target.armR = spread + swing;
-    // 뛸 때는 팔꿈치를 굽혀 두 아래팔을 가는 쪽으로 내밀고 번갈아 젓는다.
-    const pump = Math.cos(phase + cadence * 0.045) * 0.3;
-    target.foldL = -towardX * hurry * (0.75 - pump);
-    target.foldR = towardX * hurry * (0.75 + pump);
+    // 팔은 앞으로 나간 발의 반대쪽이 나간다. 1이면 왼팔이, -1이면 오른팔이 가장 앞이다.
+    const fore = -Math.sin(phase + cadence * 0.045);
+    // 앞으로 오거나 뒤로 갈 때는 팔이 이쪽저쪽으로 나가서 옆으로는 조금만 벌어진다.
+    const aside = Math.abs(towardX);
+    for (const isRight of [false, true]) {
+      const ahead = isRight ? -fore : fore;
+      const outward = (isRight ? 1 : -1) * Math.sign(towardX);
+      // 몸 안쪽으로 들어가는 팔은 몸통 앞에 그려져서 조금만 돌린다.
+      const arm = 0.05 + 0.03 * hurry + (1 - aside) * 0.05 + ahead * (outward * aside * (0.16 + 0.02 * hurry) + (1 - aside) * 0.03) * size;
+      // 앞으로 나가는 팔일수록 팔꿈치를 굽혀 아래팔을 가는 쪽으로 내민다.
+      const fold = (0.12 + 0.42 * hurry + (ahead + 1) * (0.14 + 0.06 * hurry)) * size;
+      target[isRight ? "armR" : "armL"] = Math.max(-0.05, arm);
+      target[isRight ? "foldR" : "foldL"] = fold * (outward * aside - (1 - aside) * 0.42);
+    }
     target.bend = (2.5 + 3 * hurry) * towardX;
     // 디딜 때 눌리고 발을 바꿀 때 펴진다.
-    target.stretch = (Math.abs(c) * 0.05 - 0.022) * size;
+    target.stretch = (Math.abs(c) * 0.04 - 0.017) * size;
     tempo.stretch = [5, 0.45];
     return Math.abs(c) ** 0.8 * (2.4 + pace * 0.014) * size;
   };
@@ -1822,6 +1842,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       if (link !== 0 && !act) target.sway *= LINK_LEAN;
       springTo(channels.sway, target.sway, ...(tempo.sway ?? CHANNELS.sway), dt);
       const scale = world.scaleAt(ground) * stature;
+      bob -= crouched();
       // 앉으면 접은 다리만큼 발바닥이 올라가서, 그만큼 몸을 내려야 발이 앉기 전의 높이에 남는다.
       // 물속 자리에 앉으면 그 자리의 lift가 잠긴 높이라서 겹쳐 내리지 않는다.
       const deep = isSeated || (jump && jump.lift !== 0) ? 0 : (world.depthAt?.(x, ground) ?? 0);
@@ -1884,8 +1905,10 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       reachR: channels.reachR.p,
       foldL: channels.foldL.p,
       foldR: channels.foldR.p,
-      legL: { x: channels.legLx.p, y: channels.legLy.p },
-      legR: { x: channels.legRx.p, y: channels.legRy.p },
+      legL: { x: channels.legLx.p, y: channels.legLy.p - crouched() },
+      legR: { x: channels.legRx.p, y: channels.legRy.p - crouched() },
+      kneeL: channels.kneeL.p,
+      kneeR: channels.kneeR.p,
       sit: clamp(channels.sit.p, 0, 1),
       kneel: clamp(channels.kneel.p, 0, 1),
       hairX: channels.hairX.p,
