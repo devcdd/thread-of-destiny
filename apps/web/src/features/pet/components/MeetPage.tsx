@@ -157,7 +157,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
   if (isCameraOpen && minigame.isOpen && shooting.shot?.venue !== hud.venue) closeCamera();
   const finding = useFinding({ onShare: id => linkRef.current?.push({ k: "find", id }) });
   const keepsakes = useKeepsakes({ stageRef, venue: hud.venue, startAt });
-  const garden = useGarden({ stageRef, startAt });
+  const garden = useGarden({ myId: me.user.id, stageRef, startAt });
   // 미니게임을 하거나 사진을 찍는 동안에는 그 화면이 자리를 쓰고, 접으면 열어 두었던 대화로 돌아온다.
   const isTalkOpen = isTalking && !minigame.isOpen && !isShooting;
   // 대화를 여는 동안에는 장면이 낮아서 카드가 캐릭터와 말풍선을 덮는다.

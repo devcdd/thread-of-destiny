@@ -1,21 +1,18 @@
 import { useEffect, useState, useRef, type RefObject } from "react";
 import { useGardenQuery } from "@/features/pet/queries";
 import { haptic } from "@/shared/lib/haptics";
-import { storage } from "@/shared/lib/storage";
 import { gardenNewsOf, type IGarden } from "./garden";
 import { WATERING_SECONDS } from "./routines/farm";
+import { gardenSeen } from "./seen";
 import { playMeetSound } from "./meetSound";
 import type { TMeetStage } from "./meetStage";
 import type { TVenueId } from "./venueIds";
-
-/** 거둔 것을 어디까지 봤는지(round). 내가 없을 때 상대가 거둔 것을 들어와서 한 번 알려 주려고 기기에 둔다 */
-const SEEN_KEY = "tod.meetGardenSeen";
 
 /** 텃밭 시트에서 처음에 보일 쪽 */
 export type TGardenView = "garden" | "seeds";
 
 /** 만나기의 텃밭. 놀 것을 쓰면 시트를 열고, 바뀐 모습을 장면에 넘겨 물을 주고 거두는 것을 보여 준다 */
-export const useGarden = ({ stageRef, startAt }: { stageRef: RefObject<TMeetStage | undefined>; startAt: TVenueId }) => {
+export const useGarden = ({ myId, stageRef, startAt }: { myId: string; stageRef: RefObject<TMeetStage | undefined>; startAt: TVenueId }) => {
   const garden = useGardenQuery().data;
   const [view, setView] = useState<TGardenView>();
   const isOpen = view !== undefined;
@@ -32,14 +29,14 @@ export const useGarden = ({ stageRef, startAt }: { stageRef: RefObject<TMeetStag
     drawnRef.current = garden;
     stageRef.current?.setGarden(garden, news);
 
-    const seen = Number(storage.get(SEEN_KEY)) || 0;
-    if (seen !== garden.round) storage.set(SEEN_KEY, String(garden.round));
+    const seen = gardenSeen.read(myId);
+    if (seen !== garden.round) gardenSeen.write(myId, garden.round);
     const isMissed = seen > 0 && garden.round > seen && !garden.last?.mine;
     if (news?.did !== "harvest" && !isMissed) return;
     if (garden.last?.mine) haptic("success");
     playMeetSound("harvest", garden.last?.mine ? "me" : "mate");
     setHarvested(garden);
-  }, [garden, isOpen, startAt, stageRef]);
+  }, [garden, isOpen, myId, startAt, stageRef]);
 
   useEffect(() => {
     if (!isPouring) return;
