@@ -7,7 +7,7 @@ import { PATCH_VERTEX } from "@/features/pet/gpu/roomShaders";
 import { COMMON } from "@/features/pet/gpu/shaders";
 import { inkOfSvg } from "@/features/pet/ink";
 import type { IStageExtra } from "@/features/pet/painter";
-import { toStage, type TClaspLayer } from "@/features/pet/rig";
+import { rearOf, toStage, type TClaspLayer } from "@/features/pet/rig";
 import type { TRoom } from "@/features/pet/stageRoom";
 import type { IGpuShot, IMeetFrame, IMeetGpu, IShownActor } from "./meetPainter";
 import type { IScene } from "./venueScene";
@@ -175,6 +175,11 @@ export const createMeetGpu = async (canvas: HTMLCanvasElement, top: HTMLCanvasEl
     isBlank = true;
   };
 
+  /** 처음 안쪽으로 걸을 때 멈칫하지 않게, 앞모습을 다 그린 뒤 남는 시간에 뒷모습을 구워 둔다 */
+  const warmBacks = (actors: readonly IShownActor[]) => {
+    for (const { actor, spec } of actors) if (!actor.isBack && !actor.act) figures.warm(rearOf(spec));
+  };
+
   /** 방과 가구, 캐릭터를 한꺼번에 그린다. 그림을 다 굽기 전에는 false를 돌려주고, 그동안은 canvas 2D가 그린다 */
   const drawInside = (frame: IMeetFrame, room: TRoom, { home, extras, windows, placed }: NonNullable<IScene["inside"]>) => {
     const { view, scene, actors } = frame;
@@ -205,7 +210,10 @@ export const createMeetGpu = async (canvas: HTMLCanvasElement, top: HTMLCanvasEl
       isGliding: false,
       isStill: frame.isStill,
     });
-    if (isDone) warm = scene;
+    if (isDone) {
+      warm = scene;
+      warmBacks(actors);
+    }
     return warm === scene && !gpu.gl.isContextLost();
   };
 
@@ -295,6 +303,7 @@ export const createMeetGpu = async (canvas: HTMLCanvasElement, top: HTMLCanvasEl
           gpu.clear(undefined);
           relief.draw({ view, zoom, ratio, quality: quality(), light: light ?? DAYLIGHT, orb: orbOf(frame), clouds: { strength: cloudsOf(scene), time: frame.isStill ? 0 : frame.time }, stamps }, screen);
           drawActors(frame, ready, k, screen, hasCast, covers);
+          if (ready.length === frame.actors.length) warmBacks(ready);
           isBlank = false;
           end();
         },

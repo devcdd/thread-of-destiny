@@ -2,7 +2,7 @@ import { CHEER_VARIANTS, createActor, DUET_VARIANTS, DUO_GAP, LINK_GAP, springTo
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { GROUND, HEAD_CENTER, M } from "@/features/pet/body.js";
 import { EMPTY_HANDS, FACES, holdingOf, IN_BOWL } from "@/features/pet/petStage";
-import { figureOf } from "@/features/pet/rig";
+import { figureOf, rearOf } from "@/features/pet/rig";
 import { routineFor, type IRoutine, type TPerformance } from "@/features/pet/routine";
 import { createMarks } from "@/features/pet/stageMarks";
 import { statureOf } from "@/features/pet/stature";
@@ -377,6 +377,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     haptic: isMine ? events.onHaptic : () => {},
     spots: isMine || isMateLive ? [] : scene.spots({ ...venue.floor, top: 0, scaleAt: () => 1, emit: marks.emit, say: () => {}, haptic: () => {}, spots: [], hasMusic: false, random: Math.random }),
     hasMusic: scene.hasMusic,
+    showsBack: true,
     random: Math.random,
     fit: (x, ground) => fitTo(venue, x, ground),
     depthAt: (x, ground) => depthAt(venue, { x, ground }),
@@ -1318,17 +1319,20 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   const isEating = (actor: TActor) => actor === me && actor.act === "eat" && !!eaten;
 
   /** isSoaking이면 몸을 담그고 앉아 눈을 지그시 감고 볼이 달아오른다 */
-  const dressed = (spec: ICharacterSpec, actor: TActor, isSoaking = false): ICharacterSpec => ({
-    ...spec,
-    collapsed: false,
-    name: "",
-    ...(isSoaking ? { eyes: "smile", flushed: true } : {}),
-    ...(actor.face ? FACES[actor.face] : {}),
-    ...(actor.act === "sulk" ? { eyes: "angry", mouth: "frown" } : {}),
-    ...(isEating(actor) ? { ...EMPTY_HANDS, nibble: eaten } : {}),
-    // 안무와 둘이 하는 동작은 두 손을 다 써서 차림으로 들고 있던 것을 잠깐 넣어 둔다.
-    ...(actor.show || actor.isDuet ? EMPTY_HANDS : {}),
-  });
+  const dressed = (spec: ICharacterSpec, actor: TActor, isSoaking = false): ICharacterSpec => {
+    const look: ICharacterSpec = {
+      ...spec,
+      collapsed: false,
+      name: "",
+      ...(isSoaking ? { eyes: "smile", flushed: true } : {}),
+      ...(actor.face ? FACES[actor.face] : {}),
+      ...(actor.act === "sulk" ? { eyes: "angry", mouth: "frown" } : {}),
+      ...(isEating(actor) ? { ...EMPTY_HANDS, nibble: eaten } : {}),
+      // 안무와 둘이 하는 동작은 두 손을 다 써서 차림으로 들고 있던 것을 잠깐 넣어 둔다.
+      ...(actor.show || actor.isDuet ? EMPTY_HANDS : {}),
+    };
+    return actor.isBack ? rearOf(look) : look;
+  };
   const isSoaking = (held: typeof mySeat) => !!held?.isDown && held.seat.kind === "bath";
 
   /** 지금 입고 있는 차림. 물에 들어가 있으면 수건 차림이다 */
@@ -1387,7 +1391,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     if (!input) return [];
     return ([[wornBy("me"), me], [isMateHere() ? wornBy("mate") : undefined, mate]] as const).flatMap(([spec, actor]) => {
       if (!spec) return [];
-      const hands = ([!spec.right && 1, !spec.left && -1] as const).filter(side => side !== false);
+      const hands = ([!spec.right && 1, !spec.left && -1] as const).filter(side => side !== false).map(side => (actor.isBack ? (-side as -1 | 1) : side));
       return [{ actor, hands: spec.both || isEating(actor) ? [] : hands, color: spec.top[1] ?? undefined, crown: figureOf(dressed(spec, actor)).crown }];
     });
   };

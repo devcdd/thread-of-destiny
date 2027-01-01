@@ -201,6 +201,15 @@ export const createGait = (isRightFirst = false) => {
   return {
     walk,
     gather,
+    /** 몸이 등을 보이거나 다시 앞을 보면 화면의 왼발과 오른발이 바뀐다. 디딘 자리와 걸음의 때는 그대로 이어진다 */
+    swapFeet() {
+      const [left, right] = feet.map(foot => ({ ...foot })) as [IMovingFoot, IMovingFoot];
+      Object.assign(feet[0], right);
+      Object.assign(feet[1], left);
+      fallen = fallen === feet[0] ? feet[1] : feet[0];
+      phase = (phase + 0.5) % 1;
+      if (gathering) gathering.foot = gathering.foot === 0 ? 1 : 0;
+    },
     /** 들리거나 앉아서 발이 바닥을 떠났다 */
     reset() {
       isPlanted = isWalking = false;

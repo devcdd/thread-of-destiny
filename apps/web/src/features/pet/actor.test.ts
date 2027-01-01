@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ACT_BEAT, CHEER_VARIANTS, createActor, DUET_VARIANTS, DUO_GAP, gripAt, KISS_AT, LINK_GAP, strideSeconds, type IWorld, type TAct, type THolding, type TMark } from "./actor";
 import { CHEEK, CX, GROUND, HANDS, HEAD_CENTER, KNEEL_DROP, M, MOUTH_Y, SEAT_DROP } from "./body.js";
 import type { ICharacterSpec } from "./parts.js";
-import { figureOf, palmOf, toStage, warpOf } from "./rig";
+import { figureOf, palmOf, rearOf, toStage, warpOf } from "./rig";
 import { BASE_HEIGHT, HEIGHT_RANGE, statureOf } from "./stature";
 
 const createWorld = (overrides: Partial<IWorld> = {}) => {
@@ -194,9 +194,9 @@ describe("actor", () => {
   });
 
   /** 신발 바닥에서 지금 바닥에 닿아 있는 점이 방에서 놓인 자리. 발을 굴리면 뒤꿈치나 앞꿈치가 닿는다 */
-  const solesOf = ({ pose, place }: TActor) =>
+  const solesOf = ({ pose, place, isBack }: TActor) =>
     (["leg-l", "leg-r"] as const).map(part => {
-      const warp = warpOf(part, figureOf(SPEC), pose, place);
+      const warp = warpOf(part, figureOf(isBack ? rearOf(SPEC) : SPEC), pose, place);
       const middle = part === "leg-l" ? 100 - M.ax : 100 + M.ax;
       const points = [-6, -3, 0, 3, 6].map(dx => {
         const out = { x: 0, y: 0 };
@@ -206,8 +206,8 @@ describe("actor", () => {
       return { lowest: Math.max(...points.map(({ y }) => y)), ankle: points[2]!, points };
     });
 
-  it("디딘 발은 걷든 뛰든, 어느 쪽으로 가든, 멈추거나 뒤로 돌든 바닥에서 미끄러지지 않는다", () => {
-    const { world } = createWorld({ left: -5000, right: 5000, back: -2000, front: 2000, scaleAt: () => 0.8 });
+  it.each([false, true])("디딘 발은 걷든 뛰든, 어느 쪽으로 가든, 멈추거나 뒤로 돌든 바닥에서 미끄러지지 않는다(뒷모습 %s)", showsBack => {
+    const { world } = createWorld({ left: -5000, right: 5000, back: -2000, front: 2000, scaleAt: () => 0.8, showsBack });
     const moves: Record<string, (actor: TActor, t: number) => void> = {
       걷기: (actor, t) => t === 0 && actor.walkTo({ x: 420, ground: 296 }),
       뛰기: (actor, t) => t === 0 && actor.walkTo({ x: -420, ground: 296 }, undefined, true),
@@ -223,11 +223,15 @@ describe("actor", () => {
       actor.setDriven(true);
       actor.update(1 / 60, world);
       const steps = [0, 0];
+      let wasBack = false;
       let before: { spot: { x: number; ground: number }; isDown: boolean }[] | undefined;
       for (let frame = 0; frame < 200; frame += 1) {
         move(actor, frame / 60);
         actor.update(1 / 60, world);
         const now = actor.feet.map(({ x, ground, isDown }) => ({ spot: { x, ground }, isDown }));
+        // 앞뒤가 바뀌면 같은 발이 화면의 반대쪽 발이 된다.
+        if (actor.isBack !== wasBack) before?.reverse();
+        wasBack = actor.isBack;
         solesOf(actor).forEach((sole, i) => {
           const foot = actor.feet[i]!;
           if (!actor.isStepping) return;
@@ -264,6 +268,89 @@ describe("actor", () => {
     run(actor, world, 2);
     expect(Math.abs(actor.pose.turn)).toBeLessThan(0.02);
     expect(Math.abs(actor.pose.legL.x) + Math.abs(actor.pose.legR.x)).toBeLessThan(0.5);
+  });
+
+  describe("등을 보이는 무대", () => {
+    const wide = () => createWorld({ left: -5000, right: 5000, back: -5000, front: 5000, showsBack: true }).world;
+    const walking = (x: number, y: number) => {
+      const world = wide();
+      const actor = createActor(START);
+      actor.setDriven(true);
+      actor.steer(x, y, 150);
+      run(actor, world, 1);
+      return { actor, world };
+    };
+
+    it("안쪽으로 걸으면 등을 보이고, 비스듬히 가면 가는 쪽으로 돌아선 등을 보인다", () => {
+      expect(walking(0, -1).actor.isBack).toBe(true);
+      expect(Math.abs(walking(0, -1).actor.pose.turn)).toBeLessThan(0.1);
+      expect(walking(0.7, -0.7).actor.isBack).toBe(true);
+      expect(walking(0.7, -0.7).actor.pose.turn).toBeGreaterThan(0.6);
+      expect(walking(-0.7, -0.7).actor.pose.turn).toBeLessThan(-0.6);
+      for (const [x, y] of [[1, 0], [-1, 0], [0, 1], [0.7, 0.7]] as const) expect(walking(x, y).actor.isBack, `${x} ${y}`).toBe(false);
+    });
+
+    it("방향이 문턱에서 흔들려도 앞뒤가 깜빡이지 않는다", () => {
+      const { actor, world } = walking(0.95, -0.32);
+      let [flips, was] = [0, actor.isBack];
+      for (let frame = 0; frame < 120; frame++) {
+        const y = -0.32 + 0.07 * Math.sin(frame * 1.7);
+        actor.steer(Math.sqrt(1 - y * y), y, 150);
+        actor.update(1 / 60, world);
+        if (actor.isBack !== was) flips++;
+        was = actor.isBack;
+      }
+      expect(flips).toBe(0);
+    });
+
+    it("앞뒤는 몸이 옆을 볼 때만 바뀌고, 그때 팔과 다리가 튀지 않는다", () => {
+      const { actor, world } = walking(0, 1);
+      /** 팔을 벌리고 접은 각과 무릎. 화면의 [왼쪽, 오른쪽] 차례다 */
+      const limbsOf = ({ armL, armR, foldL, foldR, kneeL, kneeR }: TActor["pose"]) => [[armL, foldL, kneeL], [armR, foldR, kneeR]] as const;
+      let before = { isBack: actor.isBack, limbs: limbsOf(actor.pose) };
+      let flips = 0;
+      const follow = () => {
+        const limbs = limbsOf(actor.pose);
+        if (actor.isBack !== before.isBack) {
+          flips++;
+          expect(Math.abs(actor.pose.turn)).toBeGreaterThan(0.85);
+          // 같은 팔다리가 화면의 반대쪽으로 넘어가면서 벌린 각의 부호가 바뀐다. 무릎은 화면에서 굽는 쪽이 그대로다.
+          for (const [i, [arm, fold, knee]] of limbs.entries()) {
+            const [wasArm, wasFold, wasKnee] = before.limbs[1 - i]!;
+            expect(Math.abs(arm + wasArm)).toBeLessThan(0.15);
+            expect(Math.abs(fold + wasFold)).toBeLessThan(0.25);
+            expect(Math.abs(knee - wasKnee)).toBeLessThan(0.5);
+          }
+        }
+        before = { isBack: actor.isBack, limbs };
+      };
+      actor.steer(0, -1, 150);
+      run(actor, world, 1, follow);
+      actor.steer(0, 1, 150);
+      run(actor, world, 1, follow);
+      expect(flips).toBe(2);
+    });
+
+    it("멈추면 잠깐 등을 보이다가 앞으로 돌아서고, 동작을 시작하면 바로 앞을 본다", () => {
+      const { actor, world } = walking(0, -1);
+      actor.steer(0, 0, 150);
+      run(actor, world, 0.25);
+      expect(actor.isBack).toBe(true);
+      run(actor, world, 0.7);
+      expect(actor.isBack).toBe(false);
+
+      const other = walking(0, -1);
+      other.actor.begin("wave");
+      run(other.actor, other.world, ACT_BEAT);
+      expect(other.actor.isBack).toBe(false);
+    });
+
+    it("걷다가 잡으면 얼굴이 바로 보인다", () => {
+      const { actor, world } = walking(0, -1);
+      actor.grab(actor.place.x, actor.place.y - 80, 0);
+      actor.update(1 / 60, world);
+      expect(actor.isBack).toBe(false);
+    });
   });
 
   it("걸을 때 팔은 다리와 반대로 나가고 어깨와 골반이 엇갈린다", () => {

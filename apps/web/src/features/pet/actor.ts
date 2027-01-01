@@ -67,6 +67,8 @@ export interface IWorld {
   spots: ISpot[];
   /** 음악이 나오면 춤춘다 */
   hasMusic: boolean;
+  /** 멀어지며 걸을 때 등을 보이는지. 그리는 쪽이 actor.isBack을 보고 rearOf의 차림으로 바꿔 그려야 한다 */
+  showsBack?: boolean;
   random: () => number;
   /** 연못이나 가구처럼 설 수 없는 곳이 있는 바닥에서, 가려는 자리와 가장 가까운 설 수 있는 자리를 돌려준다. 없으면 바닥 범위만 지킨다 */
   fit?: (x: number, ground: number) => { x: number; ground: number };
@@ -501,10 +503,34 @@ const AIR_DRAG = 3.2;
 /** 산책할 때 배경이 흘러가는 빠르기. 발걸음도 여기에 맞춘다 */
 export const STROLL_PACE = 66;
 
-/** 멀어지며 걸을 때 몸을 돌리는 정도. 뒷모습은 그림이 없어서, 마지막에 보던 쪽으로 비스듬히 돌아 안쪽으로 걸어 들어가는 것처럼 보인다 */
+/** 뒷모습을 쓰지 않는 무대(IWorld.showsBack)에서 멀어지며 걸을 때 몸을 돌리는 정도. 마지막에 보던 쪽으로 비스듬히 돌아 안쪽으로 걸어 들어가는 것처럼 보인다 */
 const AWAY_TURN = 0.75;
+/** 나아가는 방향의 세로가 이보다 위를 향하면 등을 보이고, 이보다 아래로 내려와야 다시 앞을 본다. 둘이 떨어져 있어야 방향이 흔들릴 때 앞뒤가 깜빡이지 않는다 */
+const BACK_FROM = -0.42;
+const BACK_UNTIL = -0.22;
+/** 앞뒤가 바뀔 때는 옆을 지나 돈다. 몸이 이만큼 돌았을 때 그림을 바꾸고, 그때까지는 그보다 조금 더 도는 쪽으로 당긴다 */
+const SIDE_ON = 0.9;
+const SIDE_PULL = 1.06;
+/** 앞뒤를 바꾸러 옆으로 도는 빠르기. 동작을 시작할 때는 ACT_BEAT 안에 앞을 봐야 한다 */
+const SPIN_HZ = 4.6;
+const SPIN_HZ_ACT = 9;
+/** 서고 나서 이만큼(초) 등을 보이다가 돌아선다 */
+const BACK_FOR = 0.35;
 /** 서고 나서 걷던 쪽을 이만큼(초) 더 보고 있다가 정면으로 돌아온다 */
 const FACE_FOR = 0.3;
+
+/** 앞뒤가 바뀌면 화면의 왼쪽과 오른쪽이 서로 바뀌는 팔다리 채널. 바깥으로 벌린 각은 반대쪽에서 부호가 뒤집힌다 */
+const SIDED: readonly (readonly [left: TChannel, right: TChannel, sign: 1 | -1])[] = [
+  ["armL", "armR", -1],
+  ["foldL", "foldR", -1],
+  ["foreL", "foreR", -1],
+  ["reachL", "reachR", 1],
+  ["gripL", "gripR", 1],
+  ["legLx", "legRx", 1],
+  ["legLy", "legRy", 1],
+  ["kneeL", "kneeR", 1],
+  ["itemL", "itemR", 1],
+];
 
 const pick = <T,>(list: readonly T[], random: () => number) => list[Math.floor(random() * list.length)]!;
 
@@ -539,6 +565,9 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
   /** 마지막으로 걸어간 쪽과 그때 몸을 돌린 정도 */
   let facing: -1 | 1 = 1;
   let faced = 0;
+  /** 등을 보이는지와, 지금 걷는 방향이면 등을 보여야 하는지. 둘이 다르면 옆으로 돌고 있는 것이다 */
+  let isBack = false;
+  let isAway = false;
   let isSeated = false;
   let act: IAct | undefined;
   let goal: { x: number; ground: number; then?: () => void; isHurry?: boolean; pace?: number; stuckFor: number; via: { x: number; ground: number }[] } | undefined;
@@ -627,7 +656,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
   /** aim은 stroke와 reach가 손을 뻗을 화면의 한 점이고, variant는 만세처럼 혼자 하는 동작의 변주다 */
   const begin = (name: TAct, seconds = ACT_SECONDS[name], side: -1 | 1 = 1, duet?: IDuet, aim?: IPoint, variant = 0) => {
     // 둘이 하는 동작은 걸어온 쪽과 서 있던 쪽이 같이 기다려야 박자가 어긋나지 않는다.
-    act = { name, t: duet || walkedFor > SETTLE_AFTER ? -ACT_BEAT : 0, seconds, side, duet, aim, variant };
+    act = { name, t: duet || isBack || walkedFor > SETTLE_AFTER ? -ACT_BEAT : 0, seconds, side, duet, aim, variant };
     goal = drive = undefined;
     idleFor = 0;
     if (name === "eat") {
@@ -675,7 +704,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       const [legX, legY] = isRight ? [channels.legRx, channels.legRy] : [channels.legLx, channels.legLy];
       const at = toRest(place, spot.x, spot.y);
       // 몸이 돌면 다리 전체가 가운데로 모이니, 그만큼 되돌려야 발이 그 자리에 남는다.
-      moved.x += (at.x - rest.x - footShift(hipTurn, isRight).x - moved.x) * k;
+      moved.x += (at.x - rest.x - footShift(hipTurn, isRight, isBack).x - moved.x) * k;
       moved.y += (at.y - rest.y - moved.y) * k;
       Object.assign(legX, { p: moved.x, v: 0 });
       Object.assign(legY, { p: moved.y + crouched(), v: 0 });
@@ -698,7 +727,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
   const treadFeet = ([left, right]: readonly [ISole, ISole]) => {
     const spotOf = (isRight: boolean, { out, up }: ISole): IPoint => {
       const rest = isRight ? FOOT.right : FOOT.left;
-      return { x: x + (rest.x + footShift(pose.turn - pose.twist, isRight).x + out - CENTER.x) * place.scale, y: ground - lift + sunk + (rest.y - GROUND - up) * place.scale };
+      return { x: x + (rest.x + footShift(pose.turn - pose.twist, isRight, isBack).x + out - CENTER.x) * place.scale, y: ground - lift + sunk + (rest.y - GROUND - up) * place.scale };
     };
     standFeet([spotOf(false, left), spotOf(true, right)], 1);
     pose.rollL = left.roll;
@@ -1947,6 +1976,46 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     }
   };
 
+  /** 그림의 앞뒤를 바꾼다. 몸이 옆을 볼 때 부르면 팔다리가 놓인 자리와 빠르기가 그대로 이어진다 */
+  const flipBody = () => {
+    isBack = !isBack;
+    for (const [left, right, sign] of SIDED) {
+      const [l, r] = [{ ...channels[left] }, { ...channels[right] }];
+      Object.assign(channels[left], { p: r.p * sign, v: r.v * sign });
+      Object.assign(channels[right], { p: l.p * sign, v: l.v * sign });
+    }
+    // 화면에서 향하는 쪽으로 재는 값이라, 몸이 같은 쪽으로 계속 돌면 옆을 지난 뒤로는 줄어든다.
+    channels.turn.v *= -1;
+    for (const key of ["twist", "headTurn"] as const) Object.assign(channels[key], { p: -channels[key].p, v: -channels[key].v });
+    [pose.overL, pose.overR] = [pose.overR, pose.overL];
+    if (holding === "left" || holding === "right") holding = holding === "left" ? "right" : "left";
+    if (talking) talking.isLeft = !talking.isLeft;
+    gait.swapFeet();
+  };
+  /** 그림의 앞뒤가 isAway와 다르면 가까운 옆으로 돌리고, 옆을 보게 되면 바꾼다. 다 바뀌었으면 false다 */
+  const spin180 = (toward: number, hz = SPIN_HZ) => {
+    if (isBack === isAway) return false;
+    const now = channels.turn.p;
+    const side = Math.abs(toward) > 0.25 ? Math.sign(toward) : Math.abs(now) > 0.1 ? Math.sign(now) : facing;
+    if (now * side > SIDE_ON) {
+      flipBody();
+      return false;
+    }
+    target.turn = side * SIDE_PULL;
+    tempo.turn = [hz, 1];
+    return true;
+  };
+  /** 걷지 않는 동안 등을 보이고 있으면 앞으로 돌아선다. 서고 나서 잠깐은 걷던 쪽을 그대로 본다 */
+  const turnBack = () => {
+    const isLeaving = !act && !jump && !talking && !poked && !(gaze && time < gaze.until) && stoodFor < BACK_FOR;
+    if (isLeaving && isAway && isBack) {
+      target.turn = faced;
+      return;
+    }
+    isAway = false;
+    spin180(0, act || jump ? SPIN_HZ_ACT : SPIN_HZ);
+  };
+
   /**
    * 걸음에 맞춘 몸짓. 발은 gait.ts가 바닥에 디디고, 여기서는 몸이 가는 쪽으로 돌고 골반과 어깨와 팔이 다리와 엇갈린다.
    * towardX와 towardY는 나아가는 방향이고 from은 이번 프레임에 걷기 전의 자리다. slide는 몸 대신 흘러간 바닥의 거리다. 몸이 떠오른 높이를 돌려준다
@@ -1961,10 +2030,13 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     else if (Math.abs(towardX) > 0.25) facing = towardX > 0 ? 1 : -1;
     const across = clamp(towardX / 0.6, -1, 1);
     const away = ease(clamp((-towardY - 0.3) / 0.45, 0, 1));
-    faced = Math.abs(across) < AWAY_TURN * away ? facing * AWAY_TURN * away : across;
+    isAway = !!world.showsBack && towardY < (isAway ? BACK_UNTIL : BACK_FROM);
+    if (world.showsBack) faced = isAway ? clamp(towardX / 0.85, -1, 1) : across;
+    else faced = Math.abs(across) < AWAY_TURN * away ? facing * AWAY_TURN * away : across;
     target.turn = faced;
     target.yaw = 0.25 * towardX;
-    target.pitch = -0.28 * away;
+    target.pitch = world.showsBack ? 0 : -0.28 * away;
+    spin180(towardX);
 
     /** 지금 몸이 돌아선 정도. 도는 동안 팔과 기울기가 몸을 앞질러 가지 않는다 */
     const turn = clamp(channels.turn.p, -1, 1);
@@ -1975,16 +2047,18 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     // 손을 잡고 뛰면 남은 팔을 크게 저어 상대를 치지 않는다.
     const pump = link === 0 ? run : run * 0.3;
     tempo.armL = tempo.armR = tempo.foldL = tempo.foldR = [7, 0.9];
+    // 배 앞으로 접은 팔뚝은 뒤에서 보이지 않는다. 접는 대신 그만큼 짧게 그린다.
+    const [inward, hidden] = isBack ? [0.12, 0.05 + 0.24 * pump] : [1, 0];
     for (const isRight of [false, true]) {
       const ahead = isRight ? swing : -swing;
       const side = isRight ? turn : -turn;
       // 뛸 때는 팔꿈치를 접고 어깨부터 크게 흔든다.
       const arm = side * (ahead * (0.5 + 0.2 * pump) + 0.02 - 0.16 * pump) * size + front * (0.07 + 0.06 * pump + (0.05 + 0.08 * pump) * ahead) * size;
-      const fold = side * (0.22 + 1.4 * pump + (ahead + 1) * (0.12 + 0.08 * pump)) * size - front * (ahead + 1) * (0.2 + 0.34 * pump) * size;
+      const fold = side * (0.22 + 1.4 * pump + (ahead + 1) * (0.12 + 0.08 * pump)) * size - front * (ahead + 1) * (0.2 + 0.34 * pump) * size * inward;
       target[isRight ? "armR" : "armL"] = arm;
       target[isRight ? "foldR" : "foldL"] = fold;
       // 정면으로 걸을 때 앞뒤로 나간 팔은 짧아 보인다.
-      target[isRight ? "reachR" : "reachL"] = 1 - front * (ahead > 0 ? 0.14 : -0.06) * ahead * size;
+      target[isRight ? "reachR" : "reachL"] = 1 - front * ((ahead > 0 ? 0.14 : -0.06) * ahead + ((ahead + 1) / 2) * hidden) * size;
     }
     // 무릎은 가는 쪽으로 굽는다.
     target.kneeL = target.kneeR = clamp(turn * 1.3, -1, 1);
@@ -2487,6 +2561,14 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       fidgetIn = FIDGET_AFTER;
     }
 
+    if (isBack && mode !== "free") {
+      // 잡히거나 떨어지는 동안에는 얼굴이 보여야 해서 옆을 지나지 않고 바로 앞을 본다.
+      const side = channels.turn.p < 0 ? -1 : 1;
+      isAway = false;
+      flipBody();
+      Object.assign(channels.turn, { p: side * Math.max(0.8, Math.abs(channels.turn.p)), v: 0 });
+    }
+
     if (mode === "held") {
       stepHeld(dt, world);
       const k = 1 - Math.exp(-dt * 9);
@@ -2562,6 +2644,10 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         if (idleFor > nextIdle) think(world);
       }
       if (mode === "free" && !jump) stepReactions(dt);
+      if ((!goal && !drive) || jump) {
+        if (isBack) turnBack();
+        else isAway = false;
+      }
       if (goal || drive) {
         walkedFor += dt;
         stoodFor = 0;
@@ -2761,6 +2847,10 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     get isWalking() {
       return !!goal || !!drive;
     },
+    /** 등을 보이는지. 그릴 때 차림을 rig의 rearOf로 바꿔야 한다 */
+    get isBack() {
+      return isBack;
+    },
     /** 걷는 두 발이 바닥에 놓인 자리. 걷거나 발을 모으는 동안(isStepping)만 맞다 */
     get feet() {
       return gait.feet;
@@ -2824,7 +2914,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       }
     },
     setHolding(next: THolding) {
-      holding = next;
+      holding = isBack && (next === "left" || next === "right") ? (next === "left" ? "right" : "left") : next;
     },
     setShelter(next: -1 | 0 | 1) {
       shelter = next;
