@@ -40,6 +40,8 @@ interface IMeetRow {
   isUse?: boolean;
   /** 도중에 할 일. 때는 times처럼 잰다 */
   then?: { at: number; act: (stage: TMeetStage) => void };
+  /** 시작하기 전에 같은 놀 것을 몇 번 써 둔다. seconds는 한 번에 기다릴 시간이다 */
+  before?: { uses: number; toy: string; seconds: number };
   /** 찍을 때(초) */
   times: readonly number[];
 }
@@ -194,6 +196,11 @@ const openRow = (studio: TStudio, meet: TMeet, gpu: IMeetGpu | undefined, row: I
     stage.tap(0, 0);
     passTime(100);
   }
+  for (let used = 0; used < (row.before?.uses ?? 0); used += 1) {
+    stage.goTo(row.before!.toy);
+    passTime(row.before!.seconds * 1000);
+  }
+  isUsed = !row.isUse;
   row.start(stage);
   for (let waited = 0; !isUsed && waited < WAIT_SECONDS * 1000; waited += TICK_MS) passTime(TICK_MS);
   return {
@@ -237,24 +244,27 @@ const readyMeet = async (studio: TStudio) => {
 type TReadyMeet = Awaited<ReturnType<typeof readyMeet>>;
 
 /** 안무가 있는 놀 것을 왼쪽, 오른쪽, 앞에서 쓰는 모습과 상대 캐릭터가 쓰는 모습. 안무가 없는 놀 것도 같은 이름으로 찍을 수 있다 */
-const actRows = ({ OUTDOORS, fitTo, routineOf, besideCan }: TMeet, who: TWho, looks: TLooks, frames: number): (IMeetRow & { hasRoutine: boolean; seconds: number })[] =>
+const actRows = ({ OUTDOORS, fitTo, routineOf, besideCan, standBy }: TMeet, who: TWho, looks: TLooks, frames: number): (IMeetRow & { hasRoutine: boolean; seconds: number; isExtra?: boolean })[] =>
   Object.values(OUTDOORS).flatMap(venue =>
     venue.toys.flatMap(toy => {
       const routine = routineOf(venue.id, toy.id);
-      const seconds = (routine?.seconds ?? 2.2) + 0.3;
+      // 쌓는 놀 것은 단계마다 길이가 다르다.
+      const lengthOf = (value: number) => (routine?.by?.(value).seconds ?? routine?.seconds ?? 2.2) + 0.3;
+      const timesOf = (length: number) => Array.from({ length: frames }, (_, i) => (length * (i + 0.5)) / frames);
+      const seconds = lengthOf(1);
       const out = Math.min(toy.reach, 90);
       const from = (x: number, ground: number) => fitTo(venue, toy.x + x, toy.ground + ground);
       const spots = { left: from(-out, 20), right: from(out, 20), front: from(-12, 200), back: from(20, -200), far: from(-toy.reach, 60) };
       // 상대가 쓸 때는 안무에서 설 자리에 상대를 세우고, 나는 가리지 않게 그 뒤 옆에 선다.
       // 물뿌리개는 밭의 오른쪽에만 있다.
-      const stand = toy.kind === "garden" ? besideCan(venue, toy, statureOf(looks.mate.height)) : routine?.stand ? from(-routine.stand.out * 0.6, routine.stand.front ?? 0) : spots.left;
+      const stand = toy.kind === "garden" ? besideCan(venue, toy, statureOf(looks.mate.height)) : routine?.stand ? standBy(venue, toy, routine.stand, { x: toy.x - 300, stature: statureOf(looks.mate.height), value: 1 }) : spots.left;
       const base = {
         venue: venue.id,
         isUse: true,
         hasRoutine: !!routine,
         seconds,
         me: looks[who],
-        times: Array.from({ length: frames }, (_, i) => (seconds * (i + 0.5)) / frames),
+        times: timesOf(seconds),
       };
       return [
         ...Object.entries(spots).map(([side, at]) => ({ ...base, id: `${venue.id}-${toy.id}-${side}`, label: `${toy.verb} (${SIDES[side]})`, at, start: (stage: TMeetStage) => stage.goTo(toy.id) })),
@@ -271,9 +281,29 @@ const actRows = ({ OUTDOORS, fitTo, routineOf, besideCan }: TMeet, who: TWho, lo
           },
           isUse: false,
         },
+        ...(["left", "right"] as const).flatMap(side =>
+          AFTERS.map(uses => ({ ...base, id: `${venue.id}-${toy.id}-${side}-after${uses}`, label: `${toy.verb} (${SIDES[side]}, ${uses}번 쓴 뒤)`, at: spots[side], isExtra: true, seconds: lengthOf((uses + 1) % 4), times: timesOf(lengthOf((uses + 1) % 4)), before: { uses, toy: toy.id, seconds: LONGEST }, start: (stage: TMeetStage) => stage.goTo(toy.id) })),
+        ),
+        { ...base, id: `${venue.id}-${toy.id}-rain`, label: `${toy.verb} (우산을 쓰고)`, at: spots.left, sky: RAIN, isExtra: true, start: (stage: TMeetStage) => stage.goTo(toy.id) },
+        {
+          ...base,
+          id: `${venue.id}-${toy.id}-both`,
+          label: `${toy.verb} (둘이 함께)`,
+          at: spots.right,
+          mate: { ...stand, look: looks.mate },
+          isExtra: true,
+          start: (stage: TMeetStage) => {
+            stage.remote({ v: venue.id, x: stand.x, g: stand.ground }, [{ k: "toy", id: toy.id, v: 1 }]);
+            stage.goTo(toy.id);
+          },
+        },
+        { ...base, id: `${venue.id}-${toy.id}-stop`, label: `${toy.verb} (도중에 걸어 나가기)`, at: spots.left, isExtra: true, start: (stage: TMeetStage) => stage.goTo(toy.id), then: { at: (routine?.hit ?? 0) + 0.3, act: (stage: TMeetStage) => stage.steer(-1, 0.3) } },
       ];
     }),
   );
+/** 쌓는 놀 것의 다음 단계와 남은 사과를 보려고 먼저 써 두는 횟수 */
+const AFTERS = [1, 2, 3, 4, 5];
+const LONGEST = 6;
 const SIDES: Record<string, string> = { left: "놀 것의 왼쪽에서", right: "오른쪽에서", front: "앞에서", back: "뒤에서", far: "멀리서" };
 
 /** 만나기는 화면을 다 덮어서 휴대폰과 같은 높이로 그려야 실제로 보이는 크기가 된다. 하늘과 발 아래는 잘라낸다 */
@@ -337,6 +367,6 @@ export const paintMeetBody = paintRows("만나기의 우산, 물, 말풍선, 문
 /** 줄을 고르지 않으면 안무가 있는 놀 것만 그린다 */
 export const paintMeetActs = paintRows(
   "놀 것을 쓰는 안무",
-  (meet, { who, looks, frames, rows }) => actRows(meet, who, looks, frames).filter(({ hasRoutine }) => hasRoutine || rows),
+  (meet, { who, looks, frames, rows }) => actRows(meet, who, looks, frames).filter(({ id, hasRoutine, isExtra }) => (rows ? !isExtra || rows.includes(id) : hasRoutine && !isExtra)),
   { width: cellWidth(PER_ROW), height: 380, isClose: true, keeps: 225 },
 );
