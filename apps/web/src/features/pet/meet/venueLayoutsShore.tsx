@@ -31,6 +31,7 @@ import {
   RopeCoil,
   SquidLine,
 } from "./venueArtShore";
+import { BUTTERFLY_HOMES } from "./critters/butterflies";
 import { butterflies, crab, ducks, pet } from "./critters/props";
 import { StallTable } from "./venueArtTown";
 import { FRONT_EDGE, hills, posy, road, specks, tufts, wildBlooms, type ILayout } from "./venueLayout";
@@ -264,7 +265,7 @@ export const FALLS: ILayout = {
     ),
     pet("frog", "frog"),
     pickups(["berryA", "berryB"]),
-    butterflies({ x: 1760, y: 650 }, ["#fff6ec", "#f6cf5f"]),
+    butterflies(BUTTERFLY_HOMES.falls, ["#fff6ec", "#f6cf5f"]),
     fireflies({ left: 100, right: 2100, top: 560, bottom: 820 }, 18),
   ],
 };

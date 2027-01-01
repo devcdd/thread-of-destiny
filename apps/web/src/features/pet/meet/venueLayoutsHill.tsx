@@ -50,6 +50,7 @@ import {
   TowelRack,
   ValleyTown,
 } from "./venueArtHill";
+import { BUTTERFLY_HOMES } from "./critters/butterflies";
 import { butterflies, pet } from "./critters/props";
 import { LanternLine } from "./venueArtTown";
 import { branches, farBushes, FRONT_EDGE, hills, MAPLE_LEAF, mapleLeaves, posy, road, ROAD, ROAD_EDGE, specks, tufts, wildBlooms, type ILayout } from "./venueLayout";
@@ -132,7 +133,7 @@ export const FOREST: ILayout = {
     pet("rabbit", "rabbit"),
     pickups(["acornA", "acornB", "acornC"]),
     hammock("hammock", 96),
-    butterflies({ x: 1300, y: 640 }, ["#fff6ec", "#b9a4e6"]),
+    butterflies(BUTTERFLY_HOMES.forest, ["#fff6ec", "#b9a4e6"]),
     fireflies({ left: 100, right: 2100, top: 520, bottom: 820 }, 26),
     lanterns([[540, 610, 96]], "190, 255, 214"),
   ],
@@ -266,7 +267,7 @@ export const LOOKOUT: ILayout = {
     stargazer("scope"),
     locks(LOCK_SPOTS),
     bell("bell", 150),
-    butterflies({ x: 520, y: 700 }, ["#f7b2c4", "#f6cf5f"]),
+    butterflies(BUTTERFLY_HOMES.lookout, ["#f7b2c4", "#f6cf5f"]),
   ],
 };
 

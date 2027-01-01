@@ -24,6 +24,7 @@ import {
   WISH_SPOTS,
   WishTree,
 } from "./venueArtField";
+import { BUTTERFLY_HOMES } from "./critters/butterflies";
 import { butterflies, chick, ducks, pet } from "./critters/props";
 import { Fern } from "./venueArtHill";
 import { bloomColorOf, branches, farBushes, FAR_TREES, FRONT_EDGE, hills, HILLS, posy, road, ROAD, ROAD_EDGE, specks, tufts, wildBlooms, type ILayout } from "./venueLayout";
@@ -111,7 +112,7 @@ export const PARK: ILayout = {
     pond("pond"),
     ducks({ x: 1450, ground: 716 }, ["#ffffff", "#f6e3a0"]),
     swing("swing"),
-    butterflies({ x: 320, y: 600 }, ["#f7b2c4", "#f6cf5f", "#b9a4e6"]),
+    butterflies(BUTTERFLY_HOMES.park, ["#f7b2c4", "#f6cf5f", "#b9a4e6"]),
     bloomBed("flowers", FLOWER_PICKS),
   ],
 };
@@ -187,7 +188,7 @@ export const BLOSSOM: ILayout = {
     wishes(WISH_SPOTS),
     shaker("tree", PETALS),
     petalToss("petals", PETALS),
-    butterflies({ x: 1300, y: 650 }, ["#fff6ec", "#f6cf5f"]),
+    butterflies(BUTTERFLY_HOMES.blossom, ["#fff6ec", "#f6cf5f"]),
   ],
 };
 
@@ -250,7 +251,7 @@ export const FARM: ILayout = {
     chick(980, 1140, 800, 22),
     chick(560, 700, 812, 18),
     chick(1030, 1110, 818, 15),
-    butterflies({ x: 330, y: 610 }, ["#fff6ec", "#f7b2c4"]),
+    butterflies(BUTTERFLY_HOMES.farm, ["#fff6ec", "#f7b2c4"]),
     bloomBed("sunflowers", SUNFLOWER_PICKS),
   ],
 };

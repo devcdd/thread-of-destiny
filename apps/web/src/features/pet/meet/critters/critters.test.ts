@@ -1,7 +1,11 @@
 import { describe, expect, it, vi } from "vitest";
+import { M } from "@/features/pet/body.js";
 import type { IInk } from "@/features/pet/ink";
 import { OUTDOORS } from "@/features/pet/meet/venuePlans";
-import { handSpotOf, petSpotOf, type IToy } from "@/features/pet/meet/venues";
+import { handSpotOf, petSpotOf, scaleAt, type IToy, type TOutdoorId } from "@/features/pet/meet/venues";
+import { HEIGHT_RANGE, statureOf } from "@/features/pet/stature";
+import { BUTTERFLY_HOMES, flightOf } from "./butterflies";
+import { BUTTERFLY_SPAN } from "./flyers";
 import { createMind, CRITTERS, PET_SECONDS } from "./index";
 import { carriedBy, createPen } from "./puppet";
 import type { ICritter } from "./types";
@@ -158,4 +162,33 @@ it("동물마다 어느 딴짓을 하고 쓰다듬어도 그릴 부위가 있다
     for (const inks of stamped) expect(inks.length, name).toBeGreaterThan(0);
     expect(critter.still().length, name).toBeGreaterThan(5);
   }
+});
+
+describe.each(Object.keys(BUTTERFLY_HOMES) as (keyof typeof BUTTERFLY_HOMES)[])("%s의 나비", id => {
+  const venue = OUTDOORS[id satisfies TOutdoorId];
+  const flights = [0, 1, 2].flatMap(index => Array.from({ length: 600 }, (_, i) => flightOf(BUTTERFLY_HOMES[id], index, i * 0.25)));
+  const tallOf = (ground: number) => 200 * scaleAt(venue, ground) * statureOf(HEIGHT_RANGE.min);
+
+  it("선 사람 키의 십분의 일쯤이다", () => {
+    for (const { ground } of flights) expect(BUTTERFLY_SPAN / (200 * scaleAt(venue, ground))).toBeLessThan(0.11);
+  });
+
+  it("뒤에 선 사람의 얼굴 앞을 지나지 않는다", () => {
+    const above = flights.flatMap(({ ground, lift }) => {
+      const top = ground - lift - BUTTERFLY_SPAN / 2;
+      const stands = Array.from({ length: Math.ceil(ground - venue.floor.back) }, (_, i) => venue.floor.back + i);
+      return stands.filter(at => top < at - tallOf(at) * (1 - M.chin / 200));
+    });
+    expect(above).toEqual([]);
+  });
+
+  it("앉거나 몸을 낮춘 사람의 얼굴 앞을 지나지 않는다", () => {
+    const lows = [
+      ...venue.seats.flatMap(({ x, ground, slots }) => slots.map(slot => ({ x: x + slot, ground }))),
+      ...venue.toys.filter(({ kind }) => kind === "pet" || kind === "pick").flatMap(({ x, ground }) => [x - 30, x + 30].map(side => ({ x: side, ground }))),
+    ];
+    // 몸을 낮춘 사람의 턱 높이는 키의 삼분의 일로 잡는다.
+    const covered = flights.filter(({ x, ground, lift }) => lows.some(low => low.ground < ground && Math.abs(low.x - x) < 24 && ground - lift - BUTTERFLY_SPAN / 2 < low.ground - tallOf(low.ground) * 0.33));
+    expect(covered).toEqual([]);
+  });
 });

@@ -70,7 +70,10 @@ export const flapOf = (time: number, seed: number) => {
   return Math.sin(time * 9 + seed * 1.7) * (1 - glide) + 0.42 * glide;
 };
 
-const BUTTERFLY_K = 0.44;
+/** 날개를 편 폭이 선 캐릭터 키의 십분의 일쯤이다. 실제로는 더 작지만 날갯짓이 보일 만큼 키웠다 */
+const BUTTERFLY_K = 0.2;
+/** 날개를 편 폭(장소 좌표) */
+export const BUTTERFLY_SPAN = 52 * BUTTERFLY_K;
 
 const butterflyOf = (color: string) =>
   partsOf(BUTTERFLY_K, () => {

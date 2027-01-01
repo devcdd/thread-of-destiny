@@ -4,6 +4,7 @@ import { daylightOf } from "@/features/pet/meet/skyPainter";
 import { castOn, contactShadow, type ISceneView } from "@/features/pet/meet/venuePieces";
 import type { IPropKit, TPropMaker } from "@/features/pet/meet/venueProps";
 import type { ISpotAt } from "@/features/pet/meet/venues";
+import { flightOf } from "./butterflies";
 import { CRITTERS, duckOf, type TCritterId } from "./index";
 import { drawBird, drawButterfly, flapOf } from "./flyers";
 import { createMind, PET_SECONDS, type TMind } from "./mind";
@@ -216,24 +217,15 @@ export const ducks =
     };
   };
 
-/** 꽃밭 위를 나는 나비들. 몇 번 치고는 날개를 펴고 미끄러져서 길이 오르락내리락한다 */
+/** 꽃밭 위를 나는 나비들. 앞에 선 사람에게는 가려지게 바닥의 차례대로 그린다 */
 export const butterflies =
-  (at: { x: number; y: number }, colors: readonly string[]): TPropMaker =>
+  (home: ISpotAt, colors: readonly string[]): TPropMaker =>
   kit => ({
-    front(ctx, view) {
-      const time = kit.now();
-      for (const [index, color] of colors.entries()) {
-        const phase = index * 2.1;
-        const beat = (time * 1.1 + phase) % 1.9;
-        const isGliding = beat > 1.35;
-        const along = time * 0.5 + phase;
-        const x = at.x + Math.sin(along) * 150 + Math.sin(time * 1.3 + phase) * 24;
-        const y = at.y + Math.cos(time * 0.7 + phase * 1.7) * 40 - index * 12 + Math.sin((beat / 1.9) * Math.PI * 2) * 7;
-        if (!isNear(view, x, 20)) continue;
-        const fold = isGliding ? 0.12 : 0.5 - 0.5 * Math.cos(beat * 21);
-        drawButterfly(ctx, inks => kit.kiln.draw(ctx, inks), color, x, y, fold, Math.cos(along) * 0.45 + Math.sin(time * 2 + phase) * 0.1);
-      }
-    },
+    drawables: view =>
+      colors.flatMap((color, index) => {
+        const { x, ground, lift, fold, turn } = flightOf(home, index, kit.now());
+        return isNear(view, x, 20) ? [{ ground, draw: (ctx: CanvasRenderingContext2D) => drawButterfly(ctx, inks => kit.kiln.draw(ctx, inks), color, x, ground - lift, fold, turn) }] : [];
+      }),
   });
 
 /** 하늘을 나는 새 한 마리. 구름보다 먼저 그려서, GPU가 비추면 가려진 새까지 구름 위로 비쳐 보인다. 그래서 비추지 않는다 */
