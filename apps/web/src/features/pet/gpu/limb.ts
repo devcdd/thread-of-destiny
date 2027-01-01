@@ -137,11 +137,18 @@ const BLEED = 1.2;
 /** 꺾이는 모서리에서 띠가 뾰족하게 늘어나는 한도 */
 const MITER = 1.6;
 
-/** 선들을 삼각형 띠로 편다. pixel은 화면 한 화소의 길이, scale은 그림 한 칸이 화면에서 놓이는 길이다 */
+/** 선을 펴는 동안 쓰는 자리. 프레임마다 수천 칸을 새로 만들면 치우느라 화면이 멈칫해서 모자랄 때만 늘린다 */
+const loom = { rest: new Float32Array(0), live: new Float32Array(0), spots: new Float64Array(0) };
+/** loom.spots에 점 하나가 차지하는 칸. 화면의 x, y와 굵기, 다음 점으로 가는 방향이다 */
+const SPOT = 5;
+
+/** 선들을 삼각형 띠로 편다. pixel은 화면 한 화소의 길이, scale은 그림 한 칸이 화면에서 놓이는 길이다. 돌려준 배열은 다음에 부를 때 덮어쓴다 */
 export const weaveLines = (strokes: IStroke[], put: (point: IPoint, out: IPoint) => void, scale: number, pixel: number) => {
   const count = strokes.reduce((sum, { points }) => sum + Math.max(0, points.length - 1), 0) * 12;
-  const rest = new Float32Array(count * 2).fill(0.5);
-  const live = new Float32Array(count * 6);
+  const longest = strokes.reduce((most, { points }) => Math.max(most, points.length), 0);
+  if (loom.rest.length < count * 2) Object.assign(loom, { rest: new Float32Array(count * 2).fill(0.5), live: new Float32Array(count * 6) });
+  if (loom.spots.length < longest * SPOT) loom.spots = new Float64Array(longest * SPOT);
+  const { rest, live, spots } = loom;
   let size = 0;
   const add = (x: number, y: number, depth: number) => {
     rest[size * 2] = depth;
@@ -152,38 +159,44 @@ export const weaveLines = (strokes: IStroke[], put: (point: IPoint, out: IPoint)
   };
   const at = { x: 0, y: 0 };
   for (const { points, widths, alpha } of strokes) {
-    const spots: { x: number; y: number; width: number; dirX: number; dirY: number }[] = [];
+    let end = 0;
     for (let i = 0; i < points.length; i++) {
       put(points[i]!, at);
-      const last = spots.at(-1);
-      if (last) {
-        const [dx, dy] = [at.x - last.x, at.y - last.y];
+      if (end > 0) {
+        const [dx, dy] = [at.x - spots[end - SPOT]!, at.y - spots[end - SPOT + 1]!];
         const long = Math.hypot(dx, dy);
         if (long < pixel * 0.05) continue;
-        last.dirX = dx / long;
-        last.dirY = dy / long;
+        spots[end - 2] = dx / long;
+        spots[end - 1] = dy / long;
       }
-      spots.push({ x: at.x, y: at.y, width: widths[i]!, dirX: 0, dirY: 0 });
+      spots[end] = at.x;
+      spots[end + 1] = at.y;
+      spots[end + 2] = widths[i]!;
+      spots[end + 3] = spots[end + 4] = 0;
+      end += SPOT;
     }
-    if (spots.length < 2) continue;
+    const last = end - SPOT;
+    if (last < SPOT) continue;
     let [px, py, pnx, pny, pDepth] = [0, 0, 0, 0, 0];
-    for (let i = 0; i < spots.length; i++) {
-      const spot = spots[i]!;
-      const into = spots[i - 1] ?? spot;
-      const out = i < spots.length - 1 ? spot : into;
-      const [sumX, sumY] = [into.dirX + out.dirX, into.dirY + out.dirY];
+    for (let n = 0; n <= last; n += SPOT) {
+      const width = spots[n + 2]!;
+      const into = Math.max(0, n - SPOT);
+      const out = n < last ? n : into;
+      const [intoX, intoY] = [spots[into + 3]!, spots[into + 4]!];
+      const [sumX, sumY] = [intoX + spots[out + 3]!, intoY + spots[out + 4]!];
       const long = Math.hypot(sumX, sumY);
-      const [dirX, dirY] = long < 0.2 ? [into.dirX, into.dirY] : [sumX / long, sumY / long];
-      const line = spot.width * scale * BLEED;
+      const isTight = long < 0.2;
+      const [dirX, dirY] = [isTight ? intoX : sumX / long, isTight ? intoY : sumY / long];
+      const line = width * scale * BLEED;
       // 한 화소보다 가는 선은 굵기 대신 진하기를 줄인다.
       const solid = Math.min(1, line / (pixel * 0.9));
       const reach = line / 2 + pixel / 2;
-      const miter = Math.min(MITER, 1 / Math.max(0.3, dirX * into.dirX + dirY * into.dirY));
+      const miter = Math.min(MITER, 1 / Math.max(0.3, dirX * intoX + dirY * intoY));
       // 선의 양 끝이 이어지는 선과 벌어지지 않게 굵기의 반만큼 더 나간다.
-      const over = i === 0 ? -line / 2 : i === spots.length - 1 ? line / 2 : 0;
-      const [x, y, nx, ny] = [spot.x + dirX * over, spot.y + dirY * over, -dirY * reach * miter, dirX * reach * miter];
-      const depth = spot.width < 0.01 ? 0 : Math.min(solid, reach / pixel) * alpha;
-      for (let side = -1; i > 0 && side <= 1; side += 2) {
+      const over = n === 0 ? -line / 2 : n === last ? line / 2 : 0;
+      const [x, y, nx, ny] = [spots[n]! + dirX * over, spots[n + 1]! + dirY * over, -dirY * reach * miter, dirX * reach * miter];
+      const depth = width < 0.01 ? 0 : Math.min(solid, reach / pixel) * alpha;
+      for (let side = -1; n > 0 && side <= 1; side += 2) {
         add(px, py, pDepth);
         add(px + pnx * side, py + pny * side, 0);
         add(x, y, depth);
