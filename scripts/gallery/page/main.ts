@@ -12,6 +12,7 @@ import { paintOutings } from "./outings";
 import { createFilm, playClip } from "./reel";
 import { paintSeatedWear, paintSeats } from "./seats";
 import { createStudio, type TPainterKind } from "./studio";
+import { paintTurns } from "./turns";
 import { paintVenues } from "./venues";
 
 /** 판의 이름은 찍은 파일의 이름이기도 하다 */
@@ -33,6 +34,7 @@ const SHEETS: Record<string, (board: IBoard) => Promise<void>> = {
   venue: paintVenues,
   seat: paintSeats,
   "seat-wear": paintSeatedWear,
+  "body-turn": paintTurns,
   "meet-toy": paintMeetToys,
   "meet-act": paintMeetActs,
   "meet-body": paintMeetBody,
