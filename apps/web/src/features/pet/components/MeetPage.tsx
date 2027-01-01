@@ -472,7 +472,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
         <MeetTaskOverlay tasks={tasks} noticeRef={coverRef} partnerName={partnerName} isLow={!minigame.isOpen && (!!invite || !!board)} isHigh={minigame.isOpen} isBusy={isTalking || isShooting || stickHint.isShown || !!invite || !!board || !!finding.shown || !!garden.harvested} />
 
         {stickHint.isShown && (
-          <p className="pointer-events-none absolute inset-x-0 top-[calc(max(0.75rem,env(safe-area-inset-top))+4rem)] z-10 mx-auto w-fit lying:top-[calc(max(0.75rem,env(safe-area-inset-top))+0.25rem)] max-w-[calc(100%-1.5rem)] rounded-full bg-[#4a3a34]/80 px-4 py-2 text-center text-[0.82rem] text-white">
+          <p className="pointer-events-none absolute inset-x-0 top-[calc(max(0.75rem,env(safe-area-inset-top))+4rem)] z-10 mx-auto w-fit lying:top-[calc(max(0.75rem,env(safe-area-inset-top))+0.25rem)] max-w-[calc(100%-1.5rem)] rounded-full bg-[#4a3a34]/80 px-4 py-2 text-center text-[0.82rem] text-balance break-keep text-white">
             화면을 누른 채 끌면 걸어요. 가고 싶은 곳을 톡 눌러도 돼요
           </p>
         )}
