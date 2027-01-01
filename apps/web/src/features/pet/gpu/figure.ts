@@ -83,7 +83,8 @@ export const createFigurePainter = (gpu: Gpu, programs: { figure: IProgram; figu
     const pieces: IPiece[] = [];
     const parts = partsOf(look.figure, seat);
     for (const { part, at, key, bake } of parts) {
-      const sprite = sprites.get(key, () => createSprite(gpu, bake(), /^(arm|lift|leg|sat|knelt)/.test(part) ? LIMB_GRID : GRID));
+      const isTrousers = /^(sat-)?bottom$/.test(part) && !look.figure.isSkirt;
+      const sprite = sprites.get(key, () => createSprite(gpu, bake(), isTrousers || /^(arm|lift|leg|sat|knelt)/.test(part) ? LIMB_GRID : GRID, isTrousers ? 100 : undefined));
       if (sprite) pieces.push({ part, at, sprite });
     }
     return pieces.length === parts.length ? pieces : undefined;

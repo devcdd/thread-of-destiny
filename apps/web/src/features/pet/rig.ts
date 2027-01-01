@@ -58,6 +58,9 @@ export interface IPose {
   /** 발을 옮기는 거리 */
   legL: IPoint;
   legR: IPoint;
+  /** 굽힌 무릎이 나가는 쪽. -1은 왼쪽, 1은 오른쪽이고 0이면 이쪽을 향해 들린다 */
+  kneeL: number;
+  kneeR: number;
   /** 1이면 앉은 다리다 */
   sit: number;
   /** 1이면 바닥에 무릎을 꿇은 다리다. 의자에 앉을 때는 0이고, 1이면 sit보다 앞선다 */
@@ -100,6 +103,8 @@ export const restPose = (): IPose => ({
   foldR: 0,
   legL: { x: 0, y: 0 },
   legR: { x: 0, y: 0 },
+  kneeL: 0,
+  kneeR: 0,
   sit: 0,
   kneel: 0,
   hairX: 0,
@@ -171,7 +176,7 @@ export interface IFigure {
   folds: ISeated["folds"];
   /** 옷마다 품이 달라서 그림에서 읽은 솔기. 오른쪽은 왼쪽으로 뒤집은 좌표다 */
   seams: readonly [ISeam, ISeam];
-  /** 치마나 긴 옷이라 자락이 한 장으로 흔들린다 */
+  /** 치마나 긴 옷이라 자락이 한 장으로 흔들린다. 긴 옷 밑에 바지를 입었으면 바지는 다리를 따라가야 해서 아니다 */
   isSkirt: boolean;
   isNibbling: boolean;
   isCollapsed: boolean;
@@ -237,7 +242,7 @@ const buildFigure = (spec: ICharacterSpec, wobble = WOBBLE): IFigure => {
     lifted: isBoth ? [] : [...liftedArmOf(inks, "l"), ...liftedArmOf(inks, "r")],
     ...(spec.collapsed ? { seated: () => [], folds: {} } : seatedOf(groups, SKIRTS.has(spec.bottom[0]), LONG_TOPS.has(spec.top[0]))),
     seams: [seamOf(inks, "arm-l"), seamOf(inks, "arm-r")],
-    isSkirt: SKIRTS.has(spec.bottom[0]) || LONG_TOPS.has(spec.top[0]),
+    isSkirt: SKIRTS.has(spec.bottom[0]) || (LONG_TOPS.has(spec.top[0]) && (spec.bottom[0] === "none" || !inks.some(ink => ink.part === "bottom"))),
     isNibbling: !!spec.nibble,
     isCollapsed: !!spec.collapsed,
     isCovered: COVERING_HATS.has(spec.hat?.[0] ?? ""),
@@ -276,7 +281,7 @@ const SHOULDER: IPoint = { x: SHOULDER_AT[0], y: SHOULDER_AT[1] };
 const ARM_FRONT = 2.3;
 /** 팔을 이보다 들면 휘지 않고 통째로 돌린다. 어깨를 붙들어 둔 채 휘면 소매가 접혀서 찢어진 것처럼 보인다 */
 const ARM_LIFT = 0.8;
-/** 팔꿈치를 이보다 굽혀도 통째로 그리는 팔로 바꾼다. 굽힌 팔은 손이 머리 옆으로 나와서 얼굴 뒤에 그린다 */
+/** 팔꿈치를 이보다 굽힌 팔은 손이 머리 옆으로 나와서 얼굴 뒤에 그린다 */
 const ARM_FOLD = 0.12;
 /** 굽힌 아래팔이 한 바퀴의 반을 넘게 돌아 손이 얼굴 쪽으로 오면 다시 얼굴 앞에 그린다 */
 const ARM_RETURN = 3.25;
@@ -284,7 +289,9 @@ const ARM_RETURN = 3.25;
 const FOLD_LIMIT = 2.8;
 /** 팔꿈치가 놓이는 자리와 둥글게 굽는 폭의 반. 자리는 어깨에서 손까지의 길이에 곱한다 */
 const ELBOW = 0.46;
-const ELBOW_ROUND = 5;
+const ELBOW_ROUND = 3.6;
+/** 몸 앞으로 접은 아래팔은 이쪽을 향해 나와서 이만큼까지 짧아 보인다. 길이를 그대로 두면 팔꿈치가 양옆으로 솟는다 */
+const FOREARM_SHORT = 0.42;
 /** 팔을 늘여도 그대로인 손과 소매 윗부분의 길이 */
 const PALM = 9;
 const CUFF = 6;
@@ -353,6 +360,9 @@ const HEAD_PARTS = new Set(["hair-back", "hood-back", "ear", ...Object.keys(DEPT
 /** 선이 살아 움직여도 그대로 두는 부위. 눈과 입이 떨리면 표정이 뭉개진다 */
 const STILL_PARTS = new Set(["cheek", "eye", "eye-line", "brow", "mouth", "glasses"]);
 
+/** 팔꿈치를 fold만큼 접은 아래팔이 보이는 길이의 배율 */
+const forearmOf = (fold: number) => 1 - FOREARM_SHORT * ramp(0, 1.5, -fold);
+
 /**
  * 높이 든 팔의 한 점. 굵기와 손의 크기는 그대로 두고 소매만 늘인 뒤, 팔꿈치에서 fold만큼 위로 꺾는다.
  * fold가 0이면 손은 어깨에서 angle만큼 돌려 reach배 늘인 자리(armTo)에 놓인다
@@ -371,7 +381,8 @@ const liftedAt = (x: number, y: number, hand: IPoint, angle: number, reach: numb
   let [cx, cy] = [at, 0];
   if (Math.abs(fold) > 0.001 && at > from) {
     const round = (ELBOW_ROUND * 2) / fold;
-    const rest = Math.max(0, at - from - ELBOW_ROUND * 2);
+    const past = Math.max(0, at - from - ELBOW_ROUND * 2);
+    const rest = past - Math.min(past, full - PALM - from - ELBOW_ROUND * 2) * (1 - forearmOf(fold));
     cx = from + round * Math.sin(turned) + rest * Math.cos(fold);
     cy = round * (1 - Math.cos(turned)) + rest * Math.sin(fold);
   }
@@ -397,7 +408,7 @@ const foldedHand = (full: number, fold: number): IPoint => {
   if (Math.abs(fold) < 0.001) return { x: full, y: 0 };
   const from = full * ELBOW - ELBOW_ROUND;
   const round = (ELBOW_ROUND * 2) / fold;
-  const rest = Math.max(0, full - from - ELBOW_ROUND * 2);
+  const rest = PALM + Math.max(0, full - PALM - from - ELBOW_ROUND * 2) * forearmOf(fold);
   return { x: from + round * Math.sin(fold) + rest * Math.cos(fold), y: round * (1 - Math.cos(fold)) + rest * Math.sin(fold) };
 };
 
@@ -463,7 +474,8 @@ export const liftsOf = (figure: IFigure, pose: IPose) => {
   for (const arm of figure.lifted) {
     const [angle, fold] = arm.part === "lift-r" ? [pose.armR, pose.foldR] : [pose.armL, pose.foldL];
     const isBent = Math.abs(fold) > ARM_FOLD;
-    if (angle > ARM_LIFT || isBent) lifts.set(arm.part === "lift-r" ? "arm-r" : "arm-l", { arm, isInFront: isBent ? angle + fold > ARM_RETURN : angle > ARM_FRONT });
+    // 팔꿈치만 굽힌 팔까지 통째로 돌리면 소매가 솔기에서 떨어져 어깨가 빠져 보인다.
+    if (angle > ARM_LIFT || angle + fold > ARM_RETURN) lifts.set(arm.part === "lift-r" ? "arm-r" : "arm-l", { arm, isInFront: isBent ? angle + fold > ARM_RETURN : angle > ARM_FRONT });
   }
   return lifts;
 };
@@ -481,6 +493,58 @@ export const seatedPartsOf = (figure: IFigure, pose: IPose) => {
 
 /** 다리가 발을 따라 움직이기 시작하는 높이 */
 const LEG_FROM = M.yc - 8;
+/** 왼쪽 다리의 관절. 오른쪽은 뒤집어 쓴다 */
+const HIP: IPoint = { x: 100 - M.hipX, y: M.yc - 2 };
+const KNEE: IPoint = { x: 100 - M.kx, y: M.yk };
+const ANKLE: IPoint = { x: 100 - M.ax, y: M.ya };
+const [THIGH, SHIN] = [Math.hypot(KNEE.x - HIP.x, KNEE.y - HIP.y), Math.hypot(ANKLE.x - KNEE.x, ANKLE.y - KNEE.y)];
+/** 무릎이 둥글게 굽는 폭의 반 */
+const KNEE_ROUND = 7;
+/** 이쪽을 향해 든 무릎이 들린 발을 따라 올라오는 정도와 바깥으로 벌어지는 정도 */
+const KNEE_UP = 0.82;
+const KNEE_OUT = 0.16;
+/** 들린 발이 정강이를 따라 기우는 정도 */
+const TOE_DROP = 0.55;
+/** 두 가랑이가 갈라지는 높이. 이 위에서는 가운데가 붙어 있다 */
+const CROTCH_Y = M.yc + M.L * 0.05;
+/** 치마와 긴 옷자락이 그 안의 다리를 따라가는 정도. 무릎 아래로 내려온 자락은 다리가 삐져나오지 않게 더 따라간다 */
+const HEM_FOLLOW = [0.4, 0.75] as const;
+
+const between = (from: IPoint, to: IPoint, t: number): IPoint => ({ x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t });
+/** from에서 to로 가는 뼈가 세로에서 돌아간 각 */
+const leanOf = (from: IPoint, to: IPoint) => Math.atan2(from.x - to.x, to.y - from.y);
+
+/**
+ * 발을 foot만큼 옮긴 왼쪽 다리. 엉덩이와 발목 사이에서 무릎을 굽힌다.
+ * knee가 0이면 무릎을 이쪽으로 들어 허벅지가 짧아 보이고, -1이나 1이면 그쪽 옆으로 굽힌다
+ */
+const legOf = (foot: IPoint, knee: number) => {
+  const ankle = { x: ANKLE.x + foot.x, y: ANKLE.y + foot.y };
+  const lift = Math.max(0, -foot.y);
+  const [dx, dy] = [ankle.x - HIP.x, ankle.y - HIP.y];
+  const far = Math.hypot(dx, dy);
+  const isStraight = far >= THIGH + SHIN;
+  const along = isStraight ? (far * THIGH) / (THIGH + SHIN) : clamp((THIGH ** 2 + far ** 2 - SHIN ** 2) / (2 * far), 0, THIGH);
+  const out = isStraight ? 0 : Math.sqrt(THIGH ** 2 - along ** 2) * Math.sign(knee);
+  const aside = { x: HIP.x + (dx * along + dy * out) / far, y: HIP.y + (dy * along - dx * out) / far };
+  const ahead = { x: KNEE.x + foot.x * (THIGH / (THIGH + SHIN)) - lift * KNEE_OUT, y: KNEE.y + foot.y * KNEE_UP };
+  const bent = between(ahead, aside, Math.min(1, Math.abs(knee)));
+  const thighLean = leanOf(HIP, bent) - leanOf(HIP, KNEE);
+  const shinLean = leanOf(bent, ankle) - leanOf(KNEE, ANKLE);
+  const toe = shinLean * TOE_DROP * Math.min(1, Math.abs(knee)) * ramp(1, 8, lift);
+  return (x: number, y: number): IPoint => {
+    const thighAt = (y - HIP.y) / (KNEE.y - HIP.y);
+    const shinAt = (y - KNEE.y) / (ANKLE.y - KNEE.y);
+    const w = ramp(KNEE.y - KNEE_ROUND, KNEE.y + KNEE_ROUND, y);
+    const across = x - (y < KNEE.y ? between(HIP, KNEE, thighAt) : between(KNEE, ANKLE, shinAt)).x;
+    const bone = between(between(HIP, bent, thighAt), between(bent, ankle, shinAt), w);
+    const lean = thighLean + (shinLean - thighLean) * w;
+    const leg = { x: bone.x + across * Math.cos(lean), y: bone.y + across * Math.sin(lean) };
+    const [fx, fy] = [x - ANKLE.x, y - ANKLE.y];
+    const shoe = { x: ankle.x + fx * Math.cos(toe) - fy * Math.sin(toe), y: ankle.y + fx * Math.sin(toe) + fy * Math.cos(toe) };
+    return between({ x, y }, between(leg, shoe, ramp(ANKLE.y - 5, ANKLE.y + 1, y)), ramp(LEG_FROM, M.yc + 12, y));
+  };
+};
 /** 모자가 머리카락을 누르는 높이. 이 위의 뒷머리는 모자와 같이 움직인다 */
 const HAT_BRIM = HEAD_CENTER.y - M.h * 0.12;
 
@@ -515,6 +579,17 @@ export const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace
   const itemAngle = (isRight ? pose.itemR : pose.itemL) + armAngle * ITEM_FOLLOW;
   const itemCos = Math.cos(itemAngle);
   const itemSin = Math.sin(itemAngle);
+  const movedLegs = [legOf(pose.legL, pose.kneeL), legOf({ x: -pose.legR.x, y: pose.legR.y }, -pose.kneeR)] as const;
+  /** 그 자리의 점이 한쪽 다리를 따라 옮겨 가는 거리. 앉으면 허벅지가 이쪽을 향해서 무릎을 굽히지 않고 발만큼 통째로 옮긴다 */
+  const shiftOf = (isRightLeg: boolean, x: number, y: number): IPoint => {
+    const foot = isRightLeg ? pose.legR : pose.legL;
+    const w = ramp(LEG_FROM, isSat ? seatedY(GROUND - 8) : GROUND - 8, y);
+    const seated = { x: foot.x * w, y: foot.y * w };
+    if (isSat) return seated;
+    const moved = movedLegs[isRightLeg ? 1 : 0](isRightLeg ? 200 - x : x, y);
+    return between({ x: (isRightLeg ? 200 - moved.x : moved.x) - x, y: moved.y - y }, seated, clamp(pose.sit, 0, 1));
+  };
+  const crotchY = isSat ? seatedY(CROTCH_Y) : CROTCH_Y;
   const boil = STILL_PARTS.has(part) ? 0 : pose.boil * 0.6;
   const boilAt = Math.floor(pose.time * 7) * 2.4;
 
@@ -530,23 +605,8 @@ export const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace
         if (isHeld) ({ x, y } = hand);
         const w = isHeld ? 1 : armWeight(x, y, seam);
         if (isLifted || isHeld) ({ x, y } = liftedAt(x, y, hand, armAngle, reach, fold));
-        else {
-          const angle = armAngle * w;
-          // 어깨에서 통째로 키우면 팔이 굵어지고 손도 커진다. 든 팔(liftedAt)처럼 소매만 팔 방향으로 늘인다.
-          const long = Math.hypot(hand.x - SHOULDER.x, hand.y - SHOULDER.y);
-          const [ax, ay] = [(hand.x - SHOULDER.x) / long, (hand.y - SHOULDER.y) / long];
-          const along = (x - SHOULDER.x) * ax + (y - SHOULDER.y) * ay;
-          const across = (y - SHOULDER.y) * ax - (x - SHOULDER.x) * ay;
-          const wrist = long - PALM;
-          const full = long * reach;
-          const stretched = along <= CUFF ? along : along < wrist ? CUFF + ((along - CUFF) * (full - PALM - CUFF)) / (wrist - CUFF) : along + full - long;
-          // 소매가 몸통에 붙은 선은 늘이지 않아야 겨드랑이가 벌어지지 않는다.
-          const at = along + (stretched - along) * w;
-          const dx = ax * at - ay * across;
-          const dy = ay * at + ax * across;
-          x = SHOULDER.x + dx * Math.cos(angle) - dy * Math.sin(angle);
-          y = SHOULDER.y + dx * Math.sin(angle) + dy * Math.cos(angle);
-        }
+        // 소매가 몸통에 붙은 선은 돌리지도 늘이지도 않아야 겨드랑이가 벌어지지 않는다.
+        else ({ x, y } = liftedAt(x, y, hand, armAngle * w, 1 + (reach - 1) * w, fold));
         x += ix * itemCos - iy * itemSin;
         y += ix * itemSin + iy * itemCos;
         if (both) {
@@ -555,11 +615,17 @@ export const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace
         }
         if (isRight) x = 200 - x;
       } else if (isLeg || (isBottom && !figure.isSkirt)) {
-        // 바지는 한 장이라 가운데 솔기에서 두 다리의 움직임을 섞는다.
-        const side = isLeg ? (part.endsWith("-l") ? 0 : 1) : ramp(97, 103, x);
-        const w = ramp(LEG_FROM, isSat ? seatedY(GROUND - 8) : GROUND - 8, y);
-        x += (pose.legL.x * (1 - side) + pose.legR.x * side) * w;
-        y += (pose.legL.y * (1 - side) + pose.legR.y * side) * w;
+        const isRightLeg = isLeg ? part.endsWith("-r") : x > 100;
+        // 바지는 한 장이라 가랑이 위에서 두 다리의 움직임을 섞어야 가운데 솔기가 벌어지지 않는다.
+        const joined = isLeg ? 0 : 0.5 * ramp(12, 0, Math.abs(x - 100)) * ramp(crotchY + 9, crotchY, y);
+        const moved = between(shiftOf(isRightLeg, x, y), shiftOf(!isRightLeg, x, y), joined);
+        x += moved.x;
+        y += moved.y;
+      } else if (isCloth && y > LEG_FROM) {
+        const moved = between(shiftOf(false, KNEE.x, y), shiftOf(true, 200 - KNEE.x, y), ramp(86, 114, x));
+        const follow = (HEM_FOLLOW[0] + (HEM_FOLLOW[1] - HEM_FOLLOW[0]) * ramp(M.yk - 12, M.yk + 12, y)) * (1 - clamp(pose.sit, 0, 1)) * (1 - kneel);
+        x += moved.x * follow;
+        y += moved.y * follow * 0.6;
       } else if (part === "food") {
         x = FOOD_CENTER.x + (x - FOOD_CENTER.x) * pose.itemScale + pose.yaw * TURN * depth;
         y = FOOD_CENTER.y + (y - FOOD_CENTER.y) * pose.itemScale;
@@ -592,7 +658,7 @@ export const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace
       if (isCloth || part.endsWith("-torso") || part.endsWith("-bottom")) {
         // 꿇은 자락은 바닥과 무릎에 눌려서 흔들리지 않는다.
         const sway = isKnelt ? 0 : isSat ? ramp(M.yh + 3, seatedY(M.yk - 8), restY) : ramp(M.yh + 3, M.yk - 8, restY) * (1 - kneel);
-        if (figure.isSkirt || part === "torso") x += pose.skirt * 0.6 * sway;
+        if (figure.isSkirt || part.endsWith("torso")) x += pose.skirt * 0.6 * sway;
         x += pose.yaw * 1.6 * Math.sqrt(Math.max(0, 1 - ((x - 100) / (M.sw * 1.2)) ** 2)) * ramp(M.yc - 4, M.ys + 2, y);
       }
       if (part === "neck") {

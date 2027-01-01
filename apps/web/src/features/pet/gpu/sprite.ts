@@ -11,6 +11,8 @@ export interface ISprite {
   mesh: IOwnMesh;
   columns: number;
   rows: number;
+  /** 두 겹으로 겹친 세로줄의 첫 줄. 이 줄과 다음 줄 사이에는 면이 없다 */
+  seam?: number;
   /** 꼭짓점마다 그림 좌표 x, y */
   rest: Float32Array;
   /** 꼭짓점마다 화면 좌표 x, y와 그림이 돌고 늘어난 정도(야코비안) */
@@ -20,20 +22,35 @@ export interface ISprite {
 /** 휘는 그림의 격자 간격. 관절에서 크게 꺾이는 팔다리만 더 촘촘하게 넘긴다 */
 const GRID = 12;
 
-export const createSprite = (gpu: Gpu, { box, paint, relief, soft }: ISheet, step = GRID): ISprite => {
-  const width = box.right - box.left;
+/** 세로줄의 자리. cut을 주면 그 자리에 줄을 둘 겹쳐서 양쪽을 따로 옮길 수 있게 한다 */
+const columnsOf = (left: number, right: number, step: number, cut?: number) => {
+  const spread = (from: number, to: number) => {
+    const count = Math.max(1, Math.round((to - from) / step));
+    return Array.from({ length: count + 1 }, (_, i) => from + ((to - from) * i) / count);
+  };
+  if (cut === undefined) return { xs: spread(left, right) };
+  const before = spread(left, cut - CUT_GAP);
+  return { xs: [...before, ...spread(cut + CUT_GAP, right)], seam: before.length - 1 };
+};
+/** 겹친 두 줄이 어느 쪽인지 warp가 x로 가려낼 만큼만 떼어 둔다 */
+const CUT_GAP = 0.001;
+
+/** cut은 그림을 세로로 가르는 x다. 두 가랑이처럼 따로 움직이는 것이 한 장에 있으면 그 사이의 격자가 늘어나 번진다 */
+export const createSprite = (gpu: Gpu, { box, paint, relief, soft }: ISheet, step = GRID, cut?: number): ISprite => {
   const height = box.bottom - box.top;
-  const nx = Math.max(1, Math.round(width / step));
+  const { xs, seam } = columnsOf(box.left, box.right, step, cut);
+  const nx = xs.length - 1;
   const ny = Math.max(1, Math.round(height / step));
   const rest = new Float32Array((nx + 1) * (ny + 1) * 2);
   for (let y = 0, i = 0; y <= ny; y++)
-    for (let x = 0; x <= nx; x++) {
-      rest[i++] = box.left + (width * x) / nx;
+    for (const x of xs) {
+      rest[i++] = x;
       rest[i++] = box.top + (height * y) / ny;
     }
-  const indices = new Uint16Array(nx * ny * 6);
+  const indices = new Uint16Array((seam === undefined ? nx : nx - 1) * ny * 6);
   for (let y = 0, i = 0; y < ny; y++)
     for (let x = 0; x < nx; x++) {
+      if (x === seam) continue;
       const a = y * (nx + 1) + x;
       const b = a + nx + 1;
       indices.set([a, a + 1, b, b, a + 1, b + 1], i);
@@ -51,6 +68,7 @@ export const createSprite = (gpu: Gpu, { box, paint, relief, soft }: ISheet, ste
     mesh: gpu.mesh([{ data: rest, sizes: [2] }, { data: live, sizes: [2, 4], isDynamic: true }], indices),
     columns: nx,
     rows: ny,
+    seam,
     rest,
     live,
   };
@@ -130,7 +148,7 @@ export const createSpriteCache = (gpu: Gpu, kiln: TKiln, limit: number) => {
 const at: IPoint = { x: 0, y: 0 };
 
 /** 꼭짓점을 warp대로 옮긴다. 이웃한 꼭짓점 사이의 차이로 그 자리가 얼마나 돌고 늘어났는지도 잰다 */
-export const bendSprite = ({ columns, rows, rest, live, mesh }: ISprite, warp: TWarp) => {
+export const bendSprite = ({ columns, rows, seam = -1, rest, live, mesh }: ISprite, warp: TWarp) => {
   const across = columns + 1;
   for (let i = 0; i < rest.length / 2; i++) {
     warp(rest[i * 2]!, rest[i * 2 + 1]!, at);
@@ -139,8 +157,8 @@ export const bendSprite = ({ columns, rows, rest, live, mesh }: ISprite, warp: T
   }
   for (let y = 0, i = 0; y <= rows; y++)
     for (let x = 0; x <= columns; x++, i++) {
-      const left = x > 0 ? i - 1 : i;
-      const right = x < columns ? i + 1 : i;
+      const left = x > 0 && x !== seam + 1 ? i - 1 : i;
+      const right = x < columns && x !== seam ? i + 1 : i;
       const up = y > 0 ? i - across : i;
       const down = y < rows ? i + across : i;
       const dx = rest[right * 2]! - rest[left * 2]!;

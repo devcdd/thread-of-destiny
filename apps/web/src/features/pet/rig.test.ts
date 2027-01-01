@@ -278,6 +278,51 @@ describe("rig", () => {
     expect(figureOf({ ...SPEC, top: ["trench", "#e0c9a6"], bottom: ["none"] }).isSkirt).toBe(true);
   });
 
+  it("발을 들면 다리가 통째로 줄지 않고 무릎이 굽는다", () => {
+    const [knee, ankle] = [100 + M.kx, 100 + M.ax];
+    const foot = { legR: { x: 0, y: -14 } };
+    const aside = moved("leg-r", SPEC, { ...foot, kneeR: 1 }, knee, M.yk);
+    const sole = moved("leg-r", SPEC, { ...foot, kneeR: 1 }, ankle, M.ya + 1);
+    // 가는 쪽으로 굽힌 무릎은 옆으로 나가고, 발은 시킨 자리에 온다.
+    expect(aside.x).toBeGreaterThan(knee + 8);
+    expect(sole.x).toBeCloseTo(ankle, 0);
+    expect(sole.y).toBeCloseTo(M.ya + 1 - 14, 0);
+    expect(moved("leg-r", SPEC, { ...foot, kneeR: -1 }, knee, M.yk).x).toBeLessThan(knee - 8);
+    // 이쪽으로 든 무릎은 정강이 길이를 거의 그대로 두고 올라온다.
+    const ahead = moved("leg-r", SPEC, foot, knee, M.yk);
+    expect(moved("leg-r", SPEC, foot, ankle, M.ya).y - ahead.y).toBeGreaterThan((M.ya - M.yk) * 0.85);
+    // 다리 굵기는 무릎 위아래에서 그대로다.
+    for (const y of [M.yk - 14, M.yk + 14]) {
+      const [near, far] = [-4, 4].map(dx => moved("leg-r", SPEC, { ...foot, kneeR: 1 }, knee + dx, y));
+      expect(Math.hypot(near!.x - far!.x, near!.y - far!.y)).toBeCloseTo(8, 0);
+    }
+  });
+
+  it("바지는 가랑이마다 제 다리를 따라가고 가랑이 위는 벌어지지 않는다", () => {
+    const pose = { legL: { x: -15, y: 0 }, legR: { x: 12, y: -10 }, kneeL: 0.7, kneeR: 0.7 };
+    for (const top of ["tee", "coat"]) {
+      const spec: ICharacterSpec = { ...SPEC, top: [top, "#c9a27a"] };
+      for (const [side, leg] of [[-1, "leg-l"], [1, "leg-r"]] as const) {
+        const [cloth, skin] = ["bottom", leg].map(part => moved(part, spec, pose, 100 + side * 2, M.ya - 6));
+        expect(cloth!.x, top).toBeCloseTo(skin!.x);
+        expect(cloth!.y, top).toBeCloseTo(skin!.y);
+      }
+      const [left, right] = [-0.001, 0.001].map(dx => moved("bottom", spec, pose, 100 + dx, M.yc));
+      expect(Math.hypot(left!.x - right!.x, left!.y - right!.y), top).toBeLessThan(0.05);
+    }
+  });
+
+  it("팔꿈치만 굽힌 팔은 소매가 솔기에 붙은 채 굽는다", () => {
+    const pose = { ...restPose(), armR: 0.3, foldR: 1.1 };
+    expect(liftsOf(figureOf(SPEC), pose).size).toBe(0);
+    const { top, pit } = figureOf(SPEC).seams[1];
+    for (const { x, y } of [top, pit]) {
+      const at = moved("arm-r", SPEC, pose, 200 - x, y);
+      expect(at.x).toBeCloseTo(200 - x);
+      expect(at.y).toBeCloseTo(y);
+    }
+  });
+
   it("앉으면 허벅지만 접히고 무릎 아래는 그만큼 올라와서, 다리와 하의와 긴 옷자락이 어긋나지 않는다", () => {
     const shin = moved("leg-l", SPEC, { sit: 1 }, 92, M.yk + 10).y;
     expect(moved("leg-l", SPEC, { sit: 1 }, 92, 100).y).toBeCloseTo(100);
