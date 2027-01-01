@@ -2,7 +2,8 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { isVenueId, type TVenueId } from "@/features/pet/meet/venueIds";
 import { OUTDOORS } from "@/features/pet/meet/venuePlans";
-import { isTaskAt, TASK_LABELS, taskLabelOf, tasksLeft, taskRefreshMs, taskVenueOf, type ITask } from "./tasks";
+import { isTaskAt, TASK_LABELS, taskLabelOf, tasksLeft, taskVenueOf, type ITask } from "./tasks";
+import { taskRefreshMs } from "./taskRefresh";
 
 const server = readFileSync(new URL("../../../../../server/internal/pet/pet_task.go", import.meta.url), "utf8");
 

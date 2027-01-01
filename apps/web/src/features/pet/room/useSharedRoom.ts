@@ -1,15 +1,16 @@
-import { useMutationState } from "@tanstack/react-query";
+import { useMutationState, useQuery } from "@tanstack/react-query";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { getSharedRoom } from "@/features/pet/api";
 import { EDIT_ROOM_KEY, useEditRoomMutation } from "@/features/pet/mutations";
-import { useSharedRoomQuery } from "@/features/pet/queries";
-import { applyEdit, EMPTY_ROOM, isEmptyEdit, undoOf, type IRoomEdit } from "./roomPlan";
+import { queryKeys } from "@/shared/api/queryClient";
+import { applyEdit, EMPTY_ROOM, isEmptyEdit, sanitizeRoom, undoOf, type IRoomEdit } from "./roomPlan";
 
 /** 이만큼까지 되돌린다 */
 const MAX_UNDO = 50;
 
 /** 우리 방과, 바꾸는 대로 바로 저장하는 손잡이. 저장이 끝나기 전에도 바꾼 모습을 보여 주고, 실패하면 저장된 모습으로 돌아간다 */
 export const useSharedRoom = ({ onFailed }: { onFailed: (error: Error) => void }) => {
-  const query = useSharedRoomQuery();
+  const query = useQuery({ queryKey: queryKeys.sharedRoom, queryFn: async () => sanitizeRoom(await getSharedRoom()) });
   const saved = query.data ?? EMPTY_ROOM;
   const [undos, setUndos] = useState<IRoomEdit[]>([]);
   const { mutate } = useEditRoomMutation({

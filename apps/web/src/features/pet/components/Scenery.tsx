@@ -1,33 +1,13 @@
 import type { ReactNode } from "react";
 import { ZONE_FURNITURE_ART } from "./furnitureArt";
 import { OBJET_ART } from "./objetArt";
-import { FURNITURE_ZONES, WALLS, type IHome, type TFloorMaterial, type TFurnitureZone } from "@/features/pet/home";
+import { WALLS, type IHome, type TFloorMaterial } from "@/features/pet/home";
 
 /** 그림 바깥으로 더 그리는 폭. 연인 키우기 화면 최대 폭(max-w-3xl)에 방을 가장 작게 그린 때와 방 최대 높이까지 덮는다 */
 const BLEED_X = 460;
 export const BLEED_Y = 160;
 export const LEFT = -BLEED_X;
 export const RIGHT = 360 + BLEED_X;
-
-// 자리마다 가구가 다 들어오는 만큼만 보인다. 가로세로 비율은 방 전체 그림과 같다.
-const ZONE_CROPS: Record<TFurnitureZone, readonly [number, number, number, number]> = {
-  sill: [61, 97, 72, 66],
-  under: [58, 172, 88, 80.7],
-  wall: [148, 40, 108, 99],
-  art: [247, 40, 90, 82.5],
-  ceiling: [146, -21, 116, 106.3],
-  corner: [286, -8, 108, 99],
-  stand: [-27, 97, 134, 122.8],
-  shelf: [206, 105, 124, 113.7],
-  green: [257, 106, 122, 111.8],
-  rug: [80, 156, 200, 183.3],
-  left: [-24, 166, 160, 146.7],
-  right: [220, 166, 160, 146.7],
-};
-/** 방 너비만큼 길게 매달려서 자리만 잘라 보면 일부만 보이는 것 */
-const WIDE = new Set(["garland", "lights"]);
-/** 상점과 집 꾸미기 칸에서 가구가 놓인 자리만 잘라 보일 네모. 넓게 매달린 것은 undefined다 */
-export const cropOf = (name: string) => (WIDE.has(name) ? undefined : ZONE_CROPS[FURNITURE_ZONES[name]!]);
 
 /** 가로줄이 놓이는 깊이. 앞으로 올수록 간격이 넓어진다. 방 그림판은 다섯째 줄 언저리에서 끝나고 그 뒤는 방이 화면 높이를 다 쓸 때만 보인다 */
 const FLOOR_ROWS: Record<TFloorMaterial, number[]> = {

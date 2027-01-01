@@ -1,15 +1,11 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { queryKeys } from "@/shared/api/queryClient";
-import { getGarden, getMeetFinds, getMeetKeepsakeCounts, getMeetKeepsakes, getMeetPhotos, getMeetTalks, getPet, getPetBadges, getPetTasks, getSharedRoom } from "./api";
+import { getGarden, getMeetFinds, getMeetKeepsakeCounts, getMeetKeepsakes, getMeetPhotos, getMeetTalks, getPet, getPetBadges, getPetTasks } from "./api";
 import type { TKeepsakeKind } from "./meet/keepsakes";
-import { sanitizeRoom } from "./room/roomPlan";
-import { taskRefreshMs } from "./tasks";
+import { taskRefreshMs } from "./taskRefresh";
 
 /** 게이지는 시간이 지나면 줄어서, 연인 키우기 화면은 refetchInterval로 가끔 다시 받는다 */
 export const usePet = (options: { refetchInterval?: number; refetchOnMount?: "always"; enabled?: boolean } = {}) => useQuery({ queryKey: queryKeys.pet, queryFn: getPet, ...options });
-
-/** 둘이 함께 꾸미는 우리 방 */
-export const useSharedRoomQuery = () => useQuery({ queryKey: queryKeys.sharedRoom, queryFn: async () => sanitizeRoom(await getSharedRoom()) });
 
 /** 둘이 모은 줍도감 */
 export const useMeetFinds = () => useQuery({ queryKey: queryKeys.meetFinds, queryFn: async () => (await getMeetFinds()).finds });
