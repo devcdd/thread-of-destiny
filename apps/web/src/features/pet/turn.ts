@@ -52,7 +52,7 @@ export const turnedOf = (turn: number): ITurned => {
 };
 
 /** 너비의 반이 half인 몸통 위의 x가 돌아간 몸에서 놓이는 자리 */
-export const aroundBody = (x: number, half: number, { slim, shift }: ITurned) => {
+export const aroundBody = (x: number, half: number, { slim, shift }: Pick<ITurned, "slim" | "shift">) => {
   const u = (x - 100) / half;
   return 100 + (Math.abs(u) < 1 ? u + shift * (1 - u * u) : u) * half * slim;
 };
@@ -129,9 +129,10 @@ const through = (knots: TKnots, u: number) => {
   const [first, last] = [knots[0]!, knots.at(-1)!];
   if (u <= first[0]) return u + first[1] - first[0];
   if (u >= last[0]) return u + last[1] - last[0];
-  const next = knots.findIndex(([from]) => from >= u);
-  const [[u0, v0], [u1, v1]] = [knots[next - 1]!, knots[next]!];
-  return v0 + ((v1 - v0) * (u - u0)) / (u1 - u0);
+  let next = 1;
+  while (knots[next]![0] < u) next += 1;
+  const [before, after] = [knots[next - 1]!, knots[next]!];
+  return before[1] + ((after[1] - before[1]) * (u - before[0])) / (after[0] - before[0]);
 };
 
 /** 머리에 붙은 부위의 x가 돌아간 머리에서 놓이는 자리 */

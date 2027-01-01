@@ -521,16 +521,17 @@ export const armAt = (arm: IArm, along: number, across: number): IPoint => {
 /** 솔기에서 멀어질수록 몸판이 덜 당겨지는 거리. 위쪽은 목둘레에 닿지 않아야 한다 */
 const PULL_FAR = [9.5, 10.5] as const;
 /** 쉬는 몸판의 점이 팔을 따라 당겨지는 거리. 점과 돌려주는 값 모두 왼쪽 좌표다 */
-export const pullOf = ({ limb: { hole }, root }: IArm, x: number, y: number): IPoint => {
-  const line = minus(hole.pit, hole.top);
-  const t = clamp(((x - hole.top.x) * line.x + (y - hole.top.y) * line.y) / (line.x ** 2 + line.y ** 2), 0, 1);
-  const far = Math.hypot(x - hole.top.x - line.x * t, y - hole.top.y - line.y * t);
+export const pullOf = ({ limb: { hole }, root: { topMove, pitMove } }: IArm, x: number, y: number): IPoint => {
+  const [lineX, lineY] = [hole.pit.x - hole.top.x, hole.pit.y - hole.top.y];
+  const [dx, dy] = [x - hole.top.x, y - hole.top.y];
+  const t = clamp((dx * lineX + dy * lineY) / (lineX ** 2 + lineY ** 2), 0, 1);
+  const far = Math.hypot(dx - lineX * t, dy - lineY * t);
   const reach = mix(PULL_FAR[0], PULL_FAR[1], t);
-  if (far >= reach) return { x: 0, y: 0 };
+  if (far >= reach) return UNPULLED;
   const k = 1 - ramp(0, reach, far);
-  const { x: dx, y: dy } = between(root.topMove, root.pitMove, t);
-  return { x: dx * k, y: dy * k };
+  return { x: mix(topMove.x, pitMove.x, t) * k, y: mix(topMove.y, pitMove.y, t) * k };
 };
+const UNPULLED: IPoint = { x: 0, y: 0 };
 
 /** 굵기가 점마다 다른 선 한 줄 */
 export interface IStroke {
