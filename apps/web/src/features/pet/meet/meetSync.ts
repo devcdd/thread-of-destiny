@@ -34,7 +34,7 @@ export const readMeetEvent = (raw: unknown): TMeetEvent | undefined => {
   if (!isRecord(raw)) return undefined;
   switch (raw.k) {
     case "act":
-      return EMOTES.includes(raw.a as TEmote) ? { k: "act", a: raw.a as TEmote } : undefined;
+      return EMOTES.includes(raw.a as TEmote) ? { k: "act", a: raw.a as TEmote, ...(isVariant(raw.n) ? { n: raw.n } : {}) } : undefined;
     case "duo":
       return DUOS.includes(raw.a as TDuo) ? { k: "duo", a: raw.a as TDuo, ...(isVariant(raw.n) ? { n: raw.n } : {}) } : undefined;
     case "say":

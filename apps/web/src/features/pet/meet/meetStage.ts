@@ -1,4 +1,4 @@
-import { createActor, DUET_VARIANTS, DUO_GAP, LINK_GAP, springTo, type ISpring, type IWorld, type TActor } from "@/features/pet/actor";
+import { CHEER_VARIANTS, createActor, DUET_VARIANTS, DUO_GAP, LINK_GAP, springTo, type ISpring, type IWorld, type TActor } from "@/features/pet/actor";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { GROUND, HEAD_CENTER, M } from "@/features/pet/body.js";
 import { EMPTY_HANDS, FACES, holdingOf, IN_BOWL } from "@/features/pet/petStage";
@@ -60,7 +60,8 @@ export type TEmote = "wave" | "hop" | "dance" | "love" | "cheer";
 export type TDuo = "embrace" | "kiss" | "stroke" | "five";
 
 export type TMeetEvent =
-  | { k: "act"; a: TEmote }
+  /** n은 만세의 변주 번호다. 두 화면이 같은 동작을 하게 보낸다 */
+  | { k: "act"; a: TEmote; n?: number }
   | { k: "duo"; a: TDuo; n?: number }
   | { k: "say"; t: string }
   /** 놀 것을 쓰기 시작했다. 안무가 있으면 받은 화면도 같은 안무를 하고 같은 때에 효과를 낸다 */
@@ -214,6 +215,8 @@ const LINK_BREAK = 520;
 /** 손을 잡고 내가 끄는 동안 들어와 있는 상대가 받은 자리로 이 안에서 따라오고 있으면, 받은 자리 대신 내 옆에 세운다. 자리는 늦게 와서 그대로 그리면 걷는 내내 잡은 손이 떨어져 있다 */
 const LED_REACH = 440;
 const SAY_SECONDS = 3.6;
+/** 이 안에 상대가 있으면 그쪽을 보며 말하고 몸짓한다 */
+const TALK_NEAR = 320;
 /** 말풍선이 나오고 들어가는 움직임이 이어지는 시간(초) */
 const SAY_EASE = 0.3;
 /** 가까이 비출 때 화면 높이에 담는 그림의 높이. 캐릭터 키에 이름표와 말풍선 자리를 더한 만큼이다 */
@@ -978,6 +981,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     to.begin(theirs, undefined, sideTo(to, from), { x: from.x, ground: from.ground, place: from.place, isLead: false, variant });
   };
 
+  let lastCheer = 0;
   /** 같은 동작을 잇달아 해도 방금 한 변주는 다시 고르지 않는다 */
   const nextVariant = (name: TDuo) => {
     const count = DUET_VARIANTS[DUO_ACTS[name][0] as keyof typeof DUET_VARIANTS];
@@ -1023,8 +1027,13 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     }
   };
 
+  /** 가까이 있는 상대가 선 쪽. 멀거나 없으면 앞을 보고 한다 */
+  const facing = (from: TActor, to: TActor): -1 | 0 | 1 => (isMateHere() && distanceOf(spotOf(from), spotOf(to)) < TALK_NEAR ? sideTo(from, to) : 0);
+
   const say = (who: "me" | "mate", text: string) => {
     lines[who] = { text, from: time, until: time + SAY_SECONDS };
+    const [speaker, listener] = who === "me" ? [me, mate] : [mate, me];
+    speaker.talk(facing(speaker, listener), text.length);
     wake();
   };
 
@@ -1034,7 +1043,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       case "act":
         mateSeat = undefined;
         mate.settle(mateWorld);
-        mate.begin(event.a);
+        mate.begin(event.a, undefined, facing(mate, me) || 1, undefined, undefined, event.n ?? 0);
         break;
       case "duo": {
         if (mySeat) standUp();
@@ -1605,17 +1614,19 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       if (!input?.me || iris) return;
       standUp();
       me.settle(myWorld);
-      me.begin(name);
-      events.onSend({ k: "act", a: name });
+      const isCheer = name === "cheer";
+      if (isCheer) lastCheer = (lastCheer + 1 + Math.floor(Math.random() * (CHEER_VARIANTS - 1))) % CHEER_VARIANTS;
+      me.begin(name, undefined, facing(me, mate) || 1, undefined, undefined, isCheer ? lastCheer : 0);
+      events.onSend({ k: "act", a: name, ...(isCheer && { n: lastCheer }) });
       wake();
     },
-    /** 미니게임의 결과처럼 두 화면이 저마다 아는 일에 캐릭터가 반응한다. 상대에게 보내지 않는다 */
-    react(who: "me" | "mate", name: "hop" | "cheer" | "sulk") {
+    /** 미니게임의 결과처럼 두 화면이 저마다 아는 일에 캐릭터가 반응한다. 상대에게 보내지 않아서 seed에는 두 화면이 같이 아는 수를 넘긴다 */
+    react(who: "me" | "mate", name: "hop" | "cheer" | "sulk", seed = 0) {
       const actor = who === "me" ? me : mate;
       if (!input || iris || actor.isSeated || actor.mode !== "free" || (who === "mate" && !isMateHere())) return;
       actor.settle(who === "me" ? myWorld : mateWorld);
       // 삐지면 상대를 등지고 돌아선다.
-      actor.begin(name, undefined, isMateHere() ? sideTo(actor, who === "me" ? mate : me) : 1);
+      actor.begin(name, undefined, isMateHere() ? sideTo(actor, who === "me" ? mate : me) : 1, undefined, undefined, seed % CHEER_VARIANTS);
       wake();
     },
     /** 만나기에 남긴 글. 처음 받은 것은 원래 달려 있던 것으로 그리고, 그 뒤에 늘어난 것은 달리는 모습을 보여 준다 */

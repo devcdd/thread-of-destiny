@@ -5,6 +5,8 @@ import { createMeetSync, MEET_LINE_MAX, readMeetBeat, readMeetEvent, type IMeetB
 describe("readMeetEvent", () => {
   it("아는 모양만 읽는다", () => {
     expect(readMeetEvent({ k: "act", a: "wave" })).toEqual({ k: "act", a: "wave" });
+    expect(readMeetEvent({ k: "act", a: "cheer", n: 2 })).toEqual({ k: "act", a: "cheer", n: 2 });
+    expect(readMeetEvent({ k: "act", a: "cheer", n: "2" })).toEqual({ k: "act", a: "cheer" });
     expect(readMeetEvent({ k: "act", a: "fly" })).toBeUndefined();
     expect(readMeetEvent({ k: "duo", a: "kiss", extra: 1 })).toEqual({ k: "duo", a: "kiss" });
     expect(readMeetEvent({ k: "duo", a: "five", n: 2 })).toEqual({ k: "duo", a: "five", n: 2 });

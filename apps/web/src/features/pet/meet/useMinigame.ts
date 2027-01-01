@@ -61,7 +61,7 @@ export const useMinigame = ({ stageRef, partnerName, isOn, onStale }: { stageRef
     for (const { who, act, afterMs } of reactionsOf(before, game)) {
       later(() => {
         // 혼자 하는 사이에 들어온 진짜 상대는 이 판을 모른다.
-        if (who === "me" || !game?.solo || !stageRef.current?.isMateLive) stageRef.current?.react(who, act);
+        if (who === "me" || !game?.solo || !stageRef.current?.isMateLive) stageRef.current?.react(who, act, next.view.rev);
       }, afterMs);
     }
     const outcome = game && before?.status === "playing" && before.id === game.id ? outcomeOf(game) : undefined;

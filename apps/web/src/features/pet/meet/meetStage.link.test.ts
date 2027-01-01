@@ -244,6 +244,28 @@ describe("들어와 있는 상대와 손잡고 걷기", () => {
     }
   });
 
+  it("만세를 잇달아 해도 앞서 한 변주를 되풀이하지 않고, 상대 화면에서도 같은 변주로 뛴다", () => {
+    const { a, b, run } = pair();
+    a.stage.link();
+    run(1);
+    const shapes: number[][] = [];
+    for (let i = 0; i < 4; i += 1) {
+      a.stage.emote("cheer");
+      const own: number[] = [];
+      const seen: number[] = [];
+      run(2.6, () => {
+        if (a.me.act === "cheer") own.push(a.me.pose.armR - a.me.pose.armL);
+        if (b.mate.act === "cheer") seen.push(b.mate.pose.armR - b.mate.pose.armL);
+      });
+      expect(own.length).toBeGreaterThan(60);
+      expect(Math.abs(own.length - seen.length)).toBeLessThan(3);
+      const peak = (shape: number[]) => [Math.max(...shape), Math.min(...shape)];
+      peak(own).forEach((value, side) => expect(value).toBeCloseTo(peak(seen)[side]!, 0));
+      shapes.push(own);
+    }
+    for (let i = 1; i < shapes.length; i += 1) expect(Math.max(...shapes[i]!.map((value, at) => Math.abs(value - (shapes[i - 1]![at] ?? value))))).toBeGreaterThan(0.3);
+  });
+
   it("둘 다 조이스틱을 놓고 있으면 서로를 따라 끌려다니지 않는다", () => {
     const { a, b, run } = pair();
     // 둘이 같이 벽까지 밀면 한자리에 포개진다. 비켜선 뒤에는 그대로 서 있어야 한다.
