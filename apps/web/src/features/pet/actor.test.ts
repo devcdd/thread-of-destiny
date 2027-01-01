@@ -306,22 +306,25 @@ describe("actor", () => {
       const { actor, world } = walking(0, 1);
       /** 팔을 벌리고 접은 각과 무릎. 화면의 [왼쪽, 오른쪽] 차례다 */
       const limbsOf = ({ armL, armR, foldL, foldR, kneeL, kneeR }: TActor["pose"]) => [[armL, foldL, kneeL], [armR, foldR, kneeR]] as const;
-      let before = { isBack: actor.isBack, limbs: limbsOf(actor.pose) };
+      const handsOf = () => [palmOf(actor.pose, false), palmOf(actor.pose, true)].map(palm => toStage(actor.place, palm.x, palm.y).x - actor.x).sort((a, b) => a - b);
+      let before = { isBack: actor.isBack, limbs: limbsOf(actor.pose), hands: handsOf() };
       let flips = 0;
       const follow = () => {
         const limbs = limbsOf(actor.pose);
+        const hands = handsOf();
         if (actor.isBack !== before.isBack) {
           flips++;
           expect(Math.abs(actor.pose.turn)).toBeGreaterThan(0.85);
-          // 같은 팔다리가 화면의 반대쪽으로 넘어가면서 벌린 각의 부호가 바뀐다. 무릎은 화면에서 굽는 쪽이 그대로다.
-          for (const [i, [arm, fold, knee]] of limbs.entries()) {
-            const [wasArm, wasFold, wasKnee] = before.limbs[1 - i]!;
-            expect(Math.abs(arm + wasArm)).toBeLessThan(0.15);
+          // 어깨가 반대쪽으로 옮겨 가도 두 손은 화면의 그 자리에 있다.
+          for (const [i, hand] of hands.entries()) expect(Math.abs(hand - before.hands[i]!)).toBeLessThan(12);
+          // 같은 팔다리가 화면의 반대쪽으로 넘어가면서 접은 각의 부호가 바뀐다. 무릎은 화면에서 굽는 쪽이 그대로다.
+          for (const [i, [, fold, knee]] of limbs.entries()) {
+            const [, wasFold, wasKnee] = before.limbs[1 - i]!;
             expect(Math.abs(fold + wasFold)).toBeLessThan(0.25);
             expect(Math.abs(knee - wasKnee)).toBeLessThan(0.5);
           }
         }
-        before = { isBack: actor.isBack, limbs };
+        before = { isBack: actor.isBack, limbs, hands };
       };
       actor.steer(0, -1, 150);
       run(actor, world, 1, follow);

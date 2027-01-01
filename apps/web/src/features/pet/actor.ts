@@ -556,6 +556,14 @@ const BACK_FROM = -0.42;
 const BACK_UNTIL = -0.22;
 /** 앞뒤가 바뀔 때는 옆을 지나 돈다. 몸이 이만큼 돌았을 때 그림을 바꾸고, 그때까지는 그보다 조금 더 도는 쪽으로 당긴다 */
 const SIDE_ON = 0.9;
+/** 이만큼 돌면 몸을 좁히기 시작하고, 앞뒤를 바꾸는 순간에 EDGE_SLIM만큼 좁다. 바꾼 뒤에는 EDGE_SECONDS 동안 돌아온다 */
+const EDGE_FROM = 0.5;
+const EDGE_SLIM = 0.12;
+const EDGE_SECONDS = 0.16;
+/** 앞뒤를 바꿀 때 손을 있던 자리에 두려고 팔을 더 벌리는 한도(rad) */
+const FLIP_ARM = 0.5;
+/** 몸이 도는 빠르기(초당)만큼 머리카락과 치마가 뒤처지는 거리 */
+const TURN_DRAG = 0.7;
 const SIDE_PULL = 1.06;
 /** 앞뒤를 바꾸러 옆으로 도는 빠르기. 동작을 시작할 때는 ACT_BEAT 안에 앞을 봐야 한다 */
 const SPIN_HZ = 4.6;
@@ -2114,8 +2122,11 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     }
   };
 
+  /** 앞뒤를 바꾸느라 옆으로 선 정도. 완전한 옆모습은 그림이 없어서 이만큼 몸을 좁혀 대신한다 */
+  let edgeOn = 0;
   /** 그림의 앞뒤를 바꾼다. 몸이 옆을 볼 때 부르면 팔다리가 놓인 자리와 빠르기가 그대로 이어진다 */
   const flipBody = () => {
+    const hands = [palmOf(pose, false), palmOf(pose, true)].sort((a, b) => a.x - b.x);
     isBack = !isBack;
     for (const [left, right, sign] of SIDED) {
       // 우산은 돌아서도 화면의 같은 쪽에 있어서, 받친 손과 빈손을 바꾸지 않는다.
@@ -2128,6 +2139,18 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     channels.turn.v *= -1;
     for (const key of ["twist", "headTurn"] as const) Object.assign(channels[key], { p: -channels[key].p, v: -channels[key].v });
     [pose.overL, pose.overR] = [pose.overR, pose.overL];
+    // 어깨는 그림이 바뀌면서 반대쪽으로 옮겨 가니, 두 손이라도 있던 자리에서 이어 움직이게 한다.
+    if (!shelter) {
+      const turn = channels.turn.p + channels.twist.p;
+      const arms = ([false, true] as const).map(isRight => {
+        const [arm, reach, fold, fore] = isRight ? (["armR", "reachR", "foldR", "foreR"] as const) : (["armL", "reachL", "foldL", "foreL"] as const);
+        return { isRight, arm: channels[arm], fold: channels[fold].p, x: palmOf({ ...pose, turn: channels.turn.p, twist: channels.twist.p, [arm]: channels[arm].p, [reach]: channels[reach].p, [fold]: channels[fold].p, [fore]: channels[fore].p }, isRight).x };
+      });
+      for (const [i, { isRight, arm, fold }] of arms.sort((a, b) => a.x - b.x).entries()) {
+        const { angle } = armTo(isRight, hands[i]!.x, hands[i]!.y, channels.bend.p, ARM_REACH, fold, turn);
+        arm.p += clamp(angle - arm.p, -FLIP_ARM, FLIP_ARM);
+      }
+    }
     if (holding === "left" || holding === "right") holding = holding === "left" ? "right" : "left";
     if (talking) talking.isLeft = !talking.isLeft;
     gait.swapFeet();
@@ -2143,6 +2166,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     }
     target.turn = side * SIDE_PULL;
     tempo.turn = [hz, 1];
+    edgeOn = clamp((now * side - EDGE_FROM) / (SIDE_ON - EDGE_FROM), 0, 1);
     return true;
   };
   /** 걷지 않는 동안 등을 보이고 있으면 앞으로 돌아선다. 서고 나서 잠깐은 걷던 쪽을 그대로 본다 */
@@ -2704,6 +2728,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
   const step = (dt: number, world: IWorld) => {
     time += dt;
     Object.assign(target, REST);
+    edgeOn = Math.max(0, edgeOn - dt / EDGE_SECONDS);
     shut = false;
     dent = undefined;
     tempo = {};
@@ -2877,6 +2902,12 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       else if (each) each.isFresh = false;
     }
 
+    if (mode === "free") {
+      // 뒷모습에서는 turn이 거꾸로 줄어들어도 몸은 가던 쪽으로 계속 돈다.
+      const drag = clamp(-channels.turn.v * (isBack ? -1 : 1) * TURN_DRAG, -5, 5);
+      target.hairX += drag;
+      target.skirt += drag * 0.8;
+    }
     for (const key of Object.keys(CHANNELS) as TChannel[]) {
       if (key === "sway") continue;
       if ((key === "foldL" || key === "foldR") && act && !act.duet && !act.show) foldNear(channels[key], key);
@@ -2886,7 +2917,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     // 납작해지면 옆으로 퍼지고 길어지면 홀쭉해져서 부피가 같아 보인다.
     const stretch = clamp(channels.stretch.p, -0.34, 0.34);
     place.stretchY = 1 + stretch;
-    place.stretchX = 1 - stretch * 0.72;
+    place.stretchX = (1 - stretch * 0.72) * (1 - EDGE_SLIM * edgeOn);
 
     const shown = act && act.t >= 0 ? act.show?.shown : undefined;
     // 앞에 그리던 팔은 접은 팔이 풀릴 때까지 앞에 둔다. 동작을 도중에 그만두면 팔이 얼굴 뒤로 깜빡 넘어간다.
