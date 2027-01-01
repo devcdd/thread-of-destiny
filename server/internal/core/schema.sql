@@ -569,6 +569,30 @@ create table if not exists meet_keepsake_days (
     count int not null check (count > 0),
     primary key (user_id, kind)
 );
+-- 텃밭. 만나기의 목장에서 커플이 지금 키우는 식물 하나다. 무엇을 심을 수 있고 물이 얼마나 드는지는 서버의 pet/meet_garden.go가 안다.
+create table if not exists meet_gardens (
+    couple_id uuid primary key references couples(id) on delete cascade,
+    -- 몇 번째로 심은 것인지. 거둘 때마다 하나씩 는다.
+    round int not null default 1 check (round > 0),
+    plant text not null,
+    growth int not null default 0 check (growth >= 0)
+);
+-- 텃밭에 사람마다 마지막으로 물을 준 날(한국 날짜)
+create table if not exists meet_garden_waters (
+    couple_id uuid not null references couples(id) on delete cascade,
+    user_id uuid not null references users(id) on delete cascade,
+    day date not null,
+    primary key (couple_id, user_id)
+);
+-- 텃밭에서 거둔 기록. user_id는 거둔 사람이고 실타래는 두 사람이 모두 받는다.
+create table if not exists meet_harvests (
+    couple_id uuid not null references couples(id) on delete cascade,
+    round int not null,
+    plant text not null,
+    user_id uuid not null references users(id) on delete cascade,
+    harvested_at timestamptz not null,
+    primary key (couple_id, round)
+);
 -- 오늘의 할 일을 사람과 날짜(한국)마다 몇 번 했는지. 무엇이 나오는지는 서버의 pet/pet_task.go가 사람과 날짜로 정한다.
 create table if not exists pet_tasks (
     user_id uuid not null references users(id) on delete cascade,
@@ -728,12 +752,13 @@ on conflict do nothing;
 -- find면 만나기에서 줍도감에 없던 것을 처음 찾아 받은 것이고 note에 찾은 것(meet_finds.item)을 둔다.
 -- task면 연인 키우기의 오늘의 할 일을 해내 받은 것이고 note에 무엇을 했는지 둔다. 셋을 다 해서 더 받은 덤은 note가 all이다.
 -- badge면 연인 키우기의 배지 한 단계를 받은 것이고 note에 배지(pet_badges.badge)를 둔다.
+-- garden이면 만나기의 텃밭에서 둘이 키운 것을 거둬 두 사람이 저마다 받은 것이고 note에 식물(meet_harvests.plant)을 둔다.
 -- unlink면 커플이 풀리면서 지워진 선물, 외형, 성별 교환권, 이름 바꾸기에 이미 쓴 실타래를 그대로 뺀 것(음수)이다.
 create table if not exists point_grants (
     id uuid primary key default gen_random_uuid(),
     user_id uuid not null references users(id) on delete cascade,
     amount int not null check (amount <> 0),
-    reason text not null check (reason in ('entry', 'admin', 'exchange', 'pass', 'level', 'trip', 'meet', 'attendance', 'unlink', 'find', 'task', 'badge')),
+    reason text not null check (reason in ('entry', 'admin', 'exchange', 'pass', 'level', 'trip', 'meet', 'attendance', 'unlink', 'find', 'task', 'badge', 'garden')),
     day date,
     note text,
     granted_by uuid references users(id) on delete set null,
@@ -744,12 +769,12 @@ create table if not exists point_grants (
 );
 create unique index if not exists point_grants_entry_day on point_grants (user_id, day) where reason = 'entry';
 create unique index if not exists point_grants_attendance_day on point_grants (user_id, day) where reason = 'attendance';
--- 이미 만든 DB는 위 create table이 건너뛰어서, reason 제약에 badge가 없을 때만 다시 건다.
+-- 이미 만든 DB는 위 create table이 건너뛰어서, reason 제약에 garden이 없을 때만 다시 건다.
 do $$
 begin
-    if not exists (select 1 from pg_constraint where conrelid = 'point_grants'::regclass and conname = 'point_grants_reason_check' and pg_get_constraintdef(oid) like '%''badge''%') then
+    if not exists (select 1 from pg_constraint where conrelid = 'point_grants'::regclass and conname = 'point_grants_reason_check' and pg_get_constraintdef(oid) like '%''garden''%') then
         alter table point_grants drop constraint if exists point_grants_reason_check;
-        alter table point_grants add constraint point_grants_reason_check check (reason in ('entry', 'admin', 'exchange', 'pass', 'level', 'trip', 'meet', 'attendance', 'unlink', 'find', 'task', 'badge'));
+        alter table point_grants add constraint point_grants_reason_check check (reason in ('entry', 'admin', 'exchange', 'pass', 'level', 'trip', 'meet', 'attendance', 'unlink', 'find', 'task', 'badge', 'garden'));
     end if;
 end $$;
 -- 연인 키우기 애정 레벨 보상을 받은 기록. pet_id는 레벨이 오른 캐릭터 주인이고, 돌보는 사람(claimed_by)이 레벨마다 한 번 받는다.
