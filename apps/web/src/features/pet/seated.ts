@@ -118,7 +118,13 @@ const remapped = (inks: IInk[], move: TSeatedMove) =>
     inks,
     ink => {
       const side = sideOf(ink);
-      return (x, y) => move(x, y, side ?? (x < CX ? -1 : 1));
+      if (side) return (x, y) => move(x, y, side);
+      // 꿇으면 허벅지가 굵어져서, 붙들지 않으면 반바지의 두 밑단이 가운데에서 엇갈려 고리처럼 보인다.
+      return (x, y) => {
+        const own = x < CX ? -1 : 1;
+        const to = move(x, y, own);
+        return { x: CX + own * Math.max(0, (to.x - CX) * own), y: to.y };
+      };
     },
     3,
   );

@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { CX, M } from "./body.js";
 import { boxOf, remapInks, type IInk } from "./ink";
 import type { ICharacterSpec } from "./parts.js";
-import { figureOf } from "./rig";
+import { figureOf, restPose, seatedPartsOf } from "./rig";
 
 const SPEC: ICharacterSpec = { hair: ["bang", "#3a312b"], top: ["tee", "#ffffff"], bottom: ["none"] };
 const wearing = (spec: Partial<ICharacterSpec>) => figureOf({ ...SPEC, ...spec }, 0);
@@ -56,4 +56,16 @@ describe("하의 없음", () => {
   it("하의를 덮는 상의와 수건 차림에서는 속바지를 그리지 않는다", () => {
     for (const top of ["dress", "raincoat", "towelwrap"]) expect(inksOf("bottom", { top: [top, "#ffffff", "#e8695a"] }), top).toEqual([]);
   });
+});
+
+it("바닥에 꿇어도 반바지와 속바지의 두 밑단이 가운데에서 엇갈리지 않는다", () => {
+  const crossings = (ink: IInk) => {
+    const sides = outlineOf(ink).map(([dx]) => (Math.abs(dx) < 0.01 ? 0 : Math.sign(dx))).filter(side => side !== 0);
+    return sides.filter((side, i) => side !== sides.at(i - 1)).length;
+  };
+  for (const bottom of ["none", "shorts"]) {
+    const figure = wearing({ bottom: [bottom, "#7f9ccb"] });
+    const knelt = [...seatedPartsOf(figure, { ...restPose(), sit: 1, kneel: 1 }).values()].find(({ part }) => part === "knelt-bottom")!;
+    expect(crossings(facesOf(knelt.inks)[0]!), bottom).toBe(2);
+  }
 });
