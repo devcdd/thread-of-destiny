@@ -227,6 +227,30 @@ const walkClips = () => [
   soloClip({ id: "start", label: "조이스틱으로 걷기 시작할 때", x: 190, crop: STILL_CROP, start: actor => actor.steer(1, 0, 150), span: () => evenly(0.6) }),
   soloClip({ id: "stop", label: "조이스틱을 놓고 멈출 때", x: 90, crop: STILL_CROP, start: actor => actor.steer(1, 0, 150), touch: () => (actor, time) => void (time > 0.9 && time < 0.94 && actor.steer(0, 0, 150)), span: () => afterStart(0.86, 1.7) }),
   soloClip({
+    id: "umbrella",
+    label: "우산을 받친 채 방향을 뒤집을 때",
+    x: 130,
+    crop: STILL_CROP,
+    start: actor => {
+      actor.setShelter(1);
+      actor.steer(1, 0, 110);
+    },
+    touch: () => (actor, time) => actor.steer(time < 0.9 ? 1 : -1, 0, 110),
+    span: () => afterStart(0.84, 1.7),
+  }),
+  soloClip({
+    id: "umbrellaBack",
+    label: "우산을 받친 채 앞으로 걷다가 뒤로 돌아설 때",
+    x: 250,
+    from: BACK,
+    start: actor => {
+      actor.setShelter(1);
+      actor.steer(0, 1, 110);
+    },
+    touch: () => (actor, time) => actor.steer(0, time < 0.6 ? 1 : -1, 110),
+    span: () => afterStart(0.54, 1.4),
+  }),
+  soloClip({
     id: "reverse",
     label: "방향을 뒤집을 때",
     x: 130,

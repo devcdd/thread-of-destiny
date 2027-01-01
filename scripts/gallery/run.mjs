@@ -4,11 +4,13 @@
 //   pnpm gallery diff <앞 이름> <뒤 이름>
 //   pnpm gallery film <이름> --clips <동작>
 //   pnpm gallery perf
+//   pnpm gallery jolts <판이나 동작>
 
 import { parseArgs } from "node:util";
 import { compare } from "./compare.mjs";
 import { film } from "./film.mjs";
 import { measure } from "./perf.mjs";
+import { jolts } from "./jolts.mjs";
 import { startGallery } from "./server.mjs";
 import { shoot } from "./shoot.mjs";
 
@@ -36,6 +38,9 @@ const { positionals, values } = parseArgs({
     profile: { type: "string" },
     shots: { type: "string" },
     memory: { type: "boolean", default: false },
+    above: { type: "string", default: "1.5" },
+    limit: { type: "string", default: "60" },
+    tracks: { type: "boolean", default: false },
   },
 });
 const [command = "open", ...names] = positionals;
@@ -56,6 +61,10 @@ const commands = {
     if (!values.clips) throw new Error("--clips에 찍을 동작을 적어 주세요. 예: --clips act-duet/embrace1,act-walk/step");
     if (!["gpu", "2d"].includes(values.painter)) throw new Error("--painter는 gpu나 2d예요");
     await film(names[0], { clips: listOf(values.clips), drafts: listOf(values.draft), painter: values.painter, who: values.who, wear: values.wear, mate: values.mate, mateWear: values["mate-wear"], scale: Number(values.scale), fps: Number(values.fps), format: values.format });
+  },
+  async jolts() {
+    if (names.length === 0) throw new Error("잴 판이나 동작을 적어 주세요. 예: pnpm gallery jolts act-walk act-duet/embrace1");
+    await jolts(names, { who: values.who, wear: values.wear, mate: values.mate, mateWear: values["mate-wear"], drafts: listOf(values.draft), out: values.out, above: Number(values.above), limit: Number(values.limit), keepsTracks: values.tracks });
   },
   async diff() {
     if (names.length !== 2) throw new Error("견줄 이름을 두 개 적어 주세요. 예: pnpm gallery diff before after");

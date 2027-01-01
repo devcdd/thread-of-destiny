@@ -10,6 +10,7 @@ pnpm gallery                        # 브라우저로 본다. 그림 코드를 �
 pnpm gallery shoot before           # 모든 판을 찍는다
 pnpm gallery diff before after      # 바뀐 칸만 전, 후, 바뀐 곳을 나란히 붙인다
 pnpm gallery film motion --clips act-duet/embrace1   # 동작 하나를 실제 속도로 도는 그림으로 남긴다
+pnpm gallery jolts act-walk act-duet   # 손, 팔꿈치, 발, 머리가 한 프레임에 튀는 데를 찾는다
 ```
 
 찍은 것은 main 체크아웃의 `dist/gallery/<이름>/`에 판마다 PNG와 JSON으로 남는다. 워크트리에서 찍어도 같은 곳에 모이고 git에는 들어가지 않는다.
@@ -28,6 +29,11 @@ pnpm gallery film motion --clips act-duet/embrace1   # 동작 하나를 실제 �
 - `--rows embrace1,embrace2`: 동작 판에서 그 줄만 찍는다. 줄의 이름은 `page/acts.ts`의 `id`다. `venue` 판에서는 찍을 장소를 고른다.
 
 `diff`에 `--all`을 붙이면 그대로인 칸도 넣고, `--out <이름>`으로 남길 폴더를 정한다.
+
+`jolts`는 그림을 찍지 않고 동작을 1/60초마다 돌려서 관절의 자리를 잰다. 앞뒤 프레임보다 혼자 더 간 거리(px)가 큰 순서로 나온다.
+판 이름 대신 `act-duet/embrace1`처럼 줄을 고를 수 있고, `--who`, `--wear`, `--mate`, `--mate-wear`는 `shoot`과 같다.
+`--above 3`은 그보다 작게 튄 것을 빼고, `--limit 20`은 나오는 줄 수를 정한다. `--out <파일>`은 JSON으로 남기고, `--tracks`를 붙이면 프레임마다의 자리와 팔 각도까지 넣는다.
+`act-care`, `act-life`처럼 줄이 많은 판은 따로 돌린다. 한꺼번에 돌리면 페이지가 메모리를 다 써서 죽는다.
 
 ## 판
 

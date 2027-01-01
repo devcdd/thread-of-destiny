@@ -9,6 +9,7 @@ import { paintDraftActs, paintDraftLineup, paintDraftLooks, paintDraftRooms, pai
 import { paintFaces } from "./faces";
 import { paintFurniture, paintObjets, paintOurFurniture, paintOurObjets } from "./furniture";
 import { paintHomes } from "./homes";
+import { measureJolts } from "./jolts";
 import { wornLooks } from "./looks";
 import { MEET_CLIP, meetClip, paintMeetActs, paintMeetBody, paintMeetDuos, paintMeetToys, paintMeetWays } from "./meets";
 import { paintOutings } from "./outings";
@@ -68,6 +69,8 @@ const sheet = query.get("sheet");
 /** 실제 속도로 되풀이해 볼 동작과, 한 장씩 찍어 갈 동작 */
 const played = query.get("play");
 const filmed = query.get("film");
+/** 그리지 않고 관절의 자리만 재는 화면인지 */
+const isMeasuring = query.has("jolts");
 const painter: TPainterKind = query.get("painter") === "2d" ? "2d" : "gpu";
 const picked = query.get("draft")?.split(",").filter(Boolean) ?? [];
 
@@ -90,8 +93,8 @@ const showMenu = () => {
 
 const run = async () => {
   styleGallery();
-  if (!filmed && (!sheet || query.has("menu"))) showMenu();
-  if (!sheet && !played && !filmed) return;
+  if (!filmed && !isMeasuring && (!sheet || query.has("menu"))) showMenu();
+  if (!sheet && !played && !filmed && !isMeasuring) return;
   const paint = sheet ? SHEETS[sheet] : undefined;
   if (sheet && !paint) throw new Error(`없는 판이에요: ${sheet}`);
   const studios = [await createStudio(painter)];
@@ -100,6 +103,7 @@ const run = async () => {
   const mate = query.get("mate");
   const wearOf = (name: string) => (query.has(name) ? JSON.parse(query.get(name)!) : undefined);
   const looks = wornLooks(who, { mate: mate === "male" || mate === "female" ? mate : undefined, wear: wearOf("wear"), mateWear: wearOf("mateWear") });
+  if (isMeasuring) return void Object.assign(window, { galleryJolts: measureJolts(studios.at(-1)!, who, looks) });
   const findClip = (name: string) => (name.startsWith(MEET_CLIP) ? meetClip(studios, name) : clipOf(studios[0]!.pet, name));
   if (filmed) return void Object.assign(window, { galleryFilm: createFilm(studios, who, looks, await findClip(filmed), Number(query.get("fps")) || 30) });
   if (played) return playClip(studios, who, looks, played, await findClip(played), query);
