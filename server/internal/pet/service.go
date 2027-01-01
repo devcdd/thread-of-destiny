@@ -16,8 +16,12 @@ type Service struct {
 	Chat *chat.Service
 	// 만나기로 부르는 푸시를 사람마다 막는다.
 	MeetCallLimiter *ratelimit.Limiter
-	meet            meetRoom
-	minigames       minigameRoom
+	// 만나기에서 잇달아 찾는 것을 사람마다 막는다.
+	MeetFindLimiter *ratelimit.Limiter
+	// 찾은 것을 뽑는 난수. 테스트에서 나올 것을 정할 때 바꾸고, 비어 있으면 rand.IntN이다.
+	findIntN  func(n int) int
+	meet      meetRoom
+	minigames minigameRoom
 }
 
 // lockCouple은 두 사람의 행을 늘 같은 차례로 잠근다. 내 실타래를 쓰면서 상대 캐릭터도 고치는 요청은 내 행만 먼저 잠그면,
