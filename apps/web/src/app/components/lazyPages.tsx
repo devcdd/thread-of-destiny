@@ -91,9 +91,13 @@ const SCREENS: Partial<Record<TRoute["name"], { preload: () => Promise<void> }>>
 /** 곧 보일 화면의 코드를 먼저 받기 시작한다. 실패하면 그 화면이 다시 받으면서 알린다 */
 export const preloadScreenOf = (route: TRoute) => void SCREENS[route.name]?.preload().catch(() => undefined);
 
-/** 이것저것 탭은 지도와 연인 키우기로 들어가는 길이라, 한가해지기를 기다리지 않고 바로 받는다 */
-export const preloadFrom = (name: TRoute["name"]) => {
+/**
+ * 이것저것 탭은 지도와 연인 키우기로 들어가는 길이라, 한가해지기를 기다리지 않고 바로 받는다.
+ * 그 탭에 나오는 초상을 굽는 코드가 먼저다. 큰 화면과 같이 받으면 느린 연결에서 초상이 3초 가까이 비어 있다
+ */
+export const preloadFrom = async (name: TRoute["name"]) => {
   if (name !== "gifts" || document.visibilityState !== "visible" || sparesData()) return;
+  await import("@/features/pet/portraitMount").catch(() => undefined);
   for (const screen of [MapPage, PetPage]) void screen.preload().catch(() => undefined);
 };
 

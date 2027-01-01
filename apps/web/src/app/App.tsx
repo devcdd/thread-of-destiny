@@ -425,7 +425,7 @@ const AppBody = () => {
   }, [linkedUserId, queryClient]);
   useEffect(() => (linkedUserId ? preloadScreensWhenIdle() : undefined), [linkedUserId]);
   useEffect(() => {
-    if (linkedUserId) preloadFrom(route.name);
+    if (linkedUserId) void preloadFrom(route.name);
   }, [linkedUserId, route.name]);
   useEffect(() => {
     if (!pushUserId || !HAS_NATIVE_BRIDGE) return;
