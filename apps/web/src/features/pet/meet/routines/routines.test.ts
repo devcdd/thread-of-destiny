@@ -9,7 +9,7 @@ import { clamp } from "@/features/pet/timing";
 import { OUTDOORS } from "@/features/pet/meet/venuePlans";
 import { fitTo, petSpotOf, scaleAt, type TOutdoorId, type TTouchPart } from "@/features/pet/meet/venues";
 import { footShift } from "@/features/pet/turn";
-import { RACK } from "@/features/pet/meet/rod";
+import { RACK, ROD_APART } from "@/features/pet/meet/rod";
 import { APPLE_SPOTS, WINDMILL_HUB } from "@/features/pet/meet/venueArtField";
 import { BELL_CORD, GUITAR, SCOPE } from "@/features/pet/meet/venueArtHill";
 import { CAIRN_BASE, CAIRN_STONES, REEL_AT, SWITCH } from "@/features/pet/meet/venueArtShore";
@@ -142,7 +142,7 @@ const TOUCHES: { venue: TOutdoorId; id: string; value?: number; at?: number; poi
   { venue: "forest", id: "mushroom", point: side => [-side * 64, -58], within: 12 },
   ...FLOWER_PICKS.map(({ x, y, roll }, value) => ({ venue: "park" as const, id: "flowers", value, at: 0.8, point: [x - 320, y - 700 - 25 * bloomScale(roll)] as const, within: 9 })),
   ...SUNFLOWER_PICKS.map(({ x, y, roll }, value) => ({ venue: "farm" as const, id: "sunflowers", value, point: (side: -1 | 1) => [x - 330 - side * 13 * sunflowerScale(roll), y - 716 + 5 - 106 * sunflowerScale(roll)] as const, within: 9, isTall: true })),
-  ...(["lake", "harbor"] as const).map(venue => ({ venue, id: "fish", at: 0.55, point: [RACK.x, RACK.y] as const, within: 6 })),
+  ...(["lake", "harbor"] as const).map(venue => ({ venue, id: "fish", at: 0.55, point: (side: -1 | 1) => [-side * (ROD_APART + RACK.x), RACK.y] as const, within: 6 })),
 ];
 
 describe("손이 물건에 닿는다", () => {

@@ -1,6 +1,6 @@
 import { isLampTime } from "@/features/pet/stageRoom";
 import { Basket, Bench, BigTree, Bush, Island, Lamp, PicnicMat, PoolBank, Rock, Sailboat, Sign } from "./venueArt";
-import { Pier, Reeds, RodStand, StoneLantern, Willow } from "./venueArtField";
+import { Pier, Reeds, StoneLantern, Willow } from "./venueArtField";
 import { Fern, MossLog, Pine, Tent } from "./venueArtHill";
 import {
   Anchor,
@@ -36,7 +36,7 @@ import { StallTable } from "./venueArtTown";
 import { FRONT_EDGE, hills, posy, road, specks, tufts, wildBlooms, type ILayout } from "./venueLayout";
 import { flat, grow, pieceOf, stand } from "./venuePieces";
 import { burst, fireflies, lanterns, pickups, staged } from "./venueProps";
-import { fishing, glitter } from "./venuePropsField";
+import { fishing, glitter, rodStands } from "./venuePropsField";
 import { bathWater } from "./venuePropsHill";
 import { beacon, bubbles, cascade, gulls, kite, tandem } from "./venuePropsShore";
 import { fireworks } from "./venuePropsTown";
@@ -58,7 +58,7 @@ export const HARBOR: ILayout = {
   ],
   flats: () => [flat(QUAY, 0, 0)],
   stands: ({ sky }) => [
-    pieceOf(<Pier />, 1620, 541, { y: 606 }),
+    pieceOf(<Pier />, 1790, 541, { y: 606 }),
     stand(<Sign icon="market" isLeft />, 112, 640, 10),
     stand(<Bollard />, 240, 624, 11),
     stand(<FishCrates />, 330, 640, 33),
@@ -69,7 +69,7 @@ export const HARBOR: ILayout = {
     stand(<Lamp isLit={isLampTime(sky)} />, 850, 630, 16),
     stand(<RopeCoil />, 560, 826, 24),
     stand(<Barrel />, 1160, 640, 22),
-    stand(<Barrel />, 1416, 650, 22),
+    stand(<Barrel />, 1990, 909, 22),
     stand(<RopeCoil />, 1690, 716, 24),
     stand(<Barrel />, 806, 906, 22),
     stand(<Barrel />, 852, 919, 22),
@@ -78,8 +78,8 @@ export const HARBOR: ILayout = {
     stand(<NetPile />, 1440, 936, 37),
     stand(<SquidLine />, 1020, 628),
     stand(<FishStall isLit={isLampTime(sky)} />, 1290, 632, 110),
-    stand(<RodStand />, 1492, 622, 30, "fish"),
-    stand(<Bench />, 1792, 646, 42),
+    ...rodStands("fish", 1550, 622),
+    stand(<Bench />, 520, 646, 42),
     stand(<Lighthouse isLit={isLampTime(sky)} />, 1990, 626, 90),
     stand(<Sign icon="river" />, 2088, 640, 10),
   ],

@@ -101,9 +101,9 @@ describe("내가 놀 것을 쓸 때", () => {
     expect(sounds).toHaveLength(1);
   });
 
-  it("낚싯대를 내려놓기 전에는 다시 눌러도 처음부터 하지 않고, 상대가 낚는 동안에는 시작하지 않는다", () => {
+  it("낚싯대를 내려놓기 전에는 다시 눌러도 처음부터 하지 않고, 상대가 낚는 동안에는 건너편 낚싯대로 낚는다", () => {
     const fish = OUTDOORS.lake.toys.find(({ id }) => id === "fish")!;
-    const screen = open("lake", { x: fish.x + 60, ground: fish.ground + 40 });
+    const screen = open("lake", { x: fish.x + 140, ground: fish.ground + 40 });
     startUse(screen, "fish");
     run(FISH.hit + 1);
     screen.stage.goTo("fish");
@@ -113,11 +113,47 @@ describe("내가 놀 것을 쓸 때", () => {
     expect(screen.me.act).toBeUndefined();
     expect(screen.onUse).toHaveBeenCalledTimes(1);
 
+    const mates = screen.me.x;
     screen.stage.remote({ v: "lake", x: screen.me.x, g: screen.me.ground }, [{ k: "toy", id: "fish", v: 1 }]);
     run(2);
     screen.stage.goTo("fish");
-    run(1);
-    expect(screen.toys()).toHaveLength(1);
+    run(3);
+    expect(screen.toys()).toHaveLength(2);
+    expect(screen.me.act).toBe("perform");
+    expect(screen.mate.act).toBe("perform");
+    expect(screen.me.x - fish.x).toBeCloseTo(fish.x - mates, 0);
+  });
+
+  it("설 쪽이 하나뿐인 놀 것을 상대가 쓰고 있으면 그 앞으로 나와 선다", () => {
+    const { x, ground } = OUTDOORS.lake.toys.find(({ id }) => id === "skip")!;
+    const screen = open("lake", { x: x + 200, ground: ground + 60 });
+    startUse(screen, "skip");
+    const spot = { x: screen.me.x, g: screen.me.ground };
+    run(8);
+    screen.stage.steer(1, 0);
+    run(0.6);
+    screen.stage.steer(0, 0);
+
+    screen.stage.remote({ v: "lake", ...spot }, [{ k: "toy", id: "skip", v: 3 }]);
+    run(0.5);
+    screen.stage.goTo("skip");
+    run(2);
+    expect(screen.mate.act).toBe("perform");
+    expect(screen.me.act).toBe("perform");
+    expect(screen.me.ground).toBeGreaterThan(spot.g + 15);
+    expect(screen.me.x).toBeGreaterThan(spot.x + 15);
+  });
+
+  it("내가 서 있는 자리로 상대가 놀 것을 쓰러 오면, 비키기로 한 쪽이 아니어도 내가 비킨다", () => {
+    const { x, ground } = OUTDOORS.lake.toys.find(({ id }) => id === "skip")!;
+    const screen = open("lake", { x: x + 200, ground: ground + 60 });
+    startUse(screen, "skip");
+    const spot = { x: screen.me.x, g: screen.me.ground };
+    run(8);
+    screen.stage.remote({ v: "lake", ...spot }, [{ k: "toy", id: "skip", v: 3 }]);
+    run(2.5);
+    expect(screen.mate.act).toBe("perform");
+    expect(Math.hypot(screen.me.x - spot.x, screen.me.ground - spot.g)).toBeGreaterThan(30);
   });
 
   it("모래성은 쓸 때마다 다음 단계의 안무를 하고 한 단계씩만 오른다", () => {

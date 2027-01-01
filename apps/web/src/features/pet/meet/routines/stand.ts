@@ -7,7 +7,7 @@ interface IStander {
   stature: number;
   /** 놀 것의 결과 값 */
   value: number;
-  /** 다른 사람이 서 있는 자리. 겹치면 반대쪽에 선다 */
+  /** 다른 사람이 서 있는 자리. 겹치면 반대쪽에 서고, 설 쪽이 정해져 있으면 그 뒤에 비켜 선다 */
   taken?: ISpotAt;
 }
 
@@ -20,11 +20,12 @@ export const standBy = (venue: IVenue, toy: ISpotAt, stand: IRoutineStand, { x, 
   const middle = toy.x + (stand.at?.(value) ?? 0);
   const out = stand.out * scaleAt(venue, ground) * stature;
   const side = stand.from ?? (x <= middle ? -1 : 1);
-  const [mine, other] = [side, -side].map(each => fitTo(venue, middle + each * out, ground)) as [ISpotAt, ISpotAt];
+  const [mine, other] = [side, -side].map(each => fitTo(venue, middle + each * (out + (stand.apart ?? 0)), ground)) as [ISpotAt, ISpotAt];
   const isTaken = (spot: ISpotAt) => !!taken && Math.abs(taken.x - spot.x) < APART * stature && Math.abs(taken.ground - spot.ground) < APART;
-  if (isTaken(mine) && !isTaken(other)) return other;
-  if (stand.from) return mine;
+  if (!stand.from && isTaken(mine) && !isTaken(other)) return other;
+  // 설 쪽이 하나뿐이면 뒤로 물러나 조금 앞으로 나와서 두 사람이 다 보이게 한다.
+  if (stand.from) return isTaken(mine) ? fitTo(venue, mine.x + side * APART * 0.9, ground + APART * 0.35) : mine;
   // 다가온 쪽이 막혀서 밀려나면 반대쪽에 선다.
-  const missOf = (spot: ISpotAt) => Math.abs(Math.abs(spot.x - middle) - out) + Math.abs(spot.ground - ground);
+  const missOf = (spot: ISpotAt) => Math.abs(Math.abs(spot.x - middle) - out - (stand.apart ?? 0)) + Math.abs(spot.ground - ground);
   return missOf(mine) > out * 0.3 && missOf(other) < missOf(mine) ? other : mine;
 };

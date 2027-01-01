@@ -14,7 +14,6 @@ import {
   Pier,
   RailFence,
   Reeds,
-  RodStand,
   Scarecrow,
   SilkLanterns,
   StoneLantern,
@@ -30,7 +29,7 @@ import { Fern } from "./venueArtHill";
 import { bloomColorOf, branches, farBushes, FAR_TREES, FRONT_EDGE, hills, HILLS, posy, road, ROAD, ROAD_EDGE, specks, tufts, wildBlooms, type ILayout } from "./venueLayout";
 import { flat, grow, pieceOf, stand } from "./venuePieces";
 import { falling, fireflies, lanterns, PETAL, pond, swing } from "./venueProps";
-import { appleTree, fishing, glitter, shaker, swanBoat, windmill } from "./venuePropsField";
+import { appleTree, fishing, rodStands, glitter, shaker, swanBoat, windmill } from "./venuePropsField";
 import { bloomBed, petalToss, skipping } from "./venuePropsHand";
 import { bloomScale, FLOWER_BED, FLOWER_PICKS, SUNFLOWER_PICKS, sunflowerScale, SUNFLOWERS } from "./venueBeds";
 import { gardenBed } from "./venuePropsGarden";
@@ -293,13 +292,13 @@ export const LAKE: ILayout = {
     grow(<Bush k={1.1} />, 60, 624, 44),
     stand(<Boat />, 240, 646, 110),
     grow(<Reeds k={0.9} />, 400, 606),
-    grow(<Reeds />, 860, 608),
+    grow(<Reeds />, 716, 608),
     grow(<Reeds k={1.1} />, 1236, 606),
     grow(<Reeds k={0.9} />, 1560, 606),
     grow(<Reeds />, 1780, 608),
     stand(<Rock k={0.7} />, 480, 612, 24),
     stand(<Rock k={0.6} />, 1500, 612, 20),
-    stand(<RodStand />, 980, 620, 30, "fish"),
+    ...rodStands("fish", 892, 620),
     stand(<Lamp isLit={isLampTime(sky)} />, 1300, 636, 16),
     stand(<Bench />, 1420, 644, 42),
     stand(<PebblePile />, 1660, 650, 26),

@@ -103,6 +103,8 @@ export interface IRoutineStand {
   front?: number;
   /** 다루는 것이 놀 것의 가운데에서 옆으로 떨어진 거리(장소 좌표) */
   at?: (value: number) => number;
+  /** 쓸 것이 놀 것의 가운데에서 양옆으로 이만큼씩 떨어져 하나씩 있다(장소 좌표). 둘이 한쪽씩 쓴다 */
+  apart?: number;
   /** 늘 이쪽에 선다. 1이 오른쪽이고, 비우면 다가온 쪽에 선다 */
   from?: -1 | 1;
 }

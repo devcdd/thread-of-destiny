@@ -1,6 +1,6 @@
 import type { ICarry, IRoutine } from "@/features/pet/routine";
 import { clamp, easeIn, easeOut, track } from "@/features/pet/timing";
-import { FLOAT, RACK, type TFishingLine } from "@/features/pet/meet/rod";
+import { FLOAT, RACK, ROD_APART, type TFishingLine } from "@/features/pet/meet/rod";
 import { sumOf } from "./pick";
 import { rodOf } from "./things";
 
@@ -21,7 +21,7 @@ const RACKED = 6.72;
 
 /**
  * 낚시. 세워 둔 낚싯대를 집어 뒤로 젖혔다 던지고, 찌를 보며 기다리다가 입질에 채어 올린다.
- * 물과 낚싯대가 왼쪽에 있어서 늘 오른쪽에 선다. 낚싯대는 손에 쥐고, 줄과 찌와 물고기는 놀 것이 낚싯대 끝에 이어서 그린다
+ * 낚싯대가 양옆에 하나씩 있어서 둘이 마주 보고 낚을 수 있다. 낚싯대는 손에 쥐고, 줄과 찌와 물고기는 놀 것이 낚싯대 끝에 이어서 그린다
  */
 export const fishing: IRoutine = {
   seconds: 7.1,
@@ -29,10 +29,12 @@ export const fishing: IRoutine = {
   // 낚아 올리는 도중에 다시 눌러도 물고기를 담고 낚싯대를 내려놓을 때까지 이어서 한다.
   busy: RACKED,
   // 손잡이가 나보다 물 쪽에 놓이게 비켜선다.
-  stand: { out: 50, front: 10, from: 1, at: () => RACK.x - 4 },
-  target: (_, toy) => ({ x: toy.x + FLOAT.x, ground: toy.ground }),
+  stand: { out: 50, front: 10, apart: ROD_APART + RACK.x - 4 },
   play(m) {
     const { t } = m;
+    const side = m.side > 0 ? -1 : 1;
+    /** 내 낚싯대를 세운 데에서 잰 자리 */
+    const at = (x: number, y: number) => ({ x: m.toy.x + side * (ROD_APART + x), y: m.toy.ground + y });
     const isHeld = t >= GRAB && t < RACKED;
     const grabbing = m.hold(0.06, GRAB + 0.04, GRAB - 0.14, 0.34);
     const cock = m.hold(0.98, COCKED, 0.28, 0.14);
@@ -84,7 +86,7 @@ export const fishing: IRoutine = {
     const rod = rodOf(bend);
     const how = { angle: lean, follow: 0, scale: 1 / m.scale } satisfies ICarry;
 
-    const rack = m.spot(m.toy.x + RACK.x, m.toy.ground + RACK.y);
+    const rack = m.spot(at(RACK.x, RACK.y).x, at(RACK.x, RACK.y).y);
     const chest = m.body(17, 100);
     const settled = m.body(22, 108 + 0.8 * breath);
     const held = m.body(19 + 2 * tug, 98 + 2 * tug);
@@ -110,22 +112,25 @@ export const fishing: IRoutine = {
 
     if (isHeld) {
       m.carry("near", rod.art, { ...how, grip: "wrap" });
-      const float = { x: m.toy.x + FLOAT.x, y: m.toy.ground + FLOAT.y };
+      const float = at(FLOAT.x, FLOAT.y);
       // 줄 끝이 낚싯대에 매달려 있는 0에서 물에 떠 있는 1까지.
       const afloat = track(t, [[GRAB, 1], [0.84, 0], [CAST - 0.02, 0], [PLOP, 1, easeOut], [LEAP, 1], [CAUGHT - 0.1, 0], [DROP + 0.26, 0], [RACKED - 0.02, 1]]);
       const arc = 40 * Math.sin(Math.PI * clamp((t - CAST) / (PLOP - CAST), 0, 1)) + 34 * Math.sin(Math.PI * clamp((t - LEAP) / (CAUGHT - 0.1 - LEAP), 0, 1)) + 16 * Math.sin(Math.PI * clamp((t - DROP - 0.26) / (RACKED - DROP - 0.28), 0, 1));
       const swing = t < LEAP ? 0.9 * cock - 0.9 * m.hold(COCKED + 0.02, CAST, 0.1, 0.2) : 0.32 * Math.exp(-(t - CAUGHT + 0.1) * 1.7) * Math.sin((t - CAUGHT + 0.1) * 6.4) * (t > CAUGHT - 0.1 ? 1 : 0);
       const isHooked = t >= BITE + 0.1 && t < DROP;
       m.tell({
+        side,
+        tint: m.value,
         tip: m.held("near", rod.tip, how),
         length: track(t, [[GRAB, 30], [LEAP, 30], [CAUGHT - 0.1, 76], [DROP - 0.3, 78], [DROP, 96], [DROP + 0.24, 30]]),
-        swing,
-        x: float.x + (t > STRIKE ? 15 * tug : 0),
+        swing: side * swing,
+        x: float.x + (t > STRIKE ? side * 15 * tug : 0),
         y: float.y,
         afloat,
         arc,
         sink: 4 * NIBBLES.reduce((sum, at) => sum + m.hold(at, at + 0.05, 0.05, 0.08), 0) + 20 * m.hold(BITE, LEAP, 0.07, 0.05),
         slack: track(t, [[PLOP - 0.1, 0], [PLOP + 0.1, 16], [BITE, 14], [BITE + 0.1, 0], [DROP, 0]]),
+        struck: t >= STRIKE ? 1 : 0,
         hooked: isHooked ? 1 : 0,
         poured: t >= DROP ? t - DROP : -1,
       } satisfies TFishingLine);
@@ -149,10 +154,16 @@ export const fishing: IRoutine = {
     if (m.passed(RACKED)) m.sound("tap", { loudness: 0.4 });
 
     const face = { x: m.stood.x, y: m.stood.ground - 178 * m.scale };
-    if (t < GRAB + 0.1 || t > DROP + 0.3) m.look({ x: m.toy.x + 20, y: m.toy.ground - 20 }, t < 1 ? m.span(0, 0.2) : 1 - m.span(6.7, 7));
-    else if (t < CAUGHT - 0.2) m.look({ x: m.toy.x + FLOAT.x, y: m.toy.ground + FLOAT.y });
+    if (t < GRAB + 0.1 || t > DROP + 0.3) m.look(at(20, -20), t < 1 ? m.span(0, 0.2) : 1 - m.span(6.7, 7));
+    else if (t < CAUGHT - 0.2) m.look(at(FLOAT.x, FLOAT.y));
     else m.look({ x: face.x + m.side * 70 * m.scale, y: face.y + 20 * m.scale }, 1.5);
     m.face(t > BITE && t < STRIKE ? "surprised" : t >= STRIKE && t < LEAP + 0.1 ? "wince" : t > LEAP + 0.2 && t < DROP + 0.5 ? "happy" : t > PLOP && t < BITE ? "focus" : undefined);
-    m.lens(0.25 * m.hold(0.3, 6.2, 0.8, 0.6), { x: m.toy.x - 6, y: m.toy.ground - 62 });
+    // 건너편에서 상대가 같이 낚으면 둘 다 보이게 물러나 가운데를 비춘다.
+    const partner = m.mate(0, 211);
+    const across = m.spot(m.toy.x - side * (ROD_APART + 50), m.stood.ground);
+    const isPair = !!partner && Math.hypot(partner.x - across.x, partner.y - across.y) < 90;
+    const close = m.hold(0.3, 6.2, 0.8, 0.6);
+    if (isPair) m.lens(0, { x: m.toy.x, y: m.toy.ground - 62 }, close);
+    else m.lens(0.25 * close, at(-6, -62));
   },
 };

@@ -1,11 +1,11 @@
 import { springTo, type ISpring } from "@/features/pet/actor";
 import type { IInk } from "@/features/pet/ink";
-import { Apple, APPLE_SPOTS, AppleTree, HIGH_APPLES, SwanBack, SwanFront, WindmillBlades } from "./venueArtField";
+import { Apple, APPLE_SPOTS, AppleTree, HIGH_APPLES, RodStand, SwanBack, SwanFront, WindmillBlades } from "./venueArtField";
 import { drawFish, FISH_COUNT } from "./critters/flyers";
 import { Bobber } from "./venueArtBits";
 import { drawPiece, runsOf, stand } from "./venuePieces";
 import { createHeard, createHold, createRipples, type TPropMaker } from "./venueProps";
-import { BUCKET, FLOAT, ROD_TIP, type TFishingLine } from "./rod";
+import { BUCKET, FLOAT, ROD_APART, ROD_SIDES, ROD_TIP, type TFishingLine, type TRodSide } from "./rod";
 import type { IPoint } from "@/features/pet/ink";
 
 /** 벚꽃길, 목장, 호숫가에서만 쓰는 움직이는 것 */
@@ -240,6 +240,20 @@ const POUR = 0.2;
 /** 물고기가 걸려 있을 때 찌가 낚싯대 쪽으로 올라가 있는 거리 */
 const FLOAT_GAP = 22;
 
+/** 마주 보게 세운 낚싯대 둘. 왼쪽 것은 좌우를 뒤집는다 */
+export const rodStands = (id: string, x: number, ground: number) =>
+  ROD_SIDES.map((side, index) =>
+    stand(
+      <g transform={`scale(${side} 1)`}>
+        <RodStand />
+      </g>,
+      x + side * ROD_APART,
+      ground,
+      30,
+      `${id}-${index}`,
+    ),
+  );
+
 /** 낚시. 안무가 낚싯대를 쥐고 있는 동안에는 줄과 찌와 물고기를 낚싯대 끝에 이어 그리고, 안무 없이 쓰면 물고기가 튀어 오른다. 값은 물고기의 색이다 */
 export const fishing =
   (id: string): TPropMaker =>
@@ -247,7 +261,9 @@ export const fishing =
     const toy = kit.toy(id);
     const float = runsOf(<Bobber />).inks;
     const ripples = createRipples();
-    const bobber = { x: toy.x + FLOAT.x, y: toy.ground + FLOAT.y };
+    /** 그쪽 낚싯대를 세운 데에서 잰 자리 */
+    const at = (side: TRodSide, x: number, y: number) => ({ x: toy.x + side * (ROD_APART + x), y: toy.ground + y });
+    const bobber = at(1, FLOAT.x, FLOAT.y);
     /** 낚싯대를 쥔 사람마다 안무가 넘긴 값. end는 마지막에 그린 물고기의 자리다 */
     const lines = createHeard<{ line: TFishingLine; end: IPoint }>();
     let age = 10;
@@ -269,11 +285,11 @@ export const fishing =
       kit.kiln.draw(ctx, float);
       ctx.restore();
     };
-    const drawCatch = (ctx: CanvasRenderingContext2D, x: number, y: number, angle: number, flick: number) => {
+    const drawCatch = (ctx: CanvasRenderingContext2D, kind: number, x: number, y: number, angle: number, flick: number) => {
       ctx.save();
       ctx.translate(x, y);
       ctx.rotate(angle);
-      drawFish(ctx, inks => kit.kiln.draw(ctx, inks), tint, flick);
+      drawFish(ctx, inks => kit.kiln.draw(ctx, inks), clamp(kind, 0, FISH_COUNT - 1), flick);
       ctx.restore();
     };
 
@@ -289,11 +305,11 @@ export const fishing =
       if (isOut) {
         // 줄에 매달린 물고기는 머리가 위로 가고, 줄이 기운 만큼 같이 기운다.
         const pull = Math.atan2(end.y - tip.y, end.x - tip.x);
-        const at = { x: end.x + Math.cos(pull) * MOUTH, y: end.y + Math.sin(pull) * MOUTH };
-        each.end = at;
+        const mouth = { x: end.x + Math.cos(pull) * MOUTH, y: end.y + Math.sin(pull) * MOUTH };
+        each.end = mouth;
         const calm = clamp(line.length / 50, 0, 1) * (1 - k);
         drawFloat(ctx, end.x - Math.cos(pull) * FLOAT_GAP, end.y - Math.sin(pull) * FLOAT_GAP, pull - Math.PI / 2);
-        drawCatch(ctx, at.x, at.y, pull + Math.PI, Math.sin(kit.now() * 24) * (1 - 0.55 * calm));
+        drawCatch(ctx, line.tint, mouth.x, mouth.y, pull + Math.PI, Math.sin(kit.now() * 24) * (1 - 0.55 * calm));
         return;
       }
       ctx.save();
@@ -307,25 +323,19 @@ export const fishing =
       ctx.restore();
       if (line.poured >= 0 && line.poured < POUR) {
         const u = line.poured / POUR;
-        drawCatch(ctx, each.end.x + (toy.x + BUCKET.x - each.end.x) * u, each.end.y + (toy.ground + BUCKET.y - 8 - each.end.y) * u * u, -Math.PI / 2 - u * 2.6, Math.sin(kit.now() * 30));
+        const into = at(line.side, BUCKET.x, BUCKET.y - 8);
+        drawCatch(ctx, line.tint, each.end.x + (into.x - each.end.x) * u, each.end.y + (into.y - each.end.y) * u * u, -Math.PI / 2 - u * 2.6, Math.sin(kit.now() * 30));
       }
     };
 
     return {
       toys: {
         [id]: {
-          // 낚싯대가 하나라서 상대가 쓰는 동안에는 기다린다.
-          verb: () => (lines.last("mate") ? undefined : toy.verb),
           roll: world => Math.floor(world.random() * FISH_COUNT),
           apply(value) {
-            tint = clamp(value, 0, FISH_COUNT - 1);
-            if (lines.values().length) {
-              ripples.add(bobber.x, bobber.y, 0, 1.4);
-              ripples.add(bobber.x - 12, bobber.y + 2, 0.3, 1.1);
-              ripples.add(bobber.x + 12, bobber.y, 0.6, 1.1);
-              ripples.add(bobber.x, bobber.y, 0.9, 1.6);
-              return;
-            }
+            // 안무로 낚을 때는 낚싯대를 쥔 쪽(tell)에서 그린다.
+            if (lines.values().length) return;
+            tint = value;
             age = 0;
             isJudged = false;
             ripples.add(bobber.x, bobber.y);
@@ -338,6 +348,7 @@ export const fishing =
             const last = lines.last(who);
             // 찌가 물에 떨어지거나 까딱거릴 때마다 동그라미가 퍼진다.
             if (last && ((last.line.afloat < 1 && line.afloat >= 1) || (last.line.sink <= 0 && line.sink > 0))) ripples.add(line.x, line.y, 0, 0.8);
+            if (last && !last.line.struck && line.struck) for (const [aside, delay, size] of [[0, 0, 1.4], [-12, 0.3, 1.1], [12, 0.6, 1.1], [0, 0.9, 1.6]] as const) ripples.add(line.x + aside, line.y, delay, size);
             lines.hear(who, { line, end: last?.end ?? bobber });
           },
         },
@@ -346,8 +357,10 @@ export const fishing =
         age += dt;
         ripples.update(dt);
         lines.update();
-        const rack = kit.piece(id);
-        if (rack) rack.taken = lines.values().length ? "rod" : undefined;
+        ROD_SIDES.forEach((side, index) => {
+          const rack = kit.piece(`${id}-${index}`);
+          if (rack) rack.taken = lines.values().some(({ line }) => line.side === side) ? "rod" : undefined;
+        });
         if (isJudged || age < BITE) return;
         isJudged = true;
         world.emit("surprise", toy.x + 16, toy.ground - 130);
@@ -359,12 +372,16 @@ export const fishing =
           ground: toy.ground + 1,
           draw(ctx) {
             const held = lines.values();
-            if (held.length) return held.forEach(each => drawHeld(ctx, each));
-            const dip = age < BITE ? 4 + Math.sin(age * 22) * 3 : Math.sin(kit.now() * 2) * 1.5;
-            drawLine(ctx, { x: toy.x + ROD_TIP[0], y: toy.ground + ROD_TIP[1] }, { x: bobber.x, y: bobber.y + dip }, 6);
-            drawFloat(ctx, bobber.x, bobber.y + dip);
+            for (const each of held) drawHeld(ctx, each);
+            for (const side of ROD_SIDES) {
+              if (held.some(({ line }) => line.side === side)) continue;
+              const isPulled = side > 0 && age < BITE;
+              const float = at(side, FLOAT.x, FLOAT.y + (isPulled ? 4 + Math.sin(age * 22) * 3 : Math.sin(kit.now() * 2 + side) * 1.5));
+              drawLine(ctx, at(side, ...ROD_TIP), float, 6);
+              drawFloat(ctx, float.x, float.y);
+            }
             const leap = (age - BITE) / LEAP;
-            if (leap > 0 && leap < 1) drawCatch(ctx, bobber.x - leap * 34, bobber.y - Math.sin(leap * Math.PI) * 78, Math.PI - 1.1 + leap * 2.2, Math.sin(age * 34));
+            if (leap > 0 && leap < 1) drawCatch(ctx, tint, bobber.x - leap * 34, bobber.y - Math.sin(leap * Math.PI) * 78, Math.PI - 1.1 + leap * 2.2, Math.sin(age * 34));
           },
         },
       ],

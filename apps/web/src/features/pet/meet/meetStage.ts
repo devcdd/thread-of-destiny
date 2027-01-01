@@ -798,7 +798,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
 
   const standOf = (toy: IToy, { stand }: IRoutine): ISpotAt => {
     if (toy.kind === "garden") return besideCan(venue, toy, me.stature);
-    return stand ? standBy(venue, scene.toyAt(toy), stand, { x: me.x, stature: me.stature, value: stand.at ? scene.roll(toy, myWorld) : 0, taken: (toy.kind === "pet" || !stand.from) && isMateHere() ? spotOf(mate) : undefined }) : spotOf(me);
+    return stand ? standBy(venue, scene.toyAt(toy), stand, { x: me.x, stature: me.stature, value: stand.at ? scene.roll(toy, myWorld) : 0, taken: isMateHere() && (toy.kind === "pet" || !stand.from || mate.show) ? spotOf(mate) : undefined }) : spotOf(me);
   };
 
   const playRoutine = (toy: IToy, routine: IRoutine) => {
@@ -816,10 +816,13 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     }
     const besideOf = () => routine.stand?.at?.(scene.roll(toy, myWorld));
     const beside = besideOf();
-    const start = () => {
+    const start = (isMoved = false) => {
       if (iris || !scene.verbOf(toy)) return;
       // 걸어가는 사이에 상대가 사과를 먼저 따서 딸 것이 바뀌었으면 그 밑으로 다시 간다.
       if (besideOf() !== beside) return playRoutine(toy, routine);
+      // 같은 자리로 걸어오던 상대가 먼저 시작했으면 남은 쪽으로 옮겨 선다.
+      const left = standOf(toy, routine);
+      if (!isMoved && mate.show && isMateHere() && distanceOf(spotOf(me), left) > STAND_SLACK) return walkMe(left, () => start(true));
       const from = spotOf(me);
       const value = routine.roll?.({ ...from, scale: me.place.scale }, scene.toyAt(toy), Math.random) ?? scene.roll(toy, myWorld);
       myShowing = showingOf("me", toy, routine, value, from);
@@ -829,7 +832,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     };
     const to = standOf(toy, routine);
     if (distanceOf(spotOf(me), to) <= STAND_SLACK && !me.isWalking) start();
-    else walkMe(to, start);
+    else walkMe(to, () => start());
   };
 
   /** 이어지는 안무를 마치고 일어선다 */
@@ -1183,8 +1186,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       }
     }
     // 손을 잡은 둘은 손이 엇갈릴 만큼만 붙어 서도 비켜선다.
-    if (here && !mySeat && !mateSeat && !iris && apart < (isLinked ? gap - slack * 1.4 : gapOf(CROWDED)) && time - steerAt > 0.35 && !me.isWalking && !mate.isWalking && !me.isSeated && !mate.isSeated && (!isMateLive || input?.givesWay)) {
-      // 혼자 노는 상대는 상대가 비킨다. 들어와 있는 상대와는 한 사람만 비켜야 둘이 같은 쪽으로 흘러가지 않는다.
+    if (here && !mySeat && !mateSeat && !iris && apart < (isLinked ? gap - slack * 1.4 : gapOf(CROWDED)) && time - steerAt > 0.35 && !me.isWalking && !mate.isWalking && !me.isSeated && !mate.isSeated && (!isMateLive || mate.show || (input?.givesWay && !me.show))) {
+      // 혼자 노는 상대는 상대가 비킨다. 들어와 있는 상대와는 한 사람만 비켜야 둘이 같은 쪽으로 흘러가지 않는다. 놀 것을 쓰는 사람은 자리를 지켜야 해서 다른 쪽이 비킨다.
       const [mover, other] = isMateLive ? [me, mate] : [mate, me];
       if (isFree(mover)) mover.walkTo(besideOf(venue, spotOf(mover), spotOf(other), gapOf(isLinked ? LINK_GAP : ASIDE_GAP), Math.random() < 0.5 ? -1 : 1), undefined, true, venue.pace * 0.6);
     }
