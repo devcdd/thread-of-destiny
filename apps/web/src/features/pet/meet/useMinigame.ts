@@ -54,6 +54,8 @@ export const useMinigame = ({ stageRef, partnerName, isOn, onStale }: { stageRef
     if (game?.status === "playing" && before?.status !== "playing") {
       setIsFolded(false);
       haptic("success");
+      // 눌러서 걷던 중에 판이 열리면 멈춘다. 그대로 두면 하는 사이에 길목을 지나 다른 장소로 간다.
+      stageRef.current?.halt();
       if (before && game.me === 2 && !game.solo) stageRef.current?.gather();
     } else if (freshRoundOf(before, game)) later(() => haptic("light"), COUNT_MS);
     else if (game && isMyTurn(game) && before && !isMyTurn(before)) haptic("light");
@@ -110,7 +112,6 @@ export const useMinigame = ({ stageRef, partnerName, isOn, onStale }: { stageRef
   useLayoutEffect(() => {
     if (!isOpen) return;
     const stage = stageRef.current;
-    // 눌러서 걷던 중에 판이 열리면 멈춘다.
     stage?.steer(0, 0);
     stage?.setClose(true);
     return () => stage?.setClose(false);
