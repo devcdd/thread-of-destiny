@@ -7,8 +7,10 @@ import { paintDraftActs, paintDraftLineup, paintDraftLooks, paintDraftRooms, pai
 import { paintFurniture, paintObjets, paintOurFurniture, paintOurObjets } from "./furniture";
 import { paintHomes } from "./homes";
 import { wornLooks } from "./looks";
+import { paintOutings } from "./outings";
 import { createFilm, playClip } from "./reel";
 import { createStudio, type TPainterKind } from "./studio";
+import { paintVenues } from "./venues";
 
 /** 판의 이름은 찍은 파일의 이름이기도 하다 */
 const SHEETS: Record<string, (board: IBoard) => Promise<void>> = {
@@ -26,6 +28,8 @@ const SHEETS: Record<string, (board: IBoard) => Promise<void>> = {
   "furniture-home-room": paintHomes,
   "furniture-ours": paintOurFurniture,
   "furniture-ours-objet": paintOurObjets,
+  venue: paintVenues,
+  outing: paintOutings,
   ...Object.fromEntries((Object.keys(ACT_SHEETS) as TActSheet[]).map(name => [name, paintActs(name)])),
   "draft-lineup": paintDraftLineup,
   "draft-look": paintDraftLooks,

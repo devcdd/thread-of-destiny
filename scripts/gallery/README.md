@@ -24,7 +24,7 @@ pnpm gallery film motion --clips act-duet/embrace1   # 동작 하나를 실제 �
 - `--wear '{"back":["long","#7a5238"],"hat":["straw","#f6cf5f"]}'`: 동작 판에 세운 캐릭터의 차림(`ICharacterSpec`)을 덧입힌다. 머리와 모자가 다를 때의 동작을 볼 때 쓴다.
 - `--scale 1`: PNG의 폭을 1580px로 줄인다. 기본은 2배다. 비교할 두 벌은 배율이 같아야 한다.
 - `--frames 24`: 동작 판에서 동작마다 24장을 찍는다. 기본은 8장이고 한 줄에 8장씩 놓인다.
-- `--rows embrace1,embrace2`: 동작 판에서 그 줄만 찍는다. 줄의 이름은 `page/acts.ts`의 `id`다.
+- `--rows embrace1,embrace2`: 동작 판에서 그 줄만 찍는다. 줄의 이름은 `page/acts.ts`의 `id`다. `venue` 판에서는 찍을 장소를 고른다.
 
 `diff`에 `--all`을 붙이면 그대로인 칸도 넣고, `--out <이름>`으로 남길 폴더를 정한다.
 
@@ -37,6 +37,8 @@ pnpm gallery film motion --clips act-duet/embrace1   # 동작 하나를 실제 �
 | `furniture-home`, `furniture-home-objet` | 각자의 집에 놓이는 크기의 가구와 오브제. 모든 칸의 배율이 같고 옆에 캐릭터가 선다 |
 | `furniture-home-room` | 각자의 집에 가구를 놓은 배치를 방째로 본 것. 원래 자리에 놓은 집과 끌어서 놓은 집, 앞으로 끌어올수록 커지는 정도가 나온다 |
 | `furniture-ours`, `furniture-ours-objet` | 우리 방에 놓이는 크기의 가구와 오브제 |
+| `venue` | 만나기의 장소를 휴대폰 화면째로 본 것. `--rows forest-day,spa-night`처럼 장소와 때(`day`, `golden`, `night`)를 붙여 아무 장소나 고른다 |
+| `outing` | 돌보기에서 나가는 산책길(낮과 밤)과 노래 무대 |
 | `act-*` | 동작마다 8장을 시간 순서로 늘어놓은 것. 돌보기는 앱의 `petStage`를 그대로 돌린다. `act-touch`는 손가락으로 누르고 당기고 들어 던지는 것을 흉내 낸다 |
 | `draft-lineup`, `draft-look` | 남녀가 나란히 선 모습과, 눈과 입과 옷 몇 가지를 지금 것과 시안으로 번갈아 놓은 것 |
 | `draft-acts` | 손 흔들기, 걷는 한 걸음, 만나기의 안아주기를 지금 것과 시안으로 줄마다 놓은 것. 팔과 다리의 길이, 걸을 때 손발이 움직인 폭을 재서 JSON의 `notes`에 남긴다 |
