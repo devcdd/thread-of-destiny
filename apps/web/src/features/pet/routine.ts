@@ -3,6 +3,7 @@ import { CHEEK, CX, GROUND, HANDS, HEAD_CENTER, M, MOUTH_Y } from "./body.js";
 import type { IHeldArt, TGrip } from "./heldProp";
 import type { IPoint } from "./ink";
 import { aboveWaist, handTo, palmOf, toRest, toStage, type IHeldProp, type IPlace, type IPose, type IPull, type TArmLayer } from "./rig";
+import type { TTouchPart } from "./meet/venues";
 import type { TSound } from "./sound/recipes";
 import { clamp, ease, springTo, track, type ISpring, type TEase } from "./timing";
 
@@ -23,6 +24,8 @@ export interface IStance {
   crouch?: number;
   /** 굽힌 무릎이 양옆으로 벌어지는 정도. 0이면 이쪽을 향해 들린다 */
   knees?: number;
+  /** 두 무릎을 놀 것 쪽으로 굽히는 정도. 돌아선 몸으로 쪼그려 앉을 때 쓴다 */
+  ahead?: number;
   /** 몸째로 돌아서는 정도. 1이면 놀 것 쪽을 보는 3/4 옆모습이다 */
   turn?: number;
   /** 골반을 두고 어깨만 더 돌리는 정도. 던지거나 챌 때 뒤로 뺀다 */
@@ -120,6 +123,8 @@ export interface IScenery {
   /** 이번 프레임에 카메라가 다가갈 정도(0에서 1)와 비출 가운데, 그쪽으로 옮겨 갈 정도(0에서 1) */
   lens: (close: number, at: IPoint, pan: number) => void;
   tell?: (told: TTold) => void;
+  /** 동물의 머리나 등이 지금 있는 자리(장소 좌표). 쓰다듬는 동안 움직인 만큼이 들어 있다 */
+  touch?: (part: TTouchPart) => IPoint | undefined;
 }
 
 /** 안무가 프레임마다 쓰는 도구. 몸과 손은 부른 프레임에만 먹어서, 부르지 않으면 선 자세로 돌아간다 */
@@ -156,6 +161,8 @@ export interface IMoves {
   floor: (out: number, up?: number) => IPoint;
   /** 장소의 한 점 */
   spot: (x: number, y: number) => IPoint;
+  /** 동물의 머리나 등이 지금 있는 자리. 손이 이것을 따라가야 비비는 머리에서 떨어지지 않는다 */
+  touch: (part: TTouchPart) => IPoint;
   /** 상대의 그림판에서 가운데에서 내 쪽으로 inward만큼, y 높이인 점 */
   mate: (inward: number, y: number) => IPoint | undefined;
   /** 때마다 지날 점을 차례로 이은 길에서 지금의 점 */
@@ -205,6 +212,8 @@ export interface IRoutine {
   target?: (value: number, toy: { x: number; ground: number }) => { x: number; ground: number };
   /** 낚시나 연날리기처럼 이어지는 동작에서 되풀이할 사이. 다시 누르거나 rounds번을 돌면 to부터 이어서 마친다 */
   loop?: { from: number; to: number; rounds: number };
+  /** 손이 닿은 뒤 to에 이르기 전에 다시 누르면 from으로 돌아가 이어서 한다. 효과도 다시 낸다 */
+  again?: { from: number; to: number };
   play: (moves: IMoves) => void;
 }
 
@@ -264,6 +273,7 @@ export const createPerformance = (routine: IRoutine, scenery: IScenery, side: -1
   let round = 0;
   let isEnding = false;
   let isHit = false;
+  let isAgain = false;
   let shown = nothing();
   let world!: IWorld;
   let flying: (() => IPoint | undefined) | undefined;
@@ -319,6 +329,10 @@ export const createPerformance = (routine: IRoutine, scenery: IScenery, side: -1
       return toRest(place, from.x + side * out * place.scale, from.ground - up * place.scale);
     },
     spot: (x, y) => toRest(place, x, y),
+    touch: part => {
+      const { x, y } = scenery.touch?.(part) ?? { x: scenery.toy.x, y: scenery.toy.ground };
+      return toRest(place, x, y);
+    },
     mate: (inward, y) => {
       const mate = scenery.mate?.();
       if (!mate) return undefined;
@@ -359,8 +373,8 @@ export const createPerformance = (routine: IRoutine, scenery: IScenery, side: -1
       shown[named("over", hand)] = layer;
     },
     palm: hand => palmOf(pose, isRight(hand)),
-    pose: ({ bow = 0, crouch = 0, knees = 0, turn = 0, twist = 0, bend = 0, lean = 0, shift = 0, rise = 0, stretch = 0, tilt = 0, headX = 0, headY = 0, yaw, pitch, mouth = 1 }, hz = POSE_HZ) => {
-      for (const [channel, value] of [["bow", bow], ["crouch", crouch], ["kneeL", -knees], ["kneeR", knees], ["turn", side * turn], ["twist", side * twist], ["bend", side * bend], ["sway", side * lean], ["nudge", side * shift], ["rise", rise], ["stretch", stretch], ["tilt", side * tilt], ["headX", side * headX], ["headY", headY]] as const) aim(channel, value, hz);
+    pose: ({ bow = 0, crouch = 0, knees = 0, ahead = 0, turn = 0, twist = 0, bend = 0, lean = 0, shift = 0, rise = 0, stretch = 0, tilt = 0, headX = 0, headY = 0, yaw, pitch, mouth = 1 }, hz = POSE_HZ) => {
+      for (const [channel, value] of [["bow", bow], ["crouch", crouch], ["kneeL", side * ahead - knees], ["kneeR", side * ahead + knees], ["turn", side * turn], ["twist", side * twist], ["bend", side * bend], ["sway", side * lean], ["nudge", side * shift], ["rise", rise], ["stretch", stretch], ["tilt", side * tilt], ["headX", side * headX], ["headY", headY]] as const) aim(channel, value, hz);
       if (yaw !== undefined) aim("yaw", side * yaw, hz);
       if (pitch !== undefined) aim("pitch", pitch, hz);
       aim("mouth", mouth);
@@ -413,6 +427,16 @@ export const createPerformance = (routine: IRoutine, scenery: IScenery, side: -1
     get isLooping() {
       return !!routine.loop && !isEnding && t >= routine.hit;
     },
+    /** 일어나지 않고 이어서 한 번 더 할 수 있는지 */
+    get canRepeat() {
+      return !!routine.again && isHit && t < routine.again.to;
+    },
+    /** 한 번 더 한다. 이미 눌러 둔 것이 있으면 아무 일도 없고 false를 돌려준다 */
+    repeat() {
+      if (isAgain) return false;
+      isAgain = true;
+      return true;
+    },
     /** 이어지는 동작을 마친다 */
     finish() {
       isEnding = true;
@@ -428,6 +452,12 @@ export const createPerformance = (routine: IRoutine, scenery: IScenery, side: -1
         round += 1;
         if (round >= loop.rounds) isEnding = true;
         else [t, last] = [loop.from + (t - loop.to), loop.from - 1e-6];
+      }
+      const { again } = routine;
+      if (again && isAgain && t >= again.to && last < again.to) {
+        [t, last] = [again.from + (t - again.to), again.from - 1e-6];
+        isAgain = isHit = false;
+        round += 1;
       }
       shown = nothing();
       routine.play(moves);

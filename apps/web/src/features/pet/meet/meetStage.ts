@@ -181,6 +181,7 @@ const LATE_STOP = 0.25;
 interface IShowing {
   toy: IToy;
   routine: IRoutine;
+  value: number;
   /** 상대 것은 소식을 받은 때, 내 것은 시작한 때 */
   from: number;
   /** 상대가 안무를 하는 자리. 걸어가는 동안 다른 데로 옮기지 않았는지 본다 */
@@ -759,6 +760,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         },
         sound: (sound, options) => playRoutineSound(sound, options, who),
         tell: told => scene.tell?.(toy.id, told, who),
+        touch: part => scene.touchOf?.(toy.id, part),
         toss: toss => {
           const from = time;
           let isLanded = false;
@@ -789,6 +791,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     return {
       toy,
       routine,
+      value,
       from: time,
       at,
       isDone: false,
@@ -811,12 +814,19 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
 
   const standOf = (toy: IToy, { stand }: IRoutine): ISpotAt => {
     if (toy.kind === "garden") return besideCan(venue, toy, me.stature);
-    return stand ? standBy(venue, scene.toyAt(toy), stand, { x: me.x, stature: me.stature, value: stand.at ? scene.roll(toy, myWorld) : 0 }) : spotOf(me);
+    return stand ? standBy(venue, scene.toyAt(toy), stand, { x: me.x, stature: me.stature, value: stand.at ? scene.roll(toy, myWorld) : 0, taken: toy.kind === "pet" && isMateHere() ? spotOf(mate) : undefined }) : spotOf(me);
   };
 
   const playRoutine = (toy: IToy, routine: IRoutine) => {
     if (me.show && myShowing?.toy.id === toy.id) {
       if (me.show.isLooping) return finishRoutine();
+      if (me.show.canRepeat) {
+        if (me.show.repeat()) {
+          events.onSend({ k: "toy", id: toy.id, v: myShowing.value });
+          events.onFlush();
+        }
+        return;
+      }
       // 손이 닿기 전에 연타하면 처음부터 다시 하느라 끝나지 않는다.
       if (!me.show.isHit) return;
     }
@@ -846,6 +856,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   const playMates = (id: string, value: number) => {
     const toy = venue.toys.find(each => each.id === id);
     const routine = toy && routineOf(venueId, id);
+    if (mateShowing?.toy.id === id && mateShowing.show === mate.show && mateShowing.show?.canRepeat) return void mateShowing.show.repeat();
     if (mateShowing) {
       if (!mateShowing.isDone) mateShowing.effect(false);
       mateShowing = undefined;
