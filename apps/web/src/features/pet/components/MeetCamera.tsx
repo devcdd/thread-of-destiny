@@ -9,6 +9,7 @@ import { useEscapeKey } from "@/shared/hooks/useEscapeKey";
 import { errorText } from "@/shared/lib/errorText";
 import { haptic } from "@/shared/lib/haptics";
 import { newId } from "@/shared/lib/newId";
+import { IS_FINE_POINTER } from "@/shared/lib/shell";
 import { useToast } from "@/shared/ui/Toast";
 import { AlbumIcon } from "./MeetIcons";
 import { DUO_POSES, EMOTE_POSES } from "./meetPoses";
@@ -144,7 +145,7 @@ export const MeetCamera = ({ stageRef, hud, partnerName, onClose }: { stageRef: 
               <button type="button" disabled={keep.isPending} onClick={retake} className="game-key h-12 min-w-0 flex-1 rounded-full text-[1rem] font-bold disabled:opacity-45">
                 다시 찍기
               </button>
-              <button type="button" autoFocus disabled={keep.isPending} onClick={() => keepShot(shot)} className="game-key h-12 min-w-0 flex-1 rounded-full text-[1rem] font-bold [--key:#ffb65c] disabled:opacity-45">
+              <button type="button" autoFocus={IS_FINE_POINTER} disabled={keep.isPending} onClick={() => keepShot(shot)} className="game-key h-12 min-w-0 flex-1 rounded-full text-[1rem] font-bold [--key:#ffb65c] disabled:opacity-45">
                 {keep.isPending ? "남기는 중" : "남기기"}
               </button>
             </div>
@@ -170,7 +171,8 @@ export const MeetCamera = ({ stageRef, hud, partnerName, onClose }: { stageRef: 
             </button>
             <button
               type="button"
-              autoFocus
+              // iOS는 자동으로 준 초점에 파란 테두리를 그려서, 키보드로 쓰는 기기에서만 초점을 준다.
+              autoFocus={IS_FINE_POINTER}
               aria-label="찍기"
               disabled={isSnapping || !!shot}
               onClick={() => void snap()}

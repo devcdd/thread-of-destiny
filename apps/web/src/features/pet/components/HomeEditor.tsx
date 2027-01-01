@@ -7,6 +7,7 @@ import { editHome, HOME_ROOM, inOldSpots, itemsIn, type IFurnishedHome } from "@
 import { lookOf, type IRoom } from "@/features/pet/room/roomPlan";
 import type { TSheetPhase } from "@/features/pet/sheetPhase";
 import { itemId } from "@/features/pet/wardrobe";
+import { IS_FINE_POINTER } from "@/shared/lib/shell";
 import { ChevronIcon, cx } from "@/shared/ui/ui";
 import { BackIcon, DoodleButton } from "./PetIcons";
 import { FloatButton, RoomEditor, type TRoomGroup } from "./RoomEditor";
@@ -90,7 +91,7 @@ export const HomeEditor = ({
         gifted={gifted}
         idOf={name => name}
         lead={
-          <DoodleButton autoFocus label="돌보기로 돌아가기" onClick={onClose}>
+          <DoodleButton autoFocus={IS_FINE_POINTER} label="돌보기로 돌아가기" onClick={onClose}>
             <BackIcon className="size-7" />
           </DoodleButton>
         }

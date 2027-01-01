@@ -37,6 +37,7 @@ import { haptic } from "@/shared/lib/haptics";
 import { isTextField, useKeyboardOpen } from "@/shared/lib/keyboard";
 import { newId } from "@/shared/lib/newId";
 import { usePageScrollLock } from "@/shared/lib/pageScrollLock";
+import { IS_FINE_POINTER } from "@/shared/lib/shell";
 import { LoadState } from "@/shared/ui/LoadState";
 import { goBackOr } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
@@ -526,7 +527,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
           isOn={isOn}
           idOf={newId}
           done={
-            <button autoFocus type="button" onClick={() => setIsDecorating(false)} className="game-key ml-auto h-11 shrink-0 rounded-full px-5.5 text-[1rem] font-bold outline-offset-2 [--key:#ffb65c]">
+            <button autoFocus={IS_FINE_POINTER} type="button" onClick={() => setIsDecorating(false)} className="game-key ml-auto h-11 shrink-0 rounded-full px-5.5 text-[1rem] font-bold outline-offset-2 [--key:#ffb65c]">
               완료
             </button>
           }
