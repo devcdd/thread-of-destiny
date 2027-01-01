@@ -7,7 +7,6 @@ import { findKindAt } from "./finds";
 import type { IMeetEvents, IMeetHud, TMeetEvent } from "./meetStage";
 import type { useFinding } from "./useFinding";
 
-/** 처음에 뜨는 조이스틱 안내(HINT_MS)보다 짧으면 알림이 걷힌 자리에 그 안내가 잠깐 비친다 */
 const NOTICE_MS = 5000;
 
 /** 만나기의 오늘의 할 일. 놀 것을 쓰고 손을 잡은 것을 서버에 알리고, 할 일이 있는 장소에 들어서면 한 번씩 알려 준다 */

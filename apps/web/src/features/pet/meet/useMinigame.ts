@@ -110,7 +110,7 @@ export const useMinigame = ({ stageRef, partnerName, isOn, onStale }: { stageRef
   useLayoutEffect(() => {
     if (!isOpen) return;
     const stage = stageRef.current;
-    // 걷다가 판이 열리면 조이스틱이 사라져서 멈추라는 말을 듣지 못한다.
+    // 눌러서 걷던 중에 판이 열리면 멈춘다.
     stage?.steer(0, 0);
     stage?.setClose(true);
     return () => stage?.setClose(false);

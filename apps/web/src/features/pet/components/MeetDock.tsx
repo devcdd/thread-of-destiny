@@ -1,74 +1,58 @@
-import { useState, type ComponentType, type ReactNode } from "react";
+import type { ComponentProps } from "react";
 import type { IMeetHud, TDuo, TEmote } from "@/features/pet/meet/meetStage";
 import { usePress } from "@/features/pet/meet/usePress";
 import { OWN_SOUND } from "@/features/pet/sound/usePetSound";
-import { haptic } from "@/shared/lib/haptics";
+import { HUD_ZONE, type THudTray } from "@/features/pet/useHudTray";
 import { josa } from "@/shared/lib/josa";
-import { cx } from "@/shared/ui/ui";
-import { Joystick } from "./Joystick";
-import { CheerIcon, DanceIcon, EmoteIcon, FiveIcon, HeartEmoteIcon, HoldIcon, HopIcon, MinigameIcon, TalkIcon, WaveIcon } from "./MeetIcons";
-import { HugIcon, LoveIcon, PatIcon } from "./PetIcons";
+import { CountBadge, HudItem, HudKey, HudTray } from "./HudParts";
+import { BellIcon, EmoteIcon, FollowIcon, HoldIcon, MeetIcon, MinigameIcon, TalkIcon } from "./MeetIcons";
+import { DUO_POSES, EMOTE_POSES } from "./meetPoses";
 
-type TIcon = ComponentType<{ className?: string }>;
+/** 만나기에서 펼칠 수 있는 묶음 */
+export type TMeetTray = "duo" | "emote";
 
-const EMOTES: readonly { name: TEmote; label: string; Icon: TIcon }[] = [
-  { name: "wave", label: "인사", Icon: WaveIcon },
-  { name: "hop", label: "폴짝", Icon: HopIcon },
-  { name: "dance", label: "춤추기", Icon: DanceIcon },
-  { name: "love", label: "하트", Icon: HeartEmoteIcon },
-  { name: "cheer", label: "신나", Icon: CheerIcon },
-];
-
-const DUOS: readonly { name: TDuo; label: string; Icon: TIcon }[] = [
-  { name: "embrace", label: "안아주기", Icon: HugIcon },
-  { name: "kiss", label: "뽀뽀", Icon: LoveIcon },
-  { name: "stroke", label: "쓰다듬기", Icon: PatIcon },
-  { name: "five", label: "하이파이브", Icon: FiveIcon },
-];
-
-/** 동그라미 버튼. 이름은 풍경 위에 바로 얹는다 */
-const DockButton = ({ label, isOn, isExpanded, hasOwnSound, onPress, className, children }: { label: string; isOn?: boolean; isExpanded?: boolean; hasOwnSound?: boolean; onPress: () => void; className?: string; children: ReactNode }) => (
-  <button type="button" {...(hasOwnSound && OWN_SOUND)} aria-pressed={isOn} aria-expanded={isExpanded} className={cx("group flex h-15 flex-col items-center", className)} {...usePress(onPress)}>
-    <span className={cx("game-key relative flex size-12 items-center justify-center rounded-full group-active:translate-y-0.5 max-[359px]:size-10", (isOn || isExpanded) && "[--key:#ffb9c9]")}>{children}</span>
-    <span className="game-label relative -mt-2 text-[0.7rem] leading-tight font-bold whitespace-nowrap max-[374px]:text-[0.64rem]">{label}</span>
-  </button>
-);
+// 걷는 손가락을 둔 채 다른 손가락으로도 눌리게 usePress로 누른다.
+const PressKey = ({ onPress, ...props }: { onPress: () => void } & ComponentProps<typeof HudKey>) => <HudKey {...props} {...usePress(onPress)} />;
+const PressItem = ({ onPress, ...props }: { onPress: () => void } & ComponentProps<typeof HudItem>) => <HudItem {...props} {...usePress(onPress)} />;
 
 const VerbButton = ({ verb, onPress }: { verb: string; onPress: () => void }) => (
-  <button
-    type="button"
-    {...OWN_SOUND}
-    className="game-key max-w-full truncate rounded-full px-6 py-3 text-[1.05rem] leading-tight font-bold [--key:#ffcb4f]"
-    {...usePress(onPress)}
-  >
+  <button type="button" {...OWN_SOUND} className="game-key pointer-events-auto h-12 max-w-full shrink-0 truncate rounded-full px-6 text-[1.05rem] font-bold [--key:#ffcb4f]" {...usePress(onPress)}>
     {verb}
   </button>
 );
 
 /**
- * 만나기 화면 아래의 조작부. 왼쪽 엄지로 조이스틱을 쥐고, 오른쪽 엄지로 나머지를 누른다.
- * 걷는 바닥보다 아래(meetStage의 frame.bottom)에만 놓아서 캐릭터를 덮지 않고, 표현과 말하기는 칸이 바뀌어도 늘 같은 자리에 있다
+ * 만나기 화면 아래의 버튼. 걷기는 풍경 어디를 끌어도 되니 오른쪽 아래에 한 줄만 둔다.
+ * 상대가 가까이 오면 줄 왼쪽 끝에 같이 하기가 생겨서 나머지 버튼은 자리를 옮기지 않는다. 그 옆 칸은 상대가 만나기에 없으면 부르기, 다른 장소에 있으면 보러 가기다
  */
 export const MeetDock = ({
   hud,
   partnerName,
-  onSteer,
+  tray,
   onAct,
   onLink,
   onDuo,
   onEmote,
+  onCall,
+  isCalling,
+  onFollow,
   onTalk,
   unread,
   onMinigame,
 }: {
   hud: IMeetHud;
   partnerName: string;
-  onSteer: (dx: number, dy: number) => void;
+  tray: THudTray<TMeetTray>;
   /** 가까이 있는 것에 할 일(hud.verb)을 한다 */
   onAct: () => void;
   onLink: () => void;
   onDuo: (name: TDuo) => void;
   onEmote: (name: TEmote) => void;
+  /** 만나기에 없는 상대를 부른다 */
+  onCall: () => void;
+  isCalling: boolean;
+  /** 상대가 있는 장소로 간다 */
+  onFollow: () => void;
   /** 대화를 연다 */
   onTalk: () => void;
   /** 대화를 열지 않은 동안 새로 온 상대의 말 수 */
@@ -76,68 +60,54 @@ export const MeetDock = ({
   /** 무슨 게임을 할지 고르는 시트를 연다 */
   onMinigame: () => void;
 }) => {
-  // 표현을 펼치지 않았으면 상대가 가까이 있을 때 둘이 하는 것이 나온다.
-  const [isEmoting, setIsEmoting] = useState(false);
-  const shown = isEmoting ? "emote" : hud.isMateNear ? "duo" : undefined;
-  const label = shown === "duo" ? `${josa(partnerName, "과", "와")} 같이 하기` : "표현";
-
+  const closing = (act: () => void) => () => {
+    tray.close();
+    act();
+  };
   return (
-    <div className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex touch-none items-end justify-between gap-2 px-4 pb-[max(1rem,env(safe-area-inset-bottom))] select-none [-webkit-touch-callout:none] max-[389px]:px-3">
-      <div className="pointer-events-auto">
-        <Joystick onSteer={onSteer} />
+    // 펼친 판은 줄 위에 놓지만, 키보드로는 누른 버튼 다음에 닿게 뒤에 둔다.
+    <div {...HUD_ZONE} className="pointer-events-none absolute inset-x-0 bottom-0 z-10 flex touch-none flex-col-reverse items-end gap-2 px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))] select-none [-webkit-touch-callout:none] lying:flex-row-reverse">
+      <div className="flex shrink-0 gap-1.5">
+        {hud.isMateNear && (
+          <PressKey label="같이 하기" {...tray.expands("duo")} className="[--key:#ffc2d1] motion-safe:animate-[gift-open_160ms_ease-out]" onPress={() => tray.toggle("duo")}>
+            <MeetIcon className="size-8" />
+          </PressKey>
+        )}
+        {hud.mateAt === undefined ? (
+          <PressKey {...OWN_SOUND} label="부르기" name={`${partnerName} 부르기`} disabled={isCalling} onPress={closing(onCall)}>
+            <BellIcon className="size-8" />
+          </PressKey>
+        ) : (
+          hud.mateAt !== hud.venue && (
+            <PressKey {...OWN_SOUND} label="보러 가기" name={`${partnerName}에게 가기`} className="[--key:#ffc2d1]" onPress={closing(onFollow)}>
+              <FollowIcon className="size-8" />
+            </PressKey>
+          )
+        )}
+        <PressKey label="표현" {...tray.expands("emote")} onPress={() => tray.toggle("emote")}>
+          <EmoteIcon className="size-8" />
+        </PressKey>
+        <PressKey label="말하기" name={unread > 0 ? `말하기, 새로 온 말 ${unread}개` : "말하기"} badge={<CountBadge count={unread} />} onPress={closing(onTalk)}>
+          <TalkIcon className="size-8" />
+        </PressKey>
       </div>
-      <div className="flex min-w-0 flex-1 flex-col items-end gap-2 *:pointer-events-auto">
-        {hud.verb && <VerbButton verb={hud.verb} onPress={onAct} />}
-        <div className="pointer-events-none! flex w-full items-end justify-end gap-1.5 *:pointer-events-auto">
-          {shown && (
-            <div key={shown} role="group" aria-label={label} className="flex max-w-45 min-w-0 flex-1 flex-wrap justify-center gap-y-1 motion-safe:animate-[gift-open_160ms_ease-out]">
-              {shown === "duo" && (
-                <>
-                  {DUOS.map(({ name, label, Icon }) => (
-                    <DockButton key={name} label={label} hasOwnSound onPress={() => onDuo(name)} className="w-1/3">
-                      <Icon className="size-8" />
-                    </DockButton>
-                  ))}
-                  <DockButton label={hud.isLinked ? "손 놓기" : "손잡기"} isOn={hud.isLinked} hasOwnSound onPress={onLink} className="w-1/3">
-                    <HoldIcon className="size-8" />
-                  </DockButton>
-                  <DockButton label="미니게임" onPress={onMinigame} className="w-1/3">
-                    <MinigameIcon className="size-8" />
-                  </DockButton>
-                </>
-              )}
-              {shown === "emote" &&
-                EMOTES.map(({ name, label, Icon }) => (
-                  <DockButton key={name} label={label} onPress={() => onEmote(name)} className="w-1/3">
-                    <Icon className="size-8" />
-                  </DockButton>
-                ))}
-            </div>
-          )}
-          <div className="flex shrink-0 flex-col gap-1">
-            <DockButton
-              label="표현"
-              isExpanded={isEmoting}
-              onPress={() => {
-                haptic("selection");
-                setIsEmoting(prev => !prev);
-              }}
-              className="w-13 max-[359px]:w-11"
-            >
-              <EmoteIcon className="size-8" />
-            </DockButton>
-            <DockButton label="말하기" onPress={onTalk} className="relative w-13 max-[359px]:w-11">
-              <TalkIcon className="size-8" />
-              {unread > 0 && (
-                <span className="absolute top-0 right-0 min-w-4.5 rounded-full bg-thread px-1 text-center font-sans text-[11px] leading-[18px] font-semibold text-paper">
-                  <span className="sr-only">새로 온 말 </span>
-                  {unread > 9 ? "9+" : unread}
-                </span>
-              )}
-            </DockButton>
-          </div>
-        </div>
-      </div>
+      {tray.open === "duo" && (
+        <HudTray key="duo" id={tray.trayId} label={`${josa(partnerName, "과", "와")} 같이 하기`} className="w-full max-w-md lying:max-w-sm">
+          {DUO_POSES.map(({ name, label, Icon }) => (
+            <PressItem key={name} {...OWN_SOUND} label={label} icon={<Icon className="size-8.5" />} onPress={() => onDuo(name)} />
+          ))}
+          <PressItem {...OWN_SOUND} label={hud.isLinked ? "손 놓기" : "손잡기"} icon={<HoldIcon className="size-8.5" />} aria-pressed={hud.isLinked} onPress={onLink} />
+          <PressItem label="미니게임" icon={<MinigameIcon className="size-8.5" />} onPress={closing(onMinigame)} />
+        </HudTray>
+      )}
+      {tray.open === "emote" && (
+        <HudTray key="emote" id={tray.trayId} label="표현" className="w-full max-w-md lying:max-w-sm">
+          {EMOTE_POSES.map(({ name, label, Icon }) => (
+            <PressItem key={name} label={label} icon={<Icon className="size-8.5" />} onPress={() => onEmote(name)} />
+          ))}
+        </HudTray>
+      )}
+      {hud.verb && <VerbButton verb={hud.verb} onPress={onAct} />}
     </div>
   );
 };

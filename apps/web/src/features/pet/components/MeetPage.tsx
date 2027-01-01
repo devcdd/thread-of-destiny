@@ -17,17 +17,19 @@ import { useMeetGpu } from "@/features/pet/meet/useMeetGpu";
 import { useMeetTalk } from "@/features/pet/meet/useMeetTalk";
 import { useMeetTasks } from "@/features/pet/meet/useMeetTasks";
 import { useMinigame } from "@/features/pet/meet/useMinigame";
+import { useGroupPress } from "@/features/pet/meet/usePress";
+import { useStickHint } from "@/features/pet/meet/useStickHint";
 import { venueLabelOf, type TVenueId } from "@/features/pet/meet/venues";
 import { useCallMeetMutation, useCarePetMutation } from "@/features/pet/mutations";
 import { usePet } from "@/features/pet/queries";
-import { MeetDockDraft } from "@/features/pet/hudDraft/MeetHud";
-import { hudDraftOf } from "@/features/pet/hudDraft/hudDraft";
 import { furnishedOf } from "@/features/pet/room/homePlan";
 import { OUR_ROOM } from "@/features/pet/room/roomPlan";
 import { useSharedRoom } from "@/features/pet/room/useSharedRoom";
 import { petSound } from "@/features/pet/sound/player";
-import { OWN_SOUND, usePetSound } from "@/features/pet/sound/usePetSound";
+import { usePetSound } from "@/features/pet/sound/usePetSound";
+import { useHudTray } from "@/features/pet/useHudTray";
 import type { IMe } from "@/shared/api/types";
+import { useLatestRef } from "@/shared/hooks/useLatestRef";
 import { usePageVisible } from "@/shared/hooks/usePageVisible";
 import { colorsOf } from "@/shared/lib/colors";
 import { errorText } from "@/shared/lib/errorText";
@@ -49,14 +51,15 @@ import { KeepsakeLayer } from "./KeepsakeLayer";
 import { LevelUpSplash, type ILevelUp } from "./LevelUpSplash";
 import { MeetCamera } from "./MeetCamera";
 import { MeetCameraButton } from "./MeetCameraButton";
-import { MeetDock } from "./MeetDock";
-import { BellIcon, MapIcon } from "./MeetIcons";
+import { MeetDock, type TMeetTray } from "./MeetDock";
+import { MapIcon } from "./MeetIcons";
 import { MeetTaskOverlay } from "./MeetTaskOverlay";
 import { MinigameChip, MinigameInvite, MinigameSheet } from "./MinigameInvite";
 import { MinigamePanel } from "./MinigamePanel";
 import { DoodleButton, DoorIcon, RoomIcon } from "./PetIcons";
 import { RoomEditor } from "./RoomEditor";
 import { TalkPanel } from "./TalkPanel";
+import { TouchStick } from "./TouchStick";
 import { VenueSheet } from "./VenueSheet";
 
 const reducesMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
@@ -73,10 +76,8 @@ const KEY_DIRECTIONS: Record<string, readonly [number, number]> = {
   KeyS: [0, 1],
 };
 
-const HINT_MS = 5000;
-
 /**
- * 만나기. 내 캐릭터를 조이스틱으로 몰아 집과 동네, 공원, 바닷가 같은 장소를 다니고, 상대가 들어와 있으면 상대 캐릭터와 같은 장소에서 논다.
+ * 만나기. 풍경을 누른 채 끌거나 톡 눌러서 내 캐릭터를 몰아 집과 동네, 공원, 바닷가 같은 장소를 다니고, 상대가 들어와 있으면 상대 캐릭터와 같은 장소에서 논다.
  * 상대가 없으면 상대 캐릭터는 제집에서 혼자 놀고 있다
  */
 export const MeetPage = ({ me, startAt }: { me: IMe; startAt?: TVenueId }) => {
@@ -118,8 +119,8 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
   const [isBookOpen, setIsBookOpen] = useState(false);
   const [isShooting, setIsShooting] = useState(false);
   const [line, setLine] = useState("");
-  const [hasHint, setHasHint] = useState(true);
-  const [hudDraft] = useState(hudDraftOf);
+  const tray = useHudTray<TMeetTray>();
+  const groupPress = useGroupPress();
   const isActive = useIsScreenActive();
   const isVisible = usePageVisible();
   const isOn = isActive && isVisible;
@@ -247,16 +248,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
     };
   }, [isOn]);
 
-  useEffect(() => {
-    const timer = setTimeout(() => setHasHint(false), HINT_MS);
-    return () => clearTimeout(timer);
-  }, []);
-
   const hasDock = !minigame.isOpen && !isTalkOpen && !isShooting;
-  useLayoutEffect(() => {
-    // 조이스틱을 쥔 채 조작부가 사라지면 손을 떼도 멈추라는 말을 듣지 못한다.
-    if (!hasDock) stageRef.current?.steer(0, 0);
-  }, [hasDock]);
 
   useLayoutEffect(() => {
     if (!isTalkOpen) return;
@@ -270,6 +262,17 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
   if (isShooting && minigame.isOpen) setIsShooting(false);
 
   const isCovered = isPicking || isChoosing || isDecorating || isBookOpen || keepsakes.isOpen || garden.isOpen || minigame.isOpen;
+  const isNoticeFree = !isTalking && !isShooting && !invite && !board && !finding.shown && !garden.harvested && !tasks.card && !tasks.notice;
+  const stickHint = useStickHint(isNoticeFree && !isCovered && !keepsakes.hasMail);
+  // 펼쳐 둔 채 상대와 멀어지면 누를 것이 없어서 접는다.
+  if (tray.open === "duo" && !hud.isMateNear) tray.close();
+  const learnStick = useLatestRef(stickHint.learn);
+  const steerByTouch = (dx: number, dy: number) => {
+    stageRef.current?.steer(dx, dy);
+    if (dx || dy) stickHint.learn();
+  };
+  // 펼친 묶음이 있을 때는 접기만 한다. 걷기까지 하면 상대 곁을 떠나서 같이 하기가 사라진다.
+  const tapScene = (x: number, y: number) => (tray.open ? tray.close() : stageRef.current?.tap(x, y));
   useEffect(() => {
     if (isCovered || !isOn) return;
     const held = new Set<string>();
@@ -282,6 +285,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
       }
       const length = Math.hypot(dx, dy);
       stageRef.current?.steer(length ? dx / length : 0, length ? dy / length : 0);
+      if (length) learnStick.current();
     };
     const down = (event: KeyboardEvent) => {
       if (event.metaKey || event.ctrlKey || event.altKey || isTextField(document.activeElement)) return;
@@ -325,15 +329,13 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
     }
   };
 
-  const isNoticeFree = !isTalking && !isShooting && !invite && !board && !finding.shown && !garden.harvested && !tasks.card && !tasks.notice;
   // 미니게임의 초대나 접어 둔 판이 있으면 그 아래에 띄워서 답하는 버튼을 가리지 않는다.
   const cardClass = invite || board ? "top-[calc(max(0.75rem,env(safe-area-inset-top))+8rem)]" : "top-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)]";
-  const isMateElsewhere = hud.mateAt !== undefined && hud.mateAt !== hud.venue;
 
   const dock = {
     hud,
     partnerName,
-    onSteer: (dx: number, dy: number) => stageRef.current?.steer(dx, dy),
+    tray,
     onAct: () => {
       haptic("light");
       stageRef.current?.act();
@@ -341,6 +343,12 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
     onLink: () => stageRef.current?.link(),
     onDuo: (name: TDuo) => stageRef.current?.duo(name),
     onEmote: (name: TEmote) => stageRef.current?.emote(name),
+    onCall: () => void callPartner(),
+    isCalling: call.isPending,
+    onFollow: () => {
+      haptic("light");
+      stageRef.current?.travel(hud.mateAt!);
+    },
     unread: talk.unread,
     onTalk: () => {
       haptic("selection");
@@ -355,21 +363,15 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
   return (
     <div className="flex h-full flex-col lying:flex-row">
       <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
-        <canvas
-          ref={canvasRef}
-          aria-hidden
-          className="absolute inset-0 size-full touch-none select-none [-webkit-touch-callout:none]"
-          onClick={event => {
-            const rect = event.currentTarget.getBoundingClientRect();
-            stageRef.current?.tap(event.clientX - rect.left, event.clientY - rect.top);
-          }}
-        />
+        <canvas ref={canvasRef} aria-hidden className="absolute inset-0 size-full" />
         <div ref={gpuHostRef} aria-hidden className="pointer-events-none absolute inset-0" />
+        {/* 장소를 옮기거나 대화처럼 아래 줄을 치우는 화면이 열리면 새로 만들어서, 대고 있던 손가락을 뗀 것으로 본다. */}
+        <TouchStick key={`${hud.venue} ${hasDock}`} canSteer={!isCovered && !isShooting && isOn && !levelUp} onSteer={steerByTouch} onTap={tapScene} onGrab={tray.close} />
         <p className="sr-only">방향키나 W, A, S, D로 움직이고 스페이스로 가까이 있는 것을 써요.</p>
 
         {/* 키보드가 올라오면 장면이 낮아져서 말풍선이 이 버튼들 뒤로 들어간다. */}
         {!minigame.isOpen && !isShooting && !(isTalkOpen && isKeyboardOpen) && (
-          <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] *:pointer-events-auto">
+          <div {...groupPress} className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center gap-1.5 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] *:pointer-events-auto">
             <DoodleButton label="나가기" className="shrink-0" onClick={onLeave}>
               <DoorIcon className="size-8" />
             </DoodleButton>
@@ -379,7 +381,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
                 haptic("selection");
                 setIsPicking(true);
               }}
-              className={cx("game-key flex h-10 min-w-0 items-center gap-1 rounded-full pr-4 pl-1.5 text-[0.95rem] font-bold", TAP_AREA)}
+              className={cx("game-key flex h-11 min-w-0 items-center gap-1 rounded-full pr-4 pl-1.5 text-[0.95rem] font-bold", TAP_AREA)}
             >
               <MapIcon className="size-7 shrink-0" />
               <span className="truncate">{venueLabelOf(hud.venue, partnerName)}</span>
@@ -390,8 +392,8 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
                 </>
               )}
             </button>
-            <div className="ml-auto flex shrink-0 items-center gap-2">
-              <MeetCameraButton isCrowded={isMateElsewhere || hud.venue === "ourRoom"} onOpen={() => setIsShooting(true)} />
+            <div className="ml-auto flex shrink-0 items-center gap-1.5">
+              <MeetCameraButton onOpen={() => setIsShooting(true)} />
               {/* 우리 방에는 찾을 것이 없고, 꾸미기와 나란히 놓으면 장소 이름이 잘린다. */}
               {hud.venue !== "ourRoom" && (
                 <DoodleButton
@@ -413,30 +415,11 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
                     setIsTalking(false);
                     setIsDecorating(true);
                   }}
-                  className={cx("game-key flex h-10 shrink-0 items-center gap-1 rounded-full pr-4 pl-1.5 text-[0.95rem] font-bold max-[359px]:pr-1.5", TAP_AREA)}
+                  className={cx("game-key flex h-11 shrink-0 items-center gap-1 rounded-full pr-4 pl-1.5 text-[0.95rem] font-bold max-[359px]:pr-1.5", TAP_AREA)}
                 >
                   <RoomIcon className="size-7 shrink-0" />
                   <span className="max-[359px]:sr-only">꾸미기</span>
                 </button>
-              )}
-              {isMateElsewhere ? (
-                <button
-                  type="button"
-                  {...OWN_SOUND}
-                  onClick={() => {
-                    haptic("light");
-                    stageRef.current?.travel(hud.mateAt!);
-                  }}
-                  className={cx("game-key h-10 max-w-40 truncate rounded-full px-3.5 text-[0.85rem] font-bold [--key:#ffc2d1]", TAP_AREA)}
-                >
-                  {partnerName}에게 가기
-                </button>
-              ) : (
-                hud.mateAt === undefined && (
-                  <DoodleButton {...OWN_SOUND} label={`${partnerName} 부르기`} disabled={call.isPending} onClick={() => void callPartner()}>
-                    <BellIcon className="size-8" />
-                  </DoodleButton>
-                )
               )}
             </div>
           </div>
@@ -462,16 +445,16 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
 
         <MeetTaskOverlay tasks={tasks} partnerName={partnerName} isLow={!minigame.isOpen && (!!invite || !!board)} isHigh={minigame.isOpen || (isTalkOpen && isKeyboardOpen)} isBusy={isTalking || !!invite || !!board || !!finding.shown || !!garden.harvested} />
 
-        {hasHint && isNoticeFree && !keepsakes.hasMail && (
+        {stickHint.isShown && (
           <p className="pointer-events-none absolute inset-x-0 top-[calc(max(0.75rem,env(safe-area-inset-top))+4rem)] z-10 mx-auto w-fit max-w-[calc(100%-1.5rem)] rounded-full bg-[#4a3a34]/80 px-4 py-2 text-center text-[0.82rem] text-white">
-            조이스틱으로 걷거나, 가고 싶은 곳을 눌러요
+            화면을 누른 채 끌면 걸어요. 가고 싶은 곳을 톡 눌러도 돼요
           </p>
         )}
 
         <KeepsakeLayer keepsakes={keepsakes} partnerName={partnerName} canNotify={isNoticeFree} />
         <GardenLayer garden={garden} partnerName={partnerName} cardClass={cardClass} isBusy={!!finding.shown || isShooting} />
 
-        {hasDock && (hudDraft ? <MeetDockDraft draft={hudDraft} {...dock} /> : <MeetDock {...dock} />)}
+        {hasDock && <MeetDock {...dock} />}
       </div>
 
       {board && minigame.isOpen && (

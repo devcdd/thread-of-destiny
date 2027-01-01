@@ -130,6 +130,15 @@ export const MapIcon = ({ className }: IIconProps) => (
   </Doodle>
 );
 
+/** 보러 가기. 상대가 있는 곳에 꽂힌 하트 핀과 그리로 난 길 */
+export const FollowIcon = ({ className }: IIconProps) => (
+  <Doodle className={className}>
+    <path d="M7 40.6c5.4.6 8.6-.4 10.4-3.2" strokeDasharray="3.6 3.8" />
+    <path d="M28 38.4c-7.2-8.4-11-14.2-11-19.6a11 11 0 0 1 22 0c0 5.4-3.8 11.2-11 19.6Z" fill="#e8695a" />
+    <path d="M28 25.4c-3.8-2.7-6-4.8-6-7.6 0-1.9 1.4-3.3 3.1-3.3 1.3 0 2.3.7 2.9 2 .6-1.3 1.6-2 2.9-2 1.7 0 3.1 1.4 3.1 3.3 0 2.8-2.2 4.9-6 7.6Z" fill="#fffdf4" strokeWidth={2} />
+  </Doodle>
+);
+
 /** 부르기. 울리는 종 */
 export const BellIcon = ({ className }: IIconProps) => (
   <Doodle className={className}>

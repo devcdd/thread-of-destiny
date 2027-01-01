@@ -1,5 +1,5 @@
 import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type RefObject } from "react";
-import type { IFinder, IMeetHud, TDuo, TEmote, TMeetStage } from "@/features/pet/meet/meetStage";
+import type { IFinder, IMeetHud, TMeetStage } from "@/features/pet/meet/meetStage";
 import { encodeSnap, finderIn, SNAP_SIDE } from "@/features/pet/meet/snapshot";
 import type { TVenueId } from "@/features/pet/meet/venueIds";
 import { useKeepMeetPhotoMutation } from "@/features/pet/mutations";
@@ -10,27 +10,13 @@ import { errorText } from "@/shared/lib/errorText";
 import { haptic } from "@/shared/lib/haptics";
 import { newId } from "@/shared/lib/newId";
 import { useToast } from "@/shared/ui/Toast";
-import { AlbumIcon, CheerIcon, DanceIcon, FiveIcon, HeartEmoteIcon, HopIcon, WaveIcon } from "./MeetIcons";
-import { BackIcon, CameraIcon, DoodleButton, HugIcon, LoveIcon, NearIcon, PatIcon, WholeIcon } from "./PetIcons";
+import { AlbumIcon } from "./MeetIcons";
+import { DUO_POSES, EMOTE_POSES } from "./meetPoses";
+import { BackIcon, CameraIcon, DoodleButton, NearIcon, WholeIcon } from "./PetIcons";
 import { PhotoAlbumSheet } from "./PhotoAlbumSheet";
 
 type TFrame = Omit<IFinder, "isNear">;
 type TIcon = ComponentType<{ className?: string }>;
-
-const DUO_POSES: readonly { name: TDuo; label: string; Icon: TIcon }[] = [
-  { name: "embrace", label: "안아주기", Icon: HugIcon },
-  { name: "kiss", label: "뽀뽀", Icon: LoveIcon },
-  { name: "stroke", label: "쓰다듬기", Icon: PatIcon },
-  { name: "five", label: "하이파이브", Icon: FiveIcon },
-];
-
-const POSES: readonly { name: TEmote; label: string; Icon: TIcon }[] = [
-  { name: "wave", label: "인사", Icon: WaveIcon },
-  { name: "hop", label: "폴짝", Icon: HopIcon },
-  { name: "dance", label: "춤추기", Icon: DanceIcon },
-  { name: "love", label: "하트", Icon: HeartEmoteIcon },
-  { name: "cheer", label: "신나", Icon: CheerIcon },
-];
 
 interface IShot {
   /** 답을 못 받고 다시 남겨도 한 장만 남게 찍을 때 정한다 */
@@ -149,7 +135,7 @@ export const MeetCamera = ({ stageRef, hud, partnerName, onClose }: { stageRef: 
           </DoodleButton>
         </div>
 
-        {/* 네모 위를 누르면 그 아래의 canvas가 받아서 걸어간다. */}
+        {/* 네모 위를 누르면 그 아래의 TouchStick이 받아서 걸어간다. */}
         <div ref={slotRef} className="mx-3 min-h-0 min-w-0 flex-1 lying:mx-0 lying:my-3" />
 
         <div className="pointer-events-auto relative flex flex-col gap-2 px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] lying:w-76 lying:justify-center lying:pr-[max(0.75rem,env(safe-area-inset-right))]">
@@ -165,7 +151,7 @@ export const MeetCamera = ({ stageRef, hud, partnerName, onClose }: { stageRef: 
           ) : (
             <div role="group" aria-label="포즈" className="-mx-3 flex h-15 overflow-x-auto overscroll-contain px-3 [scrollbar-width:none] *:first:ml-auto *:last:mr-auto">
               {hud.isMateNear && DUO_POSES.map(({ name, label, Icon }) => <PoseButton key={name} label={label} Icon={Icon} hasOwnSound onPress={() => stageRef.current?.duo(name)} />)}
-              {POSES.map(({ name, label, Icon }) => (
+              {EMOTE_POSES.map(({ name, label, Icon }) => (
                 <PoseButton key={name} label={label} Icon={Icon} onPress={() => stageRef.current?.emote(name)} />
               ))}
             </div>
