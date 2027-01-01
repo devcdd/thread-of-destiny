@@ -3,6 +3,7 @@ import type { TSky } from "@/features/pet/stageRoom";
 import type { IMeetGpu } from "@/features/pet/meet/meetPainter";
 import type { TMeetStage } from "@/features/pet/meet/meetStage";
 import type { TVenueId } from "@/features/pet/meet/venueIds";
+import { keepsakeKindOf, type IKeepsakeCounts } from "@/features/pet/meet/keepsakes";
 import { GARDEN, type IGarden } from "@/features/pet/meet/garden";
 import { statureOf } from "@/features/pet/stature";
 import { PER_ROW, type IClip } from "./acts";
@@ -65,6 +66,11 @@ const SEEDLING: IGarden = { day: "2027-01-01", round: 1, plant: "tomato", growth
 
 const CLEAR: TSky = { kind: "clear", night: false };
 const RAIN: TSky = { kind: "rain", night: false };
+
+/** 이미 몇 개 달려 있는 쪽지와 자물쇠, 그리고 방금 하나 더 남긴 뒤 */
+const hungIds = (count: number) => Array.from({ length: count }, (_, index) => `0000000${(index * 7 + 3) % 10}`);
+const keepsakesOf = (extra: number, isMine: boolean): IKeepsakeCounts => ({ wish: { count: 4 + extra, hung: hungIds(4 + extra).reverse() }, lock: { count: 4 + extra, hung: hungIds(4 + extra).reverse() }, letter: { count: 1 + extra, unread: isMine ? 0 : extra } });
+const leaveOne = (stage: TMeetStage, toyId: string) => stage.setKeepsakes(keepsakesOf(1, true), keepsakeKindOf(toyId));
 
 /** 놀 것마다 한 줄. 앞쪽 옆에서 걸어가서 쓴다 */
 const toyRows = ({ OUTDOORS, fitTo }: TMeet): IMeetRow[] =>
@@ -241,6 +247,7 @@ const openRow = (studio: TStudio, meet: TMeet, gpu: IMeetGpu | undefined, row: I
   stage.set({ me: row.me ?? PLAIN.female, mate: row.mate?.look ?? PLAIN.male, names: { me: "나", mate: "상대" }, givesWay: false, homes, weather: { mine: sky, partner: sky }, isLoaded: true });
   venue.spawn = spawn;
   if (!venue.isHome) stage.setGarden(SEEDLING);
+  if (!venue.isHome) stage.setKeepsakes(keepsakesOf(0, true));
   const { mate } = row;
   if (mate) stage.remote({ v: row.venue, x: mate.x, g: mate.ground });
   // 화면이 동그랗게 열리기를 기다린다.
@@ -319,8 +326,11 @@ const actRows = ({ OUTDOORS, fitTo, routineOf, besideCan, standBy }: TMeet, who:
         me: looks[who],
         times: timesOf(seconds),
       };
+      // 글은 시트에서 남긴 뒤에 안무를 한다.
+      const isWrite = toy.kind === "write";
+      const use = (stage: TMeetStage) => (isWrite ? leaveOne(stage, toy.id) : stage.goTo(toy.id));
       return [
-        ...Object.entries(spots).map(([side, at]) => ({ ...base, id: `${venue.id}-${toy.id}-${side}`, label: `${toy.verb} (${SIDES[side]})`, at, start: (stage: TMeetStage) => stage.goTo(toy.id) })),
+        ...Object.entries(spots).map(([side, at]) => ({ ...base, id: `${venue.id}-${toy.id}-${side}`, label: `${toy.verb} (${SIDES[side]})`, at, start: use })),
         {
           ...base,
           id: `${venue.id}-${toy.id}-mate`,
@@ -329,6 +339,7 @@ const actRows = ({ OUTDOORS, fitTo, routineOf, besideCan, standBy }: TMeet, who:
           mate: { ...stand, look: looks.mate },
           // 상대 화면이 보낸 것처럼 자리와 사건을 같이 받는다.
           start: (stage: TMeetStage) => {
+            if (isWrite) stage.setKeepsakes(keepsakesOf(1, false));
             stage.remote({ v: venue.id, x: stand.x, g: stand.ground }, [{ k: "toy", id: toy.id, v: 1 }]);
             if (toy.kind === "garden") stage.setGarden({ ...SEEDLING, growth: SEEDLING.growth + 1, watered: { mine: false, partner: true } }, { did: "water", isMine: false });
           },
@@ -337,7 +348,7 @@ const actRows = ({ OUTDOORS, fitTo, routineOf, besideCan, standBy }: TMeet, who:
         ...(["left", "right"] as const).flatMap(side =>
           AFTERS.map(uses => ({ ...base, id: `${venue.id}-${toy.id}-${side}-after${uses}`, label: `${toy.verb} (${SIDES[side]}, ${uses}번 쓴 뒤)`, at: spots[side], isExtra: true, seconds: lengthOf((uses + 1) % 4), times: timesOf(lengthOf((uses + 1) % 4)), before: { uses, toy: toy.id, seconds: LONGEST }, start: (stage: TMeetStage) => stage.goTo(toy.id) })),
         ),
-        { ...base, id: `${venue.id}-${toy.id}-rain`, label: `${toy.verb} (우산을 쓰고)`, at: spots.left, sky: RAIN, isExtra: true, start: (stage: TMeetStage) => stage.goTo(toy.id) },
+        { ...base, id: `${venue.id}-${toy.id}-rain`, label: `${toy.verb} (우산을 쓰고)`, at: spots.left, sky: RAIN, isExtra: true, start: use },
         {
           ...base,
           id: `${venue.id}-${toy.id}-near`,

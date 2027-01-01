@@ -10,8 +10,9 @@ import { OUTDOORS } from "@/features/pet/meet/venuePlans";
 import { fitTo, petSpotOf, scaleAt, type TOutdoorId, type TTouchPart } from "@/features/pet/meet/venues";
 import { footShift } from "@/features/pet/turn";
 import { RACK, ROD_APART } from "@/features/pet/meet/rod";
-import { APPLE_SPOTS, WINDMILL_HUB } from "@/features/pet/meet/venueArtField";
-import { BELL_CORD, GUITAR, SCOPE } from "@/features/pet/meet/venueArtHill";
+import { flagTipAt, SLOT_Y } from "@/features/pet/meet/venuePropsKeepsake";
+import { APPLE_SPOTS, WINDMILL_HUB, WISH_SPOTS } from "@/features/pet/meet/venueArtField";
+import { BELL_CORD, GUITAR, LOCK_SPOTS, SCOPE } from "@/features/pet/meet/venueArtHill";
 import { CAIRN_BASE, CAIRN_STONES, REEL_AT, SWITCH } from "@/features/pet/meet/venueArtShore";
 import { CLAW_PARTS, MALLET, STRIKER_PAD } from "@/features/pet/meet/venueArtTown";
 import { bloomScale, BOUQUET_BUCKETS, BOUQUET_STEM, FLOWER_PICKS, SUNFLOWER_PICKS, sunflowerScale } from "@/features/pet/meet/venueBeds";
@@ -32,7 +33,7 @@ const apart = (at: IPoint, a: IPoint, b: IPoint) => {
 };
 
 /** 놀 것의 값마다 동작이나 손이 갈 데가 다른 안무는 값을 모두 돌려 본다 */
-const VALUES: Record<string, readonly number[]> = { apple: APPLE_SPOTS.map((_, index) => index), flowers: FLOWER_PICKS.map((_, index) => index), sunflowers: SUNFLOWER_PICKS.map((_, index) => index), bouquet: [0, 1], skip: [2, 3, 4, 5, 6] };
+const VALUES: Record<string, readonly number[]> = { apple: APPLE_SPOTS.map((_, index) => index), flowers: FLOWER_PICKS.map((_, index) => index), sunflowers: SUNFLOWER_PICKS.map((_, index) => index), bouquet: [0, 1], wish: WISH_SPOTS.map((_, index) => index), lock: LOCK_SPOTS.map((_, index) => index), skip: [2, 3, 4, 5, 6] };
 const valuesOf = ({ id, routine }: (typeof CASES)[number]) => VALUES[id] ?? (routine.join?.value === JOINED ? [1, JOINED] : routine.by ? [0, 1, 2, 3] : [undefined]);
 
 /** 무대 없이 캐릭터 하나만 세워 안무를 처음부터 끝까지 돌린다 */
@@ -126,6 +127,10 @@ const TOUCHES: { venue: TOutdoorId; id: string; value?: number; at?: number; poi
   { venue: "snow", id: "snowman", value: 2, point: [0, -52], within: 8 },
   { venue: "snow", id: "snowman", value: 3, point: [0, -96], within: 16 },
   ...CAIRN_STONES.slice(CAIRN_BASE).map(({ x, y, ry }, index) => ({ venue: "falls" as const, id: "cairn", value: index + 1, point: [x, y - ry] as const, within: 5 })),
+  ...WISH_SPOTS.map((point, value) => ({ venue: "blossom" as const, id: "wish", value, point, within: 6 })),
+  ...LOCK_SPOTS.map((point, value) => ({ venue: "lookout" as const, id: "lock", value, point, within: 6 })),
+  { venue: "village", id: "mailbox", at: 1.6, point: [3, SLOT_Y], within: 7 },
+  { venue: "village", id: "mailbox", at: 2.7, point: [flagTipAt(1).x, flagTipAt(1).y], within: 5 },
   { venue: "river", id: "kite", at: 0.5, point: [REEL_AT.x, REEL_AT.y], within: 4 },
   { venue: "camp", id: "guitar", at: 0.53, point: [-2, -2 - GUITAR.hole - GUITAR_GRIP], within: 5 },
   { venue: "lake", id: "skip", at: 0.46, point: [3, -24], within: 5 },

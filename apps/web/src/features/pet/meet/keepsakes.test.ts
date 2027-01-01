@@ -3,7 +3,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { sanitizeCharacter } from "@/features/pet/components/Character";
 import { DEFAULT_HOME } from "@/features/pet/home";
 import { EMPTY_ROOM } from "@/features/pet/room/roomPlan";
-import { countedWith, hangOn, KEEPSAKES, keepsakeColorOf, keepsakeKindOf, withKeepsake, withoutKeepsake, withReadLetter, type IKeepsake, type IKeepsakeCounts } from "./keepsakes";
+import { countedWith, hangOn, KEEPSAKES, keepsakeColorOf, keepsakeKindOf, withKeepsake, withoutKeepsake, withReadLetter, type IKeepsake, type IKeepsakeCounts, hungAt, hungValueOf, KEEPSAKE_COLORS } from "./keepsakes";
 import { createMeetStage, type TMeetEvent } from "./meetStage";
 import { stubCanvas, stubPage } from "./stubCanvas";
 import { WISH_SPOTS } from "./venueArtField";
@@ -153,5 +153,51 @@ describe("만나기 장면", () => {
     stage.setKeepsakes(countsOf(0));
     run(0.1);
     expect(seen.verb).toBe("편지 넣기");
+  });
+
+  it("편지를 남기면 곁에 서 있던 내가 직접 넣고, 상대에게는 안무만 알리고, 할 일로 또 세지 않는다", () => {
+    const { stage, seen } = open();
+    stage.setKeepsakes(countsOf(0));
+    stage.goTo("mailbox");
+    run(12);
+    stage.setKeepsakes({ ...countsOf(0), letter: { count: 2, unread: 0 } }, "letter");
+    run(8);
+    expect(seen.sent.filter(({ k }) => k === "toy")).toEqual([{ k: "toy", id: "mailbox", v: 1 }]);
+    expect(seen.used).toBe(0);
+  });
+
+  it("멀리 있으면 걸어가지 않고 그 자리에서 기뻐한다", () => {
+    const { stage, seen } = open();
+    stage.setKeepsakes(countsOf(0));
+    stage.setKeepsakes({ ...countsOf(0), letter: { count: 2, unread: 0 } }, "letter");
+    run(8);
+    expect(seen.sent.filter(({ k }) => k === "toy")).toEqual([]);
+  });
+
+  it("상대가 곁에서 보낸 편지는 상대의 손이 투입구에 닿을 때 오고, 안무가 오지 않으면 저절로 온다", () => {
+    for (const isShown of [true, false]) {
+      const { stage, seen } = open();
+      stage.setKeepsakes(countsOf(0));
+      stage.goTo("mailbox");
+      run(12);
+      const at = { v: "village", x: 276 + 40, g: 606 } as const;
+      stage.remote(at);
+      stage.setKeepsakes({ ...countsOf(1), letter: { count: 2, unread: 1 } });
+      run(0.2);
+      expect(seen.verb).toBe("편지 넣기");
+      if (isShown) stage.remote(at, [{ k: "toy", id: "mailbox", v: 1 }]);
+      run(4);
+      expect(seen.verb).toBe(isShown ? "편지 읽기" : "편지 넣기");
+      run(7);
+      expect(seen.verb).toBe("편지 읽기");
+    }
+  });
+});
+
+describe("쪽지와 자물쇠를 다는 안무의 값", () => {
+  it("달 자리와 색을 되돌려 읽는다", () => {
+    const value = hungValueOf("wish", 7, "0000000b");
+    expect(hungAt(value).slot).toBe(7);
+    expect(KEEPSAKE_COLORS.wish[hungAt(value).color]).toBe(keepsakeColorOf("wish", "0000000b"));
   });
 });

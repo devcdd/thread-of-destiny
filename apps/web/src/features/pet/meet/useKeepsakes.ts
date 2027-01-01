@@ -1,8 +1,7 @@
-import { useEffect, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { useMeetKeepsakeCounts } from "@/features/pet/queries";
 import { haptic } from "@/shared/lib/haptics";
 import { KEEPSAKES, keepsakeKindOf, type TKeepsakeKind } from "./keepsakes";
-import { playToySound } from "./meetSound";
 import type { TMeetStage } from "./meetStage";
 import type { TVenueId } from "./venueIds";
 
@@ -16,9 +15,14 @@ export const useKeepsakes = ({ stageRef, venue, startAt }: { stageRef: RefObject
   const [seen, setSeen] = useState(0);
   if (seen > unread) setSeen(unread);
 
+  /** 방금 남긴 글의 종류. 시트가 내려간 뒤 장면에 한 번 넘긴다 */
+  const leftRef = useRef<TKeepsakeKind>(undefined);
+
   // 시트가 장면을 가리는 동안에는 미뤄 둔다. 그래야 글을 남기고 시트가 내려간 뒤에 달리는 모습이 보인다.
   useEffect(() => {
-    if (counts && !isOpen) stageRef.current?.setKeepsakes(counts);
+    if (!counts || isOpen) return;
+    stageRef.current?.setKeepsakes(counts, leftRef.current);
+    leftRef.current = undefined;
   }, [counts, isOpen, startAt, stageRef]);
 
   return {
@@ -38,10 +42,9 @@ export const useKeepsakes = ({ stageRef, venue, startAt }: { stageRef: RefObject
     },
     close: () => setKind(undefined),
     goToMail: () => stageRef.current?.goTo(KEEPSAKES.letter.toy),
-    /** 글을 남긴 뒤 내 캐릭터가 기뻐하고, 그 놀 것의 소리가 난다 */
-    cheer: (left: TKeepsakeKind) => {
-      stageRef.current?.react("me", "cheer");
-      playToySound({ id: KEEPSAKES[left].toy, kind: "write" }, false);
+    /** 글을 남긴 뒤 시트가 닫힐 때 부른다. 내 캐릭터가 그 글을 직접 달거나 넣는다 */
+    leave: (left: TKeepsakeKind) => {
+      leftRef.current = left;
     },
   };
 };

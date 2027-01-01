@@ -525,8 +525,8 @@ const createOutdoor = (venue: IVenue, look: ILook, isStill: boolean): IScene => 
     },
     poke: () => undefined,
     pokeNamed: () => {},
-    setKeepsakes(counts, world) {
-      for (const prop of props) prop.setKeepsakes?.(counts, world);
+    setKeepsakes(...args) {
+      for (const prop of props) prop.setKeepsakes?.(...args);
     },
     setGarden(garden, play) {
       for (const prop of props) prop.setGarden?.(garden, play);

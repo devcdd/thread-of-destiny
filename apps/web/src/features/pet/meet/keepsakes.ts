@@ -86,13 +86,20 @@ export const countedWith = (counts: IKeepsakeCounts, kind: TKeepsakeKind, id: st
   return { ...counts, [kind]: { count: count + by, hung: by > 0 ? [id, ...others] : others } };
 };
 
-const COLORS = {
+export const KEEPSAKE_COLORS = {
   wish: ["#fff6ec", "#f6cf5f", "#f7b2c4", "#a8dcc8", "#b9a4e6"],
   lock: ["#e8695a", "#f6cf5f", "#8fb4e3", "#f7b2c4", "#a8dcc8"],
 };
 
 /** 쪽지와 자물쇠의 색. id로 정해서 두 사람의 화면과 시트의 목록에서 같은 색이다 */
-export const keepsakeColorOf = (kind: keyof typeof COLORS, id: string) => COLORS[kind][parseInt(id.slice(-6), 16) % COLORS[kind].length]!;
+export const keepsakeColorOf = (kind: THangKind, id: string) => KEEPSAKE_COLORS[kind][colorIndexOf(kind, id)]!;
+const colorIndexOf = (kind: THangKind, id: string) => parseInt(id.slice(-6), 16) % KEEPSAKE_COLORS[kind].length;
+export type THangKind = keyof typeof KEEPSAKE_COLORS;
+
+/** 쪽지나 자물쇠를 다는 안무에 넘기는 값. 상대 화면은 남은 글을 아직 못 받았어도 같은 색을 같은 자리에 달아야 해서 둘을 같이 담는다 */
+export const hungValueOf = (kind: THangKind, slot: number, id: string) => slot + colorIndexOf(kind, id) * COLOR_STEP;
+export const hungAt = (value: number) => ({ slot: value % COLOR_STEP, color: Math.floor(value / COLOR_STEP) });
+const COLOR_STEP = 100;
 
 /**
  * 어느 자리에 무엇이 달려 있는지를 ids(최근 것부터)에 맞춘다. 이미 달린 것은 그 자리에 두고, 없어진 것을 뗀 자리에 새것을 단다.

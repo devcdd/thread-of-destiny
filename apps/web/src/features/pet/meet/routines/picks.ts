@@ -143,8 +143,8 @@ export const berry = pickUp({
 const APPLE_GRAB = 1;
 const APPLE_RAISED = 1.52;
 /** 발을 바닥에 붙이고 팔을 곧게 들었을 때 손바닥이 닿는 높이(그림판 단위) */
-const OVERHEAD = 223;
-const TIPTOE = 9;
+export const OVERHEAD = 223;
+export const TIPTOE = 9;
 /** 뛰어올라 꼭대기에 닿기까지의 시간(초) */
 const AIRBORNE = 0.24;
 const RUBS = 3;

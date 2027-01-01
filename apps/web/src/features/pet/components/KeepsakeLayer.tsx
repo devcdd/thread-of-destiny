@@ -36,7 +36,7 @@ export const KeepsakeLayer = ({ keepsakes, partnerName, canNotify }: { keepsakes
             keepsakes.close();
             if (!hasLeftRef.current) return;
             hasLeftRef.current = false;
-            keepsakes.cheer(kind);
+            keepsakes.leave(kind);
             if (kind === "letter") toast("편지를 보냈어요");
           }}
         />

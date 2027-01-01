@@ -64,7 +64,7 @@ export interface IProp {
   seatShift?: (seatId: string, slot: number, isTaken: boolean) => ISeatShift | undefined;
   hasMusic?: () => boolean;
   /** 만나기에 남긴 글이 바뀌면 받는다. world를 주면 새로 생긴 것을 움직여 보여 주고, 없으면 처음부터 있던 것처럼 그린다 */
-  setKeepsakes?: (counts: IKeepsakeCounts, world?: IWorld) => void;
+  setKeepsakes?: (counts: IKeepsakeCounts, world?: IWorld, isAwaited?: boolean) => void;
   /** 텃밭이 바뀌면 받는다. play를 주면 물을 주거나 거두는 모습을 보여 주고, 없으면 지금 모습만 그린다 */
   setGarden?: (garden: IGarden, play?: IGardenPlay) => void;
 }
