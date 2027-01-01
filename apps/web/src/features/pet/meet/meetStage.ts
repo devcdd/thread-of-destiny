@@ -586,8 +586,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   /** 상대가 화면 밖에 있으면 어느 쪽에 있는지 띄운다. 만나기에 들어와 있지 않아서 혼자 노는 상대도 이 장소에 있으면 똑같이 찾는다 */
   const followMate = (dt: number) => {
     const { zoom, view } = lensOf();
-    const isSought = isMateHere() && !finder && !iris;
-    mateCue.follow(dt, css, view, isSought ? { x: mate.place.x, row: (mate.place.y - FACE_UP * 0.7 * mate.place.scale - view.top) * zoom } : undefined);
+    const spec = isMateHere() && !finder && !iris ? wornBy("mate") : undefined;
+    mateCue.follow(dt, css, view, spec && { x: mate.place.x, row: (mate.place.y - FACE_UP * 0.7 * mate.place.scale - view.top) * zoom, spec });
   };
 
   const subjectOf = (drift = 0): ICameraSubject => ({

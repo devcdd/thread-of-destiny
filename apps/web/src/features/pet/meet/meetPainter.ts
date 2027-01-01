@@ -609,7 +609,7 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
         front.save();
         front.translate(view.left, view.top);
         front.scale(px, px);
-        mateCue.draw(front, mate.spec, time);
+        mateCue.draw(front, time);
         front.restore();
         // 화면 밖에서 한 말은 가리키는 얼굴이 말한다.
         if (mate.line) bubble(front, view.left + at.x * px, view.top + (at.top - 4) * px, mate, frame, spoken);

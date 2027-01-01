@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
+import { sanitizeCharacter } from "@/features/pet/components/Character";
 import { createMateCue, freeRowOf, sideOutOf, type ICueScreen, type TSide } from "./mateCue";
 
 const VIEW = { left: 1000, right: 1315 };
 const PHONE: ICueScreen = { width: 390, height: 844, ratio: 2, clear: { top: 56, bottom: 68 } };
 const FRAME = 1 / 60;
+const SPEC = sanitizeCharacter(undefined);
 
 describe("sideOutOf", () => {
   it("화면 안에 있으면 어느 쪽도 아니다", () => {
@@ -53,7 +55,7 @@ describe("freeRowOf", () => {
 describe("createMateCue", () => {
   const run = (cue: ReturnType<typeof createMateCue>, x: number | undefined, seconds: number) => {
     for (let t = 0; t < seconds; t += FRAME) {
-      cue.follow(FRAME, PHONE, VIEW, x === undefined ? undefined : { x, row: 500 });
+      cue.follow(FRAME, PHONE, VIEW, x === undefined ? undefined : { x, row: 500, spec: SPEC });
       if (cue.shown > 0) cue.settle([]);
     }
   };
@@ -83,7 +85,7 @@ describe("createMateCue", () => {
   it("오른쪽에서는 앉기 같은 버튼이 나오는 자리 위에 선다", () => {
     const low = (x: number) => {
       const cue = createMateCue(true);
-      cue.follow(FRAME, PHONE, VIEW, { x, row: 800 });
+      cue.follow(FRAME, PHONE, VIEW, { x, row: 800, spec: SPEC });
       return cue.settle([]).y;
     };
     expect(low(1500) + 22).toBeLessThanOrEqual(844 - 68 - 60);

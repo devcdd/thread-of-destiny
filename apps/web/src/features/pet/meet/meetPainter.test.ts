@@ -61,7 +61,7 @@ describe("createMeetPainter", () => {
     const cue = createMateCue(true);
     const rowWith = (notices: readonly IBlock[]) => {
       let row = 0;
-      cue.follow(1 / 60, { width: 320, height: 568, ratio: 2, clear: { top: 56, bottom: 68 } }, { left: 0, right: 320 }, { x: 600, row: 110 });
+      cue.follow(1 / 60, { width: 320, height: 568, ratio: 2, clear: { top: 56, bottom: 68 } }, { left: 0, right: 320 }, { x: 600, row: 110, spec: mate.spec });
       const settle = (blocks: readonly IBlock[]) => {
         const at = cue.settle(blocks);
         row = at.y;

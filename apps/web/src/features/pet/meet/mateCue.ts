@@ -82,25 +82,31 @@ export const createMateCue = (isStill: boolean) => {
   let isPlaced = false;
   let screen: ICueScreen = { width: 0, height: 0, ratio: 1, clear: { top: 0, bottom: 0 } };
   let elapsed = 0;
-  let face: { spec: ICharacterSpec; image: HTMLCanvasElement } | undefined;
+  let look: ICharacterSpec | undefined;
+  let face: { key: string; image: HTMLCanvasElement } | undefined;
 
   const faceOf = (spec: ICharacterSpec) => {
-    if (face?.spec === spec) return face.image;
+    const key = JSON.stringify(spec);
+    if (face?.key === key) return face.image;
     const image = face?.image ?? document.createElement("canvas");
     image.width = image.height = Math.ceil((R - 2) * 2 * screen.ratio);
     sketchPortrait(image, { ...spec, collapsed: false, name: "" }, FACE_VIEW);
-    face = { spec, image };
+    face = { key, image };
     return image;
   };
 
   const centerX = () => (at === 1 ? screen.width - MARGIN - TIP - R : MARGIN + TIP + R);
 
   return {
-    /** mate는 상대의 x(장소 좌표)와 얼굴이 놓인 화면 높이다. 상대가 다른 장소에 있거나 사진을 찍는 동안에는 비운다 */
-    follow(dt: number, next: ICueScreen, view: { left: number; right: number }, mate: { x: number; row: number } | undefined) {
+    /**
+     * mate는 상대의 x(장소 좌표)와 얼굴이 놓인 화면 높이, 입은 차림이다. 상대가 다른 장소에 있거나 사진을 찍는 동안에는 비운다.
+     * 그리는 차림을 받으면 등을 보이고 걷는 동안 얼굴 자리에 뒤통수가 나온다
+     */
+    follow(dt: number, next: ICueScreen, view: { left: number; right: number }, mate: { x: number; row: number; spec: ICharacterSpec } | undefined) {
       if (next.ratio !== screen.ratio) face = undefined;
       screen = next;
       elapsed = dt;
+      if (mate) look = mate.spec;
       side = mate && sideOutOf(mate.x, view, side);
       if (side && mate) {
         // 반대쪽으로 넘어갔으면 화면을 가로질러 미끄러지지 않고 그쪽에서 새로 나온다.
@@ -131,8 +137,8 @@ export const createMateCue = (isStill: boolean) => {
     },
     contains: (x: number, y: number) => shown > 0.5 && Math.hypot(x - centerX(), y - row.p) < TAP_R,
     /** ctx의 좌표가 CSS 픽셀일 때 부른다 */
-    draw(ctx: CanvasRenderingContext2D, spec: ICharacterSpec, time: number) {
-      if (shown === 0) return;
+    draw(ctx: CanvasRenderingContext2D, time: number) {
+      if (shown === 0 || !look) return;
       const nudge = isStill ? 0 : (Math.sin(time * 3.2) + 1) * 1.2;
       const shape = (dy: number, r: number, tip: number) => {
         ctx.beginPath();
@@ -164,7 +170,7 @@ export const createMateCue = (isStill: boolean) => {
       ctx.fill();
       ctx.clip();
       ctx.imageSmoothingQuality = "high";
-      ctx.drawImage(faceOf(spec), -inner, -inner, inner * 2, inner * 2);
+      ctx.drawImage(faceOf(look), -inner, -inner, inner * 2, inner * 2);
       ctx.restore();
     },
   };
