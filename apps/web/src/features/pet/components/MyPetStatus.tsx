@@ -300,11 +300,11 @@ const MoodPicker = ({
               setSelected(info.mood);
             }}
             className={cx(
-              "game-tile flex flex-col items-center game-corner pt-1 pb-1.5 transition-transform active:scale-95 disabled:opacity-60",
+              "game-tile flex min-w-0 flex-col items-center game-corner px-0.5 pt-1 pb-1.5 transition-transform active:scale-95 disabled:opacity-60",
               selected === info.mood && "game-picked",
             )}
           >
-            <Character spec={{ ...character, ...info.face }} label={`${info.label} 표정`} size={64} plain crop={MOOD_CROP} />
+            <Character spec={{ ...character, ...info.face }} label={`${info.label} 표정`} size={64} plain crop={MOOD_CROP} isFill className="aspect-[160/150] w-full max-w-[64px]" />
             <span className="mt-0.5 text-[0.8rem] leading-tight font-bold whitespace-nowrap">{info.label}</span>
           </button>
         ))}

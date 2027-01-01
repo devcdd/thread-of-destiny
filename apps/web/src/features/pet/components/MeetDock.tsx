@@ -29,7 +29,7 @@ const DUOS: readonly { name: TDuo; label: string; Icon: TIcon }[] = [
 /** 동그라미 버튼. 이름은 풍경 위에 바로 얹는다 */
 const DockButton = ({ label, isOn, isExpanded, hasOwnSound, onPress, className, children }: { label: string; isOn?: boolean; isExpanded?: boolean; hasOwnSound?: boolean; onPress: () => void; className?: string; children: ReactNode }) => (
   <button type="button" {...(hasOwnSound && OWN_SOUND)} aria-pressed={isOn} aria-expanded={isExpanded} className={cx("group flex h-15 flex-col items-center", className)} {...usePress(onPress)}>
-    <span className={cx("game-key relative flex size-12 items-center justify-center rounded-full group-active:translate-y-0.5", (isOn || isExpanded) && "[--key:#ffb9c9]")}>{children}</span>
+    <span className={cx("game-key relative flex size-12 items-center justify-center rounded-full group-active:translate-y-0.5 max-[359px]:size-10", (isOn || isExpanded) && "[--key:#ffb9c9]")}>{children}</span>
     <span className="game-label relative -mt-2 text-[0.7rem] leading-tight font-bold whitespace-nowrap max-[374px]:text-[0.64rem]">{label}</span>
   </button>
 );
@@ -122,11 +122,11 @@ export const MeetDock = ({
                 haptic("selection");
                 setIsEmoting(prev => !prev);
               }}
-              className="w-13"
+              className="w-13 max-[359px]:w-11"
             >
               <EmoteIcon className="size-8" />
             </DockButton>
-            <DockButton label="말하기" onPress={onTalk} className="relative w-13">
+            <DockButton label="말하기" onPress={onTalk} className="relative w-13 max-[359px]:w-11">
               <TalkIcon className="size-8" />
               {unread > 0 && (
                 <span className="absolute top-0 right-0 min-w-4.5 rounded-full bg-thread px-1 text-center font-sans text-[11px] leading-[18px] font-semibold text-paper">
