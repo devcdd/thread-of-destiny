@@ -245,7 +245,8 @@ export const seatDuoPose = (base: ISeatCue, pair: ISeatedPair, name: TSeatDuo, a
       // 정수리의 내 쪽에 얹는다. 상대가 많이 크면 팔을 다 뻗어야 닿아서 덜 당긴다.
       const inward = 4 + rest * 0.4 + 15 * clamp((1.43 - taller) / 0.3, 0, 1);
       const chest = { x: 100 + side * (isArmFull ? 8 : 42), y: 92 };
-      const head = isArmFull ? { x: 100 + side * (Math.min(want - closer - 19 * taller, 31) + rub * 2), y: Math.max(M.chin - 14, level(CHEEK[1] + 2)) + rub * 3 - lift * 4 } : { x: 100 + side * (want - closer - inward * taller + rub * 5), y: level(14 + rest) + down * taller + Math.abs(rub) * 1.4 - lift * 7 - over };
+      // 키가 비슷할 때 먼 손을 더 올리면 팔이 닿는 끝을 넘나들어서 팔꿈치가 안팎으로 뒤집힌다. 상대가 더 크면 늘 바깥으로 나와 있어서 괜찮다.
+      const head = isArmFull ? { x: 100 + side * (Math.min(want - closer - 19 * taller, 31) + rub * 2), y: Math.max(M.chin - (taller > 1.07 ? 14 : 5), level(CHEEK[1] + 2)) + rub * 3 - lift * 4 } : { x: 100 + side * (want - closer - inward * taller + rub * 5), y: level(14 + rest) + down * taller + Math.abs(rub) * 1.4 - lift * 7 - over };
       reach(isArmFull ? far : side, { x: chest.x + (head.x - chest.x) * across + side * swerve, y: chest.y + (head.y - chest.y) * up, k: on, elbow: isArmFull ? 0.3 : taller < 0.92 ? (isLowering ? 0.2 + 0.8 * across : 1) : 0.5, layer: 1 });
       pose.turn = side * 0.34 * on;
       pose.yaw = side * 0.4 * on;
