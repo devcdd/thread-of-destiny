@@ -144,6 +144,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
     () => ({
       me: withGender(sanitizeCharacter(mine?.character), mine?.gender),
       mate: withGender(sanitizeCharacter(pet.character), pet.gender),
+      genders: { me: mine?.gender, mate: pet.gender },
       names: { me: mine?.name || me.user.nickname, mate: pet.name || partnerName },
       givesWay: !!me.partner && me.user.id > me.partner.id,
       homes: { mine: furnishedOf(sanitizeHome(mine?.home), mine?.homeItems), partner: furnishedOf(sanitizeHome(pet.home), pet.homeItems), ours: room },

@@ -162,8 +162,9 @@ export interface IFigure {
   hasShine: boolean;
 }
 
-const LONG_TOPS = new Set(["dress", "raincoat", "coat", "doublecoat", "trench", "duffle", "asym"]);
-const SKIRTS = new Set(["skirt", "checkskirt", "leatherskirt", "midiskirt", "denimskirt"]);
+// towelwrap과 towel은 만나기에서 물에 들어갈 때만 입는 수건 차림이다.
+const LONG_TOPS = new Set(["dress", "raincoat", "coat", "doublecoat", "trench", "duffle", "asym", "towelwrap"]);
+const SKIRTS = new Set(["skirt", "checkskirt", "leatherskirt", "midiskirt", "denimskirt", "towel"]);
 const SHORT_BOTTOMS = new Set(["none", "shorts"]);
 
 /** 높이 든 팔의 어깨가 볼록한 정도. 소매가 몸통에 붙는 길이에 곱한다 */

@@ -12,6 +12,8 @@ export interface ICharacterSpec {
   top: TPart;
   bottom: TPart;
   shoes?: string;
+  /** 신발을 벗은 맨발. 저장하는 값이 아니고 만나기에서 물에 들어갈 때만 쓴다 */
+  barefoot?: boolean;
   eyes?: string;
   mouth?: string;
   lashes?: boolean;

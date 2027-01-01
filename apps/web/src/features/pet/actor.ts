@@ -73,6 +73,8 @@ export interface IWorld {
   random: () => number;
   /** 연못이나 가구처럼 설 수 없는 곳이 있는 바닥에서, 가려는 자리와 가장 가까운 설 수 있는 자리를 돌려준다. 없으면 바닥 범위만 지킨다 */
   fit?: (x: number, ground: number) => { x: number; ground: number };
+  /** 걸어 들어가는 물이 있는 바닥에서 그 자리의 물 깊이(화면 좌표). 그만큼 발이 가라앉고 걸음이 느려진다 */
+  depthAt?: (x: number, ground: number) => number;
 }
 
 export interface ISpot {
@@ -243,6 +245,11 @@ const SQUAT = 11;
 /** 이만큼(초) 서 있다가 걸을 때만 웅크렸다 떼고, 이만큼 걷다 설 때만 주저앉는다. 상대 화면의 캐릭터는 받은 자리를 따라 짧게 끊어 걸어서, 그때마다 움찔거리지 않게 한다 */
 const CROUCH_AFTER = 0.3;
 const SETTLE_AFTER = 0.45;
+/** 물에 이만큼(캐릭터 좌표) 잠기면 걸음이 WADE_DRAG만큼 느려진다 */
+const WADE_DEEP = 22;
+const WADE_DRAG = 0.34;
+/** 물에 가라앉거나 떠오르는 빠르기. 뛰어올랐다 내려올 때 lift가 바뀌는 만큼 부드럽게 따라간다 */
+const SINK_RATE = 14;
 
 interface IGrab {
   /** 잡힌 자리. 캐릭터 그림판 좌표다 */
@@ -368,6 +375,8 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
   let { x, ground } = start;
   /** 바닥에서 뜬 높이. 소파에 앉거나 폴짝 뛸 때 쓴다 */
   let lift = 0;
+  /** 물에 가라앉은 높이. 뛰어올라도 lift가 0인 바닥은 그대로라서 lift와 따로 둔다 */
+  let sunk = 0;
   let vx = 0;
   let vy = 0;
   let spin = 0;
@@ -471,6 +480,9 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     if (lift !== 0) return jumpTo({ x, ground: Math.max(ground, first.ground), lift: 0 }, 14, 0.38, () => (goal = next));
     goal = next;
   };
+
+  /** 물에 잠긴 만큼 걸음이 느려진다 */
+  const wadeOf = () => 1 - WADE_DRAG * clamp(sunk / (WADE_DEEP * place.scale), 0, 1);
 
   const fitted = (world: IWorld, toX: number, toGround: number) =>
     world.fit ? world.fit(toX, toGround) : { x: clamp(toX, world.left, world.right), ground: clamp(toGround, world.back, world.front) };
@@ -1220,7 +1232,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     const dy = (goal.ground - ground) * 1.8;
     const distance = Math.hypot(dx, dy);
     const isTired = mind.energy < 35 || mind.fullness < 20;
-    const top = goal.pace ?? (goal.isHurry ? 118 : isTired ? 34 : 56);
+    const top = (goal.pace ?? (goal.isHurry ? 118 : isTired ? 34 : 56)) * wadeOf();
     speed += clamp((goal.via.length ? top : Math.min(top, distance * 3.4 + 12)) - speed, -260 * dt, Math.max(170, top * 2.2) * dt);
     if (distance < 1.5) {
       const { then } = goal;
@@ -1260,7 +1272,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     const push = drive!;
     const size = Math.min(1, Math.hypot(push.x, push.y));
     if (size > 0.01) heading = { x: push.x / Math.hypot(push.x, push.y), y: push.y / Math.hypot(push.x, push.y) };
-    speed += clamp(push.pace * size - speed, -1100 * dt, 640 * dt);
+    speed += clamp(push.pace * size * wadeOf() - speed, -1100 * dt, 640 * dt);
     if (size <= 0.01 && speed < 6) {
       drive = undefined;
       speed = 0;
@@ -1674,7 +1686,11 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       if (link !== 0 && !act) target.sway *= LINK_LEAN;
       springTo(channels.sway, target.sway, ...(tempo.sway ?? CHANNELS.sway), dt);
       const scale = world.scaleAt(ground);
-      Object.assign(place, { anchorX: 100, anchorY: GROUND_Y, x: x + channels.nudge.p * scale, y: ground - lift - (bob + channels.rise.p) * scale, angle: channels.sway.p, scale });
+      // 물속 자리에 앉으면 그 자리의 lift가 잠긴 높이라서 겹쳐 내리지 않는다.
+      const deep = isSeated || (jump && jump.lift !== 0) ? 0 : (world.depthAt?.(x, ground) ?? 0);
+      sunk += (deep - sunk) * (1 - Math.exp(-dt * SINK_RATE));
+      if (Math.abs(deep - sunk) < 0.05) sunk = deep;
+      Object.assign(place, { anchorX: 100, anchorY: GROUND_Y, x: x + channels.nudge.p * scale, y: ground - lift + sunk - (bob + channels.rise.p) * scale, angle: channels.sway.p, scale });
       vx = (place.x - beforeX) / dt;
       vy = (place.y - beforeY) / dt;
       target.hairX = clamp(-vx * 0.07, -12, 12);
@@ -1817,6 +1833,10 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     },
     get lift() {
       return mode === "free" || mode === "pinched" ? lift + Math.max(0, channels.rise.p) * place.scale : Math.max(0, ground - lowest().y);
+    },
+    /** 물에 가라앉은 높이(화면 좌표). 물 밖이면 0이다 */
+    get sunk() {
+      return sunk;
     },
     /** 지금 몸에 일어난 일 때문에 잠깐 바꿔 짓는 얼굴 */
     get face(): TFace | undefined {

@@ -5,12 +5,15 @@ import {
   approachOf,
   arrivalOf,
   besideOf,
+  depthAt,
   detourOf,
   distanceOf,
   fitTo,
   freeSlotOf,
+  isPoolside,
   nearbyOf,
   pickedOf,
+  poolAt,
   PORTAL_REACH,
   scaleAt,
   SEAT_REACH,
@@ -163,14 +166,49 @@ describe("approachOf", () => {
   });
 });
 
+describe("걸어 들어가는 물", () => {
+  const spa = venueOf("spa", homes);
+  const pool = spa.pools![0]!;
+
+  it("물 밖은 잠기지 않고, 물가에서 안으로 갈수록 깊어지다가 가운데에서 가장 깊다", () => {
+    expect(depthAt(spa, { x: pool.x - pool.rx - 40, ground: pool.ground })).toBe(0);
+    const depths = [0.98, 0.9, 0.8, 0.5, 0].map(share => depthAt(spa, { x: pool.x - pool.rx * share, ground: pool.ground }));
+    for (let i = 1; i < depths.length; i++) expect(depths[i]!).toBeGreaterThanOrEqual(depths[i - 1]!);
+    expect(depths[0]).toBeGreaterThan(0);
+    expect(depths.at(-1)).toBeCloseTo(pool.depth * scaleAt(spa, pool.ground));
+  });
+
+  it("물은 막힌 곳이 아니라서 안에 서고, 물속에 있는 것만 비켜선다", () => {
+    const inside = { x: pool.x - 100, ground: pool.ground + 20 };
+    expect(fitTo(spa, inside.x, inside.ground)).toEqual(inside);
+    expect(poolAt(spa, inside)).toBe(pool);
+    const capybara = spa.toys.find(toy => toy.id === "capybara")!;
+    expect(fitTo(spa, capybara.x, capybara.ground)).not.toEqual({ x: capybara.x, ground: capybara.ground });
+  });
+
+  it("물가에서 벗어난 거리로 물가인지 가린다", () => {
+    const beside = { x: pool.x - pool.rx - 60, ground: pool.ground };
+    expect(poolAt(spa, beside)).toBeUndefined();
+    expect(isPoolside(spa, beside, 100)).toBe(true);
+    expect(isPoolside(spa, beside, 40)).toBe(false);
+    expect(isPoolside(venueOf("village", homes), beside, 100)).toBe(false);
+  });
+
+  it("물이 있는 장소는 처음 서는 자리와 길목이 물 밖이다", () => {
+    for (const venue of venues) {
+      for (const spot of [venue.spawn, ...venue.portals.map(portal => arrivalOf(venue, portal.id))]) expect(isPoolside(venue, spot, 0), `${venue.id} ${JSON.stringify(spot)}`).toBe(false);
+    }
+  });
+});
+
 describe("detourOf", () => {
   const spa = venueOf("spa", homes);
-  const pool = spa.blocks.reduce((big, block) => (block.rx > big.rx ? block : big));
+  const pool = spa.pools![0]!;
 
-  /** a에서 b로 곧게 걷는 동안 막힌 곳 안으로 들어가지 않는지 */
-  const isClear = (venue: IVenue, a: ISpotAt, b: ISpotAt) =>
+  /** a에서 b로 곧게 걷는 동안 막힌 곳 안으로 들어가지 않는지. isDry면 물에도 들어가지 않아야 한다 */
+  const isClear = (venue: IVenue, a: ISpotAt, b: ISpotAt, isDry = false) =>
     Array.from({ length: 41 }, (_, i) => i / 40).every(t =>
-      venue.blocks.every(block => Math.hypot((a.x + (b.x - a.x) * t - block.x) / block.rx, (a.ground + (b.ground - a.ground) * t - block.ground) / block.ry) > 0.9),
+      [...venue.blocks, ...(isDry ? (venue.pools ?? []) : [])].every(block => Math.hypot((a.x + (b.x - a.x) * t - block.x) / block.rx, (a.ground + (b.ground - a.ground) * t - block.ground) / block.ry) > 0.9),
     );
 
   it("곧게 갈 수 있으면 돌아가지 않는다", () => {
@@ -183,7 +221,21 @@ describe("detourOf", () => {
     const way = detourOf(spa, from, to);
     expect(way.length).toBeGreaterThan(0);
     const route = [from, ...way, to];
-    for (let i = 1; i < route.length; i++) expect(isClear(spa, route[i - 1]!, route[i]!), JSON.stringify(route)).toBe(true);
+    for (let i = 1; i < route.length; i++) expect(isClear(spa, route[i - 1]!, route[i]!, true), JSON.stringify(route)).toBe(true);
+  });
+
+  it("탕 안으로 들어가거나 탕에서 나올 때는 곧게 간다", () => {
+    const outside = { x: pool.x - pool.rx - 120, ground: pool.ground + 10 };
+    const inside = { x: pool.x + 60, ground: pool.ground };
+    expect(detourOf(spa, outside, inside)).toEqual([]);
+    expect(detourOf(spa, inside, outside)).toEqual([]);
+  });
+
+  it("물가의 돌 위에 서 있어도 건너편으로는 돌아서 간다", () => {
+    const from = { x: pool.x - pool.rx - 6, ground: pool.ground };
+    const to = { x: pool.x + pool.rx + 90, ground: pool.ground };
+    expect(poolAt(spa, from)).toBeUndefined();
+    expect(detourOf(spa, from, to).length).toBeGreaterThan(0);
   });
 
   it("어느 장소에서든 처음 서는 자리에서 문과 앉는 자리, 놀 것 앞까지 막힌 곳을 가로지르지 않고 간다", () => {

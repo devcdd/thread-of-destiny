@@ -1,6 +1,6 @@
 // 연인 키우기 캐릭터 파츠. 머리, 모자, 상의, 하의, 신발, 손에 든 물건을 따로 그려서 겹친다.
 // 좌표는 200 x 220 그림판 기준이고 얼굴 가운데가 x = 100이다. 왼쪽만 그리고 mirror나 flipG로 오른쪽을 만든다.
-import { BOTTOM, FIXED_BODY, TOP } from "./clothes.js";
+import { BATH_BOTTOM, BATH_HAT, BATH_TOP, BOTTOM, FIXED_BODY, TOP } from "./clothes.js";
 import { C, dark, E, heart, INK, isDeep, light, mirror, NOSTROKE, P, star, thin } from "./draw.js";
 import { GLASSES } from "./eyewear.js";
 import { BACK_UNDER_HAT, COVERS_EARS, HAIR_BACK, HAIR_FRONT, HAIR_LINES, HAIR_NAPE, HAIR_TIE, HOOD_DROP, pressBack, underHat } from "./hair.js";
@@ -22,7 +22,7 @@ const overallBib = (c) =>
   C(86.4, 145.6, 3, "#f6cf5f", 'stroke-width="2.2"') + C(113.6, 145.6, 3, "#f6cf5f", 'stroke-width="2.2"');
 
 // 하의 없이 입는 상의
-const TOPS_AS_DRESS = new Set(["dress", "raincoat"]);
+const TOPS_AS_DRESS = new Set(["dress", "raincoat", "towelwrap"]);
 // 머리를 덮는 모자. 이런 모자를 쓰면 앞머리 대신 모자 밑으로 보이는 옆머리만 그려서, 정수리나 옆머리가 모자 밖으로 삐져나오지 않는다.
 export const COVERING_HATS = new Set(["cap", "beanie", "straw", "bucket"]);
 
@@ -34,8 +34,10 @@ const shoe = (c) => {
   return P("M72.6 202 C73.6 195.6 80 193.6 87 193.8 C94.4 194 99.4 197 100.2 202.4 C101.4 207.6 100 211 96.2 211 H75.6 C71.4 211 71 206.6 72.6 202 Z", c) +
     thin("M75.4 206.4 Q86 207.8 97.4 206.4", line, 1.8, 0.75) + thin("M83.6 199.2 H90 M83 202.4 H90.4", line, 1.7, 0.8);
 };
-const legs = (skin, shoes) => {
-  const leg = P("M80 164 L80 200 L97 200 L97 164 Z", skin) + shoe(shoes);
+// 맨발. 신발과 같은 자리에 발등과 발가락 금만 그린다.
+const bareFoot = (skin) => P("M74.6 203 C75.4 197.6 81 195.8 87.4 196 C94 196.2 98.6 198.8 99.4 203.4 C100.4 208 99 211 95.6 211 H77.2 C73.6 211 73.2 207 74.6 203 Z", skin) + thin("M90.6 205.6 V209 M94.6 206 V209", dark(skin, 0.7), 1.6, 0.7);
+const legs = (skin, shoes, isBare) => {
+  const leg = P("M80 164 L80 200 L97 200 L97 164 Z", skin) + (isBare ? bareFoot(skin) : shoe(shoes));
   return part("leg-l", leg) + part("leg-r", flipG(leg));
 };
 
@@ -343,9 +345,9 @@ export const character = (s) => {
     s.effect && BACK_EFFECT[s.effect] ? part("back-effect", BACK_EFFECT[s.effect]()) : "",
     part("hair-back", back),
     hood ? part("hood-back", hoodBack(hoodColor, bear)) : "",
-    legs(skin, s.shoes ?? "#ffffff"),
-    TOPS_AS_DRESS.has(s.top[0]) ? "" : part("bottom", BOTTOM[s.bottom[0]](s.bottom[1] ?? DENIM_BLUE)),
-    part("torso", TOP[s.top[0]](s.top[1], s.top[2], skin, po)),
+    legs(skin, s.shoes ?? "#ffffff", s.barefoot),
+    TOPS_AS_DRESS.has(s.top[0]) ? "" : part("bottom", (BOTTOM[s.bottom[0]] ?? BATH_BOTTOM[s.bottom[0]])(s.bottom[1] ?? DENIM_BLUE, s.bottom[2])),
+    part("torso", (TOP[s.top[0]] ?? BATH_TOP[s.top[0]])(s.top[1], s.top[2], skin, po)),
     s.bottom?.[0] === "overall" && !TOPS_AS_DRESS.has(s.top[0]) ? part("torso", overallBib(s.bottom[1] ?? DENIM_BLUE)) : "",
     hasEars ? part("ear", mirror(C(42, 94, 9, skin))) : "",
     part("head", P(HEAD, skin)),
@@ -353,7 +355,7 @@ export const character = (s) => {
     part("eye", FACE.eyes[s.eyes ?? "dot"]() + (s.lashes ? lashes(s.eyes, s.lash) : "")), part("mouth", FACE.mouth[s.mouth ?? "smile"]()), s.glasses ? part("glasses", GLASSES[s.glasses[0]](s.glasses[1] ?? BLACK_RIM)) : "",
     hood ? part("hood-front", hoodFront(hoodColor, `<g transform="translate(0 ${HOOD_DROP[style] ?? 0})">${hair}${lines}</g>`, bear)) : part("hair-front", onHead(hair)),
     hood ? "" : hideHairSeam(back, covered ? "" : style, color, hasEars) + part("hair-line", onHead(lines)) + part("hair-tie", HAIR_TIE[backStyle]?.(tieColor)),
-    bear ? "" : part("hat", HAT[s.hat?.[0] ?? "none"](s.hat?.[1], s.hat?.[2])),
+    bear ? "" : part("hat", (HAT[s.hat?.[0] ?? "none"] ?? BATH_HAT[s.hat[0]])(s.hat?.[1], s.hat?.[2])),
     s.left ? part("held-l", held(s.left, false)) : "", s.right ? part("held-r", held(s.right, true)) : "",
     s.both ? part("front", FRONT[s.both[0]](s.both[1]) + mirror(C(FRONT_HAND[0], FRONT_HAND[1], 7.5, skin))) : "",
     s.nibble ? part("food", `<g transform="translate(100 149) scale(1.15)" stroke-width="3.4">${(HELD[s.nibble] ?? FOOD[s.nibble])()}</g>`) + part("front", mirror(C(NIBBLE_HAND[0], NIBBLE_HAND[1], 7.5, skin))) : "",

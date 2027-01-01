@@ -23,6 +23,11 @@ export interface IBlock extends ISpotAt {
   ry: number;
 }
 
+/** 걸어 들어가는 물. 바닥에 누운 타원이고 물가에서 안으로 갈수록 깊어진다. depth는 가장 깊은 데서 발이 가라앉는 높이(캐릭터 좌표)다 */
+export interface IPool extends IBlock {
+  depth: number;
+}
+
 /** 다른 장소로 가는 문이나 길목. at은 건너가서 서는 자리의 문 id다 */
 export interface IPortal extends ISpotAt {
   id: string;
@@ -33,7 +38,7 @@ export interface IPortal extends ISpotAt {
   label?: { x: number; y: number };
 }
 
-/** float은 물에 뜬 배, ride는 회전목마, bath는 몸을 담그는 탕이다. swing과 float, ride는 앉은 사람을 싣고 움직인다 */
+/** float은 물에 뜬 배, ride는 회전목마, bath는 물속에 앉아 몸을 담그는 자리다. swing과 float, ride는 앉은 사람을 싣고 움직인다 */
 export type TSeatKind = "bench" | "floor" | "swing" | "float" | "ride" | "bath";
 
 const MOVING_SEATS: ReadonlySet<TSeatKind> = new Set(["swing", "float", "ride"]);
@@ -71,6 +76,8 @@ export interface IVenue {
   /** 조이스틱을 끝까지 밀었을 때의 빠르기 */
   pace: number;
   blocks: IBlock[];
+  /** 탕처럼 걸어 들어가는 물. 막힌 곳이 아니라서 안에서도 걷는다 */
+  pools?: readonly IPool[];
   portals: IPortal[];
   seats: ISeat[];
   toys: IToy[];
@@ -141,6 +148,28 @@ export const fitTo = ({ floor, blocks }: IVenue, x: number, ground: number): ISp
   }
   return at;
 };
+
+/** 물가에서 이만큼(타원 반지름에 견준 비율) 들어가면 가장 깊다 */
+const POOL_SLOPE = 0.3;
+/** 물가를 두른 돌까지 친 폭. 물의 타원에 견준 비율이다 */
+const POOL_RIM = 1.16;
+
+const insideOf = (pool: IBlock, at: ISpotAt) => 1 - Math.hypot((at.x - pool.x) / pool.rx, (at.ground - pool.ground) / pool.ry);
+
+/** 그 자리가 들어 있는 물 */
+export const poolAt = ({ pools = [] }: Pick<IVenue, "pools">, at: ISpotAt) => pools.find(pool => insideOf(pool, at) > 0);
+
+/** 그 자리에 서면 발이 물에 가라앉는 높이(화면 좌표). 물 밖이면 0이다 */
+export const depthAt = (venue: IVenue, at: ISpotAt) => {
+  const pool = poolAt(venue, at);
+  if (!pool) return 0;
+  const t = Math.min(1, insideOf(pool, at) / POOL_SLOPE);
+  return pool.depth * scaleAt(venue, at.ground) * t * t * (3 - 2 * t);
+};
+
+/** 물가에서 margin 안에 있는지. 물 안도 친다 */
+export const isPoolside = ({ pools = [] }: Pick<IVenue, "pools">, at: ISpotAt, margin: number) =>
+  pools.some(pool => insideOf({ ...pool, rx: pool.rx + margin, ry: pool.ry + margin / DEPTH }, at) > 0);
 
 /** 문으로 건너왔을 때 서는 자리. 문이나 길목에서 한 걸음 안쪽이다 */
 export const arrivalOf = (venue: IVenue, portalId: string | undefined): ISpotAt => {
@@ -251,14 +280,17 @@ const aroundOf = ({ floor, blocks }: IVenue, block: IBlock, from: ISpotAt, to: I
   return best;
 };
 
-/** 막힌 곳을 돌아서 가려면 거쳐야 하는 자리들. 곧게 갈 수 있거나 돌아갈 길이 없으면 비어 있다 */
+/** 막힌 곳을 돌아서 가려면 거쳐야 하는 자리들. 곧게 갈 수 있거나 돌아갈 길이 없으면 비어 있다. 물에서 나오거나 물로 들어가는 길이 아니면 물도 돌아서 간다 */
 export const detourOf = (venue: IVenue, from: ISpotAt, to: ISpotAt): ISpotAt[] => {
-  const route = [from, to];
+  const shores = (venue.pools ?? []).filter(pool => insideOf(pool, from) <= 0 && insideOf(pool, to) <= 0).map(pool => ({ ...pool, rx: pool.rx * POOL_RIM, ry: pool.ry * POOL_RIM }));
+  const fenced = shores.length ? { ...venue, blocks: [...venue.blocks, ...shores] } : venue;
+  // 물가의 돌 위에 서 있으면 돌아갈 길을 찾지 못해서, 돌 밖으로 나온 자리에서부터 잰다.
+  const route = [shores.length ? fitTo(fenced, from.x, from.ground) : from, shores.length ? fitTo(fenced, to.x, to.ground) : to];
   for (let turn = 0; turn < 6; turn++) {
-    const index = route.findIndex((at, i) => i > 0 && venue.blocks.some(block => crosses(block, route[i - 1]!, at)));
+    const index = route.findIndex((at, i) => i > 0 && fenced.blocks.some(block => crosses(block, route[i - 1]!, at)));
     if (index < 0) break;
-    const block = venue.blocks.find(each => crosses(each, route[index - 1]!, route[index]!))!;
-    const way = aroundOf(venue, block, route[index - 1]!, route[index]!);
+    const block = fenced.blocks.find(each => crosses(each, route[index - 1]!, route[index]!))!;
+    const way = aroundOf(fenced, block, route[index - 1]!, route[index]!);
     if (!way.length) return [];
     route.splice(index, 0, ...way);
   }

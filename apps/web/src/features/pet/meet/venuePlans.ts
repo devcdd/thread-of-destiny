@@ -10,6 +10,8 @@ import type { IPortal, IVenue } from "./venues";
 
 const SCALE = [0.5, 0.63] as const;
 const PACE = 210;
+/** 탕에 서면 허벅지까지 잠긴다 */
+const POOL_DEPTH = 27;
 
 /** 장소 왼쪽 끝이나 오른쪽 끝의 길목. 이름표는 길목 안쪽에 선 표지판 위에 띄운다 */
 const lane = (id: string, x: number, to: TOutdoorId, at: string, verb: string): IPortal => ({ id, x, ground: 704, to, at, verb, label: { x: x < 1000 ? x + 38 : x - 38, y: 476 } });
@@ -388,19 +390,16 @@ const SPA: IVenue = {
   scale: SCALE,
   pace: PACE,
   blocks: [
-    { x: 1180, ground: 716, rx: 240, ry: 58 },
+    { x: 1178, ground: 690, rx: 40, ry: 8 },
     { x: 1660, ground: 628, rx: 90, ry: 10 },
     { x: 850, ground: 770, rx: 26, ry: 9 },
     { x: 640, ground: 640, rx: 24, ry: 8 },
   ],
+  pools: [{ x: 1180, ground: 716, rx: 212, ry: 48, depth: POOL_DEPTH }],
   portals: [lane("toSnow", 70, "snow", "toSpa", "눈밭 가기")],
-  seats: [
-    { id: "bathA", kind: "bath", x: 1100, ground: 730, lift: -26, slots: [-34, 34] },
-    { id: "bathB", kind: "bath", x: 1270, ground: 734, lift: -26, slots: [-34, 34] },
-    { id: "foot", kind: "bench", x: 1660, ground: 630, lift: 20, slots: [-34, 34] },
-  ],
+  seats: [{ id: "foot", kind: "bench", x: 1660, ground: 630, lift: 20, slots: [-34, 34] }],
   toys: [
-    { id: "capybara", kind: "pet", x: 1178, ground: 690, verb: "쓰다듬기", reach: 90, box: [40, 50, 14] },
+    { id: "capybara", kind: "pet", x: 1178, ground: 690, verb: "쓰다듬기", reach: 64, box: [40, 50, 14] },
     { id: "bucket", kind: "play", x: 850, ground: 770, verb: "물 끼얹기", reach: 70, box: [30, 50, 12] },
     { id: "egg", kind: "eat", x: 640, ground: 642, verb: "온천 달걀 먹기", reach: 70, box: [30, 50, 10] },
   ],
@@ -479,17 +478,15 @@ const FALLS: IVenue = {
   scale: SCALE,
   pace: PACE,
   blocks: [
-    { x: 1100, ground: 664, rx: 356, ry: 72 },
     { x: 560, ground: 672, rx: 76, ry: 10 },
     { x: 420, ground: 760, rx: 22, ry: 8 },
     { x: 1560, ground: 644, rx: 18, ry: 8 },
     { x: 1700, ground: 706, rx: 64, ry: 12 },
     { x: 1820, ground: 786, rx: 28, ry: 10 },
   ],
+  pools: [{ x: 1100, ground: 664, rx: 318, ry: 52, depth: POOL_DEPTH }],
   portals: [lane("toLake", 2126, "lake", "toFalls", "호숫가 가기")],
   seats: [
-    { id: "bathA", kind: "bath", x: 1010, ground: 682, lift: -26, slots: [-34, 34] },
-    { id: "bathB", kind: "bath", x: 1190, ground: 684, lift: -26, slots: [-34, 34] },
     { id: "log", kind: "bench", x: 560, ground: 674, lift: 20, slots: [-36, 36] },
     { id: "rock", kind: "bench", x: 1700, ground: 708, lift: 22, slots: [-26, 26] },
   ],

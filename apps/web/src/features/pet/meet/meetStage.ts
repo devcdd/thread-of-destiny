@@ -3,6 +3,7 @@ import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { FACES, holdingOf } from "@/features/pet/petStage";
 import { figureOf } from "@/features/pet/rig";
 import { createMarks } from "@/features/pet/stageMarks";
+import { bathLookOf } from "./bathLook";
 import { createFootsteps } from "./footsteps";
 import type { TSky } from "@/features/pet/stageRoom";
 import { createMeetPainter, TITLE_DELAY, type IMeetFrame, type IMeetGpu, type IShownActor } from "./meetPainter";
@@ -13,13 +14,16 @@ import {
   arrivalOf,
   besideOf,
   DEPTH,
+  depthAt,
   detourOf,
   distanceOf,
   fitTo,
   freeSlotOf,
   isMovingSeat,
+  isPoolside,
   nearbyOf,
   pickedOf,
+  poolAt,
   PORTAL_REACH,
   scaleAt,
   SEAT_REACH,
@@ -68,6 +72,8 @@ export interface IMeetState {
 export interface IMeetInput {
   me?: ICharacterSpec;
   mate?: ICharacterSpec;
+  /** 물에 들어갈 때 수건을 어떻게 두를지 고른다. 없으면 속눈썹을 보고 고른다 */
+  genders?: { me?: "male" | "female" | null; mate?: "male" | "female" | null };
   names: { me: string; mate: string };
   /** 상대와 겹쳐 섰을 때 내가 비켜서는지. 두 화면 가운데 한쪽만 켠다 */
   givesWay: boolean;
@@ -150,6 +156,16 @@ const SAY_EASE = 0.3;
 /** 가까이 비출 때 화면 높이에 담는 그림의 높이. 캐릭터 키에 이름표와 말풍선 자리를 더한 만큼이다 */
 const CLOSE_HEIGHT = 300;
 const SIT_SECONDS = 3600;
+/** 물속 아무 데나 앉아 몸을 담근 자리의 id. 상대 화면은 이 이름과 받은 자리로 같은 데에 앉힌다 */
+const SOAK = "soak";
+/** 몸을 담그고 앉으면 어깨까지 잠긴다. 캐릭터 좌표다 */
+const SOAK_DEPTH = 55;
+/** 물이 이만큼(가장 깊은 데에 견준 비율) 깊어야 앉아서 몸을 담근다 */
+const SOAK_FROM = 0.7;
+/** 물에서 나와도 물가에서 이만큼 벗어나기 전에는 수건 차림으로 둔다 */
+const BATH_SIDE = 110;
+/** 물속을 걸을 때 물방울이 튀는 간격(초) */
+const SPLASH_GAP = 0.24;
 const IDLE_FRAME_MS = 31;
 const IRIS_SECONDS = 0.28;
 /** 새 장소를 닫은 채 준비하는 시간의 상한(초). 그림이 많거나 느린 기기에서도 이만큼만 기다리고 연다 */
@@ -202,6 +218,10 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   let mateAt: TVenueId = "partnerHome";
   let mySeat: { seat: ISeat; slot: number; isDown: boolean } | undefined;
   let mateSeat: { seat: ISeat; slot: number; isDown: boolean } | undefined;
+  /** 물에 들어가서 수건 차림으로 갈아입었는지 */
+  let amBathing = false;
+  let isMateBathing = false;
+  let splashAt = 0;
   let isLinked = false;
   let steerAt = -10;
   /** 들어와 있는 상대가 마지막으로 자리를 옮긴 때. 손을 잡고 있을 때 나중에 움직인 쪽을 다른 쪽이 따라간다 */
@@ -258,6 +278,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     hasMusic: scene.hasMusic,
     random: Math.random,
     fit: (x, ground) => fitTo(venue, x, ground),
+    depthAt: (x, ground) => depthAt(venue, { x, ground }),
   });
   let myWorld!: IWorld;
   let mateWorld!: IWorld;
@@ -397,8 +418,14 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     }
   };
 
+  /** 물이 깊은 데에 서 있어서 그 자리에 앉아 몸을 담글 수 있는지 */
+  const canSoak = () => {
+    const pool = poolAt(venue, spotOf(me));
+    return !!pool && !mySeat && !iris && me.mode === "free" && me.sunk > pool.depth * scaleAt(venue, me.ground) * SOAK_FROM;
+  };
+
   const hud = () => {
-    const verb = mySeat ? "일어나기" : nearby?.kind === "portal" ? nearby.portal.verb : nearby?.kind === "seat" ? "앉기" : nearby?.kind === "toy" ? scene.verbOf(nearby.toy) : undefined;
+    const verb = mySeat ? "일어나기" : nearby?.kind === "portal" ? nearby.portal.verb : nearby?.kind === "seat" ? "앉기" : nearby?.kind === "toy" ? scene.verbOf(nearby.toy) : canSoak() ? "몸 담그기" : undefined;
     const next: IMeetHud = {
       venue: venueId,
       verb,
@@ -428,6 +455,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     let at = mateSpot && isMateLive && !portal ? fitTo(venue, mateSpot.x - ASIDE_GAP * scaleAt(venue, mateSpot.ground), mateSpot.ground) : arrivalOf(venue, portal);
     if (mateSpot && distanceOf(at, mateSpot) < CROWDED) at = fitTo(venue, at.x + ASIDE_GAP * scaleAt(venue, at.ground), at.ground);
     mySeat = undefined;
+    amBathing = false;
+    holdMine();
     me.settle(myWorld);
     me.moveTo(at.x, at.ground);
     snapCamera();
@@ -482,6 +511,18 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     events.onFlush();
   };
 
+  const soakSeatAt = (at: ISpotAt): ISeat => ({ id: SOAK, kind: "bath", x: at.x, ground: at.ground, lift: -SOAK_DEPTH * scaleAt(venue, at.ground), slots: [0] });
+
+  /** 서 있던 자리에 앉아 몸을 담근다 */
+  const soak = () => {
+    // 상대 화면이 받는 자리는 정수라서 같은 자리에 앉게 맞춘다.
+    const seat = soakSeatAt({ x: Math.round(me.x), ground: Math.round(me.ground) });
+    mySeat = { seat, slot: 0, isDown: false };
+    me.sitAt({ x: seat.x, ground: seat.ground, lift: seat.lift }, SIT_SECONDS);
+    events.onHaptic("soft");
+    events.onFlush();
+  };
+
   const standUp = () => {
     if (!mySeat) return;
     mySeat = undefined;
@@ -516,7 +557,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
 
   /** 앉아 있는 동안 우리 방의 가구가 옮겨지거나 치워지면 일어난다. 상대는 제 화면에서 일어난 자리를 곧 보내온다 */
   const checkSeats = () => {
-    const isGone = ({ seat }: { seat: ISeat }) => !venue.seats.some(each => each.id === seat.id && each.x === seat.x && each.ground === seat.ground);
+    const isGone = ({ seat }: { seat: ISeat }) => seat.id !== SOAK && !venue.seats.some(each => each.id === seat.id && each.x === seat.x && each.ground === seat.ground);
     if (mySeat && isGone(mySeat)) standUp();
     if (mateSeat && isMateHere() && isGone(mateSeat)) settleMate();
   };
@@ -526,6 +567,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     if (iris || !input?.me) return;
     if (mySeat) return standUp();
     if (nearby) useThing(nearby);
+    else if (canSoak()) soak();
   };
 
   const leaveSeat = () => {
@@ -848,9 +890,11 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       const over = { x: (me.place.x + mate.place.x) / 2, y: Math.min(me.place.y, mate.place.y) - 190 * me.place.scale };
       for (const side of [-1, 0, 1]) myWorld.emit("heart", over.x + side * 26, over.y - (side === 0 ? 14 : 0), { size: 0.8 });
     }
+    followBath(dt);
     if (!isStill) {
-      footsteps.follow(0, me);
-      if (here) footsteps.follow(1, mate);
+      // 물속을 걷는 발은 바닥에 자국을 남기지 않는다.
+      if (me.sunk < 2) footsteps.follow(0, me);
+      if (here && mate.sunk < 2) footsteps.follow(1, mate);
       footsteps.update(dt);
     }
     springTo(cam, camGoal(), 1.6, 1, dt);
@@ -862,20 +906,77 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     hud();
   };
 
-  const dressed = (spec: ICharacterSpec, actor: TActor): ICharacterSpec => ({ ...spec, collapsed: false, name: "", ...(actor.face ? FACES[actor.face] : {}), ...(actor.act === "kiss" ? { eyes: "smile", mouth: "open" } : {}) });
+  /** isSoaking이면 몸을 담그고 앉아 눈을 지그시 감는다 */
+  const dressed = (spec: ICharacterSpec, actor: TActor, isSoaking = false): ICharacterSpec => ({
+    ...spec,
+    collapsed: false,
+    name: "",
+    ...(isSoaking ? { eyes: "smile" } : {}),
+    ...(actor.face ? FACES[actor.face] : {}),
+    ...(actor.act === "kiss" ? { eyes: "smile", mouth: "open" } : {}),
+  });
+  const isSoaking = (held: typeof mySeat) => !!held?.isDown && held.seat.kind === "bath";
+
+  /** 지금 입고 있는 차림. 물에 들어가 있으면 수건 차림이다 */
+  const wornBy = (who: "me" | "mate") => {
+    const spec = input?.[who];
+    if (!spec || !(who === "me" ? amBathing : isMateBathing)) return spec;
+    const gender = input?.genders?.[who];
+    return bathLookOf(spec, gender ? gender === "female" : !!spec.lashes);
+  };
+
+  const holdingFor = (who: "me" | "mate") => {
+    const spec = wornBy(who);
+    return spec ? holdingOf(spec) : "none";
+  };
+  const holdMine = () => me.setHolding(holdingFor("me"));
+  const holdMates = () => mate.setHolding(holdingFor("mate"));
+
+  /** 옷을 갈아입는 동안 몸을 가리는 김 */
+  const puff = ({ place }: TActor) => {
+    for (let i = 0; i < 8; i++) {
+      const turn = (i / 8) * Math.PI * 2;
+      marks.emit("dust", place.x + Math.cos(turn) * 26 * place.scale, place.y - (74 + Math.sin(turn) * 40) * place.scale, { vx: Math.cos(turn) * 34, vy: -18 + Math.sin(turn) * -22, size: 1.5 + (i % 3) * 0.35 });
+    }
+    marks.emit("sparkle", place.x, place.y - 150 * place.scale, { size: 0.8 });
+  };
+
+  /** 물에 들어가면 수건 차림으로 갈아입고, 물가를 벗어나면 제 옷으로 돌아온다. 자리만 보고 정해서 두 화면이 따로 같은 답을 낸다 */
+  const followBath = (dt: number) => {
+    const bathingOf = (actor: TActor, was: boolean) => depthAt(venue, spotOf(actor)) > 1 || (was && isPoolside(venue, spotOf(actor), BATH_SIDE));
+    const next = !!input?.me && bathingOf(me, amBathing);
+    if (next !== amBathing) {
+      amBathing = next;
+      holdMine();
+      if (!iris) puff(me);
+      if (next) events.onHaptic("light");
+    }
+    const mateNext = isMateHere() && bathingOf(mate, isMateBathing);
+    if (mateNext !== isMateBathing) {
+      isMateBathing = mateNext;
+      holdMates();
+      if (isMateHere() && !iris) puff(mate);
+    }
+    splashAt -= dt;
+    if (splashAt > 0 || isStill) return;
+    splashAt = SPLASH_GAP;
+    for (const actor of isMateHere() ? [me, mate] : [me]) {
+      if (actor.sunk < 4 || actor.speed < 30) continue;
+      for (const side of [-1, 1]) marks.emit("bubble", actor.x + side * (8 + Math.random() * 12) * actor.place.scale, actor.ground - 2, { vx: side * (24 + Math.random() * 30), vy: -46 - Math.random() * 40, size: 0.26 + Math.random() * 0.16, life: 0.5 });
+    }
+  };
 
   const shelteredOf = (): ISheltered[] => {
     if (!input) return [];
-    const { me: mine, mate: theirs } = input;
-    return ([[mine, me], [isMateHere() ? theirs : undefined, mate]] as const).flatMap(([spec, actor]) => {
+    return ([[wornBy("me"), me], [isMateHere() ? wornBy("mate") : undefined, mate]] as const).flatMap(([spec, actor]) => {
       if (!spec) return [];
       const hands = ([!spec.right && 1, !spec.left && -1] as const).filter(side => side !== false);
       return [{ actor, hands: spec.both ? [] : hands, color: spec.top[1] ?? undefined, crown: figureOf(dressed(spec, actor)).crown }];
     });
   };
 
-  /** 앉은 사람의 턱 아래에 물이 닿는다 */
-  const waterlineOf = (held: typeof mySeat) => (held?.isDown && held.seat.kind === "bath" ? held.seat.ground - 5 : undefined);
+  /** 물에 들어가 있으면 몸에 물이 닿는 높이. 물은 바닥과 같은 높이에 있고 발이 그 밑으로 가라앉는다 */
+  const waterlineOf = (actor: TActor) => (depthAt(venue, spotOf(actor)) > 0.5 ? actor.ground : undefined);
 
   const spokenBy = (who: "me" | "mate") => {
     const said = lines[who];
@@ -889,8 +990,9 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   const draw = () => {
     if (!input || css.width === 0) return;
     const actors: IShownActor[] = [];
-    if (input.me) actors.push({ actor: me, spec: dressed(input.me, me), name: input.names.me, ...spokenBy("me"), waterline: waterlineOf(mySeat), isMine: true });
-    if (input.mate && isMateHere()) actors.push({ actor: mate, spec: dressed(input.mate, mate), name: input.names.mate, ...spokenBy("mate"), waterline: waterlineOf(mateSeat), isMine: false });
+    const [mine, theirs] = [wornBy("me"), wornBy("mate")];
+    if (mine) actors.push({ actor: me, spec: dressed(mine, me, isSoaking(mySeat)), name: input.names.me, ...spokenBy("me"), waterline: waterlineOf(me), isMine: true });
+    if (theirs && isMateHere()) actors.push({ actor: mate, spec: dressed(theirs, mate, isSoaking(mateSeat)), name: input.names.mate, ...spokenBy("mate"), waterline: waterlineOf(mate), isMine: false });
     const target = nearby && !mySeat ? (nearby.kind === "portal" ? nearby.portal : nearby.kind === "seat" ? nearby.seat : scene.toyAt(nearby.toy)) : undefined;
     const next: IMeetFrame = {
       ...lensOf(),
@@ -951,8 +1053,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         keepPast();
         input = next;
       }
-      me.setHolding(next.me ? holdingOf(next.me) : "none");
-      mate.setHolding(next.mate ? holdingOf(next.mate) : "none");
+      holdMine();
+      holdMates();
       const headReachOf = (spec: ICharacterSpec) => figureOf({ ...spec, collapsed: false, name: "" }).headReach;
       amSlimmer = !!next.me && !!next.mate && headReachOf(next.me) < headReachOf(next.mate) - 2;
       if (isFirst) {
@@ -1155,10 +1257,10 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         events.onSend({ k: "sync", s: scene.states() });
         if (isLinked) events.onSend({ k: "link", on: 1 });
       }
-      const seat = state.s === undefined ? undefined : venue.seats.find(each => each.id === state.s);
+      const seat = state.s === undefined ? undefined : state.s === SOAK ? (poolAt(venue, to) ? soakSeatAt(to) : undefined) : venue.seats.find(each => each.id === state.s);
       const slot = state.slot ?? 0;
       if (seat && seat.slots[slot] !== undefined) {
-        if (mateSeat?.seat.id !== seat.id || mateSeat.slot !== slot) {
+        if (mateSeat?.seat.id !== seat.id || mateSeat.slot !== slot || mateSeat.seat.x !== seat.x || mateSeat.seat.ground !== seat.ground) {
           mateSeat = { seat, slot, isDown: false };
           mate.sitAt({ x: seat.x + seat.slots[slot]!, ground: seat.ground, lift: seat.lift }, SIT_SECONDS);
         }
