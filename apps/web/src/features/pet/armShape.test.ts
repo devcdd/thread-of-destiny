@@ -75,6 +75,20 @@ describe("armShape", () => {
     }
   });
 
+  it("몸을 돌린 채 먼 팔을 몸 앞에 그리면 가슴이 아니라 어깨의 솔기에서 시작한다", () => {
+    for (const top of ["tank", "sweater", "padding", "raincoat"])
+      for (const isRight of [false, true])
+        for (const size of [0.3, 0.6, 1])
+          for (const angle of [0.3, 0.7, 1.1]) {
+            const pose: Partial<IPose> = { turn: isRight ? size : -size, armL: angle, armR: angle, foldL: 2, foldR: 2 };
+            const name = `${top} ${isRight} ${size} ${angle}`;
+            const front = armIn(wearing(top), { ...pose, overL: 1, overR: 1 }, isRight);
+            expect(front.root.isFar, name).toBe(false);
+            expect(front.root.top.x - front.root.side.top.x, name).toBeLessThan(4);
+            expect(armIn(wearing(top), pose, isRight).root.isFar, name).toBe(true);
+          }
+  });
+
   it("그려진 손이 palmOf가 말하는 자리에 있다", () => {
     for (const isRight of [false, true])
       for (const turn of [0, 0.5, 1])

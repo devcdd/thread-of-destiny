@@ -761,7 +761,8 @@ export const frontArmsOf = (figure: IFigure, pose: IPose): ("arm-l" | "arm-r")[]
 /** 뒤에서 보면 배 앞에 든 것이 몸에 가린다. 그때는 두 팔을 그 물건과 함께 몸통보다 먼저 그린다 */
 const hidesFront = (figure: IFigure) => figure.isBack && figure.arms[0] === "front";
 /** 그 팔을 몸통보다 먼저 그리는지. 그러면 팔이 붙은 선은 몸통의 가장자리가 된다 */
-export const isArmBehind = (figure: IFigure, pose: IPose, isRight: boolean) => hidesFront(figure) || !!armTurnOf(pose, isRight, figure.isBack).isFar;
+export const isArmBehind = (figure: IFigure, pose: IPose, isRight: boolean) =>
+  hidesFront(figure) || (!!armTurnOf(pose, isRight, figure.isBack).isFar && !frontArmsOf(figure, pose).includes(isRight ? "arm-r" : "arm-l"));
 
 /** 그릴 부위 하나. at은 IFigure의 live에서의 차례고, 둘로 나눈 바지에는 없다 */
 export interface ILayer {
@@ -1053,7 +1054,9 @@ const FAR_SPAN = 0.4;
 export const armOf = (figure: IFigure, pose: IPose, isRight: boolean): IArm | undefined => {
   const { limb } = figure;
   if (!limb) return undefined;
-  const { turn, inward, hang, isFar } = armTurnOf(pose, isRight, figure.isBack);
+  const { turn, inward, hang, isFar: isAway } = armTurnOf(pose, isRight, figure.isBack);
+  // 먼 팔도 몸 앞에 그릴 때는 어깨의 솔기에서 시작한다. 몸 뒤로 간 뿌리는 몸판이 가리는 것을 믿고 어깨 관절까지 들어와 있다.
+  const isFar = isAway && isArmBehind(figure, pose, isRight);
   const kind = figure.arms[isRight ? 1 : 0];
   const shoulder = { x: SHOULDER.x + inward, y: SHOULDER.y };
   const [angle, reach, fold, fore, grip] = isRight ? [pose.armR, pose.reachR, pose.foldR, pose.foreR, pose.gripR] : [pose.armL, pose.reachL, pose.foldL, pose.foreL, pose.gripL];
