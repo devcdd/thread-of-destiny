@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { ACT_BEAT, createActor, DUET_VARIANTS, DUO_GAP, gripAt, KISS_AT, LINK_GAP, strideSeconds, type IWorld, type TAct, type THolding, type TMark } from "./actor";
+import { ACT_BEAT, CHEER_VARIANTS, createActor, DUET_VARIANTS, DUO_GAP, gripAt, KISS_AT, LINK_GAP, strideSeconds, type IWorld, type TAct, type THolding, type TMark } from "./actor";
 import { CHEEK, CX, GROUND, HANDS, HEAD_CENTER, KNEEL_DROP, M, MOUTH_Y, SEAT_DROP } from "./body.js";
 import type { ICharacterSpec } from "./parts.js";
 import { figureOf, liftsOf, palmOf, toStage, warpOf } from "./rig";
@@ -124,7 +124,7 @@ describe("actor", () => {
     const { world } = createWorld();
     const actor = createActor(START);
     actor.setMind({ fullness: 80, energy: 80, happiness: 80, staysPut: true, isDown: false });
-    actor.begin("show");
+    actor.begin("hop");
     run(actor, world, 0.35);
     expect(actor.lift).toBeGreaterThan(5);
     actor.grab(FACE.x, FACE.y - 10, 0);
@@ -264,7 +264,8 @@ describe("actor", () => {
     const actor = createActor(START);
     actor.setDriven(true);
     actor.walkTo({ x: START.x + 60, ground: START.ground });
-    run(actor, world, 4);
+    // 더 오래 서 있으면 심심해서 몸을 돌려 둘러본다.
+    run(actor, world, 2);
     expect(Math.abs(actor.pose.turn)).toBeLessThan(0.02);
     expect(Math.abs(actor.pose.legL.x) + Math.abs(actor.pose.legR.x)).toBeLessThan(0.5);
   });
@@ -375,7 +376,7 @@ describe("actor", () => {
     const actor = createActor(START);
     actor.begin("yawn");
     const mouths: number[] = [];
-    run(actor, world, 2.1, () => mouths.push(actor.pose.mouthOpen));
+    run(actor, world, 3, () => mouths.push(actor.pose.mouthOpen));
     expect(Math.max(...mouths)).toBeGreaterThan(1.2);
     expect(mouths.indexOf(Math.max(...mouths))).toBeGreaterThan(40);
     expect(mouths.at(-1)).toBeLessThan(0.5);
@@ -454,6 +455,25 @@ describe("actor", () => {
     }
   });
 
+  it("앉고 일어날 때 뛰지 않고 자리와 바닥 사이에서만 움직인다", () => {
+    for (const lift of [-8, 2, 25]) {
+      const { world } = createWorld();
+      const actor = createActor(START);
+      actor.sitAt({ x: START.x + 30, ground: START.ground - 4, lift }, 1);
+      const [low, high] = [Math.min(0, lift), Math.max(0, lift)];
+      const heads: number[] = [];
+      run(actor, world, 3.4, () => {
+        expect(actor.lift).toBeGreaterThanOrEqual(low - 0.01);
+        expect(actor.lift).toBeLessThanOrEqual(high + 0.01);
+        heads.push(toStage(actor.place, CX, M.chin).y);
+      });
+      expect(actor.lift).toBe(0);
+      expect(actor.act).toBeUndefined();
+      // 한 프레임에 머리가 튀지 않는다.
+      for (let i = 1; i < heads.length; i += 1) expect(Math.abs(heads[i]! - heads[i - 1]!), `${lift} ${i}`).toBeLessThan(5);
+    }
+  });
+
   it("걷는 중에 범위가 좁아지면 가던 곳을 범위 안으로 고친다", () => {
     const wide = createWorld({ front: 367 }).world;
     const narrow = createWorld().world;
@@ -525,6 +545,108 @@ describe("혼자 하는 동작", () => {
       expect(low, name).toBeGreaterThan(0.88);
       expect(high, name).toBeLessThan(1.15);
     }
+  });
+
+  it("만세는 변주마다 팔을 드는 높이와 때가 다르고, 같은 변주는 늘 같다", () => {
+    const shapeOf = (variant: number) => {
+      const { world } = createWorld();
+      const actor = createActor(START);
+      actor.setDriven(true);
+      actor.begin("cheer", undefined, 1, undefined, undefined, variant);
+      const shape: number[] = [];
+      run(actor, world, 1.6, () => shape.push(actor.pose.armL, actor.pose.armR));
+      return shape;
+    };
+    const apart = (a: number[], b: number[]) => Math.max(...a.map((value, i) => Math.abs(value - b[i]!)));
+    const shapes = Array.from({ length: CHEER_VARIANTS }, (_, i) => shapeOf(i));
+    shapes.forEach((shape, i) => {
+      expect(apart(shape, shapeOf(i))).toBe(0);
+      for (const other of shapes.slice(i + 1)) expect(apart(shape, other)).toBeGreaterThan(0.6);
+    });
+  });
+
+  it("새 옷을 보여 줄 때 왼쪽과 오른쪽으로 모두 돌아서 옷의 옆을 보인다", () => {
+    const { world } = createWorld();
+    const actor = createActor(START);
+    actor.setDriven(true);
+    actor.begin("show");
+    const turns: number[] = [];
+    run(actor, world, 2.8, () => turns.push(actor.pose.turn));
+    expect(Math.min(...turns)).toBeLessThan(-0.4);
+    expect(Math.max(...turns)).toBeGreaterThan(0.4);
+  });
+
+  it("혼자 하는 동작을 어느 때에 끊거나 다른 동작으로 이어도 손이 한 프레임에 튀지 않고, 앞에 그리던 팔은 내려온 뒤에 뒤로 간다", () => {
+    const acts: TAct[] = ["wave", "cheer", "show", "dance", "yawn", "look", "hungry", "sulk", "admire", "love"];
+    for (const name of acts) {
+      for (let at = 0.2; at < 2.4; at += 0.3) {
+        for (const next of [undefined, "wave"] as const) {
+          const { world } = createWorld();
+          const actor = createActor(START);
+          actor.setDriven(true);
+          actor.begin(name);
+          run(actor, world, at);
+          if (next) actor.begin(next);
+          else actor.settle(world);
+          let before = [palmOf(actor.pose, false), palmOf(actor.pose, true)];
+          let layers = [actor.pose.overL, actor.pose.overR];
+          run(actor, world, 0.8, () => {
+            const now = [palmOf(actor.pose, false), palmOf(actor.pose, true)];
+            now.forEach((palm, i) => expect(Math.hypot(palm.x - before[i]!.x, palm.y - before[i]!.y), `${name} ${at.toFixed(1)} ${next}`).toBeLessThan(45));
+            const over = [actor.pose.overL, actor.pose.overR];
+            over.forEach((layer, i) => {
+              if (layers[i] !== 0 && layer === 0) expect(Math.abs(i ? actor.pose.foldR : actor.pose.foldL), `${name} ${at.toFixed(1)}`).toBeLessThan(0.6);
+            });
+            before = now;
+            layers = over;
+          });
+        }
+      }
+    }
+  });
+
+  it("움직임 줄이기에서는 말하거나 눌려도 팔을 들거나 몸을 밀지 않고, 혼자 하는 동작이 끝나면 제자세로 돌아온다", () => {
+    const { world } = createWorld();
+    const actor = createActor(START);
+    actor.setStill(true);
+    actor.setDriven(true);
+    run(actor, world, 0.5);
+    const { armL, armR, bend } = actor.pose;
+    actor.talk(1);
+    actor.grab(FACE.x, FACE.y, 0);
+    actor.release(60, world);
+    run(actor, world, 1.9, () => {
+      expect(Math.abs(actor.pose.armL - armL) + Math.abs(actor.pose.armR - armR)).toBeLessThan(0.06);
+      expect(Math.abs(actor.pose.bend - bend)).toBeLessThan(0.3);
+    });
+    for (const name of ["cheer", "love", "sulk", "yawn", "show"] as const) {
+      actor.begin(name);
+      run(actor, world, 4.5);
+      expect(actor.act, name).toBeUndefined();
+      expect(Math.abs(actor.pose.armL) + Math.abs(actor.pose.armR) + Math.abs(actor.pose.foldL) + Math.abs(actor.pose.foldR), name).toBeLessThan(0.1);
+    }
+    expect(actor.isAtRest).toBe(true);
+  });
+
+  it("말할 때 빈손이면 손짓하고, 손을 잡고 있으면 맞잡은 팔을 두고 고개만 끄덕인다", () => {
+    const moved = (isLinked: boolean) => {
+      const { world } = createWorld();
+      const actor = createActor(START);
+      actor.setDriven(true);
+      if (isLinked) actor.setLink(1);
+      run(actor, world, 1.5);
+      const { armL, armR, pitch } = actor.pose;
+      actor.talk(1);
+      const most = { arm: 0, nod: 0 };
+      run(actor, world, 1.6, () => {
+        most.arm = Math.max(most.arm, Math.abs(actor.pose.armL - armL), Math.abs(actor.pose.armR - armR));
+        most.nod = Math.max(most.nod, actor.pose.pitch - pitch);
+      });
+      return most;
+    };
+    expect(moved(false).arm).toBeGreaterThan(0.15);
+    expect(moved(true).arm).toBeLessThan(0.06);
+    for (const isLinked of [true, false]) expect(moved(isLinked).nod).toBeGreaterThan(0.08);
   });
 
   it("혼자 하는 동작은 팔을 1.12배 넘게 늘이지 않는다", () => {

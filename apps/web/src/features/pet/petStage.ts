@@ -1,6 +1,6 @@
 import type { IWeather } from "@/features/map/api";
 import type { TPetAction } from "./api";
-import { BODY_HALF, createActor, springTo, STROLL_PACE, type ISpring, type IWorld, type TAct, type TFace, type THolding } from "./actor";
+import { CHEER_VARIANTS, BODY_HALF, createActor, springTo, STROLL_PACE, type ISpring, type IWorld, type TAct, type TFace, type THolding } from "./actor";
 import { GROUND, M } from "./body.js";
 import { createCanvasPainter } from "./canvasPainter";
 import type { ILamp } from "./gpu/light";
@@ -465,7 +465,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
         actor.settle(world);
         if (action === "sleep") actor.popItem();
         if (isDone && action === "sleep") actor.begin("yawn");
-        else if (isDone && (action === "walk" || action === "feed" || action === "snack")) actor.begin("cheer");
+        else if (isDone && (action === "walk" || action === "feed" || action === "snack")) actor.begin("cheer", undefined, 1, undefined, undefined, Math.floor(Math.random() * CHEER_VARIANTS));
       } else if (actor.mode === "pinched") actor.dropAct();
     } else if (!next.reaction && next.spec && next.staysPut && !next.spec.collapsed && actor.mode === "free") {
       // 구석에 서 있으면 입혀 본 옷이 모서리 버튼에 가려서, 꾸미기 시작하면 다음 한가한 때를 기다리지 않고 가운데로 온다.
@@ -586,7 +586,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     if (!input?.isWaiting || isStill || input.reaction || scene !== "room" || world.hasMusic) return;
     if (actor.mode !== "free" || actor.act || actor.isWalking || actor.isLively) return;
     if (nextWait === "look") actor.begin("look");
-    else actor.jumpTo({ x: actor.place.x, ground: actor.ground, lift: FLOOR_SEAT }, 12, 0.4, () => actor.begin("sit", WAIT_SECONDS));
+    else actor.sitAt({ x: actor.place.x, ground: actor.ground, lift: FLOOR_SEAT }, WAIT_SECONDS);
     nextWait = nextWait === "sit" ? "look" : "sit";
   };
   const isSittingToWait = () => !!input?.isWaiting && actor.act === "sit";
