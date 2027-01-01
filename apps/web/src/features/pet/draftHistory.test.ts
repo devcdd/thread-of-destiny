@@ -1,5 +1,7 @@
-import { describe, expect, it } from "vitest";
-import { changeDraft, startHistory, syncSaved, undoDraft, UNDO_LIMIT } from "./draftHistory";
+import { act, createElement } from "react";
+import { createRoot } from "react-dom/client";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { changeDraft, settleDraft, startHistory, syncSaved, undoDraft, UNDO_LIMIT, useDraftHistory } from "./draftHistory";
 
 const isSame = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 const change = (history: ReturnType<typeof startHistory<string>>, ...drafts: string[]) => drafts.reduce((prev, draft) => changeDraft(prev, draft, isSame), history);
@@ -10,6 +12,14 @@ describe("되돌리기 기록", () => {
     expect(history.draft).toBe("왕관");
     expect(undoDraft(history).draft).toBe("베레모");
     expect(undoDraft(undoDraft(history))).toEqual(startHistory("비니"));
+  });
+
+  it("저장하는 동안 더 고친 것은 저장이 끝나도 남는다", () => {
+    const sent = change(startHistory("비니"), "베레모");
+    expect(settleDraft(sent, "베레모", "베레모", isSame)).toEqual(startHistory("베레모"));
+    const more = settleDraft(change(sent, "왕관"), "베레모", "베레모", isSame);
+    expect(more).toMatchObject({ saved: "베레모", draft: "왕관" });
+    expect(undoDraft(more).draft).toBe("베레모");
   });
 
   it("되돌릴 것이 없으면 그대로다", () => {
@@ -61,5 +71,34 @@ describe("되돌리기 기록", () => {
   it("저장된 모습이 그대로면 기록도 그대로다", () => {
     const history = change(startHistory("cap"), "crown");
     expect(syncSaved(history, "CAP", isSame)).toBe(history);
+  });
+});
+
+describe("저장을 누른 뒤", () => {
+  const noop = () => undefined;
+  afterEach(() => vi.unstubAllGlobals());
+
+  it("답을 기다리는 동안 더 고쳤는지 알려 준다", async () => {
+    vi.stubGlobal("IS_REACT_ACT_ENVIRONMENT", true);
+    vi.stubGlobal("window", { HTMLIFrameElement: class {}, addEventListener: noop, removeEventListener: noop, getSelection: () => null });
+    // DOM이 없는 테스트라, 아무것도 그리지 않는 컴포넌트를 붙일 만큼만 흉내 낸다.
+    const ownerDocument = { nodeType: 9, addEventListener: noop, removeEventListener: noop, activeElement: null };
+    const root = createRoot({ nodeType: 1, nodeName: "DIV", tagName: "DIV", namespaceURI: "http://www.w3.org/1999/xhtml", addEventListener: noop, removeEventListener: noop, ownerDocument } as unknown as HTMLElement);
+    let now!: ReturnType<typeof useDraftHistory<string>>;
+    const Probe = () => {
+      now = useDraftHistory<string>("비니", isSame);
+      return null;
+    };
+    await act(async () => root.render(createElement(Probe)));
+    await act(async () => now.change("베레모"));
+    const pressed = now;
+    await act(async () => now.change("왕관"));
+    let isDone!: boolean;
+    await act(async () => void (isDone = pressed.settle("베레모")));
+    expect(isDone).toBe(false);
+    expect(now.draft).toBe("왕관");
+    await act(async () => void (isDone = now.settle("왕관")));
+    expect(isDone).toBe(true);
+    await act(async () => root.unmount());
   });
 });

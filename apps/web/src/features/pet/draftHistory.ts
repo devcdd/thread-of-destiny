@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useRef, useState } from "react";
 
 /** 한 번에 되돌릴 수 있는 단계 수. 오래 만져도 앞 모습이 끝없이 쌓이지 않게 가장 오래된 것부터 버린다 */
 export const UNDO_LIMIT = 50;
@@ -30,11 +30,17 @@ export const syncSaved = <T>(history: IDraftHistory<T>, saved: T, isSame: TIsSam
   return isUntouched ? startHistory(saved) : { ...history, saved };
 };
 
+/** 보낸 모습(sent)이 saved로 저장됐을 때 맞춘다. 저장하는 동안 더 고쳤으면 고친 것을 그대로 둔다 */
+export const settleDraft = <T>(history: IDraftHistory<T>, sent: T, saved: T, isSame: TIsSame<T>): IDraftHistory<T> =>
+  isSame(history.draft, sent) ? startHistory(saved) : { ...history, saved };
+
 /** 저장된 모습(saved)에서 시작해 고치는 모습을 들고, 바꾼 것을 한 단계씩 되돌린다. 외형과 집 꾸미기가 같이 쓴다 */
 export const useDraftHistory = <T>(saved: T, isSame: TIsSame<T>) => {
   const [stored, setHistory] = useState(() => startHistory(saved));
   const history = syncSaved(stored, saved, isSame);
   if (history !== stored) setHistory(history);
+  const draftRef = useRef(history.draft);
+  draftRef.current = history.draft;
   const change = (draft: T, isSliding = false) => setHistory(prev => changeDraft(prev, draft, isSame, isSliding));
   return {
     draft: history.draft,
@@ -45,6 +51,11 @@ export const useDraftHistory = <T>(saved: T, isSame: TIsSame<T>) => {
     undo: () => setHistory(undoDraft),
     /** 저장된 모습으로 돌린다. 이것도 되돌릴 수 있다 */
     revert: () => change(saved),
+    /** 보낸 모습이 저장되면 부른다. 저장하는 동안 더 고친 것이 있으면 남겨 두고 false를 돌려준다 */
+    settle: (sent: T, stored: T = sent) => {
+      setHistory(prev => settleDraft(prev, sent, stored, isSame));
+      return isSame(draftRef.current, sent);
+    },
     /** 쌓은 것을 모두 비우고 value에서 다시 시작한다 */
     reset: (value: T) => setHistory(startHistory(value)),
   };

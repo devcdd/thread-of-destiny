@@ -288,15 +288,15 @@ export const PetGame = ({
 
   const saveHome = async () => {
     try {
-      const saved = await putHome.mutateAsync(homeOrderOf(room.draft, knowsSpots));
+      const sent = room.draft;
+      const saved = await putHome.mutateAsync(homeOrderOf(sent, knowsSpots));
       haptic("success");
       petSound.play("save");
       // 화면을 연 뒤에 서버가 예전 버전으로 돌아가면 좌표는 버리고 저장한다.
       if (knowsSpots && saved.homeItems === undefined) toast("놓은 자리는 저장하지 못했어요. 가구를 원래 자리로 돌려놓았어요", "light");
       else toast(`${partnerName}님 방을 꾸며 줬어요`, "success");
       say("우와, 방이 예뻐졌다!", AMBIENT_BUBBLE_MS);
-      room.reset(room.draft);
-      backToCare();
+      if (room.settle(sent)) backToCare();
     } catch (error) {
       toast(error instanceof Error ? error.message : "저장하지 못했어요", "error");
     }
@@ -313,10 +313,10 @@ export const PetGame = ({
         setAcquired({ ids: triedClothes, isGift: false, caption: `${triedClothes.length}개를 사서 입혔어요`, key: Date.now() });
         say(pick(BOUGHT_LINES), AMBIENT_BUBBLE_MS);
       } else toast(`${partnerName}님을 꾸며 줬어요`, "success");
-      look.reset(character);
+      const isDone = look.settle(look.draft, character);
       setIsLookBuying(false);
       // 돌보기에서는 획득 장면이 캐릭터를 덮는다. 상점에서 산 것처럼 새로 입은 모습이 보이는 외형에 남는다.
-      if (triedClothes.length === 0) backToCare();
+      if (isDone && triedClothes.length === 0) backToCare();
     } catch (error) {
       toast(error instanceof Error ? error.message : "저장하지 못했어요", "error");
     }
