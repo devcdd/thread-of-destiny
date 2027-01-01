@@ -1,9 +1,10 @@
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
-import { askPet, callMeet, carePet, checkoutPetItems, claimPetBadges, claimPetLevelReward, deleteMeetKeepsake, drainPetGauge, editSharedRoom, pickPetGender, postMeetFind, postMeetKeepsake, postMinigame, putPartnerCharacter, putPartnerHome, readMeetLetter, renamePet, replyPetMood, sendMeetTalk, setPetMood, swapPetGender, tellPetTask, thankPetMakeover, type IMeetTalk, type IPet, type TPetAction, type TPetGender, type TPetMood, type TPetMoodReply } from "./api";
+import { askPet, callMeet, carePet, checkoutPetItems, claimPetBadges, claimPetLevelReward, deleteMeetKeepsake, drainPetGauge, editSharedRoom, harvestGarden, pickPetGender, pickSeed, postMeetFind, postMeetKeepsake, postMinigame, putPartnerCharacter, putPartnerHome, readMeetLetter, renamePet, replyPetMood, sendMeetTalk, setPetMood, swapPetGender, tellPetTask, thankPetMakeover, waterGarden, type IMeetTalk, type IPet, type TPetAction, type TPetGender, type TPetMood, type TPetMoodReply } from "./api";
 import { type IGifts } from "@/features/gifts/api";
 import { readyCountOf, type IBadges } from "@/features/pet/badges";
 import { withFound, type IFind } from "@/features/pet/meet/finds";
+import type { IGarden } from "@/features/pet/meet/garden";
 import { countedWith, withKeepsake, withoutKeepsake, withReadLetter, type IKeepsakeCounts, type TKeepsakeKind, type TKeepsakePages } from "@/features/pet/meet/keepsakes";
 import { withTalk, type TTalkPages } from "@/features/pet/meet/talk";
 import { sanitizeRoom, type IRoom, type IRoomEdit } from "@/features/pet/room/roomPlan";
@@ -288,6 +289,49 @@ export const useDeleteKeepsakeMutation = (kind: TKeepsakeKind) => {
     mutationFn: deleteMeetKeepsake,
     onSuccess: (_, id) => syncKeepsakes(client, kind, { list: data => withoutKeepsake(data, id), counts: counts => countedWith(counts, kind, id, -1) }),
   });
+};
+
+/** 텃밭이 바뀐 답을 캐시에 넣는다. 바꾸기 전에 시작된 다시 받기가 예전 모습으로 덮지 않게 버린다 */
+const syncGarden = async (client: QueryClient, garden: IGarden) => {
+  await client.cancelQueries({ queryKey: queryKeys.meetGarden });
+  client.setQueryData<IGarden>(queryKeys.meetGarden, garden);
+};
+
+/** 상대가 먼저 거뒀거나 다른 기기에서 물을 줘서 안 됐을 수 있어서, 실패하면 지금 모습을 다시 받는다 */
+const refetchGarden = (client: QueryClient) => client.invalidateQueries({ queryKey: queryKeys.meetGarden });
+
+/** 텃밭에 물을 준다 */
+export const useWaterGardenMutation = () => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: waterGarden,
+    onSuccess: async ({ task, ...garden }) => {
+      await syncGarden(client, garden);
+      await applyTask(client, task);
+    },
+    onError: () => void refetchGarden(client),
+  });
+};
+
+/** 텃밭에서 다 자란 것을 거둔다 */
+export const useHarvestGardenMutation = () => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: harvestGarden,
+    onSuccess: async ({ task, points, ...garden }) => {
+      await syncGarden(client, garden);
+      patchPet(client, prev => ({ ...prev, points }));
+      syncGifts(client, points);
+      await applyTask(client, task);
+    },
+    onError: () => void refetchGarden(client),
+  });
+};
+
+/** 텃밭에 심긴 씨앗을 바꾼다 */
+export const usePickSeedMutation = () => {
+  const client = useQueryClient();
+  return useMutation({ mutationFn: pickSeed, onSuccess: garden => syncGarden(client, garden), onError: () => void refetchGarden(client) });
 };
 
 /** 놀 것을 썼거나 손을 잡은 것처럼 서버가 모르는 일을 알려서 오늘의 할 일로 센다. 놀이는 화면에서 이미 끝나서 실패해도 알리지 않는다 */

@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { queryKeys } from "@/shared/api/queryClient";
-import { getMeetFinds, getMeetKeepsakeCounts, getMeetKeepsakes, getMeetTalks, getPet, getPetBadges, getPetTasks, getSharedRoom } from "./api";
+import { getGarden, getMeetFinds, getMeetKeepsakeCounts, getMeetKeepsakes, getMeetTalks, getPet, getPetBadges, getPetTasks, getSharedRoom } from "./api";
 import type { TKeepsakeKind } from "./meet/keepsakes";
 import { sanitizeRoom } from "./room/roomPlan";
 import { taskRefreshMs } from "./tasks";
@@ -16,6 +16,9 @@ export const useMeetFinds = () => useQuery({ queryKey: queryKeys.meetFinds, quer
 
 /** 오늘의 할 일. 화면을 켜 둔 채 한국 시간으로 자정이 지나면 새로 나온 것을 받는다 */
 export const usePetTasks = () => useQuery({ queryKey: queryKeys.petTasks, queryFn: getPetTasks, refetchInterval: ({ state }) => taskRefreshMs(state.data?.day) });
+
+/** 둘이 키우는 텃밭. 날이 바뀌면 다시 물을 줄 수 있어서 자정이 지나면 새로 받는다 */
+export const useGardenQuery = () => useQuery({ queryKey: queryKeys.meetGarden, queryFn: getGarden, refetchInterval: ({ state }) => taskRefreshMs(state.data?.day) });
 
 /** 만나기에 둘이 남긴 글의 수. 안 읽은 편지 표시와 나무와 철망의 그림이 본다 */
 export const useMeetKeepsakeCounts = () => useQuery({ queryKey: queryKeys.meetKeepsakeCounts, queryFn: getMeetKeepsakeCounts });

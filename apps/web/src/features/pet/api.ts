@@ -1,5 +1,6 @@
 import type { IBadgeClaim, IBadges } from "@/features/pet/badges";
 import type { IFind, IFound } from "@/features/pet/meet/finds";
+import type { IGarden } from "@/features/pet/meet/garden";
 import type { IKeepsake, IKeepsakeCounts, IKeepsakePage, TKeepsakeKind } from "@/features/pet/meet/keepsakes";
 import type { TMinigame } from "@/features/pet/meet/minigame";
 import type { THomeItem } from "@/features/pet/room/homePlan";
@@ -186,6 +187,18 @@ export const deleteMeetKeepsake = (id: string) => request<void>(`/api/pet/meet/k
 interface IWithTask {
   task?: ITaskNews;
 }
+
+/** 둘이 키우는 텃밭 */
+export const getGarden = () => request<IGarden>("/api/pet/meet/garden");
+
+/** 텃밭에 물을 준다. 오늘 이미 줬거나 다 자랐으면 409가 온다 */
+export const waterGarden = () => request<IGarden & IWithTask>("/api/pet/meet/garden/water", { method: "POST" });
+
+/** 다 자란 것을 거둔다. 두 사람 모두 실타래를 받고 다음 씨앗이 심긴다. 상대가 먼저 거뒀으면 409가 온다 */
+export const harvestGarden = (round: number) => request<IGarden & IWithTask & { points: number }>("/api/pet/meet/garden/harvest", { method: "POST", body: JSON.stringify({ round }) });
+
+/** 심긴 씨앗을 다른 것으로 바꾼다. 물을 한 번이라도 줬으면 409가 온다 */
+export const pickSeed = (input: { round: number; plant: string }) => request<IGarden>("/api/pet/meet/garden/seed", { method: "PUT", body: JSON.stringify(input) });
 
 /** 오늘의 할 일 세 가지와 몇 번 했는지 */
 export const getPetTasks = () => request<ITasks>("/api/pet/tasks");

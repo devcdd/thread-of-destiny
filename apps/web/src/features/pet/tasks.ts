@@ -70,7 +70,7 @@ const TOY_LABELS: Record<string, string> = {
   "village:cat": "고양이 쓰다듬기",
   "park:pond": "연못에 돌 던지기",
   "farm:sheepA": "양 쓰다듬기",
-  "farm:sprout": "새싹에 물 주기",
+  "farm:sprout": "텃밭 가꾸기",
   "forest:rabbit": "토끼 쓰다듬기",
   "snow:penguin": "펭귄 쓰다듬기",
   "spa:capybara": "카피바라 쓰다듬기",

@@ -24,7 +24,6 @@ const STONE = "#c5cad6";
 const STONE_LIGHT = "#d9dde6";
 const LIT = "#ffe08a";
 const GLASS = "#cfe6f7";
-const SOIL = "#a9805f";
 const STRAW = "#f0d27a";
 const INK = "#2d2b28";
 
@@ -323,56 +322,6 @@ export const RailFence = () => (
         <path d={`M${x - 8} 1 L${x - 8} -54 C${x - 8} -63 ${x + 8} -63 ${x + 8} -54 L${x + 8} 1 C${x + 3} 3 ${x - 3} 3 ${x - 8} 1 Z`} fill={WOOD} strokeWidth={2.4} />
         <path d={`M${x} -41 v.1 M${x} -18 v.1`} strokeWidth={3.6} />
         <path d={`M${x - 14} 3 C${x - 16} -6 ${x - 7} -8 ${x - 4} -4 C${x - 1} -10 ${x + 9} -9 ${x + 9} -3 C${x + 15} -5 ${x + 17} 1 ${x + 13} 3 C${x + 4} 5 ${x - 6} 5 ${x - 14} 3 Z`} fill={LEAF_DARK} strokeWidth={1.8} />
-      </g>
-    ))}
-  </>
-);
-
-/** 텃밭 한 뙈기. 물을 줄 때마다 한 단계씩 자란다 */
-export const Crop = ({ stage }: { stage: number }) => (
-  <>
-    <path d="M-72 0 C-76 -14 -50 -20 0 -20 C50 -20 76 -14 72 0 C60 12 -60 12 -72 0 Z" fill="#8a5f41" />
-    {[-36, 0, 36].map(x => (
-      <g key={x}>
-        <path d={`M${x - 17} 1 C${x - 16} -12 ${x + 16} -12 ${x + 17} 1 C${x + 8} 6 ${x - 8} 6 ${x - 17} 1 Z`} fill={SOIL} strokeWidth={2.2} />
-        <path d={`M${x - 9} -4 C${x - 5} -6.6 ${x - 1} -7 ${x + 3} -6.6`} stroke="#c9a07c" strokeWidth={2} />
-        <path d={`M${x - 7} 2 v.1 M${x + 6} 0 v.1`} strokeWidth={2.4} strokeOpacity={0.5} />
-      </g>
-    ))}
-    {[-36, 0, 36].map(x => (
-      <g key={x} transform={`translate(${x} -8)`}>
-        {stage === 0 && <path d="M-4 1 C-4 -6 4 -6 4 1 C2 3 -2 3 -4 1 Z" fill="#f0d2a8" strokeWidth={1.7} />}
-        {stage >= 1 && (
-          <>
-            <path d={`M0 2 V${stage === 1 ? -12 : -28}`} strokeWidth={6} />
-            <path d={`M0 2 V${stage === 1 ? -12 : -28}`} stroke="#7dbb7f" strokeWidth={3} />
-          </>
-        )}
-        {stage === 1 && (
-          <>
-            <path d="M0 -12 C-14 -12 -17 -22 -14 -28 C-4 -27 0 -20 0 -12 Z M0 -12 C14 -12 17 -22 14 -28 C4 -27 0 -20 0 -12 Z" fill={LEAF} strokeWidth={2.2} />
-            <path d="M-3 -16 L-10 -24 M3 -16 L10 -24" stroke="#d3ecb8" strokeWidth={1.8} />
-          </>
-        )}
-        {stage >= 2 && (
-          <>
-            <path d="M0 -8 C-16 -6 -24 -18 -22 -28 C-9 -28 -2 -20 0 -8 Z M0 -10 C16 -8 24 -20 22 -31 C9 -31 2 -22 0 -10 Z" fill={LEAF_DARK} strokeWidth={2.2} />
-            <path d="M0 -26 C-12 -28 -14 -42 -8 -50 C0 -46 4 -36 0 -26 Z M0 -26 C8 -28 14 -38 11 -46 C4 -44 0 -36 0 -26 Z" fill={LEAF} strokeWidth={2.2} />
-            <path d="M-4 -13 L-16 -24 M4 -15 L16 -27" stroke="#d3ecb8" strokeWidth={1.8} />
-          </>
-        )}
-        {stage === 3 &&
-          [
-            [-12, -9],
-            [12, -13],
-            [0, -23],
-          ].map(([cx, cy]) => (
-            <g key={cx}>
-              <circle cx={cx} cy={cy} r="8" fill={CORAL} strokeWidth={2.2} />
-              <path d={`M${cx! - 4} ${cy! - 3} C${cx! - 3} ${cy! - 5} ${cx! - 1} ${cy! - 5.4} ${cx! + 1} ${cy! - 5.2}`} stroke="#ffffff" strokeWidth={2} />
-              <path d={`M${cx} ${cy! - 7} l-4 -3 M${cx} ${cy! - 7} l4 -3 M${cx} ${cy! - 7} v-4`} stroke="#5f9a62" strokeWidth={2.2} />
-            </g>
-          ))}
       </g>
     ))}
   </>

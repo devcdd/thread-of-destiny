@@ -22,7 +22,7 @@ describe("놀 것의 소리", () => {
 
   it("따로 적지 않으면 종류를 따르고, 종류로도 모르면 기본 소리다", () => {
     expect(toySoundOf({ id: "cat", kind: "pet" })).toBe("critter");
-    expect(toySoundOf({ id: "sprout", kind: "build" })).toBe("splash");
+    expect(toySoundOf({ id: "fire", kind: "touch" })).toBe("spark");
     expect(toySoundOf({ id: "shellA", kind: "pick" })).toBe("pop");
     expect(toySoundOf({ id: "later", kind: "touch" })).toBe("pop");
   });

@@ -3,7 +3,6 @@ import { Basket, Bench, BigTree, Bloom, Boat, Bush, Lamp, PicnicMat, POND, PoolB
 import {
   Barn,
   CherryTree,
-  Crop,
   FARM_FIELDS,
   HayBales,
   HayStack,
@@ -20,7 +19,6 @@ import {
   SilkLanterns,
   StoneLantern,
   Sunflower,
-  WateringCan,
   Willow,
   WINDMILL_HUB,
   WindmillTower,
@@ -31,8 +29,9 @@ import { Chick, Sheep } from "./venueArtCritters";
 import { Fern } from "./venueArtHill";
 import { bloomColorOf, branches, farBushes, FAR_TREES, FRONT_EDGE, hills, HILLS, posy, road, ROAD, ROAD_EDGE, specks, tufts, wildBlooms, type ILayout } from "./venueLayout";
 import { flat, grow, pieceOf, scatter, stand } from "./venuePieces";
-import { burst, butterflies, ducks, falling, fireflies, lanterns, pacer, pet, PETAL, pond, staged, swing } from "./venueProps";
+import { burst, butterflies, ducks, falling, fireflies, lanterns, pacer, pet, PETAL, pond, swing } from "./venueProps";
 import { appleTree, fishing, glitter, shaker, skipping, swanBoat, windmill } from "./venuePropsField";
+import { gardenBed } from "./venuePropsGarden";
 import { wishes } from "./venuePropsKeepsake";
 
 /** 동네 서쪽으로 이어지는 공원, 벚꽃길, 목장과 호숫가의 그림 배치 */
@@ -230,7 +229,6 @@ export const FARM: ILayout = {
     ...SUNFLOWERS.map(({ x, y, roll }) => grow(<Sunflower k={0.8 + roll * 0.35} />, x, y)),
     stand(<Sheep />, 1200, 700, 36, "sheepA"),
     stand(<Sheep isFlipped />, 1340, 744, 36, "sheepB"),
-    stand(<WateringCan />, 1664, 790, 18),
     stand(<Sign icon="blossom" />, 2088, 640, 10),
     stand(<Sign icon="river" isLeft />, 112, 640, 10),
   ],
@@ -240,7 +238,7 @@ export const FARM: ILayout = {
     grow(<Sunflower k={1.6} />, 640, FRONT_EDGE),
     grow(<Bush leaf="#9ccf9a" k={1.6} />, 1000, FRONT_EDGE),
     ...posy(1290, ["#f6cf5f", "#e8695a", "#ffffff"]),
-    grow(<Sunflower k={1.8} />, 1600, FRONT_EDGE),
+    grow(<Sunflower k={1.8} />, 1790, FRONT_EDGE),
     grow(<Bush k={1.4} />, 1960, FRONT_EDGE),
   ],
   lanterns: [
@@ -259,12 +257,7 @@ export const FARM: ILayout = {
     appleTree("apple"),
     pet("sheepA"),
     pet("sheepB"),
-    staged(
-      "sprout",
-      [0, 1, 2, 3].map(stage => <Crop key={stage} stage={stage} />),
-      "수확하기",
-      [0, 0],
-    ),
+    gardenBed(),
     pacer(<Chick />, 980, 1140, 800, 22, true),
     pacer(<Chick />, 560, 700, 812, 18, true),
     pacer(<Chick />, 1030, 1110, 818, 15, true),

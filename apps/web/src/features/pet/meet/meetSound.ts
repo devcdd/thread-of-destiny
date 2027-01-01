@@ -24,6 +24,8 @@ export type TMeetCue =
   | "leave"
   | "call"
   | "invite"
+  | "water"
+  | "harvest"
   | "start"
   | "stone"
   | "disc"
@@ -71,6 +73,8 @@ export const MEET_CUES: Record<TMeetCue, ICue> = {
   call: { sound: "call" },
   // 답해야 하는 일이라 상대가 한 것 가운데 가장 크다.
   invite: { sound: "invite", mate: 0.85 },
+  water: { sound: "splash", mate: 0.5 },
+  harvest: { sound: "gift", mate: 0.6 },
   start: { sound: "outing" },
   stone: { sound: "clack", mate: 0.7 },
   // 판 위에서 떨어진 돌이 바닥에 닿는 때(index.css의 disc-drop)다.
@@ -105,7 +109,6 @@ export const TOY_SOUNDS: Readonly<Record<string, TSound>> = {
   fish: "splash",
   skip: "splash",
   bucket: "splash",
-  sprout: "splash",
   bubbles: "splash",
   fire: "spark",
   lantern: "spark",

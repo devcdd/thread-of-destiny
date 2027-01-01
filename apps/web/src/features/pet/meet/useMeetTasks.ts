@@ -41,6 +41,7 @@ export const useMeetTasks = ({ hud: { venue, mateAt, isLinked }, finding, isCove
 
   return {
     ...cards,
+    tell,
     /** 지금 들어선 장소에서 할 수 있는 할 일. 잠깐 뒤에 사라진다 */
     notice: notice && isTaskAt(notice, venue, mateAt) ? notice : undefined,
     onUse: ((at, toy, value, isUndo) => {

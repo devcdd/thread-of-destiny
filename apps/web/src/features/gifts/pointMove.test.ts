@@ -15,6 +15,8 @@ describe("pointMoveLabel", () => {
     expect(pointMoveLabel(move("badge", 50, "feed"))).toBe("배지 든든한 밥");
     expect(pointMoveLabel(move("badge", 250, "feed", 2))).toBe("배지 보상 2개");
     expect(pointMoveLabel(move("badge", 50, "not-yet"))).toBe("배지");
+    expect(pointMoveLabel(move("garden", 60, "tulip"))).toBe("텃밭 튤립");
+    expect(pointMoveLabel(move("garden", 60, "not-yet"))).toBe("텃밭");
     expect(pointMoveLabel(move("admin", 500, "이벤트 보상"))).toBe("운영자가 보냄: 이벤트 보상");
   });
 

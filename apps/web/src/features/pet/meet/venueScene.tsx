@@ -100,6 +100,8 @@ export interface IScene {
   setRoom?: (room: IRoom) => void;
   /** 남긴 글을 그리는 바깥 장소만 있다 */
   setKeepsakes?: (...args: Parameters<NonNullable<IProp["setKeepsakes"]>>) => void;
+  /** 텃밭을 그리는 바깥 장소만 있다 */
+  setGarden?: (...args: Parameters<NonNullable<IProp["setGarden"]>>) => void;
 }
 
 /** 화면 폭과 하늘 높이를 1로 본 자리다. scatter는 자리를 정수로 맞춰서 별이 화면 양 끝에만 뜬다 */
@@ -513,6 +515,9 @@ const createOutdoor = (venue: IVenue, look: ILook, isStill: boolean): IScene => 
     spots: () => [],
     setKeepsakes(counts, world) {
       for (const prop of props) prop.setKeepsakes?.(counts, world);
+    },
+    setGarden(garden, play) {
+      for (const prop of props) prop.setGarden?.(garden, play);
     },
     get hasMusic() {
       return props.some(prop => prop.hasMusic?.());

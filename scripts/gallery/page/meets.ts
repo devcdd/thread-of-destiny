@@ -3,6 +3,8 @@ import type { TSky } from "@/features/pet/stageRoom";
 import type { IMeetGpu } from "@/features/pet/meet/meetPainter";
 import type { TMeetStage } from "@/features/pet/meet/meetStage";
 import type { TVenueId } from "@/features/pet/meet/venueIds";
+import { GARDEN, type IGarden } from "@/features/pet/meet/garden";
+import { statureOf } from "@/features/pet/stature";
 import { PER_ROW, type IClip } from "./acts";
 import { cellWidth, type IBoard } from "./board";
 import { passTime, reseed, rest } from "./clock";
@@ -44,16 +46,20 @@ interface IMeetRow {
 
 const loadMeet = async (draft: string | undefined) => {
   const from = <T>(file: string) => import(/* @vite-ignore */ `/src/features/pet/meet/${file}${draft ? `?draft=${draft}` : ""}`) as Promise<T>;
-  const [stage, gpu, plans, venues, routines] = await Promise.all([
+  const [stage, gpu, plans, venues, routines, farm] = await Promise.all([
     from<typeof import("@/features/pet/meet/meetStage")>("meetStage.ts"),
     from<typeof import("@/features/pet/meet/meetGpu")>("meetGpu.ts"),
     from<typeof import("@/features/pet/meet/venuePlans")>("venuePlans.ts"),
     from<typeof import("@/features/pet/meet/venues")>("venues.ts"),
     from<typeof import("@/features/pet/meet/routines")>("routines/index.ts"),
+    from<typeof import("@/features/pet/meet/routines/farm")>("routines/farm.ts"),
   ]);
-  return { ...stage, ...gpu, ...plans, ...venues, ...routines };
+  return { ...stage, ...gpu, ...plans, ...venues, ...routines, ...farm };
 };
 type TMeet = Awaited<ReturnType<typeof loadMeet>>;
+
+/** 물을 한 번 주면 새싹에서 자란 모습으로 넘어가는 텃밭 */
+const SEEDLING: IGarden = { day: "2027-01-01", round: 1, plant: "tomato", growth: 4, watered: { mine: false, partner: false }, bonus: 1, plants: [{ id: "tomato", goal: 9, reward: 80, opensAt: 0, count: 0 }] };
 
 const CLEAR: TSky = { kind: "clear", night: false };
 const RAIN: TSky = { kind: "rain", night: false };
@@ -136,7 +142,12 @@ const openRow = (studio: TStudio, meet: TMeet, gpu: IMeetGpu | undefined, row: I
   const use = () => {
     isUsed = true;
   };
-  const events = { onHud() {}, onSend: (event: { k: string }) => (event.k === "ball" || event.k === "toy") && use(), onFlush() {}, onCare() {}, onHaptic() {}, onUse: use, onMateFind() {}, onWrite: use };
+  const events = { onHud() {}, onSend: (event: { k: string }) => (event.k === "ball" || event.k === "toy") && use(), onFlush() {}, onCare() {}, onHaptic() {}, onUse: use, onMateFind() {}, onWrite: (toyId: string) => (toyId === GARDEN.toy ? water(true) : use()) };
+  /** 텃밭은 서버의 답으로 자라서, 시트에서 물을 준 것처럼 자란 모습을 넘긴다 */
+  const water = (isMine: boolean) => {
+    use();
+    stage.setGarden({ ...SEEDLING, growth: SEEDLING.growth + 1, watered: { mine: isMine, partner: !isMine } }, { did: "water", isMine });
+  };
   const home = pet.furnishedOf({ ...pet.DEFAULT_HOME, furniture: ["clock", "frame", "tulips", "rug", "lamp", "shelf", "plant", "sofa"] }, null);
   const homes = { mine: home, partner: home, ours: pet.EMPTY_ROOM };
   const venue = meet.venueOf(row.venue, homes);
@@ -150,6 +161,7 @@ const openRow = (studio: TStudio, meet: TMeet, gpu: IMeetGpu | undefined, row: I
   const sky = row.sky ?? CLEAR;
   stage.set({ me: row.me ?? PLAIN.female, mate: row.mate?.look ?? PLAIN.male, names: { me: "나", mate: "상대" }, givesWay: false, homes, weather: { mine: sky, partner: sky }, isLoaded: true });
   venue.spawn = spawn;
+  if (!venue.isHome) stage.setGarden(SEEDLING);
   const { mate } = row;
   if (mate) stage.remote({ v: row.venue, x: mate.x, g: mate.ground });
   // 화면이 동그랗게 열리기를 기다린다.
@@ -201,7 +213,7 @@ const readyMeet = async (studio: TStudio) => {
 type TReadyMeet = Awaited<ReturnType<typeof readyMeet>>;
 
 /** 안무가 있는 놀 것을 왼쪽, 오른쪽, 앞에서 쓰는 모습과 상대 캐릭터가 쓰는 모습. 안무가 없는 놀 것도 같은 이름으로 찍을 수 있다 */
-const actRows = ({ OUTDOORS, fitTo, routineOf }: TMeet, who: TWho, looks: TLooks, frames: number): (IMeetRow & { hasRoutine: boolean; seconds: number })[] =>
+const actRows = ({ OUTDOORS, fitTo, routineOf, besideCan }: TMeet, who: TWho, looks: TLooks, frames: number): (IMeetRow & { hasRoutine: boolean; seconds: number })[] =>
   Object.values(OUTDOORS).flatMap(venue =>
     venue.toys.flatMap(toy => {
       const routine = routineOf(venue.id, toy.id);
@@ -210,7 +222,8 @@ const actRows = ({ OUTDOORS, fitTo, routineOf }: TMeet, who: TWho, looks: TLooks
       const from = (x: number, ground: number) => fitTo(venue, toy.x + x, toy.ground + ground);
       const spots = { left: from(-out, 20), right: from(out, 20), front: from(-12, 200), back: from(20, -200), far: from(-toy.reach, 60) };
       // 상대가 쓸 때는 안무에서 설 자리에 상대를 세우고, 나는 가리지 않게 그 뒤 옆에 선다.
-      const stand = routine?.stand ? from(-routine.stand.out * 0.6, routine.stand.front ?? 0) : spots.left;
+      // 물뿌리개는 밭의 오른쪽에만 있다.
+      const stand = toy.kind === "garden" ? besideCan(venue, toy, statureOf(looks.mate.height)) : routine?.stand ? from(-routine.stand.out * 0.6, routine.stand.front ?? 0) : spots.left;
       const base = {
         venue: venue.id,
         isUse: true,
@@ -228,7 +241,10 @@ const actRows = ({ OUTDOORS, fitTo, routineOf }: TMeet, who: TWho, looks: TLooks
           at: fitTo(venue, stand.x - 46, stand.ground - 26),
           mate: { ...stand, look: looks.mate },
           // 상대 화면이 보낸 것처럼 자리와 사건을 같이 받는다.
-          start: (stage: TMeetStage) => stage.remote({ v: venue.id, x: stand.x, g: stand.ground }, [{ k: "toy", id: toy.id, v: 1 }]),
+          start: (stage: TMeetStage) => {
+            stage.remote({ v: venue.id, x: stand.x, g: stand.ground }, [{ k: "toy", id: toy.id, v: 1 }]);
+            if (toy.kind === "garden") stage.setGarden({ ...SEEDLING, growth: SEEDLING.growth + 1, watered: { mine: false, partner: true } }, { did: "water", isMine: false });
+          },
           isUse: false,
         },
       ];

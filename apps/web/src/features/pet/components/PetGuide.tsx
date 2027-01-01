@@ -2,6 +2,7 @@ import { useState, type ComponentType, type CSSProperties } from "react";
 import { haptic } from "@/shared/lib/haptics";
 import { Button, Modal } from "@/shared/ui/ui";
 import { FindBookIcon } from "./FindArt";
+import { GardenIcon } from "./GardenIcons";
 import { IconTab } from "./IconTab";
 import { HoldIcon, MapIcon, MeetIcon, MinigameIcon } from "./MeetIcons";
 import { CareIcon, FaceIcon, HouseIcon, PatIcon, RiceBallIcon, RoomIcon, ShopIcon, TaskIcon } from "./PetIcons";
@@ -29,6 +30,7 @@ const meetTipsOf = (partnerName: string): ITip[] => [
   { icon: HoldIcon, plate: "#f3a6b8", title: "둘이 놀기", text: `${partnerName}님 캐릭터에게 다가가면 손을 잡거나 안아 줄 수 있어요. ${partnerName}님이 없으면 오른쪽 위의 종을 눌러 불러요. 말하기로 한 말은 대화에 남아서 나중에 들어와도 봐요.` },
   { icon: MinigameIcon, plate: "#f5a55a", title: "미니게임", text: `${partnerName}님 캐릭터에게 다가가면 가위바위보, 이심전심, 카드 뒤집기, 오목, 사목을 할 수 있어요. ${partnerName}님이 만나기에 없어도 ${partnerName}님 캐릭터와 할 수 있어요.` },
   { icon: FindBookIcon, plate: "#8fb4e3", title: "줍도감", text: "조개를 줍고 낚시를 하고 인형을 뽑아서 찾은 것을 둘이 같이 모아요. 처음 찾으면 실타래를 받아요. 오른쪽 위의 책을 누르면 모은 것이 보여요." },
+  { icon: GardenIcon, plate: "#f6cf5f", title: "텃밭", text: "목장의 텃밭에 하루에 한 번씩 물을 줘서 둘이 같이 키워요. 같은 날 둘 다 주면 더 많이 자라고, 다 자란 것을 거두면 둘 다 실타래를 받아요." },
   { icon: RoomIcon, plate: "#b9a4e6", title: "우리 방", text: "둘이 함께 꾸미는 방이에요. 꾸미기를 누르고 가구를 끌어서 아무 데나 놓아요. 둘이 가진 가구를 모두 쓸 수 있어요." },
 ];
 

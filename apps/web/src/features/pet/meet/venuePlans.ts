@@ -224,7 +224,7 @@ const FARM: IVenue = {
     { id: "windmill", kind: "touch", x: 1640, ground: 596, verb: "풍차 돌리기", reach: 100, box: [50, 300, 10] },
     { id: "apple", kind: "pick", x: 1900, ground: 614, verb: "사과 따기", reach: 100, box: [70, 250, 12] },
     { id: "sunflowers", kind: "look", x: 330, ground: 716, verb: "해바라기 구경하기", reach: 150 },
-    { id: "sprout", kind: "build", x: 1560, ground: 780, verb: "물 주기", reach: 90, box: [70, 40, 20] },
+    { id: "sprout", kind: "garden", x: 1560, ground: 780, verb: "물 주기", reach: 150, box: [66, 90, 20] },
   ],
   spawn: { x: 1960, ground: 760 },
 };

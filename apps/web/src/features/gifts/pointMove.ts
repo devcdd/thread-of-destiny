@@ -1,5 +1,6 @@
 import { badgeInfoOf } from "@/features/pet/badges";
 import { findItemOf } from "@/features/pet/meet/finds";
+import { isPlantId, plantLabelOf } from "@/features/pet/meet/garden";
 import { itemLabelOf } from "@/features/pet/wardrobe";
 import type { IPointMove } from "./api";
 
@@ -11,6 +12,7 @@ const LABELS: Record<string, (move: TLabelSource) => string> = {
   find: ({ detail }) => `줍도감 ${findItemOf(detail)?.name ?? ""}`.trim(),
   task: () => "오늘의 할 일",
   badge: ({ detail, count }) => (count > 1 ? `배지 보상 ${count}개` : `배지 ${badgeInfoOf(detail)?.name ?? ""}`.trim()),
+  garden: ({ detail }) => `텃밭 ${isPlantId(detail) ? plantLabelOf(detail) : ""}`.trim(),
   level: ({ detail, count }) => (count > 1 || !detail ? `애정 레벨 보상 ${count}개` : detail),
   trip: ({ detail }) => `찾아가기 ${detail}`,
   meet: () => "찾아가기에서 만남",

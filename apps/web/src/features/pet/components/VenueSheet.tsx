@@ -4,6 +4,7 @@ import type { IHome } from "@/features/pet/home";
 import nightMap from "@/features/pet/meet/map/night.webp";
 import dayMap from "@/features/pet/meet/map/day.webp";
 import { drawMapHouse } from "@/features/pet/meet/mapHouse";
+import { GARDEN, gardenTodoOf, type IGarden } from "@/features/pet/meet/garden";
 import { KEEPSAKES } from "@/features/pet/meet/keepsakes";
 import { MAP, MAP_HOUSE, MAP_SPOTS } from "@/features/pet/meet/venueMap";
 import { VENUE_IDS, venueLabelOf, type IHomes, type TVenueId } from "@/features/pet/meet/venues";
@@ -12,10 +13,14 @@ import { haptic } from "@/shared/lib/haptics";
 import { BottomSheet } from "@/shared/ui/BottomSheet";
 import { cx } from "@/shared/ui/ui";
 import { CharacterFace } from "./Character";
+import { HarvestBadge, WaterBadge } from "./GardenIcons";
 import { MailBadge } from "./KeepsakeIcons";
 
 const percent = (value: number, whole: number) => `${(value / whole) * 100}%`;
 const spotStyle = (id: TVenueId): CSSProperties => ({ left: percent(MAP_SPOTS[id][0], MAP.width), top: percent(MAP_SPOTS[id][1], MAP.height) });
+
+/** 이름표의 오른쪽 위 귀퉁이 */
+const BADGE = "absolute bottom-3.5 left-[calc(50%+0.9rem)]";
 
 export interface IMapPerson {
   at: TVenueId;
@@ -31,6 +36,7 @@ export const VenueSheet = ({
   partnerName,
   homes,
   hasMail,
+  garden,
   isNight,
   onPick,
   onClose,
@@ -41,6 +47,8 @@ export const VenueSheet = ({
   homes: IHomes;
   /** 동네 우체통에 안 읽은 편지가 있다 */
   hasMail: boolean;
+  /** 목장의 텃밭. 거둘 것이 있거나 오늘 아직 물을 안 줬으면 목장에 표시한다 */
+  garden: IGarden | undefined;
   isNight: boolean;
   onPick: (id: TVenueId) => void;
   onClose: () => void;
@@ -72,13 +80,14 @@ export const VenueSheet = ({
                 {VENUE_IDS.map(id => {
                   const isHere = id === here;
                   const isMailHere = hasMail && id === KEEPSAKES.letter.venue;
+                  const todo = garden && id === GARDEN.venue ? gardenTodoOf(garden) : undefined;
                   return (
                     <button
                       key={id}
                       type="button"
                       {...OWN_SOUND}
                       disabled={isHere}
-                      aria-label={[venueLabelOf(id, partnerName), isHere && "지금 여기", id === mate.at && `${mate.name} 있음`, isMailHere && "안 읽은 편지 있음"].filter(Boolean).join(", ")}
+                      aria-label={[venueLabelOf(id, partnerName), isHere && "지금 여기", id === mate.at && `${mate.name} 있음`, isMailHere && "안 읽은 편지 있음", todo === "harvest" && "텃밭에 거둘 것 있음", todo === "water" && "텃밭에 오늘 물을 아직 안 줌"].filter(Boolean).join(", ")}
                       onClick={() => {
                         haptic("selection");
                         onPick(id);
@@ -90,7 +99,9 @@ export const VenueSheet = ({
                     >
                       {isHere && <span aria-hidden className="map-ring" />}
                       <span className={cx("game-key relative max-w-full truncate rounded-full px-2.5 py-0.5 text-[0.82rem] font-bold", isHere && "[--key:#ffb65c]")}>{venueLabelOf(id, partnerName)}</span>
-                      {isMailHere && <MailBadge className="absolute bottom-3.5 left-[calc(50%+0.9rem)]" />}
+                      {isMailHere && <MailBadge className={BADGE} />}
+                      {todo === "harvest" && <HarvestBadge plant={garden!.plant} className={BADGE} />}
+                      {todo === "water" && <WaterBadge className={BADGE} />}
                     </button>
                   );
                 })}

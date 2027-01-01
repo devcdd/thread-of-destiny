@@ -10,11 +10,13 @@ import { bathLookOf } from "./bathLook";
 import type { TFindId } from "./finds";
 import { createFlights, flightAt } from "./flights";
 import { createFootsteps } from "./footsteps";
+import type { IGarden, TGardenNews } from "./garden";
 import type { IKeepsakeCounts } from "./keepsakes";
 import type { TSky } from "@/features/pet/stageRoom";
 import { createMeetPainter, TITLE_DELAY, type IMeetFrame, type IMeetGpu, type IShownActor } from "./meetPainter";
 import { playMeetSound, playRoutineSound, playToySound } from "./meetSound";
 import { routineOf } from "./routines";
+import { besideCan, holdsCan } from "./routines/farm";
 import { createUmbrellas, type ISheltered } from "./umbrellas";
 import { createScene, type IScene } from "./venueScene";
 import {
@@ -122,7 +124,7 @@ export interface IMeetEvents {
   onUse: (venue: TVenueId, toyId: string, value: number, isUndo: boolean) => void;
   /** 같은 장소에 있는 상대가 줍도감에 넣을 것을 찾았을 때 */
   onMateFind: (id: TFindId) => void;
-  /** 글을 남기는 놀 것을 썼을 때. 글을 남기기 전에는 아무것도 달리지 않아서 onUse와 onSend는 부르지 않는다 */
+  /** 글을 남기는 놀 것이나 텃밭처럼 시트를 여는 놀 것을 썼을 때. 시트에서 무언가 하기 전에는 바뀐 것이 없어서 onUse와 onSend는 부르지 않는다 */
   onWrite: (toyId: string) => void;
 }
 
@@ -132,7 +134,7 @@ const DUO_ACTS: Record<TDuo, readonly [mine: Parameters<TActor["begin"]>[0], the
   stroke: ["caress", "petted"],
   five: ["five", "five"],
 };
-const TOY_ACTS: Record<Exclude<TToyKind, "ball" | "write">, Parameters<TActor["begin"]>[0]> = { pet: "stroke", build: "stroke", pick: "admire", look: "admire", eat: "eat", play: "cheer", touch: "reach" };
+const TOY_ACTS: Record<Exclude<TToyKind, "ball" | "write" | "garden">, Parameters<TActor["begin"]>[0]> = { pet: "stroke", build: "stroke", pick: "admire", look: "admire", eat: "eat", play: "cheer", touch: "reach" };
 /** 음식을 입에 대고 베어 먹는 시간(초). 다른 놀 것처럼 짧으면 한 입 베어 물고 사라진다 */
 const EAT_SECONDS = 1.9;
 const DUO_CARE: Partial<Record<TDuo, "hug" | "pat" | "love">> = { embrace: "hug", kiss: "love", stroke: "pat" };
@@ -176,8 +178,10 @@ interface IShowing {
   effect: (isSilent: boolean) => void;
 }
 
-/** 글을 남기는 놀 것 옆에 비켜설 때 그 그림의 끝에서 떨어지는 거리. 머리가 그림을 가리지 않는 만큼이다 */
+/** 시트를 여는 놀 것 옆에 비켜설 때 그 그림의 끝에서 떨어지는 거리. 머리가 그림을 가리지 않는 만큼이다 */
 const ASIDE_TOY = 34;
+/** 텃밭에서 이만큼 안에 서 있어야 물을 주러 걸어가거나 거두며 몸짓을 한다 */
+const GARDEN_NEAR = 260;
 /** 손을 잡고 앞서 걷던 쪽이 멈춰서 상대를 기다리는 시간(초) */
 const LEAD_SECONDS = 2.5;
 /** 손을 잡은 둘의 거리가 LINK_GAP에서 이만큼 벗어나면 따라가는 쪽이 자리를 고친다. 캐릭터 배율을 곱해 쓴다 */
@@ -334,6 +338,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   let lastHud = "";
   let nearby: TNearby | undefined;
   let keepsakes: IKeepsakeCounts | undefined;
+  let garden: IGarden | undefined;
 
   const worldOf = (isMine: boolean): IWorld => ({
     ...venue.floor,
@@ -468,6 +473,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     venueId = id;
     scene = next;
     if (keepsakes) scene.setKeepsakes?.(keepsakes);
+    if (garden) scene.setGarden?.(garden);
     venue = scene.venue;
     zoom = zoomOf(scene);
     myWorld = worldOf(true);
@@ -673,7 +679,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
           showing.isDone = true;
           if (isMine) {
             events.onHaptic("soft");
-            events.onUse(venueId, toy.id, value, scene.verbOf(toy) !== toy.verb);
+            // 텃밭은 물을 준 요청에서 서버가 이미 셌다.
+            if (toy.kind !== "garden") events.onUse(venueId, toy.id, value, scene.verbOf(toy) !== toy.verb);
           }
           if (routine.effect !== "landing") showing.effect(false);
         },
@@ -714,7 +721,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       effect: isSilent => {
         // 날씨가 바뀌어 장면을 새로 만들었으면 지금 장면에 낸다.
         const place = own.venue.id === venueId ? scene : own;
-        if (!isSilent) playToySound(toy, place.verbOf(toy) !== toy.verb, who);
+        // 텃밭의 소리는 안무가 낸다.
+        if (!isSilent && toy.kind !== "garden") playToySound(toy, place.verbOf(toy) !== toy.verb, who);
         place.apply(toy.id, value, isSilent ? { ...world, emit: () => {} } : world);
       },
     };
@@ -729,6 +737,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
 
   /** 안무에서 설 자리. 키와 배율만큼 줄이고 늘여서, 작은 캐릭터는 더 다가서고 큰 캐릭터는 조금 떨어져 선다 */
   const standOf = (toy: IToy, { stand }: IRoutine): ISpotAt => {
+    if (toy.kind === "garden") return besideCan(venue, toy, me.stature);
     const from = spotOf(me);
     if (!stand) return from;
     const at = scene.toyAt(toy);
@@ -811,11 +820,11 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     if (!verb) return;
     const at = scene.toyAt(toy);
     me.lookAt(at.x, at.ground - 40, 2);
-    if (toy.kind === "write") {
-      // 앞에 서 있으면 나무나 철망에 새로 달리는 글이 머리에 가린다.
+    if (toy.kind === "write" || toy.kind === "garden") {
+      // 앞에 서 있으면 나무나 철망에 새로 달리는 글과 텃밭에서 자라는 것이 머리에 가린다.
       const side = me.x < toy.x ? -1 : 1;
-      walkMe(fitTo(venue, toy.x + side * ((toy.box?.[0] ?? 0) + ASIDE_TOY), toy.ground + 16), () => me.lookAt(at.x, at.ground - 40, 2));
-      // 놀 것의 소리는 글을 남겼을 때 낸다. 여기서는 시트만 연다.
+      walkMe(toy.kind === "garden" ? besideCan(venue, toy, me.stature) : fitTo(venue, toy.x + side * ((toy.box?.[0] ?? 0) + ASIDE_TOY), toy.ground + 16), () => me.lookAt(at.x, at.ground - 40, 2));
+      // 놀 것의 소리는 글을 남기거나 물을 줬을 때 낸다. 여기서는 시트만 연다.
       playMeetSound("open");
       return events.onWrite(toy.id);
     }
@@ -1527,6 +1536,29 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       if (!input) return;
       scene.setKeepsakes?.(next, isFirst || iris ? undefined : myWorld);
       wake();
+    },
+    /** 둘이 키우는 텃밭. news를 넘기면 이 장소에 텃밭이 있을 때 물을 주거나 거두는 모습을 보여 준다 */
+    setGarden(next: IGarden, news?: TGardenNews) {
+      garden = next;
+      if (!input) return;
+      wake();
+      const toy = venue.toys.find(({ kind }) => kind === "garden");
+      if (!news || !toy || iris) return scene.setGarden?.(next);
+      if (news.did === "harvest") {
+        for (const actor of isMateHere() ? [me, mate] : [me]) {
+          if (actor.isSeated || actor.mode !== "free" || distanceOf(spotOf(actor), toy) > GARDEN_NEAR) continue;
+          actor.settle(actor === me ? myWorld : mateWorld);
+          actor.begin("cheer", undefined, actor.x < toy.x ? 1 : -1);
+        }
+        return scene.setGarden?.(next, { world: myWorld, news });
+      }
+      const routine = routineOf(venueId, toy.id);
+      const isFree = news.isMine ? !mySeat && !me.isSeated && me.mode === "free" : isMateHere() && isMateLive && !mateSeat;
+      const isAwaited = !!routine && isFree && distanceOf(news.isMine ? spotOf(me) : (mate.heading ?? spotOf(mate)), toy) < GARDEN_NEAR;
+      // 상대의 안무는 그 화면이 시작할 때 보내오는 toy 소식으로 돈다.
+      if (news.isMine && isAwaited) playRoutine(toy, routine);
+      if (!isAwaited) playMeetSound("water", news.isMine ? "me" : "mate");
+      scene.setGarden?.(next, { world: myWorld, news, isAwaited, isCanHeld: () => [me, mate].some(actor => holdsCan(actor.show?.shown.held)) });
     },
     goTo,
     duo,
