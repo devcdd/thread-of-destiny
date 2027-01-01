@@ -42,6 +42,8 @@ export const lazyScreen = <P extends object>(load: () => Promise<ComponentType<P
     const isShownRef = useRef(false);
 
     const fetchScreen = async (isAsked: boolean) => {
+      // 이번에 처음 멈춘 것까지 치면 느린 연결에서 다 받기 전에 문서를 끝없이 새로 연다.
+      const wasStuck = isStuck;
       setIsFetching(true);
       let timer: ReturnType<typeof setTimeout> | undefined;
       try {
@@ -59,7 +61,7 @@ export const lazyScreen = <P extends object>(load: () => Promise<ComponentType<P
         setError(undefined);
       } catch {
         // 새로 불러오기 시작했으면 문서가 바뀔 때까지 받는 중으로 둔다.
-        if (isShownRef.current && (isAsked || !isBusy()) && (await reloadForMissingFile({ isAsked: isAsked || isStuck }))) return;
+        if (isShownRef.current && (isAsked || !isBusy()) && (await reloadForMissingFile({ isAsked: isAsked || wasStuck }))) return;
         setError(FAILED);
       } finally {
         clearTimeout(timer);
