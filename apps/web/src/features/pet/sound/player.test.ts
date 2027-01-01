@@ -5,7 +5,7 @@ import type { TSound } from "./recipes";
 
 /** 튼 소리를 세는 가짜 오디오. 실제 AudioContext처럼 처음에는 suspended고 resume이 끝나야 running이 된다 */
 const setup = ({ resumeDelay = 0, session = "auto" as TAudioSession | undefined } = {}) => {
-  const world = { isHidden: false, now: 0, session, opened: 0, started: [] as { rate: number; loudness: number }[], stopped: 0, contexts: [] as { state: string }[] };
+  const world = { isHidden: false, now: 0, session, opened: 0, started: [] as { rate: number; loudness: number; at: number }[], stopped: 0, contexts: [] as { state: string }[] };
   let onVisibility: (() => void) | undefined;
   const createContext = () => {
     world.opened += 1;
@@ -30,7 +30,7 @@ const setup = ({ resumeDelay = 0, session = "auto" as TAudioSession | undefined 
             source.gainNode = node;
             return node;
           },
-          start: () => world.started.push({ rate: source.playbackRate.value, loudness: source.gainNode!.gain.value }),
+          start: (at = 0) => world.started.push({ rate: source.playbackRate.value, loudness: source.gainNode!.gain.value, at }),
           stop: () => (world.stopped += 1),
         };
         return source;
@@ -159,6 +159,29 @@ describe("createSoundPlayer", () => {
     const loudness = world.started.map(({ loudness }) => loudness);
     expect(rates).toEqual([...rates].sort((a, b) => a - b));
     expect(loudness).toEqual([...loudness].sort((a, b) => b - a));
+    expect(world.stopped).toBe(2);
+  });
+
+  it("간격을 길게 주면 그 안에 다시 튼 같은 소리만 거른다", async () => {
+    const { world, player, play } = setup();
+    player.setAllowed(true);
+    await play("splash");
+    world.now += 100;
+    player.play("splash", 0, { gapMs: 250 });
+    player.play("pop", 0, { gapMs: 250 });
+    expect(world.started).toHaveLength(2);
+    world.now += 150;
+    player.play("splash", 0, { gapMs: 250 });
+    expect(world.started).toHaveLength(3);
+  });
+
+  it("작게 내거나 조금 뒤에 낼 수 있고, 기다리는 사이에 화면이 가려지면 끊는다", async () => {
+    const { world, player, play, hide } = setup();
+    player.setAllowed(true);
+    await play("tap");
+    player.play("win", 0, { loudness: 0.5, delay: 0.6 });
+    expect(world.started.at(-1)).toMatchObject({ loudness: 0.5, at: 0.6 });
+    hide(true);
     expect(world.stopped).toBe(2);
   });
 

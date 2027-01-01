@@ -1,7 +1,7 @@
 import { audioSessionType, setAudioSession, type TAudioSession } from "@/shared/lib/audioSession";
 import { renderSound, type TSound } from "./recipes";
 
-/** 같은 소리를 이보다 촘촘히 겹쳐 틀지 않는다 */
+/** 간격을 따로 정하지 않으면 같은 소리를 이보다 촘촘히 겹쳐 틀지 않는다 */
 const MIN_GAP_MS = 60;
 /** 함께 울리는 수. 넘으면 먼저 튼 것을 줄여 끈다 */
 const MAX_VOICES = 3;
@@ -26,6 +26,15 @@ export interface ISoundDevice {
   onVisibility: (listener: () => void) => () => void;
   now: () => number;
   session: { get: () => TAudioSession | undefined; set: (type: TAudioSession) => void };
+}
+
+export interface IPlayOptions {
+  /** 본래 음량에 곱한다. 상대가 한 일처럼 작게 낼 때 1보다 작게 준다 */
+  loudness?: number;
+  /** 같은 소리를 이보다 촘촘히 틀지 않는다(ms) */
+  gapMs?: number;
+  /** 이만큼 뒤에 낸다(초). 그사이 소리를 끄거나 화면이 가려지면 나지 않는다 */
+  delay?: number;
 }
 
 interface IVoice {
@@ -92,7 +101,7 @@ export const createSoundPlayer = (device: ISoundDevice) => {
     return buffer;
   };
 
-  const start = (sound: TSound, step: number, on: AudioContext) => {
+  const start = (sound: TSound, step: number, { loudness = 1, delay = 0 }: IPlayOptions, on: AudioContext) => {
     const oldest = voices.length >= MAX_VOICES ? voices.shift() : undefined;
     if (oldest) {
       oldest.gain.gain.setTargetAtTime(0, on.currentTime, FADE_SECONDS / 3);
@@ -102,14 +111,14 @@ export const createSoundPlayer = (device: ISoundDevice) => {
     source.buffer = bufferOf(sound, on);
     source.playbackRate.value = rateOf(step);
     const gain = on.createGain();
-    gain.gain.value = loudnessOf(step);
+    gain.gain.value = loudnessOf(step) * loudness;
     source.connect(gain).connect(on.destination);
     const voice = { source, gain };
     voices.push(voice);
     source.onended = () => {
       voices = voices.filter(each => each !== voice);
     };
-    source.start();
+    source.start(on.currentTime + delay);
     clearTimeout(idleTimer);
     idleTimer = setTimeout(rest, IDLE_MS);
   };
@@ -129,17 +138,17 @@ export const createSoundPlayer = (device: ISoundDevice) => {
       if (isAllowed && context && context.state !== "running" && !device.isHidden()) ignoreFailure(context.resume());
     },
     /** step은 이어서 누른 횟수다. 0부터 센다 */
-    play(sound: TSound, step = 0) {
+    play(sound: TSound, step = 0, options: IPlayOptions = {}) {
       if (!isAllowed || device.isHidden()) return;
       const at = device.now();
-      if (at - (lastAt.get(sound) ?? -Infinity) < MIN_GAP_MS) return;
+      if (at - (lastAt.get(sound) ?? -Infinity) < (options.gapMs ?? MIN_GAP_MS)) return;
       lastAt.set(sound, at);
       const on = open();
       if (!on) return;
-      if (on.state === "running") return start(sound, step, on);
+      if (on.state === "running") return start(sound, step, options, on);
       ignoreFailure(
         on.resume().then(() => {
-          if (context === on && !device.isHidden() && device.now() - at < STALE_MS) start(sound, step, on);
+          if (context === on && !device.isHidden() && device.now() - at < STALE_MS) start(sound, step, options, on);
         }),
       );
     },

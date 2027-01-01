@@ -19,8 +19,14 @@ describe("renderSound", () => {
     expect(Math.abs(wave.at(-1)!)).toBeLessThan(0.002);
   });
 
-  it("같은 소리는 만들 때마다 같다", () => {
-    expect(renderSound("eat", RATE)).toEqual(renderSound("eat", RATE));
+  it.each(["tap", "pop", "speak", "clack", "flip"] as const)("자주 나는 %s는 더 짧고 더 작다", sound => {
+    const wave = renderSound(sound, RATE);
+    expect(wave.length / RATE).toBeLessThanOrEqual(0.12);
+    expect(peakOf(wave)).toBeLessThanOrEqual(0.101);
+  });
+
+  it.each(["eat", "rustle"] as const)("잡음이 든 %s도 만들 때마다 같다", sound => {
+    expect(renderSound(sound, RATE)).toEqual(renderSound(sound, RATE));
   });
 
   it("샘플레이트가 달라도 길이와 음량이 같다", () => {
