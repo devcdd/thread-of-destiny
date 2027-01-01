@@ -1,3 +1,4 @@
+import { armFaultOf, type TArmFault } from "@/features/pet/armFaults";
 import { BODY_HALF, type TActor } from "@/features/pet/actor";
 import { ARM_POSES, HANDS, HEAD_CENTER, M } from "@/features/pet/body.js";
 import type { IPoint } from "@/features/pet/ink";
@@ -32,8 +33,20 @@ interface ISample {
   layers: string;
   /** 팔의 각도와 팔꿈치를 굽힌 각. 튄 까닭을 볼 때 쓴다 */
   arms: number[];
+  /** 그 프레임의 왼팔과 오른팔이 얼굴을 가리거나 접힌 막대처럼 겹쳤는지 */
+  faults: Record<"L" | "R", TArmFault | undefined>;
 }
 
+/** 팔 하나가 그렇게 보인 동안 */
+export interface IPassage {
+  clip: string;
+  who: string;
+  hand: "L" | "R";
+  act: string;
+  fault: TArmFault;
+  from: number;
+  seconds: number;
+}
 /** 빠르기가 한 프레임에 바뀐 만큼(size)과, 그 프레임에만 앞뒤 프레임보다 더 간 거리(pop). pop이 크면 빠른 것이 아니라 순간이동한 것이다 */
 export interface IJolt {
   clip: string;
@@ -66,7 +79,7 @@ const sampleOf = (pet: TStudio["pet"], actor: TActor, spec: ICharacterSpec, time
     at[joint] = { x: (out.x - floor.x) / place.scale, y: (out.y - floor.y) / place.scale };
   }
   const front = pet.frontArmsOf(figure, pose).join("+");
-  return { time, act: `${actor.act ?? (actor.isWalking ? "걷기" : "서기")}${actor.isBack ? " 뒤" : ""}`, at, layers: front, arms: [pose.armL, pose.foldL, pose.foreL, pose.armR, pose.foldR, pose.foreR, pose.turn] };
+  return { time, act: `${actor.act ?? (actor.isWalking ? "걷기" : "서기")}${actor.isBack ? " 뒤" : ""}`, at, layers: front, arms: [pose.armL, pose.foldL, pose.foreL, pose.armR, pose.foldR, pose.foreR, pose.turn], faults: { L: armFaultOf(pet, figure, pose, place, false), R: armFaultOf(pet, figure, pose, place, true) } };
 };
 
 const farOf = (a: IPoint, b: IPoint) => Math.hypot(a.x - b.x, a.y - b.y);
@@ -120,7 +133,18 @@ const measureClip = (studio: TStudio, who: TWho, looks: TLooks, name: string) =>
   scene.close();
   const jolts: IJolt[] = [];
   const swings: ISwing[] = [];
+  const passages: IPassage[] = [];
   for (const [side, samples] of Object.entries(tracks)) {
+    for (const hand of ["L", "R"] as const) {
+      let open: IPassage | undefined;
+      for (const { time, act, faults } of samples) {
+        const fault = faults[hand];
+        if (!fault || open?.fault !== fault || open.act !== act) open = undefined;
+        if (!fault) continue;
+        if (!open) passages.push((open = { clip: name, who: side, hand, act, fault, from: time, seconds: 0 }));
+        open.seconds += TICK;
+      }
+    }
     if (samples.length < 4) continue;
     for (const joint of JOINTS) {
       // 팔과 머리는 몸에 대고 재야, 장면이 바뀌면서 몸이 통째로 옮겨 간 것이 섞이지 않는다.
@@ -144,7 +168,7 @@ const measureClip = (studio: TStudio, who: TWho, looks: TLooks, name: string) =>
     );
     swings.push({ clip: name, who: side, ...(flips.length ? { flips } : {}), high: Math.max(...hands.map(each => each.high)), wide: Math.max(...hands.map(each => each.wide)) - BODY_HALF, fast: Math.max(...hands.map(each => each.fast)) });
   }
-  return { jolts, swings, tracks };
+  return { jolts, swings, passages, tracks };
 };
 
 /** names의 줄을 모두 잰다. 줄 대신 판의 이름을 적으면 그 판의 줄을 다 잰다 */
@@ -158,7 +182,7 @@ export const measureJolts = (studio: TStudio, who: TWho, looks: TLooks) => async
       found.push({ name, ...measured, ...(keepsTracks ? { tracks } : {}) });
     } catch (error) {
       // 가구가 없거나 벽이 막혀서 지금 할 수 없는 일이 섞여 있어도 나머지는 잰다.
-      found.push({ name, jolts: [], swings: [], skipped: String(error) });
+      found.push({ name, jolts: [], swings: [], passages: [], skipped: String(error) });
     }
     await rest();
   }

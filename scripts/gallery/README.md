@@ -11,6 +11,7 @@ pnpm gallery shoot before           # 모든 판을 찍는다
 pnpm gallery diff before after      # 바뀐 칸만 전, 후, 바뀐 곳을 나란히 붙인다
 pnpm gallery film motion --clips act-duet/embrace1   # 동작 하나를 실제 속도로 도는 그림으로 남긴다
 pnpm gallery jolts act-walk act-duet   # 손, 팔꿈치, 발, 머리가 한 프레임에 튀는 데를 찾는다
+pnpm gallery arms act-care              # 얼굴을 가리거나 막대로 접히거나 늘어진 팔을 찾는다
 ```
 
 찍은 것은 main 체크아웃의 `dist/gallery/<이름>/`에 판마다 PNG와 JSON으로 남는다. 워크트리에서 찍어도 같은 곳에 모이고 git에는 들어가지 않는다.
@@ -34,6 +35,8 @@ pnpm gallery jolts act-walk act-duet   # 손, 팔꿈치, 발, 머리가 한 프�
 판 이름 대신 `act-duet/embrace1`처럼 줄을 고를 수 있고, `--who`, `--wear`, `--mate`, `--mate-wear`는 `shoot`과 같다.
 `--above 3`은 그보다 작게 튄 것을 빼고, `--limit 20`은 나오는 줄 수를 정한다. `--out <파일>`은 JSON으로 남기고, `--tracks`를 붙이면 프레임마다의 자리와 팔 각도까지 넣는다.
 `act-care`, `act-life`처럼 줄이 많은 판은 따로 돌린다. 한꺼번에 돌리면 페이지가 메모리를 다 써서 죽는다.
+
+`arms`는 같은 방법으로 팔이 어색한 동안을 동작마다 더해 긴 순서로 적는다. 하품이나 먹기처럼 손으로 얼굴을 가리는 것이 그 동작인 것은 빼고, `--all`을 주면 모두 적는다. 물건을 든 팔은 보지 않는다.
 
 ## 판
 

@@ -5,8 +5,10 @@
 //   pnpm gallery film <이름> --clips <동작>
 //   pnpm gallery perf
 //   pnpm gallery jolts <판이나 동작>
+//   pnpm gallery arms <판이나 동작>
 
 import { parseArgs } from "node:util";
+import { arms } from "./arms.mjs";
 import { compare } from "./compare.mjs";
 import { film } from "./film.mjs";
 import { measure } from "./perf.mjs";
@@ -65,6 +67,10 @@ const commands = {
   async jolts() {
     if (names.length === 0) throw new Error("잴 판이나 동작을 적어 주세요. 예: pnpm gallery jolts act-walk act-duet/embrace1");
     await jolts(names, { who: values.who, wear: values.wear, mate: values.mate, mateWear: values["mate-wear"], drafts: listOf(values.draft), out: values.out, above: Number(values.above), limit: Number(values.limit), keepsTracks: values.tracks });
+  },
+  async arms() {
+    if (names.length === 0) throw new Error("잴 판이나 동작을 적어 주세요. 예: pnpm gallery arms act-care");
+    await arms(names, { who: values.who, wear: values.wear, mate: values.mate, mateWear: values["mate-wear"], drafts: listOf(values.draft), out: values.out, limit: Number(values.limit), showsAll: values.all });
   },
   async diff() {
     if (names.length !== 2) throw new Error("견줄 이름을 두 개 적어 주세요. 예: pnpm gallery diff before after");
