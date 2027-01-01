@@ -195,12 +195,14 @@ export const PetGame = ({
   const isFilled = isAllFilled(pet.stats);
   const wasFilledRef = useRef(isFilled);
   // 배가 고프거나 상태를 고른 때에는 그 말이 먼저다.
-  const canHint = !partnerMood && !bottomedGaugeOf(pet.stats) && pet.history?.length !== 0;
+  const canHint = !isNaming && !partnerMood && !bottomedGaugeOf(pet.stats) && pet.history?.length !== 0;
   const hasHintedRef = useRef(false);
   // 돌보기 반응이 끝난 뒤에 할 말. 겹치지 않게 한 번에 하나만 한다.
   useEffect(() => {
     if (reaction || mode !== "care") return;
     const isJustFilled = isFilled && !wasFilledRef.current;
+  // 이름을 짓는 창이 덮고 있으면 알려 준 손짓을 못 보고 지나간다.
+  const isNaming = isRenaming || (asksName && !pet.name);
     wasFilledRef.current = isFilled;
     if (isJustFilled) return say("오늘은 이만하면 충분해, 고마워!", AMBIENT_BUBBLE_MS);
     if (!canHint || hasHintedRef.current) return;
