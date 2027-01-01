@@ -1,6 +1,7 @@
 import { bathLookOf } from "@/features/pet/meet/bathLook";
 import { VENUE_IDS, type TVenueId } from "@/features/pet/meet/venueIds";
 import type { ISeat } from "@/features/pet/meet/venues";
+import { statureOf } from "@/features/pet/stature";
 import { cellWidth, type IBoard } from "./board";
 import { reseed, rest } from "./clock";
 import { PLAIN, WHO_LABELS, type TWho } from "./looks";
@@ -54,10 +55,12 @@ const shootSeat = (board: IBoard, { pet }: TStudio, { meet, painter, homes }: TM
   const isBath = seat.kind === "bath";
   const sitters = seat.slots.map((dx, slot) => {
     const who = seat.slots.length === 1 ? board.who : slot === 0 ? "female" : "male";
+    const look = { ...(who === board.who ? board.looks[who] : board.looks.mate), name: "" };
     const actor = pet.createActor({ x: seat.x + dx, ground: seat.ground });
+    actor.setStature(statureOf(look.height));
     actor.setDriven(true);
-    actor.sitAt({ x: seat.x + dx, ground: seat.ground, lift: seat.lift }, 60);
-    const look = { ...board.looks[who], name: "" };
+    // 앱의 soakSeatAt처럼 탕에서는 키만큼 깊이 담근다.
+    actor.sitAt({ x: seat.x + dx, ground: seat.ground, lift: isBath ? seat.lift * actor.stature : seat.lift }, 60);
     return { slot, dx, actor, spec: isBath ? bathLookOf(look, who === "female") : look, name: slot === 0 ? "나" : "상대", waterline: isBath ? seat.ground : undefined, isMine: slot === 0 };
   });
   const [footsteps, umbrellas, marks] = [meet.createFootsteps(), meet.createUmbrellas(true), pet.createMarks()];

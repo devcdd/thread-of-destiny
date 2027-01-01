@@ -35,7 +35,7 @@ const BINDERS = {
 };
 
 /** 동작마다 실제 속도로 도는 그림을 하나씩 남긴다. 시안을 주면 지금 것과 한 장에 나란히 놓인다 */
-export const film = async (name, { clips, drafts = [], painter = "gpu", who, wear, scale = 2, fps = 30, format = "webp" }) => {
+export const film = async (name, { clips, drafts = [], painter = "gpu", who, wear, mate, mateWear, scale = 2, fps = 30, format = "webp" }) => {
   const bind = BINDERS[format];
   if (!bind) throw new Error(`--format은 ${Object.keys(BINDERS).join(", ")} 가운데 하나예요`);
   const out = shotsOf(name);
@@ -49,7 +49,7 @@ export const film = async (name, { clips, drafts = [], painter = "gpu", who, wea
     page.on("console", message => message.type() === "error" && problems.push(message.text()));
     for (const clip of clips) {
       const from = Date.now();
-      const query = new URLSearchParams({ film: clip, painter, fps: String(fps), ...(drafts.length ? { draft: drafts.join() } : {}), ...(who ? { who } : {}), ...(wear ? { wear } : {}) });
+      const query = new URLSearchParams({ film: clip, painter, fps: String(fps), ...(drafts.length ? { draft: drafts.join() } : {}), ...(who ? { who } : {}), ...(wear ? { wear } : {}), ...(mate ? { mate } : {}), ...(mateWear ? { mateWear } : {}) });
       await page.goto(`${gallery.url}?${query}`);
       await page.waitForFunction(() => document.body.dataset.state, undefined, { timeout: 180_000, polling: 100 }).catch(() => problems.push(`${clip} 동작을 3분 안에 준비하지 못했어요`));
       if (problems.length || (await page.evaluate(() => document.body.dataset.state)) !== "done") throw new Error([`${clip} 동작을 찍지 못했어요`, ...problems].join("\n"));

@@ -3,9 +3,10 @@ import { CHEEK, CX, hy } from "@/features/pet/body.js";
 import type { TPetAction } from "@/features/pet/api";
 import type { IPoint } from "@/features/pet/ink";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
+import { statureOf } from "@/features/pet/stature";
 import { cellWidth, type IBoard } from "./board";
 import { passTime, reseed, rest } from "./clock";
-import { MOVING, type TWho } from "./looks";
+import { type TLooks, type TWho, wornLooks } from "./looks";
 import { roomOf, type ICrop, type TStudio } from "./studio";
 import { WORLD } from "./world";
 
@@ -38,7 +39,7 @@ export interface IClip {
   id: string;
   label: string;
   /** cell은 그림 한 칸의 폭(CSS px)이고 looks는 세울 차림이다 */
-  open: (studio: TStudio, who: TWho, cell: number, looks?: typeof MOVING) => IScene;
+  open: (studio: TStudio, who: TWho, cell: number, looks?: TLooks) => IScene;
 }
 
 /** 같이 도는 장면들을 dt만큼 흐르게 한다 */
@@ -99,11 +100,12 @@ interface ISoloRow {
 const soloClip = ({ id, label, start, span, touch, x = 250, crop: view = SOLO_CROP, look, follows, isFree }: ISoloRow): IClip => ({
   id,
   label,
-  open(studio, who, cell, looks = MOVING) {
+  open(studio, who, cell, looks = wornLooks(who)) {
     const ratio = (cell * devicePixelRatio) / view.width;
     reseed();
     const { marks, world, faced } = createCast(studio);
     const actor = studio.pet.createActor({ x, ground: GROUND });
+    actor.setStature(statureOf(looks[who].height));
     actor.setDriven(!isFree);
     actor.update(TICK, world);
     start(actor);
@@ -187,14 +189,15 @@ const walkClips = () => [
     follows: true,
     span: () => strideSpan(150),
     start(lead, mate) {
-      lead.setLink(1);
-      mate.setLink(-1);
+      const apart = mate.x - lead.x;
+      lead.setLink(1, lead.stature < mate.stature, apart / lead.place.scale, mate.stature / lead.stature);
+      mate.setLink(-1, mate.stature < lead.stature, apart / mate.place.scale, lead.stature / mate.stature);
       for (const actor of [lead, mate]) actor.steer(1, 0, 150);
     },
   }),
 ];
 
-/** 가만히 선 캐릭터 그림판의 한 점이 방에서 놓이는 자리 */
+/** 가만히 선 기준 키 캐릭터의 그림판에서 한 점이 방에 놓이는 자리 */
 const onFigure = (x: number, y: number): IPoint => {
   const scale = WORLD.scaleAt(GROUND);
   return { x: 250 + (x - 100) * scale, y: GROUND + (y - 211) * scale };
@@ -204,11 +207,12 @@ const eased = (v: number) => {
   return t * t * (3 - 2 * t);
 };
 
-/** 손가락이 지나는 길을 따라 잡고 끌고 놓는다. path가 비어 있는 때는 손을 뗀 것이다 */
+/** 손가락이 지나는 길을 따라 잡고 끌고 놓는다. path는 기준 키에서 잰 자리이고, 비어 있는 때는 손을 뗀 것이다 */
 const fingerOn = (path: (time: number) => IPoint | undefined) => (): TDuring => {
   let start: IPoint | undefined;
   return (actor, time, world) => {
-    const at = path(time);
+    const point = path(time);
+    const at = point && { x: 250 + (point.x - 250) * actor.stature, y: GROUND + (point.y - GROUND) * actor.stature };
     const now = time * 1000;
     if (at && !start) {
       start = at;
@@ -294,20 +298,21 @@ function pairClip({ id, label, gap, gapFrom, matePhase, span, start, follows }: 
   return {
     id,
     label,
-    open(studio, who, cell, looks = MOVING) {
+    open(studio, who, cell, looks = wornLooks(who)) {
       const ratio = (cell * devicePixelRatio) / DUET_CROP.width;
-      const mateWho: TWho = who === "male" ? "female" : "male";
       reseed();
       const { marks, world, faced } = createCast(studio);
       // 몸을 늘인 시안은 rig.ts에서 FIGURE_SCALE을 내보내고 같은 방에서도 더 작게 놓인다. 서는 거리도 그만큼 줄인다.
       const figureScale = (studio.pet as { FIGURE_SCALE?: number }).FIGURE_SCALE ?? 1;
       const apart = (gapFrom ? (studio.pet as unknown as Record<string, number | undefined>)[gapFrom] : undefined) ?? gap;
-      const half = (apart * WORLD.scaleAt(GROUND) * figureScale) / 2;
+      const statures = [looks[who], looks.mate].map(({ height }) => statureOf(height));
+      const half = (apart * WORLD.scaleAt(GROUND) * figureScale * (statures[0]! + statures[1]!)) / 4;
       const [lead, mate] = [
         { x: 250 - half, ground: GROUND },
         { x: 250 + half, ground: GROUND, phase: matePhase },
       ].map(at => studio.pet.createActor(at)) as [TActor, TActor];
-      for (const actor of [lead, mate]) {
+      for (const [i, actor] of [lead, mate].entries()) {
+        actor.setStature(statures[i]!);
         actor.setDriven(true);
         actor.update(TICK, world);
       }
@@ -330,7 +335,7 @@ function pairClip({ id, label, gap, gapFrom, matePhase, span, start, follows }: 
         },
         shoot(into) {
           const crop = follows ? { ...DUET_CROP, left: (lead.x + mate.x) / 2 - DUET_CROP.width / 2 } : DUET_CROP;
-          return studio.shoot(crop, ratio, { actor: lead, mate, spec: faced(looks[who], lead), mateSpec: faced(looks[mateWho], mate), isShared: true, room, marks, time, isStill: false }, into);
+          return studio.shoot(crop, ratio, { actor: lead, mate, spec: faced(looks[who], lead), mateSpec: faced(looks.mate, mate), isShared: true, room, marks, time, isStill: false }, into);
         },
         close() {},
       };
@@ -354,7 +359,7 @@ const duetClips = (pet: TPet) => [
     label: "걸어가서 안아주기",
     gap: DUO_GAP.embrace + 90,
     span: () => evenly(5),
-    start: (lead, mate) => lead.walkTo({ x: mate.x - DUO_GAP.embrace * WORLD.scaleAt(GROUND), ground: GROUND }, () => playDuo(["embrace", "embrace"], lead, mate, 0)),
+    start: (lead, mate) => lead.walkTo({ x: mate.x - (DUO_GAP.embrace * (lead.place.scale + mate.place.scale)) / 2, ground: GROUND }, () => playDuo(["embrace", "embrace"], lead, mate, 0)),
   }),
 ];
 
@@ -378,7 +383,7 @@ const careClips = () =>
     ([action, label]): IClip => ({
       id: action,
       label,
-      open(studio, who, cell, looks = MOVING) {
+      open(studio, who, cell, looks = wornLooks(who)) {
         const zoom = cell / CARE_VIEW.width;
         const nothing = () => {};
         reseed();
@@ -389,7 +394,7 @@ const careClips = () =>
         stage.resize(cell, Math.round(CARE_VIEW.height * zoom), { zoom, top: -CARE_VIEW.top * zoom }, "fitting");
         const info = pet.ACTIONS.find(each => each.action === action)!;
         const spec = looks[who];
-        const input = { spec, home: pet.DEFAULT_HOME, scene: "room" as const, weather: null, mate: looks[who === "male" ? "female" : "male"], stats: { fullness: 70, energy: 70, happiness: 70 }, staysPut: false, isWaiting: false };
+        const input = { spec, home: pet.DEFAULT_HOME, scene: "room" as const, weather: null, mate: looks.mate, stats: { fullness: 70, energy: 70, happiness: 70 }, staysPut: false, isWaiting: false };
         stage.set(input);
         passTime(200);
         stage.set({ ...input, spec: { ...spec, ...info.poses[0] }, scene: info.scene ?? "room", reaction: { action, key: 1, ms: info.ms } });
@@ -476,11 +481,11 @@ export const soloRow = (board: IBoard, act: TSoloAct): IRow => {
   return { ...row, times: actor => span(actor).times(PER_ROW) };
 };
 
-export const paintSolo = (board: IBoard, rows: IRow[], looks = MOVING) =>
+export const paintSolo = (board: IBoard, rows: IRow[], looks = board.looks) =>
   paintClips(
     board,
     rows.map(({ times, ...row }) => soloClip({ ...row, span: actor => spanOf(times(actor)) })),
     looks,
   );
 
-export const paintDuets = (board: IBoard, picked: typeof DUETS, looks = MOVING, variants?: number) => paintClips(board, variantClips(board.studios[0]!.pet, picked, variants), looks);
+export const paintDuets = (board: IBoard, picked: typeof DUETS, looks = board.looks, variants?: number) => paintClips(board, variantClips(board.studios[0]!.pet, picked, variants), looks);

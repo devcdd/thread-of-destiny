@@ -1,4 +1,4 @@
-import type { MOVING } from "./looks";
+import type { TLooks } from "./looks";
 import type { TStudio } from "./studio";
 
 /** 다 그린 판을 화면에 늘어놓고, 칸마다 이름과 자리를 적어 둔다 */
@@ -8,7 +8,7 @@ export interface IBoard {
   /** 동작 판에 세울 캐릭터 */
   who: "male" | "female";
   /** 동작 판에 세울 두 사람의 차림 */
-  looks: typeof MOVING;
+  looks: TLooks;
   /** 동작 판에서 동작마다 찍을 장수 */
   frames: number;
   /** 동작 판에서 이 줄만 그린다. 비우면 다 그린다 */

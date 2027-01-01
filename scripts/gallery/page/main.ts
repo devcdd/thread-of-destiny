@@ -84,7 +84,9 @@ const run = async () => {
   const studios = [await createStudio(painter)];
   for (const draft of picked) studios.push(await createStudio(painter, draft));
   const who = query.get("who") === "male" ? "male" : "female";
-  const looks = wornLooks(who, query.has("wear") ? JSON.parse(query.get("wear")!) : undefined);
+  const mate = query.get("mate");
+  const wearOf = (name: string) => (query.has(name) ? JSON.parse(query.get(name)!) : undefined);
+  const looks = wornLooks(who, { mate: mate === "male" || mate === "female" ? mate : undefined, wear: wearOf("wear"), mateWear: wearOf("mateWear") });
   if (filmed) return void Object.assign(window, { galleryFilm: createFilm(studios, who, looks, filmed, Number(query.get("fps")) || 30) });
   if (played) return playClip(studios, who, looks, played, query);
   await paint!(createBoard(studios, { who, looks, frames: Number(query.get("frames")) || PER_ROW, rows: query.get("rows")?.split(",").filter(Boolean) }));

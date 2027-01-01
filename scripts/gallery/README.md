@@ -21,7 +21,8 @@ pnpm gallery film motion --clips act-duet/embrace1   # 동작 하나를 실제 �
 - `--painter 2d`: GPU를 못 쓰는 기기의 화면처럼 canvas 2D로 찍는다. 기본은 GPU다.
 - `--draft <이름>`: 시안을 지금 그림 옆에 나란히 그린다.
 - `--who male`: 동작 판에 남자 캐릭터를 세운다. 기본은 여자다.
-- `--wear '{"back":["long","#7a5238"],"hat":["straw","#f6cf5f"]}'`: 동작 판에 세운 캐릭터의 차림(`ICharacterSpec`)을 덧입힌다. 머리와 모자가 다를 때의 동작을 볼 때 쓴다.
+- `--wear '{"back":["long","#7a5238"],"hat":["straw","#f6cf5f"]}'`: 동작 판에 세운 캐릭터의 차림(`ICharacterSpec`)을 덧입힌다. 머리와 모자가 다를 때의 동작을 볼 때 쓴다. `--wear '{"height":150}'`처럼 키(cm)도 바꾼다.
+- `--mate male`, `--mate-wear '{"height":195}'`: 둘이 하는 동작에서 받는 쪽의 성별과 차림을 정한다. 기본은 `--who`와 다른 성별이다. 성별마다 기본 키는 `features/pet/stature.ts`에 있다.
 - `--scale 1`: PNG의 폭을 1580px로 줄인다. 기본은 2배다. 비교할 두 벌은 배율이 같아야 한다.
 - `--frames 24`: 동작 판에서 동작마다 24장을 찍는다. 기본은 8장이고 한 줄에 8장씩 놓인다.
 - `--rows embrace1,embrace2`: 동작 판에서 그 줄만 찍는다. 줄의 이름은 `page/acts.ts`의 `id`다. `venue` 판에서는 찍을 장소를 고른다.
@@ -38,7 +39,7 @@ pnpm gallery film motion --clips act-duet/embrace1   # 동작 하나를 실제 �
 | `furniture-home-room` | 각자의 집에 가구를 놓은 배치를 방째로 본 것. 원래 자리에 놓은 집과 끌어서 놓은 집, 앞으로 끌어올수록 커지는 정도가 나온다 |
 | `furniture-ours`, `furniture-ours-objet` | 우리 방에 놓이는 크기의 가구와 오브제 |
 | `venue` | 만나기의 장소를 휴대폰 화면째로 본 것. `--rows forest-day,spa-night`처럼 장소와 때(`day`, `golden`, `night`)를 붙여 아무 장소나 고른다 |
-| `seat` | 만나기에서 앉는 자리마다 두 사람을 앉힌 모습. 한 사람 자리에는 `--who`로 고른 캐릭터가 앉는다. 자리를 더하거나 앉는 자세를 고친 뒤 엉덩이와 발이 자리에 맞는지 본다. `--rows park/bench,lake`처럼 자리나 장소를 고른다 |
+| `seat` | 만나기에서 앉는 자리마다 두 사람을 앉힌 모습. 한 사람 자리에는 `--who`로 고른 캐릭터가 앉는다. `--wear`와 `--mate-wear`로 키를 바꿔 볼 수 있다. 자리를 더하거나 앉는 자세를 고친 뒤 엉덩이와 발이 자리에 맞는지 본다. `--rows park/bench,lake`처럼 자리나 장소를 고른다 |
 | `seat-wear` | 하의와 다리까지 내려오는 상의마다 남녀를 바닥과 의자에 앉힌 모습. 옷을 더하거나 `features/pet/seated.ts`를 고친 뒤 다리와 자락이 접힌 모양을 본다 |
 | `meet-toy` | 만나기의 무대(`meetStage`)를 그대로 돌려 캐릭터가 놀 것마다 걸어가서 쓰는 모습을 5장씩 늘어놓은 것. 손이 물건에 닿는지 본다. 줄 이름은 `village-cat`처럼 장소와 놀 것의 id다 |
 | `meet-body` | 만나기에서 우산, 물, 먹기, 탈것, 표현, 말풍선, 문과 가구가 몸에 맞물리는 모습. 줄은 `rain`, `hand`, `eat`, `ride`, `wade`, `soak`, `emote`, `say`, `door`, `home`으로 시작한다. 두 판은 줄이 많아서 한 번에 다 찍으면 PNG가 너무 길어진다. `--rows`로 나눠 찍는다 |
@@ -57,7 +58,7 @@ pnpm gallery film motion --clips act-duet/embrace1   # 동작 하나를 실제 �
 - 브라우저: `pnpm gallery`를 띄우고 `움직임 보기`를 누른다. 동작을 고르면 되풀이해서 돌고, 0.5배와 0.25배로 늦추거나 멈출 수 있다. 시안을 같이 고르면 지금 것 옆에 나란히 돈다.
 - 파일: `pnpm gallery film <이름> --clips act-duet/embrace1,act-walk/step`은 동작마다 `dist/gallery/<이름>/act-duet-embrace1.webp`를 남긴다. 한 장씩 그려서 이어 붙여서 기기가 느려도 빠르기가 실제와 같다.
   - `--fps 30`: 초당 장수다. `--format gif`나 `--format mp4`로 바꿀 수 있다. WebP는 `img2webp`(`brew install webp`), 나머지는 `ffmpeg`가 있어야 한다.
-  - `--draft`, `--who`, `--wear`, `--painter`, `--scale`은 `shoot`과 같다.
+  - `--draft`, `--who`, `--wear`, `--mate`, `--mate-wear`, `--painter`, `--scale`은 `shoot`과 같다.
 
 ## 동작을 고칠 때
 

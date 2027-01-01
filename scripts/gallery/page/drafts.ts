@@ -1,5 +1,6 @@
 import { strideSeconds, type TActor } from "@/features/pet/actor";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
+import { statureOf } from "@/features/pet/stature";
 import { DUETS, paintDuets, paintSolo, soloRow, strideOf, type IRow } from "./acts";
 import { cellWidth, type IBoard } from "./board";
 import { reseed, rest } from "./clock";
@@ -47,6 +48,7 @@ const LOOKS: { label: string; looks: TLook[] }[] = [
 
 const stand = (studio: TStudio, x: number, spec: ICharacterSpec) => {
   const actor = studio.pet.createActor({ x, ground: GROUND });
+  actor.setStature(statureOf(spec.height));
   actor.setStill(true);
   actor.setHolding(studio.pet.holdingOf(spec));
   actor.setMind({ fullness: 80, energy: 80, happiness: 80, staysPut: true, isDown: false });
@@ -158,8 +160,9 @@ export const paintDraftActs = async (board: IBoard) => {
     { id: "step", label: "옆으로 걷는 한 걸음", x: 150, follows: true, start: actor => actor.walkTo({ x: 600, ground: GROUND }), times: strideOf(56) },
     { id: "drive", label: "만나기에서 조이스틱으로 걷는 한 걸음", x: 150, follows: true, start: actor => actor.steer(1, 0, 150), times: strideOf(150) },
   ];
-  await paintSolo(board, [soloRow(board, "wave"), ...walks], WORN);
-  await paintDuets(board, DUETS.filter(({ id }) => id === "embrace"), WORN, 2);
+  const looks = { ...WORN, mate: WORN[board.who === "male" ? "female" : "male"] };
+  await paintSolo(board, [soloRow(board, "wave"), ...walks], looks);
+  await paintDuets(board, DUETS.filter(({ id }) => id === "embrace"), looks, 2);
 };
 
 const ROOM_CROP: ICrop = { left: 0, top: 0, width: 360, height: 330 };

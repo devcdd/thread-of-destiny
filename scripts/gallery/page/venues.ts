@@ -1,5 +1,6 @@
 import type { TWhen } from "@/features/pet/stageRoom";
 import type { TVenueId } from "@/features/pet/meet/venueIds";
+import { statureOf } from "@/features/pet/stature";
 import { cellWidth, type IBoard } from "./board";
 import { passTime, reseed, rest } from "./clock";
 import { PLAIN } from "./looks";
@@ -74,6 +75,7 @@ const shootVenue = ({ pet }: TStudio, { meet, painter, homes }: Awaited<ReturnTy
   const world = { ...WORLD, left: from, right: to, back: venue.floor.back, front: venue.floor.front, scaleAt: (at: number) => meet.scaleAt(venue, at) };
   const actors = ([["female", -46, true], ["male", 46, false]] as const).map(([who, dx, isMine]) => {
     const actor = pet.createActor({ x: middle + dx, ground });
+    actor.setStature(statureOf(PLAIN[who].height));
     actor.setStill(true);
     actor.update(0.1, world);
     return { actor, spec: PLAIN[who], name: isMine ? "나" : "상대", isMine };
