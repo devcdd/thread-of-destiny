@@ -196,14 +196,10 @@ func scanSummary(row pgx.Row) (questionSummary, error) {
 	return s, err
 }
 
-func likePattern(q string) string {
-	return "%" + strings.NewReplacer(`\`, `\\`, "%", `\%`, "_", `\_`).Replace(q) + "%"
-}
-
 // questionsPage는 목록을 한 번에 주는 수다. 더 있으면 nextOffset으로 이어 받는다.
 const questionsPage = 200
 
-// searchCond는 찾는 말($2, 빈 말이면 모두)이 질문, 선택지, 글로 쓴 답, 대화 가운데 하나에 있는지다. $3은 likePattern이다.
+// searchCond는 찾는 말($2, 빈 말이면 모두)이 질문, 선택지, 글로 쓴 답, 대화 가운데 하나에 있는지다. $3은 core.LikePattern이다.
 // 각자 답하기에서 아직 열리지 않은 상대의 답은 찾는 것만으로도 드러나서 뺀다.
 const searchCond = `($2 = '' or q.title ilike $3
 	or exists (select 1 from question_options o where o.question_id = q.id and o.label ilike $3)
@@ -228,7 +224,7 @@ func (a *Service) HandleListQuestions(w http.ResponseWriter, r *http.Request) er
 	rows, err := a.DB.Query(r.Context(), `select `+summaryCols+` from questions q
 		where q.couple_id = $4 and (q.archived_at is not null) = $5 and `+searchCond+`
 		order by array_position(`+listSections+`, `+section+`), q.pinned_at desc nulls last, q.archived_at desc nulls last, q.created_at desc, q.id
-		limit $6 offset $7`, u.ID, q, likePattern(q), u.CoupleID, archived, questionsPage+1, offset)
+		limit $6 offset $7`, u.ID, q, core.LikePattern(q), u.CoupleID, archived, questionsPage+1, offset)
 	if err != nil {
 		return err
 	}
@@ -245,7 +241,7 @@ func (a *Service) HandleListQuestions(w http.ResponseWriter, r *http.Request) er
 	elsewhere := 0
 	if q != "" && offset == 0 {
 		if err := a.DB.QueryRow(r.Context(), `select count(*) from questions q where q.couple_id = $4 and (q.archived_at is null) = $5 and `+searchCond,
-			u.ID, q, likePattern(q), u.CoupleID, archived).Scan(&elsewhere); err != nil {
+			u.ID, q, core.LikePattern(q), u.CoupleID, archived).Scan(&elsewhere); err != nil {
 			return err
 		}
 	}

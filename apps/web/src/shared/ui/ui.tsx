@@ -459,6 +459,13 @@ export const PersonDots = ({ mine, partner, className }: { mine?: string; partne
   </span>
 );
 
+export const SearchIcon = ({ className = "size-5" }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" className={className} aria-hidden>
+    <circle cx="10.8" cy="10.8" r="6.3" />
+    <path d="m15.5 15.5 4.5 4.5" />
+  </svg>
+);
+
 export const BackIcon = () => <ChevronIcon direction="left" />;
 
 export const CloseIcon = () => (

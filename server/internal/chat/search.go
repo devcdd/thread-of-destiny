@@ -2,7 +2,6 @@ package chat
 
 import (
 	"net/http"
-	"strings"
 
 	"github.com/jackc/pgx/v5"
 
@@ -10,12 +9,7 @@ import (
 	"thread-of-destiny/server/internal/httpx"
 )
 
-const (
-	searchSize     = 30
-	searchMaxRunes = 100
-)
-
-var likeEscaper = strings.NewReplacer(`\`, `\\`, `%`, `\%`, `_`, `\_`)
+const searchSize = 30
 
 type searchHit struct {
 	message
@@ -29,14 +23,14 @@ func (a *Service) HandleSearch(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	q := strings.TrimSpace(r.URL.Query().Get("q"))
-	if q == "" || len([]rune(q)) > searchMaxRunes {
-		return httpx.Error(http.StatusBadRequest, "찾을 말을 100자 안으로 적어 주세요")
+	q, err := core.ReadSearch(r)
+	if err != nil {
+		return err
 	}
 	rows, err := a.DB.Query(r.Context(), `select `+messageCols+`, coalesce((select title from questions where questions.id = question_id and chat_messages.kind = 'question'), '')
 		from chat_messages where couple_id = $1 and deleted_at is null and (not $2 or seq < $3)
 			and (body ilike $4 or kind = 'question' and question_id in (select id from questions where couple_id = $1 and title ilike $4))
-		order by seq desc limit $5`, core.CurrentUser(r).CoupleID, isOlder, before, "%"+likeEscaper.Replace(q)+"%", searchSize+1)
+		order by seq desc limit $5`, core.CurrentUser(r).CoupleID, isOlder, before, core.LikePattern(q), searchSize+1)
 	if err != nil {
 		return err
 	}

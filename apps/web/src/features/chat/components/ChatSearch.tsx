@@ -1,14 +1,13 @@
-import { useEffect, useState } from "react";
 import type { IChatHit } from "@/features/chat/api";
 import { useChatSearch } from "@/features/chat/queries";
-import { markMatches, snippetOf } from "@/features/chat/searchText";
+import { useSearchText } from "@/shared/hooks/useSearchText";
 import { inkOf } from "@/shared/lib/colors";
 import { formatDateTime } from "@/shared/lib/dates";
 import { LoadMore } from "@/shared/ui/LoadMore";
 import { LoadState } from "@/shared/ui/LoadState";
+import { MarkedText } from "@/shared/ui/MarkedText";
 import { Modal } from "@/shared/ui/ui";
 
-const TYPING_MS = 250;
 const KIND_LABELS: Partial<Record<IChatHit["kind"], string>> = { question: "정하자", gift: "선물", notice: "공지사항" };
 
 /** 채팅에서 말을 찾는다. 고르면 onPick이 그 메시지로 데려간다 */
@@ -24,12 +23,7 @@ export const ChatSearch = ({
   onPick: (hit: IChatHit, q: string) => void;
   onClose: () => void;
 }) => {
-  const [text, setText] = useState(initialQ);
-  const [q, setQ] = useState(initialQ);
-  useEffect(() => {
-    const timer = setTimeout(() => setQ(text.trim()), TYPING_MS);
-    return () => clearTimeout(timer);
-  }, [text]);
+  const { text, setText, q, submit } = useSearchText(initialQ);
   const query = useChatSearch(q);
   const hits = query.data?.pages.flatMap(page => page.hits);
   return (
@@ -45,7 +39,7 @@ export const ChatSearch = ({
         onChange={event => setText(event.target.value)}
         onKeyDown={event => {
           if (event.key !== "Enter" || event.nativeEvent.isComposing) return;
-          setQ(text.trim());
+          submit();
           event.currentTarget.blur();
         }}
         className="h-11 w-full rounded-full border border-line bg-paper/60 px-4 outline-none placeholder:text-muted/70 focus:border-ink/40 [&::-webkit-search-cancel-button]:hidden"
@@ -70,15 +64,7 @@ export const ChatSearch = ({
                     <span className="shrink-0">{formatDateTime(hit.createdAt)}</span>
                   </span>
                   <span className="mt-0.5 line-clamp-2 leading-snug break-keep wrap-break-word">
-                    {markMatches(snippetOf(hit.questionTitle || hit.body, q), q).map((part, index) =>
-                      part.isMatch ? (
-                        <mark key={index} className="bg-transparent font-bold text-thread">
-                          {part.text}
-                        </mark>
-                      ) : (
-                        part.text
-                      ),
-                    )}
+                    <MarkedText text={hit.questionTitle || hit.body} q={q} />
                   </span>
                 </button>
               </li>

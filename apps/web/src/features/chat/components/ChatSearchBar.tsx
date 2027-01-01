@@ -2,8 +2,7 @@ import { useEffect } from "react";
 import type { IChatHit } from "@/features/chat/api";
 import { useChatSearch } from "@/features/chat/queries";
 import { hitsAround } from "@/features/chat/searchHits";
-import { ChevronIcon, CloseIcon, cx } from "@/shared/ui/ui";
-import { SearchIcon } from "./ChatIcons";
+import { ChevronIcon, CloseIcon, cx, SearchIcon } from "@/shared/ui/ui";
 
 // 찾은 말이 보일 자리를 넓히려고 가로는 좁히고, 누르는 자리는 바 높이만큼 둔다.
 const BUTTON = "flex h-11 w-8 shrink-0 items-center justify-center rounded-full text-muted enabled:hover:text-ink enabled:active:opacity-60 disabled:opacity-30";
