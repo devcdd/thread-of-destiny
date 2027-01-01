@@ -223,8 +223,15 @@ func (a *Service) countTask(ctx context.Context, tx pgx.Tx, u core.User, deed ta
 		news.Earned = taskPoints
 		grants := map[string]int{task.key(): taskPoints}
 		if news.isAllDone() {
-			news.Earned += taskBonusPoints
-			grants[taskBonusNote] = taskBonusPoints
+			// 할 일 표가 바뀐 날에는 셋을 다 한 사람에게 할 일 하나가 새로 나올 수 있어서, 덤은 그날 준 적이 없을 때만 준다.
+			var isGiven bool
+			if err := tx.QueryRow(ctx, `select exists (select 1 from point_grants where user_id = $1 and reason = 'task' and day = $2 and note = $3)`, u.ID, day, taskBonusNote).Scan(&isGiven); err != nil {
+				return nil, err
+			}
+			if !isGiven {
+				news.Earned += taskBonusPoints
+				grants[taskBonusNote] = taskBonusPoints
+			}
 		}
 		for note, amount := range grants {
 			if _, err := tx.Exec(ctx, `insert into point_grants (user_id, amount, reason, day, note) values ($1, $2, 'task', $3, $4)`, u.ID, amount, day, note); err != nil {

@@ -240,6 +240,26 @@ func TestTasksCountCareFindsAndTalks(t *testing.T) {
 	}
 }
 
+func TestTaskBonusOncePerDay(t *testing.T) {
+	a := newDBApp(t)
+	me, _ := newTestCouple(t, a)
+	hands, five := petTask{Kind: taskHands, Goal: 1}, petTask{Kind: taskFive, Goal: 1}
+	fixTasks(a, bellTask, hands)
+	tell(t, a, me, ringBell)
+	if got := tell(t, a, me, `{"kind":"hands"}`); got.Done == nil || got.Earned != taskPoints+taskBonusPoints {
+		t.Fatalf("다 했는데 덤이 붙지 않았습니다: %+v", got)
+	}
+
+	// 배포로 할 일 표가 바뀌어 그날의 할 일 하나가 새로 나온 경우다.
+	fixTasks(a, bellTask, five)
+	if got := tell(t, a, me, `{"kind":"five"}`); got.Done == nil || got.Earned != taskPoints || !got.isAllDone() {
+		t.Fatalf("새로 나온 할 일에 덤을 또 줬습니다: %+v", got)
+	}
+	if rows, points := earnedOf(t, a, me.ID); rows != 4 || points != 3*taskPoints+taskBonusPoints {
+		t.Fatalf("할 일로 받은 실타래가 다릅니다: %d줄 %d개", rows, points)
+	}
+}
+
 // 두 판을 해야 끝나게 둬서, 한 판이 두 번 세어지면 드러난다.
 var twoGames = petTask{Kind: taskMinigame, Goal: 2}
 
