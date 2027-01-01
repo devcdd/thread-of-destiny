@@ -84,6 +84,12 @@ pnpm gallery film motion --clips act-duet/embrace1   # 동작 하나를 실제 �
 - `createGait`(`gait.ts`): 걸음이다. 디딘 발을 바닥의 좌표에 붙들어 두고 몸이 그 위를 지나가게 해서 발이 미끄러지지 않는다. 걸음의 박자와 보폭은 여기서, 팔과 몸통은 `actor.ts`의 `stride`에서 고친다. 발이 미끄러지는지는 `actor.test.ts`가 잰다.
 - `ACT_BEAT`(`actor.ts`): 걷다가 시작한 동작과 둘이 하는 동작이 시작하기 전에 서 있는 시간이다.
 - `stepFidget`(`actor.ts`): 가만히 서 있을 때 가끔 하는 몸짓이다. 움직임 줄이기에서는 하지 않는다.
+  - `act-idle` 판의 `shift`, `glance`, `heels`, `tilt`, `swing`, `breath` 줄에서 몸짓을 하나씩 본다.
+- `putHand`(`actor.ts`): 혼자 하는 동작에서 빈손을 그림판의 점으로 보낸다. 입이나 이마처럼 얼굴 앞으로 가는 손에는 `layer: 1`을 준다.
+  - 손이 지나는 길은 `alongHand`로 적는다. 가슴 가운데에서 머리 위로 곧장 올리면 아래팔이 팔꿈치를 크게 돌아 손이 튀니, 빗장뼈나 몸 옆을 지나게 한다.
+- `CHEER_LEAPS`(`actor.ts`): 만세의 변주다. 만나기에서는 어느 것인지를 소식의 `n`으로 보내서 두 화면이 같은 만세를 한다. `act-mood` 판의 `cheer`, `cheer1`, `cheer2` 줄에서 본다.
+- `sitDown`, `riseTo`(`actor.ts`): 의자와 바닥에 내려앉고 일어난다. 물속처럼 깊거나 높은 자리에는 뛰어서 드나든다.
+- `talk`(`actor.ts`): 말풍선이 뜰 때 하던 일 위에 얹는 손짓과 끄덕임이다. 손을 잡았거나 우산을 쓰면 고개만 움직인다.
 
 ## 놀 것의 안무를 만들 때
 

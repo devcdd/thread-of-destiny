@@ -1,4 +1,4 @@
-import { DUO_GAP, LINK_GAP, strideSeconds, type IWorld, type TAct, type TActor } from "@/features/pet/actor";
+import { CHEER_VARIANTS, DUO_GAP, FIDGET_AFTER, FIDGET_SECONDS, ROUGH_LAND, LINK_GAP, strideSeconds, type IWorld, type TAct, type TActor } from "@/features/pet/actor";
 import { CHEEK, CX, hy } from "@/features/pet/body.js";
 import type { TPetAction } from "@/features/pet/api";
 import type { IPoint } from "@/features/pet/ink";
@@ -168,14 +168,36 @@ const lookOf = (pet: TPet, act: TSoloAct) => {
 
 const soloRowOf = (pet: TPet, act: TSoloAct): ISoloRow =>
   act === "sit"
-    ? // 바닥에 뛰어 앉았다가 일어나는 것까지 본다. 앉는 높이는 petStage의 FLOOR_SEAT다.
-      { id: act, label: `${SOLO[act]} sit`, start: actor => actor.sitAt({ x: 250, ground: GROUND, lift: -9 }, 1.8), span: () => evenly(2.7) }
+    ? // 바닥에 앉았다가 일어나는 것까지 본다. 앉는 높이는 petStage의 FLOOR_SEAT다.
+      { id: act, label: `${SOLO[act]} sit`, start: actor => actor.sitAt({ x: 250, ground: GROUND, lift: -9 }, 1.8), span: () => evenly(3.6) }
     : { id: act, label: `${SOLO[act]} ${act}`, look: lookOf(pet, act), start: actor => actor.begin(act, undefined, 1, undefined, onFigure(...AIM[act] ?? [100, 211])), span: actor => evenly(actor.actLeft) };
 
-const moodClips = (pet: TPet) => (["wave", "hop", "dance", "cheer", "show", "land"] as const).map(act => soloClip(soloRowOf(pet, act)));
+const moodClips = (pet: TPet) => [
+  ...(["wave", "hop", "dance", "cheer", "show", "land"] as const).map(act => soloClip(soloRowOf(pet, act))),
+  ...Array.from({ length: CHEER_VARIANTS - 1 }, (_, i) =>
+    soloClip({ ...soloRowOf(pet, "cheer"), id: `cheer${i + 1}`, label: `만세 cheer ${i + 1}`, start: actor => actor.begin("cheer", undefined, 1, undefined, undefined, i + 1) }),
+  ),
+  soloClip({ id: "adore", label: "빈손으로 하는 사랑해 love", start: actor => actor.begin("love"), span: actor => evenly(actor.actLeft) }),
+  soloClip({ id: "rough", label: "어지러운 채로 떨어진 착지 land", start: actor => actor.begin("land", ROUGH_LAND), span: () => evenly(ROUGH_LAND + 0.2) }),
+  soloClip({ id: "talk", label: "옆의 상대에게 말하기 talk", start: actor => actor.talk(1), span: () => evenly(1.9) }),
+];
+
+/** 가만히 서 있을 때 하는 몸짓. 배우가 무작위로 고르는 것을 난수를 정해 주어 하나씩 불러낸다 */
+const fidgetClips = () =>
+  Object.entries(FIDGET_SECONDS).map(([name, seconds], i, all) =>
+    soloClip({
+      id: name,
+      label: `가만히 있을 때 ${name}`,
+      start: () => {},
+      span: () => afterStart(FIDGET_AFTER, FIDGET_AFTER + seconds + 0.3),
+      touch: () => (_, __, world) => void (world.random = () => (i + 0.5) / all.length),
+    }),
+  );
 
 const idleClips = (pet: TPet) => [
   ...(["yawn", "look", "sit", "hungry", "sulk", "admire", "stroke", "reach"] as const).map(act => soloClip(soloRowOf(pet, act))),
+  soloClip({ id: "chair", label: "옆의 의자로 옮겨 앉기", x: 220, start: actor => actor.sitAt({ x: 260, ground: GROUND - 6, lift: 24 }, 1.4), span: () => evenly(3.6) }),
+  ...fidgetClips(),
   soloClip({ id: "rest", label: "가만히 서 있기", start: () => {}, span: () => evenly(6) }),
   soloClip({ id: "roam", label: "혼자 놀기", x: 250, follows: true, isFree: true, start: () => {}, span: () => evenly(14) }),
 ];

@@ -91,6 +91,7 @@ const BODY_ROWS: IMeetRow[] = [
   { id: "rain-walk", label: "우산을 쓰고 걷기", venue: "park", at: { x: 760, ground: 740 }, sky: RAIN, start: stage => stage.steer(1, 0), times: SHOTS },
   { id: "rain-wave", label: "우산을 쓰고 인사", venue: "park", at: { x: 760, ground: 740 }, sky: RAIN, start: stage => stage.emote("wave"), times: SHOTS },
   { id: "rain-pair", label: "우산을 같이 쓰기", venue: "park", at: { x: 740, ground: 740 }, sky: RAIN, mate: { x: 785, ground: 740 }, start: still, times: SHOTS },
+  ...(["cheer", "love", "dance"] as const).map((name): IMeetRow => ({ id: `rain-${name}`, label: `우산을 쓰고 ${name}`, venue: "park", at: { x: 760, ground: 740 }, sky: RAIN, start: stage => stage.emote(name), times: SHOTS })),
   { id: "rain-meet", label: "다가온 상대와 우산을 같이 쓰기 시작할 때", venue: "park", at: { x: 740, ground: 740 }, sky: RAIN, mate: { x: 900, ground: 740 }, start: stage => stage.remote({ v: "park", x: 785, g: 740 }), times: SHOTS },
   { id: "hand-left", label: "왼쪽에 있는 고양이 쓰다듬기", venue: "village", at: { x: 1425, ground: 656 }, start: stage => stage.goTo("cat"), isUse: true, times: USES },
   { id: "hand-front", label: "고양이 앞에 겹쳐 서서 쓰다듬기", venue: "village", at: { x: 1362, ground: 668 }, start: stage => stage.goTo("cat"), isUse: true, times: USES },
