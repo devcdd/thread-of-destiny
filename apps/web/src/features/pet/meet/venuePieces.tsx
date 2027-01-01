@@ -58,9 +58,13 @@ export interface IPiece {
   catchesSnow: boolean;
   /** 바람에 기우는 정도. 높이 1마다 옆으로 밀리는 거리다 */
   sway?: number;
+  /** 밑동을 잡고 흔들어 기운 정도. 높이 1마다 오른쪽으로 밀리는 거리다 */
+  lean?: number;
   isHidden?: boolean;
   /** 잠깐 그리지 않는 부분의 data-part. 딴 열매나 손에 든 낚싯대다 */
   taken?: string;
+  /** 안무가 움직이는 부분의 data-part마다 축에서 돌린 각(rad)과 축에서 위로 늘인 배율 */
+  moved?: Record<string, { turn?: number; grow?: number }>;
   squash?: ISpring;
 }
 
@@ -180,11 +184,21 @@ export const drawPiece = (ctx: CanvasRenderingContext2D, kiln: TStillKiln, piece
   if (piece.shadow > 0) contactShadow(ctx, piece.x, piece.ground + 1, piece.shadow * 1.12, Math.max(5, piece.shadow * 0.2), 0.34);
   ctx.save();
   ctx.translate(piece.x, piece.y);
-  if (piece.sway) ctx.transform(1, 0, windAt(time, piece.x) * piece.sway, 1, 0, 0);
+  if (piece.sway) ctx.transform(1, 0, windAt(time, piece.x) * piece.sway - (piece.lean ?? 0), 1, 0, 0);
   if (piece.squash) ctx.scale(1 - piece.squash.p * 0.6, 1 + piece.squash.p);
   for (const run of piece.runs) {
     if (hidden?.has(run.part) || (piece.taken !== undefined && run.part === piece.taken)) continue;
     const sway = SWAYS[run.part];
+    const moved = piece.moved?.[run.part];
+    if (moved) {
+      ctx.save();
+      turn(ctx, run.pivot[0], run.pivot[1], moved.turn ?? 0);
+      if (moved.grow !== undefined) stretch(ctx, run.pivot[1], 0.5 + 0.5 * moved.grow, moved.grow);
+      sway?.(ctx, time + piece.x * 0.013, run.pivot[0], run.pivot[1]);
+      kiln.draw(ctx, run.inks);
+      ctx.restore();
+      continue;
+    }
     if (!sway) {
       kiln.draw(ctx, run.inks, piece.isFlat, piece.catchesSnow);
       continue;

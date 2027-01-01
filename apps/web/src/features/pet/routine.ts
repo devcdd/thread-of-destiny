@@ -55,6 +55,8 @@ export interface IHandShape {
   layer?: TArmLayer;
   /** 손이 따라오는 빠르기. 휘두를 때는 12쯤으로 올린다 */
   hz?: number;
+  /** 팔꿈치가 따라오는 빠르기. 도구를 크게 휘두르면 손만 앞서가서 팔이 뒤집히니 손만큼 올린다 */
+  elbowHz?: number;
 }
 
 export interface ICarry {
@@ -171,8 +173,8 @@ export interface IMoves {
   hand: (hand: THand, to: IPoint, shape?: IHandShape) => void;
   /** 손이 갈 점 대신 관절을 바로 정한다. raise는 팔을 바깥으로 든 각, fold는 팔꿈치를 굽힌 각이고 양수면 위로 꺾는다 */
   arm: (hand: THand, joints: { raise: number; fold?: number; reach?: number; fore?: number }, shape?: Omit<IHandShape, "elbow">) => void;
-  /** 지금 손바닥이 놓인 그림판의 점 */
-  palm: (hand: THand) => IPoint;
+  /** 지금 손바닥이 놓인 그림판의 점과, 내린 손을 0으로 본 각(rad) */
+  palm: (hand: THand) => IPoint & { angle: number };
   pose: (stance: IStance, hz?: number) => void;
   /** 한 발을 선 자리에서 옮긴 거리. x는 놀 것 쪽, y는 위쪽이 양수다. 부르지 않은 발은 몸이 어디로 가든 바닥에 붙어 있다 */
   step: (foot: THand, to: { x?: number; y?: number }) => void;
@@ -220,8 +222,8 @@ export interface IRoutine {
   /** 손이 닿은 뒤 to에 이르기 전에 다시 누르면 from으로 돌아가 이어서 한다. 효과도 다시 낸다 */
   again?: { from: number; to: number };
   play: (moves: IMoves) => void;
-  /** 모래성처럼 놀 것의 값마다 하는 동작이 다르면, 그 값에서 달라지는 것 */
-  by?: (value: number) => Partial<Pick<IRoutine, "seconds" | "hit" | "play">>;
+  /** 모래성을 쌓는 단계나 불을 켜고 끄는 것처럼 놀 것의 값마다 하는 동작이 다르면, 그 값에서 달라지는 것 */
+  by?: (value: number) => Partial<Pick<IRoutine, "seconds" | "hit" | "loop" | "play">>;
 }
 
 export const routineFor = (routine: IRoutine, value: number): IRoutine => (routine.by ? { ...routine, ...routine.by(value) } : routine);
@@ -359,13 +361,13 @@ export const createPerformance = (routine: IRoutine, scenery: IScenery, side: -1
       }
       return point;
     },
-    hand: (hand, to, { elbow, layer = 0, hz = HAND_HZ } = {}) => {
+    hand: (hand, to, { elbow, layer = 0, hz = HAND_HZ, elbowHz = ELBOW_HZ } = {}) => {
       const from = palmOf(pose, isRight(hand));
       const at = (reaches[hand] ??= { x: { p: from.x, v: 0 }, y: { p: from.y, v: 0 }, elbow: { p: now(named("arm", hand)), v: 0 } });
       springTo(at.x, to.x, hz, 1, dt);
       springTo(at.y, to.y, hz, 1, dt);
       const solve = (raise?: number) => handTo(isRight(hand), at.x.p, at.y.p, { elbow: raise, bend: now("bend"), bow: now("bow"), turn: now("turn") + now("twist") });
-      springTo(at.elbow, elbow ?? solve().angle, ELBOW_HZ, 1, dt);
+      springTo(at.elbow, elbow ?? solve().angle, elbowHz, 1, dt);
       const { angle, reach, fold, fore } = solve(at.elbow.p);
       put(named("arm", hand), angle);
       put(named("reach", hand), reach);
