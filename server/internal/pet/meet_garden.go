@@ -105,6 +105,10 @@ func (b gardenBed) isGrown() bool {
 // lockGarden은 커플의 텃밭을 잠그고 읽는다. 아직 쓴 적이 없으면 첫 씨앗을 심어 둔다.
 func lockGarden(ctx context.Context, tx pgx.Tx, coupleID string) (gardenBed, error) {
 	var bed gardenBed
+	// 연결 끊기는 사람의 행을 먼저 잠그고 텃밭을 지운다. 차례가 다르면 서로 기다리다 한쪽이 실패한다.
+	if err := lockCouple(ctx, tx, coupleID); err != nil {
+		return bed, err
+	}
 	if _, err := tx.Exec(ctx, `insert into meet_gardens (couple_id, plant) values ($1, $2) on conflict do nothing`, coupleID, gardenPlants[0].id); err != nil {
 		return bed, err
 	}

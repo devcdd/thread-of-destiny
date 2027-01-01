@@ -4,6 +4,7 @@ import (
 	"context"
 	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"sync"
 	"testing"
@@ -361,6 +362,62 @@ func TestGardenTaskIsAlwaysPossible(t *testing.T) {
 			}
 		})
 	}
+}
+
+// 연결 끊기는 두 사람의 행을 잠근 뒤에 텃밭을 지운다. 텃밭을 먼저 잠근 채 사람의 행을 기다리면 서로 기다리다 한쪽이 실패한다.
+func TestGardenWaitsForPeopleBeforeLocking(t *testing.T) {
+	for name, c := range map[string]struct {
+		growth int
+		run    func(a *Service, u core.User) *httptest.ResponseRecorder
+	}{
+		"물 주기": {0, func(a *Service, u core.User) *httptest.ResponseRecorder { return call(a.HandleWaterGarden, u, "") }},
+		"거두기": {gardenPlants[0].goal, func(a *Service, u core.User) *httptest.ResponseRecorder {
+			return call(a.HandleHarvestGarden, u, `{"round":1}`)
+		}},
+	} {
+		t.Run(name, func(t *testing.T) {
+			ctx := context.Background()
+			a := newDBApp(t)
+			me, _ := newTestCouple(t, a)
+			growTo(t, a, me, gardenPlants[0].id, c.growth)
+			unlink, err := a.DB.Begin(ctx)
+			if err != nil {
+				t.Fatal(err)
+			}
+			defer unlink.Rollback(ctx)
+			if _, err := unlink.Exec(ctx, `select 1 from users where couple_id = $1 order by id for update`, me.CoupleID); err != nil {
+				t.Fatal(err)
+			}
+			done := make(chan *httptest.ResponseRecorder, 1)
+			go func() { done <- c.run(a, me) }()
+			waitForLock(t, a)
+			_, err = unlink.Exec(ctx, `select 1 from meet_gardens where couple_id = $1 for update nowait`, me.CoupleID)
+			unlink.Rollback(ctx)
+			rec := <-done
+			if err != nil {
+				t.Errorf("사람의 행을 기다리면서 텃밭을 잠갔습니다: %v", err)
+			}
+			if rec.Code != http.StatusOK {
+				t.Errorf("잠금이 풀리면 되어야 합니다: %d %s", rec.Code, rec.Body)
+			}
+		})
+	}
+}
+
+// waitForLock은 a의 DB에서 누군가 잠금을 기다리기 시작할 때까지 기다린다.
+func waitForLock(t *testing.T, a *Service) {
+	t.Helper()
+	for range 200 {
+		var isWaiting bool
+		if err := a.DB.QueryRow(context.Background(), `select exists (select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock')`).Scan(&isWaiting); err != nil {
+			t.Fatal(err)
+		}
+		if isWaiting {
+			return
+		}
+		time.Sleep(10 * time.Millisecond)
+	}
+	t.Fatal("잠금을 기다리는 요청이 없습니다")
 }
 
 // 탈퇴도 연결을 끊는 것처럼 couples부터 지운다(account/users.go).
