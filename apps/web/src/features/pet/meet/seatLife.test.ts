@@ -1,5 +1,9 @@
 import { describe, expect, it } from "vitest";
+import { createActor, type IWorld } from "@/features/pet/actor";
+import { armFaultOf } from "@/features/pet/armFaults";
 import { GROUND, M, SEAT_DROP } from "@/features/pet/body.js";
+import { sanitizeCharacter } from "@/features/pet/components/Character";
+import { figureOf, frontArmsOf, palmOf, warpOf } from "@/features/pet/rig";
 import { alonePose, COZY_FROM, cozyBeatAt, isCozySeat, pairedPose, sightOf, type ISeatedPair } from "./seatLife";
 import { OUTDOORS } from "./venuePlans";
 import { scaleAt } from "./venues";
@@ -71,6 +75,55 @@ describe("나란히 앉은 둘", () => {
   it("누가 말하면 서로 본다", () => {
     expect(sideOf(8, 0, [1, 1], { isTalking: true }).pose.yaw).toBeGreaterThan(0.3);
     expect(sideOf(8, 1, [1, 1], { isTalking: true }).pose.yaw).toBeLessThan(-0.3);
+  });
+});
+
+describe("앉은 사람의 손", () => {
+  /** 앉혀 놓고 seconds 동안 poseAt의 모습을 얹으며, 한 프레임에 손이 간 가장 먼 거리와 팔이 어색한 까닭을 모은다 */
+  const watch = (seconds: number, poseAt: (t: number) => ReturnType<typeof alonePose>) => {
+    const world: IWorld = { left: 0, right: 400, back: 200, front: 400, top: 0, scaleAt: () => 0.6, emit: () => {}, say: () => {}, haptic: () => {}, hasMusic: false, random: () => 0.5 };
+    const actor = createActor({ x: 200, ground: 300 });
+    const figure = figureOf(sanitizeCharacter(undefined));
+    actor.setDriven(true);
+    actor.update(DT, world);
+    actor.sitAt({ x: 200, ground: 300, lift: 2 }, 1e6);
+    for (let t = 0; t < 2; t += DT) actor.update(DT, world);
+    expect(actor.isSeated).toBe(true);
+    const handsOf = () => [false, true].map(isRight => palmOf(actor.pose, isRight));
+    let was = handsOf();
+    let fastest = 0;
+    let highest = Infinity;
+    const faults: string[] = [];
+    for (let t = 0; t < seconds; t += DT) {
+      const cue = poseAt(t);
+      actor.setSeatPose(cue?.pose, cue?.nudge ?? 0);
+      actor.update(DT, world);
+      const hands = handsOf();
+      for (const [i, hand] of hands.entries()) {
+        fastest = Math.max(fastest, Math.hypot(hand.x - was[i]!.x, hand.y - was[i]!.y));
+        highest = Math.min(highest, hand.y);
+        const fault = hand.y < M.yw + 20 ? armFaultOf({ frontArmsOf, warpOf }, figure, actor.pose, actor.place, i === 1) : undefined;
+        if (fault && fault !== "cover") faults.push(`${t.toFixed(2)}초 ${i ? "오른팔" : "왼팔"} ${fault}`);
+      }
+      was = hands;
+    }
+    return { fastest, highest, faults };
+  };
+  const PIER = { seat: "lake/pier", kind: "floor", sight: "stars" } as const;
+
+  it.each(([[158, 178], [178, 158], [200, 140], [140, 200]] as const).flatMap(pair => ([0, 1] as const).map(slot => [...pair, slot] as [number, number, 0 | 1])))("키가 %i와 %i인 둘이 밤의 선착장에 오래 앉아 있어도 %i번 칸의 손이 튀거나 팔이 막대로 접히지 않는다", (left, right, slot) => {
+    // 기대기부터 어깨 감싸기를 지나 다음 별 보기까지 본다.
+    const { fastest, highest, faults } = watch(105, t => sideOf(t, slot, [left / 173, right / 173], PIER));
+    expect(faults).toEqual([]);
+    expect(fastest).toBeLessThan(7);
+    expect(highest).toBeLessThan(75);
+  });
+
+  it("혼자 앉아 별을 가리켜도 손이 튀거나 팔이 막대로 접히지 않는다", () => {
+    const { fastest, highest, faults } = watch(36, t => alonePose({ ...PIER, t }, DT));
+    expect(faults).toEqual([]);
+    expect(fastest).toBeLessThan(7);
+    expect(highest).toBeLessThan(30);
   });
 });
 

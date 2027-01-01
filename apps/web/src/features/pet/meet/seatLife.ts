@@ -1,8 +1,8 @@
 import type { TMark } from "@/features/pet/actor";
-import { CROWN, GROUND, KNEEL_DROP, M, MOUTH_Y, SEAT_DROP } from "@/features/pet/body.js";
+import { CROWN, GROUND, KNEEL_DROP, M, MOUTH_Y, SEAT_DROP, SHOULDER } from "@/features/pet/body.js";
 import type { ISeatHand, ISeatPose } from "@/features/pet/seatPose";
 import type { TSky } from "@/features/pet/stageRoom";
-import { clamp, ease, easeOut, pulse, track } from "@/features/pet/timing";
+import { clamp, ease, pulse, track } from "@/features/pet/timing";
 import type { ISeat, TSeatKind, TVenueId } from "./venues";
 
 /**
@@ -58,6 +58,8 @@ const SCOOT = { from: 2.2, rest: 2.75, again: 3.15, to: 3.7 } as const;
 export const COZY_FROM = 4.2;
 /** 한 모습을 이어 가는 시간(초)의 가장 짧은 것과 더해질 폭 */
 const HOLD = { min: 10, spread: 5 } as const;
+/** 크게 들거나 상대의 등 뒤로 두르는 손을 옮기는 빠르기. 각도로 옮기면 내릴 때 접힌 팔이 휘둘린다 */
+const HAND_HZ = 4;
 const COME = 1.3;
 const LEAVE = 1;
 
@@ -132,6 +134,19 @@ export const startCue = (beat: number) => {
 };
 type TCue = ReturnType<typeof startCue>;
 
+/**
+ * 무릎에서 바깥을 둘러 올라가는 손. angle은 어깨에서 손을 본 각(옆이 0, 위가 양수)이고 far는 어깨에서 떨어진 거리다.
+ * 곧장 올리면 손이 어깨를 스치면서 팔이 막대로 접히거나 팔꿈치가 손 위로 솟는다
+ */
+const aroundHand = (toward: -1 | 1, angle: number, far: number, k: number, elbow: number): ISeatHand => ({
+  x: 100 + toward * (100 - SHOULDER[0]! + far * Math.cos(angle)),
+  y: SHOULDER[1]! - far * Math.sin(angle),
+  k: Math.min(1, 3 * k),
+  elbow,
+});
+/** 무릎에 얹은 손의 각과, 둘러 올라갈 때 어깨에서 떨어지는 거리 */
+const FROM_LAP = { angle: -1.6, far: 60 } as const;
+
 interface ILook {
   u: number;
   dt: number;
@@ -147,16 +162,18 @@ const look = ({ pose, emit, reach }: TCue, sight: TSight, { u, dt, on, toward, i
   const drift = Math.sin(t * 0.55);
   switch (sight) {
     case "stars": {
+      pose.handHz = HAND_HZ;
       pose.turn = toward * 0.2 * on;
       pose.yaw = toward * (0.34 + 0.08 * drift) * on;
       pose.pitch = -0.55 * on;
       pose.headY = -1.5 * on;
       if (u > 1.6 && u < 5.5) pose.face = "smile";
       if (!isLead) break;
-      const point = track(u, [[0.9, 0], [1.7, 1, easeOut], [4.4, 1], [5.3, 0]]);
+      const point = track(u, [[0.5, 0], [2, 1], [4.2, 1], [5.9, 0]]);
       // 별에서 별로 손끝을 옮겨 별자리를 그린다.
       const trace = track(u, [[2, 0], [2.6, 1], [3, 1], [3.6, 0.35]]);
-      reach(toward, { x: 100 + toward * (46 - 10 * trace), y: 36 - 12 * trace, k: point, elbow: 0.5 + 0.9 * point });
+      const angle = FROM_LAP.angle + 2.2 * point + 0.4 * trace;
+      reach(toward, aroundHand(toward, angle, FROM_LAP.far - 12 * point, point, Math.max(0.16, angle + 0.8)));
       for (const at of [1.9, 2.7, 3.5]) if (passed(at)) emit("sparkle", 100 + toward * (66 - 10 * trace), 8 - 14 * trace, { vy: -8 });
       break;
     }
@@ -292,6 +309,7 @@ export const pairedPose = (pair: ISeatedPair, dt: number): ISeatCue => {
     pose.yaw = side * (0.16 - 0.3 * rest) * on;
     pose.pitch = 0.14 * (1 - rest) * on;
   };
+  if (kind === "wrap") pose.handHz = HAND_HZ;
   const isDozing = u > 3.2 && u < seconds - 2.6;
 
   if (pair.isTalking) {
@@ -305,7 +323,7 @@ export const pairedPose = (pair: ISeatedPair, dt: number): ISeatCue => {
       clasp(on);
       if (isLeaner ? isDozing : u > 2 && u < 5) pose.face = "tender";
       break;
-    case "wrap":
+    case "wrap": {
       lean();
       if (isLeaner) {
         if (u > 1.4 && u < 3.2) pose.face = "shy";
@@ -313,9 +331,14 @@ export const pairedPose = (pair: ISeatedPair, dt: number): ISeatCue => {
         break;
       }
       // 팔을 상대의 등 뒤로 둘러 먼 쪽 어깨를 감싼다. 기댄 쪽을 앞에 그려서 손은 등 뒤로 숨는다.
-      reach(side, { x: 100 + side * (want - 2 * taller), y: levelOf(M.ys + 14, drop, taller), k: on, elbow: 0.5 });
+      const [dx, dy] = [want - 2 * taller - (100 - SHOULDER[0]!), SHOULDER[1]! - levelOf(M.ys + 14, drop, taller)];
+      const around = track(u, [[0, 0], [1.7, 1], [seconds - 1.7, 1], [seconds, 0]]);
+      // 둘러 올린 다음에 당겨야 팔꿈치가 상대의 어깨 위로 솟지 않는다.
+      const [swing, pull] = [ease(around / 0.65), ease((around - 0.5) / 0.5)];
+      reach(side, aroundHand(side, FROM_LAP.angle + (Math.atan2(dy, dx) - FROM_LAP.angle) * swing, FROM_LAP.far + (Math.hypot(dx, dy) - FROM_LAP.far) * pull, around, 0.5));
       if (u > 1.6 && u < 6) pose.face = "smile";
       break;
+    }
     case "hands": {
       // 큰 쪽이 먼저 보고, 작은 쪽은 조금 뒤에 마주 본다.
       const seen = isLeaner ? track(u, [[3.1, 0], [3.7, 1], [5.1, 1], [5.8, 0]]) : track(u, [[2.4, 0], [3, 1], [4.8, 1], [5.5, 0]]);

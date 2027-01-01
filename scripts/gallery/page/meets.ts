@@ -476,10 +476,17 @@ const seatRows = ({ OUTDOORS, cozyBeatAt, COZY_FROM, isCozySeat, scaleAt, fitTo 
         times.push(t + 4 + 1);
         t += seconds + 0.01;
       }
+      let freed = COZY_FROM;
+      for (let isWrapped = false; isClose && !isWrapped; ) {
+        const { kind, seconds } = cozyBeatAt(freed, `${venue.id}/${seat.id}`, isClose)!;
+        isWrapped = kind === "wrap";
+        freed += seconds + 0.001;
+      }
       const night: TSky = { kind: "clear", night: true };
       const mate = { x: join.x, ground: seat.ground + 30, look: looks.mate };
       const alone = { ...base, id: `${name}-alone`, label: `${name}에 혼자 앉기`, start: sit, times: [2, 7, 8, 9.5, 12] };
-      if (seat.slots.length === 1) return [alone];
+      const stars = { ...alone, id: `${name}-stars`, label: `${name}에 혼자 앉아 별 가리키기`, sky: night, times: [6, 6.15, 6.3, 6.45, 6.6, 6.9, 9.6, 9.8, 10, 10.15, 10.3, 10.6] };
+      if (seat.slots.length === 1) return [alone, stars];
       return [
         { ...base, id: name, label: `${name}에 나란히 앉기`, mate, start: pair, times },
         { ...base, id: `${name}-night`, label: `${name}에 밤에 앉기`, mate, sky: night, start: pair, times },
@@ -497,6 +504,8 @@ const seatRows = ({ OUTDOORS, cozyBeatAt, COZY_FROM, isCozySeat, scaleAt, fitTo 
         { ...base, id: `${name}-love`, label: `${name}에 앉은 채로 하트 보내기`, mate, start: pair, then: { at: 9, act: stage => stage.emote("love") }, times: [9.3, 9.6, 10, 10.6, 11.3, 12.4] },
         { ...base, id: `${name}-sololove`, label: `${name}에 혼자 앉은 채로 하트 보내기`, start: sit, then: { at: 9, act: stage => stage.emote("love") }, times: [9.3, 9.6, 10, 10.6, 11.3, 12.4] },
         alone,
+        stars,
+        ...(isClose ? [{ ...base, id: `${name}-unwrap`, label: `${name}에서 감싼 팔 풀기`, mate, sky: night, start: pair, times: [-0.6, 0, 0.2, 0.3, 0.4, 0.5, 0.6, 0.7, 0.8, 1, 1.3, 1.8].map(after => freed + after) }] : []),
         { ...base, id: `${name}-invite`, label: `${name}에서 다가온 상대에게 옆자리 권하기`, mate: { ...mate, x: seat.x + 130, ground: seat.ground + 40 }, start: sit, times: [1.2, 2.1, 2.3, 2.5, 4] },
       ];
     }),
