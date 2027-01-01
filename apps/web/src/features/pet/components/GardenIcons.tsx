@@ -39,7 +39,7 @@ export const GardenIcon = ({ className }: IIconProps) => (
 );
 
 /** 어린 식물은 밭 가까이에서 보고, 키가 큰 것은 다 들어오게 물러난다. 밭의 가운데에서 위로 보이는 높이다 */
-const headroomOf = (plant: string, stage: TPlantStage) => (stage < 2 ? 72 : plant === "sunflower" ? 146 : 104);
+const headroomOf = (plant: string, stage: TPlantStage) => (stage < 2 ? 72 : plant === "sunflower" ? 146 : plant === "tulip" ? 122 : 104);
 
 /** 지금 밭의 모습. 장면의 텃밭과 같은 그림이다 */
 export const GardenPicture = ({ plant, growth, goal, isWet, className }: IIconProps & { plant: string; growth: number; goal: number; isWet: boolean }) => {

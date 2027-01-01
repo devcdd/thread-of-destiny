@@ -99,84 +99,89 @@ const GardenView = ({ garden, partnerName, onPickSeed, onWatered, onHarvested }:
           </p>
         )}
       </div>
-      <section aria-label="지금 키우는 것" className="game-tile game-corner mx-1 overflow-hidden">
-        <GardenPicture plant={plant} growth={growth} goal={goal} isWet={watered.mine || watered.partner} className="h-36 w-full bg-[#dcf0fb] [--doodle-ink:#4a332b]" />
-        <div className="border-t-[1.5px] border-(--game-line) px-3.5 pt-2.5 pb-3">
-          <div className="flex items-center gap-2">
-            <p className="text-[1.1rem] leading-snug font-bold">{plantLabelOf(plant)}</p>
-            <span className="rounded-full bg-[#cfe8b4] px-2 text-[0.74rem] leading-5 font-bold text-[#36592a]">{STAGE_LABELS[stage]}</span>
-            {growth === 0 ? (
-              <button type="button" onClick={onPickSeed} className={cx("game-key ml-auto h-8 shrink-0 rounded-full px-3.5 text-[0.82rem] font-bold", TAP_AREA_Y)}>
-                씨앗 바꾸기
+      {/* 눕힌 화면에서는 물 주기와 거두기가 밭 아래로 밀리지 않게 옆에 둔다. */}
+      <div className="lying:grid lying:grid-cols-2 lying:items-center lying:gap-3">
+        <section aria-label="지금 키우는 것" className="game-tile game-corner mx-1 overflow-hidden">
+          <GardenPicture plant={plant} growth={growth} goal={goal} isWet={watered.mine || watered.partner} className="h-[clamp(4rem,17dvh,9rem)] w-full lying:h-24 bg-[#dcf0fb] [--doodle-ink:#4a332b]" />
+          <div className="border-t-[1.5px] border-(--game-line) px-3.5 pt-2.5 pb-3">
+            <div className="flex items-center gap-2">
+              <p className="text-[1.1rem] leading-snug font-bold">{plantLabelOf(plant)}</p>
+              <span className="rounded-full bg-[#cfe8b4] px-2 text-[0.74rem] leading-5 font-bold text-[#36592a]">{STAGE_LABELS[stage]}</span>
+              {growth === 0 ? (
+                <button type="button" onClick={onPickSeed} className={cx("game-key ml-auto h-8 shrink-0 rounded-full px-3.5 text-[0.82rem] font-bold", TAP_AREA_Y)}>
+                  씨앗 바꾸기
+                </button>
+              ) : (
+                <p className="ml-auto shrink-0 text-[0.88rem] font-bold text-muted tabular-nums">
+                  <span className="sr-only">자란 정도 </span>
+                  <span className="text-[1.1rem] text-ink">{growth}</span> / {goal}
+                </p>
+              )}
+            </div>
+            <div aria-hidden className="game-track mt-2 h-3.5 p-0.5">
+              <div className="game-fill h-full min-w-2.5 transition-[width] duration-500" style={{ "--fill": isDone ? "#f6cf5f" : "#8cc4ee", width: `${(growth / goal) * 100}%` } as CSSProperties} hidden={growth === 0} />
+            </div>
+            <p className="mt-2 flex flex-wrap items-center gap-x-1 text-[0.85rem] leading-snug break-keep text-muted">
+              {isDone ? "거두면" : "다 자란 것을 거두면"} 둘 다
+              <span className="inline-flex items-center">
+                <YarnCount value={seedOf(garden, plant)?.reward ?? 0} iconClassName="size-4.5" className="font-bold text-ink" />
+                개를
+              </span>
+              받아요
+            </p>
+          </div>
+        </section>
+        <div>
+          {!isDone && (
+            <ul aria-label="오늘 물 주기" className="mt-2.5 grid grid-cols-2 gap-2 px-1 lying:mt-0">
+              <WaterCell name="나" isWatered={watered.mine} />
+              <WaterCell name={partnerName} isWatered={watered.partner} />
+            </ul>
+          )}
+
+          {error && (
+            <p role="alert" className="mt-2 px-2 text-[0.85rem] break-keep text-thread">
+              {errorText(error)}
+            </p>
+          )}
+          <div className="px-1 pt-3">
+            {isDone ? (
+              <button
+                type="button"
+                disabled={harvest.isPending || isLeaving}
+                onClick={() => harvest.mutate(garden.round, { onSuccess: onHarvested, onError: () => haptic("error") })}
+                className={BUTTON}
+              >
+                {harvest.isPending ? "거두는 중" : "거두기"}
               </button>
+            ) : watered.mine ? (
+              <p className="rounded-2xl border-2 border-dashed border-line px-3 py-3 text-center text-[0.92rem] leading-snug font-bold break-keep">오늘은 물을 줬어요. 내일 또 줄 수 있어요</p>
             ) : (
-              <p className="ml-auto shrink-0 text-[0.88rem] font-bold text-muted tabular-nums">
-                <span className="sr-only">자란 정도 </span>
-                <span className="text-[1.1rem] text-ink">{growth}</span> / {goal}
-              </p>
+              <button
+                type="button"
+                disabled={water.isPending || isLeaving}
+                onClick={() =>
+                  water.mutate(undefined, {
+                    onSuccess: () => {
+                      haptic("success");
+                      onWatered();
+                    },
+                    onError: () => haptic("error"),
+                  })
+                }
+                className={BUTTON}
+              >
+                {water.isPending ? "물 주는 중" : "물 주기"}
+              </button>
             )}
           </div>
-          <div aria-hidden className="game-track mt-2 h-3.5 p-0.5">
-            <div className="game-fill h-full min-w-2.5 transition-[width] duration-500" style={{ "--fill": isDone ? "#f6cf5f" : "#8cc4ee", width: `${(growth / goal) * 100}%` } as CSSProperties} hidden={growth === 0} />
-          </div>
-          <p className="mt-2 flex flex-wrap items-center gap-x-1 text-[0.85rem] leading-snug break-keep text-muted">
-            {isDone ? "거두면" : "다 자란 것을 거두면"} 둘 다
-            <span className="inline-flex items-center">
-              <YarnCount value={seedOf(garden, plant)?.reward ?? 0} iconClassName="size-4.5" className="font-bold text-ink" />
-              개를
-            </span>
-            받아요
-          </p>
+
+          {!isDone && (
+            <p className="mt-2 px-2 text-[0.8rem] leading-snug break-keep text-muted">
+              {watered.mine && watered.partner ? "오늘은 둘 다 물을 줘서 더 많이 자랐어요." : "하루에 한 번씩 줄 수 있고, 같은 날 둘 다 주면 더 많이 자라요. 쉬어도 시들지 않아요."}
+            </p>
+          )}
         </div>
-      </section>
-
-      {!isDone && (
-        <>
-          <ul aria-label="오늘 물 주기" className="mt-2.5 grid grid-cols-2 gap-2 px-1">
-            <WaterCell name="나" isWatered={watered.mine} />
-            <WaterCell name={partnerName} isWatered={watered.partner} />
-          </ul>
-          <p className="mt-1.5 px-2 text-[0.8rem] leading-snug break-keep text-muted">
-            {watered.mine && watered.partner ? "오늘은 둘 다 물을 줘서 더 많이 자랐어요." : "하루에 한 번씩 줄 수 있고, 같은 날 둘 다 주면 더 많이 자라요. 쉬어도 시들지 않아요."}
-          </p>
-        </>
-      )}
-
-      {error && (
-        <p role="alert" className="mt-2 px-2 text-[0.85rem] break-keep text-thread">
-          {errorText(error)}
-        </p>
-      )}
-      <div className="px-1 pt-3">
-        {isDone ? (
-          <button
-            type="button"
-            disabled={harvest.isPending || isLeaving}
-            onClick={() => harvest.mutate(garden.round, { onSuccess: onHarvested, onError: () => haptic("error") })}
-            className={BUTTON}
-          >
-            {harvest.isPending ? "거두는 중" : "거두기"}
-          </button>
-        ) : watered.mine ? (
-          <p className="rounded-2xl border-2 border-dashed border-line px-3 py-3 text-center text-[0.92rem] leading-snug font-bold break-keep">오늘은 물을 줬어요. 내일 또 줄 수 있어요</p>
-        ) : (
-          <button
-            type="button"
-            disabled={water.isPending || isLeaving}
-            onClick={() =>
-              water.mutate(undefined, {
-                onSuccess: () => {
-                  haptic("success");
-                  onWatered();
-                },
-                onError: () => haptic("error"),
-              })
-            }
-            className={BUTTON}
-          >
-            {water.isPending ? "물 주는 중" : "물 주기"}
-          </button>
-        )}
       </div>
 
       <section aria-label="지금까지 키운 것" className="px-1 pt-4">
