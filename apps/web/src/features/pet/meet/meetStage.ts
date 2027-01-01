@@ -1100,6 +1100,13 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     if (mateSeat && isMateHere() && isGone(mateSeat)) settleMate();
   };
 
+  /** 장면을 새로 만들면 혼자 지내던 상대가 쓰던 가구는 옛 장면의 것이라, 두면 허공에 앉아 있거나 든 물건이 방에 하나 더 보인다 */
+  const quitHomeLife = (isMoved: boolean) => {
+    if (isMateLive || !isMateHere() || mateShowing || mateSeat || mate.isDuet) return;
+    if (isMoved && mate.isSeated) settleMate();
+    else mate.quitErrand();
+  };
+
   /** 가까이 있는 것에 할 일을 한다. 화면의 큰 버튼과 스페이스가 부른다 */
   const act = () => {
     if (iris || !input?.me) return;
@@ -1723,8 +1730,10 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         restMate();
         cover();
       } else {
+        const was = scene;
         use(venueId);
         checkSeats();
+        if (scene !== was) quitHomeLife(JSON.stringify(next.homes) !== JSON.stringify(before?.homes));
         if (isRedressed) {
           isDressed = false;
           scene.kiln.hurry(true);
