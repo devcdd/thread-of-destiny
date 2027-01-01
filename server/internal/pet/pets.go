@@ -322,7 +322,7 @@ func petStateOf(cares []petCare, now time.Time) map[string]any {
 }
 
 // GET /api/pet — 상대 캐릭터의 모습과 게이지, 돌봄별로 다시 할 수 있을 때까지 남은 초,
-// 상대 캐릭터의 방(home)과 거기 자유롭게 놓은 가구(homeItems, 그렇게 저장한 적이 없으면 null), 상대의 지금 기분(mood)과 애정 레벨(affection), 의상 상점 목록과 상대 캐릭터의 옷장, 옷을 살 내 실타래, 상대가 돌보는 내 캐릭터의 모습과 게이지, 내 기분과 애정 레벨, 오늘 상대를 불렀는지, 아직 고맙다고 하지 않은 꾸며 준 것(mine).
+// 상대 캐릭터의 방(home)과 거기 자유롭게 놓은 가구(homeItems, 그렇게 저장한 적이 없으면 null), 상대의 지금 기분(mood)과 애정 레벨(affection), 의상 상점 목록과 상대 캐릭터의 옷장, 옷을 살 내 실타래, 상대가 돌보는 내 캐릭터의 모습과 게이지, 내 기분과 애정 레벨, 오늘 상대를 불렀는지, 아직 고맙다고 하지 않은 꾸며 준 것(mine), 지금 받을 수 있는 배지의 수(badgesReady).
 func (a *Service) HandleGetPet(w http.ResponseWriter, r *http.Request) error {
 	ctx := r.Context()
 	u := core.CurrentUser(r)
@@ -399,6 +399,10 @@ func (a *Service) HandleGetPet(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	badgesReady, err := badgesReadyOf(ctx, a.DB, u, partner, history, affection.Level)
+	if err != nil {
+		return err
+	}
 	fever, err := a.FeverToday(ctx, *u.CoupleID)
 	if err != nil {
 		return err
@@ -427,6 +431,7 @@ func (a *Service) HandleGetPet(w http.ResponseWriter, r *http.Request) error {
 	state["mine"] = map[string]any{"character": mine.character, "home": mine.home, "homeItems": mine.homeItems, "gender": myGender, "name": myName, "stats": PetStatsOf(myCares, a.Now()), "history": myHistory, "mood": myMood, "affection": myAffection, "owned": ownedList(myOwned), "asked": asked, "makeover": made}
 	state["mood"] = partnerMood
 	state["affection"] = affection
+	state["badgesReady"] = badgesReady
 	state["devMode"] = a.Cfg.DevLogin
 	state["meet"] = map[string]any{"partnerAt": a.meetPartnerAt(u)}
 	return httpx.WriteJSON(w, http.StatusOK, state)
@@ -509,6 +514,10 @@ func (a *Service) HandlePetCare(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
+	badgesReady, err := badgesReadyOf(ctx, tx, u, partner, history, affection.Level)
+	if err != nil {
+		return err
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return err
 	}
@@ -516,6 +525,7 @@ func (a *Service) HandlePetCare(w http.ResponseWriter, r *http.Request) error {
 	state := petStateOf(cares, now)
 	state["history"] = history
 	state["affection"] = affection
+	state["badgesReady"] = badgesReady
 	if news != nil {
 		state["task"] = news
 	}

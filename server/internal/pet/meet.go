@@ -184,6 +184,7 @@ func (a *Service) HandleMeetBeat(w http.ResponseWriter, r *http.Request) error {
 	a.sendMeet(*u.CoupleID, u.ID, &meetBeat{meetState: body.seenBy(), E: body.E})
 	if moved {
 		a.Changes.Bump(*u.CoupleID, core.ClientIDOf(r), now, core.AreaPet)
+		a.countVisit(r.Context(), u.ID, body.V)
 	}
 	var seen *meetState
 	if partner != nil {

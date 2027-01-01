@@ -38,6 +38,8 @@ func seedTestPet(t *testing.T, a *Service, owner, caretaker core.User) {
 		`insert into pet_cares (from_user_id, to_user_id, action, xp) values ($2, $1, 'feed', 100)`,
 		`with granted as (insert into point_grants (user_id, amount, reason) values ($2, 100, 'level') returning id)
 			insert into pet_level_rewards (pet_id, level, claimed_by, grant_id) select $1, 2, $2, id from granted`,
+		`with granted as (insert into point_grants (user_id, amount, reason) values ($2, 50, 'badge') returning id), fed as (insert into pet_deeds (user_id, kind) values ($1, 'game'))
+			insert into pet_badges (user_id, badge, tier, grant_id, claimed_at) select $2, 'feed', 1, id, now() from granted`,
 	} {
 		if _, err := a.DB.Exec(ctx, step, owner.ID, caretaker.ID); err != nil {
 			t.Fatalf("%s: %v", step, err)
@@ -69,6 +71,8 @@ func assertPetReset(t *testing.T, a *Service, userID string) {
 		+ (select count(*) from pet_daily_notes where user_id = $1)
 		+ (select count(*) from pet_makeovers where user_id = $1)
 		+ (select count(*) from pet_mood_replies where user_id = $1)
+		+ (select count(*) from pet_badges where user_id = $1)
+		+ (select count(*) from pet_deeds where user_id = $1)
 		+ (select count(*) from pet_level_rewards where pet_id = $1 or claimed_by = $1)`, userID).Scan(&left)
 	if err != nil {
 		t.Fatal(err)
@@ -91,7 +95,7 @@ func TestPurgeUserResetsPartnerPet(t *testing.T) {
 		t.Fatal(err)
 	}
 	before := testPoints(t, a, stay.ID)
-	if before != 2000+100-650 {
+	if before != 2000+100+50-650 {
 		t.Fatalf("지우기 전 실타래 = %d", before)
 	}
 

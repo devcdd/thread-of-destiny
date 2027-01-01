@@ -727,12 +727,13 @@ on conflict do nothing;
 -- attendance면 출석 보상이라 사람마다 하루(day) 한 줄만 있다.
 -- find면 만나기에서 줍도감에 없던 것을 처음 찾아 받은 것이고 note에 찾은 것(meet_finds.item)을 둔다.
 -- task면 연인 키우기의 오늘의 할 일을 해내 받은 것이고 note에 무엇을 했는지 둔다. 셋을 다 해서 더 받은 덤은 note가 all이다.
+-- badge면 연인 키우기의 배지 한 단계를 받은 것이고 note에 배지(pet_badges.badge)를 둔다.
 -- unlink면 커플이 풀리면서 지워진 선물, 외형, 성별 교환권, 이름 바꾸기에 이미 쓴 실타래를 그대로 뺀 것(음수)이다.
 create table if not exists point_grants (
     id uuid primary key default gen_random_uuid(),
     user_id uuid not null references users(id) on delete cascade,
     amount int not null check (amount <> 0),
-    reason text not null check (reason in ('entry', 'admin', 'exchange', 'pass', 'level', 'trip', 'meet', 'attendance', 'unlink', 'find', 'task')),
+    reason text not null check (reason in ('entry', 'admin', 'exchange', 'pass', 'level', 'trip', 'meet', 'attendance', 'unlink', 'find', 'task', 'badge')),
     day date,
     note text,
     granted_by uuid references users(id) on delete set null,
@@ -743,12 +744,12 @@ create table if not exists point_grants (
 );
 create unique index if not exists point_grants_entry_day on point_grants (user_id, day) where reason = 'entry';
 create unique index if not exists point_grants_attendance_day on point_grants (user_id, day) where reason = 'attendance';
--- 이미 만든 DB는 위 create table이 건너뛰어서, reason 제약에 task가 없을 때만 다시 건다.
+-- 이미 만든 DB는 위 create table이 건너뛰어서, reason 제약에 badge가 없을 때만 다시 건다.
 do $$
 begin
-    if not exists (select 1 from pg_constraint where conrelid = 'point_grants'::regclass and conname = 'point_grants_reason_check' and pg_get_constraintdef(oid) like '%''task''%') then
+    if not exists (select 1 from pg_constraint where conrelid = 'point_grants'::regclass and conname = 'point_grants_reason_check' and pg_get_constraintdef(oid) like '%''badge''%') then
         alter table point_grants drop constraint if exists point_grants_reason_check;
-        alter table point_grants add constraint point_grants_reason_check check (reason in ('entry', 'admin', 'exchange', 'pass', 'level', 'trip', 'meet', 'attendance', 'unlink', 'find', 'task'));
+        alter table point_grants add constraint point_grants_reason_check check (reason in ('entry', 'admin', 'exchange', 'pass', 'level', 'trip', 'meet', 'attendance', 'unlink', 'find', 'task', 'badge'));
     end if;
 end $$;
 -- 연인 키우기 애정 레벨 보상을 받은 기록. pet_id는 레벨이 오른 캐릭터 주인이고, 돌보는 사람(claimed_by)이 레벨마다 한 번 받는다.
@@ -760,6 +761,24 @@ create table if not exists pet_level_rewards (
     claimed_at timestamptz not null default now(),
     primary key (pet_id, level)
 );
+-- 배지를 단계마다 받은 기록. 어떤 배지가 있고 얼마나 하면 받는지는 서버의 pet/pet_badge.go가 안다.
+create table if not exists pet_badges (
+    user_id uuid not null references users(id) on delete cascade,
+    badge text not null,
+    tier int not null check (tier >= 1),
+    grant_id uuid not null references point_grants(id) on delete cascade,
+    claimed_at timestamptz not null,
+    primary key (user_id, badge, tier)
+);
+-- 배지의 진행도 가운데 다른 표에 남지 않는 것을 사람마다 센 수. kind는 끝까지 한 미니게임 판(game), 이긴 판(win), 만나기에서 간 바깥 장소(venue:장소)다.
+create table if not exists pet_deeds (
+    user_id uuid not null references users(id) on delete cascade,
+    kind text not null,
+    count int not null default 1,
+    primary key (user_id, kind)
+);
+-- 할 일 셋을 다 한 날은 그 덤을 받은 줄로 센다. 돌보기 화면을 열 때마다 세어서 실타래 기록을 다 훑지 않게 한다.
+create index if not exists point_grants_task_bonus on point_grants (user_id) where reason = 'task' and note = 'all';
 -- 선물. 보낸 사람의 실타래에서 price만큼 빠진다. seen_at은 받은 사람이 화면에서 선물을 열어 본 때다.
 create table if not exists gifts (
     id uuid primary key default gen_random_uuid(),

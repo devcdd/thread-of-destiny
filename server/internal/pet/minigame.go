@@ -426,14 +426,15 @@ func (m *minigameRoom) sweep(now time.Time) {
 // 끝난 판을 세는 데 이보다 오래 걸리면 그만둔다.
 const minigameCountTimeout = 10 * time.Second
 
-// countMinigame은 방금 끝난 판을 한 사람마다 오늘의 할 일로 세고, u의 것과 상대의 것을 돌려준다.
+// countMinigame은 방금 끝난 판을 한 사람마다 배지의 진행도와 오늘의 할 일로 세고, 센 할 일을 u의 것과 상대의 것으로 돌려준다. game은 u가 보는 그 판이다.
 // 끝난 판은 되돌릴 수 없어서 세지 못해도 오류를 돌려주지 않는다. 판을 쥔 잠금을 놓은 뒤에 부른다.
-func (a *Service) countMinigame(r *http.Request, u core.User, finished []string, now time.Time) (mine, theirs *taskNews) {
+func (a *Service) countMinigame(r *http.Request, u core.User, game *minigameState, finished []string, now time.Time) (mine, theirs *taskNews) {
 	// 마지막 수를 두자마자 화면을 닫아도 두 사람의 것을 끝까지 센다.
 	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), minigameCountTimeout)
 	defer cancel()
 	for _, id := range finished {
 		player := core.User{ID: id, CoupleID: u.CoupleID}
+		a.countGame(ctx, id, u.ID, game)
 		news, err := a.countDeed(ctx, player, taskDeed{kind: taskMinigame, times: 1}, now)
 		if err != nil {
 			log.Printf("minigame task: %v", err)
@@ -463,7 +464,7 @@ func (a *Service) HandleMinigame(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	myTask, theirTask := a.countMinigame(r, u, finished, now)
+	myTask, theirTask := a.countMinigame(r, u, mine.Game, finished, now)
 	if theirs != nil {
 		a.sendMinigame(*u.CoupleID, u.ID, *theirs, theirTask)
 	}

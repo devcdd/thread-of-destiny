@@ -22,6 +22,8 @@ type Service struct {
 	findIntN func(n int) int
 	// 그날의 할 일을 고르는 함수. 테스트에서 나올 것을 정할 때 바꾸고, 비어 있으면 petTasksOf다.
 	pickTasks func(userID string, day core.Day) []petTask
+	// 배지의 진행도를 적는 함수. DB 없이 도는 테스트에서 바꾸고, 비어 있으면 insertDeeds다.
+	saveDeeds func(ctx context.Context, userID string, kinds []string) error
 	meet      meetRoom
 	minigames minigameRoom
 }

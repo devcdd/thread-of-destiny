@@ -9,8 +9,8 @@ import (
 const unlinkSpentNote = "예전 상대와 쓴 실타래"
 
 // resetPets는 members의 연인 키우기를 처음부터 다시 시작하게 되돌린다. 커플이 풀릴 때와 새 상대와 이어질 때 같은 규칙으로 부른다.
-// 돌보기와 선물로 쌓인 경험치, 레벨 보상 기록, 가진 외형, 성별 교환권과 이름 바꾸기 기록을 지우고 캐릭터와 방, 성별, 이름, 기분을 비운다.
-// 이미 받은 레벨 보상 실타래는 그대로 두고, 지우는 줄에 든 값은 쓴 사람의 잔액에서 같은 양을 빼 둔다. 그대로 지우면 이미 쓴 실타래가 되살아난다.
+// 돌보기와 선물로 쌓인 경험치, 레벨 보상과 배지 기록, 가진 외형, 성별 교환권과 이름 바꾸기 기록을 지우고 캐릭터와 방, 성별, 이름, 기분을 비운다.
+// 이미 받은 레벨 보상과 배지 실타래는 그대로 두고, 지우는 줄에 든 값은 쓴 사람의 잔액에서 같은 양을 빼 둔다. 그대로 지우면 이미 쓴 실타래가 되살아난다.
 func resetPets(ctx context.Context, tx pgx.Tx, members []string) error {
 	steps := []struct {
 		sql  string
@@ -29,6 +29,8 @@ func resetPets(ctx context.Context, tx pgx.Tx, members []string) error {
 		{`delete from pet_renames where user_id::text = any($1) or renamed_by::text = any($1)`, []any{members}},
 		{`delete from pet_item_gifts where from_user_id::text = any($1) or to_user_id::text = any($1)`, []any{members}},
 		{`delete from pet_level_rewards where pet_id::text = any($1) or claimed_by::text = any($1)`, []any{members}},
+		{`delete from pet_badges where user_id::text = any($1)`, []any{members}},
+		{`delete from pet_deeds where user_id::text = any($1)`, []any{members}},
 		{`delete from pet_cares where from_user_id::text = any($1) or to_user_id::text = any($1)`, []any{members}},
 		{`delete from pet_alerts where user_id::text = any($1)`, []any{members}},
 		{`delete from pet_daily_notes where user_id::text = any($1)`, []any{members}},
