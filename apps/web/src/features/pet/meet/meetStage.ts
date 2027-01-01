@@ -193,6 +193,12 @@ const BALL_TOUCH = 26;
 const LATE_STOP = 0.25;
 /** 놀 것을 쓰는 사람이나 그 놀 것에서 이 안에 가만히 있으면 거기에 반응한다 */
 const ONLOOK_REACH = 250;
+/** 둘이 하는 동작 중에 받은 상대의 자리가 이 안에서 어긋나면 동작이 끝난 뒤에 고친다 */
+const DUET_SLACK = 90;
+/** 내가 건 지 이만큼(초) 안에 상대도 걸어 왔으면 둘이 같은 때에 서로 부른 것이다 */
+const CROSSED_WITHIN = 1.2;
+/** 내가 장소를 옮긴 지 이만큼(초) 안에 상대도 다른 데로 갔으면 둘이 같은 때에 갈라진 것이다 */
+const PARTED_WITHIN = 3;
 /** 내가 이어 하는 놀 것에 상대 캐릭터가 끼어들기까지 걸리는 시간(초) */
 const JOIN_AFTER = 1.4;
 /** 누운 사람의 앞이나 뒤로 비켜나는 거리 */
@@ -201,6 +207,13 @@ const SPREAD_CLEAR = 52;
 const STAND_TAKEN = 34;
 /** 본 것에 반응하기까지 걸리는 시간(초) */
 const ONLOOK_LAG = 0.12;
+
+/** 한 번 가 본 장소의 장면. initial은 아무도 만지지 않았을 때의 상태다 */
+interface IKeptScene {
+  scene: IScene;
+  key: string;
+  initial: Record<string, number>;
+}
 
 /** 놀 것을 쓰는 안무 하나. 둘이 하나씩 할 수 있다 */
 interface IShowing {
@@ -318,7 +331,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   let venueId = start;
   let venue!: IVenue;
   let scene!: IScene;
-  const scenes = new Map<TVenueId, { scene: IScene; key: string }>();
+  const scenes = new Map<TVenueId, IKeptScene>();
 
   const css = { width: 0, height: 0, ratio: 1, clear: { top: 0, bottom: 0 } };
   const camera = createCamera(isStill);
@@ -353,6 +366,12 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   let isMateLive = false;
   let mateLast: IMeetState | undefined;
   let mateAt: TVenueId = "partnerHome";
+  /** 상대가 받은 자리까지 다 오면 할 일이 있을 때 그 자리 */
+  let mateDue: ISpotAt | undefined;
+  /** 내가 마지막으로 둘이 하는 동작을 건 때 */
+  let duoAt = -10;
+  /** 손을 잡은 둘 가운데 내가 먼저 이 장소로 왔으면 그때. 상대를 기다리고, 되돌아가지 않는다 */
+  let aheadAt: number | undefined;
   let mySeat: IHeldSeat | undefined;
   let mateSeat: IHeldSeat | undefined;
   /** 둘이 한 자리에 나란히 앉기 시작한 때(ms). 화면이 잠깐 멈췄어도 상대 화면과 어긋나지 않게 무대의 시각이 아니라 실제 시각으로 잰다 */
@@ -460,9 +479,17 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     }
     kept?.scene.release();
     const made = createScene(venueOf(id, homes), { ...homes, sky }, isStill);
+    const initial = made.states();
+    if (kept) carryOver(kept, made, initial);
     bake(made);
-    scenes.set(id, { scene: made, key });
+    scenes.set(id, { scene: made, key, initial });
     return made;
+  };
+
+  /** 날씨나 낮밤이 바뀌어 장면을 새로 만들어도 쌓던 모래성과 피운 불, 굴러간 공은 그대로 둔다. 아무도 만지지 않은 것은 새 장면을 따라서, 밤이면 켜지는 등은 켜진다 */
+  const carryOver = (kept: IKeptScene, made: IScene, initial: Record<string, number>) => {
+    for (const [id, value] of Object.entries(kept.scene.states())) if (value !== kept.initial[id] && value !== initial[id]) made.apply(id, value, { ...mateWorld, emit: () => {} });
+    if (made.ball && kept.scene.ball) Object.assign(made.ball, kept.scene.ball);
   };
 
   /** 장면의 그림을 지금 화면에서 보일 크기로 굽는다 */
@@ -613,8 +640,17 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     mate.settle(mateWorld);
   };
 
+  /** 떠난 상대가 하던 안무를 그만두게 한다. 그리지 않는 상대는 멈춘 채로 남아서, 두면 같이 하던 내가 끝내지 못하고 효과는 돌아올 때 난다 */
+  const dropShow = () => {
+    if (!mateShowing) return;
+    stopShowing(mateShowing);
+    mateShowing = undefined;
+    mate.settle(mateWorld);
+  };
+
   /** 상대가 들어와 있지 않을 때 상대 캐릭터를 제집에 데려다 놓는다 */
   const restMate = () => {
+    if (isMateHere()) dropShow();
     isMateLive = false;
     mateLast = undefined;
     isMateLeading = false;
@@ -691,7 +727,11 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       isMateGuest = false;
     }
     events.onFlush();
-    if (isMateLive && isMateHere()) events.onSend({ k: "sync", s: scene.states() });
+    if (isMateLive && isMateHere()) {
+      events.onSend({ k: "sync", s: scene.states() });
+      // 손을 잡자마자 상대가 떠났으면 상대는 잡은 줄 모른다.
+      if (isLinked) events.onSend({ k: "link", on: 1 });
+    }
   };
 
   /** 혼자 노는 상대를 내 옆에 세운다. 같은 장소에 있으면 걸어오고, 화면이 닫혀 있거나 다른 장소에 있으면 바로 옮긴다 */
@@ -1079,7 +1119,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   /** 미니게임의 결과처럼 두 화면이 저마다 아는 일에 캐릭터가 반응한다. 상대에게 보내지 않아서 seed에는 두 화면이 같이 아는 수를 넘긴다 */
   const react = (who: "me" | "mate", name: "hop" | "cheer" | "sulk", seed = 0) => {
     const actor = who === "me" ? me : mate;
-    if (!input || iris || actor.isSeated || actor.mode !== "free" || (who === "mate" && !isMateHere())) return;
+    if (!input || iris || (who === "me" ? mySeat : mateSeat) || actor.isSeated || actor.mode !== "free" || (who === "mate" && !isMateHere())) return;
     actor.settle(who === "me" ? myWorld : mateWorld);
     // 삐지면 상대를 등지고 돌아선다.
     actor.begin(name, undefined, isMateHere() ? sideTo(actor, who === "me" ? mate : me) : 1, undefined, undefined, seed % CHEER_VARIANTS);
@@ -1245,6 +1285,9 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       () => {
         if (!isMateHere()) return;
         const variant = nextVariant(name);
+        // 앉은 채로 안으면 자리의 높이에 떠 있거나 물에 잠겨 있다.
+        if (mateSeat) settleMate();
+        duoAt = time;
         playDuo(name, me, mate, variant);
         events.onSend({ k: "duo", a: name, n: variant });
         events.onFlush();
@@ -1285,24 +1328,31 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     wake();
   };
 
+  /** 상대 캐릭터는 받은 자리를 조금 늦게 따라와서, 다 온 뒤에 시작해야 떨어진 채로 안거나 다음 자리를 받고 걷느라 그만두지 않는다 */
+  const onceMateCame = (start: () => void) => {
+    const to = mateLast && { x: mateLast.x, ground: mateLast.g };
+    const gap = to ? distanceOf(spotOf(mate), to) : 0;
+    mateDue = undefined;
+    if (!to || gap <= 10 || gap >= 700 || (mate.isDuet && gap < DUET_SLACK)) return start();
+    mateDue = to;
+    mate.walkTo(to, start, true, clamp(gap / 0.25, 140, 460));
+  };
+  const isMateDue = () => !!mateDue && !!mate.heading && distanceOf(mate.heading, mateDue) < 1;
+
   const applyEvent = (event: TMeetEvent) => {
     if (!isMateHere()) return;
     switch (event.k) {
       case "act":
         mateSeat = undefined;
         mate.settle(mateWorld);
-        mate.begin(event.a, undefined, facing(mate, me) || 1, undefined, undefined, event.n ?? 0);
+        onceMateCame(() => mate.begin(event.a, undefined, facing(mate, me) || 1, undefined, undefined, event.n ?? 0));
         break;
-      case "duo": {
+      case "duo":
+        // 둘이 같은 때에 서로 불렀으면 비키지 않는 쪽이 건 것으로 맞춘다. 저마다 상대 것으로 바꾸면 두 화면이 서로 다른 것을 한다.
+        if (!input!.givesWay && me.isDuet && time - duoAt < CROSSED_WITHIN) break;
         if (mySeat) standUp();
-        const start = () => playDuo(event.a, mate, me, event.n ?? 0);
-        // 상대 캐릭터는 받은 자리를 조금 늦게 따라와서, 다 온 뒤에 시작해야 떨어진 채로 안지 않는다.
-        const to = mateLast && { x: mateLast.x, ground: mateLast.g };
-        const gap = to ? distanceOf(spotOf(mate), to) : 0;
-        if (to && gap > 10 && gap < 700) mate.walkTo(to, start, true, clamp(gap / 0.25, 140, 460));
-        else start();
+        onceMateCame(() => playDuo(event.a, mate, me, event.n ?? 0));
         break;
-      }
       case "say":
         say("mate", event.t);
         playMeetSound("say", "mate");
@@ -1424,6 +1474,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         }
       }
       if (iris.to && iris.t >= 0.5) {
+        aheadAt = iris.to.venue === mateAt ? undefined : time;
         arrive(iris.to.venue, iris.to.portal);
         cover();
       }
@@ -1520,7 +1571,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         me.setLink(0);
         mate.setLink(0);
         if (isMateLive) events.onSend({ k: "link", on: 0 });
-      } else if (!here && !iris && time - steerAt > 0.5) travel(mateAt);
+      } else if (!here && !iris && aheadAt === undefined && time - steerAt > 0.5) travel(mateAt);
     }
     const driftOf = (actor: TActor, was: ISpotAt | undefined) =>
       was && dt > 0 ? { x: clamp((actor.x - was.x) / dt, -venue.pace, venue.pace), ground: clamp((actor.ground - was.ground) / dt, -venue.pace, venue.pace) } : { x: 0, ground: 0 };
@@ -1567,7 +1618,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         follower.walkTo(fitTo(venue, x + going.x * LINK_AHEAD, beside.ground + depth + going.ground * LINK_AHEAD), undefined, false, venue.pace * LINK_PACE);
       };
       // 혼자 노는 캐릭터는 늘 내 옆자리를 지키고, 들어와 있는 상대와는 걷지 않는 쪽이 걷는 쪽의 옆자리를 지킨다. 걷는 쪽이 다가오면 지나치게 두지 않고 앞서 걷는다.
-      if ((!isMateLive || isLed) && isFree(mate) && !mySeat) {
+      if ((!isMateLive || isLed) && isFree(mate) && !mySeat && !isMateDue()) {
         const isOff = apart > gap + slack || (me.isWalking && (isGoing(drift) || off > slack));
         isMateTrailing = isOff || (wasMateTrailing && mate.isWalking);
         if (isMateTrailing) keepBeside(mate, me, drift);
@@ -1937,6 +1988,10 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       }
       me.steer(dx, dy, venue.pace);
     },
+    /** 눌러서 걷던 것을 그만둔다. 조이스틱을 놓은 것으로는 멈추지 않는다 */
+    halt() {
+      if (input && !iris && me.isWalking) me.settle(myWorld);
+    },
     /** 바닥을 누르면 그리로 걷고, 문이나 의자나 놀 것을 누르면 가서 쓴다. 상대를 누르면 옆에 서고, 가구를 누르면 가구가 답한다. 좌표는 canvas 왼쪽 위에서 잰다 */
     tap(cssX: number, cssY: number) {
       if (!input?.me || iris) return;
@@ -2075,10 +2130,17 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       const wasLive = isMateLive;
       const wasHere = isMateHere();
       // 상대가 다른 장소에 있는 동안 멈췄어도 놓치지 않게 장소를 보기 전에 읽는다.
-      for (const event of happened) if (event.k === "lead") isMateLeading = event.on === 1;
+      for (const event of happened) {
+        if (event.k === "lead") isMateLeading = event.on === 1;
+        // 놓은 것을 놓치면 나만 잡은 채로 상대를 따라다닌다.
+        if (event.k === "link" && event.on === 0) setLinked(false);
+      }
+      // 상대가 뒤늦게 다른 데로 갔으면 내가 따라간다. 둘이 같은 때에 갈라졌으면 비키기로 한 쪽만 따라가야 자리를 바꿔 가며 엇갈리지 않는다.
+      if (state.v !== mateAt && (state.v === venueId || input.givesWay || aheadAt === undefined || time - aheadAt > PARTED_WITHIN)) aheadAt = undefined;
       mateLast = state;
       isMateLive = true;
       mate.setDriven(true);
+      if (wasHere && state.v !== venueId) dropShow();
       mateAt = state.v;
       mateWorld = worldOf(false);
       if (!isMateHere()) {
@@ -2103,7 +2165,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       }
       const seat = state.s === undefined ? undefined : state.s === SOAK ? (poolAt(venue, to) ? soakSeatAt(to, mate) : undefined) : venue.seats.find(each => each.id === state.s);
       const slot = state.slot ?? 0;
-      if (seat && seat.slots[slot] !== undefined) {
+      // 안긴 상대가 일어났다는 소식은 조금 늦게 온다.
+      if (seat && seat.slots[slot] !== undefined && !mate.isDuet) {
         if (mateSeat?.seat.id !== seat.id || mateSeat.slot !== slot || mateSeat.seat.x !== seat.x || mateSeat.seat.ground !== seat.ground) {
           mateSeat = heldOf(seat, slot);
           mate.sitAt({ x: seat.x + seat.slots[slot]!, ground: seat.ground, lift: seat.lift }, SIT_SECONDS);
@@ -2122,7 +2185,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         if (!isLed) {
           if (apart > 700) mate.moveTo(to.x, to.ground);
           // 안무를 하러 걸어가는 중에 같은 자리를 다시 받으면 걸음을 새로 시작하지 않는다.
-          else if (apart > 8 && !(mateShowing && distanceOf(to, mateShowing.at) < 12) && !happened.some(event => event.k === "duo" || event.k === "act")) mate.walkTo(to, undefined, false, clamp(apart / within, 80, 460));
+          else if (apart > 8 && !(mateShowing && distanceOf(to, mateShowing.at) < 12) && !(isMateDue() && distanceOf(to, mateDue!) < 12) && !(mate.act && apart < (mate.isDuet ? DUET_SLACK : 12)) && !happened.some(event => event.k === "duo" || event.k === "act")) mate.walkTo(to, undefined, false, clamp(apart / within, 80, 460));
         }
       }
       for (const event of happened) applyEvent(event);

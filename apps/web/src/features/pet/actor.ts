@@ -241,6 +241,8 @@ interface IAct {
   /** 혼자 하는 동작을 다르게 하는 몇 번째 변주인지 */
   variant: number;
   show?: TPerformance;
+  /** 둘이 하는 동작에서 다가서거나 물러서서 맞추는 거리. 그림판 단위다 */
+  tread?: number;
 }
 
 /** 청한 쪽의 동작마다 있는 변주의 수 */
@@ -1078,8 +1080,8 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     const apart = duet ? clamp(Math.abs(duet.x - x) / place.scale, 24, 240) : DUET_APART;
     /** 지금 두 사람이 그려진 자리의 거리 */
     const between = duet?.place ? Math.abs(duet.place.x - place.x) / place.scale : apart;
-    // 상대가 동작을 그만두고 가 버리면 허공에 팔을 뻗고 있지 않게 곧 끝낸다.
-    const isLeftAlone = !!duet?.place && between > apart + LEFT_BEYOND;
+    // 상대가 동작을 그만두고 가 버리면 허공에 팔을 뻗고 있지 않게 곧 끝낸다. 바짝 서 있던 둘이 동작에 맞게 물러서는 것은 가 버린 것이 아니다.
+    const isLeftAlone = !!duet?.place && between > Math.max(apart, act.tread ?? 0) + LEFT_BEYOND;
     if (isLeftAlone) act.seconds = Math.min(seconds, t + 0.3);
     /** 상대 쪽 팔(near)과 그 반대쪽 팔(far). 마주 보고 돌아서면 화면에서는 거꾸로 near가 몸 뒤로, far가 몸 앞으로 간다 */
     const [nearArm, nearFold, farArm, farFold] = side > 0 ? (["armR", "foldR", "armL", "foldL"] as const) : (["armL", "foldL", "armR", "foldR"] as const);
@@ -1087,6 +1089,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     const hold = (from: number, to: number, rise = 0.2, fall = 0.25) => ease((t - from) / rise) * (1 - ease((t - to) / fall));
     /** 두 사람의 가운데가 want만큼 떨어지게 서로 다가선다. 선 자리는 그대로 두고 그리는 자리만 옮긴다 */
     const closeTo = (want: number, k: number) => {
+      if (act) act.tread = want;
       target.nudge = (side * (apart - want) * k) / 2;
     };
     /** 상대의 키를 내 키로 나눈 값 */
@@ -1115,6 +1118,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
      * 붙어 서 있는 동안에는 두 발을 앞뒤로 stance만큼 벌려 둔다. 두 사람이 서로 다른 발로 나서서 거울처럼 보이지 않는다
      */
     const treadTo = (want: number, [from, to, back, end]: readonly [number, number, number, number], stance = 5) => {
+      if (act) act.tread = want;
       const far = (side * (apart - want)) / 2;
       const [inHalf, outHalf] = [(to - from) * 0.55, (end - back) * 0.55];
       target.nudge = far * track(t, [[from + 0.04, 0], [to, 1], [back + 0.04, 1], [end - 0.04, 0]]);
@@ -1958,6 +1962,8 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
           if (passed(PINCH_OFF, dt)) world.sound?.("pop", { loudness: 0.7 });
           break;
         }
+        // 쓰다듬는 쪽은 서 있고 받는 쪽만 거리를 맞춘다.
+        act.tread = PET_APART;
         const on = track(t, [[0.06, 0], [0.2, 1], [PAT_TO + 0.24, 1], [PAT_TO + 0.5, 0]]);
         // 무릎을 꿇은 머리까지도 손이 닿지 않는 큰 상대에게는 발돋움하고, 많이 작은 상대에게는 허리를 굽힌다.
         target.rise += clamp((1 / taller - 1) * -22, 0, TIPTOE) * on;
