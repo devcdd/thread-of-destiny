@@ -7,8 +7,9 @@ import { questionExampleOf } from "@/features/questions/questionExamples";
 import { loadSession } from "@/shared/api/client";
 import { type IMe, type TPushKind } from "@/shared/api/types";
 import { ChangeWatcher } from "./changes";
+import { setDeviceOwner } from "./deviceOwner";
 import { colorsOf } from "@/shared/lib/colors";
-import { clearAllDrafts, setDraftOwner } from "@/shared/lib/drafts";
+import { clearAllDrafts } from "@/shared/lib/drafts";
 import { handleBackButton } from "@/app/backButton";
 import { isBarMinimized, setBarMinimized, useIsBarMinimized } from "@/app/barMinimize";
 import { APP_TABS, BottomBar, MiniBar, tabBadgeOf } from "@/app/components/BottomBar";
@@ -180,8 +181,7 @@ const AppBody = () => {
   const meQuery = useMe();
   // undefined는 확인하는 중, null은 로그인하지 않은 상태다.
   const me = meQuery.data;
-  // 아래 화면들이 그리기 전에 초안 키의 주인을 맞춘다.
-  setDraftOwner(me?.user.id);
+  setDeviceOwner(me?.user.id);
   const [devKey, setDevKey] = useState(() => loadSession()?.devKey);
   // 내 정보를 처음부터 못 받았으면 가운데에 다시 시도 버튼을 그린다.
   const isMeFailed = me === undefined && meQuery.isError;

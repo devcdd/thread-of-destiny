@@ -10,6 +10,7 @@ import { BackTitle, goBackOr, PageHeader } from "@/shared/ui/PageHeader";
 import { usePinnedScreen } from "@/shared/ui/ui";
 import { LoadState } from "@/shared/ui/LoadState";
 import { useLeaveConfirm } from "@/shared/hooks/useLeaveConfirm";
+import { useMe } from "@/features/account/queries";
 import { emptySchedule, ScheduleForm } from "./ScheduleDialog";
 
 const goBack = goBackOr("/calendar");
@@ -71,8 +72,9 @@ const ScheduleFormPage = ({
 };
 
 const NewScheduleForm = ({ day, endsOn, prefill, isMoved }: { day: string; endsOn?: string; prefill?: Partial<IScheduleInput>; isMoved?: boolean }) => {
+  const myId = useMe().data?.user.id ?? "";
   // 폼이 처음 값과 견줘서 바뀌었는지 보므로, 다시 그려도 같은 객체를 넘긴다.
-  const [initial] = useState(() => ({ ...emptySchedule(day, endsOn), ...prefill }));
+  const [initial] = useState(() => ({ ...emptySchedule(myId, day, endsOn), ...prefill }));
   return <ScheduleFormPage title="새 일정" initial={initial} isMoved={isMoved} isOursOnly={prefill !== undefined} />;
 };
 

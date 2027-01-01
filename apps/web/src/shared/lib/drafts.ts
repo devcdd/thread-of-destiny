@@ -31,13 +31,7 @@ const parseStored = (raw: string | null) => {
 
 const readStored = (key: string) => {
   try {
-    const own = parseStored(localStorage.getItem(draftStorageKey(owner, key)));
-    if (own || !owner) return own;
-    // 사용자 id를 넣기 전에 남긴 초안은 지금 사람의 것으로 옮긴다. 새 버전을 받는 순간 쓰던 글이 사라지지 않게 하려는 것이다.
-    const legacy = parseStored(localStorage.getItem(PREFIX + key));
-    localStorage.removeItem(PREFIX + key);
-    if (legacy) localStorage.setItem(draftStorageKey(owner, key), JSON.stringify(legacy));
-    return legacy;
+    return parseStored(localStorage.getItem(draftStorageKey(owner, key)));
   } catch {
     return undefined;
   }

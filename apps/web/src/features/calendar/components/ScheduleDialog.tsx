@@ -163,7 +163,7 @@ const EXTRA_FIELDS: { id: TExtraField; label: string }[] = [
 
 
 /** newDay에 시작해 endsOn에 끝나는 빈 일정. endsOn이 없으면 하루짜리다. 함께하는 일정인지는 지난번에 고른 대로 두고, 상대의 일정으로는 시작하지 않는다 */
-export const emptySchedule = (newDay: string, endsOn = newDay): IScheduleInput => ({
+export const emptySchedule = (userId: string, newDay: string, endsOn = newDay): IScheduleInput => ({
   title: "",
   startsOn: newDay,
   endsOn,
@@ -171,7 +171,7 @@ export const emptySchedule = (newDay: string, endsOn = newDay): IScheduleInput =
   endTime: "",
   places: [],
   memo: "",
-  together: lastScheduleTogether(),
+  together: lastScheduleTogether(userId),
   remindMinutes: null,
   repeat: null,
   playId: "",
@@ -423,7 +423,7 @@ export const ScheduleForm = ({
           const day = dayAfterSave({ id, startsOn: base.startsOn }, saved);
           if (day) focusCalendarDay(day);
           // 남의 일정을 고치다 바꾼 값이 내 기본값이 되지 않게 새로 등록할 때만 기억하고, 상대의 일정으로 등록한 것도 기억하지 않는다. 옮긴 일정은 늘 내 일정으로 시작해서 기본값으로 보지 않는다.
-          if (!id && !isMoved && owner !== "partner") rememberScheduleTogether(form.together);
+          if (!id && !isMoved && owner !== "partner") rememberScheduleTogether(userId, form.together);
           if (canPickCalendar) rememberScheduleCalendar(userId, "");
           const done = id ? "일정을 수정했어요" : "일정을 등록했어요";
           if (isRemindPast) toast(`${done}. 알림 시각이 이미 지나서 알림은 가지 않아요`, "warning");
@@ -1141,7 +1141,7 @@ export const ScheduleDialog = ({
         isDirty={isEditing && isDirty}
       >
         {!schedule ? (
-          <ScheduleForm initial={emptySchedule(newDay ?? "", newEndsOn)} onSaved={onClose} onCancel={() => askDiscard(onClose)} onDirtyChange={setIsDirty} />
+          <ScheduleForm initial={emptySchedule(viewerId, newDay ?? "", newEndsOn)} onSaved={onClose} onCancel={() => askDiscard(onClose)} onDirtyChange={setIsDirty} />
         ) : isEditing ? (
           <EditScheduleForm
             schedule={schedule}

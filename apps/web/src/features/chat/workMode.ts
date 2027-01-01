@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from "react";
 import { addDays, monthGrid, monthOf, weekdayOf, type TWeekStart } from "@/shared/lib/dates";
+import { claimPrivate, privateKeyOf } from "@/shared/lib/ownKey";
 import { storage } from "@/shared/lib/storage";
 import type { IChatMessage } from "./api";
 import type { IOutgoing } from "./chatState";
@@ -76,13 +77,35 @@ export const workModeOf = (stored: unknown): IWorkMode => {
   };
 };
 
-let current = workModeOf(storage.getJson(WORK_MODE_KEY));
+const parse = (raw: string): unknown => {
+  try {
+    return JSON.parse(raw);
+  } catch {
+    return undefined;
+  }
+};
+
+let owner: string | undefined;
+let current = workModeOf(undefined);
 const listeners = new Set<() => void>();
 
 export const updateWorkMode = (next: Partial<IWorkMode>) => {
   current = { ...current, ...next };
-  storage.setJson(WORK_MODE_KEY, current);
+  if (owner) storage.setJson(privateKeyOf(WORK_MODE_KEY, owner), current);
   listeners.forEach(listener => listener());
+};
+
+/** 일정은 적은 사람만 봐야 해서, 앞사람의 것일 수 있으면 켜고 끈 상태와 캡션 설정만 남긴다 */
+const withoutEvents = (raw: string) => {
+  const { events: _, ...settings } = workModeOf(parse(raw));
+  return JSON.stringify(settings);
+};
+
+/** 로그인한 사람이 바뀌었을 때 화면을 그리기 전에 부른다(app/deviceOwner.ts) */
+export const setWorkModeOwner = (userId: string | undefined) => {
+  owner = userId;
+  if (userId) claimPrivate(WORK_MODE_KEY, userId, withoutEvents);
+  current = workModeOf(userId && storage.getJson(privateKeyOf(WORK_MODE_KEY, userId)));
 };
 
 const subscribe = (listener: () => void) => {

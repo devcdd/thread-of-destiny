@@ -1882,6 +1882,7 @@ export const MapPage = ({
         )}
         {isMapReady && !notice ? (
           <MapSearch
+            myId={me.user.id}
             isOpen={isSearchOpen}
             onOpen={openSearch}
             onClose={() => setSearchOpen(false)}

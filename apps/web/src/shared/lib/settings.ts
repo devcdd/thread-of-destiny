@@ -8,6 +8,7 @@ import { PLAY_SEEN_FILTERS, type TPlaySeenFilter } from "@/features/plays/plays"
 import { FOOD_EATEN_FILTERS, type TFoodEatenFilter } from "@/features/foods/foods";
 import { DEX_SORTS, type TDexSort } from "./dexSort";
 import { nativeApp } from "./nativeApp";
+import { claimPrivate, ownKeyOf, privateKeyOf } from "@/shared/lib/ownKey";
 import { storage } from "@/shared/lib/storage";
 
 export type TFont = "hand" | "sans";
@@ -53,9 +54,9 @@ const read = storage.get;
 const write = storage.set;
 
 /** 새 일정을 함께하는 일정으로 시작할지. 마지막으로 등록한 내 일정이나 함께하는 일정을 따르고, 아직 등록한 적이 없으면 함께하는 일정으로 시작한다 */
-export const lastScheduleTogether = () => read(SCHEDULE_TOGETHER_KEY) !== "false";
+export const lastScheduleTogether = (userId: string) => read(ownKeyOf(SCHEDULE_TOGETHER_KEY, userId)) !== "false";
 
-export const rememberScheduleTogether = (together: boolean) => write(SCHEDULE_TOGETHER_KEY, String(together));
+export const rememberScheduleTogether = (userId: string, together: boolean) => write(ownKeyOf(SCHEDULE_TOGETHER_KEY, userId), String(together));
 
 /** 캘린더 구독 창에서 일정별로 나눈 주소를 보여 줄지. 기기마다 따로 기억한다 */
 export const isCalendarFeedSplit = () => read(SPLIT_FEED_KEY) === "true";
@@ -205,17 +206,21 @@ export const useMapPlayFilter = () => useStoredPicks<TPlaySeenFilter>(PLAY_FILTE
 
 const RECENT_SEARCHES_MAX = 10;
 
-/** 지도 위 검색창에서 찾은 말. 최근 것이 앞에 오고 이 기기에서만 기억한다 */
-export const useRecentPlaceSearches = () => {
+/** 사람을 가리지 않던 때의 찾은 말을 옮기거나 버린다(app/deviceOwner.ts) */
+export const claimRecentPlaceSearches = (userId: string) => claimPrivate(MAP_RECENT_SEARCHES_KEY, userId);
+
+/** 지도 위 검색창에서 찾은 말. 최근 것이 앞에 오고 이 기기에서 본인에게만 보인다 */
+export const useRecentPlaceSearches = (userId: string) => {
+  const key = privateKeyOf(MAP_RECENT_SEARCHES_KEY, userId);
   const [searches, setSearches] = useState<string[]>(() => {
     try {
-      const saved: unknown = JSON.parse(read(MAP_RECENT_SEARCHES_KEY) ?? "[]");
+      const saved: unknown = JSON.parse(read(key) ?? "[]");
       return Array.isArray(saved) ? saved.filter((value): value is string => typeof value === "string").slice(0, RECENT_SEARCHES_MAX) : [];
     } catch {
       return [];
     }
   });
-  useEffect(() => write(MAP_RECENT_SEARCHES_KEY, JSON.stringify(searches)), [searches]);
+  useEffect(() => write(key, JSON.stringify(searches)), [key, searches]);
   const remember = (text: string) => setSearches(previous => [text, ...previous.filter(other => other !== text)].slice(0, RECENT_SEARCHES_MAX));
   const forget = (text: string) => setSearches(previous => previous.filter(other => other !== text));
   return { searches, remember, forget, clear: () => setSearches([]) };
