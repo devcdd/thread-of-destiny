@@ -252,7 +252,7 @@ func (a *Service) HandlePutJamSlot(w http.ResponseWriter, r *http.Request) error
 		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		a.Media.RemovePhotoFiles(id)
+		// 답만 못 받고 DB에는 남았을 수 있어서 파일을 지우지 않는다. 정말 남지 않았으면 SweepPhotos가 지운다.
 		return err
 	}
 	if old != nil {

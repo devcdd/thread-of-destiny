@@ -16,6 +16,7 @@ import (
 	"thread-of-destiny/server/internal/core"
 	"thread-of-destiny/server/internal/httpx"
 	"thread-of-destiny/server/internal/media"
+	"thread-of-destiny/server/internal/testutil"
 )
 
 type photoList struct {
@@ -184,5 +185,23 @@ func TestLateMeetPhotoCountsForToday(t *testing.T) {
 		if rec := snap(a, me, 2, "park", body); rec.Code != http.StatusTooManyRequests {
 			t.Fatalf("%v: 오늘 남길 수를 넘겼다: %d %s", at, rec.Code, rec.Body)
 		}
+	}
+}
+
+// 커밋은 됐는데 답만 못 받았을 때 파일을 지우면 사진첩에 열리지 않는 사진이 남는다.
+func TestMeetPhotoSurvivesLostCommitReply(t *testing.T) {
+	a := newPhotoApp(t)
+	me, _ := newTestCouple(t, a)
+	body := snapOf(t, 40)
+	restore := testutil.LoseCommitReply(t, a.App)
+	if rec := snap(a, me, 1, "park", body); rec.Code != http.StatusInternalServerError {
+		t.Fatalf("커밋의 답을 못 받았으면 실패로 답해야 한다: %d %s", rec.Code, rec.Body)
+	}
+	restore()
+	if list := listPhotos(t, a, me, ""); list.Total != 1 || photoFileCount(t, a) != 2 {
+		t.Fatalf("행이 남았으면 파일도 남아야 한다: %d장, 파일 %d개", list.Total, photoFileCount(t, a))
+	}
+	if rec := snap(a, me, 1, "park", body); rec.Code != http.StatusOK {
+		t.Fatalf("같은 id로 다시 보내면 남은 사진을 줘야 한다: %d %s", rec.Code, rec.Body)
 	}
 }

@@ -187,7 +187,7 @@ func (a *Service) HandleKeepMeetPhoto(w http.ResponseWriter, r *http.Request) er
 		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		a.Media.RemovePhotoFiles(photoID)
+		// 답만 못 받고 DB에는 남았을 수 있어서 파일을 지우지 않는다. 정말 남지 않았으면 SweepPhotos가 지운다.
 		return err
 	}
 	return httpx.WriteJSON(w, http.StatusCreated, kept)

@@ -9,13 +9,17 @@ import (
 	"net/http"
 	"net/http/httptest"
 	"os"
+	"path/filepath"
 	"strconv"
 	"testing"
 	"time"
 
+	"github.com/jackc/pgx/v5"
+
 	"thread-of-destiny/server/internal/core"
 	"thread-of-destiny/server/internal/httpx"
 	"thread-of-destiny/server/internal/ratelimit"
+	"thread-of-destiny/server/internal/testutil"
 )
 
 func slotJPEG(t *testing.T) []byte {
@@ -148,5 +152,45 @@ func TestJamDeleteRemovesSlotPhotos(t *testing.T) {
 	}
 	if rec := call(t, a.HandleCreateJam, me, http.MethodPost, "/api/booth/jams", []byte(`{"layout":"x"}`), ""); rec.Code != http.StatusBadRequest {
 		t.Fatalf("없는 배열은 막아야 한다: %d", rec.Code)
+	}
+}
+
+// 커밋은 됐는데 답만 못 받았을 때 파일을 지우면 열리지 않는 사진이 남는다.
+func TestBoothPhotosSurviveLostCommitReply(t *testing.T) {
+	a := newDBApp(t)
+	a.Cfg.PhotoDir = t.TempDir()
+	a.UploadLimiter = ratelimit.New(10, time.Minute)
+	me, _ := newTestCouple(t, a)
+	jam := decode[Jam](t, call(t, a.HandleCreateJam, me, http.MethodPost, "/api/booth/jams", []byte(`{"layout":"s4"}`), ""))
+	for name, send := range map[string]func() *httptest.ResponseRecorder{
+		"네컷": func() *httptest.ResponseRecorder {
+			return call(t, a.HandleCreateSheet, me, http.MethodPost, "/", sheetJPEG(t), "")
+		},
+		"같이 찍기 칸": func() *httptest.ResponseRecorder {
+			return callSlot(t, a.HandlePutJamSlot, me, http.MethodPut, jam.ID, 0, slotJPEG(t))
+		},
+		"꾸미며 더한 사진": func() *httptest.ResponseRecorder {
+			return call(t, a.HandleAddJamPhoto, me, http.MethodPost, "/", slotJPEG(t), jam.ID)
+		},
+	} {
+		restore := testutil.LoseCommitReply(t, a.App)
+		rec := send()
+		restore()
+		if rec.Code != http.StatusInternalServerError {
+			t.Fatalf("%s: 커밋의 답을 못 받았으면 실패로 답해야 한다: %d %s", name, rec.Code, rec.Body)
+		}
+	}
+	rows, err := a.DB.Query(context.Background(), `select id::text from booth_sheets union all select id::text from booth_photos`)
+	if err != nil {
+		t.Fatal(err)
+	}
+	ids, err := pgx.CollectRows(rows, pgx.RowTo[string])
+	if err != nil || len(ids) != 3 {
+		t.Fatalf("셋 다 DB에 남았어야 한다: %v %v", ids, err)
+	}
+	for _, id := range ids {
+		if _, err := os.Stat(filepath.Join(a.Cfg.PhotoDir, id+".jpg")); err != nil {
+			t.Errorf("행이 남았으면 파일도 남아야 한다: %v", err)
+		}
 	}
 }

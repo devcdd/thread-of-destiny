@@ -144,7 +144,7 @@ func (a *Service) HandleAddJamPhoto(w http.ResponseWriter, r *http.Request) erro
 		return err
 	}
 	if err := tx.Commit(ctx); err != nil {
-		a.Media.RemovePhotoFiles(photo.ID)
+		// 답만 못 받고 DB에는 남았을 수 있어서 파일을 지우지 않는다. 정말 남지 않았으면 SweepPhotos가 지운다.
 		return err
 	}
 	photo.URL, photo.ThumbURL = media.PhotoURLs(photo.ID)

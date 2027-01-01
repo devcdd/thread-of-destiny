@@ -76,8 +76,13 @@ func LoseCommitReply(t *testing.T, a *core.App) (restore func()) {
 	}
 	t.Cleanup(deaf.Close)
 	healthy := a.DB
-	a.DB = deaf
-	return func() { a.DB = healthy }
+	// 앞선 요청이 뒤에서 보내는 알림도 a.DB를 읽어서, 다 끝난 뒤에 바꾼다.
+	swap := func(db *pgxpool.Pool) {
+		a.Notifying.Wait()
+		a.DB = db
+	}
+	swap(deaf)
+	return func() { swap(healthy) }
 }
 
 // deafConn은 커밋을 보낸 뒤로는 답을 읽고도 끊긴 것으로 답하는 연결이다.
