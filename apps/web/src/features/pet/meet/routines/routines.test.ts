@@ -1,8 +1,10 @@
 import { describe, expect, it } from "vitest";
 import { createActor, type IWorld } from "@/features/pet/actor";
+import { armFaultOf } from "@/features/pet/armFaults";
 import { CX, GROUND } from "@/features/pet/body.js";
+import { sanitizeCharacter } from "@/features/pet/components/Character";
 import type { IPoint } from "@/features/pet/ink";
-import { figureOf, palmOf, toStage, warpOf } from "@/features/pet/rig";
+import { figureOf, frontArmsOf, palmOf, toStage, warpOf } from "@/features/pet/rig";
 import { JOINED, FOOT, routineFor, type IRoutine, type TTold } from "@/features/pet/routine";
 import { HEIGHT_RANGE, statureOf } from "@/features/pet/stature";
 import { clamp } from "@/features/pet/timing";
@@ -65,6 +67,11 @@ const perform = ({ venue: venueId, id, routine: whole }: (typeof CASES)[number],
   return { hits, seconds: t };
 };
 
+/** 먹거나 입을 맞추느라 손이 얼굴에 가는 안무 */
+const FACE_TOUCHING = ["fair/snack", "market/bun", "spa/egg", "village/mailbox", "falls/berryA", "falls/berryB"];
+/** 팔이 이보다 오래 얼굴을 가리거나 막대로 접혀 있으면 눈에 띈다 */
+const LONGEST_FAULT = 0.34;
+
 describe.each(CASES.map(each => [`${each.venue}/${each.id}`, each] as const))("%s 안무", (_, each) => {
   const { venue, id, routine } = each;
 
@@ -111,6 +118,22 @@ describe.each(CASES.map(each => [`${each.venue}/${each.id}`, each] as const))("%
         }
       }, { value });
       expect({ value, jumps, slips, hits }).toEqual({ value, jumps: [], slips: [], hits: 1 });
+    }
+  });
+
+  it("팔이 얼굴을 가리거나 막대로 접히거나 늘어진 채로 머물지 않는다", () => {
+    const figure = figureOf(sanitizeCharacter(undefined));
+    for (const value of valuesOf(each)) {
+      const held: Record<string, number> = {};
+      perform(each, 1, 165, actor => {
+        for (const isRight of [false, true]) {
+          const fault = armFaultOf({ frontArmsOf, warpOf }, figure, actor.pose, actor.place, isRight);
+          if (!fault || (fault === "cover" && FACE_TOUCHING.includes(`${venue}/${id}`))) continue;
+          const key = `${isRight ? "오른팔" : "왼팔"} ${fault}`;
+          held[key] = (held[key] ?? 0) + DT;
+        }
+      }, { value });
+      expect(Object.entries(held).filter(([, seconds]) => seconds > LONGEST_FAULT), `값 ${value}`).toEqual([]);
     }
   });
 });

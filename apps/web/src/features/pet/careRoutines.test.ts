@@ -1,9 +1,11 @@
 import { describe, expect, it } from "vitest";
 import { createActor, type ICareOptions, type IWorld, type TMark } from "./actor";
 import { ACTIONS } from "./careActions";
+import { armFaultOf } from "./armFaults";
 import { CARE_FOODS } from "./careFood";
 import { biteTimesOf, blanketAt, gripAlphaAt, patHandAt, SLEEP, type TCareRoutine } from "./careRoutines";
-import { palmOf } from "./rig";
+import { sanitizeCharacter } from "./components/Character";
+import { figureOf, frontArmsOf, palmOf, warpOf } from "./rig";
 
 const FRAME = 1 / 60;
 const START = { x: 180, ground: 296 };
@@ -99,6 +101,23 @@ describe("돌보기의 안무", () => {
         gauge.look(t);
       }
       expect(gauge.jumps, food).toEqual([]);
+    }
+  });
+
+  it("쓰다듬은 자리를 만지러 가는 손은 바깥으로 돌아서 얼굴을 가리거나 막대로 접히지 않는다", () => {
+    const figure = figureOf(sanitizeCharacter(undefined));
+    for (const name of ["pat", "bask"] as const) {
+      const { actor, world } = createCast();
+      actor.care(name, SECONDS[name]);
+      const faults: string[] = [];
+      for (let t = 0; t < SECONDS[name] + 0.5; t += FRAME) {
+        actor.update(FRAME, world);
+        for (const isRight of [false, true]) {
+          const fault = armFaultOf({ frontArmsOf, warpOf }, figure, actor.pose, actor.place, isRight);
+          if (fault) faults.push(`${t.toFixed(2)}초 ${isRight ? "오른팔" : "왼팔"} ${fault}`);
+        }
+      }
+      expect(faults, name).toEqual([]);
     }
   });
 
