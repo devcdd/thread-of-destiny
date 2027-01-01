@@ -1,7 +1,5 @@
 import { useEffect, useState } from "react";
-import { HEART_PATH } from "@/features/pet/heartPath";
-
-const HEARTS = ["#ff8fa6", "#ffd98a", "#a8ddd0"];
+import { HEART_GLINT, HEART_PATH, WAITING_HEARTS } from "@/features/pet/heartPath";
 
 /** 걷히는 움직임이 끝나는 시간. index.css의 stage-curtain과 맞춘다 */
 const OPEN_MS = 480;
@@ -24,10 +22,10 @@ export const StageCurtain = ({ isReady, isNight }: { isReady: boolean; isNight: 
     <div aria-hidden data-open={isOpen || undefined} data-night={isNight || undefined} className="stage-curtain pointer-events-none absolute inset-0 z-[1]">
       {!isOpen && (
         <span className="absolute inset-x-0 top-[62%] flex justify-center gap-1.5 opacity-0 animate-[fade-in_160ms_ease-out_180ms_forwards]">
-          {HEARTS.map((color, i) => (
+          {WAITING_HEARTS.map((color, i) => (
             <svg key={color} viewBox="-11 -11 22 21" className="size-6 drop-shadow-[0_2px_0_rgb(90_58_52/0.35)] motion-safe:animate-[curtain-hop_900ms_ease-in-out_infinite]" style={{ animationDelay: `${i * 120}ms` }}>
               <path d={HEART_PATH} fill={color} />
-              <path d="M-6.400-4.400C-6.200-5.800-5.300-6.500-4.100-6.700" fill="none" stroke="#fff" strokeWidth={1.7} strokeLinecap="round" opacity={0.8} />
+              <path d={HEART_GLINT} fill="none" stroke="#fff" strokeWidth={1.7} strokeLinecap="round" opacity={0.8} />
             </svg>
           ))}
         </span>

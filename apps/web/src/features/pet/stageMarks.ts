@@ -61,13 +61,6 @@ const bakedMark = (mark: TMark, color: string) => {
   return made;
 };
 
-/** 구운 표시 하나를 가운데가 (x, y)에 오게 찍는다. wide는 그림 좌표의 폭이다 */
-export const stampMark = (ctx: CanvasRenderingContext2D, mark: TMark, color: string, x: number, y: number, wide: number) => {
-  const { box, image } = bakedMark(mark, color);
-  const k = wide / 24;
-  ctx.drawImage(image, x + (box.left - 12) * k, y + (box.top - 12) * k, (box.right - box.left) * k, (box.bottom - box.top) * k);
-};
-
 interface IMarkState {
   mark: TMark;
   x: number;

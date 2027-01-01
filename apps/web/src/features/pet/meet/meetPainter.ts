@@ -1,9 +1,9 @@
 import type { TActor } from "@/features/pet/actor";
 import { bubbleLinesOf } from "./bubbleLines";
-import { HEART_PATH } from "@/features/pet/heartPath";
+import { HEART_GLINT, HEART_PATH, WAITING_HEARTS } from "@/features/pet/heartPath";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { drawFigure, figureOf, toStage } from "@/features/pet/rig";
-import { stampMark, type TMarks } from "@/features/pet/stageMarks";
+import type { TMarks } from "@/features/pet/stageMarks";
 import { paintVignette } from "./airPainter";
 import { createNight, gloomLight, nightLight, veilNight, type ISceneLight } from "./nightPainter";
 import { createDrawProbe } from "./drawProbe";
@@ -96,12 +96,26 @@ const boxOf = ({ place }: TActor): IBox => {
 };
 
 const INK = "#2d2b28";
+/** 풍경 위에 뜨는 글자 칸의 잉크 선과 납작한 그림자. 길이는 CSS 픽셀이고, DOM으로 그린 버튼과 말풍선에 맞춰 index.css의 --game-line-day, --game-drop과 같은 값을 쓴다 */
+const LINE = { color: "#6b4a3c", width: 1.5 };
+const DROP = { color: "rgba(58, 34, 24, 0.26)", y: 2 };
+/** 잉크 선의 바깥 끝이 칸의 가장자리에 맞도록 선의 가운데를 들이는 거리 */
+const LINE_INSET = LINE.width / 2;
 /** 모자를 안 쓴 머리의 맨 위 */
 const BARE_CROWN = 6;
 
 const smooth = (v: number) => {
   const t = Math.min(1, Math.max(0, v));
   return t * t * (3 - 2 * t);
+};
+
+/** 그려 둔 모양을 한 가지 색으로 칠하고 잉크 선을 두른다. px은 CSS 픽셀 하나의 길이다 */
+const inkShape = (ctx: CanvasRenderingContext2D, fill: string, px: number) => {
+  ctx.fillStyle = fill;
+  ctx.fill();
+  ctx.lineWidth = LINE.width * px;
+  ctx.strokeStyle = LINE.color;
+  ctx.stroke();
 };
 
 /** 이만큼(초) 기다려도 준비되지 않으면 장소 이름을 띄운다. 금방 준비되는 기기에서 이름이 번쩍이지 않게 한다 */
@@ -130,7 +144,7 @@ const drawPrint = (ctx: CanvasRenderingContext2D, view: ISceneView, color: strin
     }
 };
 
-/** 새 장소를 준비하는 동안 가운데에 띄우는 장소 이름과 통통 튀는 하트 */
+/** 새 장소를 준비하는 동안 가운데에 띄우는 장소 이름과 통통 튀는 하트. 하트는 돌보기 방을 덮는 천(StageCurtain)의 하트와 같은 모양이다 */
 const drawTitle = (ctx: CanvasRenderingContext2D, family: string, view: ISceneView, title: string, held: number, zoom: number, isStill: boolean) => {
   const shown = Math.min(1, Math.max(0, (held - TITLE_DELAY) / 0.16));
   if (shown <= 0) return;
@@ -147,9 +161,25 @@ const drawTitle = (ctx: CanvasRenderingContext2D, family: string, view: ISceneVi
   ctx.strokeText(title, x, y);
   ctx.fillStyle = "#fffaf0";
   ctx.fillText(title, x, y);
-  for (let i = 0; i < 3; i++) {
+  const [heart, glint] = [new Path2D(HEART_PATH), new Path2D(HEART_GLINT)];
+  // StageCurtain이 22칸짜리 하트를 24px로 그린다.
+  const size = (24 / 22) * px;
+  ctx.lineCap = "round";
+  for (const [i, color] of WAITING_HEARTS.entries()) {
     const hop = isStill ? 0 : Math.max(0, Math.sin(held * 7 - i * 0.8)) * 9 * px;
-    stampMark(ctx, "heart", ["#ff9db0", "#ffd98a", "#a8ddd0"][i]!, x + (i - 1) * 25 * px, y + 40 * px - hop, 18 * px);
+    ctx.save();
+    ctx.translate(x + (i - 1) * 30 * px, y + 42 * px - hop);
+    ctx.scale(size, size);
+    ctx.translate(0, 2);
+    ctx.fillStyle = "rgba(90, 58, 52, 0.35)";
+    ctx.fill(heart);
+    ctx.translate(0, -2);
+    ctx.fillStyle = color;
+    ctx.fill(heart);
+    ctx.lineWidth = 1.7;
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.8)";
+    ctx.stroke(glint);
+    ctx.restore();
   }
   ctx.restore();
 };
@@ -172,37 +202,22 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
 
   const pillWidth = (ctx: CanvasRenderingContext2D, text: string, zoom: number, size = 12.5) => {
     ctx.font = `700 ${size / zoom}px ${family}`;
-    return ctx.measureText(text).width + 16 / zoom;
+    return ctx.measureText(text).width + 20 / zoom;
   };
 
   const pill = (ctx: CanvasRenderingContext2D, x: number, y: number, text: string, zoom: number, { fill, color, size = 12.5 }: { fill: string; color: string; size?: number }) => {
     const px = 1 / zoom;
     const width = pillWidth(ctx, text, zoom, size);
-    const height = (size + 9) * px;
+    const height = (size + 11.5) * px;
     const [left, top] = [x - width / 2, y - height];
-    ctx.save();
-    // 그림자의 크기는 좌표 변환을 따르지 않아서 기기 픽셀로 바꿔 적는다.
-    const device = Math.abs(ctx.getTransform().a) * px;
-    ctx.shadowColor = "rgba(28, 22, 48, 0.32)";
-    ctx.shadowBlur = 5 * device;
-    ctx.shadowOffsetY = 1.5 * device;
     ctx.beginPath();
-    ctx.roundRect(left, top, width, height, height / 2);
-    ctx.fillStyle = fill;
+    ctx.roundRect(left, top + DROP.y * px, width, height, height / 2);
+    ctx.fillStyle = DROP.color;
     ctx.fill();
-    ctx.restore();
-    // 위쪽에 맺힌 빛과 얇은 테두리
-    const sheen = ctx.createLinearGradient(0, top, 0, y);
-    sheen.addColorStop(0, "rgba(255, 255, 255, 0.34)");
-    sheen.addColorStop(0.5, "rgba(255, 255, 255, 0.06)");
-    sheen.addColorStop(1, "rgba(255, 255, 255, 0)");
+    const inset = LINE_INSET * px;
     ctx.beginPath();
-    ctx.roundRect(left, top, width, height, height / 2);
-    ctx.fillStyle = sheen;
-    ctx.fill();
-    ctx.lineWidth = px;
-    ctx.strokeStyle = "rgba(255, 255, 255, 0.5)";
-    ctx.stroke();
+    ctx.roundRect(left + inset, top + inset, width - inset * 2, height - inset * 2, height / 2 - inset);
+    inkShape(ctx, fill, px);
     ctx.fillStyle = color;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -210,8 +225,8 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
     return height;
   };
 
-  /** 머리 위의 말풍선. 꼬리가 몸통에서 부드럽게 이어지게 한 선으로 그린다. y는 꼬리 끝이고, under와 겹치면 그 위로 올린다. 차지한 자리를 돌려준다 */
-  const bubble = (ctx: CanvasRenderingContext2D, x: number, y: number, { line = "", lineAge = 1, lineLeft = 1, isMine }: IShownActor, { zoom, ratio, view, isStill }: IMeetFrame, below?: IBox) => {
+  /** 머리 위의 말풍선. 돌보기 화면의 말풍선(PetStage의 SpeechBubble)과 같은 모양이고, 꼬리가 몸통에서 부드럽게 이어지게 한 선으로 그린다. y는 꼬리 끝이고, below와 겹치면 그 위로 올린다. 차지한 자리를 돌려준다 */
+  const bubble = (ctx: CanvasRenderingContext2D, x: number, y: number, { line = "", lineAge = 1, lineLeft = 1, isMine }: IShownActor, { zoom, view, isStill }: IMeetFrame, below?: IBox) => {
     const px = 1 / zoom;
     ctx.font = `700 ${15 * px}px ${family}`;
     const rows = bubbleLinesOf(line, text => ctx.measureText(text).width, Math.min(230 * px, view.right - view.left - 56 * px));
@@ -233,23 +248,19 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
     ctx.translate(at + tailX, tip);
     ctx.scale(pop, pop);
     ctx.translate(-tailX, -tail);
+    const inset = LINE_INSET * px;
+    const [side, head, foot, corner] = [half - inset, inset - height, -inset, r - inset];
     ctx.beginPath();
-    ctx.moveTo(-half + r, -height);
-    ctx.arcTo(half, -height, half, 0, r);
-    ctx.arcTo(half, 0, -half, 0, r);
-    ctx.lineTo(tailX + 9 * px, 0);
-    ctx.bezierCurveTo(tailX + 4.5 * px, 0, tailX + 3.5 * px, tail, tailX, tail);
-    ctx.bezierCurveTo(tailX - 3.5 * px, tail, tailX - 4.5 * px, 0, tailX - 9 * px, 0);
-    ctx.arcTo(-half, 0, -half, -height, r);
-    ctx.arcTo(-half, -height, half, -height, r);
+    ctx.moveTo(-side + corner, head);
+    ctx.arcTo(side, head, side, foot, corner);
+    ctx.arcTo(side, foot, -side, foot, corner);
+    ctx.lineTo(tailX + 8 * px, foot);
+    ctx.bezierCurveTo(tailX + 4.5 * px, foot, tailX + 3.3 * px, tail, tailX, tail);
+    ctx.bezierCurveTo(tailX - 3.3 * px, tail, tailX - 4.5 * px, foot, tailX - 8 * px, foot);
+    ctx.arcTo(-side, foot, -side, head, corner);
+    ctx.arcTo(-side, head, side, head, corner);
     ctx.closePath();
-    // 그림자의 크기는 좌표 변환을 따르지 않아서 기기 픽셀로 적는다.
-    ctx.shadowColor = "rgba(45, 43, 40, 0.28)";
-    ctx.shadowBlur = 9 * ratio;
-    ctx.shadowOffsetY = 2 * ratio;
-    ctx.fillStyle = isMine ? "#ffe6ec" : "#ffffff";
-    ctx.fill();
-    ctx.shadowColor = "transparent";
+    inkShape(ctx, isMine ? "#ffe6ec" : "#ffffff", px);
     ctx.fillStyle = INK;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -533,7 +544,7 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
         if (at.x < view.left - 80 || at.x > view.right + 80) continue;
         const bob = isStill ? 0 : Math.sin(time * 2.4 + portal.x) * 3 * px;
         const x = Math.min(Math.max(at.x, view.left + 44 * px), view.right - 44 * px);
-        pill(front, x, at.y + bob, venueLabelOf(portal.to, partnerName), zoom, { fill: "rgba(255, 250, 240, 0.94)", color: "#5a4334", size: 13 });
+        pill(front, x, at.y + bob, venueLabelOf(portal.to, partnerName), zoom, { fill: "#fff7ea", color: "#4a332b", size: 13 });
       }
       const tags = actors.map(shown => {
         const top = toStage(shown.actor.place, 100, Math.min(BARE_CROWN, figureOf(shown.spec).crown));
@@ -553,10 +564,10 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
       let spoken: IBox | undefined;
       for (const { shown, x, y } of tags) {
         front.globalAlpha = 1 - lean;
-        const height = pill(front, x, y, shown.name, zoom, shown.isMine ? { fill: "rgba(226, 92, 128, 0.88)", color: "#ffffff" } : { fill: "rgba(52, 44, 78, 0.72)", color: "#ffffff" });
+        const height = pill(front, x, y, shown.name, zoom, shown.isMine ? { fill: "#e25c80", color: "#ffffff" } : { fill: "#6c6589", color: "#ffffff" });
         front.globalAlpha = 1;
         if (!shown.line) continue;
-        spoken = bubble(front, x, y - height - 3 * px, shown, frame, spoken);
+        spoken = bubble(front, x, y - height - 5 * px, shown, frame, spoken);
       }
 
       if (past) {
