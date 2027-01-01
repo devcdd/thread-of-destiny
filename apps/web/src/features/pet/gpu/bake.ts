@@ -1,11 +1,12 @@
 import { boxOf, createClipper, isSameShape, pathOf, type IBox, type IInk } from "@/features/pet/ink";
 import type { ICells } from "./gl";
 import { blur, gridOf, halve, inflate, type IGrid } from "./inflate";
-import { isDarker, lineOf } from "./tint";
+import { PROP_FINE, PROP_INK, PROP_LINE, PROP_SHADE } from "./propLook";
+import { isDarker, lineOf, rgbOf } from "./tint";
 
 /**
  * 손그림 한 묶음을 GPU가 빛을 비출 수 있는 텍스처로 굽는다. 색은 canvas로 칠하고, 조각마다 풍선처럼 부풀려 높이의 기울기를 잰다.
- * 그림은 그대로 두고 굵은 검은 선만 같은 색 계열의 가는 선으로 바꾼다
+ * 그림은 그대로 두고 굵은 검은 선만 캐릭터와 같은 가는 갈색 잉크 선으로 바꾼다. 기울기는 그늘이 지는 쪽을 가르는 데만 쓴다
  */
 
 export interface ISheet {
@@ -25,10 +26,12 @@ export interface IBakeOptions {
   roundness: number;
   skin?: string;
   isHair?: (ink: IInk) => boolean;
-  /** 바깥선 굵기 */
-  line: number;
-  /** 손그림처럼 납작하게 굽는다. 겹친 조각이 번진 그늘을 드리우지 않고, 주름은 파지 않고 선으로만 남긴다 */
-  isPlain?: boolean;
+  /** 바깥선 굵기. 비우면 캐릭터의 선과 같다 */
+  line?: number;
+  /** 캐릭터 둘레로 떠오르는 표시처럼 볼록하게 비출 그림이다. 잉크 선 대신 채운 색을 진하게 한 선을 두르고, 겹친 조각과 주름에 번진 그늘을 넣는다 */
+  isPuffy?: boolean;
+  /** 해가 있는 쪽의 x. 겹친 조각은 그 반대쪽 아래로 그늘을 드리운다 */
+  sunX?: number;
   /** 짝 없이 홀로 그은 검은 선의 색 */
   bareLine?: string;
   /** 면 위에 홀로 그은 검은 선을 그 면에 파인 이음매로 본다. 안경테처럼 면 위에 얹힌 선이 있는 그림에서는 켜지 않는다 */
@@ -104,11 +107,15 @@ const seamlessClip = ({ back, front }: NonNullable<IBakeOptions["merge"]>) => {
   ] as const;
 };
 
-interface IPaintOptions extends Required<Pick<IBakeOptions, "ratio" | "line" | "bareLine">>, Pick<IBakeOptions, "isHair" | "merge" | "isPlain"> {
+interface IPaintOptions extends Required<Pick<IBakeOptions, "ratio" | "line" | "bareLine" | "sunX">>, Pick<IBakeOptions, "isHair" | "merge" | "isPuffy"> {
   seams: Map<IInk, IInk>;
 }
 
-const paintInks = (ctx: CanvasRenderingContext2D, inks: IInk[], { ratio, line, bareLine, isHair, merge, isPlain, seams }: IPaintOptions) => {
+/** 겹친 조각이 바로 밑 조각에 드리우는 그늘의 색 */
+const DROP = `rgba(${rgbOf(PROP_SHADE.color).map(v => Math.round(v * 255)).join(", ")}, ${PROP_SHADE.amount * 1.15})`;
+
+const paintInks = (ctx: CanvasRenderingContext2D, inks: IInk[], { ratio, line, bareLine, isHair, merge, isPuffy, sunX, seams }: IPaintOptions) => {
+  const edgeOf = (color: string) => (isPuffy ? lineOf(color) : PROP_INK);
   let widened: { ink: IInk; width: number } | undefined;
   const filled: IInk[] = [];
   const clips = merge && seamlessClip(merge);
@@ -118,7 +125,7 @@ const paintInks = (ctx: CanvasRenderingContext2D, inks: IInk[], { ratio, line, b
     for (const clip of ink.clip ?? []) ctx.clip(pathOf(clip), clip.rule);
     if (ink.fill) {
       const cap = isOpenShape(ink) ? "butt" : ink.cap;
-      const edge = ink.stroke === INK ? lineOf(ink.fill) : ink.stroke;
+      const edge = ink.stroke === INK ? edgeOf(ink.fill) : ink.stroke;
       const inner = ink.width - lineWidthOf(ink, line) * 2;
       const paint = () => {
         if (edge && clips) {
@@ -134,15 +141,15 @@ const paintInks = (ctx: CanvasRenderingContext2D, inks: IInk[], { ratio, line, b
         ctx.fill(path, ink.rule);
         if (edge && inner > 0) strokeWith(ctx, path, ink.fill!, inner, cap);
       };
-      if (!isPlain && ink.fillOpacity > 0.9 && filled.length > 0 && ink.area > 24) {
+      if (ink.fillOpacity > 0.9 && filled.length > 0 && ink.area > (isPuffy ? 24 : 90)) {
         // 겹친 조각이 바로 밑 조각에 드리우는 그늘. 그림이 없는 자리에는 남지 않는다.
         const depth = Math.min(1, Math.sqrt(ink.area) / 40);
         ctx.save();
         ctx.globalCompositeOperation = "source-atop";
-        ctx.shadowColor = "rgba(70, 30, 62, 0.42)";
-        ctx.shadowBlur = (1.6 + depth * 3.4) * ratio;
-        ctx.shadowOffsetX = 0.5 * ratio;
-        ctx.shadowOffsetY = (0.7 + depth * 1.1) * ratio;
+        ctx.shadowColor = isPuffy ? "rgba(70, 30, 62, 0.42)" : DROP;
+        ctx.shadowBlur = isPuffy ? (1.6 + depth * 3.4) * ratio : 0;
+        ctx.shadowOffsetX = (isPuffy ? 0.5 : -Math.sign(sunX) * (0.5 + depth * 1.1)) * ratio;
+        ctx.shadowOffsetY = (isPuffy ? 0.7 + depth * 1.1 : 0.8 + depth * 1.6) * ratio;
         paint();
         ctx.restore();
       }
@@ -162,7 +169,7 @@ const paintInks = (ctx: CanvasRenderingContext2D, inks: IInk[], { ratio, line, b
       const surface = seams.get(ink);
       const under = isOutline(ink) ? filled.findLast(each => isSameShape(each, ink)) : undefined;
       if (core) {
-        strokeWith(ctx, path, lineOf(core.stroke!), ink.width, ink.cap);
+        strokeWith(ctx, path, edgeOf(core.stroke!), ink.width, ink.cap);
         widened = { ink: core, width: ink.width - Math.min(line, (ink.width - core.width) / 2 + 0.4) * 2 };
       } else if (under) {
         // 무늬를 그린 뒤 다시 두른 바깥선. 안쪽 절반은 무늬를 덮으니 바깥 가장자리만 남긴다.
@@ -171,15 +178,16 @@ const paintInks = (ctx: CanvasRenderingContext2D, inks: IInk[], { ratio, line, b
         ring.canvas.width = ctx.canvas.width;
         ring.canvas.height = ctx.canvas.height;
         ring.setTransform(ctx.getTransform());
-        strokeWith(ring, path, lineOf(under.fill!), ink.width, ink.cap);
+        strokeWith(ring, path, edgeOf(under.fill!), ink.width, ink.cap);
         ring.globalCompositeOperation = "destination-out";
         ring.fill(path, under.rule);
         strokeWith(ring, path, "#000", ink.width - lineWidthOf(ink, line) * 2, ink.cap);
         ctx.setTransform(1, 0, 0, 1, 0, 0);
         ctx.drawImage(ring.canvas, 0, 0);
       } else if (widened?.ink === ink) strokeWith(ctx, path, ink.stroke, widened.width, ink.cap);
-      else if (surface) strokeWith(ctx, path, lineOf(surface.fill!), Math.min(1.3, ink.width * 0.5), ink.cap);
-      else if (isOutline(ink)) strokeWith(ctx, path, bareLine, Math.max(1.1, ink.width * 0.72), ink.cap);
+      else if (surface) strokeWith(ctx, path, edgeOf(surface.fill!), isPuffy ? Math.min(1.3, ink.width * 0.5) : Math.min(line, ink.width * 0.5), ink.cap);
+      else if (isOutline(ink)) strokeWith(ctx, path, bareLine, isPuffy ? Math.max(1.1, ink.width * 0.72) : Math.max(line, ink.width * 0.34), ink.cap);
+      else if (isGroove(ink) && ink.stroke === INK && !isPuffy) strokeWith(ctx, path, PROP_INK, Math.min(PROP_FINE, ink.width * 0.5), ink.cap);
       else if (isGroove(ink)) {
         // 옅은 주름선은 바탕색을 진하게 한 색으로 바꾼다. 회색이 섞이면 때가 탄 것처럼 보인다.
         const cloth = filled.findLast(each => each.area > 60 && each.fillOpacity > 0.9);
@@ -234,7 +242,7 @@ const drawShape = (ctx: CanvasRenderingContext2D, ink: IInk, width = ink.width) 
   }
 };
 
-export const bakeInks = (inks: IInk[], { ratio, roundness, skin, isHair, line, isPlain = false, bareLine = BARE_LINE, hasSeams = false, merge, area, cells = CELLS }: IBakeOptions): ISheet => {
+export const bakeInks = (inks: IInk[], { ratio, roundness, skin, isHair, line = PROP_LINE, isPuffy = false, sunX = -1, bareLine = isPuffy ? BARE_LINE : PROP_INK, hasSeams = false, merge, area, cells = CELLS }: IBakeOptions): ISheet => {
   const tight = boxOf(inks);
   const box: IBox = area ?? { left: Math.floor(tight.left - MARGIN), top: Math.floor(tight.top - MARGIN), right: Math.ceil(tight.right + MARGIN), bottom: Math.ceil(tight.bottom + MARGIN) };
   const columns = (box.right - box.left) * cells;
@@ -253,7 +261,7 @@ export const bakeInks = (inks: IInk[], { ratio, roundness, skin, isHair, line, i
       const surface = surfaceUnder(ink, inks.slice(0, index).filter(each => each.fill && each.fillOpacity > 0.9));
       if (surface && !isSameShape(surface, ink)) seams.set(ink, surface);
     }
-  paintInks(ctx, inks, { ratio, line, bareLine, isHair, merge, isPlain, seams });
+  paintInks(ctx, inks, { ratio, line, bareLine, isHair, merge, isPuffy, sunX, seams });
 
   const cover = gridOf(columns, rows);
   const relief = new Float32Array(columns * rows * 4);
@@ -352,7 +360,7 @@ export const bakeInks = (inks: IInk[], { ratio, roundness, skin, isHair, line, i
         });
         continue;
       }
-      if (isPlain && isGroove(ink)) continue;
+      if (!isPuffy && (isGroove(ink) || seams.has(ink))) continue;
       const region = regionOf(own, 2);
       const mask = coverOf(region, pen => drawShape(pen, ink));
       if (isGroove(ink) || seams.has(ink)) {

@@ -1,8 +1,10 @@
 import type { ICells } from "./gl";
+import { PROP_SHADE } from "./propLook";
+import { rgbOf } from "./tint";
 
 /**
- * 구운 그림(bake)에 WebGL 없이 빛을 한 번 비춘다. 움직이지 않는 그림은 한 번 비춘 것을 그대로 찍으면 되어서,
- * 만나기의 배경과 가구, 아이콘이 GPU를 못 쓰는 기기에서도 입체로 보인다. 캐릭터는 그늘을 그려 넣은 그림이라 비추지 않는다
+ * 구운 그림(bake)에 WebGL 없이 그늘을 한 번 넣는다. 움직이지 않는 그림은 한 번 넣은 것을 그대로 찍으면 되어서,
+ * 만나기의 배경과 가구, 아이콘이 GPU를 못 쓰는 기기에서도 GPU로 그린 것과 같은 그늘을 받는다. 캐릭터는 그늘을 그려 넣은 그림이라 넣지 않는다
  */
 
 export type TSunFrom = readonly [number, number, number];
@@ -101,4 +103,56 @@ export const blendLight = (paint: HTMLCanvasElement, multiply: HTMLCanvasElement
   return image;
 };
 
+/** 표시(stageMarks)처럼 볼록한 그림에 빛과 윤기를 비춘다 */
 export const lightOnce = (paint: HTMLCanvasElement, relief: ICells<Float32Array>, options: ILightOptions) => blendLight(paint, ...lightMapsOf(relief, options));
+
+/** 그늘의 경계를 재는 칸이 그림의 화소보다 이만큼 성기면 기울기를 두 배로 촘촘히 이어서 잰다 */
+const COARSE = 1.6;
+
+/** 해를 등진 면에만 경계가 또렷한 그늘 한 톤을 얹는다. 넘긴 그림에 바로 그린다 */
+export const shadeOnce = (paint: HTMLCanvasElement, { width, height, data }: ICells<Float32Array>, { sunFrom: [lx, ly, lz] }: ILightOptions) => {
+  const fine = paint.width / width > COARSE ? 2 : 1;
+  const [columns, rows] = [width * fine, height * fine];
+  const mask = new ImageData(columns, rows);
+  const tone = rgbOf(PROP_SHADE.color).map(v => Math.round(v * 255));
+  const facingOf = (sx: number, sy: number) => (-sx * lx - sy * ly + lz) / Math.hypot(sx, sy, 1);
+  let isShaded = false;
+  for (let y = 0; y < height; y++)
+    for (let x = 0; x < width; x++) {
+      const at = (y * width + x) * 4;
+      const [right, below] = [x < width - 1 ? 4 : 0, y < height - 1 ? width * 4 : 0];
+      const [ax, ay, bx, by, cx, cy] = [data[at]!, data[at + 1]!, data[at + right]!, data[at + right + 1]!, data[at + below]!, data[at + below + 1]!];
+      if (ax === 0 && ay === 0 && bx === 0 && by === 0 && cx === 0 && cy === 0) continue;
+      const here = facingOf(ax, ay);
+      const steep = Math.max(0.04, (Math.abs(facingOf(bx, by) - here) + Math.abs(facingOf(cx, cy) - here)) / fine);
+      const [dx, dy] = [data[at + right + below]!, data[at + right + below + 1]!];
+      for (let row = 0; row < fine; row++)
+        for (let column = 0; column < fine; column++) {
+          const [u, v] = [column / fine, row / fine];
+          const sx = (ax * (1 - u) + bx * u) * (1 - v) + (cx * (1 - u) + dx * u) * v;
+          const sy = (ay * (1 - u) + by * u) * (1 - v) + (cy * (1 - u) + dy * u) * v;
+          const dark = 0.5 + (PROP_SHADE.edge - facingOf(sx, sy)) / steep;
+          if (dark <= 0) continue;
+          const to = ((y * fine + row) * columns + x * fine + column) * 4;
+          mask.data[to] = tone[0]!;
+          mask.data[to + 1] = tone[1]!;
+          mask.data[to + 2] = tone[2]!;
+          mask.data[to + 3] = Math.round(Math.min(1, dark) * PROP_SHADE.amount * 255);
+          isShaded = true;
+        }
+    }
+  if (!isShaded) return;
+  const sheet = canvasOf(columns, rows);
+  sheet.getContext("2d")!.putImageData(mask, 0, 0);
+  const ctx = paint.getContext("2d")!;
+  ctx.save();
+  ctx.setTransform(1, 0, 0, 1, 0, 0);
+  ctx.globalAlpha = 1;
+  ctx.globalCompositeOperation = "source-atop";
+  ctx.imageSmoothingQuality = "high";
+  // 두 배로 이은 칸은 원래 칸의 가운데에서 시작해서 반 칸 비껴 있다.
+  const shift = fine === 2 ? (0.25 * paint.width) / width : 0;
+  ctx.drawImage(sheet, shift, shift, paint.width, paint.height);
+  ctx.restore();
+  sheet.width = sheet.height = 0;
+};

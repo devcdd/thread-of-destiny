@@ -1,4 +1,4 @@
-import { drawSoftly } from "@/features/pet/gpu/soften";
+import { PROP_SHADE } from "@/features/pet/gpu/propLook";
 import { boxOf, type IBox, type IInk } from "@/features/pet/ink";
 import type { ISheet } from "./landPainter";
 import { finish, sculptSlowly, sketch, type TSteps } from "./sculpt";
@@ -17,13 +17,8 @@ const AHEAD_BUDGET_MS = 5;
 const HURRY_BUDGET_MS = 44;
 /** 이만큼 지나면 다음 프레임으로 본다 */
 const FRAME_MS = 12;
-/** 드리운 그림자는 번져 있어서 이만큼 줄여 굽는다 */
-const SHADOW_RATIO = 0.42;
-/** 드리운 그림자가 번지는 폭(그림 좌표) */
-const SHADOW_BLUR = 5;
-/** 카메라 앞의 흐린 그림을 줄여 굽는 배율과 번지는 폭(그림 좌표) */
-const SOFT_RATIO = 0.6;
-const SOFT_BLUR = 3.4;
+/** 드리운 그림자는 눌려 보여서 이만큼 줄여 굽는다 */
+const SHADOW_RATIO = 0.8;
 
 /** 그림 크기에 맞춰 낮춘 배율 */
 export const sheetRatioOf = ({ left, top, right, bottom }: IBox, ratio: number) => {
@@ -45,40 +40,32 @@ const discard = (sheet: ISheet | undefined) => {
 
 const stamp = (ctx: CanvasRenderingContext2D, { box, image }: ISheet) => ctx.drawImage(image, box.left, box.top, box.right - box.left, box.bottom - box.top);
 
-/** 그림의 모양대로 번진 그림자 한 장. canvas의 blur 필터는 iOS가 몰라서 shadowBlur로 번지게 하고 원래 그림은 화면 밖에 그린다 */
+/** 그림의 모양을 한 색으로 채운 그림자 한 장 */
 const shadowOf = ({ box, image }: ISheet): ISheet => {
-  const pad = SHADOW_BLUR * 2;
-  const grown = { left: box.left - pad, top: box.top - pad, right: box.right + pad, bottom: box.bottom + pad };
   const canvas = document.createElement("canvas");
-  canvas.width = Math.ceil((grown.right - grown.left) * SHADOW_RATIO);
-  canvas.height = Math.ceil((grown.bottom - grown.top) * SHADOW_RATIO);
-  const ctx = canvas.getContext("2d")!;
-  const away = canvas.width + 40;
-  ctx.shadowColor = "rgb(38, 44, 84)";
-  ctx.shadowBlur = SHADOW_BLUR * SHADOW_RATIO * 2;
-  ctx.shadowOffsetX = away;
-  ctx.drawImage(image, pad * SHADOW_RATIO - away, pad * SHADOW_RATIO, (box.right - box.left) * SHADOW_RATIO, (box.bottom - box.top) * SHADOW_RATIO);
-  return { box: grown, image: canvas };
-};
-
-/** 초점이 맞지 않은 듯 흐린 그림 한 장. 카메라 바로 앞에 있는 것이라 아래로 갈수록 shade만큼 그늘을 입힌다 */
-const softOf = ({ box, image }: ISheet, shade: number): ISheet => {
-  const pad = SOFT_BLUR + 1;
-  const grown = { left: box.left - pad, top: box.top - pad, right: box.right + pad, bottom: box.bottom + pad };
-  const canvas = document.createElement("canvas");
-  canvas.width = Math.ceil((grown.right - grown.left) * SOFT_RATIO);
-  canvas.height = Math.ceil((grown.bottom - grown.top) * SOFT_RATIO);
+  canvas.width = Math.ceil((box.right - box.left) * SHADOW_RATIO);
+  canvas.height = Math.ceil((box.bottom - box.top) * SHADOW_RATIO);
   const ctx = canvas.getContext("2d")!;
   ctx.imageSmoothingQuality = "high";
-  ctx.setTransform(SOFT_RATIO, 0, 0, SOFT_RATIO, -grown.left * SOFT_RATIO, -grown.top * SOFT_RATIO);
-  drawSoftly(ctx, SOFT_BLUR, (x, y) => ctx.drawImage(image, box.left + x, box.top + y, box.right - box.left, box.bottom - box.top));
+  ctx.drawImage(image, 0, 0, canvas.width, canvas.height);
+  ctx.globalCompositeOperation = "source-in";
+  ctx.fillStyle = "rgb(66, 58, 84)";
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  return { box, image: canvas };
+};
+
+/** 카메라 바로 앞에 있어서 shade만큼 한 톤 어둡게 한 그림 한 장 */
+const dimOf = ({ box, image }: ISheet, shade: number): ISheet => {
+  const canvas = document.createElement("canvas");
+  canvas.width = image.width;
+  canvas.height = image.height;
+  const ctx = canvas.getContext("2d")!;
+  ctx.drawImage(image, 0, 0);
   ctx.globalCompositeOperation = "source-atop";
-  const dim = ctx.createLinearGradient(0, box.top, 0, box.bottom);
-  dim.addColorStop(0.2, "rgba(30, 44, 86, 0)");
-  dim.addColorStop(1, `rgba(30, 44, 86, ${shade})`);
-  ctx.fillStyle = dim;
-  ctx.fillRect(grown.left, grown.top, grown.right - grown.left, grown.bottom - grown.top);
-  return { box: grown, image: canvas };
+  ctx.fillStyle = PROP_SHADE.color;
+  ctx.globalAlpha = shade;
+  ctx.fillRect(0, 0, canvas.width, canvas.height);
+  return { box, image: canvas };
 };
 
 /**
@@ -96,7 +83,7 @@ export const createStillKiln = ({ isSnowy = false }: { /** 눈이 내리는 장�
   /** undefined는 자리가 모자라 굽지 못한 그림이다 */
   const sheets = new Map<IInk[], ISheet | undefined>();
   const shadows = new Map<IInk[], ISheet>();
-  const softs = new Map<IInk[], ISheet>();
+  const dims = new Map<IInk[], ISheet>();
 
   let follower: IStampFollower | undefined;
   /** 여러 프레임에 나눠 굽고 있는 그림 */
@@ -104,10 +91,10 @@ export const createStillKiln = ({ isSnowy = false }: { /** 눈이 내리는 장�
 
   const drop = () => {
     slow = undefined;
-    for (const sheet of [...sheets.values(), ...shadows.values(), ...softs.values()]) discard(sheet);
+    for (const sheet of [...sheets.values(), ...shadows.values(), ...dims.values()]) discard(sheet);
     sheets.clear();
     shadows.clear();
-    softs.clear();
+    dims.clear();
     pixels = 0;
   };
 
@@ -215,7 +202,7 @@ export const createStillKiln = ({ isSnowy = false }: { /** 눈이 내리는 장�
     hurry(isOn: boolean) {
       budget = isOn ? HURRY_BUDGET_MS : FRAME_BUDGET_MS;
     },
-    /** 그림의 모양대로 번진 그림자. 아직 굽지 않은 그림은 건너뛴다 */
+    /** 그림의 모양대로 드리운 그림자. 아직 굽지 않은 그림은 건너뛴다 */
     drawShadow(ctx: CanvasRenderingContext2D, inks: IInk[]) {
       const sheet = sheets.get(inks);
       if (!sheet) return;
@@ -223,16 +210,16 @@ export const createStillKiln = ({ isSnowy = false }: { /** 눈이 내리는 장�
       if (!shadow) shadows.set(inks, (shadow = shadowOf(sheet)));
       stamp(ctx, shadow);
     },
-    /** 카메라 바로 앞에 있어 초점이 맞지 않은 그림. 굽기 전에는 그리지 않는다 */
-    drawSoft(ctx: CanvasRenderingContext2D, inks: IInk[], catchesSnow: boolean, shade: number) {
+    /** 카메라 바로 앞에 있어 한 톤 어두운 그림. 굽기 전에는 그리지 않는다 */
+    drawDim(ctx: CanvasRenderingContext2D, inks: IInk[], catchesSnow: boolean, shade: number) {
       const sheet = sheetOf(inks, false, catchesSnow);
       if (!sheet) {
         if (!sheets.has(inks)) isWaiting = true;
         return;
       }
-      let soft = softs.get(inks);
-      if (!soft) softs.set(inks, (soft = softOf(sheet, shade)));
-      stamp(ctx, soft);
+      let dim = dims.get(inks);
+      if (!dim) dims.set(inks, (dim = dimOf(sheet, shade)));
+      stamp(ctx, dim);
     },
     release: drop,
   };

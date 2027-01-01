@@ -1,4 +1,4 @@
-import { canvasOf } from "@/features/pet/gpu/lightOnce";
+import { canvasOf, smoothstep } from "@/features/pet/gpu/lightOnce";
 import type { IGlow, ISceneView } from "./venuePieces";
 
 /**
@@ -8,14 +8,25 @@ import type { IGlow, ISceneView } from "./venuePieces";
 
 type TPen = CanvasRenderingContext2D;
 
-/** 빛은 번져 있어서 화면보다 이만큼 작은 판에 그려도 티가 나지 않는다 */
-const SHRINK = 9;
+/** 빛은 화면보다 이만큼 작은 판에 그린다. 더 줄이면 불빛의 층이 뭉개진다 */
+const SHRINK = 4;
 /** 이 어둠에서 밤이 다 든 것으로 본다. meetStage가 바깥 장소에 주는 값이다 */
 const FULL_DARK = 0.46;
 /** 위에서부터 하늘, 먼 산과 나무 꼭대기, 발밑이 받는 달빛 */
 const MOONLIGHT = [[214, 216, 255], [134, 146, 228], [62, 88, 178]] as const;
 /** 하늘에서 발밑까지 빛이 바뀌는 높이의 범위 */
 export const SKY_SPAN = [60, 620] as const;
+
+/**
+ * 등불은 밝기를 네제곱으로 합쳐 이 자리에서 끊어 두 층으로 밝힌다. 하나씩 끊으면 동그라미가 엇갈려 겹치고, 그냥 더하면 떨어진 등 사이가 목처럼 이어진다.
+ * reliefLight의 셰이더도 이 값을 쓴다
+ */
+export const RINGS = [
+  { from: 0.13, light: 0.26 },
+  { from: 0.44, light: 0.36 },
+] as const;
+/** 층의 경계가 바뀌는 폭. 좁으면 등불이 오려 붙인 원처럼 보여서 경계를 조금 풀어 둔다 */
+export const RING_EDGE = 0.07;
 
 /** 판에 더하는 불빛 하나. 가운데에서 멀어질수록 옅어져 r에서 사라진다 */
 export interface IPool {
@@ -80,6 +91,42 @@ export const createNight = () => {
     pen.fillRect(x - r, y - r, r * 2, r * 2);
   };
 
+  let lamps: HTMLCanvasElement | undefined;
+  let sums = new Float32Array(0);
+  /** 등불을 칸마다 더한 다음 층으로 끊어 그린 판 */
+  const ringsOf = (pools: readonly IPool[], view: ISceneView, columns: number, rows: number) => {
+    lamps ??= canvasOf(columns, rows);
+    if (lamps.width !== columns || lamps.height !== rows) [lamps.width, lamps.height] = [columns, rows];
+    if (sums.length !== columns * rows * 4) sums = new Float32Array(columns * rows * 4);
+    sums.fill(0);
+    const [across, down] = [(view.right - view.left) / columns, (view.bottom - view.top) / rows];
+    for (const { x, y, r, tint, strength } of pools) {
+      const color = tint.split(",").map(Number);
+      const [cx, cy] = [x - view.left, y - view.top];
+      for (let row = Math.max(0, Math.floor((cy - r) / down)); row < Math.min(rows, (cy + r) / down); row++)
+        for (let column = Math.max(0, Math.floor((cx - r) / across)); column < Math.min(columns, (cx + r) / across); column++) {
+          const near = 1 - (((column + 0.5) * across - cx) ** 2 + ((row + 0.5) * down - cy) ** 2) / (r * r);
+          if (near <= 0) continue;
+          const light = (near * near * strength) ** 4;
+          const at = (row * columns + column) * 4;
+          for (const c of [0, 1, 2]) sums[at + c]! += light * color[c]!;
+          sums[at + 3]! += light;
+        }
+    }
+    const pen = lamps.getContext("2d")!;
+    const pixels = pen.createImageData(columns, rows);
+    for (let at = 0; at < sums.length; at += 4) {
+      const total = sums[at + 3]!;
+      const level = total ** 0.25;
+      if (level <= RINGS[0].from - RING_EDGE) continue;
+      const light = RINGS.reduce((sum, ring) => sum + ring.light * smoothstep(ring.from - RING_EDGE, ring.from + RING_EDGE, level), 0);
+      for (const c of [0, 1, 2]) pixels.data[at + c] = (sums[at + c]! / total) * light;
+      pixels.data[at + 3] = 255;
+    }
+    pen.putImageData(pixels, 0, 0);
+    return lamps;
+  };
+
   return {
     /** 고르게 깔린 빛 위에 불빛을 더해서 장면에 곱한다 */
     cover(ctx: TPen, view: ISceneView, { sky, pools }: ISceneLight) {
@@ -95,13 +142,16 @@ export const createNight = () => {
       pen.fillStyle = fill;
       pen.fillRect(view.left, view.top, width, height);
       pen.globalCompositeOperation = "lighter";
-      for (const { x, y, r, tint, strength, squeeze = 1 } of pools) {
+      for (const { x, y, r, tint, strength, squeeze = 1, isSoft } of pools) {
+        if (!isSoft) continue;
         pen.save();
         pen.translate(x, y);
         pen.scale(squeeze, 1);
         shineOn(pen, 0, 0, r, tint, strength);
         pen.restore();
       }
+      const lit = pools.filter(({ isSoft }) => !isSoft);
+      if (lit.length > 0) pen.drawImage(ringsOf(lit, view, columns, rows), view.left, view.top, width, height);
       ctx.save();
       ctx.globalCompositeOperation = "multiply";
       ctx.imageSmoothingQuality = "high";

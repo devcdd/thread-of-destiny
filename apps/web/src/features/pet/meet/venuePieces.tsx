@@ -150,26 +150,14 @@ const SWAYS: Record<string, (ctx: CanvasRenderingContext2D, t: number, x: number
   },
 };
 
-let shadowDot: HTMLCanvasElement | undefined;
-
-/** 바닥에 닿은 자리에 지는 그늘. 가운데가 짙고 가장자리로 갈수록 풀린다. 매 프레임 여러 번 그려서 번진 점 하나를 구워 두고 늘려 찍는다 */
+/** 바닥에 닿은 자리에 지는 그늘. 가장자리가 또렷한 납작한 타원이다 */
 export const contactShadow = (ctx: CanvasRenderingContext2D, x: number, y: number, rx: number, ry: number, strength: number) => {
-  if (!shadowDot) {
-    shadowDot = document.createElement("canvas");
-    shadowDot.width = shadowDot.height = 64;
-    const pen = shadowDot.getContext("2d")!;
-    const fade = pen.createRadialGradient(32, 32, 0, 32, 32, 32);
-    for (const [at, alpha] of [[0, 1], [0.35, 0.82], [0.65, 0.38], [0.85, 0.1], [1, 0]] as const) fade.addColorStop(at, `rgba(38, 36, 72, ${alpha})`);
-    pen.fillStyle = fade;
-    pen.fillRect(0, 0, 64, 64);
-  }
-  const alpha = ctx.globalAlpha;
-  ctx.globalAlpha = alpha * strength;
-  ctx.drawImage(shadowDot, x - rx, y - ry, rx * 2, ry * 2);
-  ctx.globalAlpha = alpha;
+  ctx.fillStyle = `rgba(66, 58, 84, ${strength * 0.62})`;
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx * 0.82, ry * 0.74, 0, 0, Math.PI * 2);
+  ctx.fill();
 };
 
-/** 해를 등진 쪽 바닥으로 길게 눕는 그림자 */
 const CAST = { skew: 0.52, flat: 0.34, strength: 0.2 };
 
 export const drawCast = (ctx: CanvasRenderingContext2D, kiln: TStillKiln, piece: IPiece) => {
@@ -207,7 +195,7 @@ export const drawPiece = (ctx: CanvasRenderingContext2D, kiln: TStillKiln, piece
 const NEAR_DRAG = 0.4;
 const NEAR_SCALE = 1.3;
 
-/** 카메라 바로 앞의 풀숲과 바위. 걸으면 땅보다 빨리 지나가고 초점이 맞지 않아서 화면에 깊이가 생긴다 */
+/** 카메라 바로 앞의 풀숲과 바위. 걸으면 땅보다 빨리 지나가고 한 톤 어두워서 화면에 깊이가 생긴다 */
 export const drawNear = (ctx: CanvasRenderingContext2D, kiln: TStillKiln, piece: IPiece, view: ISceneView, time: number, isHanging = false) => {
   const x = piece.x + (piece.x - (view.left + view.right) / 2) * NEAR_DRAG;
   if (x + (piece.right - piece.x) * NEAR_SCALE < view.left - 8 || x + (piece.left - piece.x) * NEAR_SCALE > view.right + 8) return;
@@ -215,7 +203,7 @@ export const drawNear = (ctx: CanvasRenderingContext2D, kiln: TStillKiln, piece:
   ctx.translate(x, isHanging ? view.top : piece.y);
   ctx.scale(NEAR_SCALE, NEAR_SCALE);
   if (piece.sway) ctx.transform(1, 0, windAt(time, piece.x) * piece.sway, 1, 0, 0);
-  for (const run of piece.runs) kiln.drawSoft(ctx, run.inks, piece.catchesSnow, isHanging ? 0 : 0.34);
+  for (const run of piece.runs) kiln.drawDim(ctx, run.inks, piece.catchesSnow, isHanging ? 0 : 0.16);
   ctx.restore();
 };
 
@@ -244,11 +232,12 @@ export interface IGlow {
   strength: number;
 }
 
+/** 등과 창문 둘레에 얹는 빛. 층이 둘인 평평한 원이다 */
 export const glow = (ctx: CanvasRenderingContext2D, x: number, y: number, r: number, tint: string, strength: number) => {
-  const light = ctx.createRadialGradient(x, y, 0, x, y, r);
-  light.addColorStop(0, `rgba(${tint}, ${strength})`);
-  light.addColorStop(0.45, `rgba(${tint}, ${strength * 0.42})`);
-  light.addColorStop(1, `rgba(${tint}, 0)`);
-  ctx.fillStyle = light;
-  ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  for (const [reach, share] of [[0.5, 0.14], [0.24, 0.3]] as const) {
+    ctx.fillStyle = `rgba(${tint}, ${strength * share})`;
+    ctx.beginPath();
+    ctx.arc(x, y, r * reach, 0, Math.PI * 2);
+    ctx.fill();
+  }
 };

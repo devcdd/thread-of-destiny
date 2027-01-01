@@ -7,12 +7,9 @@ import { WALL_REACH } from "@/features/pet/stageView";
 import { surfaceUnder, type IBakeOptions } from "./bake";
 import { isDarker, rgbOf } from "./tint";
 
-/** 방 물건을 구울 때 쓰는 그림과 재질 */
+/** 방 물건을 구울 때 쓰는 그림 */
 
-export interface ILook extends Pick<IBakeOptions, "roundness"> {
-  fabric?: number;
-  gloss?: number;
-}
+export type ILook = Pick<IBakeOptions, "roundness">;
 
 const read = (svg: string) => inkOfSvg(svg, { stroke: INK, width: 2.8, wobble: 0 });
 
@@ -40,17 +37,6 @@ export const furnitureInks = (name: string) => {
   return { still: inks.filter(ink => !MOTIONS[ink.part] && ink.part !== "glow"), partOf: (part: string) => inks.filter(ink => ink.part === part) };
 };
 
-const FURRY: ILook = { roundness: 7, fabric: 5 };
-const CLOTH: ILook = { roundness: 15, fabric: 0 };
-const KNIT: ILook = { roundness: 14, fabric: 1 };
-const SHINY: ILook = { roundness: 12, gloss: 0.34 };
-const LOOKS: Record<string, ILook> = {
-  rug: FURRY, heartrug: FURRY, checkrug: FURRY, cloudrug: FURRY, flowerrug: FURRY, bearrug: FURRY,
-  sofa: CLOTH, beanbag: CLOTH, armchair: CLOTH, quilt: { roundness: 9, fabric: 0 }, tent: { roundness: 12, fabric: 0 }, cat: { roundness: 14, fabric: 4 },
-  teddy: { roundness: 16, fabric: 4 }, dachshund: { roundness: 14, fabric: 0 }, coatrack: KNIT,
-  bigbear: SHINY, balloons: SHINY, balloondog: SHINY, fishbowl: SHINY, snowglobe: SHINY, goose: SHINY, luckycat: SHINY, gumball: SHINY, vending: SHINY, fridge: SHINY,
-  arcade: SHINY, piano: SHINY, drums: SHINY, guitar: SHINY, telescope: SHINY, moon: SHINY, mushroom: SHINY, lava: SHINY, glassdome: SHINY, retrotv: SHINY, popcorn: SHINY,
-  pampas: SHINY, giantflower: SHINY, disco: SHINY, longmirror: SHINY, mirror: SHINY, wavymirror: SHINY, sunmirror: SHINY, cassette: SHINY, turntable: SHINY,
-};
-const PLAIN: ILook = { roundness: 11, gloss: 0.1 };
-export const lookOf = (name: string) => LOOKS[name] ?? PLAIN;
+/** 그늘이 지는 폭. 포근한 것일수록 넓게 둥글린다 */
+const ROUNDNESS: Record<string, number> = { rug: 7, heartrug: 7, checkrug: 7, cloudrug: 7, flowerrug: 7, bearrug: 7, sofa: 15, beanbag: 15, armchair: 15, quilt: 9, tent: 12, cat: 14, teddy: 16, dachshund: 14, coatrack: 14 };
+export const lookOf = (name: string): ILook => ({ roundness: ROUNDNESS[name] ?? 11 });

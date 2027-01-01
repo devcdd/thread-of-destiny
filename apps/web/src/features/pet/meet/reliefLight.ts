@@ -3,7 +3,7 @@ import { SPREAD_FRAGMENT } from "@/features/pet/gpu/lightShaders";
 import { PATCH_VERTEX } from "@/features/pet/gpu/roomShaders";
 import { COMMON } from "@/features/pet/gpu/shaders";
 import type { ISheet } from "./landPainter";
-import { SKY_SPAN, type IPool, type ISceneLight } from "./nightPainter";
+import { RING_EDGE, RINGS, SKY_SPAN, type IPool, type ISceneLight } from "./nightPainter";
 import type { IStampFollower } from "./stillKiln";
 import type { ISceneView } from "./venuePieces";
 
@@ -110,6 +110,28 @@ ${COMMON}
 float fall(float d) {
   return d < 0.35 ? mix(1.0, 0.62, d / 0.35) : d < 0.7 ? mix(0.62, 0.18, (d - 0.35) / 0.35) : mix(0.18, 0.0, min(1.0, (d - 0.7) / 0.3));
 }
+float lampFall(float d) {
+  float near = max(0.0, 1.0 - d * d);
+  return near * near;
+}
+/** 등불 하나의 밝기의 네제곱 */
+float lampShare(int i, vec2 at) {
+  float light = u_pools[i].w * lampFall(distance(at, u_pools[i].xy) / u_pools[i].z);
+  light *= light;
+  return light * light;
+}
+/** 네제곱으로 합친 밝기를 층으로 끊은 값이 그 합의 몇 배인지. nightPainter의 ringsOf와 같은 셈이다 */
+float ringRate(vec2 at) {
+  float total = 0.0;
+  for (int i = 0; i < u_poolCount; i++) total += u_lamps[i].z * lampShare(i, at);
+  float level = sqrt(sqrt(total));
+  return (${RINGS.map(({ from, light }) => `${light.toFixed(2)} * smoothstep(${(from - RING_EDGE).toFixed(3)}, ${(from + RING_EDGE).toFixed(3)}, level)`).join(" + ")}) / max(total, 1e-6);
+}
+/** 빛을 보는 면과 등진 면을 또렷하게 가른다 */
+float cut(float edge, float v) {
+  float soft = max(fwidth(v), 0.01);
+  return smoothstep(edge - soft, edge + soft, v);
+}
 void main() {
   vec4 bump = texture(u_bump, v_uv);
   if (bump.a < 0.01) discard;
@@ -124,26 +146,28 @@ void main() {
   vec3 was = level < 1.0 ? mix(u_sky[0], u_sky[1], level) : mix(u_sky[1], u_sky[2], level - 1.0);
   vec2 toOrb = normalize(u_orb.xy - v_at + vec2(0.0, -60.0));
   float facing = dot(n.xy, toOrb);
-  vec3 now = was * (1.0 + u_orb.z * facing) + u_orbColor * u_orb.w * smoothstep(0.12, 0.75, 1.0 - n.z) * smoothstep(0.1, 0.85, facing);
+  float front = cut(0.34, facing) - cut(0.34, -facing);
+  vec3 now = was * (1.0 + u_orb.z * 0.5 * front) + u_orbColor * u_orb.w * 0.5 * cut(0.62, facing);
   if (u_clouds.x > 0.0) {
     // 서 있는 것은 발이 닿은 땅과 같은 그늘에 들어간다.
     vec2 under = vec2(v_at.x, (isUp > 0.0 ? depth : v_at.y) * 2.4) / 430.0;
-    float shade = smoothstep(0.5, 0.68, fbm(under - vec2(u_clouds.y * 0.045, u_clouds.y * 0.012)));
-    now *= mix(vec3(1.0), vec3(0.76, 0.81, 0.9), shade * u_clouds.x);
+    float shade = smoothstep(0.575, 0.59, fbm(under - vec2(u_clouds.y * 0.045, u_clouds.y * 0.012)));
+    now *= mix(vec3(1.0), vec3(0.87, 0.89, 0.94), shade * u_clouds.x);
   }
+  float rate = ringRate(v_at);
   for (int i = 0; i < u_poolCount; i++) {
     vec4 pool = u_pools[i];
-    float near = fall(distance(v_at, pool.xy) / pool.z);
+    float near = u_lamps[i].z > 0.5 ? lampShare(i, v_at) * rate : pool.w * fall(distance(v_at, pool.xy) / pool.z);
     if (near <= 0.0) continue;
-    vec3 light = u_tints[i] * pool.w * near;
+    vec3 light = u_tints[i] * near;
     was += light;
     vec4 lamp = u_lamps[i];
     bool isPlaced = lamp.y >= 0.0;
     float ahead = isPlaced ? clamp((lamp.y - depth) * 1.2, -90.0, 150.0) + 24.0 : 46.0;
     vec3 to = normalize(vec3(pool.x - v_at.x, lamp.x - v_at.y, ahead));
-    float lit = smoothstep(-0.35, 1.0, dot(n, to));
+    float lit = mix(0.24, 0.72, cut(0.3, dot(n, to)));
     // 창문처럼 어느 깊이에 있는지 모르는 빛은 평평한 벽의 밝기를 그대로 두고 굴곡만 살린다.
-    float turned = isPlaced ? mix(0.32, 1.9, lit) : clamp(1.0 + 1.5 * (lit - smoothstep(-0.35, 1.0, to.z)), 0.35, 1.8);
+    float turned = isPlaced ? mix(0.4, 1.7, lit) : clamp(1.0 + 1.5 * (lit - smoothstep(-0.35, 1.0, to.z)), 0.35, 1.8);
     now += light * mix(1.0, turned, isUp * lamp.z);
   }
   // 불빛이 겹친 자리는 canvas에서 이미 가장 밝은 값에 막혀서, 굴곡을 따진 빛도 그만큼 줄인다.
@@ -152,8 +176,8 @@ void main() {
   // 밝은 데는 완만하게 눌러 하얗게 타지 않게 한다.
   vec3 over = max(now - 0.82, 0.0);
   now = min(now, 0.82) + 0.5 * (1.0 - exp(-over / 0.5));
-  vec3 rate = now / was;
-  float keep = min(1.0, min(rate.r, min(rate.g, rate.b)));
+  vec3 ratio = now / was;
+  float keep = min(1.0, min(ratio.r, min(ratio.g, ratio.b)));
   o_color = vec4(paint.rgb * (now - was * keep), (1.0 - keep) * bump.a);
 }`;
 
@@ -167,7 +191,7 @@ uniform sampler2D u_bloom;
 ${COMMON}
 void main() {
   vec4 from = texture(u_from, v_uv);
-  vec3 more = from.rgb + texture(u_bloom, v_uv).rgb * 0.4;
+  vec3 more = from.rgb + texture(u_bloom, v_uv).rgb * 0.12;
   // 어두운 밤하늘에서 옅은 빛이 띠로 끊겨 보이지 않게 흩뿌린다.
   o_color = vec4(more + (hash(gl_FragCoord.xy) - 0.5) / 255.0 * step(0.002, more.r + more.g + more.b), from.a);
 }`;

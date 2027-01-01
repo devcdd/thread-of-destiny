@@ -1,5 +1,5 @@
 import { Fragment, isValidElement, type ReactNode } from "react";
-import { lineOf } from "./gpu/tint";
+import { PROP_FINE, PROP_INK, PROP_LINE } from "./gpu/propLook";
 
 /**
  * SVG로 그려 둔 손그림을 canvas에서 선째로 휘어 그릴 수 있게, 제어점 목록으로 읽는다.
@@ -364,10 +364,6 @@ const inherit = (from: IInherited, attrs: Record<string, string>): IInherited =>
   clip: from.clip,
 });
 
-/** 짝 없이 홀로 그은 검은 선의 색 */
-const BARE_LINE = "#5b4644";
-const THIN = 0.52;
-
 export const isSameShape = (a: IInk, b: IInk) => a.points.length === b.points.length && a.points.every((v, i) => Math.abs(v - b.points[i]!) < 1.6);
 
 const softenLines = (inks: IInk[]) => {
@@ -378,12 +374,12 @@ const softenLines = (inks: IInk[]) => {
     const next = inks[index + 1];
     // 면을 칠하고 무늬를 얹은 다음에 테두리를 두른 그림은 바로 앞의 면이 짝이 아니다.
     if (!ink.fill && ink.area > 60 && !(under && isSameShape(under, ink))) under = inks.slice(0, index).findLast(each => each.fill && each.fillOpacity > 0.9 && isSameShape(each, ink)) ?? under;
-    if (ink.fill) ink.line = { color: lineOf(ink.fill), width: ink.width * THIN };
+    if (ink.fill) ink.line = { color: PROP_INK, width: PROP_LINE };
     // 검은 선 위에 같은 선을 가늘게 덧그어 테두리를 낸 짝은 삐져나온 만큼만 가늘게 한다.
-    else if (next && !next.fill && next.stroke && next.width < ink.width && isSameShape(ink, next)) ink.line = { color: lineOf(next.stroke), width: next.width + (ink.width - next.width) * THIN };
-    else if (under && isSameShape(under, ink)) ink.line = { color: lineOf(under.fill!), width: ink.width * THIN };
-    else if (under && ink.strokeOpacity < 0.8) ink.line = { color: lineOf(under.fill!), width: ink.width * 0.72 };
-    else ink.line = { color: BARE_LINE, width: ink.width * 0.76 };
+    else if (next && !next.fill && next.stroke && next.width < ink.width && isSameShape(ink, next)) ink.line = { color: PROP_INK, width: next.width + PROP_LINE * 2 };
+    else if (under && isSameShape(under, ink)) ink.line = { color: PROP_INK, width: PROP_LINE };
+    else if (under && ink.strokeOpacity < 0.8) ink.line = { color: PROP_INK, width: PROP_FINE };
+    else ink.line = { color: PROP_INK, width: Math.max(PROP_LINE, ink.width * 0.34) };
   }
 };
 

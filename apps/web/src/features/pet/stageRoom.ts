@@ -4,6 +4,7 @@ import { Floor, furnitureArtOf, ROOM_LIFT, Wall } from "./components/Scenery";
 import { springTo, type ISpot, type ISpring, type IWorld, type TMark } from "./actor";
 import { CURTAINS, FLOORS, FURNITURE_ZONES, WALLS, type TFurnitureZone } from "./home";
 import { FROM_WINDOW } from "./gpu/light";
+import { faded, fadeInks, PROP_INK } from "./gpu/propLook";
 import { boxOf, drawInks, inkOfNode, type IBox, type IInk } from "./ink";
 import { sculpt } from "./meet/sculpt";
 import type { IRoomLook } from "./room/roomPlan";
@@ -321,11 +322,11 @@ const drawHands = (ctx: CanvasRenderingContext2D, [x, y, hourLength, minuteLengt
   const now = new Date();
   const minute = (now.getMinutes() / 60) * Math.PI * 2;
   const hour = ((now.getHours() % 12) / 12) * Math.PI * 2 + minute / 12;
-  ctx.strokeStyle = "#5b4644";
+  ctx.strokeStyle = PROP_INK;
   ctx.lineCap = "round";
   for (const [angle, length, width] of [
-    [hour, hourLength, 3],
-    [minute, minuteLength, 2.2],
+    [hour, hourLength, 2],
+    [minute, minuteLength, 1.4],
   ] as const) {
     ctx.lineWidth = width;
     ctx.beginPath();
@@ -358,7 +359,7 @@ const drawMoving = (ctx: CanvasRenderingContext2D, item: IItem, isBehind: boolea
       drawHands(ctx, clock);
     } else {
       MOTIONS[part]!(ctx, box, time, item.playing > 0);
-      drawInks(ctx, inks, { scale: lines });
+      drawInks(ctx, fadeInks(inks), { scale: lines });
     }
     ctx.restore();
   }
@@ -408,14 +409,13 @@ export const isPlayingMusic = (item: IItem) => item.playing > 0 && MUSIC.has(ite
 export const lightItem = (ctx: CanvasRenderingContext2D, item: IItem, time: number, darkness: number) => {
   for (const [i, light] of LIGHTS[item.name]!.entries()) {
     const twinkle = TWINKLING.has(item.name) ? 0.72 + Math.sin(time * 3 + i * 1.9) * 0.28 : 0.94 + Math.sin(time * 1.7) * 0.06;
-    const glow = ctx.createRadialGradient(light.x, light.y, 0, light.x, light.y, light.r);
     const strength = (0.26 + darkness * 0.42) * twinkle;
-    const tint = light.tint ?? "255, 210, 126";
-    glow.addColorStop(0, `rgba(${tint}, ${strength})`);
-    glow.addColorStop(0.45, `rgba(${tint}, ${strength * 0.42})`);
-    glow.addColorStop(1, `rgba(${tint}, 0)`);
-    ctx.fillStyle = glow;
-    ctx.fillRect(light.x - light.r, light.y - light.r, light.r * 2, light.r * 2);
+    for (const [reach, share] of [[0.8, 0.16], [0.44, 0.3]] as const) {
+      ctx.fillStyle = `rgba(${light.tint ?? "255, 210, 126"}, ${strength * share})`;
+      ctx.beginPath();
+      ctx.arc(light.x, light.y, light.r * reach, 0, Math.PI * 2);
+      ctx.fill();
+    }
   }
 };
 
@@ -446,34 +446,23 @@ export const pokeItem = (item: IItem, isNight: boolean, world: IWorld) => {
 /** 창문을 낼 자리. 벽 그림에 있는 창에서 옆으로 벗어난 거리다 */
 const ONE_WINDOW: readonly number[] = [0];
 
-/** 바닥에 놓인 가구의 그림자. half는 가구 폭의 절반이고, 창이 왼쪽에 있어서 오른쪽으로 번진다 */
+/** 바닥에 놓인 가구의 그림자. half는 가구 폭의 절반이고, 창이 왼쪽에 있어서 오른쪽으로 조금 밀린다 */
 export const shadeUnder = (ctx: CanvasRenderingContext2D, x: number, y: number, half: number, strength: number) => {
-  for (const [dx, rx, ry, alpha] of [
-    [2, half * 1.02, 6, 0.42],
-    [half * 0.3 + 6, half * 1.2, 11, 0.2],
-  ] as const) {
-    ctx.save();
-    ctx.translate(x + dx, y);
-    ctx.scale(rx, ry);
-    const shade = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-    shade.addColorStop(0, `rgba(58, 36, 66, ${alpha * strength})`);
-    shade.addColorStop(0.62, `rgba(58, 36, 66, ${alpha * 0.62 * strength})`);
-    shade.addColorStop(1, "rgba(58, 36, 66, 0)");
-    ctx.fillStyle = shade;
-    ctx.fillRect(-1, -1, 2, 2);
-    ctx.restore();
-  }
+  ctx.fillStyle = `rgba(93, 74, 92, ${0.3 * strength})`;
+  ctx.beginPath();
+  ctx.ellipse(x + 2 + half * 0.08, y, half * 1.04, 5.4, 0, 0, Math.PI * 2);
+  ctx.fill();
 };
 
 export interface IRoomOptions {
   /** 바닥을 그려 두는 끝 */
   floorEnd?: number;
-  /** 창에서 이만큼 떨어지면 벽과 바닥이 가장 어둡다. 없으면 그려 두는 폭에 맞춘다 */
+  /** petStage가 넘긴다. 벽과 바닥을 고른 색으로 칠해서 쓰지 않는다 */
   dimAt?: number;
 }
 
 /** 가구가 없는 빈 방. 벽과 바닥, 창문과 창밖을 그린다. 가구는 roomPainter가 놓인 자리대로 그린다 */
-export const createRoom = ({ floorEnd = FLOOR_END, dimAt }: IRoomOptions = {}) => {
+export const createRoom = ({ floorEnd = FLOOR_END }: IRoomOptions = {}) => {
   let backdrop: IBackdrop | undefined;
   let look: IRoomLook | undefined;
   let weather: TSky | null | undefined;
@@ -493,25 +482,16 @@ export const createRoom = ({ floorEnd = FLOOR_END, dimAt }: IRoomOptions = {}) =
   /** canvas 2D로 그릴 그림을 구워 두는지 */
   let isBaked = true;
   const readWalls = (next: IRoomLook) => {
-    wallColor = WALLS[next.wall].color;
-    back = inkOfNode(createElement(Wall, { home: next }), { width: ROOM_WIDTH, wobble: 0.6 });
+    wallColor = faded(WALLS[next.wall].color);
+    back = fadeInks(inkOfNode(createElement(Wall, { home: next }), { width: ROOM_WIDTH, wobble: 0.6 }));
     curtainColor = CURTAINS[next.curtain].color;
-    ground = inkOfNode(createElement(Floor, { y: 224 - ROOM_LIFT, bottom: floorEnd, ...FLOORS[next.floor] }), { width: ROOM_WIDTH, wobble: 0.8 });
+    ground = fadeInks(inkOfNode(createElement(Floor, { y: 224 - ROOM_LIFT, bottom: floorEnd, ...FLOORS[next.floor] }), { width: ROOM_WIDTH, wobble: 0.8 }));
   };
 
-  /** 창에서 퍼지는 빛과, 창에서 멀어질수록 짙어지는 그늘 */
-  const spread = (ctx: CanvasRenderingContext2D, box: IBox, top: number, bottom: number, from: { x: number; y: number }, shade: number) => {
-    const reach = dimAt ?? Math.max(420, (box.right - box.left) * 0.8);
-    const light = ctx.createRadialGradient(from.x, from.y, 0, from.x, from.y, reach * 0.62);
-    const color = isNight ? "150, 170, 255" : when === "golden" ? "255, 186, 122" : "255, 243, 206";
-    for (const [stop, alpha] of [[0, 1], [0.25, 0.72], [0.5, 0.36], [0.75, 0.11], [1, 0]] as const) light.addColorStop(stop, `rgba(${color}, ${alpha * (isNight ? 0.1 : 0.34)})`);
-    const dusk = ctx.createRadialGradient(from.x, from.y, reach * 0.3, from.x, from.y, reach);
-    dusk.addColorStop(0, "rgba(92, 58, 96, 0)");
-    dusk.addColorStop(1, `rgba(92, 58, 96, ${shade})`);
-    for (const fill of [light, dusk]) {
-      ctx.fillStyle = fill;
-      ctx.fillRect(box.left, top, box.right - box.left, bottom - top);
-    }
+  /** 벽과 바닥이 만나는 자리 아래에 지는 그늘 한 줄 */
+  const shadeBand = (ctx: CanvasRenderingContext2D, { left, right }: IBox, y: number, height: number) => {
+    ctx.fillStyle = "rgba(93, 74, 92, 0.16)";
+    ctx.fillRect(left, y, right - left, height);
   };
 
   const paintWalls = ({ box, ratio }: IBackdrop) => {
@@ -521,32 +501,10 @@ export const createRoom = ({ floorEnd = FLOOR_END, dimAt }: IRoomOptions = {}) =
       ctx.fillStyle = wallColor;
       ctx.fillRect(box.left - 4, box.top - 4, box.right - box.left + 8, WALL_END - box.top);
       drawInks(ctx, back);
-      const width = box.right - box.left;
-      // 천장 쪽이 살짝 어두워야 방이 깊어 보인다.
-      const depth = ctx.createLinearGradient(0, box.top, 0, 200);
-      depth.addColorStop(0, "rgba(72, 52, 96, 0.2)");
-      depth.addColorStop(0.6, "rgba(72, 52, 96, 0)");
-      ctx.fillStyle = depth;
-      ctx.fillRect(box.left, box.top, width, 210 - box.top);
-      // 창에서 멀수록 어둡고, 걸레받이는 벽에 그늘을 드리운다.
-      spread(ctx, box, box.top, 210, { x: 81, y: 108 }, 0.14);
-      const base = ctx.createLinearGradient(0, 186, 0, 196);
-      base.addColorStop(0, "rgba(72, 52, 96, 0)");
-      base.addColorStop(1, "rgba(72, 52, 96, 0.16)");
-      ctx.fillStyle = base;
-      ctx.fillRect(box.left, 186, width, 10);
     });
     floor = bake({ ...box, top: 196 }, ratio, ctx => {
       drawInks(ctx, ground);
-      const width = box.right - box.left;
-      const depth = ctx.createLinearGradient(0, 206, 0, FLOOR_END);
-      depth.addColorStop(0, "rgba(72, 44, 60, 0.26)");
-      depth.addColorStop(0.14, "rgba(72, 44, 60, 0.05)");
-      depth.addColorStop(0.5, "rgba(255, 240, 214, 0.12)");
-      depth.addColorStop(1, "rgba(72, 44, 60, 0.12)");
-      ctx.fillStyle = depth;
-      ctx.fillRect(box.left, 207, width, floorEnd - 207);
-      spread(ctx, box, 207, floorEnd, { x: 100, y: 250 }, 0.13);
+      shadeBand(ctx, box, 207, 5);
     });
   };
 

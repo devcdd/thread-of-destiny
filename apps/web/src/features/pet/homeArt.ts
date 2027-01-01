@@ -2,6 +2,7 @@ import { createElement } from "react";
 import { bakeLater, fitCanvas, whenSeen } from "./bakeQueue";
 import { Floor, ROOM_LIFT, Wall } from "./components/Scenery";
 import { CURTAINS, FLOORS, WALLS, type IHome } from "./home";
+import { fadeInks, faded } from "./gpu/propLook";
 import { drawInks, inkOfNode } from "./ink";
 import type { THomeItems } from "./api";
 import { furnishedOf, HOME_ROOM, homeSpotOf, itemsIn } from "./room/homePlan";
@@ -16,27 +17,16 @@ const PIECE_LIMIT = 60;
 /** 뒤에서부터 그리는 순서 */
 const LAYERS: readonly TLayer[] = ["wall", "rug", "back", "floor", "ceiling"];
 const FLOOR_TOP = 224 - ROOM_LIFT;
-const WINDOW = { x: 81, y: 108 };
 const pieces = new Map<string, ReturnType<typeof sculptItem>>();
 
 const drawShell = (ctx: CanvasRenderingContext2D, home: IHome, [left, top, width, height]: readonly number[]) => {
-  ctx.fillStyle = WALLS[home.wall].color;
+  ctx.fillStyle = faded(WALLS[home.wall].color);
   ctx.fillRect(left!, top!, width!, height!);
-  drawInks(ctx, inkOfNode(createElement(Wall, { home }), { width: 3, wobble: 0.6 }));
-  const light = ctx.createRadialGradient(WINDOW.x, WINDOW.y, 0, WINDOW.x, WINDOW.y, 300);
-  light.addColorStop(0, "rgba(255, 243, 206, 0.36)");
-  light.addColorStop(0.5, "rgba(255, 243, 206, 0.1)");
-  light.addColorStop(1, "rgba(92, 58, 96, 0.14)");
-  ctx.fillStyle = light;
-  ctx.fillRect(left!, top!, width!, FLOOR_TOP - top!);
+  drawInks(ctx, fadeInks(inkOfNode(createElement(Wall, { home }), { width: 3, wobble: 0.6 })));
   const floor = inkOfNode(createElement(Floor, { y: FLOOR_TOP, ...FLOORS[home.floor] }), { width: 3, wobble: 0.8 });
-  drawInks(ctx, floor);
-  const under = ctx.createLinearGradient(0, FLOOR_TOP, 0, FLOOR_TOP + 130);
-  under.addColorStop(0, "rgba(72, 46, 86, 0.2)");
-  under.addColorStop(0.3, "rgba(72, 46, 86, 0.03)");
-  under.addColorStop(1, "rgba(255, 240, 210, 0.16)");
-  ctx.fillStyle = under;
-  ctx.fillRect(left!, FLOOR_TOP, width!, Math.max(0, top! + height! - FLOOR_TOP));
+  drawInks(ctx, fadeInks(floor));
+  ctx.fillStyle = "rgba(93, 74, 92, 0.16)";
+  ctx.fillRect(left!, FLOOR_TOP + 1, width!, 5);
 };
 
 /** 굽는 일을 조각마다 나눈다. step을 부를 때마다 한 조각을 굽고, 다 구우면 그리고 false를 준다 */

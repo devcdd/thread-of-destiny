@@ -1,10 +1,12 @@
+import { PROP_INK, PROP_LINE } from "@/features/pet/gpu/propLook";
+import { rgbOf } from "@/features/pet/gpu/tint";
 import type { TSky } from "@/features/pet/stageRoom";
 import { seeded } from "./random";
-import { canvasOf, fillWith } from "./skyPainter";
+import { canvasOf } from "./skyPainter";
 import type { ISceneView } from "./venuePieces";
 
 /**
- * 만나기 바깥 장소의 땅. 풀과 돌처럼 결이 촘촘해서 처음 그릴 때 한 장을 구워 두고 옆으로 이어 찍는다.
+ * 만나기 바깥 장소의 땅. 처음 그릴 때 한 장을 구워 두고 옆으로 이어 찍는다.
  * 비에 젖거나 눈이 쌓인 모습도 그때 같이 굽는다
  */
 
@@ -42,19 +44,13 @@ const spreadOut = ({ random, top, sizeAt }: IStrip, count: number) =>
     return { x: random() * STRIP.width, y, k: sizeAt(y), roll: random(), lean: random() - 0.5 };
   }).sort((a, b) => a.y - b.y);
 
+/** 바탕과 한 톤 다른 납작한 얼룩 */
 const mottle = (strip: IStrip, count: number, size: readonly [number, number], colors: readonly string[], alpha: number) => {
   const { pen, random } = strip;
   for (const { x, y, k, roll } of spreadOut(strip, count)) {
     const r = (size[0] + roll * (size[1] - size[0])) * k;
-    const color = colors[Math.floor(random() * colors.length)]!;
-    wrapped(x, r, px => {
-      pen.save();
-      pen.translate(px, y);
-      pen.scale(1, 0.36);
-      pen.fillStyle = fillWith(pen.createRadialGradient(0, 0, 0, 0, 0, r), [[0, `rgba(${color}, ${alpha})`], [1, `rgba(${color}, 0)`]]);
-      pen.fillRect(-r, -r, r * 2, r * 2);
-      pen.restore();
-    });
+    pen.fillStyle = `rgba(${colors[Math.floor(random() * colors.length)]!}, ${alpha})`;
+    wrapped(x, r * 1.4, px => pen.fill(blobPath(px, y, r, r * 0.2, roll)));
   }
 };
 
@@ -70,92 +66,83 @@ const rowsOf = ({ top, sizeAt }: IStrip, height: number, width: number) => {
   return rows;
 };
 
+/** 돌과 널빤지의 이음매 */
+const SEAM = `${PROP_INK}66`;
+
 const PAINTERS: Record<TSurface, (strip: IStrip) => void> = {
   grass(strip) {
     const { pen } = strip;
-    mottle(strip, 80, [50, 150], ["44, 128, 78", "222, 240, 128", "74, 160, 88"], 0.24);
+    mottle(strip, 16, [60, 150], ["96, 140, 92", "232, 238, 176"], 0.15);
     pen.lineCap = "round";
-    for (const { x, y, k, roll, lean } of spreadOut(strip, 5200)) {
-      const tall = (4 + roll * 9) * k;
-      pen.strokeStyle = roll > 0.7 ? "rgba(230, 246, 150, 0.62)" : roll > 0.36 ? "rgba(74, 156, 84, 0.46)" : "rgba(36, 112, 74, 0.38)";
-      pen.lineWidth = (0.9 + roll * 0.9) * k;
+    // 풀은 결을 채우지 않고 세 가닥씩 드문드문 긋는다.
+    for (const { x, y, k, roll, lean } of spreadOut(strip, 150)) {
+      pen.strokeStyle = "rgba(84, 118, 78, 0.55)";
+      pen.lineWidth = 1.2 * k;
       wrapped(x, 12, px => {
         pen.beginPath();
-        pen.moveTo(px, y);
-        pen.quadraticCurveTo(px + lean * 2 * k, y - tall * 0.6, px + lean * 9 * k, y - tall);
+        for (const side of [-1, 0, 1]) {
+          pen.moveTo(px + side * 1.6 * k, y);
+          pen.quadraticCurveTo(px + side * 2.4 * k, y - 4 * k, px + (side * 4.6 + lean * 3) * k, y - (side ? 6 + roll * 3 : 9 + roll * 4) * k);
+        }
         pen.stroke();
       });
     }
     // 드문드문 핀 토끼풀. 멀리서는 흰 점으로만 보인다.
-    for (const { x, y, k, roll } of spreadOut(strip, 150)) {
-      pen.fillStyle = roll > 0.6 ? "rgba(255, 255, 255, 0.9)" : roll > 0.3 ? "rgba(255, 238, 150, 0.9)" : "rgba(255, 206, 220, 0.9)";
+    for (const { x, y, k, roll } of spreadOut(strip, 46)) {
+      pen.fillStyle = roll > 0.6 ? "#faf7ef" : roll > 0.3 ? "#f2e2a8" : "#f0cdd2";
       pen.beginPath();
-      pen.arc(x, y - 5 * k, (1.1 + roll) * k, 0, Math.PI * 2);
+      pen.arc(x, y - 5 * k, (1.5 + roll) * k, 0, Math.PI * 2);
       pen.fill();
     }
   },
   sand(strip) {
     const { pen } = strip;
-    mottle(strip, 60, [50, 150], ["206, 156, 92", "255, 248, 220"], 0.2);
-    for (const { x, y, k, roll } of spreadOut(strip, 6400)) {
-      pen.fillStyle = roll > 0.5 ? "rgba(152, 106, 58, 0.32)" : "rgba(255, 253, 236, 0.66)";
-      pen.fillRect(x, y, (0.6 + roll) * k * 1.4, (0.6 + roll * 0.6) * k);
+    mottle(strip, 14, [60, 150], ["196, 160, 112", "255, 250, 232"], 0.16);
+    for (const { x, y, k, roll } of spreadOut(strip, 240)) {
+      pen.fillStyle = roll > 0.5 ? "rgba(150, 116, 82, 0.4)" : "rgba(255, 252, 240, 0.8)";
+      pen.beginPath();
+      pen.arc(x, y, (0.7 + roll * 0.7) * k, 0, Math.PI * 2);
+      pen.fill();
     }
     pen.lineCap = "round";
-    for (const { x, y, k, roll } of spreadOut(strip, 120)) {
-      const wide = (24 + roll * 70) * k;
+    pen.strokeStyle = "rgba(160, 126, 90, 0.4)";
+    for (const { x, y, k, roll } of spreadOut(strip, 54)) {
+      const wide = (24 + roll * 60) * k;
+      pen.lineWidth = 1.1 * k;
       wrapped(x, wide, px => {
-        for (const [dy, color] of [[0, "rgba(168, 120, 68, 0.22)"], [2, "rgba(255, 251, 230, 0.5)"]] as const) {
-          pen.strokeStyle = color;
-          pen.lineWidth = (1.2 + roll) * k;
-          pen.beginPath();
-          pen.moveTo(px - wide / 2, y + dy * k);
-          pen.quadraticCurveTo(px, y + (dy - 6) * k, px + wide / 2, y + dy * k);
-          pen.stroke();
-        }
+        pen.beginPath();
+        pen.moveTo(px - wide / 2, y);
+        pen.quadraticCurveTo(px, y - 6 * k, px + wide / 2, y);
+        pen.stroke();
       });
     }
   },
   snow(strip) {
-    const { pen } = strip;
-    mottle(strip, 90, [40, 150], ["132, 160, 218", "255, 255, 255", "255, 255, 255"], 0.28);
-    for (const { x, y, k, roll } of spreadOut(strip, 900)) {
-      pen.fillStyle = roll > 0.4 ? "rgba(255, 255, 255, 0.95)" : "rgba(140, 170, 224, 0.42)";
-      pen.beginPath();
-      pen.ellipse(x, y, (0.6 + roll) * k, (0.4 + roll * 0.7) * k, 0, 0, Math.PI * 2);
-      pen.fill();
-    }
+    mottle(strip, 26, [50, 150], ["174, 186, 216", "255, 255, 255"], 0.26);
   },
   stone(strip) {
     const { pen, random } = strip;
     for (const [row, { y, height, width, count }] of rowsOf(strip, 27, 62).entries()) {
       const gap = Math.max(0.7, height * 0.055);
       for (let column = 0; column < count; column++) {
-        const tone = random() > 0.5 ? `rgba(255, 252, 244, ${random() * 0.26})` : `rgba(104, 84, 92, ${random() * 0.15})`;
+        const tone = random() > 0.5 ? `rgba(255, 252, 244, ${random() * 0.2})` : `rgba(104, 84, 92, ${random() * 0.1})`;
         wrapped((column + (row % 2) * 0.5) * width, width, x => {
           const slab = new Path2D();
           slab.roundRect(x + gap, y + gap, width - gap * 2, height - gap * 2, height * 0.2);
           pen.fillStyle = tone;
           pen.fill(slab);
-          // 볕이 닿는 위 모서리와 그늘진 아래 모서리
-          pen.lineWidth = gap;
-          pen.strokeStyle = "rgba(96, 74, 84, 0.24)";
+          pen.lineWidth = Math.max(0.5, gap * 0.6);
+          pen.strokeStyle = SEAM;
           pen.stroke(slab);
-          pen.strokeStyle = "rgba(255, 255, 255, 0.3)";
-          pen.beginPath();
-          pen.moveTo(x + gap + height * 0.2, y + gap * 2);
-          pen.lineTo(x + width - gap - height * 0.2, y + gap * 2);
-          pen.stroke();
         });
       }
     }
-    mottle(strip, 60, [40, 130], ["88, 72, 96", "255, 250, 232"], 0.15);
   },
   scallop(strip) {
     const { pen, random } = strip;
-    const tones = ["255, 229, 212", "255, 241, 220", "255, 219, 212"];
+    const tones = ["246, 226, 211", "247, 236, 219", "243, 217, 209"];
     for (const [row, { y, height, width, count }] of rowsOf(strip, 21, 58).entries()) {
-      const line = Math.max(0.7, height * 0.07);
+      const line = Math.max(0.5, height * 0.045);
       for (let column = 0; column < count; column++) {
         const tone = tones[Math.floor(random() * tones.length)]!;
         const shade = random();
@@ -165,24 +152,20 @@ const PAINTERS: Record<TSurface, (strip: IStrip) => void> = {
           fan.closePath();
           pen.fillStyle = `rgb(${tone})`;
           pen.fill(fan);
-          pen.fillStyle = `rgba(170, 110, 96, ${0.03 + shade * 0.07})`;
+          pen.fillStyle = `rgba(170, 110, 96, ${shade * 0.07})`;
           pen.fill(fan);
           pen.lineWidth = line;
-          pen.strokeStyle = "rgba(156, 98, 92, 0.26)";
+          pen.strokeStyle = SEAM;
           pen.stroke(fan);
-          pen.strokeStyle = "rgba(255, 255, 255, 0.55)";
-          pen.beginPath();
-          pen.ellipse(x, y + height * 1.7 + line * 1.4, width / 2 - line * 1.4, height * 1.7 - line * 0.6, 0, Math.PI * 1.12, Math.PI * 1.88);
-          pen.stroke();
         });
       }
     }
-    mottle(strip, 60, [40, 130], ["128, 84, 110", "255, 252, 238"], 0.13);
   },
   flagstone(strip) {
     const { pen, random } = strip;
     // 판석 사이의 이끼. 돌을 얹기 전에 깔아서 틈으로만 보인다.
-    mottle(strip, 160, [20, 70], ["94, 138, 78", "150, 182, 96"], 0.4);
+    pen.fillStyle = "#a9bb92";
+    pen.fillRect(0, strip.top, STRIP.width, STRIP.bottom - strip.top);
     const stones = ["214, 206, 192", "200, 194, 186", "222, 212, 194", "190, 188, 184"];
     for (const { y, height, width, count } of rowsOf(strip, 44, 92)) {
       const shift = random() * width;
@@ -211,83 +194,56 @@ const PAINTERS: Record<TSurface, (strip: IStrip) => void> = {
             slab.quadraticCurveTo(cx, cy, (cx + nx) / 2, (cy + ny) / 2);
           });
           slab.closePath();
-          pen.save();
-          pen.translate(0, height * 0.07);
-          pen.fillStyle = "rgba(70, 82, 58, 0.5)";
+          pen.fillStyle = `rgb(${tone})`;
           pen.fill(slab);
-          pen.restore();
-          pen.fillStyle = fillWith(pen.createLinearGradient(0, y, 0, y + height), [[0, `rgb(${tone})`], [1, `rgba(${tone}, 0.86)`]]);
-          pen.fill(slab);
-          pen.save();
-          pen.clip(slab);
-          pen.lineWidth = height * 0.09;
-          pen.strokeStyle = "rgba(255, 252, 240, 0.6)";
-          pen.translate(0, height * 0.03);
-          pen.stroke(slab);
-          pen.restore();
-          pen.lineWidth = Math.max(0.6, height * 0.025);
-          pen.strokeStyle = "rgba(84, 78, 74, 0.34)";
+          pen.lineWidth = Math.max(0.5, height * 0.022);
+          pen.strokeStyle = SEAM;
           pen.stroke(slab);
         });
       }
     }
     pen.lineCap = "round";
-    for (const { x, y, k, roll, lean } of spreadOut(strip, 420)) {
-      pen.strokeStyle = roll > 0.5 ? "rgba(150, 190, 92, 0.7)" : "rgba(92, 142, 78, 0.6)";
+    for (const { x, y, k, roll, lean } of spreadOut(strip, 90)) {
+      pen.strokeStyle = roll > 0.5 ? "rgba(140, 166, 104, 0.9)" : "rgba(104, 134, 92, 0.9)";
       pen.lineWidth = 1.3 * k;
       pen.beginPath();
       pen.moveTo(x, y);
       pen.lineTo(x + lean * 7 * k, y - (3 + roll * 5) * k);
       pen.stroke();
     }
-    mottle(strip, 50, [40, 120], ["70, 80, 70", "255, 250, 226"], 0.14);
   },
   deck(strip) {
     const { pen, random } = strip;
     pen.lineCap = "round";
     for (const { y, height, width, count } of rowsOf(strip, 34, 330)) {
-      pen.fillStyle = random() > 0.5 ? `rgba(255, 236, 204, ${random() * 0.22})` : `rgba(96, 56, 30, ${random() * 0.15})`;
-      pen.fillRect(0, y, STRIP.width, height);
-      for (let i = 0; i < 40; i++) {
-        const wide = 40 + random() * 160;
-        const at = y + (0.12 + random() * 0.76) * height;
-        pen.strokeStyle = random() > 0.4 ? "rgba(112, 66, 36, 0.18)" : "rgba(255, 238, 208, 0.24)";
-        pen.lineWidth = height * 0.03 + random();
-        wrapped(random() * STRIP.width, wide, x => {
-          pen.beginPath();
-          pen.moveTo(x - wide / 2, at);
-          pen.lineTo(x + wide / 2, at);
-          pen.stroke();
-        });
-      }
-      pen.fillStyle = "rgba(84, 48, 28, 0.5)";
-      pen.fillRect(0, y, STRIP.width, height * 0.07);
-      pen.fillStyle = "rgba(255, 240, 214, 0.42)";
-      pen.fillRect(0, y + height * 0.07, STRIP.width, height * 0.05);
       const shift = random() * width;
+      const line = Math.max(0.5, height * 0.03);
+      pen.strokeStyle = pen.fillStyle = SEAM;
+      pen.fillRect(0, y, STRIP.width, line);
       for (let column = 0; column < count; column++) {
-        const tone = random() > 0.5 ? `rgba(255, 238, 206, ${random() * 0.26})` : `rgba(92, 54, 30, ${random() * 0.2})`;
+        const tone = random() > 0.5 ? `rgba(255, 240, 214, ${random() * 0.2})` : `rgba(112, 78, 56, ${random() * 0.12})`;
+        const grains = Array.from({ length: 2 }, () => [0.1 + random() * 0.6, 0.24 + random() * 0.56, 0.1 + random() * 0.16] as const);
         wrapped((shift + column * width) % STRIP.width, width, x => {
           pen.fillStyle = tone;
-          pen.fillRect(x, y + height * 0.07, width, height * 0.93);
-          pen.fillStyle = "rgba(84, 48, 28, 0.5)";
-          pen.fillRect(x - height * 0.03, y, height * 0.06, height);
-          for (const side of [-1, 1]) {
+          pen.fillRect(x, y + line, width, height - line);
+          pen.fillStyle = SEAM;
+          pen.fillRect(x - line / 2, y, line, height);
+          pen.lineWidth = line * 0.7;
+          for (const [from, at, long] of grains) {
+            pen.beginPath();
+            pen.moveTo(x + width * from, y + height * at);
+            pen.lineTo(x + width * (from + long), y + height * at);
+            pen.stroke();
+          }
+          for (const side of [-1, 1])
             for (const at of [0.3, 0.76]) {
-              pen.fillStyle = "rgba(74, 56, 52, 0.62)";
               pen.beginPath();
-              pen.ellipse(x + side * height * 0.24, y + height * at, height * 0.055, height * 0.04, 0, 0, Math.PI * 2);
-              pen.fill();
-              pen.fillStyle = "rgba(255, 250, 236, 0.6)";
-              pen.beginPath();
-              pen.ellipse(x + side * height * 0.24 - height * 0.015, y + height * (at - 0.015), height * 0.02, height * 0.014, 0, 0, Math.PI * 2);
+              pen.ellipse(x + side * height * 0.24, y + height * at, height * 0.045, height * 0.034, 0, 0, Math.PI * 2);
               pen.fill();
             }
-          }
         });
       }
     }
-    mottle(strip, 60, [50, 150], ["104, 66, 44", "255, 246, 220"], 0.14);
   },
 };
 
@@ -309,25 +265,13 @@ const blobPath = (x: number, y: number, rx: number, ry: number, turn: number) =>
 /** 빗물이 고이지 않고 스며드는 땅 */
 const SOAKS_IN: Partial<Record<TSurface, boolean>> = { sand: true, snow: true };
 
-/** 비에 젖은 땅. 하늘빛이 길게 번지고, 스며들지 않는 바닥에는 하늘이 비치는 웅덩이가 고인다 */
+/** 비에 젖은 땅. 스며들지 않는 바닥에는 하늘이 비치는 웅덩이가 고인다 */
 const soak = (strip: IStrip, surface: TSurface) => {
   const { pen, random, top, sizeAt } = strip;
   pen.fillStyle = "rgba(44, 54, 92, 0.16)";
   pen.fillRect(0, top, STRIP.width, STRIP.bottom - top);
   if (SOAKS_IN[surface]) return;
   const isGrass = surface === "grass";
-  if (!isGrass)
-    for (const { x, y, k, roll } of spreadOut(strip, 150)) {
-      const [wide, tall] = [(9 + roll * 26) * k, (46 + roll * 90) * k];
-      wrapped(x, wide, px => {
-        pen.save();
-        pen.translate(px, y);
-        pen.scale(wide / tall, 1);
-        pen.fillStyle = fillWith(pen.createRadialGradient(0, 0, 0, 0, 0, tall), [[0, "rgba(226, 238, 255, 0.24)"], [1, "rgba(226, 238, 255, 0)"]]);
-        pen.fillRect(-tall, -tall, tall * 2, tall * 2);
-        pen.restore();
-      });
-    }
   const pools: { x: number; y: number; reach: number }[] = [];
   for (let tries = 0; pools.length < (isGrass ? 7 : 13) && tries < 300; tries++) {
     const y = top + 44 + (STRIP.bottom - top - 60) * random();
@@ -340,37 +284,25 @@ const soak = (strip: IStrip, surface: TSurface) => {
     const tall = reach * 0.3;
     const turn = random();
     wrapped(x, reach * 1.4, px => {
-      // 물이 스민 둘레. 여러 겹을 옅게 겹쳐서 가장자리가 선으로 보이지 않게 한다.
-      pen.fillStyle = "rgba(40, 44, 70, 0.09)";
-      for (const spread of [1.16, 1.11, 1.07, 1.03]) pen.fill(blobPath(px, y - 0.6 * k, reach * spread, tall * (spread + 0.04), turn));
+      // 물이 스민 둘레
+      pen.fillStyle = "rgba(60, 62, 92, 0.16)";
+      pen.fill(blobPath(px, y, reach * 1.1, tall * 1.16, turn));
       const pool = blobPath(px, y, reach, tall, turn);
-      pen.fillStyle = fillWith(pen.createLinearGradient(0, y - tall * 1.2, 0, y + tall * 1.2), [[0, "#6f83a3"], [0.45, "#a3b6d0"], [1, "#eaf1f9"]]);
+      pen.fillStyle = "#b9c8d8";
       pen.fill(pool);
       pen.save();
       pen.clip(pool);
+      pen.fillStyle = "#96a8c0";
+      pen.fillRect(px - reach * 1.4, y - tall * 1.5, reach * 2.8, tall * 0.95);
       // 물에 비친 구름
-      for (const [at, high, wide, alpha] of [[-0.5 + turn * 0.5, -0.1, 0.46, 0.5], [0.1 + turn * 0.5, 0.3, 0.38, 0.36]] as const) {
-        pen.save();
-        pen.translate(px + reach * at, y + tall * high);
-        pen.scale(1, 0.24);
-        const cloud = reach * wide;
-        pen.fillStyle = fillWith(pen.createRadialGradient(0, 0, 0, 0, 0, cloud), [[0, `rgba(255, 255, 255, ${alpha})`], [0.5, `rgba(255, 255, 255, ${alpha * 0.5})`], [1, "rgba(255, 255, 255, 0)"]]);
-        pen.fillRect(-cloud, -cloud, cloud * 2, cloud * 2);
-        pen.restore();
-      }
-      pen.lineWidth = 2.6 * k;
-      pen.strokeStyle = "rgba(255, 255, 255, 0.62)";
-      pen.translate(0, -0.6 * k);
-      pen.stroke(pool);
+      pen.fillStyle = "#dde5ec";
+      pen.fill(blobPath(px + reach * (-0.2 + turn * 0.4), y + tall * 0.34, reach * 0.34, tall * 0.2, turn));
       pen.restore();
-      pen.save();
-      pen.beginPath();
-      pen.rect(px - reach * 1.4, y - tall * 1.5, reach * 2.8, tall * 1.5);
-      pen.clip();
-      pen.lineWidth = 1.3 * k;
-      pen.strokeStyle = "rgba(52, 58, 92, 0.3)";
+      pen.lineWidth = PROP_LINE * k;
+      pen.strokeStyle = PROP_INK;
+      pen.globalAlpha = 0.6;
       pen.stroke(pool);
-      pen.restore();
+      pen.globalAlpha = 1;
     });
   }
 };
@@ -379,22 +311,15 @@ const soak = (strip: IStrip, surface: TSurface) => {
 const coverWithSnow = (strip: IStrip, surface: TSurface) => {
   const { pen } = strip;
   const drifts = spreadOut(strip, surface === "grass" ? 190 : 130).map(({ x, y, k, roll, lean }) => ({ x, y, k, turn: roll, reach: (46 + roll * 92) * k, tall: (15 + (lean + 0.5) * 16) * k }));
-  for (const [drop, color] of [[3.4, "rgba(108, 134, 186, 0.5)"], [1.8, "#c6d6ee"], [0, "#f6faff"]] as const) {
+  for (const [drop, color] of [[3, "#c3cbe0"], [0, "#f7f6f6"]] as const) {
     pen.fillStyle = color;
     for (const { x, y, k, turn, reach, tall } of drifts) wrapped(x, reach * 1.4, px => pen.fill(blobPath(px, y + drop * k, reach, tall, turn)));
-  }
-  mottle(strip, 70, [40, 130], ["150, 176, 226", "255, 255, 255"], 0.2);
-  for (const { x, y, k, roll } of spreadOut(strip, 700)) {
-    pen.fillStyle = roll > 0.3 ? "rgba(255, 255, 255, 0.95)" : "rgba(140, 170, 224, 0.4)";
-    pen.beginPath();
-    pen.ellipse(x, y, (0.6 + roll) * k, (0.4 + roll * 0.7) * k, 0, 0, Math.PI * 2);
-    pen.fill();
   }
   if (surface !== "grass") return;
   // 눈 위로 삐져나온 풀
   pen.lineCap = "round";
-  for (const { x, y, k, roll, lean } of spreadOut(strip, 260)) {
-    pen.strokeStyle = roll > 0.5 ? "rgba(126, 166, 112, 0.85)" : "rgba(92, 140, 104, 0.75)";
+  for (const { x, y, k, roll, lean } of spreadOut(strip, 90)) {
+    pen.strokeStyle = "rgba(104, 136, 104, 0.8)";
     pen.lineWidth = (1 + roll * 0.7) * k;
     for (const side of [-1, 0.2, 1]) {
       pen.beginPath();
@@ -410,6 +335,13 @@ export interface IGround {
   release: () => void;
 }
 
+/** 먼 데부터 땅의 색이 한 톤씩 바뀌는 자리 */
+const BANDS = [0, 0.07, 0.2, 0.44] as const;
+const mixed = (from: string, to: string, share: number) => {
+  const end = rgbOf(to);
+  return `rgb(${rgbOf(from).map((v, i) => Math.round((v + (end[i]! - v) * share) * 255)).join()})`;
+};
+
 /** 땅 한 장을 굽는다. 멀리는 결이 잘고 옅고, 발밑은 크고 또렷하다. 옆으로 이어 찍어서 넓은 장소도 한 장이면 된다 */
 export const createGround = (surface: TSurface, [far, near]: readonly [string, string], top: number, settled?: TSettled): IGround => {
   let image: HTMLCanvasElement | undefined;
@@ -419,8 +351,14 @@ export const createGround = (surface: TSurface, [far, near]: readonly [string, s
     const pen = canvas.getContext("2d")!;
     pen.setTransform(canvas.width / STRIP.width, 0, 0, canvas.height / height, 0, 0);
     pen.translate(0, -top);
-    pen.fillStyle = fillWith(pen.createLinearGradient(0, top, 0, STRIP.bottom), [[0, far], [1, near]]);
-    pen.fillRect(0, top, STRIP.width, height);
+    for (const [index, at] of BANDS.entries()) {
+      pen.fillStyle = mixed(far, near, index / (BANDS.length - 1));
+      pen.beginPath();
+      pen.moveTo(0, STRIP.bottom);
+      for (let x = 0; x <= STRIP.width; x += 20) pen.lineTo(x, top + height * at + (index ? Math.sin((x / STRIP.width) * Math.PI * 2 * (index + 1)) * 5 * index : 0));
+      pen.lineTo(STRIP.width, STRIP.bottom);
+      pen.fill();
+    }
     const strip: IStrip = { pen, random: seeded(surface.length * 13 + 7), top, sizeAt: y => 0.3 + 0.95 * Math.min(1, Math.max(0, (y - top) / 480)) };
     PAINTERS[surface](strip);
     if (settled === "wet") soak(strip, surface);

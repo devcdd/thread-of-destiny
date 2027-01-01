@@ -1,3 +1,4 @@
+import { PROP_INK, PROP_LINE } from "@/features/pet/gpu/propLook";
 import { whenOf, type TSky } from "@/features/pet/stageRoom";
 import { seeded } from "./random";
 import type { ISceneView } from "./venuePieces";
@@ -32,88 +33,77 @@ export const daylightOf = (sky: TSky | null | undefined): TDaylight => {
 
 export type TDaylight = "day" | "golden" | "cloudy" | "night";
 
+/** 위에서부터 하늘을 나누는 층. 이웃한 층은 한 톤 차이라 경계가 선으로 보이지 않는다 */
 const SKIES: Record<TDaylight, TStops> = {
-  day: [[0, "#4fa8ec"], [0.38, "#7cc4f5"], [0.72, "#b9e4fb"], [0.9, "#e6f6fb"], [1, "#fdf6e2"]],
-  golden: [[0, "#5f6cb8"], [0.3, "#9a86c8"], [0.55, "#e79aa8"], [0.78, "#ffb27a"], [0.93, "#ffd58c"], [1, "#fff0c4"]],
-  cloudy: [[0, "#8fa5b8"], [0.45, "#b4c5d2"], [0.8, "#d9e3e8"], [1, "#eef0ec"]],
-  night: [[0, "#141a45"], [0.4, "#283170"], [0.75, "#4b4f97"], [0.93, "#7a6fae"], [1, "#a487b4"]],
+  day: [[0, "#8fc2e2"], [0.34, "#a3cfe8"], [0.58, "#b9dcec"], [0.78, "#cfe7ee"], [0.92, "#e4f0ec"]],
+  golden: [[0, "#b0a6c6"], [0.28, "#c6b0c4"], [0.5, "#dcbcbe"], [0.68, "#ecc8b2"], [0.84, "#f4d6b0"], [0.95, "#f8e4c2"]],
+  cloudy: [[0, "#a9b8c3"], [0.4, "#bac7cf"], [0.68, "#cbd5d9"], [0.88, "#dce2e2"]],
+  night: [[0, "#2b3059"], [0.34, "#363b69"], [0.6, "#454879"], [0.8, "#585688"], [0.94, "#6e6695"]],
+};
+
+/** 층의 경계를 완만하게 굽은 선으로 잇는다 */
+const bandPath = (view: ISceneView, y: number, bottom: number) => {
+  const path = new Path2D();
+  path.moveTo(view.left, bottom);
+  for (let x = Math.floor(view.left / 40) * 40; x < view.right + 40; x += 40) path.lineTo(x, y + Math.sin(x * 0.0052 + y * 0.02) * 7);
+  path.lineTo(view.right + 40, bottom);
+  path.closePath();
+  return path;
 };
 
 export const paintSky = (ctx: TPen, view: ISceneView, horizon: number, light: TDaylight) => {
-  ctx.fillStyle = fillWith(ctx.createLinearGradient(0, Math.min(view.top, horizon - 620), 0, horizon + 40), SKIES[light]);
-  ctx.fillRect(view.left, view.top, view.right - view.left, horizon + 60 - view.top);
+  const [top, bottom] = [Math.min(view.top, horizon - 620), horizon + 40];
+  for (const [at, color] of SKIES[light]) {
+    ctx.fillStyle = color;
+    if (at === 0) ctx.fillRect(view.left, view.top, view.right - view.left, horizon + 60 - view.top);
+    else ctx.fill(bandPath(view, top + (bottom - top) * at, horizon + 60));
+  }
 };
 
-/** 지평선에 걸린 해. 낮의 해보다 크고 붉고, 빛이 옆으로 길게 번진다 */
+/** 해와 달. 평평한 원을 그리고 둘레에 옅은 고리를 두른다 */
+const paintOrb = (ctx: TPen, x: number, y: number, r: number, color: string, rings: readonly (readonly [reach: number, tint: string])[]) => {
+  const circle = (reach: number, fill: string) => {
+    ctx.fillStyle = fill;
+    ctx.beginPath();
+    ctx.arc(x, y, reach, 0, Math.PI * 2);
+    ctx.fill();
+  };
+  for (const [reach, tint] of rings) circle(reach, tint);
+  if (!color) return;
+  circle(r, color);
+  ctx.strokeStyle = PROP_INK;
+  ctx.lineWidth = PROP_LINE;
+  ctx.globalAlpha = 0.6;
+  ctx.stroke();
+  ctx.globalAlpha = 1;
+};
+
+/** 지평선에 걸린 해. 낮의 해보다 크고 붉다 */
 export const paintLowSun = (ctx: TPen, x: number, y: number, time: number) => {
   const breath = 1 + Math.sin(time * 0.7) * 0.02;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.save();
-  ctx.scale(1.7 * breath, 1);
-  const halo = ctx.createRadialGradient(0, 0, 0, 0, 0, 380);
-  fillWith(halo, [[0, "rgba(255, 236, 170, 0.95)"], [0.16, "rgba(255, 196, 112, 0.62)"], [0.42, "rgba(255, 142, 96, 0.26)"], [1, "rgba(255, 130, 110, 0)"]]);
-  ctx.fillStyle = halo;
-  ctx.fillRect(-380, -380, 760, 760);
-  ctx.restore();
-  const disc = ctx.createRadialGradient(0, -8, 4, 0, 0, 58);
-  fillWith(disc, [[0, "#fffbe6"], [0.5, "#ffe9a4"], [0.86, "#ffb45c"], [1, "rgba(255, 158, 84, 0)"]]);
-  ctx.fillStyle = disc;
-  ctx.beginPath();
-  ctx.arc(0, 0, 58, 0, Math.PI * 2);
-  ctx.fill();
-  ctx.restore();
+  paintOrb(ctx, x, y, 50, "#fbdc9c", [[250 * breath, "rgba(255, 226, 170, 0.16)"], [158 * breath, "rgba(255, 226, 170, 0.22)"], [88 * breath, "rgba(255, 232, 180, 0.4)"]]);
 };
 
-/** 해. 테두리 없이 가운데가 하얗게 타고 둘레로 빛이 번진다 */
+/** 낮의 해. 구름이 끼면 해는 가려지고 밝은 고리만 비친다 */
 export const paintSun = (ctx: TPen, x: number, y: number, time: number, isHazy: boolean) => {
   const breath = 1 + Math.sin(time * 0.8) * 0.02;
-  const halo = ctx.createRadialGradient(x, y, 0, x, y, 330 * breath);
-  const strength = isHazy ? 0.5 : 1;
-  fillWith(halo, [[0, `rgba(255, 246, 206, ${0.95 * strength})`], [0.13, `rgba(255, 238, 178, ${0.6 * strength})`], [0.34, `rgba(255, 232, 170, ${0.22 * strength})`], [1, "rgba(255, 236, 190, 0)"]]);
-  ctx.fillStyle = halo;
-  ctx.fillRect(x - 330, y - 330, 660, 660);
-  if (isHazy) return;
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.rotate(time * 0.035);
-  for (let i = 0; i < 12; i++) {
-    ctx.rotate((Math.PI * 2) / 12);
-    const length = (i % 2 ? 128 : 176) * (1 + Math.sin(time * 0.7 + i * 1.7) * 0.07);
-    const ray = ctx.createLinearGradient(0, 0, length, 0);
-    fillWith(ray, [[0, "rgba(255, 247, 214, 0)"], [0.3, "rgba(255, 247, 214, 0.26)"], [1, "rgba(255, 247, 214, 0)"]]);
-    ctx.fillStyle = ray;
-    ctx.beginPath();
-    ctx.moveTo(30, -4);
-    ctx.lineTo(length, -13);
-    ctx.lineTo(length, 13);
-    ctx.lineTo(30, 4);
-    ctx.fill();
-  }
-  ctx.restore();
-  const disc = ctx.createRadialGradient(x - 8, y - 10, 2, x, y, 42);
-  fillWith(disc, [[0, "#ffffff"], [0.55, "#fff6cf"], [0.88, "#ffe48f"], [1, "rgba(255, 224, 130, 0)"]]);
-  ctx.fillStyle = disc;
-  ctx.beginPath();
-  ctx.arc(x, y, 42, 0, Math.PI * 2);
-  ctx.fill();
+  if (isHazy) return paintOrb(ctx, x, y, 0, "", [[120 * breath, "rgba(250, 244, 222, 0.22)"], [66 * breath, "rgba(250, 244, 222, 0.34)"]]);
+  paintOrb(ctx, x, y, 38, "#f8e2a2", [[128 * breath, "rgba(252, 243, 212, 0.2)"], [74 * breath, "rgba(252, 243, 212, 0.36)"]]);
 };
 
 export const paintMoon = (ctx: TPen, x: number, y: number, path: Path2D) => {
-  const halo = ctx.createRadialGradient(x, y, 10, x, y, 210);
-  fillWith(halo, [[0, "rgba(222, 226, 255, 0.5)"], [0.3, "rgba(196, 204, 255, 0.2)"], [1, "rgba(180, 190, 255, 0)"]]);
-  ctx.fillStyle = halo;
-  ctx.fillRect(x - 210, y - 210, 420, 420);
-  const face = ctx.createLinearGradient(x - 34, y - 20, x + 24, y + 34);
-  fillWith(face, [[0, "#fffdf0"], [0.6, "#fff1c2"], [1, "#f3d79a"]]);
-  ctx.fillStyle = face;
+  paintOrb(ctx, x, y, 0, "", [[132, "rgba(206, 208, 240, 0.1)"], [76, "rgba(214, 214, 240, 0.16)"]]);
+  ctx.fillStyle = "#f7ecc9";
   ctx.fill(path);
+  ctx.strokeStyle = PROP_INK;
+  ctx.lineWidth = PROP_LINE;
+  ctx.stroke(path);
 };
 
 const CLOUD = { width: 300, height: 150, kinds: 3, ratio: 1.4 };
 const clouds = new Map<string, HTMLCanvasElement>();
 
-/** 뭉게구름. 둥근 덩어리를 겹쳐 모양을 잡고, 덩어리마다 볕이 든 이마만 희게 띄운다. 그늘은 한 덩어리로 칠해야 비눗방울처럼 보이지 않는다 */
+/** 뭉게구름. 둥근 덩어리를 겹친 평평한 면 하나에 밑그늘 한 톤을 두고 옅은 선을 두른다 */
 const cloudOf = (kind: number, light: TDaylight) => {
   const key = `${light}${kind}`;
   const made = clouds.get(key);
@@ -123,28 +113,45 @@ const cloudOf = (kind: number, light: TDaylight) => {
   ctx.scale(CLOUD.ratio, CLOUD.ratio);
   const random = seeded(kind * 97 + 5);
   const base = CLOUD.height * 0.76;
-  const [lit, body, under] = light === "night" ? ["176, 184, 232", "120, 128, 194", "82, 88, 156"] : light === "golden" ? ["255, 232, 196", "250, 190, 176", "168, 122, 186"] : light === "cloudy" ? ["252, 253, 254", "224, 231, 237", "184, 197, 210"] : ["255, 255, 255", "240, 247, 255", "188, 214, 243"];
-  const puffs = Array.from({ length: 30 }, (_, index) => {
-    const across = (index / 29) * 2 - 1 + (random() - 0.5) * 0.16;
-    const dome = Math.sqrt(Math.max(0, 1 - across * across));
-    const r = 13 + dome * 25 * (0.6 + random() * 0.5);
-    return { x: CLOUD.width / 2 + across * (CLOUD.width / 2 - 40), y: base - r * 0.55 - dome * 46 * random(), r };
-  }).sort((a, b) => a.y - b.y);
-  const soften = (x: number, y: number, r: number, color: string, alpha: number, core: number) => {
-    ctx.fillStyle = fillWith(ctx.createRadialGradient(x, y, r * core, x, y, r), [[0, `rgba(${color}, ${alpha})`], [1, `rgba(${color}, 0)`]]);
-    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  const [body, under, line] = ({ night: ["#8d8fbc", "#7679a8", "#565a8c"], golden: ["#fbe6d3", "#e9c3bd", "#b3898f"], cloudy: ["#eef0ef", "#d3dadf", "#9ba6ae"], day: ["#fbfaf6", "#dbe7ee", "#9fb0bd"] } as const)[light];
+  const lobes = Array.from({ length: 8 }, (_, index) => {
+    const across = (index / 7) * 2 - 1;
+    const dome = Math.sqrt(Math.max(0, 1 - across * across * 0.86));
+    const r = 13 + dome * 25 * (0.5 + random() * 0.6);
+    return { x: CLOUD.width / 2 + across * (CLOUD.width / 2 - 34), y: base - r * 0.7 - dome ** 3 * 30, r };
+  });
+  const shape = (shift: number, lift: number, shrink: number) => {
+    const path = new Path2D();
+    for (const { x, y, r } of lobes) {
+      path.moveTo(x + shift + r - shrink, y - lift);
+      path.arc(x + shift, y - lift, r - shrink, 0, Math.PI * 2);
+    }
+    path.rect(lobes[0]!.x, base - 30 - lift, lobes.at(-1)!.x - lobes[0]!.x, 30);
+    path.rect(lobes[2]!.x, base - 52 - lift, lobes[5]!.x - lobes[2]!.x, 30);
+    return path;
   };
-  for (const { x, y, r } of puffs) soften(x, y, r * 1.06, body, 1, 0.78);
-  ctx.globalCompositeOperation = "source-atop";
-  ctx.fillStyle = fillWith(ctx.createLinearGradient(0, base - 66, 0, base + 4), [[0, `rgba(${under}, 0)`], [0.55, `rgba(${under}, 0.34)`], [1, `rgba(${under}, 0.95)`]]);
-  ctx.fillRect(0, 0, CLOUD.width, CLOUD.height);
-  for (const { x, y, r } of puffs) {
-    soften(x - r * 0.1, y + r * 0.5, r * 0.95, under, 0.26, 0);
-    soften(x + r * 0.2, y - r * 0.34, r * 0.82, lit, 0.92, 0.1);
-  }
-  ctx.globalCompositeOperation = "destination-out";
-  ctx.fillStyle = fillWith(ctx.createLinearGradient(0, base - 12, 0, base + 16), [[0, "rgba(0, 0, 0, 0)"], [1, "#000"]]);
-  ctx.fillRect(0, base - 12, CLOUD.width, CLOUD.height);
+  // 밑변은 한 줄로 가지런히 자른다.
+  const clipped = (height: number, draw: () => void) => {
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(0, 0, CLOUD.width, height);
+    ctx.clip();
+    draw();
+    ctx.restore();
+  };
+  clipped(base + 1.4, () => {
+    ctx.fillStyle = ctx.strokeStyle = line;
+    ctx.lineWidth = 2.8;
+    ctx.fill(shape(0, 0, 0));
+    ctx.stroke(shape(0, 0, 0));
+  });
+  clipped(base, () => {
+    ctx.fillStyle = under;
+    ctx.fill(shape(0, 0, 0));
+    ctx.clip(shape(0, 0, 0));
+    ctx.fillStyle = body;
+    ctx.fill(shape(3, 11, 0));
+  });
   clouds.set(key, canvas);
   return canvas;
 };
@@ -154,9 +161,8 @@ export const paintCloud = (ctx: TPen, x: number, y: number, scale: number, kind:
   ctx.drawImage(cloudOf(kind % CLOUD.kinds, light), x - width / 2, y - height * 0.76, width, height);
 };
 
-/** 지평선에 깔린 옅은 안개. 먼 언덕과 땅이 만나는 줄을 푼다 */
+/** 지평선에 깔린 옅은 띠. 먼 언덕과 땅이 만나는 줄을 가른다 */
 export const paintHaze = (ctx: TPen, view: ISceneView, y: number, light: TDaylight) => {
-  const color = light === "night" ? "126, 122, 190" : light === "golden" ? "255, 206, 150" : light === "cloudy" ? "226, 233, 236" : "240, 248, 236";
-  ctx.fillStyle = fillWith(ctx.createLinearGradient(0, y - 90, 0, y + 70), [[0, `rgba(${color}, 0)`], [0.55, `rgba(${color}, 0.5)`], [1, `rgba(${color}, 0)`]]);
-  ctx.fillRect(view.left, y - 90, view.right - view.left, 160);
+  ctx.fillStyle = light === "night" ? "rgba(126, 122, 190, 0.18)" : light === "golden" ? "rgba(247, 223, 180, 0.3)" : "rgba(240, 242, 232, 0.3)";
+  ctx.fillRect(view.left, y - 20, view.right - view.left, 22);
 };

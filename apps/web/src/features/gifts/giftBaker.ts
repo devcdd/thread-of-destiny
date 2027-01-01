@@ -1,6 +1,7 @@
 import { bakeLater } from "@/features/pet/bakeQueue";
 import type { TSunFrom } from "@/features/pet/gpu/lightOnce";
 import { inkOfSvg } from "@/features/pet/ink";
+import { faded } from "@/features/pet/gpu/propLook";
 import { sculpt } from "@/features/pet/meet/sculpt";
 
 /** 선물 그림을 연인 키우기의 물건처럼 볼록하게 굽는다. 같은 그림과 색, 크기는 한 번만 굽는다 */
@@ -33,26 +34,23 @@ interface IGlow {
   x: number;
   y: number;
   r: number;
-  stops: { offset: number; color: string }[];
+  color: string;
 }
 
 const attrOf = (tag: string, name: string) => new RegExp(`\\b${name}="([^"]*)"`).exec(tag)?.[1] ?? "";
 
-/** 촛불과 달 둘레로 번지는 빛은 부풀리면 공이 되어서 떼어 내 뒤에 깐다. 면에 깔린 그러데이션은 굽는 빛이 대신해서 가운데 색 하나로 칠한다 */
+/** 촛불과 달 둘레로 번지는 빛은 잉크 선이 둘리면 공이 되어서 떼어 내 뒤에 원 두 겹으로 깐다. 면에 깔린 그러데이션은 굽는 빛이 대신해서 가운데 색 하나로 칠한다 */
 const splitGlows = (svg: string) => {
   const glows: IGlow[] = [];
-  const paints = new Map<string, { isRadial: boolean; stops: IGlow["stops"] }>();
+  const paints = new Map<string, { isRadial: boolean; color: string }>();
   for (const [, kind, id, body] of svg.matchAll(/<(radial|linear)Gradient id="([^"]+)"[^>]*>([\s\S]*?)<\/\1Gradient>/g)) {
-    const stops = [...body!.matchAll(/<stop[^>]*>/g)].map(([tag]) => ({
-      offset: Number(attrOf(tag, "offset")),
-      color: attrOf(tag, "stop-color") + Math.round(Number(attrOf(tag, "stop-opacity") || 1) * 255).toString(16).padStart(2, "0"),
-    }));
-    paints.set(id!, { isRadial: kind === "radial", stops });
+    const stop = /<stop[^>]*>/.exec(body!)?.[0] ?? "";
+    paints.set(id!, { isRadial: kind === "radial", color: faded(attrOf(stop, "stop-color") || "#f8d272") });
   }
   const rest = svg.replace(/<\w+ [^>]*fill="url\(#([^)]+)\)"[^>]*>/g, (tag, id: string) => {
     const paint = paints.get(id);
     if (!paint?.isRadial) return tag.replace(/fill="[^"]*"/, 'fill="#f8d272"');
-    glows.push({ x: Number(attrOf(tag, "cx")), y: Number(attrOf(tag, "cy")), r: Number(attrOf(tag, "r")), stops: paint.stops });
+    glows.push({ x: Number(attrOf(tag, "cx")), y: Number(attrOf(tag, "cy")), r: Number(attrOf(tag, "r")), color: paint.color });
     return "";
   });
   return { glows, rest };
@@ -79,11 +77,15 @@ const bake = (svg: string, accent: string, pixels: number) => {
   const ctx = icon.getContext("2d")!;
   ctx.imageSmoothingQuality = "high";
   ctx.scale(pixels / VIEW, pixels / VIEW);
-  for (const { x, y, r, stops } of glows) {
-    const glow = ctx.createRadialGradient(x, y, 0, x, y, r);
-    for (const { offset, color } of stops) glow.addColorStop(offset, color);
-    ctx.fillStyle = glow;
-    ctx.fillRect(x - r, y - r, r * 2, r * 2);
+  for (const { x, y, r, color } of glows) {
+    ctx.fillStyle = color;
+    for (const [size, alpha] of [[0.86, 0.2], [0.56, 0.3]] as const) {
+      ctx.globalAlpha = alpha;
+      ctx.beginPath();
+      ctx.arc(x, y, r * size, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.globalAlpha = 1;
   }
   ctx.drawImage(image, box.left, box.top, box.right - box.left, box.bottom - box.top);
   image.width = image.height = 0;

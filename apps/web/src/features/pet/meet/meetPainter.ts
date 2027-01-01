@@ -5,7 +5,6 @@ import { HEART_GLINT, HEART_PATH, WAITING_HEARTS } from "@/features/pet/heartPat
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { drawFigure, figureOf, toStage } from "@/features/pet/rig";
 import type { TMarks } from "@/features/pet/stageMarks";
-import { paintVignette } from "./airPainter";
 import { createNight, gloomLight, nightLight, veilNight, type ISceneLight } from "./nightPainter";
 import { createDrawProbe } from "./drawProbe";
 import { createStampList, type ICover, type TStampList } from "./reliefLight";
@@ -270,14 +269,11 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
     return { left: at - half, right: at + half, top: tip - tail - height, bottom: tip };
   };
 
-  /** 길목 바닥에서 올라오는 빛. 가운데로 갈수록 옅은 고리와 위로 떠오르는 빛 알갱이다 */
+  /** 길목 바닥에서 올라오는 빛. 평평한 고리와 위로 떠오르는 빛 알갱이다 */
   const drawPortal = (ctx: CanvasRenderingContext2D, x: number, y: number, time: number, pulse: number) => {
     ctx.save();
     ctx.translate(x, y);
-    const column = ctx.createLinearGradient(0, -54, 0, 4);
-    column.addColorStop(0, "rgba(255, 244, 196, 0)");
-    column.addColorStop(1, `rgba(255, 244, 196, ${0.26 + pulse * 0.12})`);
-    ctx.fillStyle = column;
+    ctx.fillStyle = `rgba(255, 246, 210, ${0.14 + pulse * 0.08})`;
     ctx.beginPath();
     ctx.moveTo(-46, 0);
     ctx.lineTo(-38, -54);
@@ -297,27 +293,23 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(1, 0.29);
-    const ring = ctx.createRadialGradient(0, 0, 20, 0, 0, 50 + pulse * 5);
-    ring.addColorStop(0, "rgba(255, 255, 255, 0)");
-    ring.addColorStop(0.68, "rgba(255, 252, 232, 0.14)");
-    ring.addColorStop(0.84, `rgba(255, 255, 255, ${0.72 + pulse * 0.24})`);
-    ring.addColorStop(1, "rgba(255, 246, 206, 0)");
-    ctx.fillStyle = ring;
-    ctx.fillRect(-60, -60, 120, 120);
+    ctx.strokeStyle = `rgba(255, 250, 232, ${0.66 + pulse * 0.24})`;
+    ctx.lineWidth = 7;
+    ctx.beginPath();
+    ctx.arc(0, 0, 42 + pulse * 4, 0, Math.PI * 2);
+    ctx.stroke();
     ctx.restore();
   };
 
-  /** 버튼을 누르면 쓸 것이 있는 자리. 바닥에 번지는 금빛 고리 위로 빛줄기 셋이 돈다 */
+  /** 버튼을 누르면 쓸 것이 있는 자리. 바닥에 깔린 금빛 동그라미 위로 빛줄기 셋이 돈다 */
   const drawTarget = (ctx: CanvasRenderingContext2D, x: number, y: number, time: number, pulse: number) => {
     ctx.save();
     ctx.translate(x, y);
     ctx.scale(1, 0.3);
-    const glow = ctx.createRadialGradient(0, 0, 24, 0, 0, 66);
-    glow.addColorStop(0, "rgba(255, 214, 110, 0)");
-    glow.addColorStop(0.55, `rgba(255, 210, 96, ${0.4 + pulse * 0.2})`);
-    glow.addColorStop(1, "rgba(255, 196, 72, 0)");
-    ctx.fillStyle = glow;
-    ctx.fillRect(-66, -66, 132, 132);
+    ctx.fillStyle = `rgba(255, 220, 130, ${0.2 + pulse * 0.1})`;
+    ctx.beginPath();
+    ctx.arc(0, 0, 58, 0, Math.PI * 2);
+    ctx.fill();
     ctx.lineCap = "round";
     for (const [width, color] of [[9, "rgba(238, 146, 38, 0.55)"], [5.4, "#ffd45e"], [2, "#fff7d6"]] as const) {
       ctx.lineWidth = width;
@@ -487,7 +479,6 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
       if (isOutside) {
         // 밤에는 이미 어두워서 더 누르지 않는다.
         if (!scene.isNight) {
-          paintVignette(front, view, scene.when === "golden" ? "120, 40, 70" : "40, 60, 130", 0.15);
           const gloom = GLOOM_WITH_LAMPS[scene.weather];
           if (gloom) night.cover(under, view, (light = gloomLight(gloom, scene.glows(0))));
           else dimWeather(under, view, scene.weather, false);

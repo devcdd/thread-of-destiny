@@ -33,15 +33,14 @@ interface IOutside {
 const ART_LIMIT = 6;
 const arts = new Map<string, IWindowArt>();
 
-/** 입체로 굽고, 벽에 지는 그림자까지 한 장에 담는다 */
+/** 벽에 지는 그림자까지 한 장에 담아 굽는다 */
 const pieceOf = (inks: IInk[], ratio: number, roundness: number): IPiece => {
   const { box, image } = sculpt(inks, ratio, { sunFrom: FROM_WINDOW, roundness, isPlain: true });
   const pad = 10;
   const [left, top, width, height] = [box.left - pad, box.top - pad, box.right - box.left + pad * 2, box.bottom - box.top + pad * 2];
   const canvas = canvasOf(Math.round(width * ratio), Math.round(height * ratio));
   const ctx = canvas.getContext("2d")!;
-  ctx.shadowColor = "rgba(70, 40, 84, 0.34)";
-  ctx.shadowBlur = 4 * ratio;
+  ctx.shadowColor = "rgba(93, 88, 124, 0.24)";
   ctx.shadowOffsetX = 1.8 * ratio;
   ctx.shadowOffsetY = 3.2 * ratio;
   ctx.drawImage(image, pad * ratio, pad * ratio, (box.right - box.left) * ratio, (box.bottom - box.top) * ratio);
@@ -87,7 +86,7 @@ const CLOUDS: Record<IWeather["kind"], readonly (readonly [number, number, numbe
   rain: [[100, 74, 1.24, 0, 16], [310, 96, 1.3, 1, -14], [200, 170, 1.1, 2, 12]],
   snow: [[100, 80, 1.2, 2, 16], [320, 110, 1.2, 0, -14]],
 };
-const HILLS = [["M-20 440 V356 C70 306 150 330 230 356 C310 326 380 318 440 344 V440 Z", "#a9d7a2", "#7f97b0", "#2f3b6b"], ["M-20 440 V398 C60 366 170 378 250 398 C320 380 390 378 440 392 V440 Z", "#86c47f", "#6f8a92", "#26325c"]] as const;
+const HILLS = [["M-20 440 V356 C70 306 150 330 230 356 C310 326 380 318 440 344 V440 Z", "#b3d1ab", "#94a6b6", "#454b70"], ["M-20 440 V398 C60 366 170 378 250 398 C320 380 390 378 440 392 V440 Z", "#9cc496", "#859a9f", "#3b4264"]] as const;
 
 let paths: { glass: Path2D; moon: Path2D; hills: Path2D[] } | undefined;
 const pathsOf = () => (paths ??= { glass: new Path2D(GLASS), moon: new Path2D("M316 58 A50 50 0 1 0 366 138 A42 42 0 0 1 316 58 Z"), hills: HILLS.map(([d]) => new Path2D(d)) });
@@ -138,7 +137,7 @@ const drawOutside = (ctx: CanvasRenderingContext2D, { kind, isNight, time }: IOu
     if (isRain) ctx.stroke();
     else ctx.fill();
   }
-  // 유리에 비스듬히 비치는 윤기
+  // 유리에 비스듬히 비치는 빛
   ctx.fillStyle = `rgba(255, 255, 255, ${isNight ? 0.07 : 0.16})`;
   ctx.beginPath();
   for (const [x, wide] of [[40, 74], [138, 26]] as const) {
@@ -166,17 +165,14 @@ export const drawWindow = (ctx: CanvasRenderingContext2D, { frame, curtain, rod 
 const PATCH = { left: 40, top: 200, width: 120, height: 80, ratio: 1.5 };
 let patch: HTMLCanvasElement | undefined;
 
-/** 창살 그림자가 진 볕. 가장자리는 그림자 번짐으로 흐린다 */
+/** 창살 그림자가 진 볕 */
 const patchOf = () => {
   if (patch) return patch;
   patch = canvasOf(PATCH.width * PATCH.ratio, PATCH.height * PATCH.ratio);
   const ctx = patch.getContext("2d")!;
-  const away = 1000;
-  ctx.shadowColor = "#fff6cf";
-  ctx.shadowBlur = 5 * PATCH.ratio;
-  ctx.shadowOffsetX = away * PATCH.ratio;
+  ctx.fillStyle = "#fbf1cf";
   ctx.scale(PATCH.ratio, PATCH.ratio);
-  ctx.translate(-PATCH.left - away, -PATCH.top);
+  ctx.translate(-PATCH.left, -PATCH.top);
   const at = (u: number, t: number) => [58 + 8 * t + (54 + 26 * t) * u, 212 + 54 * t] as const;
   ctx.beginPath();
   for (const [u0, u1] of [[0.02, 0.47], [0.53, 0.98]] as const)

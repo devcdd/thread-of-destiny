@@ -1,4 +1,6 @@
 import type { ReactNode } from "react";
+import { canvasOf } from "@/features/pet/gpu/lightOnce";
+import { PROP_INK, PROP_LINE } from "@/features/pet/gpu/propLook";
 import type { IInk } from "@/features/pet/ink";
 import { seeded } from "./random";
 import { sculpt } from "./sculpt";
@@ -18,8 +20,8 @@ type TPoint = readonly [x: number, y: number];
 const COAST = "M-30 -30 H390 V764 C366 762 352 778 338 792 C324 806 326 838 316 862 C304 892 272 902 238 902 C196 902 164 890 160 858 C158 832 164 806 146 792 C128 780 96 786 66 780 C34 774 22 758 18 730 C14 704 -4 694 -30 690 Z";
 const SNOW_LINE = "M-30 -30 H390 V176 C366 168 352 190 328 184 C306 178 292 192 266 184 C246 178 232 188 212 176 C194 166 172 180 150 174 C130 170 118 188 94 184 C70 180 54 192 32 186 C10 180 -8 190 -30 182 Z";
 const FIELDS: readonly { d: string; color: string; row: string }[] = [
-  { d: "M96 446 L142 440 L150 470 L106 478 Z", color: "#e9c862", row: "#c99a3c" },
-  { d: "M108 486 L150 480 L148 514 L116 520 Z", color: "#a3c65a", row: "#7ba23c" },
+  { d: "M96 446 L142 440 L150 470 L106 478 Z", color: "#e6d08f", row: "#c7a769" },
+  { d: "M108 486 L150 480 L148 514 L116 520 Z", color: "#b5c98b", row: "#93ab6e" },
 ];
 
 const roadOf = ({ ends: [from, to], via }: (typeof MAP_ROADS)[number]) => {
@@ -38,39 +40,37 @@ const roadDots = () =>
     });
   });
 
-const soften = (ctx: CanvasRenderingContext2D, [x, y]: TPoint, rx: number, ry: number, color: string, alpha: number) => {
-  const fade = ctx.createRadialGradient(0, 0, 0, 0, 0, 1);
-  fade.addColorStop(0, color);
-  fade.addColorStop(0.55, color);
-  fade.addColorStop(1, `${color}00`);
-  ctx.save();
-  ctx.translate(x, y);
-  ctx.scale(rx, ry);
+/** 바탕과 한 톤 다른 납작한 얼룩 */
+const spotOn = (ctx: CanvasRenderingContext2D, [x, y]: TPoint, rx: number, ry: number, color: string) => {
+  ctx.fillStyle = color;
+  ctx.beginPath();
+  ctx.ellipse(x, y, rx * 0.84, ry * 0.84, 0, 0, Math.PI * 2);
+  ctx.fill();
+};
+
+/** 땅과 물, 벼랑의 가장자리에 긋는 잉크 선 */
+const inkEdge = (ctx: CanvasRenderingContext2D, path: Path2D, alpha = 0.7) => {
+  ctx.strokeStyle = PROP_INK;
   ctx.globalAlpha = alpha;
-  ctx.fillStyle = fade;
-  ctx.fillRect(-1, -1, 2, 2);
-  ctx.restore();
+  ctx.lineWidth = PROP_LINE;
+  ctx.stroke(path);
+  ctx.globalAlpha = 1;
 };
 
 const paintSea = (ctx: CanvasRenderingContext2D, coast: Path2D, random: () => number) => {
-  const deep = ctx.createLinearGradient(0, 660, 0, MAP.height);
-  deep.addColorStop(0, "#63c9dc");
-  deep.addColorStop(1, "#2f97cf");
-  ctx.fillStyle = deep;
+  ctx.fillStyle = "#8cc5d4";
   ctx.fillRect(0, 0, MAP.width, MAP.height);
   ctx.lineJoin = "round";
-  for (const [width, color, alpha] of [[74, "#7fdcdf", 0.35], [48, "#9be8e2", 0.45], [26, "#c9f6ea", 0.6]] as const) {
-    ctx.globalAlpha = alpha;
+  for (const [width, color] of [[66, "#9fd0d8"], [30, "#b9dfdd"]] as const) {
     ctx.strokeStyle = color;
     ctx.lineWidth = width;
     ctx.stroke(coast);
   }
   ctx.lineCap = "round";
-  for (let i = 0; i < 90; i++) {
+  for (let i = 0; i < 40; i++) {
     const [x, y] = [random() * MAP.width, 690 + random() * 250];
     const w = 4 + random() * 9;
-    ctx.globalAlpha = 0.25 + random() * 0.4;
-    ctx.strokeStyle = "#e9fbff";
+    ctx.strokeStyle = "#e9f4f2";
     ctx.lineWidth = 0.9 + random() * 0.7;
     ctx.beginPath();
     ctx.moveTo(x - w, y);
@@ -78,25 +78,23 @@ const paintSea = (ctx: CanvasRenderingContext2D, coast: Path2D, random: () => nu
     ctx.quadraticCurveTo(x + w / 2, y - 2.6, x + w, y);
     ctx.stroke();
   }
-  // 파도 거품은 물가를 따라 두 줄로 밀려온다.
-  for (const [width, alpha] of [[15, 0.55], [9, 0.95]] as const) {
-    ctx.globalAlpha = alpha;
-    ctx.strokeStyle = "#ffffff";
-    ctx.lineWidth = width;
-    ctx.stroke(coast);
-  }
-  ctx.globalAlpha = 1;
+  // 파도 거품
+  ctx.strokeStyle = "#f7f6f2";
+  ctx.lineWidth = 10;
+  ctx.stroke(coast);
 };
 
 const paintGround = (ctx: CanvasRenderingContext2D, coast: Path2D, random: () => number) => {
   // 땅의 두께. 물가 아래로 모래 벼랑이 비친다.
   ctx.save();
   ctx.translate(0, 7);
-  ctx.fillStyle = "#c79a63";
+  ctx.fillStyle = "#c6a67f";
   ctx.fill(coast);
+  inkEdge(ctx, coast);
   ctx.restore();
-  ctx.fillStyle = "#f7e3b2";
+  ctx.fillStyle = "#f2e3c2";
   ctx.fill(coast);
+  inkEdge(ctx, coast);
   ctx.save();
   ctx.clip(coast);
   // 물가에서 안쪽으로 들어온 만큼이 풀밭이다.
@@ -104,62 +102,38 @@ const paintGround = (ctx: CanvasRenderingContext2D, coast: Path2D, random: () =>
   [inner.width, inner.height] = [ctx.canvas.width, ctx.canvas.height];
   const pen = inner.getContext("2d")!;
   pen.setTransform(ctx.getTransform());
-  const grass = pen.createLinearGradient(0, 160, 0, 860);
-  grass.addColorStop(0, "#93cd7c");
-  grass.addColorStop(0.5, "#a6d97f");
-  grass.addColorStop(1, "#b6de85");
-  pen.fillStyle = grass;
+  pen.fillStyle = "#c8dcb3";
   pen.fill(coast);
-  soften(pen, [240, 262], 170, 92, "#69ae63", 0.85);
-  soften(pen, [180, 372], 74, 54, "#e9c7b6", 0.75);
-  soften(pen, [96, 480], 90, 58, "#d5da74", 0.7);
-  soften(pen, [182, 730], 74, 44, "#d9d79a", 0.7);
-  soften(pen, [234, 852], 76, 44, "#e6d6a8", 0.8);
-  // 둥근 언덕. 볕은 오른쪽 위에서 든다.
-  for (let i = 0; i < 46; i++) {
-    const at: TPoint = [random() * MAP.width, 190 + random() * 560];
-    const r = 16 + random() * 26;
-    soften(pen, [at[0] - r * 0.3, at[1] + r * 0.32], r, r * 0.55, "#4f9a58", 0.2);
-    soften(pen, [at[0] + r * 0.26, at[1] - r * 0.2], r * 0.85, r * 0.46, "#e6f5a0", 0.34);
-  }
-  for (let i = 0; i < 5200; i++) {
-    const [x, y] = [random() * MAP.width, 150 + random() * 760];
-    pen.globalAlpha = 0.1 + random() * 0.16;
-    pen.fillStyle = random() > 0.5 ? "#e8f6a4" : "#4d9452";
-    pen.beginPath();
-    pen.ellipse(x, y, 1.6 + random() * 3.4, 0.7 + random() * 1.1, (random() - 0.5) * 0.7, 0, Math.PI * 2);
-    pen.fill();
-  }
+  spotOn(pen, [240, 262], 170, 92, "#b4cfa3");
+  spotOn(pen, [180, 372], 74, 54, "#e0cfc2");
+  spotOn(pen, [96, 480], 90, 58, "#cfd49b");
+  spotOn(pen, [182, 730], 74, 44, "#d6d6ac");
+  spotOn(pen, [234, 852], 76, 44, "#e0d5b6");
   pen.lineCap = "round";
-  for (let i = 0; i < 2600; i++) {
+  pen.strokeStyle = "#86a77c";
+  pen.lineWidth = 0.7;
+  for (let i = 0; i < 260; i++) {
     const [x, y] = [random() * MAP.width, 170 + random() * 720];
-    pen.globalAlpha = 0.3 + random() * 0.4;
-    pen.strokeStyle = random() > 0.45 ? "#5aa257" : "#d9f0a0";
-    pen.lineWidth = 0.5;
     pen.beginPath();
-    pen.moveTo(x, y);
-    pen.lineTo(x + (random() - 0.5) * 1.4, y - 1.6 - random() * 1.8);
+    for (const side of [-1, 1]) {
+      pen.moveTo(x, y);
+      pen.lineTo(x + side * 1.5, y - 2.6);
+    }
     pen.stroke();
   }
-  pen.globalAlpha = 1;
   pen.globalCompositeOperation = "destination-out";
   pen.lineJoin = "round";
-  for (const [width, alpha] of [[22, 0.45], [17, 0.6], [12, 1]] as const) {
-    pen.globalAlpha = alpha;
-    pen.lineWidth = width;
-    pen.stroke(coast);
-  }
+  pen.lineWidth = 15;
+  pen.stroke(coast);
   // 바닷가는 풀이 물러나 모래가 넓다.
-  pen.globalAlpha = 1;
-  soften(pen, [330, 772], 74, 46, "#000000", 1);
+  spotOn(pen, [330, 772], 74, 46, "#000000");
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.drawImage(inner, 0, 0);
   ctx.restore();
-  for (let i = 0; i < 260; i++) {
+  for (let i = 0; i < 60; i++) {
     const [x, y] = [250 + random() * 110, 720 + random() * 70];
     if (!ctx.isPointInPath(coast, ...canvasAt(ctx, x, y))) continue;
-    ctx.globalAlpha = 0.35;
-    ctx.fillStyle = random() > 0.5 ? "#d9b577" : "#fffaf0";
+    ctx.fillStyle = random() > 0.5 ? "#d6bd94" : "#faf3e2";
     ctx.fillRect(x, y, 0.7, 0.7);
   }
   ctx.globalAlpha = 1;
@@ -175,26 +149,19 @@ const paintPeak = (ctx: CanvasRenderingContext2D, x: number, base: number, width
   const ridge = Array.from({ length: 7 }, (_, i): TPoint => [x + (i === 0 ? 0 : (random() - 0.4) * width * 0.14), top + (height * i) / 6]);
   const lit = new Path2D(`M${x} ${top} C${x + width * 0.12} ${top + height * 0.24} ${x + width * 0.3} ${top + height * 0.62} ${x + width * 0.54} ${base} L${ridge.at(-1)} ${[...ridge].reverse().map(at => `L${at}`).join(" ")} Z`);
   const dark = new Path2D(`M${x} ${top} C${x - width * 0.12} ${top + height * 0.26} ${x - width * 0.32} ${top + height * 0.6} ${x - width * 0.54} ${base} L${ridge.at(-1)} ${[...ridge].reverse().map(at => `L${at}`).join(" ")} Z`);
-  const bright = ctx.createLinearGradient(0, top, 0, base);
-  bright.addColorStop(0, "#ffffff");
-  bright.addColorStop(0.4, "#eaf2ff");
-  bright.addColorStop(0.62, "#b7c8e6");
-  bright.addColorStop(1, "#d6e3f5");
-  const shade = ctx.createLinearGradient(0, top, 0, base);
-  shade.addColorStop(0, "#c3d4f2");
-  shade.addColorStop(0.45, "#93a9d4");
-  shade.addColorStop(1, "#bccdea");
-  ctx.fillStyle = shade;
+  ctx.fillStyle = "#c5cde0";
   ctx.fill(dark);
-  ctx.fillStyle = bright;
+  ctx.fillStyle = "#f4f4f6";
   ctx.fill(lit);
+  // 밑변은 눈밭에 묻혀서 비탈과 능선에만 긋는다.
+  inkEdge(ctx, new Path2D(`M${x - width * 0.54} ${base} C${x - width * 0.32} ${top + height * 0.6} ${x - width * 0.12} ${top + height * 0.26} ${x} ${top} C${x + width * 0.12} ${top + height * 0.24} ${x + width * 0.3} ${top + height * 0.62} ${x + width * 0.54} ${base}`));
+  inkEdge(ctx, new Path2D(`M${ridge.map(at => at.join(" ")).join(" L")}`), 0.35);
   ctx.save();
   ctx.clip(lit);
-  for (let i = 0; i < 9; i++) {
+  for (let i = 0; i < 4; i++) {
     const y = top + height * (0.3 + random() * 0.6);
     const px = x + random() * width * 0.4;
-    ctx.globalAlpha = 0.5;
-    ctx.fillStyle = "#8fa5d0";
+    ctx.fillStyle = "#c5cde0";
     ctx.beginPath();
     ctx.moveTo(px, y);
     ctx.lineTo(px + 3 + random() * 3, y + 7 + random() * 7);
@@ -208,31 +175,18 @@ const paintSnow = (ctx: CanvasRenderingContext2D, random: () => number) => {
   const line = new Path2D(SNOW_LINE);
   ctx.save();
   ctx.translate(0, 3.4);
-  ctx.fillStyle = "#8fb3c9";
+  ctx.fillStyle = "#a9bdc9";
   ctx.fill(line);
   ctx.restore();
-  const cover = ctx.createLinearGradient(0, 40, 0, 190);
-  cover.addColorStop(0, "#9fcdf3");
-  cover.addColorStop(0.3, "#e4f1fd");
-  cover.addColorStop(0.7, "#ffffff");
-  cover.addColorStop(1, "#e3eefb");
-  ctx.fillStyle = cover;
+  ctx.fillStyle = "#f4f4f6";
   ctx.fill(line);
   ctx.save();
   ctx.clip(line);
+  ctx.fillStyle = "#b7d5e3";
+  ctx.fillRect(0, 0, MAP.width, 84);
+  for (const [x, y, rx, ry] of [[70, 84, 120, 22], [250, 84, 150, 28]] as const) spotOn(ctx, [x, y], rx, ry, "#d3e4ea");
   for (const [x, width, height] of [[36, 110, 66], [122, 96, 58], [330, 118, 74], [208, 120, 78], [272, 88, 54], [84, 74, 44]] as const) paintPeak(ctx, x, 84, width, height, random);
-  const mist = ctx.createLinearGradient(0, 46, 0, 124);
-  mist.addColorStop(0, "#ffffff00");
-  mist.addColorStop(0.46, "#f7fbff");
-  mist.addColorStop(1, "#ffffff00");
-  ctx.fillStyle = mist;
-  ctx.fillRect(0, 46, MAP.width, 78);
-  for (let i = 0; i < 34; i++) {
-    const at: TPoint = [random() * MAP.width, 92 + random() * 90];
-    const r = 12 + random() * 20;
-    soften(ctx, [at[0] - r * 0.3, at[1] + r * 0.2], r, r * 0.36, "#a9c4ea", 0.28);
-    soften(ctx, at, r * 0.8, r * 0.28, "#ffffff", 0.8);
-  }
+  for (let i = 0; i < 9; i++) spotOn(ctx, [random() * MAP.width, 98 + random() * 84], 14 + random() * 22, 4 + random() * 4, "#dde2ec");
   ctx.restore();
 };
 
@@ -254,36 +208,24 @@ const paintRiver = (ctx: CanvasRenderingContext2D, coast: Path2D, random: () => 
   ctx.save();
   // 강둑은 땅 위에만 있다. 바다까지 그리면 강어귀에 모래 줄이 남는다.
   ctx.clip(coast);
-  ctx.fillStyle = "#4f9152";
-  ctx.fill(water(5));
-  ctx.fillStyle = "#ecdcab";
-  ctx.fill(water(3.4));
-  ctx.fillStyle = "#3a93bf";
-  ctx.fill(water(1));
+  for (const [grown, color] of [[4.2, PROP_INK], [3.4, "#e6dabb"], [0.6, PROP_INK]] as const) {
+    ctx.fillStyle = color;
+    ctx.fill(water(grown));
+  }
   ctx.restore();
-  const flow = ctx.createLinearGradient(0, 258, 0, 744);
-  flow.addColorStop(0, "#a5e4f0");
-  flow.addColorStop(0.24, "#74cfe4");
-  flow.addColorStop(0.8, "#6fd0e2");
-  flow.addColorStop(1, "#7bd6e0");
-  ctx.save();
-  ctx.translate(0, 0.9);
-  ctx.fillStyle = flow;
-  ctx.fill(water(-0.4));
-  ctx.restore();
+  ctx.fillStyle = "#96cfdb";
+  ctx.fill(water(0));
   ctx.save();
   ctx.clip(water(-1));
-  soften(ctx, [84, 364], 42, 15, "#d5f7f6", 0.8);
-  soften(ctx, [44, 385], 40, 12, "#3a98c4", 0.45);
+  spotOn(ctx, [64, 374], 44, 18, "#84c1d2");
   ctx.lineCap = "round";
-  for (let i = 0; i < 190; i++) {
+  for (let i = 0; i < 64; i++) {
     const y = 262 + random() * 480;
     const [x, r] = riverAt(y);
     const isLake = Math.abs(y - 372) < 22;
     const px = isLake ? 64 + (random() - 0.5) * 90 : x + (random() - 0.5) * r * 1.5;
     const w = 2 + random() * 3.4;
-    ctx.globalAlpha = 0.3 + random() * 0.5;
-    ctx.strokeStyle = random() > 0.3 ? "#f2feff" : "#3f9fc6";
+    ctx.strokeStyle = "#e9f4f2";
     ctx.lineWidth = 0.6 + random() * 0.6;
     ctx.beginPath();
     if (isLake) {
@@ -298,7 +240,7 @@ const paintRiver = (ctx: CanvasRenderingContext2D, coast: Path2D, random: () => 
   ctx.restore();
 };
 
-const paintRoads = (ctx: CanvasRenderingContext2D, random: () => number) => {
+const paintRoads = (ctx: CanvasRenderingContext2D) => {
   const roads = MAP_ROADS.map(roadOf);
   const plazas = new Path2D();
   for (const [x, y] of Object.values(MAP_SPOTS)) {
@@ -306,10 +248,9 @@ const paintRoads = (ctx: CanvasRenderingContext2D, random: () => number) => {
     plazas.ellipse(x, y, 34, 11.5, 0, 0, Math.PI * 2);
   }
   ctx.lineCap = "round";
-  for (const [width, color, dy] of [[14.5, "#8d6b3f", 1.7], [13.6, "#c89f66", 0.6], [10.6, "#f6e2b4", 0]] as const) {
+  for (const [width, color, dy] of [[12.2, PROP_INK, 1.2], [12.2, PROP_INK, 0], [10.6, "#f0e0c0", 0]] as const) {
     ctx.save();
     ctx.translate(0, dy);
-    ctx.globalAlpha = dy > 1 ? 0.45 : 1;
     ctx.strokeStyle = ctx.fillStyle = color;
     ctx.lineWidth = width;
     for (const { path } of roads) ctx.stroke(path);
@@ -320,19 +261,10 @@ const paintRoads = (ctx: CanvasRenderingContext2D, random: () => number) => {
   }
   // 징검돌처럼 놓인 발자국 점이 길의 방향을 보여 준다.
   ctx.setLineDash([0.1, 8.4]);
-  ctx.strokeStyle = "#dcb87f";
+  ctx.strokeStyle = "#d3b78d";
   ctx.lineWidth = 2.2;
   for (const { path } of roads) ctx.stroke(path);
   ctx.setLineDash([]);
-  for (const [x, y] of roadDots())
-    for (let i = 0; i < 3; i++) {
-      ctx.globalAlpha = 0.5;
-      ctx.fillStyle = random() > 0.5 ? "#dcb880" : "#fff6dc";
-      ctx.beginPath();
-      ctx.arc(x + (random() - 0.5) * 8, y + (random() - 0.5) * 6, 0.35 + random() * 0.5, 0, Math.PI * 2);
-      ctx.fill();
-    }
-  ctx.globalAlpha = 1;
 };
 
 const paintFields = (ctx: CanvasRenderingContext2D) => {
@@ -352,48 +284,34 @@ const paintFields = (ctx: CanvasRenderingContext2D) => {
       ctx.stroke();
     }
     ctx.restore();
-    ctx.strokeStyle = "#8c7a3c";
-    ctx.lineWidth = 0.9;
-    ctx.stroke(field);
+    inkEdge(ctx, field);
   }
 };
 
 /** 폭포. 바위 벼랑 가운데로 물이 떨어져 강이 된다 */
 const paintFalls = (ctx: CanvasRenderingContext2D, [x, y]: TPoint, random: () => number) => {
   const wall = new Path2D(`M${x - 50} ${y - 2} C${x - 54} ${y - 34} ${x - 44} ${y - 50} ${x - 26} ${y - 56} C${x - 8} ${y - 64} ${x + 14} ${y - 64} ${x + 30} ${y - 54} C${x + 48} ${y - 46} ${x + 52} ${y - 26} ${x + 46} ${y - 2} C${x + 20} ${y + 8} ${x - 26} ${y + 8} ${x - 50} ${y - 2} Z`);
-  const stone = ctx.createLinearGradient(x - 46, y, x + 44, y - 50);
-  stone.addColorStop(0, "#6d7590");
-  stone.addColorStop(0.55, "#a3a9bb");
-  stone.addColorStop(1, "#d3d6dc");
-  ctx.fillStyle = stone;
+  ctx.fillStyle = "#b9bdc8";
   ctx.fill(wall);
   ctx.save();
   ctx.clip(wall);
-  for (let i = 0; i < 46; i++) {
+  for (let i = 0; i < 16; i++) {
     const [px, py] = [x - 50 + random() * 100, y - 56 + random() * 58];
     const [w, h] = [7 + random() * 11, 6 + random() * 9];
-    ctx.globalAlpha = 0.5;
-    ctx.fillStyle = random() > 0.5 ? "#5e6684" : "#c4c9d4";
+    ctx.fillStyle = random() > 0.5 ? "#a3a8b8" : "#cacdd5";
     ctx.beginPath();
     ctx.roundRect(px, py, w, h, 3);
     ctx.fill();
-    ctx.globalAlpha = 0.6;
-    ctx.fillStyle = "#eceef2";
-    ctx.fillRect(px + 1.5, py + 0.8, w - 3, 1.1);
   }
   ctx.restore();
   ctx.globalAlpha = 1;
-  const water = ctx.createLinearGradient(0, y - 62, 0, y + 4);
-  water.addColorStop(0, "#7fd2ee");
-  water.addColorStop(0.5, "#d9f5ff");
-  water.addColorStop(1, "#ffffff");
-  ctx.fillStyle = water;
+  inkEdge(ctx, wall);
+  ctx.fillStyle = "#cfe5ea";
   ctx.fill(new Path2D(`M${x - 10} ${y - 62} C${x - 4} ${y - 66} ${x + 6} ${y - 66} ${x + 12} ${y - 62} L${x + 15} ${y + 4} L${x - 14} ${y + 4} Z`));
   ctx.lineCap = "round";
-  for (let i = 0; i < 15; i++) {
+  for (let i = 0; i < 8; i++) {
     const px = x - 11 + random() * 23;
-    ctx.globalAlpha = 0.7;
-    ctx.strokeStyle = random() > 0.45 ? "#ffffff" : "#8fd3ee";
+    ctx.strokeStyle = random() > 0.45 ? "#faf9f6" : "#a3cbd8";
     ctx.lineWidth = 0.9 + random();
     ctx.beginPath();
     const from = y - 58 + random() * 34;
@@ -402,10 +320,26 @@ const paintFalls = (ctx: CanvasRenderingContext2D, [x, y]: TPoint, random: () =>
     ctx.stroke();
   }
   ctx.globalAlpha = 1;
-  for (let i = 0; i < 12; i++) soften(ctx, [x - 19 + random() * 40, y + 1 + random() * 6], 8 + random() * 6, 4.5, "#ffffff", 0.75);
+  for (let i = 0; i < 7; i++) spotOn(ctx, [x - 17 + i * 6, y + 2 + random() * 3], 7 + random() * 3, 4.5, "#faf9f6");
 };
 
 const sheets = new Map<IInk[], ReturnType<typeof sculpt>>();
+
+const silhouettes = new WeakMap<CanvasImageSource & object, HTMLCanvasElement>();
+
+const silhouetteOf = (image: HTMLCanvasElement) => {
+  let shade = silhouettes.get(image);
+  if (!shade) {
+    shade = canvasOf(image.width, image.height);
+    const pen = shade.getContext("2d")!;
+    pen.drawImage(image, 0, 0);
+    pen.globalCompositeOperation = "source-in";
+    pen.fillStyle = PROP_INK;
+    pen.fillRect(0, 0, shade.width, shade.height);
+    silhouettes.set(image, shade);
+  }
+  return shade;
+};
 
 /** 소품 하나를 작게 세운다. 줄여 찍으면 결이 뭉개져서 두 배로 구워 줄인다 */
 const stamp = (ctx: CanvasRenderingContext2D, node: ReactNode, x: number, y: number, scale: number, turn = 0) => {
@@ -414,12 +348,20 @@ const stamp = (ctx: CanvasRenderingContext2D, node: ReactNode, x: number, y: num
   ctx.translate(x, y);
   ctx.rotate(turn);
   ctx.scale(scale, scale);
-  for (const { inks } of runsOf(node).runs) {
+  const sheetsOf = runsOf(node).runs.map(({ inks }) => {
     let sheet = sheets.get(inks);
     if (!sheet) sheets.set(inks, (sheet = sculpt(inks, ratio)));
-    const { box, image } = sheet;
-    ctx.drawImage(image, box.left, box.top, box.right - box.left, box.bottom - box.top);
+    return sheet;
+  });
+  // 조각의 바깥선은 이 크기로 줄이면 사라져서, 먹빛 실루엣을 둘레로 조금씩 밀어 깔아 선을 만든다.
+  const out = (PROP_LINE * 0.62) / scale;
+  ctx.globalAlpha = 0.5;
+  for (const { box, image } of sheetsOf) {
+    const shade = silhouetteOf(image);
+    for (const angle of spokes(6)) ctx.drawImage(shade, box.left + Math.cos(angle) * out, box.top + Math.sin(angle) * out, box.right - box.left, box.bottom - box.top);
   }
+  ctx.globalAlpha = 1;
+  for (const { box, image } of sheetsOf) ctx.drawImage(image, box.left, box.top, box.right - box.left, box.bottom - box.top);
   ctx.restore();
 };
 
@@ -579,7 +521,7 @@ export const paintMap = (ctx: CanvasRenderingContext2D, isNight: boolean) => {
   paintSnow(ctx, random);
   paintFields(ctx);
   paintBlooms(ctx, random, isLand);
-  paintRoads(ctx, random);
+  paintRoads(ctx);
   // 호수로 가는 길 끝이 물에 잠기게 물을 나중에 채운다.
   paintRiver(ctx, coast, random);
   paintFalls(ctx, MAP_SPOTS.falls, random);
@@ -594,7 +536,7 @@ export const paintMap = (ctx: CanvasRenderingContext2D, isNight: boolean) => {
   for (const [id, dx, dy, r] of LIGHTS) {
     const [x, y] = MAP_SPOTS[id];
     glow(ctx, x + dx, y + dy, r, "255, 190, 96", 0.8);
-    soften(ctx, [x + dx, y + 2], r * 1.25, r * 0.42, "#ffb454", 0.4);
+    spotOn(ctx, [x + dx, y + 2], r * 1.25, r * 0.42, "rgba(255, 196, 120, 0.3)");
   }
   ctx.globalCompositeOperation = "source-over";
 };

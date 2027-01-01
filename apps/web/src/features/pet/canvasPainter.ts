@@ -1,6 +1,7 @@
 import type { TActor } from "./actor";
 import { BED_BACK, BED_FOOT, BED_FRONT, CHAIR, HALL, PARK_SKY, PAT_HAND } from "./components/stageArt";
 import { parkLight, skyColors } from "./gpu/light";
+import { fadeInks } from "./gpu/propLook";
 import { tintPicture } from "./gpu/tint";
 import { FLOORS } from "./home";
 import { drawInks, inkOfNode } from "./ink";
@@ -18,6 +19,9 @@ const starAt = seeded(41);
 const PARK_STARS = Array.from({ length: 46 }, () => ({ x: starAt(), y: starAt() ** 1.3, r: 0.8 + starAt() * 1.1 }));
 
 /** 연인 키우기를 canvas 2D로 그린다. 손그림의 제어점을 매 프레임 옮겨서 선째로 새로 긋는다 */
+/** 산책길 하늘을 끊어 칠하는 층의 수. GPU로 그리는 하늘과 같다 */
+const SKY_STEPS = 5;
+
 export const createCanvasPainter = (canvas: HTMLCanvasElement): IPainter => {
   const ctx = canvas.getContext("2d")!;
   const art = {
@@ -83,11 +87,15 @@ export const createCanvasPainter = (canvas: HTMLCanvasElement): IPainter => {
     const { kind } = room.state;
     const isOvercast = kind !== "clear" && kind !== "partly";
     const { top, low } = skyColors(kind, room.when);
-    const skyFill = ctx.createLinearGradient(0, -view.originY, 0, 230);
-    skyFill.addColorStop(0, top);
-    skyFill.addColorStop(1, low);
-    ctx.fillStyle = skyFill;
-    ctx.fillRect(-view.originX, -view.originY, view.width, view.height);
+    const high = -view.originY;
+    for (let step = 0; step < SKY_STEPS; step++) {
+      ctx.fillStyle = low;
+      ctx.fillRect(-view.originX, high + ((230 - high) * step) / SKY_STEPS, view.width, view.height);
+      ctx.globalAlpha = 1 - (step + 0.5) / SKY_STEPS;
+      ctx.fillStyle = top;
+      ctx.fillRect(-view.originX, high + ((230 - high) * step) / SKY_STEPS, view.width, view.height);
+      ctx.globalAlpha = 1;
+    }
     if (isNight && !isOvercast) {
       ctx.fillStyle = "#fff3d0";
       for (const { x, y, r } of PARK_STARS) ctx.fillRect(x * view.width - view.originX, y * (200 + view.originY) - view.originY, r, r);
@@ -104,7 +112,7 @@ export const createCanvasPainter = (canvas: HTMLCanvasElement): IPainter => {
         ctx.rotate(time * 0.3);
         ctx.translate(-300, -58);
       } else if (ink.part) ctx.translate(-strolled * (ink.part === "cloud" ? 0.12 : 0.07), 0);
-      drawInks(ctx, [ink]);
+      drawInks(ctx, fadeInks([ink]));
       ctx.restore();
     }
     drawTiled("hills", strolled * 0.25);
@@ -123,7 +131,7 @@ export const createCanvasPainter = (canvas: HTMLCanvasElement): IPainter => {
     const { actor, spec, time } = frame;
     ctx.fillStyle = "#3d3352";
     ctx.fillRect(-view.originX, -view.originY, view.width, view.height);
-    for (const ink of art.hall)
+    for (const ink of fadeInks(art.hall))
       drawInks(ctx, [ink], {
         warp:
           ink.part === "curtain"
@@ -137,10 +145,7 @@ export const createCanvasPainter = (canvas: HTMLCanvasElement): IPainter => {
     ctx.globalCompositeOperation = "screen";
     for (const [i, from] of [70, 290].entries()) {
       const to = CENTER_X + Math.sin(time * 1.5 + i * 2.4) * 34;
-      const beam = ctx.createLinearGradient(from, 0, to, 290);
-      beam.addColorStop(0, i ? "rgba(255, 214, 236, 0.5)" : "rgba(255, 246, 200, 0.55)");
-      beam.addColorStop(1, "rgba(255, 246, 200, 0.05)");
-      ctx.fillStyle = beam;
+      ctx.fillStyle = i ? "rgba(255, 214, 236, 0.16)" : "rgba(255, 246, 200, 0.18)";
       ctx.beginPath();
       ctx.moveTo(from - 10, -view.originY);
       ctx.lineTo(from + 10, -view.originY);
@@ -155,7 +160,7 @@ export const createCanvasPainter = (canvas: HTMLCanvasElement): IPainter => {
     ctx.restore();
     ctx.save();
     ctx.translate(CENTER_X, 300);
-    drawInks(ctx, art.chair, { shade: "rgba(48, 38, 82, 0.14)" });
+    drawInks(ctx, fadeInks(art.chair), { shade: "rgba(48, 38, 82, 0.14)" });
     ctx.restore();
     if (spec) drawActor(actor, spec);
   };
@@ -165,7 +170,7 @@ export const createCanvasPainter = (canvas: HTMLCanvasElement): IPainter => {
     const sink = (1 - frame.bed) * (view.height - view.originY - 100);
     ctx.save();
     ctx.translate(0, sink);
-    drawInks(ctx, art.bedBack, { shade: "rgba(48, 38, 82, 0.14)" });
+    drawInks(ctx, fadeInks(art.bedBack), { shade: "rgba(48, 38, 82, 0.14)" });
     ctx.restore();
     drawActor(actor, spec);
     const breath = Math.sin(time * 2.1);
@@ -173,11 +178,11 @@ export const createCanvasPainter = (canvas: HTMLCanvasElement): IPainter => {
     ctx.translate(CENTER_X, 336 + sink);
     ctx.scale(1, 1 + breath * 0.014);
     ctx.translate(-CENTER_X, -336);
-    drawInks(ctx, art.bedFront, { shade: "rgba(48, 38, 82, 0.12)" });
+    drawInks(ctx, fadeInks(art.bedFront), { shade: "rgba(48, 38, 82, 0.12)" });
     ctx.restore();
     ctx.save();
     ctx.translate(0, sink);
-    drawInks(ctx, art.bedFoot, { shade: "rgba(48, 38, 82, 0.14)" });
+    drawInks(ctx, fadeInks(art.bedFoot), { shade: "rgba(48, 38, 82, 0.14)" });
     ctx.restore();
   };
 

@@ -1,11 +1,12 @@
 import type { ICells } from "@/features/pet/gpu/gl";
-import { lineOf, shiftOf } from "@/features/pet/gpu/tint";
+import { PROP_INK, PROP_LINE, PROP_SHADE } from "@/features/pet/gpu/propLook";
+import { shiftOf } from "@/features/pet/gpu/tint";
 import { boxOf, pathOf, type IBox, type IInk } from "@/features/pet/ink";
-import { isRidge, paintCity, paintCliff, paintRidge } from "./farPainter";
+import { FAR_LINE, isRidge, paintCity, paintCliff, paintRidge } from "./farPainter";
 import { paintForest } from "./forestPainter";
 import { seeded } from "./random";
 
-/** 만나기의 길과 먼 언덕을 굽는다. 넓게 깔린 것이라 부풀리지 않고 색과 결로만 깊이를 낸다 */
+/** 만나기의 길과 먼 언덕을 굽는다. 넓게 깔린 것이라 부풀리지 않고 평평한 면과 한 톤 그늘, 잉크 선으로 그린다 */
 
 export interface ISheet {
   /** 칸마다 면이 기운 쪽. 빨강과 초록에 옆과 아래로 기운 정도를 담는다. 굴곡이 없는 그림에는 없다 */
@@ -46,7 +47,7 @@ const walk = (ink: IInk, step: number, visit: (x: number, y: number, nx: number,
   }
 };
 
-/** 흙길. 가장자리는 풀이 파고들어 들쭉날쭉하고, 가운데는 밟혀서 밝다 */
+/** 흙길. 가장자리는 풀이 파고들어 들쭉날쭉하고, 뒤쪽 가장자리에는 땅보다 낮아 보이게 그늘 한 톤을 둔다 */
 export const paveRoad = (inks: IInk[], ratio: number): ISheet => {
   const { box, image, ctx, pixel } = sheetOf(inks, ratio, 14);
   const random = seeded(Math.round(box.right - box.left) + inks.length);
@@ -64,50 +65,19 @@ export const paveRoad = (inks: IInk[], ratio: number): ISheet => {
       ctx.stroke(path);
     }
   }
-  const wide = lines.filter(ink => ink.width > 20);
-  const base = wide.at(-1)?.stroke ?? inks.at(-1)?.fill ?? "#ecd6bb";
-  const deep = lineOf(base);
+  const base = lines.findLast(ink => ink.width > 20)?.stroke ?? inks.at(-1)?.fill ?? "#ecd6bb";
 
   ctx.globalCompositeOperation = "source-atop";
-  for (const ink of wide) {
-    const path = pathOf(ink);
-    // 밟혀서 단단해진 가운데
-    for (const [share, alpha] of [[0.62, 0.16], [0.34, 0.2]] as const) {
-      ctx.globalAlpha = alpha;
-      ctx.strokeStyle = shiftOf(base, 0.07, 0.8);
-      ctx.lineWidth = ink.width * share;
-      ctx.stroke(path);
-    }
-  }
   const area = (box.right - box.left) * (box.bottom - box.top);
-  for (let i = 0; i < Math.min(5200, area / 70); i++) {
-    const x = box.left + random() * (box.right - box.left);
-    const y = box.top + random() * (box.bottom - box.top);
-    const roll = random();
-    ctx.globalAlpha = 0.14 + roll * 0.22;
-    ctx.fillStyle = random() > 0.5 ? deep : "#fffaf0";
+  const tones = [shiftOf(base, -0.05), shiftOf(base, 0.035)];
+  for (let i = 0; i < Math.min(150, area / 2600); i++) {
+    const [x, y, r] = [box.left + random() * (box.right - box.left), box.top + random() * (box.bottom - box.top), 1.6 + random() * 3];
+    ctx.fillStyle = tones[i % 2]!;
     ctx.beginPath();
-    ctx.ellipse(x, y, 0.6 + roll * 1.4, 0.4 + roll * 0.8, 0, 0, Math.PI * 2);
-    ctx.fill();
-  }
-  for (let i = 0; i < Math.min(260, area / 1500); i++) {
-    // 박힌 조약돌. 위는 밝고 아래로 그늘이 진다.
-    const x = box.left + random() * (box.right - box.left);
-    const y = box.top + random() * (box.bottom - box.top);
-    const r = 1.8 + random() * 3.2;
-    ctx.globalAlpha = 0.34;
-    ctx.fillStyle = deep;
-    ctx.beginPath();
-    ctx.ellipse(x, y + 1.1, r * 1.1, r * 0.68, 0, 0, Math.PI * 2);
-    ctx.fill();
-    ctx.globalAlpha = 0.85;
-    ctx.fillStyle = shiftOf(base, -0.02 + random() * 0.08, 0.7);
-    ctx.beginPath();
-    ctx.ellipse(x, y, r, r * 0.6, 0, 0, Math.PI * 2);
+    ctx.ellipse(x, y, r, r * 0.55, 0, 0, Math.PI * 2);
     ctx.fill();
   }
 
-  // 풀이 파고든 자리를 파내고, 파낸 둘레를 짙게 눌러 길이 땅보다 낮아 보이게 한다.
   ctx.globalCompositeOperation = "destination-out";
   ctx.globalAlpha = 1;
   ctx.fillStyle = "#000";
@@ -144,81 +114,75 @@ export const paveRoad = (inks: IInk[], ratio: number): ISheet => {
   edge.width = image.width;
   edge.height = image.height;
   const pen = edge.getContext("2d")!;
-  // 길 바깥에서 안으로 번지는 그늘. 길 모양을 도려낸 판의 그림자만 길 위에 남긴다.
-  pen.fillStyle = "#000";
+  // 길 모양을 도려낸 판을 조금 내려 찍으면 길의 뒤쪽 가장자리에만 그늘이 남는다.
+  pen.fillStyle = PROP_SHADE.color;
   pen.fillRect(0, 0, edge.width, edge.height);
   pen.globalCompositeOperation = "destination-out";
   pen.drawImage(image, 0, 0);
   ctx.save();
   ctx.setTransform(1, 0, 0, 1, 0, 0);
   ctx.globalCompositeOperation = "source-atop";
-  ctx.shadowColor = "rgba(92, 62, 44, 0.62)";
-  ctx.shadowBlur = 5 * pixel;
-  ctx.shadowOffsetY = 1.6 * pixel;
-  ctx.drawImage(edge, 0, 0);
+  for (const [drop, alpha] of [[3.2, PROP_SHADE.amount], [PROP_LINE, 0.5]] as const) {
+    ctx.globalAlpha = alpha;
+    ctx.drawImage(edge, 0, drop * pixel);
+  }
   ctx.restore();
   edge.width = edge.height = 0;
   return { box, image };
 };
 
-/** 고인 물. 가장자리는 얕아서 밝고 가운데로 갈수록 깊다. 하늘빛과 물가의 그늘을 얹고, 둘레에는 젖은 흙을 두른다 */
+/** 고인 물. 가운데 깊은 면과 둘레의 얕은 면을 가르고, 뒤쪽 물가의 그늘과 잔물결 몇 줄을 얹는다 */
 export const fillWater = (inks: IInk[], ratio: number): ISheet => {
-  const { box, image, ctx, pixel } = sheetOf(inks, ratio, 12);
+  const { box, image, ctx } = sheetOf(inks, ratio, 12);
   const pool = inks[0]!;
   const own = boxOf([pool]);
   const path = pathOf(pool);
   const [width, height] = [own.right - own.left, own.bottom - own.top];
   const [cx, cy] = [(own.left + own.right) / 2, (own.top + own.bottom) / 2];
   const random = seeded(Math.round(width));
-  ctx.strokeStyle = "rgba(112, 88, 58, 0.55)";
-  ctx.lineWidth = 11;
-  ctx.shadowColor = "rgba(96, 82, 48, 0.55)";
-  ctx.shadowBlur = 6 * pixel;
-  ctx.stroke(path);
-  ctx.shadowColor = "transparent";
-  ctx.strokeStyle = "rgba(196, 172, 120, 0.75)";
-  ctx.lineWidth = 6;
-  ctx.stroke(path);
+  for (const [color, wide] of [[PROP_INK, 9 + PROP_LINE * 2], ["#dccba6", 9]] as const) {
+    ctx.strokeStyle = color;
+    ctx.lineWidth = wide;
+    ctx.stroke(path);
+  }
   ctx.save();
   ctx.clip(path);
-  const depth = ctx.createLinearGradient(0, own.top, 0, own.bottom);
-  depth.addColorStop(0, "#7fd0ea");
-  depth.addColorStop(0.45, "#4fb2dc");
-  depth.addColorStop(1, "#6fd0dd");
-  ctx.fillStyle = depth;
+  ctx.fillStyle = "#a9d9dd";
   ctx.fillRect(own.left, own.top, width, height);
-  ctx.save();
-  ctx.translate(cx, cy);
-  ctx.scale(1, height / width);
-  const deep = ctx.createRadialGradient(0, 0, width * 0.08, 0, 0, width * 0.52);
-  deep.addColorStop(0, "rgba(34, 116, 178, 0.55)");
-  deep.addColorStop(0.7, "rgba(52, 144, 194, 0.22)");
-  deep.addColorStop(1, "rgba(190, 246, 236, 0.62)");
-  ctx.fillStyle = deep;
-  ctx.fillRect(-width, -width, width * 2, width * 2);
-  ctx.restore();
-  // 뒤쪽 물가가 물에 드리우는 그늘
-  ctx.strokeStyle = "rgba(24, 78, 96, 0.5)";
+  const scaled = (share: number, dy: number, color: string) => {
+    ctx.save();
+    ctx.translate(cx, cy + dy);
+    ctx.scale(share, share);
+    ctx.translate(-cx, -cy);
+    ctx.fillStyle = color;
+    ctx.fill(path);
+    ctx.restore();
+  };
+  scaled(0.9, height * 0.01, "#8ecad8");
+  scaled(0.66, height * 0.03, "#7cbdd2");
+  ctx.strokeStyle = PROP_SHADE.color;
+  ctx.globalAlpha = PROP_SHADE.amount;
   ctx.lineWidth = 9;
-  ctx.shadowColor = "rgba(24, 78, 96, 0.6)";
-  ctx.shadowBlur = 8 * pixel;
-  ctx.translate(0, -5);
+  ctx.translate(0, -3);
   ctx.stroke(path);
-  ctx.translate(0, 5);
-  ctx.shadowColor = "transparent";
+  ctx.translate(0, 3);
+  ctx.globalAlpha = 1;
   ctx.lineCap = "round";
-  for (let i = 0; i < width / 7; i++) {
+  ctx.strokeStyle = "#e9f4f2";
+  ctx.lineWidth = 1.3;
+  for (let i = 0; i < width / 26; i++) {
     const x = own.left + random() * width;
-    const y = own.top + (0.12 + random() * 0.8) * height;
-    const wide = (6 + random() * 26) * (0.5 + (y - own.top) / height);
-    ctx.strokeStyle = random() > 0.35 ? `rgba(255, 255, 255, ${0.16 + random() * 0.4})` : "rgba(22, 100, 158, 0.2)";
-    ctx.lineWidth = 0.8 + random() * 1.5;
+    const y = own.top + (0.2 + random() * 0.7) * height;
+    const wide = (10 + random() * 20) * (0.5 + (y - own.top) / height);
     ctx.beginPath();
     ctx.moveTo(x - wide / 2, y);
     ctx.quadraticCurveTo(x, y - 1.6, x + wide / 2, y);
     ctx.stroke();
   }
   ctx.restore();
+  ctx.strokeStyle = PROP_INK;
+  ctx.lineWidth = PROP_LINE;
+  ctx.stroke(path);
   return { box, image };
 };
 
@@ -232,12 +196,10 @@ export const growTree = (ctx: CanvasRenderingContext2D, { x, y, size, isPointed,
     ctx.quadraticCurveTo(x + size * 0.2, y - size * 1.3, x + size * 0.72, y);
   } else ctx.ellipse(x, y - size * 0.8, size, size * 1.1, 0, 0, Math.PI * 2);
   ctx.fill();
-  ctx.globalAlpha = 0.62;
   ctx.fillStyle = light;
   ctx.beginPath();
   ctx.ellipse(x + size * 0.26, y - size * (isPointed ? 1.25 : 1.2), size * (isPointed ? 0.24 : 0.52), size * (isPointed ? 0.72 : 0.46), 0.3, 0, Math.PI * 2);
   ctx.fill();
-  ctx.globalAlpha = 1;
 };
 
 /** 옆으로 이어 붙이는 그림은 왼쪽 끝을 흐려서 앞 장과 겹치는 자리에 세로 선이 생기지 않게 한다 */
@@ -255,7 +217,7 @@ const fadeSeam = (ctx: CanvasRenderingContext2D, { left, right, top, bottom }: I
   ctx.restore();
 };
 
-/** 먼 언덕. 멀수록 하늘색이 섞이고, 능선에는 볕과 작은 숲이 얹힌다 */
+/** 먼 언덕. 겹마다 한 가지 색이고, 한 톤 짙은 풀밭 몇 덩이와 능선의 작은 숲이 얹힌다 */
 export const raiseHills = (inks: IInk[], ratio: number): ISheet => {
   const { box, image, ctx } = sheetOf(inks, ratio, 6);
   const random = seeded(inks.length * 11 + Math.round(box.bottom));
@@ -268,46 +230,36 @@ export const raiseHills = (inks: IInk[], ratio: number): ISheet => {
     const own = boxOf([ink]);
     const path = pathOf(ink);
     const near = hills.length > 1 ? index / (hills.length - 1) : 1;
-    const slope = ctx.createLinearGradient(0, own.top, 0, own.top + 150);
-    slope.addColorStop(0, shiftOf(ink.fill!, 0.0 - near * 0.05, 1.3, near * -6));
-    slope.addColorStop(0.5, shiftOf(ink.fill!, 0.02 - near * 0.02, 1.15));
-    slope.addColorStop(1, shiftOf(ink.fill!, 0.055, 0.7));
+    const color = shiftOf(ink.fill!, 0.02 - near * 0.03, 1.05);
     ctx.save();
     ctx.clip(path, ink.rule);
-    ctx.fillStyle = slope;
+    ctx.fillStyle = color;
     ctx.fillRect(own.left, own.top, own.right - own.left, own.bottom - own.top);
-    for (let i = 0; i < 90; i++) {
-      const r = 26 + random() * 74;
-      const x = own.left + random() * (own.right - own.left);
-      const y = own.top + random() * 130;
-      ctx.save();
-      ctx.translate(x, y);
-      ctx.scale(1, 0.38);
-      const stain = ctx.createRadialGradient(0, 0, 0, 0, 0, r);
-      const color = random() > 0.5 ? "250, 252, 196" : "66, 138, 116";
-      stain.addColorStop(0, `rgba(${color}, 0.2)`);
-      stain.addColorStop(1, `rgba(${color}, 0)`);
-      ctx.fillStyle = stain;
-      ctx.fillRect(-r, -r, r * 2, r * 2);
-      ctx.restore();
+    for (let i = 0, count = Math.round((own.right - own.left) / 130); i < count; i++) {
+      ctx.fillStyle = shiftOf(color, i % 2 ? 0.02 : -0.025);
+      ctx.beginPath();
+      ctx.ellipse(own.left + random() * (own.right - own.left), own.top + 34 + random() * 96, 40 + random() * 70, 9 + random() * 12, 0, 0, Math.PI * 2);
+      ctx.fill();
     }
     ctx.restore();
-    const tones = [shiftOf(ink.fill!, -0.14 - near * 0.04, 1.25, 18), shiftOf(ink.fill!, -0.09 - near * 0.03, 1.3, 10), shiftOf(ink.fill!, -0.03, 1.3, 0)];
+    ctx.strokeStyle = PROP_INK;
+    ctx.globalAlpha = FAR_LINE;
+    ctx.lineWidth = PROP_LINE;
+    ctx.stroke(path);
+    ctx.globalAlpha = 1;
+    const [shade, light] = [shiftOf(color, -0.1, 1.05, 6), shiftOf(color, -0.055, 1.05, 2)];
     /** 숲이 우거진 정도. 0보다 작으면 풀밭이다 */
     const woodAt = (x: number) => Math.sin(x * 0.011 + index * 2.3) + Math.sin(x * 0.027 + index) * 0.6 - 0.2;
     const trees: { x: number; y: number; size: number }[] = [];
-    walk(ink, 4, (x, y) => {
+    walk(ink, 9, (x, y) => {
       const wood = woodAt(x);
       // 아래쪽 밑변은 화면 밖이라 능선에만 심는다. 숲 가장자리로 갈수록 나무가 작아지고 드물어진다.
       if (y > own.top + 135 || wood < 0) return;
       const thick = Math.min(1, wood * 1.6);
-      for (let row = 0; row < 4; row++) if (random() < 0.35 + thick * 0.65) trees.push({ x: x + (random() - 0.5) * 7, y: y + row * 5.5 * thick + random() * 3, size: (2.6 + random() * 3.4) * (0.55 + thick * 0.45) * (0.8 + near * 0.35) });
+      for (let row = 0; row < 2; row++) if (random() < 0.35 + thick * 0.65) trees.push({ x: x + (random() - 0.5) * 7, y: y + row * 8 * thick + random() * 3, size: (4 + random() * 3.4) * (0.55 + thick * 0.45) * (0.8 + near * 0.35) });
     });
     trees.sort((a, b) => a.y - b.y);
-    for (const { x, y, size } of trees) {
-      const isPointed = random() > 0.62;
-      growTree(ctx, { x, y, size, isPointed, shade: tones[random() > 0.45 ? 0 : 1]!, light: tones[2]! });
-    }
+    for (const { x, y, size } of trees) growTree(ctx, { x, y, size, isPointed: random() > 0.62, shade, light });
   }
   fadeSeam(ctx, box);
   return { box, image };

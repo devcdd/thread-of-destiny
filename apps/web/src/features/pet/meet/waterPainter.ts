@@ -1,4 +1,5 @@
 import { canvasOf } from "@/features/pet/gpu/lightOnce";
+import { faded, PROP_INK, PROP_LINE, PROP_SHADE } from "@/features/pet/gpu/propLook";
 import { seeded } from "./random";
 import type { TDaylight } from "./skyPainter";
 import type { ISceneView } from "./venuePieces";
@@ -15,18 +16,19 @@ export type TWaterKind = "sea" | "lake";
 
 const BAND = { width: 900, height: 150, ratio: 1.4 };
 
+/** 수평선부터 물가까지 물을 나누는 층 */
 const COLORS: Record<TWaterKind, Record<TDaylight, TStops>> = {
   sea: {
-    day: [[0, "#9ed8f2"], [0.07, "#4fa9e0"], [0.4, "#3fa4de"], [0.72, "#5cc3e2"], [1, "#a8ece2"]],
-    golden: [[0, "#ffce96"], [0.08, "#e79a8c"], [0.38, "#a77fb4"], [0.72, "#7f8cc4"], [1, "#c3bcd2"]],
-    cloudy: [[0, "#b4c8d4"], [0.08, "#7f9fb4"], [0.5, "#7fa6b8"], [1, "#b4d2d2"]],
-    night: [[0, "#5d679f"], [0.08, "#2c3b78"], [0.5, "#2f4b86"], [1, "#5a86a4"]],
+    day: [[0, "#8cc0d9"], [0.16, "#7fb9d5"], [0.44, "#8fc8d9"], [0.76, "#aedbdd"]],
+    golden: [[0, "#dcae9e"], [0.16, "#b99cb0"], [0.44, "#a79ab8"], [0.76, "#bdb3c4"]],
+    cloudy: [[0, "#a3b7c1"], [0.16, "#96aebb"], [0.44, "#a2b9c1"], [0.76, "#bccdce"]],
+    night: [[0, "#4c5482"], [0.16, "#3e4774"], [0.44, "#485884"], [0.76, "#62789a"]],
   },
   lake: {
-    day: [[0, "#a9dcc8"], [0.12, "#6fc0c8"], [0.45, "#56b4d2"], [0.78, "#74cbd8"], [1, "#b4ebdd"]],
-    golden: [[0, "#f3c492"], [0.12, "#d99a94"], [0.45, "#a084b0"], [0.78, "#8a92be"], [1, "#c2bfce"]],
-    cloudy: [[0, "#a9bfbc"], [0.15, "#86a7ae"], [0.6, "#8fb2ba"], [1, "#b8d2cc"]],
-    night: [[0, "#4a5a80"], [0.12, "#2b4470"], [0.55, "#2f5480"], [1, "#58889c"]],
+    day: [[0, "#a3cfc9"], [0.2, "#90c6cb"], [0.5, "#86bfcd"], [0.8, "#a6d5d6"]],
+    golden: [[0, "#dcb79e"], [0.2, "#c5a4a6"], [0.5, "#ae9db4"], [0.8, "#bfb5c1"]],
+    cloudy: [[0, "#adbfbd"], [0.2, "#a0b5b9"], [0.5, "#9fb5bb"], [0.8, "#b9cbca"]],
+    night: [[0, "#4b587c"], [0.2, "#3d4d72"], [0.5, "#425a7e"], [0.8, "#5f7d94"]],
   },
 };
 
@@ -47,16 +49,16 @@ const bandOf = (kind: TWaterKind, light: TDaylight, layer: number) => {
   const ctx = canvas.getContext("2d")!;
   ctx.scale(BAND.ratio, BAND.ratio);
   const random = seeded(layer * 41 + (kind === "sea" ? 7 : 19));
-  const [bright, dark] = light === "night" ? ["176, 200, 255", "18, 26, 74"] : light === "golden" ? ["255, 226, 178", "92, 66, 132"] : light === "cloudy" ? ["244, 250, 252", "76, 104, 126"] : ["255, 255, 255", "22, 98, 172"];
+  const [bright, dark] = light === "night" ? ["164, 176, 216", "44, 50, 88"] : light === "golden" ? ["250, 226, 194", "122, 102, 142"] : light === "cloudy" ? ["240, 245, 245", "112, 134, 148"] : ["248, 250, 246", "82, 138, 172"];
   const isSea = kind === "sea";
-  for (let i = 0; i < (isSea ? 420 : 300); i++) {
+  for (let i = 0; i < (isSea ? 120 : 84); i++) {
     const near = random() ** 1.5;
     const y = 4 + near * (BAND.height - 10);
     const half = (5 + random() * 12) * (0.35 + near * 1.9) * (isSea ? 1 : 1.25);
     const thick = (0.5 + random() * 0.8) * (0.5 + near * 1.9) * (isSea ? 1 : 0.62);
     const x = random() * BAND.width;
     const isDark = random() > 0.56;
-    ctx.fillStyle = isDark ? `rgba(${dark}, ${0.1 + random() * 0.16})` : `rgba(${bright}, ${(0.18 + random() * 0.5) * (light === "night" ? 0.6 : 1)})`;
+    ctx.fillStyle = isDark ? `rgba(${dark}, 0.34)` : `rgba(${bright}, ${light === "night" ? 0.4 : 0.72})`;
     ctx.beginPath();
     for (const dx of [0, -BAND.width, BAND.width]) if (x + dx > -80 && x + dx < BAND.width + 80) crest(ctx, x + dx, y, half, thick);
     ctx.fill();
@@ -73,10 +75,19 @@ const GLINTS = (() => {
 export const paintWater = (ctx: TPen, view: ISceneView, { kind, light, horizon, shore, time, orbX }: { kind: TWaterKind; light: TDaylight; horizon: number; shore: number; time: number; orbX: number }) => {
   const depth = shore - horizon;
   const width = view.right - view.left;
-  const fill = ctx.createLinearGradient(0, horizon, 0, shore);
-  for (const [at, color] of COLORS[kind][light]) fill.addColorStop(at, color);
-  ctx.fillStyle = fill;
-  ctx.fillRect(view.left, horizon, width, depth + 60);
+  for (const [at, color] of COLORS[kind][light]) {
+    ctx.fillStyle = color;
+    const top = horizon + depth * at;
+    if (at === 0) {
+      ctx.fillRect(view.left, top, width, depth + 60);
+      continue;
+    }
+    ctx.beginPath();
+    ctx.moveTo(view.left, shore + 60);
+    for (let x = Math.floor(view.left / 30) * 30; x < view.right + 30; x += 30) ctx.lineTo(x, top + Math.sin(x * 0.013 + time * 0.3 + at * 20) * 4 * at);
+    ctx.lineTo(view.right + 30, shore + 60);
+    ctx.fill();
+  }
   const pace = kind === "sea" ? 1 : 0.35;
   for (const layer of [0, 1]) {
     const shift = (layer ? 1 : -1) * time * (layer ? 7 : 10) * pace + Math.sin(time * 0.5 + layer) * 8 * pace;
@@ -86,18 +97,11 @@ export const paintWater = (ctx: TPen, view: ISceneView, { kind, light, horizon, 
   }
   // 해와 달 아래에 부서지는 빛. 물가로 올수록 넓게 퍼진다.
   if (light !== "cloudy") {
-    const path = ctx.createLinearGradient(orbX - 150, 0, orbX + 150, 0);
-    const glow = light === "night" ? "210, 220, 255" : light === "golden" ? "255, 206, 120" : "255, 250, 222";
-    path.addColorStop(0, `rgba(${glow}, 0)`);
-    path.addColorStop(0.5, `rgba(${glow}, ${light === "night" ? 0.42 : light === "golden" ? 0.78 : 0.34})`);
-    path.addColorStop(1, `rgba(${glow}, 0)`);
-    ctx.fillStyle = path;
-    ctx.fillRect(orbX - 150, horizon, 300, depth + 20);
-    ctx.fillStyle = light === "night" ? "#e6ebff" : light === "golden" ? "#ffe9b0" : "#fffdf0";
+    ctx.fillStyle = light === "night" ? "#c9cbe6" : light === "golden" ? "#f8e0b4" : "#fbf7ea";
     for (const { side, near, beat, speed } of GLINTS) {
       const shine = Math.sin(time * speed + beat);
       if (shine < 0.05) continue;
-      ctx.globalAlpha = shine * 0.95;
+      ctx.globalAlpha = Math.min(0.9, shine * 2);
       ctx.beginPath();
       const [x, y, half] = [orbX + side * (26 + near * 118), horizon + 4 + near * depth * 0.94, (3 + near * 15) * (0.6 + shine * 0.4)];
       crest(ctx, x, y, half, 0.9 + near * 2);
@@ -106,14 +110,8 @@ export const paintWater = (ctx: TPen, view: ISceneView, { kind, light, horizon, 
     }
     ctx.globalAlpha = 1;
   }
-  // 수평선은 하늘과 섞여 흐려진다.
-  const mist = ctx.createLinearGradient(0, horizon - 5, 0, horizon + 9);
-  const pale = light === "night" ? "150, 150, 206" : light === "golden" ? "255, 220, 164" : "244, 250, 246";
-  mist.addColorStop(0, `rgba(${pale}, 0)`);
-  mist.addColorStop(0.4, `rgba(${pale}, 0.7)`);
-  mist.addColorStop(1, `rgba(${pale}, 0)`);
-  ctx.fillStyle = mist;
-  ctx.fillRect(view.left, horizon - 5, width, 14);
+  ctx.fillStyle = light === "night" ? "rgba(150, 150, 206, 0.5)" : light === "golden" ? "rgba(250, 226, 188, 0.7)" : "rgba(246, 248, 242, 0.7)";
+  ctx.fillRect(view.left, horizon - 1, width, 2);
 };
 
 const NET = { width: 260, height: 150, ratio: 1 };
@@ -139,7 +137,7 @@ const netOf = () => {
         else if (far < second) second = far;
       }
       pixels.data[at - 3] = pixels.data[at - 2] = pixels.data[at - 1] = 255;
-      pixels.data[at] = 230 * Math.max(0, 1 - (second - first) / 6) ** 1.6;
+      pixels.data[at] = 230 * Math.min(1, Math.max(0, 3 - (second - first)));
     }
   ctx.putImageData(pixels, 0, 0);
   return net;
@@ -161,18 +159,14 @@ export const paintPool = (ctx: TPen, { x, y, rx, ry, shallow, deep }: IPool, tim
   const shape = new Path2D();
   shape.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2);
   ctx.clip(shape);
-  ctx.save();
-  ctx.translate(x, y - ry * 0.12);
-  ctx.scale(1, ry / rx);
-  const fill = ctx.createRadialGradient(0, 0, rx * 0.1, 0, 0, rx * 1.04);
-  fill.addColorStop(0, deep);
-  fill.addColorStop(0.62, deep);
-  fill.addColorStop(1, shallow);
-  ctx.fillStyle = fill;
-  ctx.fillRect(-rx * 1.1, -rx * 1.3, rx * 2.2, rx * 2.6);
-  ctx.restore();
+  ctx.fillStyle = faded(shallow);
+  ctx.fillRect(x - rx, y - ry, rx * 2, ry * 2);
+  ctx.fillStyle = faded(deep);
+  ctx.beginPath();
+  ctx.ellipse(x, y + ry * 0.06, rx * 0.86, ry * 0.8, 0, 0, Math.PI * 2);
+  ctx.fill();
   const image = netOf();
-  for (const [layer, alpha] of [[0, 0.32], [1, 0.22]] as const) {
+  for (const [layer, alpha] of [[0, 0.24]] as const) {
     const [dx, dy] = [(layer ? -1 : 1) * time * 5 + layer * 90, Math.sin(time * 0.4 + layer * 2) * 6 + layer * 40];
     ctx.globalAlpha = alpha * (isNight ? 0.5 : 1);
     // 한 장씩 이어 그리면 맞닿는 자리에 가는 줄이 보여서 무늬로 채운다.
@@ -182,14 +176,13 @@ export const paintPool = (ctx: TPen, { x, y, rx, ry, shallow, deep }: IPool, tim
     ctx.fillRect(x - rx, y - ry, rx * 2, ry * 2);
   }
   ctx.globalAlpha = 1;
-  // 뒤쪽 물가가 드리우는 그늘과 앞쪽 물가에 비치는 하늘
-  const shade = ctx.createLinearGradient(0, y - ry, 0, y + ry);
-  shade.addColorStop(0, "rgba(18, 66, 92, 0.42)");
-  shade.addColorStop(0.26, "rgba(18, 66, 92, 0)");
-  shade.addColorStop(0.7, "rgba(255, 255, 255, 0)");
-  shade.addColorStop(1, `rgba(255, 255, 255, ${isNight ? 0.08 : 0.34})`);
-  ctx.fillStyle = shade;
-  ctx.fillRect(x - rx, y - ry, rx * 2, ry * 2);
+  // 뒤쪽 물가가 드리우는 그늘
+  const shade = new Path2D(shape);
+  shade.ellipse(x, y + ry * 0.13, rx, ry, 0, 0, Math.PI * 2);
+  ctx.fillStyle = PROP_SHADE.color;
+  ctx.globalAlpha = PROP_SHADE.amount;
+  ctx.fill(shade, "evenodd");
+  ctx.globalAlpha = 1;
   ctx.lineCap = "round";
   for (let index = 0; index < 7; index++) {
     const drift = Math.sin(time * 0.7 + index * 2.1);
@@ -213,13 +206,13 @@ const fallOf = () => {
   const ctx = fall.getContext("2d")!;
   const random = seeded(37);
   ctx.lineCap = "round";
-  for (let i = 0; i < 230; i++) {
+  for (let i = 0; i < 46; i++) {
     const x = random() * SHEET_FALL.width;
     const y = random() * SHEET_FALL.height;
     const long = 40 + random() * 170;
     const isDark = random() > 0.6;
-    ctx.strokeStyle = isDark ? `rgba(74, 150, 196, ${0.1 + random() * 0.2})` : `rgba(255, 255, 255, ${0.2 + random() * 0.6})`;
-    ctx.lineWidth = 0.8 + random() * 3.4;
+    ctx.strokeStyle = isDark ? "rgba(120, 172, 196, 0.55)" : "rgba(250, 251, 248, 0.9)";
+    ctx.lineWidth = 1.4 + random() * 3;
     for (const dy of [0, -SHEET_FALL.height]) {
       ctx.beginPath();
       ctx.moveTo(x, y + dy);
@@ -235,12 +228,10 @@ const puffOf = () => {
   if (puff) return puff;
   puff = canvasOf(96, 96);
   const ctx = puff.getContext("2d")!;
-  const soft = ctx.createRadialGradient(48, 48, 2, 48, 48, 48);
-  soft.addColorStop(0, "rgba(255, 255, 255, 0.95)");
-  soft.addColorStop(0.45, "rgba(255, 255, 255, 0.5)");
-  soft.addColorStop(1, "rgba(255, 255, 255, 0)");
-  ctx.fillStyle = soft;
-  ctx.fillRect(0, 0, 96, 96);
+  ctx.fillStyle = "#f8f8f5";
+  ctx.beginPath();
+  ctx.arc(48, 48, 34, 0, Math.PI * 2);
+  ctx.fill();
   return puff;
 };
 
@@ -255,9 +246,7 @@ export const paintFalls = (ctx: TPen, { left, right, top, bottom }: ISceneView, 
   shape.closePath();
   ctx.save();
   ctx.clip(shape);
-  const base = ctx.createLinearGradient(0, top, 0, bottom);
-  for (const [at, color] of isNight ? ([[0, "#6f8fc0"], [0.1, "#8fb0d8"], [0.7, "#a9c6e4"], [1, "#d6e6f6"]] as const) : ([[0, "#7cc6e4"], [0.08, "#b4e2f2"], [0.6, "#cdeef8"], [1, "#ffffff"]] as const)) base.addColorStop(at, color);
-  ctx.fillStyle = base;
+  ctx.fillStyle = isNight ? "#a3b6d0" : "#c8e2e8";
   ctx.fillRect(left - 40, top - 6, right - left + 80, height + 22);
   const image = fallOf();
   for (const [layer, speed, alpha] of [[0, 330, 0.9], [1, 470, 0.7]] as const) {
@@ -275,36 +264,28 @@ export const paintFalls = (ctx: TPen, { left, right, top, bottom }: ISceneView, 
       }
   }
   ctx.globalAlpha = 1;
-  // 가운데가 앞으로 불룩하게 보이도록 양옆을 누른다.
-  const round = ctx.createLinearGradient(left - 26, 0, right + 26, 0);
-  round.addColorStop(0, "rgba(40, 96, 140, 0.5)");
-  round.addColorStop(0.2, "rgba(40, 96, 140, 0.05)");
-  round.addColorStop(0.62, "rgba(255, 255, 255, 0.22)");
-  round.addColorStop(0.86, "rgba(40, 96, 140, 0.04)");
-  round.addColorStop(1, "rgba(40, 96, 140, 0.4)");
-  ctx.fillStyle = round;
-  ctx.fillRect(left - 40, top - 6, right - left + 80, height + 8);
   // 물이 꺾여 떨어지는 턱
-  const lip = ctx.createLinearGradient(0, top - 4, 0, top + 26);
-  lip.addColorStop(0, "rgba(255, 255, 255, 0.85)");
-  lip.addColorStop(0.35, "rgba(44, 120, 170, 0.4)");
-  lip.addColorStop(1, "rgba(44, 120, 170, 0)");
-  ctx.fillStyle = lip;
-  ctx.fillRect(left - 4, top - 6, right - left + 8, 34);
+  ctx.fillStyle = "#f8f8f5";
+  ctx.fillRect(left - 4, top - 6, right - left + 8, 9);
+  ctx.strokeStyle = PROP_INK;
+  ctx.globalAlpha = 0.5;
+  ctx.lineWidth = PROP_LINE * 2;
+  ctx.stroke(shape);
+  ctx.globalAlpha = 1;
   ctx.restore();
   const mist = puffOf();
   // 떨어진 물이 부서져 하얗게 이는 자리
   for (let index = 0; index < 12; index++) {
     const x = left - 34 + ((right - left + 68) * index) / 11;
     const size = 62 + Math.sin(time * 5 + index * 1.9) * 9;
-    ctx.globalAlpha = isNight ? 0.5 : 0.85;
+    ctx.globalAlpha = isNight ? 0.6 : 1;
     ctx.drawImage(mist, x - size / 2, bottom + 6 - size * 0.32 + Math.sin((Math.PI * index) / 11) * 12, size, size * 0.62);
   }
-  for (let index = 0; index < 22; index++) {
+  for (let index = 0; index < 12; index++) {
     const t = (time * (0.22 + (index % 4) * 0.05) + index * 0.137) % 1;
     const x = left - 44 + ((index * 83) % (right - left + 88));
     const size = 46 + t * 78;
-    ctx.globalAlpha = Math.sin(t * Math.PI) * (isNight ? 0.36 : 0.62);
+    ctx.globalAlpha = Math.sin(t * Math.PI) * (isNight ? 0.3 : 0.5);
     ctx.drawImage(mist, x - size / 2, bottom + 12 - t * 58 - size / 2, size, size * 0.8);
   }
   ctx.globalAlpha = 1;

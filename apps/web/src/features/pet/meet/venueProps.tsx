@@ -1,6 +1,6 @@
 import type { ReactNode } from "react";
 import { canvasOf } from "@/features/pet/gpu/lightOnce";
-import { drawSoftly } from "@/features/pet/gpu/soften";
+import { faded, PROP_INK } from "@/features/pet/gpu/propLook";
 import { springTo, type ISpring, type IWorld } from "@/features/pet/actor";
 import type { IKeepsakeCounts } from "./keepsakes";
 import type { TStillKiln } from "./stillKiln";
@@ -398,33 +398,25 @@ const LEAF_SPRITE = 64;
 /** 이만큼에 하나는 카메라 바로 앞을 지나간다 */
 const NEAR_EVERY = 8;
 
-const leafSpriteOf = (shape: string, tint: string, isNight: boolean, isNear: boolean) => {
+const leafSpriteOf = (shape: string, tint: string, isNight: boolean) => {
   const canvas = canvasOf(LEAF_SPRITE, LEAF_SPRITE);
   const pen = canvas.getContext("2d")!;
   const path = new Path2D(shape);
   pen.translate(LEAF_SPRITE / 2, LEAF_SPRITE / 2);
   pen.scale(2, 2);
-  pen.fillStyle = tint;
+  pen.fillStyle = faded(tint);
   pen.fill(path);
-  const shine = pen.createLinearGradient(-6, -10, 6, 12);
-  shine.addColorStop(0, "rgba(255, 255, 255, 0.5)");
-  shine.addColorStop(0.5, "rgba(255, 255, 255, 0)");
-  shine.addColorStop(1, "rgba(120, 40, 80, 0.2)");
-  pen.fillStyle = shine;
-  pen.fill(path);
-  pen.strokeStyle = "rgba(110, 50, 70, 0.32)";
-  pen.lineWidth = 0.8;
+  pen.strokeStyle = PROP_INK;
+  pen.globalAlpha = 0.6;
+  pen.lineWidth = 0.7;
   pen.stroke(path);
+  pen.globalAlpha = 1;
   if (isNight) {
     pen.globalCompositeOperation = "source-atop";
     pen.fillStyle = "rgba(52, 60, 150, 0.42)";
     pen.fillRect(-LEAF_SPRITE, -LEAF_SPRITE, LEAF_SPRITE * 2, LEAF_SPRITE * 2);
   }
-  if (!isNear) return canvas;
-  const soft = canvasOf(LEAF_SPRITE, LEAF_SPRITE);
-  const ctx = soft.getContext("2d")!;
-  drawSoftly(ctx, 4.4, (x, y) => ctx.drawImage(canvas, x, y));
-  return soft;
+  return canvas;
 };
 
 /** 화면 가득 떨어지는 꽃잎과 단풍. 폭 1300짜리 한 장을 옆으로 이어 붙여서 화면이 넓어도 수가 같다 */
@@ -432,7 +424,7 @@ export const falling =
   ({ shape, count, colors, size, fall, drift = 30, wind = 0 }: IFalling): TPropMaker =>
   kit => {
     const random = seeded(97);
-    let sprites: HTMLCanvasElement[][] | undefined;
+    let sprites: HTMLCanvasElement[] | undefined;
     const bits = Array.from({ length: count }, (_, index) => {
       const isNear = index % NEAR_EVERY === 0;
       return {
@@ -443,16 +435,15 @@ export const falling =
         size: (size[0] + random() * (size[1] - size[0])) * (isNear ? 2.6 : 1.15),
         /** 걸을 때 땅보다 빨리 지나가는 정도 */
         slip: isNear ? 0.5 : 0,
-        row: isNear ? 1 : 0,
         tint: Math.floor(random() * colors.length),
       };
     });
     return {
       air(ctx, view) {
         const time = kit.now();
-        sprites ??= [false, true].map(isNear => colors.map(tint => leafSpriteOf(shape, tint, kit.isNight, isNear)));
+        sprites ??= colors.map(tint => leafSpriteOf(shape, tint, kit.isNight));
         ctx.save();
-        for (const { x: from, y: high, phase, speed, size: reach, slip, row, tint } of bits) {
+        for (const { x: from, y: high, phase, speed, size: reach, slip, tint } of bits) {
           const y = ((high + time * fall * speed) % FALL_TALL) - 20;
           const at = from + Math.sin(time * 0.8 + phase) * drift + time * wind * speed - view.left * slip;
           const angle = time * 0.9 * speed + phase;
@@ -464,8 +455,7 @@ export const falling =
             ctx.translate(x, y);
             ctx.rotate(angle);
             ctx.scale(1, flip);
-            ctx.globalAlpha = slip ? 0.72 : 1;
-            ctx.drawImage(sprites[row]![tint]!, -span, -span, span * 2, span * 2);
+            ctx.drawImage(sprites[tint]!, -span, -span, span * 2, span * 2);
             ctx.restore();
           }
         }

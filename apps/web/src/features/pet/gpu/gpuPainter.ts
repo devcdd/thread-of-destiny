@@ -23,7 +23,8 @@ import { HALL_FRAGMENT, PARK_FALL_FRAGMENT, PARK_SKY_FRAGMENT } from "./placeSha
 import { BED, CHAIR_INKS, furnitureInks, HAND_INKS, handInks, lookOf, type ILook } from "./props";
 import { CURTAIN_ROD, curtainInks, WINDOW_FRAME } from "./windowInks";
 import { AIR_FRAGMENT, PATCH_VERTEX, PLACE_VERTEX, ROOM_FRAGMENT, SKY_FRAGMENT } from "./roomShaders";
-import { SHADE_FRAGMENT, SPRITE_FRAGMENT, SPRITE_VERTEX } from "./shaders";
+import { fadeInks, faded } from "./propLook";
+import { PUFF_FRAGMENT, SHADE_FRAGMENT, SPRITE_FRAGMENT, SPRITE_VERTEX } from "./shaders";
 import { bendSprite, createKiln, createSprite, createSpriteCache, drawSprite, type ISprite } from "./sprite";
 import { linearOf } from "./tint";
 
@@ -34,26 +35,23 @@ import { linearOf } from "./tint";
 
 const PATTERN_IDS: Record<IRoomLook["pattern"], number> = { none: 0, dots: 1, stripes: 2, hearts: 3, check: 4 };
 /** 가로줄이 놓이는 깊이는 Scenery의 FLOOR_ROWS와 같다. 셰이더 배열 길이에 맞춰 뒤를 채운다 */
-const FLOOR_LOOKS: Record<TFloorMaterial, { id: number; gloss: number; rows: readonly number[] }> = {
-  plank: { id: 0, gloss: 0.85, rows: [16, 36, 61, 92, 134, 186, 248, 320] },
-  tile: { id: 1, gloss: 1, rows: [14, 32, 55, 84, 118, 160, 210, 268] },
-  sheet: { id: 2, gloss: 0.7, rows: [44, 128, 236, 366, 520, 700, 900, 1100] },
-  carpet: { id: 3, gloss: 0, rows: [14, 34, 58, 86, 116, 150, 188, 230] },
+const FLOOR_LOOKS: Record<TFloorMaterial, { id: number; rows: readonly number[] }> = {
+  plank: { id: 0, rows: [16, 36, 61, 92, 134, 186, 248, 320] },
+  tile: { id: 1, rows: [14, 32, 55, 84, 118, 160, 210, 268] },
+  sheet: { id: 2, rows: [44, 128, 236, 366, 520, 700, 900, 1100] },
+  carpet: { id: 3, rows: [14, 34, 58, 86, 116, 150, 188, 230] },
 };
 /** 창 유리를 덮는 네모 */
 const GLASS_AREA = [28, 58, 108, 98] as const;
-const SHADOW = [0.34, 0.23, 0.4] as const;
+/** 바닥과 벽에 드리우는 납작한 그늘. 그늘이 한 톤이라 진하기(strength)를 다 주어도 바탕색이 비친다 */
+const SHADOW = [0.58, 0.52, 0.66] as const;
 const CAST_TINT = linearOf("#262c54");
 const PROP_LIMIT = 100;
-/** 물건은 캐릭터보다 바깥선을 가늘게 둘러서 캐릭터가 먼저 눈에 띄게 한다 */
-const PROP_LINE = 1.15;
 /** 번지는 빛을 만들 때 반씩 줄여 가는 단계 수 */
 const BLOOM_STEPS = 4;
 /** 뒤쪽 장면을 다시 그리는 간격(초). 비와 눈, 벽의 하트는 움직임이 커서 더 자주 그린다 */
 const BEHIND_SECONDS = 0.06;
 const BEHIND_SECONDS_LIVELY = 0.03;
-/** 비칠 캐릭터가 없을 때의 바닥 높이 */
-const NO_GROUND = 1e5;
 
 /** 빛줄기가 지나는 네모 */
 const BEAM_AREA = [20, 50, 250, 290] as const;
@@ -61,9 +59,9 @@ const BEAM_AREA = [20, 50, 250, 290] as const;
 
 interface IDrawOptions {
   alpha?: number;
-  gloss?: number;
-  fabric?: number;
   glow?: number;
+  /** 캐릭터 둘레로 떠오르는 표시를 볼록하게 비추는 윤기. 비우면 평평하게 칠한다 */
+  puff?: number;
   /** 아래 그림에 드리우는 그늘. 옮길 거리와 진하기다 */
   cast?: readonly [dx: number, dy: number, strength: number];
 }
@@ -77,8 +75,8 @@ type TStyle = ReturnType<typeof styleOf>;
 
 const styleUniforms = ({ wall, pattern, floor }: TStyle): TUniforms => {
   const { color, line, material } = FLOORS[floor];
-  const { id, gloss, rows } = FLOOR_LOOKS[material];
-  return { u_wall: linearOf(WALLS[wall].color), u_floor: linearOf(color), u_line: linearOf(line), u_pattern: PATTERN_IDS[pattern], u_material: id, u_rows: rows, u_gloss: gloss };
+  const { id, rows } = FLOOR_LOOKS[material];
+  return { u_wall: linearOf(faded(WALLS[wall].color)), u_floor: linearOf(faded(color)), u_line: linearOf(faded(line)), u_pattern: PATTERN_IDS[pattern], u_material: id, u_rows: rows };
 };
 
 export interface IGpuPainterOptions<TMore extends string> {
@@ -112,6 +110,7 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
   const more = Object.fromEntries(Object.entries<readonly [string, string?]>(options.programs ?? {}).map(([name, [fragment, vertex]]) => [name, gpu.program(fragment, vertex)])) as Record<TMore, IProgram>;
   const programs = {
     sprite: gpu.program(SPRITE_FRAGMENT, SPRITE_VERTEX),
+    puff: gpu.program(PUFF_FRAGMENT, SPRITE_VERTEX),
     shade: gpu.program(SHADE_FRAGMENT, SPRITE_VERTEX),
     figure: gpu.program(FIGURE_FRAGMENT, SPRITE_VERTEX),
     figureShade: gpu.program(FIGURE_SHADE_FRAGMENT, SPRITE_VERTEX),
@@ -246,23 +245,22 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
   };
 
   const spriteOf = (key: string, inks: () => IInk[], look: ILook, bakeRatio = ratio) =>
-    props.get(key, () => createSprite(gpu, bakeInks(inks(), { ratio: bakeRatio, roundness: look.roundness, line: PROP_LINE, hasSeams: true }), Infinity));
+    props.get(key, () => createSprite(gpu, bakeInks(fadeInks(inks()), { ratio: bakeRatio, roundness: look.roundness, hasSeams: true }), Infinity));
 
   /** 지금 pen이 놓인 자리에 구운 그림을 그린다. 아직 못 구웠으면 건너뛴다 */
-  const stamp = (sprite: ISprite | undefined, { alpha = 1, gloss = 0.05, fabric = -1, glow = 0, cast }: IDrawOptions = {}, warp = pen.warp) => {
+  const stamp = (sprite: ISprite | undefined, { alpha = 1, glow = 0, puff, cast }: IDrawOptions = {}, warp = pen.warp) => {
     if (!sprite) return;
     bendSprite(sprite, warp);
     if (cast) {
       const [dx, dy, strength] = cast;
       drawSprite(gpu, programs.shade, canvasTarget, sprite, { ...place, u_shift: [dx, dy], u_tint: SHADOW, u_strength: strength * alpha }, "shade");
     }
-    drawSprite(gpu, programs.sprite, canvasTarget, sprite, {
+    drawSprite(gpu, puff === undefined ? programs.sprite : programs.puff, canvasTarget, sprite, {
       ...place,
       ...light,
       u_alpha: alpha * pen.globalAlpha,
-      u_gloss: gloss,
       u_glow: glow,
-      u_fabric: fabric,
+      ...(puff === undefined ? {} : { u_gloss: puff }),
     });
   };
 
@@ -275,11 +273,8 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
       { blend: tint ? "screen" : "shade", mesh: gpu.quad },
     );
 
-  /** 바닥에 닿은 자리의 그림자. 넓고 옅은 것과 좁고 짙은 것을 겹친다 */
-  const groundShadow = (x: number, y: number, half: number, depth: number, strength: number) => {
-    spot(x + half * 0.26, y + depth * 0.2, half * 1.75, depth * 2.6, strength * 0.5);
-    spot(x + half * 0.05, y + depth * 0.2, half * 1.3, depth * 1.6, strength);
-  };
+  /** 바닥에 닿은 자리의 납작한 그림자 */
+  const groundShadow = (x: number, y: number, half: number, depth: number, strength: number) => spot(x + half * 0.08, y + depth * 0.2, half * 1.12, depth, strength);
 
   /** 캐릭터를 빈 장에 그려 둔다 */
   const paintFigure = (index: number, who: TActor, spec: ICharacterSpec, ownLight?: TUniforms) => {
@@ -302,9 +297,7 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
     if (castsShadow(frame)) {
       const near = 1 / (1 + Math.max(0, who.lift) / 110);
       const { x, scale } = who.place;
-      groundShadow(x, who.ground - 2 * scale, 28 * scale * (0.62 + near * 0.38), 7.5 * scale * (0.6 + near * 0.4), 0.8 * near);
-      // 신발이 바닥에 닿는 자리는 좁고 짙어야 떠 있어 보이지 않는다.
-      spot(x + scale, who.ground - 2.4 * scale, 40 * scale * near, 6.4 * scale * near, 1.15 * near * near);
+      groundShadow(x, who.ground - 2 * scale, 28 * scale * (0.62 + near * 0.38), 7.5 * scale * (0.6 + near * 0.4), near);
     }
     placeFigure(index, who);
   };
@@ -318,7 +311,7 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
       pen.rotate(item.swing.p);
       pen.scale(1 - item.squash.p * 0.7, 1 + item.squash.p);
       pen.translate(-pivotX, -pivotY);
-      const options: IDrawOptions = { gloss: look.gloss, fabric: look.fabric, glow: isLit ? 0.2 + Math.min(frame.darkness, 0.34) * 1.5 : 0 };
+      const options: IDrawOptions = { glow: isLit ? 0.2 + Math.min(frame.darkness, 0.34) * 1.5 : 0 };
       const drawMoving = (isBehind: boolean) => {
         for (const { part, box } of item.moving) {
           if (BEHIND.has(part) !== isBehind || (part.startsWith("flame") && !isLit)) continue;
@@ -380,15 +373,15 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
     const { kind, curtain } = room.state;
     const [left, top, width, height] = GLASS_AREA;
     gpu.draw(programs.sky, canvasTarget, { ...place, u_area: [left + dx, top, width, height], u_glass: glass, u_time: time, ...skyUniforms(kind, room.when) }, { blend: "over", mesh: gpu.quad });
-    stamp(spriteOf("window", () => WINDOW_FRAME, { roundness: 6 }), { gloss: 0.14, cast: [2.4, 4, 0.5] });
+    stamp(spriteOf("window", () => WINDOW_FRAME, { roundness: 6 }), { cast: [2.4, 4, 0.5] });
     const { color } = CURTAINS[home.curtain];
-    const cloth = props.get(`curtain/${color}`, () => createSprite(gpu, bakeInks(curtainInks(color), { ratio, roundness: 9, line: PROP_LINE })));
-    stamp(cloth, { fabric: 0, glow: room.isNight ? 0 : 0.1, cast: [3, 4, 0.5] }, (x, y, out) => {
+    const cloth = props.get(`curtain/${color}`, () => createSprite(gpu, bakeInks(fadeInks(curtainInks(color)), { ratio, roundness: 9 })));
+    stamp(cloth, { cast: [3, 4, 0.5] }, (x, y, out) => {
       const hem = Math.max(0, (y - 58) / 98);
       out.x = x + dx + (Math.sin(time * 0.8 + y * 0.045) * 1.3 + curtain * 7) * hem;
       out.y = y;
     });
-    stamp(spriteOf("rod", () => CURTAIN_ROD, { roundness: 5 }), { gloss: 0.3, cast: [2, 4, 0.45] });
+    stamp(spriteOf("rod", () => CURTAIN_ROD, { roundness: 5 }), { cast: [2, 4, 0.45] });
   };
 
   const drawLoveHearts = () => {
@@ -403,23 +396,23 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
   const drawBed = () => {
     const { actor, bed, time } = frame;
     const sink = (1 - bed) * (view.height - view.originY - 100);
-    const wood: ILook = { roundness: 13, gloss: 0.12 };
+    const wood: ILook = { roundness: 13 };
     const breath = Math.sin(time * 2.1);
     pen.within(() => {
       pen.translate(0, sink);
       groundShadow(CENTER_X, 372, 122, 13, 0.7);
-      stamp(spriteOf("bed/back", () => BED.back, wood), { gloss: 0.12, cast: [6, 5, 0.45] });
+      stamp(spriteOf("bed/back", () => BED.back, wood), { cast: [6, 5, 0.45] });
     });
     placeFigure(0, actor);
     pen.within(() => {
       pen.translate(CENTER_X, 336 + sink);
       pen.scale(1, 1 + breath * 0.014);
       pen.translate(-CENTER_X, -336);
-      stamp(spriteOf("bed/front", () => BED.front, { roundness: 24 }), { fabric: 0, cast: [0, -3, 0.55] });
+      stamp(spriteOf("bed/front", () => BED.front, { roundness: 24 }), { cast: [0, -3, 0.55] });
     });
     pen.within(() => {
       pen.translate(0, sink);
-      stamp(spriteOf("bed/foot", () => BED.foot, wood), { gloss: 0.12, cast: [0, -2, 0.5] });
+      stamp(spriteOf("bed/foot", () => BED.foot, wood), { cast: [0, -2, 0.5] });
     });
   };
 
@@ -485,9 +478,7 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
       canvasTarget = scene;
       place = seen;
     }
-    // 바닥에 비치는 모습은 한 명만 그릴 수 있어서 둘이 있으면 둘 다 뺀다.
-    const isMirrored = !!spec && !isBedUp && !isShared;
-    gpu.draw(programs.behind, scene, { ...place, u_behind: behind!, u_drawnView: behindView, ...(isMirrored ? { u_layer: layerAt(0) } : {}), u_ground: isMirrored ? actor.ground : NO_GROUND });
+    gpu.draw(programs.behind, scene, { ...place, u_behind: behind!, u_drawnView: behindView });
     for (const sign of frame.signs ?? []) drawExtra(sign);
 
     // 가구마다 깊이가 달라서 캐릭터와 한 줄로 세워 뒤에서부터 그린다.
@@ -500,10 +491,8 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
     drawLayer("ceiling");
     for (const { index, who } of cast) if (isUp(who)) placeActor(index, who);
     drawBeam(air, true);
-    for (const { x, y, r, color, strength } of lamps) {
-      spot(x, y, r * 1.15, r * 1.15, strength * (0.26 + darkness * 0.1), color);
-      spot(x, y, r * 0.3, r * 0.3, strength * 0.22, color);
-    }
+    // 벽과 가구에 지는 불빛은 셰이더(lampRings)가 그린다. 여기서는 등 둘레에만 한 겹 얹는다.
+    for (const { x, y, r, color, strength } of lamps) spot(x, y, r * 0.42, r * 0.42, strength * (0.14 + darkness * 0.1), color);
   };
 
   const tiles = new Map<TParkLayer, ITexture>();
@@ -574,7 +563,7 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
     drawTiled("path", strolled, tint);
     // 불빛은 캐릭터 뒤에서 나니, 맨 위에 얹는 halo가 아니라 장면에 바로 그린다.
     for (const { x, y, r, color, strength } of lamps)
-      for (const [size, bright] of [[1.1, 0.4], [0.3, 0.9]] as const)
+      for (const [size, bright] of [[0.6, 0.24], [0.26, 0.5]] as const)
         gpu.draw(programs.spot, scene, { ...place, u_area: [x - r * size, y - r * size, r * size * 2, r * size * 2], u_tint: color, u_strength: strength * bright, u_isShadow: 0 }, { blend: "screen", mesh: gpu.quad });
     if (!isNight && (kind === "clear" || kind === "partly") && castsShadow(frame)) {
       if (mateSpec) castFigure(1, mate);
@@ -608,7 +597,7 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
     groundShadow(CENTER_X, 301, 50, 9, 0.9);
     pen.within(() => {
       pen.translate(CENTER_X, 300);
-      stamp(spriteOf("chair", () => CHAIR_INKS, { roundness: 13 }), { gloss: 0.14, cast: [0, 3, 0.4] });
+      stamp(spriteOf("chair", () => CHAIR_INKS, { roundness: 13 }), { cast: [0, 3, 0.4] });
     });
     if (spec) placeFigure(0, actor);
   };

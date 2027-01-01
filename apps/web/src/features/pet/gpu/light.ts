@@ -2,6 +2,7 @@ import type { IWeather } from "@/features/map/api";
 import type { IStageFrame } from "@/features/pet/painter";
 import { TWINKLING, type TWhen } from "@/features/pet/stageRoom";
 import type { TUniforms } from "./gl";
+import { faded } from "./propLook";
 import { LAMP_LIMIT } from "./shaders";
 import { linearOf, type TRgb } from "./tint";
 
@@ -70,7 +71,12 @@ const SKIES: Record<"day" | "night", Record<TKind, ISkyLook>> = {
 const GOLDEN_SKY = { top: "#7d7fc4", low: "#ffc58c", cloud: "#ffd3bd" };
 
 /** 창밖과 산책길 하늘의 위쪽 색과 지평선 색 */
-export const skyColors = (kind: TKind, when: TWhen): ISkyLook => (when === "golden" ? { ...SKIES.day[kind], ...GOLDEN_SKY } : SKIES[when][kind]);
+export const skyColors = (kind: TKind, when: TWhen): ISkyLook => {
+  // 밤은 바래게 하면 흰색이 섞여 들떠서 그대로 둔다.
+  if (when === "night") return SKIES.night[kind];
+  const look = when === "golden" ? { ...SKIES.day[kind], ...GOLDEN_SKY } : SKIES.day[kind];
+  return { ...look, top: faded(look.top), low: faded(look.low) };
+};
 
 export const skyUniforms = (kind: TKind, when: TWhen): TUniforms => {
   const { top, low, cloud, weather } = skyColors(kind, when);

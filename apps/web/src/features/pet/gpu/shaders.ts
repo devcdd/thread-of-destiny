@@ -1,3 +1,6 @@
+import { PROP_INK, PROP_SHADE } from "./propLook";
+import { rgbOf } from "./tint";
+
 /** 연인 키우기를 GPU로 그리는 셰이더. 좌표는 방 그림(360 x 330)이고 y는 아래가 양수다 */
 
 export const LAMP_LIMIT = 8;
@@ -66,11 +69,10 @@ void main() {
   gl_Position = vec4(v_at * u_view.xy + u_view.zw, 0.0, 1.0);
 }`;
 
-/** 구운 그림에 빛을 비춘다. 색은 알파를 곱해서 내보낸다 */
-export const SPRITE_FRAGMENT = `
+/** 캐릭터 둘레로 떠오르는 표시를 볼록하게 비춘다. 색은 알파를 곱해서 내보낸다 */
+export const PUFF_FRAGMENT = `
 in vec2 v_uv;
 in vec2 v_reliefUv;
-in vec2 v_rest;
 in vec2 v_at;
 in vec4 v_turn;
 out vec4 o_color;
@@ -79,49 +81,8 @@ uniform sampler2D u_relief;
 uniform float u_alpha;
 uniform float u_gloss;
 uniform float u_glow;
-/** 0은 면, 1은 니트, 4는 짧은 털, 5는 러그의 긴 털이다. -1은 결을 넣지 않는다 */
-uniform int u_fabric;
 ${COMMON}
 ${LIGHTING}
-
-/** 뜨개코 하나의 높이. 위로 벌어진 V자 두 가닥이다 */
-float stitchAt(vec2 p) {
-  float x = abs(fract(p.x) - 0.5);
-  float leg = 1.0 - pow((x - 0.25) / 0.25, 2.0);
-  return max(leg, 0.0) * sin(3.14159 * fract(p.y + x * 1.2));
-}
-
-/** 옷감의 결. xy는 기울기에, z는 색 밝기에 더한다. 화면에서 너무 잘아지는 결은 얼룩으로 보여서 흐려지게 한다 */
-vec3 fabricAt(vec2 p) {
-  float pixel = length(fwidth(p));
-  if (u_fabric == 1) {
-    vec2 size = vec2(3.0, 2.3);
-    vec2 q = p / size;
-    float h = stitchAt(q);
-    vec2 d = vec2(stitchAt(q + vec2(0.06, 0.0)) - h, stitchAt(q + vec2(0.0, 0.08)) - h) / vec2(0.06, 0.08);
-    return vec3(d * vec2(0.17, 0.12), (h - 0.55) * 0.2) * smoothstep(1.5, 0.6, pixel);
-  }
-  if (u_fabric == 4) {
-    // 봉제 인형의 짧은 털. 잘게 서 있어서 결보다는 보송한 얼룩으로 보인다.
-    vec2 a = p * vec2(2.1, 1.7), b = p * vec2(4.3, 3.6) + 9.0;
-    float tuft = noise(a), hairs = noise(b);
-    vec2 d = vec2(noise(a + vec2(0.5, 0.0)) - tuft, noise(a + vec2(0.0, 0.5)) - tuft) * 0.62 * smoothstep(1.5, 0.5, pixel);
-    d += vec2(noise(b + vec2(0.5, 0.0)) - hairs, noise(b + vec2(0.0, 0.5)) - hairs) * 0.4 * smoothstep(0.8, 0.25, pixel);
-    return vec3(d, (tuft - 0.5) * 0.13 + (hairs - 0.5) * 0.1 * smoothstep(0.8, 0.25, pixel) + (noise(p * 0.22) - 0.5) * 0.1);
-  }
-  if (u_fabric == 5) {
-    // 러그의 긴 털. 바닥에 누워 있어서 가로보다 세로 결이 짧게 보인다.
-    float clump = noise(p * vec2(0.11, 0.19) + 4.0);
-    vec2 q = p + (vec2(clump, noise(p * vec2(0.11, 0.19) + 21.0)) - 0.5) * vec2(4.0, 2.0);
-    vec2 a = q * vec2(1.9, 0.95), b = q * vec2(4.0, 1.9) + 9.0;
-    float pile = noise(a), hairs = noise(b);
-    vec2 d = vec2(noise(a + vec2(0.5, 0.0)) - pile, noise(a + vec2(0.0, 0.5)) - pile) * vec2(0.72, 0.5) * smoothstep(1.5, 0.5, pixel);
-    d.x += (noise(b + vec2(0.5, 0.0)) - hairs) * 0.42 * smoothstep(0.8, 0.25, pixel);
-    return vec3(d, (pile - 0.5) * 0.17 + (hairs - 0.5) * 0.13 * smoothstep(0.8, 0.25, pixel) + (clump - 0.5) * 0.2);
-  }
-  float fine = noise(p * 2.4);
-  return vec3((vec2(noise(p * 2.4 + vec2(0.5, 0.0)), noise(p * 2.4 + vec2(0.0, 0.5))) - fine) * 0.16 * smoothstep(1.3, 0.4, pixel), 0.0);
-}
 
 void main() {
   vec4 paint = texture(u_paint, v_uv);
@@ -131,12 +92,6 @@ void main() {
   mat2 turn = mat2(v_turn.xy, v_turn.zw);
   float size = sqrt(abs(determinant(turn)));
   vec2 slope = transpose(inverse(turn)) * relief * size;
-
-  if (u_fabric >= 0) {
-    vec3 grain = fabricAt(v_rest);
-    slope += grain.xy;
-    albedo *= 1.0 + grain.z;
-  }
 
   vec3 n = normalize(vec3(-slope, 1.0));
   float sun = sunOn(n);
@@ -160,6 +115,66 @@ void main() {
   o_color = vec4(color, 1.0) * paint.a * u_alpha;
 }`;
 
+/** 조명이 벽과 가구를 밝히는 정도. 밝기를 네제곱으로 합쳐 가장 가까운 조명을 따르게 한 뒤 두 층으로 끊는다. 그냥 더하면 떨어진 조명 사이가 목처럼 이어진다 */
+export const LAMP_RINGS = `
+vec3 lampRings(vec2 at) {
+  vec3 sum = vec3(0.0);
+  float level = 0.0;
+  for (int i = 0; i < u_lampCount; i++) {
+    float r = distance(u_lamps[i].xy, at) / u_lamps[i].z;
+    float near = u_lamps[i].w / (1.0 + r * r * 3.2) * smoothstep(3.0, 1.0, r);
+    near *= near;
+    near *= near;
+    sum += u_lampColors[i] * near;
+    level += near;
+  }
+  vec3 color = sum / max(level, 1e-6);
+  level = sqrt(sqrt(level));
+  // 경계를 한 픽셀로 끊으면 조명이 오려 붙인 원처럼 보여서 층은 남기되 경계를 풀어 둔다
+  float soft = max(fwidth(level), 0.07);
+  vec2 rings = smoothstep(vec2(0.2, 0.52) - soft, vec2(0.2, 0.52) + soft, vec2(level));
+  return color * dot(rings, vec2(0.18, 0.24));
+}
+`;
+
+const vec3Of = (hex: string) => `vec3(${rgbOf(hex).map(v => v.toFixed(4)).join(", ")})`;
+/** 바탕색(화면 색)에 한 톤 그늘을 섞는다 */
+export const SHADE_TONE = `
+vec3 shaded(vec3 c, float k) { return mix(c, ${vec3Of(PROP_SHADE.color)}, k * ${PROP_SHADE.amount.toFixed(3)}); }
+const vec3 INK = ${vec3Of(PROP_INK)};
+`;
+/** 해를 그대로 받는 면의 밝기. 캐릭터의 천과 같다 */
+export const SUNLIT = "vec3(1.07, 1.05, 1.02)";
+
+/** 가구와 방의 물건을 그린다. 색은 평평하게 두고, 해를 등진 쪽에만 경계가 또렷한 그늘 한 톤을 넣는다. 색은 알파를 곱해서 내보낸다 */
+export const SPRITE_FRAGMENT = `
+in vec2 v_uv;
+in vec2 v_reliefUv;
+in vec2 v_at;
+in vec4 v_turn;
+out vec4 o_color;
+uniform sampler2D u_paint;
+uniform sampler2D u_relief;
+uniform float u_alpha;
+uniform float u_glow;
+${COMMON}
+${LIGHTING}
+${LAMP_RINGS}
+${SHADE_TONE}
+void main() {
+  vec4 paint = texture(u_paint, v_uv);
+  vec2 relief = texture(u_relief, v_reliefUv).xy;
+  mat2 turn = mat2(v_turn.xy, v_turn.zw);
+  vec2 slope = transpose(inverse(turn)) * relief * sqrt(abs(determinant(turn)));
+  float facing = dot(normalize(vec3(-slope, 1.0)), u_sunFrom);
+  float soft = max(fwidth(facing) * 0.7, 0.012);
+  vec3 lamps = lampRings(v_at);
+  if (paint.a * u_alpha < 0.003) discard;
+  vec3 albedo = toLinear(shaded(paint.rgb / paint.a, 1.0 - smoothstep(${PROP_SHADE.edge.toFixed(3)} - soft, ${PROP_SHADE.edge.toFixed(3)} + soft, facing)));
+  vec3 color = min(albedo * (${SUNLIT} * u_sunColor + lamps + u_glow), vec3(1.0));
+  o_color = vec4(color, 1.0) * paint.a * u_alpha;
+}`;
+
 /** 그림이 아래에 드리우는 그늘. 아래 색에 곱한다. from과 to는 번진 실루엣에서 그늘이 시작해 가장 짙어지는 자리다 */
 export const shadeFragment = (from: number, to: number) => `
 in vec2 v_uv;
@@ -172,4 +187,5 @@ void main() {
   o_color = vec4(mix(vec3(1.0), u_tint, dark), 1.0);
 }`;
 
-export const SHADE_FRAGMENT = shadeFragment(0.12, 0.95);
+/** 가구가 벽과 바닥에 드리우는 또렷한 그늘 */
+export const SHADE_FRAGMENT = shadeFragment(0.42, 0.58);

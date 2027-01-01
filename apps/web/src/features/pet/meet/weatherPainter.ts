@@ -38,7 +38,7 @@ export const warmGolden = (ctx: TPen, view: ISceneView, sun: { x: number; y: num
     ctx.globalCompositeOperation = "source-atop";
   } else {
     // 눈에 주황을 곱하면 모래처럼 보인다.
-    const [near, middle, far] = isSnow ? ["#ffeee6", "#ffd3dc", "#cdb9ea"] : ["#fff0dc", "#ffd6b4", "#d9b4c4"];
+    const [near, middle, far] = isSnow ? ["#fdf0ea", "#f6dde0", "#d9cbe4"] : ["#fdf1e0", "#f8dfc8", "#e2c8cc"];
     wash.addColorStop(0, near!);
     wash.addColorStop(0.45, middle!);
     wash.addColorStop(1, far!);
@@ -46,14 +46,6 @@ export const warmGolden = (ctx: TPen, view: ISceneView, sun: { x: number; y: num
   }
   ctx.fillStyle = wash;
   ctx.fillRect(view.left, view.top, width, height);
-  if (!isOver) {
-    const flare = ctx.createRadialGradient(sun.x, sun.y, 0, sun.x, sun.y, reach * 0.7);
-    flare.addColorStop(0, "rgba(255, 170, 90, 0.34)");
-    flare.addColorStop(1, "rgba(255, 130, 90, 0)");
-    ctx.globalCompositeOperation = "screen";
-    ctx.fillStyle = flare;
-    ctx.fillRect(view.left, view.top, width, height);
-  }
   ctx.restore();
 };
 
@@ -121,7 +113,7 @@ const drawSplashes = (ctx: TPen, view: ISceneView, time: number, isNight: boolea
 const FLAKES = [
   { size: 1.5, alpha: 0.6, isSoft: false },
   { size: 2.7, alpha: 0.88, isSoft: false },
-  { size: 8.5, alpha: 0.62, isSoft: true },
+  { size: 6, alpha: 0.7, isSoft: true },
 ] as const;
 const SOFT_FLAKE = 40;
 const softFlakes = new Map<string, HTMLCanvasElement>();
@@ -132,10 +124,10 @@ const softFlakeOf = (tint: string) => {
   const canvas = canvasOf(SOFT_FLAKE, SOFT_FLAKE);
   const pen = canvas.getContext("2d")!;
   const middle = SOFT_FLAKE / 2;
-  const light = pen.createRadialGradient(middle, middle, 0, middle, middle, middle);
-  for (const [at, alpha] of [[0, 0.95], [0.4, 0.8], [0.72, 0.3], [1, 0]] as const) light.addColorStop(at, `rgba(${tint}, ${alpha})`);
-  pen.fillStyle = light;
-  pen.fillRect(0, 0, SOFT_FLAKE, SOFT_FLAKE);
+  pen.fillStyle = `rgb(${tint})`;
+  pen.beginPath();
+  pen.arc(middle, middle, middle * 0.8, 0, Math.PI * 2);
+  pen.fill();
   softFlakes.set(tint, canvas);
   return canvas;
 };

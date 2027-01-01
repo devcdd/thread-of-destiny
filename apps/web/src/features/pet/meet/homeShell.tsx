@@ -85,7 +85,7 @@ export const createHomeShell = ({ span: [left, right], doorX, floorEdge, roof: r
       <rect x={left - 16} y={floorEdge} width={right - left + 32} height="18" fill="#c9966b" />
     </>,
   ].map(node => pieceOf(node, 0, 0, { isFlat: true }));
-  const lawn = createGround("grass", ["#b3dc92", "#93cb7c"], ground, settled);
+  const lawn = createGround("grass", ["#c5d8b0", "#adc99c"], ground, settled);
   const garden = { left: left - 420, right: right + 420, top: ground + 22, bottom: ground + 190 };
   const yard = [
     grow(<Bush k={1.1} />, left - 86, ground + 6),
@@ -132,13 +132,7 @@ export const createHomeShell = ({ span: [left, right], doorX, floorEdge, roof: r
     if (isLampOn) {
       ctx.globalCompositeOperation = "screen";
       ctx.globalAlpha = mood.lamp ?? 1;
-      const light = ctx.createRadialGradient(middle, -262, 0, middle, -262, 130);
-      light.addColorStop(0, "rgba(255, 214, 120, 1)");
-      light.addColorStop(0.22, "rgba(255, 196, 100, 0.72)");
-      light.addColorStop(0.3, "rgba(255, 186, 92, 0.36)");
-      light.addColorStop(1, "rgba(255, 176, 90, 0)");
-      ctx.fillStyle = light;
-      ctx.fillRect(middle - 130, -392, 260, 260);
+      glow(ctx, middle, -262, 130, "255, 200, 110", 1.4);
     }
     ctx.restore();
   };

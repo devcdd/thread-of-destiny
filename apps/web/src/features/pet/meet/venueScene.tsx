@@ -2,7 +2,8 @@ import { type IWorld, type ISpot } from "@/features/pet/actor";
 import type { IStageExtra, IStagePlaced } from "@/features/pet/painter";
 import type { IRoom, IRoomLook } from "@/features/pet/room/roomPlan";
 import { isLampTime, whenOf, type TRoom, type TSky, type TWhen } from "@/features/pet/stageRoom";
-import { isGreen, shiftOf } from "@/features/pet/gpu/tint";
+import { faded } from "@/features/pet/gpu/propLook";
+import { shiftOf } from "@/features/pet/gpu/tint";
 import { createGround, settledOf, type TSurface } from "./groundPainter";
 import { daylightOf, paintCloud, paintHaze, paintLowSun, paintMoon, paintSky, paintSun, SKY_TOP } from "./skyPainter";
 import { paintWater } from "./waterPainter";
@@ -169,7 +170,7 @@ const createOutdoor = (venue: IVenue, look: ILook, isStill: boolean): IScene => 
   const { water } = layout;
   const light = daylightOf(look.sky);
   const clouds = [0.95, 1.35, 0.7, 1.15, 0.82].map((k, index) => ({ k, x: 140 + index * 330, y: 150 + ((index * 67) % 150), speed: 5 + index * 1.7 }));
-  const soil = [shiftOf(layout.ground[0], -0.01, 1.35, isGreen(layout.ground[0]) ? -6 : 0), shiftOf(layout.ground[1], isGreen(layout.ground[1]) ? -0.075 : -0.03, 1.45, isGreen(layout.ground[1]) ? 5 : -4)] as const;
+  const soil = [faded(layout.ground[0]), faded(shiftOf(layout.ground[1], -0.015, 1.05))] as const;
   const landTop = water ? 586 : layout.horizon + 36;
   const land = createGround(layout.surface ?? "grass", soil, landTop, settled);
 
