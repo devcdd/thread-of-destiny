@@ -47,18 +47,18 @@ export const Floor = ({ y = 224, bottom = 340, color, line, material }: { y?: nu
 /** 벽지 무늬 칸 번호. 그림 안쪽 칸 자리는 그대로 두고 bleed 영역까지 칸을 늘린다 */
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
 const cols = (dx: number) => range(Math.floor(LEFT / dx) - 1, Math.ceil(RIGHT / dx));
-const rows = (dy: number, last: number) => range(Math.floor(-BLEED_Y / dy) - 1, last);
-const cells = (dx: number, dy: number, lastRow: number) => rows(dy, lastRow).flatMap(row => cols(dx).map(col => ({ col, row })));
+const rows = (dy: number, last: number, top: number) => range(Math.floor(top / dy) - 1, last);
+const cells = (dx: number, dy: number, lastRow: number, top: number) => rows(dy, lastRow, top).flatMap(row => cols(dx).map(col => ({ col, row })));
 const isOddRow = (row: number) => Math.abs(row) % 2 === 1;
 
 export const GLASS = "M34 66 C60 62 104 63 128 67 C131 92 130 124 127 150 C100 153 62 152 36 149 C32 120 32 92 34 66 Z";
 
 /** 벽지 무늬. 벽 전체에 옅게 깐다 */
-const WallPattern = ({ pattern }: { pattern: IHome["pattern"] }) => {
+const WallPattern = ({ pattern, top }: { pattern: IHome["pattern"]; top: number }) => {
   if (pattern === "dots")
     return (
       <g fill="#ffffff" stroke="none" opacity={0.8}>
-        {cells(48, 46, 4).map(({ col, row }) => (
+        {cells(48, 46, 4, top).map(({ col, row }) => (
           <circle key={`${col}-${row}`} cx={col * 48 + (isOddRow(row) ? 24 : 0) + 6} cy={row * 46 + 14} r={5} />
         ))}
       </g>
@@ -66,7 +66,7 @@ const WallPattern = ({ pattern }: { pattern: IHome["pattern"] }) => {
   if (pattern === "hearts")
     return (
       <g fill="#ffffff" stroke="none" opacity={0.85}>
-        {cells(48, 56, 3).map(({ col, row }) => {
+        {cells(48, 56, 3, top).map(({ col, row }) => {
           const x = col * 48 + (isOddRow(row) ? 24 : 0) + 8;
           const y = row * 56 + 18;
           return <path key={`${col}-${row}`} d={`M${x} ${y + 7} c-6-4-9-7-9-11 0-3 2-5 4.5-5 2 0 3.5 1.2 4.5 3 1-1.8 2.5-3 4.5-3 2.5 0 4.5 2 4.5 5 0 4-3 7-9 11Z`} />;
@@ -77,9 +77,9 @@ const WallPattern = ({ pattern }: { pattern: IHome["pattern"] }) => {
     return (
       <g fill="#ffffff" stroke="none" opacity={0.45}>
         {cols(40).map(col => (
-          <rect key={`v${col}`} x={col * 40} y={-BLEED_Y} width={20} height={240 + BLEED_Y} />
+          <rect key={`v${col}`} x={col * 40} y={top} width={20} height={240 - top} />
         ))}
-        {rows(40, 5).map(row => (
+        {rows(40, 5, top).map(row => (
           <rect key={`h${row}`} x={LEFT} y={row * 40} width={RIGHT - LEFT} height={20} />
         ))}
       </g>
@@ -88,7 +88,7 @@ const WallPattern = ({ pattern }: { pattern: IHome["pattern"] }) => {
     return (
       <g fill="#ffffff" stroke="none" opacity={0.55}>
         {cols(40).map(col => (
-          <rect key={col} x={col * 40} y={-BLEED_Y} width={16} height={240 + BLEED_Y} />
+          <rect key={col} x={col * 40} y={top} width={16} height={240 - top} />
         ))}
       </g>
     );
@@ -171,11 +171,11 @@ export const ROOM_LIFT = 18;
 export const furnitureArtOf = (name: string): ReactNode | undefined =>
   FURNITURE[name] ? <g transform={`translate(0 ${-ROOM_LIFT})`}>{FURNITURE[name]}</g> : (ZONE_FURNITURE_ART[name] ?? OBJET_ART[name]);
 
-/** 벽지와 걸레받이. 창문과 가구는 이 위에 그린다 */
-export const Wall = ({ home }: { home: Pick<IHome, "wall" | "pattern"> }) => (
+/** 벽지와 걸레받이. 창문과 가구는 이 위에 그린다. top은 벽지가 닿는 위쪽 끝이다 */
+export const Wall = ({ home, top = -BLEED_Y }: { home: Pick<IHome, "wall" | "pattern">; top?: number }) => (
   <>
-    <rect x={LEFT} y={-BLEED_Y} width={RIGHT - LEFT} height={230 + BLEED_Y} fill={WALLS[home.wall].color} stroke="none" />
-    <WallPattern pattern={home.pattern} />
+    <rect x={LEFT} y={top} width={RIGHT - LEFT} height={230 - top} fill={WALLS[home.wall].color} stroke="none" />
+    <WallPattern pattern={home.pattern} top={top} />
     <path d={`M${LEFT} 196 L-10 196 C80 194 280 198 370 195 L${RIGHT} 195 L${RIGHT} 210 L${LEFT} 210 Z`} fill="#ffffff" strokeWidth={2.2} strokeOpacity={0.55} />
   </>
 );
