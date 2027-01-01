@@ -3,8 +3,8 @@ import type { IHeldArt } from "@/features/pet/heldProp";
 import type { IMoves, IRoutine, TPathKey } from "@/features/pet/routine";
 import { clamp, ease, easeIn, easeOut, pulse, track } from "@/features/pet/timing";
 import { holdBook, reading } from "./alone";
-import { chin, clasp, during, levelAt, pocket, raise, routine, shown, visit, type IGrip } from "./body";
-import { BRUSH, CAN_TIP, CANDY, CLOSED_BOOK, CLOTH, DART, GUITAR, MILK, MUG, PALETTE, POURING_CAN, RECORD, SNACK, SNOWGLOBE, SODA, STICK, TEDDY, WATERING_CAN } from "./things";
+import { carryAt, chin, clasp, during, levelAt, pocket, raise, routine, shown, TOWARD, visit, type IGrip } from "./body";
+import { BRUSH, CAN_TIP, CANDY, CLOSED_BOOK, CLOTH, DART, GUITAR, MILK, MUG, PALETTE, POURING_CAN, RECORD, SNACK, SNOWGLOBE, SODA, STICK, TEDDY, toward, WATERING_CAN } from "./things";
 
 /** 가구를 쓰는 안무. 눈이 먼저 가고, 다가서서 손이 닿고, 바라보다가 손을 거둔다 */
 
@@ -22,14 +22,14 @@ export const water: TChore = grip =>
       const pour = m.hold(1.75, 3.7, 0.3, 0.3);
       const sweep = Math.sin((t - 1.8) * 2.2) * pour;
       const glad = m.hold(4.1, 5.5, 0.25, 0.3);
-      m.pose({ ...levelAt(m, { x: grip.at.x, y: grip.at.y - 26 }, m.hold(0.9, 4, 0.5, 0.5)), turn: 0.66 * during(m, seconds), bend: 3 * pour + 2 * sweep, lean: 0.02 * pour, tilt: 0.06 * pour + 0.07 * glad, shift: 3 * pour });
+      m.pose({ ...levelAt(m, { x: grip.at.x, y: grip.at.y - 26 }, m.hold(0.9, 4, 0.5, 0.5)), turn: TOWARD * during(m, seconds), bend: 3 * pour + 2 * sweep, lean: 0.02 * pour, tilt: 0.06 * pour + 0.07 * glad, shift: 3 * pour });
       // 주둥이가 손보다 앞에 있어서 그만큼 물러서 든다.
       const over = spot(m, grip, -19 * m.scale, -34 * m.scale);
       const above = { x: over.x + m.side * 4 * sweep, y: over.y };
       m.hand("near", m.path([[0, m.hang("near")], [0.45, pocket(m, "near")], [1, m.body(30, 112)], [1.6, above, easeOut], [3.9, above], [4.5, m.body(26, 114)], [5.1, pocket(m, "near")], [5.8, m.hang("near")]]), { layer: t > 0.8 && t < 4.7 ? 1 : 0 });
       m.hand("far", raise(m, "far", [0.9, 1.5, 4, 4.7], m.body(6, 112)), { elbow: 0.3, layer: 1 });
       const size = shown(m, 0.38, 5.2);
-      if (size > 0) m.carry("near", pour > 0.85 ? POURING_CAN[Math.floor(t * 12) % 2]! : WATERING_CAN, { follow: 0, angle: CAN_TIP * pour, scale: size, grip: "wrap" });
+      if (size > 0) m.carry("near", toward(m.side, pour > 0.85 ? POURING_CAN[Math.floor(t * 12) % 2]! : WATERING_CAN), { follow: 0, angle: CAN_TIP * pour, scale: size, grip: "wrap" });
       if (m.passed(2.2)) grip.poke();
       m.look(grip.at, m.hold(0, 5, 0.3, 0.4));
       m.face(glad > 0.5 ? "happy" : pour > 0.5 ? "munch" : undefined);
@@ -49,7 +49,7 @@ export const browse: TChore = grip => {
       const book = reading(m, open, close, y);
       const low = Math.max(m.hold(0.2, 1.1, 0.4, 0.5), m.hold(13.3, 14, 0.4, 0.5));
       const aside = Math.max(m.hold(0.1, 1.2, 0.4, 0.5), m.hold(13.1, 14.3, 0.4, 0.5));
-      m.pose({ ...levelAt(m, grip.at, low), turn: 0.68 * aside + 0.12 * on, bend: 3 * aside + 0.8 * Math.sin(t * 1.1) * on, lean: 0.012 * Math.sin(t * 0.8) * on, tilt: 0.05 * Math.sin(t * 0.45) * on, yaw: on > 0.2 ? book.yaw * on : undefined, pitch: on > 0.2 ? 0.48 * on : undefined });
+      m.pose({ ...levelAt(m, grip.at, low), turn: TOWARD * aside + 0.12 * on, bend: 3 * aside + 0.8 * Math.sin(t * 1.1) * on, lean: 0.012 * Math.sin(t * 0.8) * on, tilt: 0.05 * Math.sin(t * 0.45) * on, yaw: on > 0.2 ? book.yaw * on : undefined, pitch: on > 0.2 ? 0.48 * on : undefined });
       const shelf = spot(m, grip);
       const keys: TPathKey[] = [[0.1, m.hang("near")], [0.5, m.body(36, 100)], [0.95, shelf, easeOut], [1.15, shelf], [1.6, m.body(30, 96)], [open, book.near], [close, book.near], [12.9, m.body(30, 98)], [13.5, shelf, easeOut], [13.75, shelf], [14.3, m.body(34, 112)], [14.9, m.hang("near")]];
       m.hand("near", m.path(keys), { elbow: on > 0.4 ? 0.34 : undefined, layer: on > 0.2 ? 1 : 0 });
@@ -75,7 +75,7 @@ export const mirror: TChore = grip =>
       const pose = m.hold(3.7, 5.5, 0.3, 0.35);
       const stroke = (t * 1.25) % 1;
       const turn = Math.sin((t - 3.7) * 2.6) * pose;
-      m.pose({ ...levelAt(m, grip.at, 0.35 * on), turn: 0.6 * on + 0.14 * turn, tilt: -0.07 * comb + 0.1 * turn, bend: 2.5 * on + 1.4 * turn, headY: 0.8 * comb, rise: 1.5 * pulse(t, 3.5, 0.5), twist: 0.08 * turn });
+      m.pose({ ...levelAt(m, grip.at, 0.35 * on), turn: TOWARD * on + 0.14 * turn, tilt: -0.07 * comb + 0.1 * turn, bend: 2.5 * on + 1.4 * turn, headY: 0.8 * comb, rise: 1.5 * pulse(t, 3.5, 0.5), twist: 0.08 * turn });
       m.look({ x: grip.at.x, y: grip.at.y - 20 }, on);
       const down = ease(stroke / 0.7) * (1 - ease((stroke - 0.78) / 0.2));
       const hair = m.body(M.a + 2, 30 + 24 * down);
@@ -99,7 +99,7 @@ export const lamp: TChore = grip => {
       const touch = Math.max(m.hold(first - 0.3, first + 0.16, 0.3, 0.35), m.hold(second - 0.3, second + 0.16, 0.3, 0.35));
       const between = m.hold(first + 0.3, second - 0.5, 0.3, 0.3);
       const start = isLit ? pulse(t, first + 0.2, 0.5) : 0;
-      m.pose({ ...levelAt(m, grip.at, touch), turn: 0.62 * during(m, seconds), bend: 3.5 * touch - 3 * start, lean: 0.025 * touch - 0.02 * between, tilt: isLit ? 0 : 0.08 * between, stretch: 0.03 * start, headY: -2 * start });
+      m.pose({ ...levelAt(m, grip.at, touch), turn: TOWARD * during(m, seconds), bend: 3.5 * touch - 3 * start, lean: 0.025 * touch - 0.02 * between, tilt: isLit ? 0 : 0.08 * between, stretch: 0.03 * start, headY: -2 * start });
       const at = spot(m, grip);
       const wait = m.body(20, 88);
       m.hand("near", m.path([[0.1, m.hang("near")], [0.6, m.body(36, 104)], [first, at, easeOut], [first + 0.14, at], [first + 0.65, wait], [second - 0.55, wait], [second, at, easeOut], [second + 0.14, at], [second + 0.7, m.body(34, 110)], [second + 1.3, m.hang("near")]]), { layer: between > 0.5 ? 1 : 0 });
@@ -125,19 +125,18 @@ export const cuddle: TChore = grip =>
       const rock = Math.sin((t - 1.6) * 2.5) * held;
       const squeeze = m.hold(2.4, 3.5, 0.25, 0.3) + m.hold(4.9, 5.9, 0.25, 0.3);
       const at = spot(m, grip);
-      m.pose({ ...levelAt(m, grip.at, down), turn: 0.6 * down + 0.1 * rock, bend: 5 * down + 2 * rock, lean: 0.03 * down + 0.02 * rock, tilt: 0.1 * squeeze + 0.03 * rock, headY: 1.6 * squeeze, shift: 4 * down });
-      const hug = m.body(0, 104 - 2 * squeeze);
+      m.pose({ ...levelAt(m, grip.at, down), turn: TOWARD * down + 0.1 * rock, bend: 5 * down + 2 * rock, lean: 0.03 * down + 0.02 * rock, tilt: 0.1 * squeeze + 0.03 * rock, headY: 1.6 * squeeze, shift: 4 * down });
+      const hug = m.body(0, 120 - 2 * squeeze);
       const middle = m.path([[take, at], [take + 0.8, hug], [put - 0.9, hug], [put, at]]);
-      const half = m.side * (17 - 4 * held);
-      const near = { x: middle.x + half, y: middle.y + 2 };
-      const far = { x: middle.x - half, y: middle.y + 2 };
-      const shape = { elbow: held > 0.5 ? 0.5 : undefined, layer: 1, hz: 11 } as const;
-      m.hand("near", m.path([[0.1, m.hang("near")], [0.6, m.body(38, 120)], [take, near], [put + 0.08, near], [put + 0.7, m.body(34, 126)], [put + 1.2, m.hang("near")]]), shape);
-      m.hand("far", m.path([[0.1, m.hang("far")], [0.6, m.body(4, 124)], [take, far], [put + 0.08, far], [put + 0.6, m.body(0, 128)], [put + 1.2, m.hang("far")]]), shape);
+      const half = m.side * (17 - 6 * held);
+      const near = { x: middle.x + half, y: middle.y - 2 * held };
+      const far = { x: middle.x - half, y: middle.y + 4 * held };
+      const shape = { elbow: held > 0.5 ? 0.42 : undefined, hz: 11 } as const;
+      m.hand("near", m.path([[0.1, m.hang("near")], [0.6, m.body(38, 120)], [take, near], [put + 0.08, near], [put + 0.7, m.body(34, 126)], [put + 1.2, m.hang("near")]]), { ...shape, layer: 1 });
+      m.hand("far", m.path([[0.1, m.hang("far")], [0.6, m.body(4, 124)], [take, far], [put + 0.08, far], [put + 0.6, m.body(0, 128)], [put + 1.2, m.hang("far")]]), { ...shape, layer: 2 });
       if (t >= take && t < put) {
         grip.lift();
-        const palm = m.palm("far");
-        m.carry("far", TEDDY, { follow: 0, scale: (grip.k / m.scale) * (1 - 0.1 * held), grip: "cover", x: m.side * (middle.x - palm.x), y: middle.y - palm.y, angle: 0.06 * rock });
+        carryAt(m, "near", TEDDY, middle, { scale: (grip.k / m.scale) * (1 - 0.1 * held), angle: 0.06 * rock });
       }
       if (m.passed(put)) grip.poke();
       if (m.passed(2.7) || m.passed(5.2)) m.emit("heart", m.body(20, 30), { vx: 12, vy: -30, size: 0.9 });
@@ -158,7 +157,7 @@ export const stroke: TChore = grip =>
       const since = clamp((t - 1.15) / 1.1, 0, 2.999) % 1;
       const along = isOn ? ease(since / 0.62) * (1 - ease((since - 0.66) / 0.32)) : 0;
       const up = isOn ? 4 * pulse(since, 0.64, 0.36) : 0;
-      m.pose({ ...levelAt(m, grip.at, on), turn: 0.62 * on, bend: 5 * on + 2 * along, lean: 0.02 * on, tilt: 0.08 * on + 0.03 * Math.sin(t * 2) * on, shift: 4 * on });
+      m.pose({ ...levelAt(m, grip.at, on), turn: TOWARD * on, bend: 5 * on + 2 * along, lean: 0.02 * on, tilt: 0.08 * on + 0.03 * Math.sin(t * 2) * on, shift: 4 * on });
       const at = spot(m, grip, 12 * along - 5, -up);
       m.hand("near", m.path([[0.1, m.hang("near")], [0.6, m.body(38, 112)], [1.1, at, easeOut], [4.5, at], [5, m.body(36, 120)], [5.6, m.hang("near")]]), { hz: 11 });
       m.hand("far", raise(m, "far", [0.2, 0.9, 4.5, 5.2], m.body(-6, 140)), { elbow: 0.3 });
@@ -177,7 +176,7 @@ export const peek: TChore = grip =>
       const { t } = m;
       const on = m.hold(0.2, 4.3, 0.6, 0.65);
       const shift = track(t, [[1.8, 0], [2.2, 1], [3, 1], [3.4, -0.4]]);
-      m.pose({ ...levelAt(m, { x: grip.at.x, y: grip.at.y + 22 }, on), turn: 0.64 * on, bend: (6 + 3 * shift) * on, lean: 0.03 * on, tilt: (0.04 + 0.1 * shift) * on, headX: 2.5 * shift * on, shift: 4 * on });
+      m.pose({ ...levelAt(m, { x: grip.at.x, y: grip.at.y + 22 }, on), turn: TOWARD * on, bend: (6 + 3 * shift) * on, lean: 0.03 * on, tilt: (0.04 + 0.1 * shift) * on, headX: 2.5 * shift * on, shift: 4 * on });
       m.hand("near", raise(m, "near", [0.3, 1, 4.1, 4.9], m.body(17, 128)), { elbow: 0.45 });
       m.hand("far", raise(m, "far", [0.3, 1, 4.1, 4.9], m.body(-8, 130)), { elbow: 0.4 });
       if (m.passed(1.9)) grip.poke();
@@ -196,7 +195,7 @@ export const feedFish: TChore = grip =>
       const on = m.hold(0.2, 4.9, 0.6, 0.65);
       const rub = Math.sin(t * 17) * m.hold(1.3, 3.3, 0.1, 0.1);
       const watch = m.hold(3.5, 4.9, 0.3, 0.4);
-      m.pose({ ...levelAt(m, { x: grip.at.x, y: grip.at.y + 10 }, on), turn: 0.64 * on, bend: 4 * on + 3 * watch, tilt: 0.05 * on + 0.07 * watch, shift: 3 * on });
+      m.pose({ ...levelAt(m, { x: grip.at.x, y: grip.at.y + 10 }, on), turn: TOWARD * on, bend: 4 * on + 3 * watch, tilt: 0.05 * on + 0.07 * watch, shift: 3 * on });
       const above = spot(m, grip, 0, -16 * grip.k);
       m.hand("near", m.path([[0.1, m.hang("near")], [0.45, pocket(m, "near")], [0.85, m.body(34, 96)], [1.25, above, easeOut], [3.3, { x: above.x + rub, y: above.y }], [3.9, m.body(24, 108)], [5.6, m.hang("near")]]), { hz: 11 });
       m.hand("far", raise(m, "far", [0.4, 1.1, 4.8, 5.6], m.body(5, 120)), { elbow: 0.3, layer: 1 });
@@ -216,7 +215,7 @@ export const playTune: TChore = grip =>
       const { t } = m;
       const touch = m.hold(0.3, 1.3, 0.5, 0.45);
       const nod = Math.sin(t * 7.5) * m.hold(1.9, 3.3, 0.3, 0.25);
-      m.pose({ ...levelAt(m, grip.at, touch), turn: 0.62 * m.hold(0.1, 2.9, 0.4, 0.5), bend: 4 * touch + 1.5 * nod, tilt: 0.05 * touch + 0.05 * nod, headY: 1.2 * Math.abs(nod), shift: 3 * touch });
+      m.pose({ ...levelAt(m, grip.at, touch), turn: TOWARD * m.hold(0.1, 2.9, 0.4, 0.5), bend: 4 * touch + 1.5 * nod, tilt: 0.05 * touch + 0.05 * nod, headY: 1.2 * Math.abs(nod), shift: 3 * touch });
       m.hand("near", visit(m, "near", [0.1, 1, 1.3, 2.1], spot(m, grip), [[1.12, spot(m, grip, 0, 2)]]));
       if (m.passed(1.1)) grip.poke();
       m.look(grip.at, m.hold(0, 1.9, 0.3, 0.4));
@@ -234,7 +233,7 @@ export const piano: TChore = grip =>
       const on = m.hold(0.3, 8.1, 0.7, 0.6);
       const beat = (phase: number) => Math.max(0, Math.sin(t * 8.2 + phase)) * m.hold(1.3, 8, 0.15, 0.15);
       const phrase = Math.sin(t * 1.15);
-      m.pose({ ...levelAt(m, grip.at, on), turn: 0.66 * on, bend: (5 + 3.4 * phrase) * on, lean: 0.018 * phrase * on, tilt: (0.05 + 0.06 * Math.sin(t * 1.15 - 0.6)) * on, headY: 0.9 * beat(0), shift: 4 * on });
+      m.pose({ ...levelAt(m, grip.at, on), turn: TOWARD * on, bend: (5 + 3.4 * phrase) * on, lean: 0.018 * phrase * on, tilt: (0.05 + 0.06 * Math.sin(t * 1.15 - 0.6)) * on, headY: 0.9 * beat(0), shift: 4 * on });
       for (const [hand, dx, phase] of [["near", 6 + 6 * phrase, 0], ["far", -7 + 3.5 * phrase, Math.PI]] as const) m.hand(hand, visit(m, hand, [0.2, 1.15, 8.1, 9], spot(m, grip, dx, -5 * beat(phase))), { hz: 14 });
       if (m.passed(1.3)) grip.poke();
       m.look(grip.at, m.hold(0, 8.2, 0.3, 0.4) * (phrase > 0.7 ? 0.4 : 1));
@@ -252,7 +251,7 @@ export const drums: TChore = grip =>
       const on = m.hold(0.9, 7, 0.4, 0.5);
       const beat = (phase: number) => Math.max(0, Math.sin(t * 9.4 + phase)) ** 2 * m.hold(1.5, 6.8, 0.15, 0.15);
       const crash = m.hold(6.5, 7, 0.14, 0.2);
-      m.pose({ ...levelAt(m, { x: grip.at.x, y: grip.at.y - 14 }, on), turn: 0.6 * on, bend: 4 * on, twist: 0.1 * Math.sin(t * 9.4) * on, tilt: 0.06 * Math.sin(t * 4.7) * on, headY: 1.6 * beat(0), rise: 4 * crash });
+      m.pose({ ...levelAt(m, { x: grip.at.x, y: grip.at.y - 14 }, on), turn: TOWARD * on, bend: 4 * on, twist: 0.1 * Math.sin(t * 9.4) * on, tilt: 0.06 * Math.sin(t * 4.7) * on, headY: 1.6 * beat(0), rise: 4 * crash });
       const size = shown(m, 0.38, 8);
       for (const [hand, dx, phase, out] of [["near", 4, 0, 30], ["far", -15, Math.PI, 2]] as const) {
         const at = spot(m, grip, dx * m.scale, (-22 - 15 * beat(phase) - 20 * crash) * m.scale);
@@ -277,7 +276,7 @@ export const guitar: TChore = grip =>
       const on = m.hold(take + 0.5, put - 0.8, 0.4, 0.4);
       const strum = Math.sin(t * 7.2) * m.hold(2, put - 1, 0.2, 0.2);
       const sway = Math.sin(t * 1.8) * on;
-      m.pose({ ...levelAt(m, grip.at, 0.7 * down), turn: 0.6 * down + 0.08 * sway, bend: 4 * down + 2.4 * sway, lean: 0.022 * sway, tilt: 0.07 * sway + 0.05 * on, pitch: on > 0.3 ? 0.3 * on : undefined, yaw: on > 0.3 ? -0.15 * on : undefined, headY: 0.8 * Math.abs(strum) });
+      m.pose({ ...levelAt(m, grip.at, 0.7 * down), turn: TOWARD * down + 0.08 * sway, bend: 4 * down + 2.4 * sway, lean: 0.022 * sway, tilt: 0.07 * sway + 0.05 * on, pitch: on > 0.3 ? 0.3 * on : undefined, yaw: on > 0.3 ? -0.15 * on : undefined, headY: 0.8 * Math.abs(strum) });
       const at = spot(m, grip);
       const body = m.body(8, 116);
       const middle = m.path([[take, at], [take + 0.7, body], [put - 0.8, body], [put, at]]);
@@ -286,9 +285,8 @@ export const guitar: TChore = grip =>
       m.hand("far", raise(m, "far", [take + 0.1, take + 0.8, put - 0.8, put - 0.1], { x: neck.x + m.side * 3 * Math.sin(t * 1.9), y: neck.y }), { elbow: 0.9, layer: 1 });
       if (t >= take && t < put) {
         grip.lift();
-        const palm = m.palm("far");
         const slant = track(t, [[take, 0], [take + 0.7, 1], [put - 0.8, 1], [put, 0]]);
-        m.carry("far", GUITAR, { follow: 0, grip: "cover", angle: -1.05 * slant, scale: (grip.k / m.scale) * (1 - 0.22 * on), x: m.side * (middle.x - palm.x), y: middle.y - palm.y });
+        carryAt(m, "near", GUITAR, middle, { angle: -1.05 * slant, scale: (grip.k / m.scale) * (1 - 0.22 * on) });
       }
       if (t > 2 && t < put - 1 && m.every(0.9)) m.emit("note", m.body(26, 84), { vx: 20, vy: -40, size: 0.8 });
       m.look(grip.at, down);
@@ -310,7 +308,7 @@ const drink =
         const sip = m.hold(3, 3.7, 0.35, 0.4) + m.hold(4.9, 5.6, 0.35, 0.4);
         const blow = isHot ? m.hold(2.1, 2.7, 0.2, 0.2) : 0;
         const ah = m.hold(5.9, 6.5, 0.2, 0.25);
-        m.pose({ ...levelAt(m, grip.at, low), turn: 0.62 * low, bend: 4 * low, shift: 4 * low, pitch: low > 0.4 ? undefined : 0.18 * blow - 0.2 * sip, headY: blow - 0.8 * sip + 0.8 * ah, tilt: 0.06 * ah, rise: 1.5 * ah });
+        m.pose({ ...levelAt(m, grip.at, low), turn: TOWARD * low, bend: 4 * low, shift: 4 * low, pitch: low > 0.4 ? undefined : 0.18 * blow - 0.2 * sip, headY: blow - 0.8 * sip + 0.8 * ah, tilt: 0.06 * ah, rise: 1.5 * ah });
         const at = spot(m, grip);
         const rest = m.body(5, 90);
         const mouth = m.body(1, MOUTH_Y + 10);
@@ -372,7 +370,7 @@ export const arcade: TChore = grip =>
       const jab = (phase: number) => Math.max(0, Math.sin(t * 15 + phase) * Math.sin(t * 2.3 + phase)) * busy;
       const win = m.hold(7, 8.2, 0.2, 0.3);
       const dodge = Math.sin(t * 2.1) * on;
-      m.pose({ ...levelAt(m, grip.at, on), turn: 0.62 * on, bend: 5 * on + 2.5 * dodge, lean: 0.02 * dodge, tilt: 0.06 * dodge, rise: 7 * win * Math.abs(Math.sin((t - 7) * 7)) });
+      m.pose({ ...levelAt(m, grip.at, on), turn: TOWARD * on, bend: 5 * on + 2.5 * dodge, lean: 0.02 * dodge, tilt: 0.06 * dodge, rise: 7 * win * Math.abs(Math.sin((t - 7) * 7)) });
       const fist = m.body(26, 46);
       const button = spot(m, grip, 5, 3 * jab(0));
       const lever = spot(m, grip, -6 + 3 * Math.sin(t * 9) * busy, 2 * jab(2));
@@ -398,7 +396,7 @@ export const darts: TChore = grip =>
       const fling = Math.max(...throws.map(at => m.hold(at - 0.08, at + 0.25, 0.1, 0.4)));
       const on = m.hold(0.2, 5.6, 0.5, 0.6);
       const glad = m.hold(5.3, 6.6, 0.25, 0.3);
-      m.pose({ turn: 0.62 * on, twist: -0.16 * wind + 0.14 * fling, bend: -2 * wind + 5 * fling, lean: -0.015 * wind + 0.035 * fling, rise: 2 * fling + 3 * glad * Math.abs(Math.sin(t * 6)), tilt: 0.04 * on });
+      m.pose({ turn: TOWARD * on, twist: -0.16 * wind + 0.14 * fling, bend: -2 * wind + 5 * fling, lean: -0.015 * wind + 0.035 * fling, rise: 2 * fling + 3 * glad * Math.abs(Math.sin(t * 6)), tilt: 0.04 * on });
       m.step("near", { x: 6 * on });
       const [ready, back, out] = [m.body(25, 58), m.body(18, 50), m.body(62, 42)];
       const flings = throws.flatMap((when): TPathKey[] => [[when - 0.7, ready], [when - 0.2, back], [when, out, easeOut], [when + 0.22, out], [when + 0.75, m.body(28, 92)]]);
@@ -407,11 +405,11 @@ export const darts: TChore = grip =>
       const board = spot(m, grip);
       for (const [i, when] of throws.entries()) {
         const k = (t - when) / DART_FLIES;
-        if (k < 0 && t > Math.max(0.3, when - 0.95)) m.carry("near", DART, { follow: 0, scale: i ? m.span(when - 0.95, when - 0.75) : m.span(0.3, 0.5), y: 2 });
+        if (k < 0 && t > Math.max(0.3, when - 0.95)) m.carry("near", toward(m.side, DART), { follow: 0, scale: i ? m.span(when - 0.95, when - 0.75) : m.span(0.3, 0.5), y: 2 });
         // 손을 떠난 다트는 손에서 판까지의 거리만큼 옮겨 그린다.
         else if (k >= 0 && k < 1) {
           const palm = m.palm("near");
-          m.carry("near", DART, { follow: 0, grip: "rest", x: -m.side * (board.x + (i - 1) * 4 - palm.x) * k, y: (board.y + (i - 1) * 5 - palm.y) * k });
+          carryAt(m, "near", toward(m.side, DART), { x: palm.x + (board.x + (i - 1) * 4 - palm.x) * k, y: palm.y + (board.y + (i - 1) * 5 - palm.y) * k }, { grip: "rest" });
         }
         if (m.passed(when + DART_FLIES)) grip.poke();
       }
@@ -430,7 +428,7 @@ export const chess: TChore = grip =>
       const low = m.hold(0.1, 6.4, 0.7, 0.7);
       const think = m.hold(0.9, 3.6, 0.4, 0.3);
       const idea = pulse(t, 3.5, 0.6);
-      m.pose({ ...levelAt(m, grip.at, low), turn: 0.6 * low, bend: 4 * low, shift: 4 * low, tilt: 0.1 * think * Math.sin(t * 1.3), headY: -1.5 * idea });
+      m.pose({ ...levelAt(m, grip.at, low), turn: TOWARD * low, bend: 4 * low, shift: 4 * low, tilt: 0.1 * think * Math.sin(t * 1.3), headY: -1.5 * idea });
       const at = spot(m, grip);
       const moved = spot(m, grip, 9, 0);
       m.hand("near", m.path([[0.2, m.hang("near")], [0.6, m.body(28, 92)], [1, chin(m)], [3.5, chin(m)], [3.9, m.body(36, 104)], [4.5, at, easeOut], [4.7, at], [5, spot(m, grip, 4, -9)], [5.4, moved], [5.6, moved], [6.2, m.body(34, 116)], [7.2, m.hang("near")]]), { elbow: think > 0.5 ? 0.3 : undefined, layer: think > 0.3 ? 1 : 0 });
@@ -451,7 +449,7 @@ export const telescope: TChore = grip =>
       const { t } = m;
       const on = m.hold(0.3, 6.5, 0.7, 0.6);
       const pan = Math.sin((t - 1.5) * 1.3) * on;
-      m.pose({ ...levelAt(m, { x: grip.at.x, y: grip.at.y + 52 }, on), turn: 0.7 * on, bend: 9 * on + 1.5 * pan, lean: 0.03 * on, tilt: 0.12 * on, headX: 3 * on, shift: 5 * on });
+      m.pose({ ...levelAt(m, { x: grip.at.x, y: grip.at.y + 52 }, on), turn: TOWARD * on, bend: 9 * on + 1.5 * pan, lean: 0.03 * on, tilt: 0.12 * on, headX: 3 * on, shift: 5 * on });
       m.hand("near", visit(m, "near", [0.2, 1.1, 6.2, 7.2], spot(m, grip, 12, -4 + pan)), { layer: 1 });
       m.hand("far", raise(m, "far", [0.4, 1.2, 6.2, 7], spot(m, grip, 2, 8)), { elbow: 0.3, layer: 1 });
       if (m.passed(1.4)) grip.poke();
@@ -472,7 +470,7 @@ export const paint: TChore = grip =>
       const check = m.hold(5, 6.3, 0.35, 0.35);
       const brush = on * (1 - check);
       const swish = Math.sin(t * 5.6) * brush;
-      m.pose({ ...levelAt(m, grip.at, 0.8 * brush), turn: 0.62 * during(m, seconds), bend: 4 * brush - 3.5 * check + 1.2 * swish, lean: 0.02 * brush - 0.03 * check, tilt: 0.04 * brush + 0.12 * check, shift: 3 * brush - 2 * check });
+      m.pose({ ...levelAt(m, grip.at, 0.8 * brush), turn: TOWARD * during(m, seconds), bend: 4 * brush - 3.5 * check + 1.2 * swish, lean: 0.02 * brush - 0.03 * check, tilt: 0.04 * brush + 0.12 * check, shift: 3 * brush - 2 * check });
       const canvas = spot(m, grip, 7 * swish - 13 * m.scale, 11 * Math.sin(t * 0.8) - 6);
       m.hand("near", m.path([[0, m.hang("near")], [0.4, pocket(m, "near")], [0.9, m.body(30, 96)], [1.3, canvas], [4.9, canvas], [5.3, m.body(28, 84)], [6.2, m.body(28, 84)], [6.6, canvas], [9, canvas], [9.5, m.body(30, 104)], [9.9, pocket(m, "near")], [10.6, m.hang("near")]]), { hz: 11 });
       m.hand("far", m.path([[0, m.hang("far")], [0.4, pocket(m, "far")], [1, m.body(6, 108)], [9.2, m.body(6, 108)], [9.9, pocket(m, "far")], [10.6, m.hang("far")]]), { elbow: 0.3, layer: 1 });
@@ -497,7 +495,7 @@ export const warm: TChore = grip =>
       const on = m.hold(0.3, 6.9, 0.7, 0.7);
       const rub = m.hold(3.1, 4.5, 0.25, 0.25);
       const shiver = Math.sin(t * 30) * m.hold(0.6, 1.3, 0.2, 0.2);
-      m.pose({ ...levelAt(m, { x: grip.at.x, y: grip.at.y - 14 }, 0.85 * on), turn: 0.58 * on, bend: 3 * on, tilt: 0.04 * on + 0.05 * Math.sin(t * 1.1) * on, headX: 0.5 * shiver });
+      m.pose({ ...levelAt(m, { x: grip.at.x, y: grip.at.y - 14 }, 0.85 * on), turn: TOWARD * on, bend: 3 * on, tilt: 0.04 * on + 0.05 * Math.sin(t * 1.1) * on, headX: 0.5 * shiver });
       // 불에는 손을 넣지 않고 앞에서 쬔다.
       const out = clamp((spot(m, grip).x - 100) * m.side - 24, 24, 42);
       const grind = 4 * Math.sin(t * 15) * rub;
@@ -520,7 +518,7 @@ export const straighten: TChore = grip =>
       const touch = m.hold(0.6, 2.9, 0.45, 0.5);
       const check = m.hold(3.4, 4.9, 0.3, 0.35);
       const nudge = Math.sin((t - 1.3) * 4.4) * m.hold(1.3, 2.7, 0.15, 0.15);
-      m.pose({ ...levelAt(m, grip.at, touch), turn: 0.6 * during(m, seconds), bend: 3 * touch - 3 * check, lean: 0.02 * touch - 0.03 * check, tilt: 0.03 * nudge + 0.11 * check, shift: 3 * touch });
+      m.pose({ ...levelAt(m, grip.at, touch), turn: TOWARD * during(m, seconds), bend: 3 * touch - 3 * check, lean: 0.02 * touch - 0.03 * check, tilt: 0.03 * nudge + 0.11 * check, shift: 3 * touch });
       m.hand("near", visit(m, "near", [0.2, 1.15, 2.9, 3.7], spot(m, grip, 3 * nudge, -1.5 * nudge)));
       m.hand("far", raise(m, "far", [2.9, 3.6, 4.9, 5.7], m.body(-15, 110)), { elbow: 0.45 });
       if (m.passed(1.45) || m.passed(2.4)) grip.poke();
@@ -540,7 +538,7 @@ export const checkTime: TChore = grip =>
       const count = m.hold(1.5, 2.9, 0.3, 0.3);
       const tap = Math.max(0, Math.sin((t - 1.6) * 8)) * count;
       const nod = pulse(t, 3.1, 0.35) + pulse(t, 3.45, 0.35);
-      m.pose({ turn: 0.55 * on, rise: 2.5 * m.hold(0.4, 1.4, 0.3, 0.3), tilt: 0.1 * count, headY: 2 * nod, bend: 1.5 * on, bow: nod });
+      m.pose({ turn: TOWARD * on, rise: 2.5 * m.hold(0.4, 1.4, 0.3, 0.3), tilt: 0.1 * count, headY: 2 * nod, bend: 1.5 * on, bow: nod });
       m.hand("near", raise(m, "near", [0.9, 1.5, 3, 3.9], m.body(12, 76 - 3 * tap)), { elbow: 0.45, layer: 1, hz: 11 });
       m.hand("far", raise(m, "far", [0.9, 1.5, 3, 3.9], m.body(3, 92)), { elbow: 0.35, layer: 1 });
       m.look(grip.at, on * (1 - 0.5 * count));
@@ -559,7 +557,7 @@ export const wipe: TChore = grip =>
       const huff = m.hold(2.9, 3.4, 0.2, 0.2);
       const scrub = m.hold(1.3, 5.1, 0.2, 0.2) * (1 - huff);
       const [cx, cy] = [Math.cos(t * 7.5) * scrub, Math.sin(t * 7.5) * scrub];
-      m.pose({ ...levelAt(m, grip.at, on), turn: 0.62 * during(m, seconds), bend: 4 * on + 1.3 * cx + 3 * huff, twist: 0.05 * cx, tilt: 0.05 * on, shift: 3 * on, headX: 2 * huff });
+      m.pose({ ...levelAt(m, grip.at, on), turn: TOWARD * during(m, seconds), bend: 4 * on + 1.3 * cx + 3 * huff, twist: 0.05 * cx, tilt: 0.05 * on, shift: 3 * on, headX: 2 * huff });
       const rub = spot(m, grip, 7 * cx, 9 * cy);
       m.hand("near", m.path([[0, m.hang("near")], [0.4, pocket(m, "near")], [0.85, m.body(36, 100)], [1.25, rub, easeOut], [5.1, rub], [5.6, m.body(30, 108)], [6, pocket(m, "near")], [6.6, m.hang("near")]]), { hz: 13 });
       m.hand("far", raise(m, "far", [0.6, 1.2, 5.1, 5.8], m.body(-13, 112)), { elbow: 0.45 });
@@ -581,7 +579,7 @@ export const blow: TChore = grip =>
       const on = m.hold(0.1, 5, 0.5, 0.6);
       const breathe = m.hold(1, 1.5, 0.4, 0.15) + m.hold(3, 3.4, 0.3, 0.15);
       const puff = m.hold(1.7, 2.4, 0.12, 0.3) + m.hold(3.6, 4.2, 0.12, 0.3);
-      m.pose({ turn: 0.5 * on, rise: 3 * breathe + 4 * puff, stretch: 0.03 * breathe - 0.015 * puff, bend: -2 * breathe + 3.5 * puff, lean: -0.01 * breathe + 0.025 * puff, mouth: 1 + 0.3 * puff });
+      m.pose({ turn: TOWARD * on, rise: 3 * breathe + 4 * puff, stretch: 0.03 * breathe - 0.015 * puff, bend: -2 * breathe + 3.5 * puff, lean: -0.01 * breathe + 0.025 * puff, mouth: 1 + 0.3 * puff });
       for (const hand of ["near", "far"] as const) m.hand(hand, raise(m, hand, [0.3, 1, 4.3, 5.1], m.body(hand === "near" ? 15 : 3, MOUTH_Y + 11)), { elbow: 0.45, layer: 1 });
       if (m.passed(1.95) || m.passed(3.85)) grip.poke();
       if (puff > 0.6 && m.every(0.14)) m.emit("dust", m.body(20, MOUTH_Y - 8), { vx: 26, vy: -70, size: 0.5 });
@@ -600,7 +598,7 @@ export const smell: TChore = grip =>
       const on = m.hold(0.4, 4.3, 0.6, 0.6);
       const sniff = m.hold(1.4, 2, 0.35, 0.3) + m.hold(2.9, 3.6, 0.35, 0.3);
       const bloom = m.hold(4.3, 5.4, 0.25, 0.3);
-      m.pose({ ...levelAt(m, { x: grip.at.x, y: grip.at.y + 42 }, on), turn: 0.64 * on, bend: 6 * on + 2 * sniff, lean: 0.025 * on, headX: 2.5 * sniff, tilt: 0.05 * on + 0.1 * bloom, stretch: 0.02 * sniff, rise: 2 * bloom, shift: 4 * on });
+      m.pose({ ...levelAt(m, { x: grip.at.x, y: grip.at.y + 42 }, on), turn: TOWARD * on, bend: 6 * on + 2 * sniff, lean: 0.025 * on, headX: 2.5 * sniff, tilt: 0.05 * on + 0.1 * bloom, stretch: 0.02 * sniff, rise: 2 * bloom, shift: 4 * on });
       m.hand("near", visit(m, "near", [0.3, 1.1, 4, 4.9], spot(m, grip, 0, 10)));
       m.hand("far", raise(m, "far", [0.4, 1.2, 4, 5], m.body(-6, 112)), { elbow: 0.36 });
       if (sniff > 0.6) m.shut();
@@ -622,7 +620,7 @@ export const shake: TChore = grip =>
       const low = Math.max(m.hold(0.2, take, 0.5, 0.5), m.hold(put - 0.5, put + 0.1, 0.5, 0.5));
       const wag = Math.sin(t * 19) * m.hold(1.9, 2.8, 0.1, 0.1);
       const watch = m.hold(3.1, 5.3, 0.3, 0.35);
-      m.pose({ ...levelAt(m, grip.at, low), turn: 0.6 * low, bend: 3 * low + wag, headY: 1.2 * watch, tilt: 0.05 * wag + 0.07 * watch, pitch: watch > 0.2 ? 0.4 * watch : undefined });
+      m.pose({ ...levelAt(m, grip.at, low), turn: TOWARD * low, bend: 3 * low + wag, headY: 1.2 * watch, tilt: 0.05 * wag + 0.07 * watch, pitch: watch > 0.2 ? 0.4 * watch : undefined });
       const at = spot(m, grip);
       const rest = m.body(2 + 6 * wag, 84 - 7 * watch);
       const middle = m.path([[take, at], [take + 0.7, rest], [put - 0.7, rest], [put, at]]);
@@ -631,8 +629,7 @@ export const shake: TChore = grip =>
       m.hand("far", raise(m, "far", [take + 0.1, take + 0.75, put - 0.8, put - 0.1], beside(-9)), { elbow: 0.36, layer: 1, hz: 14 });
       if (t >= take && t < put) {
         grip.lift();
-        const palm = m.palm("near");
-        m.carry("near", SNOWGLOBE, { follow: 0, scale: (grip.k / m.scale) * (1 - 0.15 * m.hold(take + 0.5, put - 0.5)), grip: "cover", x: -m.side * (middle.x - palm.x), y: middle.y - palm.y, angle: 0.2 * wag });
+        carryAt(m, "near", SNOWGLOBE, middle, { scale: (grip.k / m.scale) * (1 - 0.15 * m.hold(take + 0.5, put - 0.5)), angle: 0.2 * wag });
       }
       if (watch > 0.5 && m.every(0.5)) m.emit("sparkle", m.body(6 * Math.sin(t * 9), 72), { vy: -8, size: 0.45 });
       if (m.passed(put)) grip.poke();
@@ -650,7 +647,7 @@ export const copyPaw: TChore = grip =>
       const { t } = m;
       const on = m.hold(0.3, 4, 0.4, 0.5);
       const paw = Math.sin(t * 8) * m.hold(1.2, 3.8, 0.15, 0.15);
-      m.pose({ turn: 0.5 * on, tilt: (0.06 + 0.07 * paw) * on, bend: 2 * on + 1.5 * paw, rise: 1.5 * Math.abs(paw), headY: 0.6 * Math.abs(paw) });
+      m.pose({ turn: TOWARD * on, tilt: (0.06 + 0.07 * paw) * on, bend: 2 * on + 1.5 * paw, rise: 1.5 * Math.abs(paw), headY: 0.6 * Math.abs(paw) });
       m.hand("near", raise(m, "near", [0.3, 1, 4, 4.9], m.body(29, 47 + 6 * paw)), { elbow: 0.75, hz: 13 });
       m.hand("far", raise(m, "far", [0.4, 1.1, 4, 4.9], m.body(-8, 92)), { elbow: 0.4, layer: 1 });
       if (m.passed(1.1)) grip.poke();
@@ -670,7 +667,7 @@ export const prick: TChore = grip =>
       const ouch = m.hold(1.6, 2.2, 0.06, 0.4);
       const flap = Math.sin(t * 26) * m.hold(1.75, 2.7, 0.1, 0.2);
       const cool = m.hold(3, 3.9, 0.25, 0.3);
-      m.pose({ ...levelAt(m, grip.at, creep), turn: 0.6 * m.hold(0.1, 2.6, 0.4, 0.6), bend: 4 * creep - 5 * ouch, lean: 0.02 * creep - 0.035 * ouch, rise: 5 * ouch, headY: -1.5 * ouch, tilt: 0.05 * creep - 0.05 * cool });
+      m.pose({ ...levelAt(m, grip.at, creep), turn: TOWARD * m.hold(0.1, 2.6, 0.4, 0.6), bend: 4 * creep - 5 * ouch, lean: 0.02 * creep - 0.035 * ouch, rise: 5 * ouch, headY: -1.5 * ouch, tilt: 0.05 * creep - 0.05 * cool });
       const at = spot(m, grip);
       const finger = m.body(7, MOUTH_Y + 11);
       m.hand("near", m.path([[0.1, m.hang("near")], [0.6, m.body(36, 96)], [1.5, at], [1.6, at], [1.85, m.body(24, 74), easeOut], [2.7, m.body(24 + 5 * flap, 76 + 3 * flap)], [3.1, finger], [3.9, finger], [4.9, m.hang("near")]]), { hz: 15, layer: t > 1.7 ? 1 : 0, elbow: t > 1.8 && t < 4 ? 0.45 : undefined });
@@ -696,7 +693,7 @@ export const rummage: TChore = grip =>
       const flip = (t * 1.9) % 1;
       const riffle = m.hold(1.1, 2.9, 0.1, 0.1);
       const view = m.hold(3.6, 5.1, 0.25, 0.3);
-      m.pose({ ...levelAt(m, grip.at, low), turn: 0.6 * low, bend: 4 * low, shift: 4 * low, tilt: 0.05 * low + 0.1 * view, rise: 2 * view, pitch: view > 0.3 ? 0.35 * view : undefined });
+      m.pose({ ...levelAt(m, grip.at, low), turn: TOWARD * low, bend: 4 * low, shift: 4 * low, tilt: 0.05 * low + 0.1 * view, rise: 2 * view, pitch: view > 0.3 ? 0.35 * view : undefined });
       const at = spot(m, grip, 8 * (1 - 2 * flip) * riffle, -5 * Math.sin(flip * Math.PI) * riffle);
       m.hand("near", m.path([[0.1, m.hang("near")], [0.5, m.body(38, 118)], [1, at, easeOut], [3, at], [3.6, m.body(9, 92)], [5.1, m.body(9, 92)], [5.8, at, easeOut], [6.05, at], [6.6, m.body(34, 124)], [7.4, m.hang("near")]]), { layer: view > 0.2 ? 1 : 0, hz: 11 });
       m.hand("far", raise(m, "far", [2.9, 3.6, 5, 5.7], m.body(-10, 90)), { elbow: 0.35, layer: 1 });
@@ -717,7 +714,7 @@ export const bat: TChore = grip =>
       const hits = [1.15, 2.05, 2.95];
       const on = m.hold(0.2, 3.9, 0.5, 0.6);
       const tap = Math.max(...hits.map(at => pulse(t, at - 0.22, 0.44)));
-      m.pose({ ...levelAt(m, grip.at, 0.6 * on), turn: 0.56 * on, bend: 2 * on + 3 * tap, rise: 5 * tap, tilt: 0.06 * on, headY: -1.5 * tap });
+      m.pose({ ...levelAt(m, grip.at, 0.6 * on), turn: TOWARD * on, bend: 2 * on + 3 * tap, rise: 5 * tap, tilt: 0.06 * on, headY: -1.5 * tap });
       const [low, high] = [spot(m, grip, -4, 16), spot(m, grip, 0, 2)];
       m.hand("near", m.path([[0.1, m.hang("near")], [0.5, m.body(36, 108)], ...hits.flatMap((when): TPathKey[] => [[when - 0.28, low], [when, high, easeOut], [when + 0.3, low]]), [4, m.body(34, 110)], [4.9, m.hang("near")]]), { hz: 15 });
       m.hand("far", raise(m, "far", [0.4, 1, 3.6, 4.5], m.body(-8, 94)), { elbow: 0.4, layer: 1 });
@@ -736,7 +733,7 @@ export const admire: TChore = grip =>
       const { t } = m;
       const on = m.hold(0.1, 4.6, 0.5, 0.6);
       const bob = Math.max(0, Math.sin((t - 1.4) * 5)) * m.hold(1.4, 2.9, 0.2, 0.3);
-      m.pose({ turn: 0.55 * on, rise: 3 * bob, tilt: 0.08 * Math.sin(t * 1.5) * on, bend: 2 * on, lean: 0.01 * on, headY: -1 * on });
+      m.pose({ turn: TOWARD * on, rise: 3 * bob, tilt: 0.08 * Math.sin(t * 1.5) * on, bend: 2 * on, lean: 0.01 * on, headY: -1 * on });
       for (const hand of ["near", "far"] as const) m.hand(hand, raise(m, hand, [0.5, 1.2, 4.3, 5.2], clasp(m, hand, 88 - bob)), { elbow: 0.32, layer: 1 });
       if (m.passed(2.4)) m.emit("sparkle", m.body(24, 12), { vx: 10, vy: -20, size: 0.8 });
       m.look(grip.at, on);

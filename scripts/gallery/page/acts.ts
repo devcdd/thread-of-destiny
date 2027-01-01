@@ -6,6 +6,7 @@ import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { statureOf } from "@/features/pet/stature";
 import { cellWidth, type IBoard } from "./board";
 import { passTime, reseed, rest } from "./clock";
+import { lifeClips } from "./life";
 import { type TLooks, type TWho, wornLooks } from "./looks";
 import { roomOf, type ICrop, type TStudio } from "./studio";
 import { WORLD } from "./world";
@@ -38,6 +39,8 @@ export interface IScene {
 export interface IClip {
   id: string;
   label: string;
+  /** --rows로 고를 때만 찍는다 */
+  isExtra?: boolean;
   /** cell은 그림 한 칸의 폭(CSS px)이고 looks는 세울 차림이다 */
   open: (studio: TStudio, who: TWho, cell: number, looks?: TLooks) => IScene;
 }
@@ -516,6 +519,7 @@ export const ACT_SHEETS = {
   "act-walk": { title: "걷기", clips: walkClips },
   "act-touch": { title: "손으로 만질 때", clips: touchClips },
   "act-duet": { title: "둘이 하는 동작", clips: duetClips },
+  "act-life": { title: "혼자 지내기: 가구를 쓰는 모습", clips: lifeClips },
 } satisfies Record<string, { title: string; clips: (pet: TPet) => IClip[] }>;
 
 export type TActSheet = keyof typeof ACT_SHEETS;
@@ -532,7 +536,7 @@ export const clipOf = (pet: TPet, name: string) => {
 
 const paintClips = async (board: IBoard, clips: IClip[], looks = board.looks) => {
   for (const clip of clips) {
-    if (board.rows && !board.rows.includes(clip.id)) continue;
+    if (board.rows ? !board.rows.includes(clip.id) : clip.isExtra) continue;
     board.section(clip.label);
     for (const studio of board.studios) {
       const scene = clip.open(studio, board.who, cellWidth(PER_ROW), looks);

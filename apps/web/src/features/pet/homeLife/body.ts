@@ -1,6 +1,7 @@
 import { GROUND, M } from "@/features/pet/body.js";
 import type { IPoint } from "@/features/pet/ink";
-import type { IMoves, IRoutine, IStance, THand, TPathKey } from "@/features/pet/routine";
+import type { IHeldArt } from "@/features/pet/heldProp";
+import type { ICarry, IMoves, IRoutine, IStance, THand, TPathKey } from "@/features/pet/routine";
 import { clamp, ease, easeOut } from "@/features/pet/timing";
 
 /** 혼자 하는 안무들이 같이 쓰는 몸짓. 가구의 높이가 저마다 달라서, 손이 닿을 높이를 보고 몸을 낮추거나 발돋움한다 */
@@ -72,6 +73,17 @@ export const during = (m: IMoves, seconds: number, rise = 0.45, fall = 0.55) => 
 export const shown = (m: IMoves, from: number, to: number) => m.span(from, from + 0.16) * (1 - m.span(to - 0.16, to));
 /** 물건을 꺼내고 넣는 허리 뒤 */
 export const pocket = (m: IMoves, hand: THand) => m.body(hand === "near" ? -13 : 13, 122);
+
+/** 손에 쥔 것의 가운데를 그림판의 at에 둔다. carry의 x와 y는 손을 따라 돌아서 그만큼 되돌려 넘긴다 */
+export const carryAt = (m: IMoves, hand: THand, art: IHeldArt, at: IPoint, how: Omit<ICarry, "x" | "y" | "follow"> = {}) => {
+  const palm = m.palm(hand);
+  const [dx, dy] = [at.x - palm.x, at.y - palm.y];
+  const [cos, sin] = [Math.cos(palm.angle), Math.sin(palm.angle)];
+  m.carry(hand, art, { grip: "cover", ...how, follow: 0, x: (hand === "near" ? -1 : 1) * m.side * (dx * cos + dy * sin), y: dy * cos - dx * sin });
+};
+
+/** 가구 쪽으로 돌아선 정도 */
+export const TOWARD = 0.92;
 
 /** 안무의 길이를 안에서도 쓰게 감싼다 */
 export const routine = (seconds: number, play: (m: IMoves, seconds: number) => void, more: Partial<Omit<IRoutine, "seconds" | "play">> = {}): IRoutine => ({ seconds, hit: 0, ...more, play: m => play(m, seconds) });

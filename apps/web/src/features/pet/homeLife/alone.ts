@@ -1,7 +1,7 @@
 import { M, MOUTH_Y } from "@/features/pet/body.js";
 import type { IMoves, IRoutine, THand, TPathKey } from "@/features/pet/routine";
 import { clamp, ease, easeBack, easeOut, pulse, track } from "@/features/pet/timing";
-import { chin, clasp, during, lap, pocket, raise, routine, shown } from "./body";
+import { carryAt, chin, clasp, during, lap, pocket, raise, routine, shown, TOWARD } from "./body";
 import { DUSTER, MUG, OPEN_BOOK, TURNING_BOOK } from "./things";
 
 /** 가구 없이 혼자 하는 것과, 자리에 앉아서 하는 것. 앉은 몸은 actor.ts가 접어 두어서 여기서는 윗몸과 손만 움직인다 */
@@ -44,7 +44,7 @@ export const dustWall = (): IRoutine =>
     const row = clamp((t - 1) / 3.7, 0, 1);
     const flick = Math.sin(t * 13);
     const dusty = m.hold(4.75, 5.6, 0.2, 0.2);
-    m.pose({ turn: 0.62 * on, rise: 5 * on * (1 - row), bow: 9 * on * row, bend: 4 * on, lean: 0.02 * on, twist: 0.06 * flick * on, tilt: 0.05 * on - 0.05 * dusty, headY: 0.8 * dusty });
+    m.pose({ turn: TOWARD * on, rise: 5 * on * (1 - row), bow: 9 * on * row, bend: 4 * on, lean: 0.02 * on, twist: 0.06 * flick * on, tilt: 0.05 * on - 0.05 * dusty, headY: 0.8 * dusty });
     const at = m.body(46 + 4 * flick, 24 + 62 * row);
     m.hand("near", m.path([[0, m.hang("near")], [0.4, pocket(m, "near")], [0.95, m.body(40, 40)], [1.1, at], [4.7, at], [5.05, m.body(30, 100)], [5.5, pocket(m, "near")], [6.1, m.hang("near")]]), { hz: on > 0.5 ? 12 : 8 });
     m.hand("far", raise(m, "far", [0.7, 1.2, 4.6, 5.2], m.body(-15, 112)));
@@ -69,13 +69,10 @@ export const tidyUp = (): IRoutine =>
     m.face(t > 2.9 && t < seconds - 0.2 ? "happy" : undefined);
   });
 
-/** 얼굴 앞에서 책을 받친 두 손의 가운데. 책은 가까운 손에 달아 그린다 */
+/** 가슴 앞에서 두 손으로 책을 받친다 */
 export const holdBook = (m: IMoves, k: number, y: number, flip: number | undefined) => {
-  const middle = m.body(0, y);
-  const [near, far] = [m.palm("near"), m.palm("far")];
   const art = flip === undefined ? OPEN_BOOK : TURNING_BOOK[clamp(Math.floor(flip * TURNING_BOOK.length), 0, TURNING_BOOK.length - 1)]!;
-  const center = { x: (near.x + far.x) / 2, y: middle.y };
-  m.carry("far", art, { follow: 0, scale: k, grip: "cover", x: m.side * (center.x - far.x), y: center.y - far.y });
+  carryAt(m, "near", art, m.body(0, y), { scale: k });
 };
 
 const PAGE_EVERY = 5.2;
@@ -143,7 +140,7 @@ export const sipSeated = (seconds: number): IRoutine =>
         m.hand(hand, m.path([[0.1, lap(m, hand)], [0.5, m.body(out * 20, 122)], [1.1, to, easeOut], [end, to], [end + 0.5, m.body(out * 20, 122)], [total - 0.2, lap(m, hand)]]), { elbow: 0.3, layer: 1 });
       }
       const size = m.span(0.45, 0.72) * (1 - m.span(end + 0.3, end + 0.5));
-      if (size > 0) m.carry("far", MUG, { follow: 0, scale: 1.05 * size, grip: "cover", x: m.side * (m.body(0, 0).x - m.palm("far").x), y: m.body(0, at.y).y - m.palm("far").y });
+      if (size > 0) carryAt(m, "near", MUG, m.body(0, at.y), { scale: 1.05 * size });
       if (sip > 0.8) m.shut();
       m.face(warm > 0.4 ? "yum" : undefined);
     },
@@ -216,7 +213,7 @@ export const gaze = (at: { x: number; y: number }, seconds: number, isPointing =
       const body = m.span(0.15, 0.85) * (1 - m.span(total - 0.75, total - 0.1));
       const sway = Math.sin(t * 0.9);
       const wonder = m.hold(total * 0.45, total - 1.2, 0.3, 0.3);
-      m.pose({ turn: 0.6 * body, lean: 0.012 * sway * on, bend: 1.4 * sway * on, rise: 2.4 * pulse(t, total * 0.42, 0.7), tilt: 0.09 * wonder, headY: -1 * on });
+      m.pose({ turn: TOWARD * body, lean: 0.012 * sway * on, bend: 1.4 * sway * on, rise: 2.4 * pulse(t, total * 0.42, 0.7), tilt: 0.09 * wonder, headY: -1 * on });
       m.look({ x: at.x + 9 * Math.sin(t * 0.7), y: at.y }, on);
       if (isPointing) {
         const up = m.hold(1, 2.1, 0.3, 0.35);

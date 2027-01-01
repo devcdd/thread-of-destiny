@@ -52,6 +52,7 @@ pnpm gallery film motion --clips act-duet/embrace1   # 동작 하나를 실제 �
 | `body-rear` | 뒷모습에서 머리, 모자, 안경, 상의, 하의, 든 물건을 하나씩 바꿔 입힌 것. 곧게 등을 보인 모습과 비스듬히 돌아선 모습을 나란히 놓는다. 줄은 `body-turn`에서 `eyes`와 `mouth`를 뺀 것에 목욕 차림 `bath`를 더한 것이다 |
 | `meet-way` | 공원에서 여덟 방향으로 걷고 뛰는 모습과, 멈추거나 방향을 바꿀 때 앞뒤가 바뀌는 모습. 줄은 `walk-back-right`, `run-front`, `stop-back`, `start-back`, `turn-side-back`, `turn-back-side`, `turn-front-back`, `turn-back-front`와 우산을 쓴 `rain-back`, 물건을 든 `held-back`, `both-back`, 손을 잡은 `link-back`이다. 판이 길면 아래가 잘리니 `--rows`로 나눠서 `--scale 1`은 스무 줄, `--scale 2`는 열 줄까지만 찍는다 |
 | `act-*` | 동작마다 8장을 시간 순서로 늘어놓은 것. 돌보기는 앱의 `petStage`를 그대로 돌린다. `act-walk`의 `planted`와 `plantedRun`은 카메라를 세워 둬서 디딘 발이 밀리는지 보이고, `start`, `stop`, `reverse`는 걸음이 바뀌는 때를 촘촘히 찍는다. `act-touch`는 손가락으로 누르고 당기고 들어 던지는 것을 흉내 낸다 |
+| `act-life` | 돌보기 화면을 열어 두면 캐릭터가 혼자 하는 일. 줄의 이름은 `plant-water`, `shelf-read`, `sofa-doze`, `retrotv-watch`처럼 가구와 할 일(`homeLife/furniture.ts`의 `kind`)이고, 가구 없이 하는 것은 `stretch`, `hum`처럼 할 일만 적는다. 처음에는 몇 줄만 찍고 나머지는 `--rows`로 고른다. 앞에 `night-`를 붙이면 밤이다 |
 | `act-care-close` | 돌보기를 캐릭터 가까이서 크게 본 것. 줄은 `sleep`, `walk`, `hug`, `pat`, `sing`, `love`와 `onigiri`, `donut` 같은 음식 이름이고, `low-feed`(게이지가 낮을 때), `again-pat`(이어서 누를 때), `still-sleep`(움직임 줄이기), `night-pat`(밤)처럼 앞에 말을 붙인 줄도 있다. 고친 뒤에는 `--frames 24`로 찍어 본다 |
 | `draft-lineup`, `draft-look` | 남녀가 나란히 선 모습과, 눈과 입과 옷 몇 가지를 지금 것과 시안으로 번갈아 놓은 것 |
 | `draft-acts` | 손 흔들기, 걷는 한 걸음, 만나기의 안아주기를 지금 것과 시안으로 줄마다 놓은 것. 팔과 다리의 길이, 걸을 때 손발이 움직인 폭을 재서 JSON의 `notes`에 남긴다 |

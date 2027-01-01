@@ -18,7 +18,7 @@ export interface ICrop {
 /** features/pet의 모듈을 한 벌 불러온다. draft가 있으면 server.mjs의 draftOverlay가 시안 파일을 끼운 다른 한 벌이 온다 */
 const loadPet = async (draft: string | undefined) => {
   const from = <T>(file: string) => import(/* @vite-ignore */ `/src/features/pet/${file}${draft ? `?draft=${draft}` : ""}`) as Promise<T>;
-  const [actor, canvasPainter, gpuPainter, petStage, stageRoom, stageMarks, rig, home, options, wardrobe, care, ourRoom, roomPlan, homePlan, roomArt, mood, gauges, portrait, crops] = await Promise.all([
+  const [actor, canvasPainter, gpuPainter, petStage, stageRoom, stageMarks, rig, home, options, wardrobe, care, ourRoom, roomPlan, homePlan, roomArt, mood, gauges, portrait, crops, homeLife, furnitureUses] = await Promise.all([
     from<typeof import("@/features/pet/actor")>("actor.ts"),
     from<typeof import("@/features/pet/canvasPainter")>("canvasPainter.ts"),
     from<typeof import("@/features/pet/gpu/gpuPainter")>("gpu/gpuPainter.ts"),
@@ -38,8 +38,10 @@ const loadPet = async (draft: string | undefined) => {
     from<typeof import("@/features/pet/gauges")>("gauges.ts"),
     from<typeof import("@/features/pet/portraitMount")>("portraitMount.ts"),
     from<typeof import("@/features/pet/crops")>("crops.ts"),
+    from<typeof import("@/features/pet/homeLife/homeLife")>("homeLife/homeLife.ts"),
+    from<typeof import("@/features/pet/homeLife/furniture")>("homeLife/furniture.ts"),
   ]);
-  return { ...actor, ...canvasPainter, ...gpuPainter, ...petStage, ...stageRoom, ...stageMarks, ...rig, ...home, ...options, ...wardrobe, ...care, ...ourRoom, ...roomPlan, ...homePlan, ...roomArt, ...mood, ...gauges, ...portrait, ...crops };
+  return { ...actor, ...canvasPainter, ...gpuPainter, ...petStage, ...stageRoom, ...stageMarks, ...rig, ...home, ...options, ...wardrobe, ...care, ...ourRoom, ...roomPlan, ...homePlan, ...roomArt, ...mood, ...gauges, ...portrait, ...crops, ...homeLife, ...furnitureUses };
 };
 
 /** 셰이더가 다 됐는지는 프레임마다 확인한다. 멈춰 둔 프레임을 기다리는 동안만 돌린다 */

@@ -202,6 +202,8 @@ export const createHomeLife = (painter: TPainter, { layerOf, windows, weather, n
   const remember = ({ key, kind, family }: THistory[number]) => void (past = [{ key, kind, family }, ...past].slice(0, HISTORY));
 
   return {
+    /** 지금 할 수 있는 일을 모두 준다. 갤러리와 테스트가 하나씩 골라 시킨다 */
+    optionsOf: candidatesOf,
     next(me: TMe, world: IWorld): IErrand {
       using = undefined;
       const plain = { side: world.random() < 0.5 ? -1 : 1, rest: 2.5 + world.random() * 2 } as const;

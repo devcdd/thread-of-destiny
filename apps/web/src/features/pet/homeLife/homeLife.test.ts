@@ -1,4 +1,4 @@
-import { describe, expect, it } from "vitest";
+import { describe, it } from "vitest";
 import { createActor, type IMindset, type IWorld, type TMark } from "@/features/pet/actor";
 import { HANDS } from "@/features/pet/body.js";
 import { DEFAULT_HOME, FURNITURE_LABELS, FURNITURE_ZONES } from "@/features/pet/home";

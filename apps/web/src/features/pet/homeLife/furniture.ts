@@ -19,7 +19,7 @@ export interface IUse {
   needs?: "light" | "silence";
 }
 
-const watering = (down = 0.3): IUse => ({ kind: "water", play: water, grab: [0.45, down], gap: 50, tags: ["water"] });
+const watering = (down = 0.62): IUse => ({ kind: "water", play: water, grab: [0.45, down], gap: 58, tags: ["water"] });
 const looking = (inset = 0.5, down = 0.5): IUse => ({ kind: "admire", play: admire, grab: [inset, down], isAfar: true, gap: 64, weight: 0.5 });
 const fixing = (down = 0.9): IUse => ({ kind: "straighten", play: straighten, grab: [0.25, down], tags: ["chore"] });
 const wiping = (inset = 0.4, down = 0.45): IUse => ({ kind: "wipe", play: wipe, grab: [inset, down], weight: 0.6, tags: ["chore"] });
@@ -62,10 +62,10 @@ export const USES: Record<string, readonly IUse[]> = {
   snowglobe: [{ kind: "snowglobe", play: shake, grab: [0.5, 0.5] }],
   musicbox: [spinning(0.35, 0.85)],
   cassette: [spinning(0.35, 0.3)],
-  tulips: [smelling(), watering(0.35)],
-  berryvase: [smelling(0.3), watering(0.35)],
+  tulips: [smelling(), watering()],
+  berryvase: [smelling(0.3), watering()],
   luckycat: [{ kind: "luckycat", play: copyPaw, grab: [0.5, 0.35], isAfar: true, gap: 54 }],
-  cacti: [{ kind: "cactus", play: prick, grab: [0.3, 0.4] }, watering(0.4)],
+  cacti: [{ kind: "cactus", play: prick, grab: [0.3, 0.4] }, watering()],
   glassdome: [peeking(0.5, 0.45)],
 
   lamp: [switching(0.4)],
@@ -80,7 +80,7 @@ export const USES: Record<string, readonly IUse[]> = {
   vending: [{ kind: "drink", play: soda, grab: [0.25, 0.55], tags: ["drink"] }, wiping(0.35, 0.3)],
   cabinet: [peeking(0.5, 0.35), wiping(0.4, 0.5)],
 
-  plant: [watering(0.35)],
+  plant: [watering()],
   monstera: [watering()],
   olive: [watering()],
   pampas: [wiping(0.4, 0.75), smelling(0.15)],
@@ -110,8 +110,8 @@ export const USES: Record<string, readonly IUse[]> = {
   cat: [petting(0.35, 0.35)],
   dachshund: [petting(0.3, 0.3)],
   guitar: [{ kind: "guitar", play: guitar, grab: [0.5, 0.5], gap: 38, tags: ["lively"], needs: "silence" }],
-  piano: [{ kind: "piano", play: piano, grab: [0.25, 0.45], tags: ["lively"], needs: "silence" }, { ...wiping(0.3, 0.15), weight: 0.3 }],
-  drums: [{ kind: "drums", play: drums, grab: [0.25, 0.4], tags: ["lively"], needs: "silence" }],
+  piano: [{ kind: "piano", play: piano, grab: [0.24, 0.6], tags: ["lively"], needs: "silence" }, { ...wiping(0.3, 0.15), weight: 0.3 }],
+  drums: [{ kind: "drums", play: drums, grab: [0.38, 0.4], tags: ["lively"], needs: "silence" }],
   balloons: [{ kind: "balloons", play: bat, grab: [0.25, 0.3], tags: ["lively"] }],
   tent: [peeking(0.4, 0.6)],
 
