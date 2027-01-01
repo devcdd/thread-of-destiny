@@ -62,23 +62,23 @@ const labelOf = name => {
   return (isFile(about) && JSON.parse(readFileSync(about, "utf8")).label) || name;
 };
 
-const HTML = () => `<!doctype html>
+const HTML = entry => `<!doctype html>
 <html lang="ko">
   <head><meta charset="utf-8"><link rel="icon" href="data:,"><title>그림 갤러리</title></head>
   <body>
     <script type="application/json" id="drafts">${JSON.stringify(draftNames())}</script>
     <script type="application/json" id="draft-labels">${JSON.stringify(Object.fromEntries(draftNames().map(name => [name, labelOf(name)])))}</script>
-    <script type="module" src="/@fs${path.join(HERE, "page/main.ts")}"></script>
+    <script type="module" src="/@fs${path.join(HERE, "page", entry)}"></script>
   </body>
 </html>`;
 
-const galleryPage = () => ({
+const galleryPage = entry => ({
   name: "gallery-page",
   configureServer(server) {
     server.middlewares.use(async (req, res, next) => {
       if (new URL(req.url, "http://x").pathname !== "/gallery") return next();
       try {
-        const html = await server.transformIndexHtml(req.url, HTML());
+        const html = await server.transformIndexHtml(req.url, HTML(entry));
         res.setHeader("content-type", "text/html; charset=utf-8");
         res.end(html);
       } catch (error) {
@@ -88,18 +88,21 @@ const galleryPage = () => ({
   },
 });
 
-/** isLive면 파일을 고칠 때마다 화면이 새로 고쳐진다. 찍을 때는 도중에 새로 고쳐지지 않게 끈다 */
-export const startGallery = async ({ isLive }) => {
-  const { createServer } = await import(pathToFileURL(createRequire(path.join(WEB, "package.json")).resolve("vite")).href);
+/**
+ * isLive면 파일을 고칠 때마다 화면이 새로 고쳐진다. 찍을 때는 도중에 새로 고쳐지지 않게 끈다.
+ * web에 다른 체크아웃의 apps/web을 주면 이 폴더의 화면(entry)이 그 체크아웃의 코드를 돌린다
+ */
+export const startGallery = async ({ isLive, web = WEB, entry = "main.ts" }) => {
+  const { createServer } = await import(pathToFileURL(createRequire(path.join(web, "package.json")).resolve("vite")).href);
   const server = await createServer({
-    root: WEB,
-    configFile: path.join(WEB, "vite.config.ts"),
+    root: web,
+    configFile: path.join(web, "vite.config.ts"),
     // 개발 서버와 캐시를 같이 쓰면 서로의 묶음을 지운다.
-    cacheDir: path.join(WEB, "node_modules/.vite-gallery"),
-    plugins: [draftOverlay(), galleryPage()],
+    cacheDir: path.join(web, "node_modules/.vite-gallery"),
+    plugins: [draftOverlay(), galleryPage(entry)],
     // 쓸 패키지를 뒤늦게 찾으면 묶음을 다시 만들면서 화면을 새로 고친다.
     optimizeDeps: { noDiscovery: true, include: ["react", "react/jsx-runtime", "react/jsx-dev-runtime", "react-dom"] },
-    server: { port: 5270, host: "localhost", ...(isLive ? {} : { hmr: false, watch: null }) },
+    server: { port: 5270, host: "localhost", fs: { strict: web === WEB }, ...(isLive ? {} : { hmr: false, watch: null }) },
     logLevel: "error",
   });
   await server.listen();

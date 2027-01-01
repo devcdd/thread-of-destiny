@@ -3,10 +3,12 @@
 //   pnpm gallery shoot <이름>
 //   pnpm gallery diff <앞 이름> <뒤 이름>
 //   pnpm gallery film <이름> --clips <동작>
+//   pnpm gallery perf
 
 import { parseArgs } from "node:util";
 import { compare } from "./compare.mjs";
 import { film } from "./film.mjs";
+import { measure } from "./perf.mjs";
 import { startGallery } from "./server.mjs";
 import { shoot } from "./shoot.mjs";
 
@@ -28,6 +30,12 @@ const { positionals, values } = parseArgs({
     clips: { type: "string" },
     fps: { type: "string", default: "30" },
     format: { type: "string", default: "webp" },
+    against: { type: "string" },
+    rounds: { type: "string", default: "5" },
+    slow: { type: "string", default: "1" },
+    profile: { type: "string" },
+    shots: { type: "string" },
+    memory: { type: "boolean", default: false },
   },
 });
 const [command = "open", ...names] = positionals;
@@ -52,6 +60,9 @@ const commands = {
   async diff() {
     if (names.length !== 2) throw new Error("견줄 이름을 두 개 적어 주세요. 예: pnpm gallery diff before after");
     await compare(names[0], names[1], { outName: values.out, showsAll: values.all });
+  },
+  async perf() {
+    await measure({ name: names[0], against: values.against, rows: listOf(values.rows), rounds: Number(values.rounds), slow: Number(values.slow), profile: values.profile, shots: values.shots, memory: values.memory });
   },
 };
 
