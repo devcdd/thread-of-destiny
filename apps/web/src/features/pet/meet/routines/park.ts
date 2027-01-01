@@ -62,6 +62,9 @@ export const park: TRoutines = {
           headX: -2 * back + 2 * through,
           rise: 4 * hop,
           stretch: 0.03 * back - 0.03 * through + 0.03 * hop,
+          // 물 쪽으로 비스듬히 섰다가, 어깨를 뒤로 뺐다 앞으로 틀며 던진다.
+          turn: 0.5 * m.hold(0.06, splash, 0.3, 0.34),
+          twist: -0.34 * back + 0.34 * through,
         },
         t > BACK && t < RELEASE + 0.1 ? 8 : 5,
       );
