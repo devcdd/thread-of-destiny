@@ -1254,11 +1254,12 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         target[side > 0 ? "legRy" : "legLy"] = -15 * tuck;
         target[side > 0 ? "legLy" : "legRy"] = -8 * tuck;
         // 팔은 웅크릴 때 뒤로 뺐다가 치켜올리고, 몸이 내려앉은 뒤에 늦게 떨어진다. 한쪽이 조금 늦다.
+        // 만나기에서 상대 곁에 붙어 서서도 뛰니 팔꿈치를 접어 손이 상대 얼굴까지 가지 않게 한다.
         const swing = (u: number) => track(u, [[0, 0], [leap - 0.03, -1], [leap + 0.17, 1, easeOut], [landed, 0.85], [landed + 0.26, 0]]);
         for (const [arm, fold, late, most] of [[nearArm, nearFold, 0, 1], [farArm, farFold, 0.05, 0.86]] as const) {
           const up = swing(t - late);
-          target[arm] = up < 0 ? -0.14 * up : 0.8 * most * up;
-          target[fold] = up < 0 ? 0.5 * up : 1.05 * most * up;
+          target[arm] = up < 0 ? -0.14 * up : 0.5 * most * up;
+          target[fold] = up < 0 ? 0.5 * up : 2.05 * most * up;
         }
         target.turn = side * 0.2 * ease(t / 0.2) * ease(left / 0.25);
         target.pitch = 0.16 * coil - 0.2 * tuck + 0.2 * thud;
