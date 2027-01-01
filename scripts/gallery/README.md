@@ -38,7 +38,7 @@ pnpm gallery film motion --clips act-duet/embrace1   # 동작 하나를 실제 �
 | `furniture-home`, `furniture-home-objet` | 각자의 집에 놓이는 크기의 가구와 오브제. 모든 칸의 배율이 같고 옆에 캐릭터가 선다 |
 | `furniture-home-room` | 각자의 집에 가구를 놓은 배치를 방째로 본 것. 원래 자리에 놓은 집과 끌어서 놓은 집, 앞으로 끌어올수록 커지는 정도가 나온다 |
 | `furniture-ours`, `furniture-ours-objet` | 우리 방에 놓이는 크기의 가구와 오브제 |
-| `venue` | 만나기의 장소를 휴대폰 화면째로 본 것. `--rows forest-day,spa-night`처럼 장소와 때(`day`, `golden`, `night`)를 붙여 아무 장소나 고른다. `forest-day@1880`처럼 x를 붙이면 그 자리를 가운데에 두고 찍는다 |
+| `venue` | 만나기의 장소를 휴대폰 화면째로 본 것. `--rows forest-day,spa-night`처럼 장소와 때(`day`, `golden`, `night`)를 붙여 아무 장소나 고른다. `park-night-rain`처럼 날씨(`partly`, `cloudy`, `rain`, `snow`)를 더 붙일 수 있다. `forest-day@1880`처럼 x를 붙이면 그 자리를 가운데에 두고 찍는다 |
 | `seat` | 만나기에서 앉는 자리마다 두 사람을 앉힌 모습. 한 사람 자리에는 `--who`로 고른 캐릭터가 앉는다. `--wear`와 `--mate-wear`로 키를 바꿔 볼 수 있다. 자리를 더하거나 앉는 자세를 고친 뒤 엉덩이와 발이 자리에 맞는지 본다. `--rows park/bench,lake`처럼 자리나 장소를 고른다 |
 | `seat-wear` | 하의와 다리까지 내려오는 상의마다 남녀를 바닥과 의자에 앉힌 모습. 옷을 더하거나 `features/pet/seated.ts`를 고친 뒤 다리와 자락이 접힌 모양을 본다 |
 | `meet-toy` | 만나기의 무대(`meetStage`)를 그대로 돌려 캐릭터가 놀 것마다 걸어가서 쓰는 모습을 5장씩 늘어놓은 것. 손이 물건에 닿는지 본다. 줄 이름은 `village-cat`처럼 장소와 놀 것의 id다 |

@@ -1,4 +1,4 @@
-import type { TWhen } from "@/features/pet/stageRoom";
+import type { TSky, TWhen } from "@/features/pet/stageRoom";
 import type { TVenueId } from "@/features/pet/meet/venueIds";
 import { statureOf } from "@/features/pet/stature";
 import { cellWidth, type IBoard } from "./board";
@@ -7,7 +7,7 @@ import { PLAIN } from "./looks";
 import type { TStudio } from "./studio";
 import { WORLD } from "./world";
 
-/** 만나기의 장소를 앱의 화면째로 보는 판. 줄의 이름은 "장소-때"라서 `--rows forest-day,spa-night`처럼 아무 장소나 골라 찍는다. 뒤에 `@1880`처럼 x를 붙이면 그 자리를 가운데에 두고 찍는다 */
+/** 만나기의 장소를 앱의 화면째로 보는 판. 줄의 이름은 "장소-때"라서 `--rows forest-day,spa-night`처럼 아무 장소나 골라 찍는다. `park-night-rain`처럼 날씨도 붙인다. 뒤에 `@1880`처럼 x를 붙이면 그 자리를 가운데에 두고 찍는다 */
 
 /** 휴대폰 화면에서 아래 버튼 줄을 뺀 크기(CSS px) */
 const SCREEN = { width: 390, height: 640 };
@@ -61,8 +61,8 @@ export const createMeet = async ({ kind, draft, pet }: TStudio) => {
   return { meet, painter, homes };
 };
 
-const shootVenue = ({ pet }: TStudio, { meet, painter, homes }: Awaited<ReturnType<typeof createMeet>>, id: TVenueId, when: TWhen, ratio: number, at?: number) => {
-  const sky = { kind: "clear", night: when === "night", golden: when === "golden" } as const;
+const shootVenue = ({ pet }: TStudio, { meet, painter, homes }: Awaited<ReturnType<typeof createMeet>>, id: TVenueId, when: TWhen, kind: TSky["kind"], ratio: number, at?: number) => {
+  const sky = { kind, night: when === "night", golden: when === "golden" } as const;
   const scene = meet.createScene(meet.venueOf(id, homes), { ...homes, sky }, true);
   const { venue } = scene;
   const [from, to] = venue.span;
@@ -98,10 +98,10 @@ export const paintVenues = async (board: IBoard) => {
   const meets = new Map(await Promise.all(board.studios.map(async studio => [studio, await createMeet(studio)] as const)));
   for (const row of board.rows ?? DEFAULT_ROWS) {
     const [name, at] = row.split("@");
-    const [id, when = "day"] = name!.split("-") as [TVenueId, TWhen?];
+    const [id, when = "day", kind = "clear"] = name!.split("-") as [TVenueId, TWhen?, TSky["kind"]?];
     for (const studio of board.studios) {
       reseed();
-      board.add(studio, row, row, shootVenue(studio, meets.get(studio)!, id, when, ratio, at ? Number(at) : undefined));
+      board.add(studio, row, row, shootVenue(studio, meets.get(studio)!, id, when, kind, ratio, at ? Number(at) : undefined));
       await rest();
     }
   }
