@@ -211,6 +211,7 @@ const FARM: IVenue = {
     { x: 1340, ground: 744, rx: 24, ry: 9 },
     { x: 1900, ground: 612, rx: 30, ry: 10 },
     { x: 700, ground: 606, rx: 72, ry: 10 },
+    { x: 520, ground: 610, rx: 54, ry: 8 },
   ],
   portals: [lane("toRiver", 74, "river", "toFarm", "강변 가기"), lane("toBlossom", 2126, "blossom", "toFarm", "벚꽃길 가기")],
   seats: [
@@ -279,6 +280,8 @@ const CAMP: IVenue = {
     { x: 1150, ground: 788, rx: 46, ry: 8 },
     { x: 900, ground: 640, rx: 12, ry: 6 },
     { x: 1362, ground: 700, rx: 16, ry: 7 },
+    { x: 1330, ground: 644, rx: 36, ry: 8 },
+    { x: 1440, ground: 652, rx: 26, ry: 7 },
   ],
   portals: [lane("toLake", 74, "lake", "toCamp", "호숫가 가기"), lane("toForest", 2126, "forest", "toCamp", "숲속 가기")],
   seats: [
@@ -394,6 +397,9 @@ const SPA: IVenue = {
     { x: 1660, ground: 628, rx: 90, ry: 10 },
     { x: 850, ground: 770, rx: 26, ry: 9 },
     { x: 640, ground: 640, rx: 24, ry: 8 },
+    { x: 910, ground: 640, rx: 20, ry: 7 },
+    { x: 1460, ground: 636, rx: 20, ry: 7 },
+    { x: 1850, ground: 624, rx: 40, ry: 7 },
   ],
   pools: [{ x: 1180, ground: 716, rx: 212, ry: 48, depth: POOL_DEPTH }],
   portals: [lane("toSnow", 70, "snow", "toSpa", "눈밭 가기")],
