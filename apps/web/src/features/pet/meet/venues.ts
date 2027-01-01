@@ -284,8 +284,8 @@ const aroundOf = ({ floor, blocks }: IVenue, block: IBlock, from: ISpotAt, to: I
 export const detourOf = (venue: IVenue, from: ISpotAt, to: ISpotAt): ISpotAt[] => {
   const shores = (venue.pools ?? []).filter(pool => insideOf(pool, from) <= 0 && insideOf(pool, to) <= 0).map(pool => ({ ...pool, rx: pool.rx * POOL_RIM, ry: pool.ry * POOL_RIM }));
   const fenced = shores.length ? { ...venue, blocks: [...venue.blocks, ...shores] } : venue;
-  // 물가의 돌 위에 서 있으면 돌아갈 길을 찾지 못해서, 돌 밖으로 나온 자리에서부터 잰다.
-  const route = [shores.length ? fitTo(fenced, from.x, from.ground) : from, shores.length ? fitTo(fenced, to.x, to.ground) : to];
+  // 앉아 있던 자리나 물가의 돌처럼 막힌 곳 안에서 떠나면 돌아갈 길을 찾지 못해서, 밖으로 나온 자리에서부터 잰다.
+  const route = [fitTo(fenced, from.x, from.ground), shores.length ? fitTo(fenced, to.x, to.ground) : to];
   for (let turn = 0; turn < 6; turn++) {
     const index = route.findIndex((at, i) => i > 0 && fenced.blocks.some(block => crosses(block, route[i - 1]!, at)));
     if (index < 0) break;

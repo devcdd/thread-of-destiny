@@ -251,6 +251,31 @@ describe("detourOf", () => {
       }
     }
   });
+
+  it("앉아 있던 자리에서 일어나 문과 다른 자리, 놀 것 앞까지 갈 때도 막힌 곳을 가로지르지 않는다", () => {
+    const stuck: string[] = [];
+    for (const venue of venues) {
+      for (const seat of venue.seats) {
+        for (const slot of seat.slots) {
+          const seated = { x: seat.x + slot, ground: seat.ground };
+          const start = fitTo(venue, seated.x, seated.ground);
+          // 앉은 채로 손이 닿는 것은 걸어가지 않고 그 자리에서 쓴다.
+          const things = [
+            ...venue.portals.map(portal => [portal, PORTAL_REACH] as const),
+            ...venue.seats.filter(each => each.id !== seat.id).map(each => [each, SEAT_REACH] as const),
+            ...venue.toys.map(toy => [toy, toy.reach] as const),
+          ].filter(([thing, reach]) => distanceOf(seated, thing) > reach);
+          for (const [thing, reach] of things) {
+            const { id } = thing;
+            const to = approachOf(venue, seated, thing, reach);
+            const route = [start, ...detourOf(venue, seated, to), to];
+            if (route.some((at, i) => i > 0 && !isClear(venue, route[i - 1]!, at))) stuck.push(`${venue.id}의 ${seat.id}(${slot})에서 ${id}`);
+          }
+        }
+      }
+    }
+    expect(stuck).toEqual([]);
+  });
 });
 
 describe("besideOf", () => {
