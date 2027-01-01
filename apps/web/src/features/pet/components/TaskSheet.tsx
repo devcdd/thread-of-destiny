@@ -8,7 +8,7 @@ import { haptic } from "@/shared/lib/haptics";
 import { josaRo } from "@/shared/lib/josa";
 import { BottomSheet } from "@/shared/ui/BottomSheet";
 import { LoadState } from "@/shared/ui/LoadState";
-import { cx } from "@/shared/ui/ui";
+import { Button, cx } from "@/shared/ui/ui";
 import { FindBookIcon } from "./FindArt";
 import { FiveIcon, HoldIcon, MapIcon, MinigameIcon, TalkIcon } from "./MeetIcons";
 import { ClaimedIcon, HugIcon, LoveIcon, PatIcon, TaskIcon } from "./PetIcons";
@@ -32,11 +32,12 @@ interface ITaskSheetProps {
   mateAt?: string | null;
   /** 저장하지 않은 꾸미기가 있을 때 먼저 물을 수 있게, 바로 옮기지 않고 옮기는 일을 넘긴다 */
   onGo: (go: () => void) => void;
+  onOpenGuide: () => void;
   onClose: () => void;
 }
 
 /** 오늘의 할 일 세 가지와 얼마나 했는지. 만나기에서 하는 것은 그 장소로 바로 간다 */
-export const TaskSheet = ({ partnerName, mateAt, onGo, onClose }: ITaskSheetProps) => {
+export const TaskSheet = ({ partnerName, mateAt, onGo, onOpenGuide, onClose }: ITaskSheetProps) => {
   const query = usePetTasks();
   const today = query.data;
   const isAllDone = !!today && tasksLeft(today.tasks) === 0;
@@ -44,7 +45,18 @@ export const TaskSheet = ({ partnerName, mateAt, onGo, onClose }: ITaskSheetProp
     <BottomSheet label="오늘의 할 일" onClose={onClose}>
       {close => (
         <div className="px-1 pb-1">
-          <h2 className="text-[1.05rem] font-bold">오늘의 할 일</h2>
+          <div className="flex items-center justify-between gap-3">
+            <h2 className="text-[1.05rem] font-bold">오늘의 할 일</h2>
+            <Button
+              size="sm"
+              onClick={() => {
+                close();
+                onOpenGuide();
+              }}
+            >
+              놀이 방법
+            </Button>
+          </div>
           {!today ? (
             <LoadState query={query} />
           ) : (

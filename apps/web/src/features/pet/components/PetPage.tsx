@@ -230,6 +230,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
           asksName={asksName}
           points={points}
           onOpenLevel={openLevel}
+          onOpenGuide={() => setIsGuideOpen(true)}
           onLevelUp={level => setLevelUp({ level, key: Date.now() })}
           startTab={startTab}
           startItems={startItems}

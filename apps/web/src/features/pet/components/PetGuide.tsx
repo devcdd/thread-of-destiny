@@ -1,41 +1,78 @@
-import type { ComponentType, CSSProperties } from "react";
+import { useState, type ComponentType, type CSSProperties } from "react";
+import { haptic } from "@/shared/lib/haptics";
 import { Button, Modal } from "@/shared/ui/ui";
-import { AffectionIcon, FaceIcon, HouseIcon, PatIcon, RiceBallIcon, ShopIcon } from "./PetIcons";
+import { FindBookIcon } from "./FindArt";
+import { IconTab } from "./IconTab";
+import { HoldIcon, MapIcon, MeetIcon, MinigameIcon } from "./MeetIcons";
+import { CareIcon, FaceIcon, HouseIcon, PatIcon, RiceBallIcon, RoomIcon, ShopIcon, TaskIcon } from "./PetIcons";
+
+type TIcon = ComponentType<{ className?: string }>;
 
 interface ITip {
-  icon: ComponentType<{ className?: string }>;
+  icon: TIcon;
   plate: string;
   title: string;
   text: string;
 }
 
-const tipsOf = (partnerName: string): ITip[] => [
+const careTipsOf = (partnerName: string): ITip[] => [
   { icon: PatIcon, plate: "#f3a6b8", title: "캐릭터와 놀기", text: "누르거나 머리를 문지르면 쓰다듬어요. 볼을 잡아당기거나, 집어 들었다가 놓거나, 던지며 놀 수도 있어요." },
   { icon: HouseIcon, plate: "#a8ddd0", title: "방에서 놀기", text: "방바닥을 누르면 캐릭터가 걸어오고, 가구를 누르면 가구마다 다르게 움직여요. 벽이나 바닥을 옆으로 끌면 방을 둘러봐요. 카메라를 누르면 방 전체가 보이고, 두 번 치면 캐릭터를 가까이에서 봐요." },
-  { icon: RiceBallIcon, plate: "#f5a55a", title: "돌보기", text: "아래 버튼으로 배부름, 기운, 기분 게이지를 채워요. 게이지는 시간이 지나면 조금씩 줄어요." },
-  { icon: AffectionIcon, plate: "#f6cf5f", title: "애정 레벨", text: "게이지를 채운 만큼 애정 경험치가 쌓여서 레벨이 올라요. 레벨마다 실타래 보상을 받아요." },
+  { icon: RiceBallIcon, plate: "#f5a55a", title: "돌보기와 애정 레벨", text: "아래 버튼으로 배부름, 기운, 기분 게이지를 채워요. 채운 만큼 애정 경험치가 쌓이고, 레벨이 오를 때마다 실타래를 받아요. 게이지는 시간이 지나면 조금씩 줄어요." },
+  { icon: TaskIcon, plate: "#f6cf5f", title: "오늘의 할 일", text: "오른쪽의 할 일에 날마다 세 가지가 나와요. 해내면 바로 실타래를 받고, 셋을 다 하면 더 받아요." },
   { icon: ShopIcon, plate: "#8fb4e3", title: "꾸미기", text: `왼쪽의 외형과 집 꾸미기에서 ${partnerName}님 캐릭터의 옷과 방을 꾸며 줘요. 상점에서는 받은 실타래로 새 옷과 가구를 사요.` },
   { icon: FaceIcon, plate: "#b9a4e6", title: "내 캐릭터", text: `오른쪽 위 '나'를 누르면 ${partnerName}님이 키우는 내 캐릭터를 볼 수 있어요. 내 캐릭터는 ${partnerName}님만 돌보고 꾸밀 수 있어요.` },
 ];
 
-/** 레벨 팝업에서 여는 놀이 방법. 돌보기와 게이지, 애정 레벨과 보상이 어떻게 이어지는지 알려 준다. 손짓은 캐릭터가 하루에 하나씩 말로도 알려 준다(petHints.ts) */
-export const PetGuide = ({ partnerName, onClose }: { partnerName: string; onClose: () => void }) => (
-  <Modal label="놀이 방법" title="연인 키우기는 이렇게 해요" onClose={onClose}>
-    <ul className="space-y-2">
-      {tipsOf(partnerName).map(({ icon: Icon, plate, title, text }) => (
-        <li key={title} className="game-tile flex items-start gap-3 game-corner px-3 py-2.5">
-          <span className="game-plate flex size-12 shrink-0 items-center justify-center" style={{ "--plate": plate } as CSSProperties}>
-            <Icon className="size-9" />
-          </span>
-          <span className="min-w-0 flex-1 break-keep">
-            <span className="block text-[0.95rem] font-bold">{title}</span>
-            <span className="mt-0.5 block text-[0.85rem] leading-snug text-muted">{text}</span>
-          </span>
-        </li>
-      ))}
-    </ul>
-    <Button variant="primary" onClick={onClose} className="mt-5 h-12 w-full">
-      알겠어요
-    </Button>
-  </Modal>
-);
+const meetTipsOf = (partnerName: string): ITip[] => [
+  { icon: MapIcon, plate: "#a8ddd0", title: "여러 곳 다니기", text: "오른쪽의 만나기를 누르면 내 캐릭터를 조이스틱으로 움직여요. 길목을 따라 걷거나, 왼쪽 위의 장소 이름을 눌러 동네, 공원, 바닷가 같은 곳으로 가요." },
+  { icon: HoldIcon, plate: "#f3a6b8", title: "둘이 놀기", text: `${partnerName}님 캐릭터에게 다가가면 손을 잡거나 안아 줄 수 있어요. ${partnerName}님이 없으면 오른쪽 위의 종을 눌러 불러요. 말하기로 한 말은 대화에 남아서 나중에 들어와도 봐요.` },
+  { icon: MinigameIcon, plate: "#f5a55a", title: "미니게임", text: `${partnerName}님 캐릭터에게 다가가면 카드 뒤집기, 오목, 사목을 할 수 있어요. ${partnerName}님이 만나기에 없어도 ${partnerName}님 캐릭터와 할 수 있어요.` },
+  { icon: FindBookIcon, plate: "#8fb4e3", title: "줍도감", text: "조개를 줍고 낚시를 하고 인형을 뽑아서 찾은 것을 둘이 같이 모아요. 처음 찾으면 실타래를 받아요. 오른쪽 위의 책을 누르면 모은 것이 보여요." },
+  { icon: RoomIcon, plate: "#b9a4e6", title: "우리 방", text: "둘이 함께 꾸미는 방이에요. 꾸미기를 누르고 가구를 끌어서 아무 데나 놓아요. 둘이 가진 가구를 모두 쓸 수 있어요." },
+];
+
+const TABS: { label: string; icon: TIcon; tipsOf: (partnerName: string) => ITip[] }[] = [
+  { label: "돌보기", icon: CareIcon, tipsOf: careTipsOf },
+  { label: "만나기", icon: MeetIcon, tipsOf: meetTipsOf },
+];
+
+/** 레벨 창과 오늘의 할 일에서 여는 놀이 방법. 돌보기 화면에서 하는 것과 만나기에서 하는 것을 나눠 알려 준다. 손짓은 캐릭터가 하루에 하나씩 말로도 알려 준다(petHints.ts) */
+export const PetGuide = ({ partnerName, onClose }: { partnerName: string; onClose: () => void }) => {
+  const [tab, setTab] = useState(TABS[0]!);
+  return (
+    <Modal label="놀이 방법" title="연인 키우기는 이렇게 해요" onClose={onClose}>
+      <div role="tablist" aria-label="어디에서 하는 놀이인지" className="mb-3 flex gap-2">
+        {TABS.map(item => (
+          <IconTab
+            key={item.label}
+            label={item.label}
+            isOn={item === tab}
+            onClick={() => {
+              haptic("selection");
+              setTab(item);
+            }}
+          >
+            <item.icon className="size-7" />
+          </IconTab>
+        ))}
+      </div>
+      <ul className="space-y-2">
+        {tab.tipsOf(partnerName).map(({ icon: Icon, plate, title, text }) => (
+          <li key={title} className="game-tile flex items-start gap-3 game-corner px-3 py-2.5">
+            <span className="game-plate flex size-12 shrink-0 items-center justify-center" style={{ "--plate": plate } as CSSProperties}>
+              <Icon className="size-9" />
+            </span>
+            <span className="min-w-0 flex-1 break-keep">
+              <span className="block text-[0.95rem] font-bold">{title}</span>
+              <span className="mt-0.5 block text-[0.85rem] leading-snug text-muted">{text}</span>
+            </span>
+          </li>
+        ))}
+      </ul>
+      <Button variant="primary" onClick={onClose} className="mt-5 h-12 w-full">
+        알겠어요
+      </Button>
+    </Modal>
+  );
+};

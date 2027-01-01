@@ -91,6 +91,7 @@ export const PetGame = ({
   asksName,
   points,
   onOpenLevel,
+  onOpenGuide,
   onLevelUp,
   startTab,
   startItems = [],
@@ -115,6 +116,7 @@ export const PetGame = ({
   /** 내 실타래 수 */
   points: number;
   onOpenLevel: () => void;
+  onOpenGuide: () => void;
   onLevelUp: (level: number) => void;
   /** 주소의 ?tab=. 받은 선물을 꾸미러 가거나 상점으로 바로 올 때 그 탭을 펼친다 */
   startTab?: TPetTab;
@@ -599,7 +601,7 @@ export const PetGame = ({
           onClose={() => setIsReplying(false)}
         />
       )}
-      {isTasksOpen && <TaskSheet partnerName={partnerName} mateAt={pet.meet?.partnerAt} onGo={onAskDiscard} onClose={() => setIsTasksOpen(false)} />}
+      {isTasksOpen && <TaskSheet partnerName={partnerName} mateAt={pet.meet?.partnerAt} onGo={onAskDiscard} onOpenGuide={onOpenGuide} onClose={() => setIsTasksOpen(false)} />}
       {isStatsOpen && (
         <Modal label="돌보기 통계" title={`${partnerName}에게 해 준 돌보기`} onClose={() => setIsStatsOpen(false)}>
           <HistoryList history={pet.history} />
