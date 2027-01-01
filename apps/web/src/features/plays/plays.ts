@@ -1,6 +1,7 @@
 import type { IScheduleInput } from "@/features/calendar/api";
 import { defaultRemindOf, isSameSpot, moveStartsOn, moveStartTime } from "@/features/calendar/scheduleForm";
 import { compareBySort, compareText, type TDexSort } from "@/shared/lib/dexSort";
+import { ownKeyOf } from "@/shared/lib/ownKey";
 import { storage } from "@/shared/lib/storage";
 import type { IPlayItem, IPlaySchedule, TPlayCategory } from "./api";
 
@@ -235,9 +236,9 @@ export const playsCaption = (items: IPlayItem[], today: string) => {
 const NEW_PLAY_SEEN_KEY = "tod.newPlaySeen";
 
 /** 새 항목을 "본 것"으로 열지. 이 기기에서 마지막으로 추가한 항목을 따르고, 아직 추가한 적이 없으면 "본 것"으로 연다 */
-export const lastNewPlaySeen = () => storage.get(NEW_PLAY_SEEN_KEY) !== "false";
+export const lastNewPlaySeen = (userId: string) => storage.get(ownKeyOf(NEW_PLAY_SEEN_KEY, userId)) !== "false";
 
-export const rememberNewPlaySeen = (seen: boolean) => storage.set(NEW_PLAY_SEEN_KEY, String(seen));
+export const rememberNewPlaySeen = (userId: string, seen: boolean) => storage.set(ownKeyOf(NEW_PLAY_SEEN_KEY, userId), String(seen));
 
 /** 서버의 cleanPlayTitle처럼 앞뒤와 사이의 공백을 한 칸으로 줄인다 */
 export const cleanPlayTitle = (title: string) => title.trim().split(/\s+/).join(" ");

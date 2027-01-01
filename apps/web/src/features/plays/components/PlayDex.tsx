@@ -133,9 +133,9 @@ export const PlayDex = ({
 }) => {
   const playsQuery = usePlays();
   const items = playsQuery.data?.items;
-  const [filter, setFilter] = useSessionState<TPlayCategory[]>("tod.plays.categories", raw => readFilterTags(raw, PLAY_CATEGORIES.map(each => each.id)));
+  const [filter, setFilter] = useSessionState<TPlayCategory[]>(`tod.plays.categories.${me.user.id}`, raw => readFilterTags(raw, PLAY_CATEGORIES.map(each => each.id)));
   const [query, setQuery] = useState("");
-  const [statuses, setStatuses] = useSessionState<TPlayStatus[]>("tod.plays.statuses", raw => readFilterTags(raw, PLAY_STATUSES));
+  const [statuses, setStatuses] = useSessionState<TPlayStatus[]>(`tod.plays.statuses.${me.user.id}`, raw => readFilterTags(raw, PLAY_STATUSES));
   const [sort, setSort] = usePlaySort();
   // 이 화면에서 체크를 바꾼 카드의 id와 바꾸기 전 값. 정렬이나 거르기, 찾는 말을 바꾸면 비워서 그때 다시 정렬한다.
   const [held, setHeld] = useState<ReadonlyMap<string, TPlayProgress>>(new Map());
@@ -504,7 +504,7 @@ export const PlayEditor = ({
       category: item?.category ?? ("movie" as const),
       title: item?.title ?? "",
       memo: item?.memo ?? "",
-      status: (item ? item.seenOn !== null : lastNewPlaySeen()) ? ("seen" as const) : ("wish" as const),
+      status: (item ? item.seenOn !== null : lastNewPlaySeen(me.user.id)) ? ("seen" as const) : ("wish" as const),
       seenOn: seen.day,
       seenTime: seen.time,
       place: item ? (item.place ?? null) : (initialPlace ?? null),
@@ -638,7 +638,7 @@ export const PlayEditor = ({
       } catch (reason) {
         throw new Error(`기록은 저장했는데 일정을 ${initial.watching ? "수정하지" : "등록하지"} 못했어요. ${errorText(reason)}`);
       }
-      if (!item) rememberNewPlaySeen(isSeen);
+      if (!item) rememberNewPlaySeen(me.user.id, isSeen);
       const addsWatch = watch !== undefined && !isSeen && !initial.watching;
       toast(item ? (addsWatch ? "수정하고 캘린더에도 등록했어요" : "수정했어요") : isSeen || addsWatch ? "놀도감과 캘린더에 추가했어요" : "놀도감에 추가했어요");
       onSaved?.(saved);

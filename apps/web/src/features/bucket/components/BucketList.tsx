@@ -65,7 +65,7 @@ export const BucketList = ({
   const myId = me?.user.id ?? "";
   const bucketQuery = useBucket();
   const items = bucketQuery.data?.items;
-  const [filter, setFilter] = useSessionState<TBucketCategory[]>("tod.bucket.filter", raw => readFilterTags(raw, BUCKET_CATEGORIES.map(each => each.id)));
+  const [filter, setFilter] = useSessionState<TBucketCategory[]>(`tod.bucket.filter.${myId}`, raw => readFilterTags(raw, BUCKET_CATEGORIES.map(each => each.id)));
   // undefined면 닫혀 있고, null이면 새로 만들고, 항목이면 그 항목을 고친다.
   const [editing, setEditing] = useState<IBucketItem | null>();
   // 줄에서 사진만 눌러 크게 보는 항목. 사진을 바꾸면 새 사진이 보이게 id로 들고 목록에서 다시 찾는다.

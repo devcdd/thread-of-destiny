@@ -129,8 +129,8 @@ export const FoodDex = ({
 }) => {
   const foodsQuery = useFoods();
   const items = foodsQuery.data?.items;
-  const [categoryFilter, setCategoryFilter] = useSessionState<TFoodCategory[]>("tod.foods.categories", raw => raw?.split(",").filter(Boolean) ?? []);
-  const [statuses, setStatuses] = useSessionState<TFoodEatenFilter[]>("tod.foods.statuses", raw => readFilterTags(raw, FOOD_EATEN_FILTERS));
+  const [categoryFilter, setCategoryFilter] = useSessionState<TFoodCategory[]>(`tod.foods.categories.${me.user.id}`, raw => raw?.split(",").filter(Boolean) ?? []);
+  const [statuses, setStatuses] = useSessionState<TFoodEatenFilter[]>(`tod.foods.statuses.${me.user.id}`, raw => readFilterTags(raw, FOOD_EATEN_FILTERS));
   const [sort, setSort] = useFoodSort();
   // 이 화면에서 체크를 바꾼 카드의 id와 바꾸기 전 값. 정렬이나 거르기, 찾는 말을 바꾸면 비워서 그때 다시 정렬한다.
   const [held, setHeld] = useState<ReadonlyMap<string, TFoodProgress>>(new Map());

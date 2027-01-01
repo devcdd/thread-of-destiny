@@ -269,13 +269,15 @@ describe("놀도감", () => {
 
   it("새 항목은 처음에 본 것으로 열고, 그 뒤로는 마지막으로 추가한 값을 따른다", () => {
     const saved = new Map<string, string>();
-    vi.stubGlobal("localStorage", { getItem: (key: string) => saved.get(key) ?? null, setItem: (key: string, value: string) => saved.set(key, value) });
+    vi.stubGlobal("localStorage", { getItem: (key: string) => saved.get(key) ?? null, setItem: (key: string, value: string) => saved.set(key, value), removeItem: (key: string) => saved.delete(key) });
     try {
-      expect(lastNewPlaySeen()).toBe(true);
-      rememberNewPlaySeen(false);
-      expect(lastNewPlaySeen()).toBe(false);
-      rememberNewPlaySeen(true);
-      expect(lastNewPlaySeen()).toBe(true);
+      expect(lastNewPlaySeen("u1")).toBe(true);
+      rememberNewPlaySeen("u1", false);
+      expect(lastNewPlaySeen("u1")).toBe(false);
+      rememberNewPlaySeen("u2", true);
+      expect(lastNewPlaySeen("u1")).toBe(false);
+      rememberNewPlaySeen("u1", true);
+      expect(lastNewPlaySeen("u1")).toBe(true);
     } finally {
       vi.unstubAllGlobals();
     }
