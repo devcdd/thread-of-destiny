@@ -51,6 +51,13 @@ export const FOOD: Record<string, unknown>;
 export const FRONT: Record<string, unknown>;
 export const EFFECT: Record<string, unknown>;
 export const FACE: { eyes: Record<string, unknown>; mouth: Record<string, unknown> };
+/** 깜빡일 때 눈알 대신 긋는 감은 눈. 눈알이 있는 쪽만 그린다 */
+export const lids: (hasLeft: boolean, hasRight: boolean, isLashed: boolean) => string;
+/** 화났을 때 등 뒤로 치솟는 불길의 밑동 y */
+export const FIRE_BASE: number;
+/** SVG 조각에 적힌 색을 모두 화면에 보이는 바랜 색으로 바꾼다. character와 lids는 이미 거친 것을 준다. 색 하나만 넣어도 된다 */
+export const fade: (svg: string) => string;
+/** 갈색 잉크 선을 스스로 두르고 색도 바래게 한 조각이라, 밖에서 선 색과 굵기를 정하지 않아도 된다 */
 export const character: (spec: ICharacterSpec) => string;
 /** id는 SVG filter id다. 한 문서에 여러 명을 그릴 때 겹치지 않게 다르게 준다 */
 export const svgOf: (spec: ICharacterSpec, size?: number, id?: string) => string;

@@ -5,7 +5,7 @@ import { chairOf, HOME_ROOM, homeSpotOf, rugSpotOf } from "./homePlan";
 import type { TRoomPainter } from "./roomPainter";
 
 /** 구경할 때 가구 가운데에서 옆으로 떨어져 서는 거리 */
-const BESIDE = 68;
+const BESIDE = 50;
 
 /** 집에서 캐릭터가 혼자 찾아갈 만한 곳. 놓은 가구에 앉거나 그 옆에서 구경하고, 러그에 앉거나 창밖을 본다 */
 export const homeSpotsOf = (painter: Pick<TRoomPainter, "placed" | "press" | "poke">, world: IWorld): ISpot[] => {

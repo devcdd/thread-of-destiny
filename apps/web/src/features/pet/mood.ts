@@ -37,9 +37,6 @@ export const MOOD_REPLIES: { reply: TPetMoodReply; label: string; text: string }
   { reply: "same", label: "나도!", text: "'나도!'라고 했어요" },
 ];
 
-/** 기분 표정을 작은 칸에 보여 줄 때 얼굴 둘레만 자르는 범위. 모자 윗부분은 잘린다 */
-export const MOOD_CROP = "20 6 160 150";
-
 /** 예전 화면이 모르는 새 기분이 오면 undefined라서 고르지 않은 것처럼 그린다 */
 export const moodInfoOf = (mood: TPetMood | undefined) => MOODS.find(info => info.mood === mood);
 

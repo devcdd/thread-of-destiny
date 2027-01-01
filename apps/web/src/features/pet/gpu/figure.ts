@@ -9,7 +9,7 @@ import { bendSprite, createSprite, createSpriteCache, drawSprite, rectOf, type I
  * 그래서 관절과 자세는 canvas로 그릴 때와 똑같이 움직인다
  */
 
-interface IPiece extends Pick<IPart, "part" | "role"> {
+interface IPiece extends Pick<IPart, "part"> {
   sprite: ISprite;
 }
 
@@ -29,34 +29,32 @@ interface ICast {
 const ON_SKIN = [0.72, 0.44, 0.42] as const;
 const ON_CLOTH = [0.5, 0.4, 0.56] as const;
 
-/** 부위가 그 아래 부위에 드리우는 그늘의 방향과 진하기 */
+/** 부위가 그 아래 부위에 드리우는 그늘의 방향과 진하기. canvas로 그릴 때(rig.ts의 HEAD_CAST)와 맞춘다 */
 const CASTS: Record<string, ICast> = {
-  head: { dx: 1.6, dy: 7, strength: 0.46, tint: ON_CLOTH },
-  "hood-front": { dx: 1.2, dy: 4.4, strength: 0.43, tint: ON_SKIN },
-  hat: { dx: 1, dy: 4, strength: 0.34, tint: ON_SKIN },
-  glasses: { dx: 0.6, dy: 2.2, strength: 0.19, tint: ON_SKIN },
-  torso: { dx: 0.4, dy: 3.4, strength: 0.31, tint: ON_CLOTH },
-  bottom: { dx: 0.4, dy: 3.4, strength: 0.37, tint: ON_SKIN },
-  "arm-l": { dx: 1.8, dy: 2.4, strength: 0.26, tint: ON_CLOTH },
-  "arm-r": { dx: 1.8, dy: 2.4, strength: 0.26, tint: ON_CLOTH },
-  "lift-l": { dx: 1.8, dy: 2.4, strength: 0.26, tint: ON_SKIN },
-  "lift-r": { dx: 1.8, dy: 2.4, strength: 0.26, tint: ON_SKIN },
-  "held-l": { dx: 1.6, dy: 2.8, strength: 0.28, tint: ON_CLOTH },
-  "held-r": { dx: 1.6, dy: 2.8, strength: 0.28, tint: ON_CLOTH },
-  front: { dx: 1, dy: 3, strength: 0.31, tint: ON_CLOTH },
-  food: { dx: 0.8, dy: 2.4, strength: 0.25, tint: ON_SKIN },
+  head: { dx: 0.6, dy: 2.2, strength: 0.4, tint: ON_CLOTH },
+  "hood-front": { dx: 0.5, dy: 1.8, strength: 0.4, tint: ON_SKIN },
+  hat: { dx: 0.4, dy: 1.6, strength: 0.32, tint: ON_SKIN },
+  glasses: { dx: 0.2, dy: 0.8, strength: 0.16, tint: ON_SKIN },
+  torso: { dx: 0.2, dy: 1.4, strength: 0.3, tint: ON_CLOTH },
+  bottom: { dx: 0.2, dy: 1.4, strength: 0.32, tint: ON_SKIN },
+  "arm-l": { dx: 0.7, dy: 0.9, strength: 0.24, tint: ON_CLOTH },
+  "arm-r": { dx: 0.7, dy: 0.9, strength: 0.24, tint: ON_CLOTH },
+  "lift-l": { dx: 0.7, dy: 0.9, strength: 0.24, tint: ON_SKIN },
+  "lift-r": { dx: 0.7, dy: 0.9, strength: 0.24, tint: ON_SKIN },
+  "held-l": { dx: 0.6, dy: 1.1, strength: 0.26, tint: ON_CLOTH },
+  "held-r": { dx: 0.6, dy: 1.1, strength: 0.26, tint: ON_CLOTH },
+  front: { dx: 0.4, dy: 1.2, strength: 0.28, tint: ON_CLOTH },
+  food: { dx: 0.3, dy: 1, strength: 0.22, tint: ON_SKIN },
 };
 
 /** 앞머리 그늘. 뒷머리에도 지면 둘 사이에 금이 생겨서 얼굴에서만 받는다 */
-const FRINGE_CAST = { dx: 1.6, dy: 5.4, strength: 0.43 };
+const FRINGE_CAST = { dx: 0.5, dy: 1.8, strength: 0.38 };
+/** 앞머리 그늘이 밀린 폭을 재는 이마의 한 점 */
+const FOREHEAD = [100, 30] as const;
 
-/** 창문이 비치는 가죽과 나일론 옷 */
-const LEATHERS = new Set(["leather", "padding", "raincoat", "puffervest", "wind", "leatherpants", "leatherskirt"]);
-const isLeather = (part: string, { top, bottom }: ICharacterSpec) => {
-  if (part === "torso" || part.startsWith("arm") || part.startsWith("lift")) return LEATHERS.has(top[0]);
-  return part === "bottom" && LEATHERS.has(bottom[0]);
-};
-const LIMB_GRID = 7;
+/** 휘는 그림의 격자 간격. 몸이 가늘어서 가구보다 촘촘해야 하고, 관절에서 크게 꺾이는 팔다리는 더 촘촘하게 넘긴다 */
+const GRID = 6;
+const LIMB_GRID = 3.5;
 const SPRITE_LIMIT = 70;
 const BITTEN = new Float32Array(BITES.flat());
 
@@ -66,7 +64,7 @@ const HOME: IPlace = { anchorX: 0, anchorY: 0, x: 0, y: 0, angle: 0, scale: 1, s
 const fringeShiftOf = (figure: IFigure, pose: IPose) => {
   const [front, face] = ["hair-front", "head"].map(part => {
     const at = { x: 0, y: 0 };
-    warpOf(part, figure, pose, HOME)(100, 78, at);
+    warpOf(part, figure, pose, HOME)(FOREHEAD[0], FOREHEAD[1], at);
     return at;
   });
   return [FRINGE_CAST.dx + front!.x - face!.x, FRINGE_CAST.dy + front!.y - face!.y];
@@ -82,10 +80,10 @@ export const createFigurePainter = (gpu: Gpu, programs: { figure: IProgram; figu
   /** 차림에 쓸 그림을 모은다. 아직 못 구운 조각이 있으면 비운다 */
   const gather = (look: ILook) => {
     const pieces: IPiece[] = [];
-    const parts = partsOf(look.figure, look.spec);
-    for (const { part, role, key, bake } of parts) {
-      const sprite = sprites.get(key, () => createSprite(gpu, bake(), /^(arm|lift|leg)/.test(part) ? LIMB_GRID : undefined));
-      if (sprite) pieces.push({ part, role, sprite });
+    const parts = partsOf(look.figure);
+    for (const { part, key, bake } of parts) {
+      const sprite = sprites.get(key, () => createSprite(gpu, bake(), /^(arm|lift|leg)/.test(part) ? LIMB_GRID : GRID));
+      if (sprite) pieces.push({ part, sprite });
     }
     return pieces.length === parts.length ? pieces : undefined;
   };
@@ -105,12 +103,12 @@ export const createFigurePainter = (gpu: Gpu, programs: { figure: IProgram; figu
       if (ready) worn[slot] = look;
       const all = ready ?? (worn[slot] && gather(worn[slot]));
       if (!all) return;
-      const { figure, spec } = worn[slot]!;
-      const spriteAt = (name: string) => all.find(({ part, role }) => part === name && !role)?.sprite;
+      const { figure } = worn[slot]!;
+      const spriteAt = (name: string) => all.find(({ part }) => part === name)?.sprite;
       const lifts = liftsOf(figure, pose);
       const liftedOf = (part: string) => all.find(piece => piece.part === part);
       const pieces = all.filter(({ part }) => part !== "lids" && !part.startsWith("lift"));
-      const [lids, head, torso] = ["lids", "head", "torso"].map(spriteAt);
+      const lids = spriteAt("lids");
       // 앞머리가 얼굴에 그늘을 드리운다.
       const fringe = spriteAt("hair-front");
       const fringeCast = fringe && {
@@ -119,43 +117,32 @@ export const createFigurePainter = (gpu: Gpu, programs: { figure: IProgram; figu
         u_castShift: fringeShiftOf(figure, pose),
         u_castTint: ON_SKIN,
       };
-      const isSeated = pose.sit > 0.5 && !figure.isCollapsed;
-      const isLeg = (part: string) => part.startsWith("leg");
 
-      const drawPiece = ({ part, sprite: own, role }: IPiece) => {
+      const drawPiece = ({ part, sprite: own }: IPiece) => {
         const isShut = part === "eye" && pose.blink < LID_AT;
         if (isShut && !lids) return;
         const sprite = isShut ? lids! : own;
         bendSprite(sprite, warpOf(isShut ? "eye-line" : part, figure, pose, place));
-        const cast = role ? undefined : CASTS[part];
+        const cast = CASTS[part];
         if (cast) drawSprite(gpu, programs.figureShade, target, sprite, { ...uniforms, u_shift: [cast.dx * place.scale, cast.dy * place.scale], u_tint: cast.tint, u_strength: cast.strength }, "shade");
-        const isOnFace = ON_FACE.has(part) && !!head;
-        const relief = isOnFace ? head : role === "cover" ? torso : undefined;
-        const catchesFringe = !!fringeCast && (isOnFace || part === "head");
+        const catchesFringe = !!fringeCast && (ON_FACE.has(part) || part === "head");
         drawSprite(gpu, programs.figure, target, sprite, {
           ...uniforms,
-          ...(relief ? { u_relief: relief.relief, u_reliefBox: rectOf(relief.box) } : {}),
           ...(catchesFringe ? fringeCast : {}),
           u_castStrength: !catchesFringe ? 0 : part === "eye" || part === "eye-line" ? 0.15 : FRINGE_CAST.strength,
           u_alpha: 1,
-          u_puff: isOnFace || part === "head" ? 0.72 : 1,
-          u_shine: figure.hasShine ? 1 : 0,
+          u_puff: 1,
           // back-effect는 화났을 때 등 뒤로 치솟는 불이다.
-          u_glow: part === "eye" ? 0.1 : part === "back-effect" ? 0.45 : 0,
-          u_leather: isLeather(part, spec) ? 1 : 0,
+          u_glow: part === "back-effect" ? 0.45 : 0,
           u_bites: BITTEN,
           u_biteCount: part === "food" ? pose.bites : 0,
         });
       };
 
       for (const piece of pieces) {
-        if (isSeated && isLeg(piece.part)) continue;
         const lift = lifts.get(piece.part);
         if (!lift) drawPiece(piece);
-        else if (!lift.isInFront && !piece.role) drawPiece(liftedOf(lift.arm.part)!);
-        const isLastTorso = piece.part === "torso" && pieces.findLast(({ part }) => part === "torso") === piece;
-        // 앉으면 앞으로 뻗은 신발이 옷자락 위로 올라온다.
-        if (isSeated && isLastTorso) for (const leg of pieces) if (isLeg(leg.part) && !(figure.coversShins && leg.role === "shin")) drawPiece(leg);
+        else if (!lift.isInFront) drawPiece(liftedOf(lift.arm.part)!);
       }
       for (const { arm, isInFront } of lifts.values()) if (isInFront) drawPiece(liftedOf(arm.part)!);
     },

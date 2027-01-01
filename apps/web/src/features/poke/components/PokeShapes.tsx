@@ -1,3 +1,4 @@
+import { HEAD_CENTER, M } from "@/features/pet/body.js";
 import { INK } from "@/features/pet/parts.js";
 import type { TPokeStyle } from "@/shared/lib/settings";
 
@@ -168,16 +169,21 @@ export const PokedShape = ({ style, isPressed, color }: { style: TPokeStyle; isP
   </g>
 );
 
+/** 캐릭터 머리를 그림판(0 0 200 200)에 놓는 자리. 머리 가운데가 (x, y)에 온다 */
+export const HEAD_PLACE = { x: 84, y: 122, scale: 2.5 } as const;
+/** 머리만 떠 있어서, 긴 머리카락이 뚝 끊겨 보이지 않게 턱 아래를 둥글게 자르는 모양(캐릭터 그림판 좌표) */
+export const HEAD_CLIP = `M-60 -60H260V${HEAD_CENTER[1]}H${HEAD_CENTER[0] + M.h}A${M.h} ${M.h * 0.6} 0 0 1 ${HEAD_CENTER[0] - M.h} ${HEAD_CENTER[1]}H-60Z`;
+
 /** 손끝이 닿는 자리와 물러나는 거리(dx, dy). angle은 SVG rotate 값이고, 0이면 위에서 아래로 찌른다 */
 export const HAND_PLACES = {
   cheek: { x: 131, y: 124, angle: 78, scale: 0.44, dx: 14, dy: 0 },
-  // 캐릭터는 볼 자리(그림판 볼 (134, 106))의 바깥쪽을 찌른다.
-  face: { x: 140, y: 142, angle: 78, scale: 0.44, dx: 14, dy: 0 },
+  // 캐릭터는 볼(HEAD_PLACE로 옮기면 (115, 154))의 바깥쪽을 찌른다.
+  face: { x: 127, y: 152, angle: 78, scale: 0.44, dx: 14, dy: 0 },
   mochi: { x: 100, y: 120, angle: 0, scale: 0.5, dx: 0, dy: -26 },
   // 하트는 찌르는 자리가 높아서 0.5로 그리면 물러난 손의 소매가 그림 위로 잘린다.
   heart: { x: 100, y: 102, angle: 0, scale: 0.45, dx: 0, dy: -24 },
 } as const;
 
 /** 찔린 자리에서 튀는 선. 하트는 대신 작은 하트가 튀어 오른다 */
-export const HIT_MARKS = { cheek: "M128 112l-6 -8M126 136l-6 8M118 124h-6", face: "M146 130l-6 -8M144 154l-6 8M136 142h-6", mochi: "M12 134q-6 6 0 12M188 134q6 6 0 12", heart: "" } as const;
+export const HIT_MARKS = { cheek: "M128 112l-6 -8M126 136l-6 8M118 124h-6", face: "M133 140l-6 -8M131 164l-6 8M123 152h-6", mochi: "M12 134q-6 6 0 12M188 134q6 6 0 12", heart: "" } as const;
 export const HIT_COLOR = "#f28c28";

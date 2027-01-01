@@ -1,7 +1,9 @@
 import { useEffect, useId, useMemo, useRef, type CSSProperties } from "react";
 import { cx } from "@/shared/ui/ui";
+import { CROWN, CX, GROUND, HEAD_CENTER, M } from "@/features/pet/body.js";
+import { cropOf, FACE_VIEW, WHOLE_VIEW } from "@/features/pet/crops";
 import { CLOTH_COLOR_HEX } from "@/features/pet/options";
-import { BOTTOM, character, EFFECT, FACE, FOOD, FRONT, GLASSES, HAIR_BACK, HAIR_FRONT, HAT, HELD, INK, TOP, type ICharacterSpec, type TPart } from "@/features/pet/parts.js";
+import { BOTTOM, character, EFFECT, FACE, FOOD, FRONT, GLASSES, HAIR_BACK, HAIR_FRONT, HAT, HELD, TOP, type ICharacterSpec, type TPart } from "@/features/pet/parts.js";
 
 /** 아직 캐릭터를 고르지 않은 사람에게 보여 주는 기본 차림 */
 export const DEFAULT_CHARACTER: ICharacterSpec = {
@@ -50,13 +52,12 @@ export const sanitizeCharacter = (raw: unknown): ICharacterSpec => {
   };
 };
 
-/** 온몸이 들어오는 자리 */
-const WHOLE = "-10 -44 220 264";
+const WHOLE = cropOf(WHOLE_VIEW);
 
 // 위젯과 네이티브 지도처럼 그림 문자열이 필요한 자리에 쓴다. 손그림 흔들림 필터가 모바일에서 무거워서 뺀다.
 export const plainSvgOf = (spec: ICharacterSpec, size: number, crop = WHOLE) => {
-  const [, , w = 220, h = 264] = crop.split(" ").map(Number);
-  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${crop}" width="${size}" height="${Math.round((size * h) / w)}" aria-hidden="true"><g stroke="${INK}" stroke-width="4" stroke-linecap="round" stroke-linejoin="round">${character(spec)}</g></svg>`;
+  const [, , w = 1, h = 1] = crop.split(" ").map(Number);
+  return `<svg xmlns="http://www.w3.org/2000/svg" viewBox="${crop}" width="${size}" height="${Math.round((size * h) / w)}" aria-hidden="true">${character(spec)}</svg>`;
 };
 
 // 캐릭터마다 다른 id로 깜빡임 시작을 0~4.5초 사이로 흩어 둔다.
@@ -136,40 +137,38 @@ export const withGender = (spec: ICharacterSpec, gender: "male" | "female" | nul
 export const CharacterPlaceholder = ({ label, size = 140, className }: { label: string; size?: number; className?: string }) => {
   const id = useId().replaceAll(":", "");
   return (
-    <svg viewBox="-10 -44 220 264" width={size} height={Math.round((size * 264) / 220)} role="img" aria-label={label} className={className} fill="none">
+    <svg viewBox={WHOLE} width={size} height={Math.round((size * WHOLE_VIEW[3]) / WHOLE_VIEW[2])} role="img" aria-label={label} className={className} fill="none">
       <defs>
-        <radialGradient id={`${id}-body`} cx="0.36" cy="0.2" r="0.95">
-          <stop offset="0" stopColor="#d9c8ea" />
-          <stop offset="0.5" stopColor="#ab95c6" />
-          <stop offset="1" stopColor="#7f6a9f" />
-        </radialGradient>
         <radialGradient id={`${id}-floor`}>
           <stop offset="0" stopColor="#4a3560" stopOpacity="0.4" />
           <stop offset="1" stopColor="#4a3560" stopOpacity="0" />
         </radialGradient>
+        {/* 기본 차림의 윤곽만 한 가지 색으로 칠하고 테두리를 두른다. 몸을 고치면 그림자도 같이 바뀐다. */}
+        <filter id={`${id}-shade`} x="-20%" y="-20%" width="140%" height="140%" colorInterpolationFilters="sRGB">
+          <feMorphology in="SourceAlpha" operator="dilate" radius="1" result="wide" />
+          <feFlood floodColor="#6b5789" />
+          <feComposite in2="wide" operator="in" result="edge" />
+          <feFlood floodColor="#ab95c6" />
+          <feComposite in2="SourceAlpha" operator="in" result="body" />
+          <feMerge>
+            <feMergeNode in="edge" />
+            <feMergeNode in="body" />
+          </feMerge>
+        </filter>
       </defs>
-      <ellipse cx="100" cy="214" rx="66" ry="11" fill={`url(#${id}-floor)`} />
-      <g fill={`url(#${id}-body)`} stroke="#6b5789" strokeWidth={2.4} strokeLinejoin="round">
-        <ellipse cx="84" cy="209" rx="15" ry="9" />
-        <ellipse cx="116" cy="209" rx="15" ry="9" />
-        <ellipse cx="58" cy="174" rx="10" ry="12" />
-        <ellipse cx="142" cy="174" rx="10" ry="12" />
-        <path d="M66 186c-2-20 6-34 20-36h28c14 2 22 16 20 36 -2 14-10 17-34 17s-32-3-34-17Z" />
-        <ellipse cx="100" cy="88" rx="68" ry="64" />
+      <ellipse cx={CX} cy={GROUND + 2} rx="34" ry="6" fill={`url(#${id}-floor)`} />
+      <g filter={`url(#${id}-shade)`} dangerouslySetInnerHTML={{ __html: character({ ...DEFAULT_CHARACTER, name: "" }) }} />
+      <g transform={`translate(${CX} ${HEAD_CENTER[1]}) scale(${M.h / 106}) translate(-101 -92)`}>
+        <path d="M83 76c0-11 7.6-18 17.6-18 10.4 0 17.8 6.6 17.8 16 0 13-17.4 14-17.4 28" stroke="#ffffff" strokeWidth={10} strokeLinecap="round" />
+        <circle cx="101" cy="119" r="6.4" fill="#ffffff" />
       </g>
-      <path d="M50 66c7-16 20-25 36-28" stroke="#ffffff" strokeOpacity={0.55} strokeWidth={6} strokeLinecap="round" />
-      <path d="M83 76c0-11 7.6-18 17.6-18 10.4 0 17.8 6.6 17.8 16 0 13-17.4 14-17.4 28" stroke="#ffffff" strokeWidth={10} strokeLinecap="round" />
-      <circle cx="101" cy="119" r="6.4" fill="#ffffff" />
-      <g fill="#ffe08a">
-        <path d="M176 22c1.6 7.4 3.6 9.4 11 11-7.4 1.6-9.4 3.6-11 11-1.6-7.4-3.6-9.4-11-11 7.4-1.6 9.4-3.6 11-11Z" />
-        <path d="M22 6c1.2 5.4 2.6 6.8 8 8-5.4 1.2-6.8 2.6-8 8-1.2-5.4-2.6-6.8-8-8 5.4-1.2 6.8-2.6 8-8Z" />
+      <g fill="#ffe08a" transform={`translate(${CX} ${CROWN})`}>
+        <path d="M44 4c1.2 5.4 2.6 6.8 8 8-5.4 1.2-6.8 2.6-8 8-1.2-5.4-2.6-6.8-8-8 5.4-1.2 6.8-2.6 8-8Z" />
+        <path d="M-38-14c.8 3.8 1.9 4.9 5.7 5.7-3.8.8-4.9 1.9-5.7 5.7-.8-3.8-1.9-4.9-5.7-5.7 3.8-.8 4.9-1.9 5.7-5.7Z" />
       </g>
     </svg>
   );
 };
-
-// 머리를 가운데 둔 정사각형. 모자와 머리 장식이 잘리지 않을 만큼 위를 남긴다.
-const FACE_CROP = "20 5 160 160";
 
 /** 캐릭터 얼굴만 동그랗게 잘라 그린다. character가 없으면 아직 만들기 전이라 색 없는 점선 동그라미에 물음표를 둔다 */
 export const CharacterFace = ({ character, label, color, size = 28 }: { character?: ICharacterSpec; label: string; color: string; size?: number }) =>
@@ -178,7 +177,7 @@ export const CharacterFace = ({ character, label, color, size = 28 }: { characte
       className="inline-flex shrink-0 items-center justify-center overflow-hidden rounded-full border-2 bg-card"
       style={{ width: size, height: size, borderColor: color }}
     >
-      <Character spec={character} label={label} size={size} plain crop={FACE_CROP} />
+      <Character spec={character} label={label} size={size} plain crop={cropOf(FACE_VIEW)} />
     </span>
   ) : (
     <span

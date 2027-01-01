@@ -119,8 +119,8 @@ export const castsShadow = ({ scene, bed }: IStageFrame) => scene !== "stage" &&
 /** 다 그린 장면 위에 얹을 표시를 차례로 넘긴다. 잠든 코에서 부푸는 방울도 여기에 든다 */
 export const eachMark = ({ actor, spec, bed, snore, time, marks }: IStageFrame, visit: (mark: IShownMark) => void) => {
   if (spec && bed > 0.02 && snore > 0.7) {
-    const nose = toStage(actor.place, 109, 103);
-    const r = 4.5 + Math.sin(time * 2.1) * 3;
+    const nose = toStage(actor.place, 103, 44);
+    const r = 2.4 + Math.sin(time * 2.1) * 1.8;
     visit({ mark: "bubble", color: "#eef7fd", x: nose.x + r * 0.8, y: nose.y + r * 0.35, size: r / 6, angle: 0, alpha: 1 });
   }
   marks.each(visit);

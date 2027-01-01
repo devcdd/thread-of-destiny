@@ -1,6 +1,6 @@
 import type { IWeather } from "@/features/map/api";
 import type { TPetAction } from "./api";
-import { createActor, springTo, STROLL_PACE, type ISpring, type IWorld, type TAct, type TFace, type THolding } from "./actor";
+import { BODY_HALF, createActor, springTo, STROLL_PACE, type ISpring, type IWorld, type TAct, type TFace, type THolding } from "./actor";
 import { createCanvasPainter } from "./canvasPainter";
 import type { ILamp } from "./gpu/light";
 import { createHomeDoor } from "./meet/homeDoor";
@@ -23,6 +23,10 @@ import { FULL_VIEW_MS } from "./useFullView";
 const HOME_GROUND = 296;
 /** 의자에 앉았을 때 바닥에서 뜨는 높이 */
 const CHAIR_SEAT = 25;
+/** 침대에 누울 자리. 몸을 이불 뒤로 내려서 턱이 이불 끝에 온다 */
+const BED = { x: CENTER_X, ground: 288, lift: -47 };
+/** 일어나기 이만큼(초) 전에 침대를 내리고 몸을 세운다 */
+const WAKE_SECONDS = 0.4;
 /** 바닥에 앉았을 때의 높이. 러그에 앉을 때처럼 엉덩이가 바닥에 닿게 내린다 */
 const FLOOR_SEAT = -9;
 /** 기다리면서 한 번에 앉아 있는 시간(초). 다 앉으면 일어나 두리번거리다 다시 앉는다 */
@@ -123,10 +127,10 @@ const TWICE_REACH = 44;
 const COVER_LEAD = 1.7;
 /** 구도를 옮기는 동안 한 프레임에 나아가는 시간의 상한 */
 const GLIDE_STEP_MS = 40;
-/** 서 있는 몸의 반 폭 */
-const BODY_HALF = 46;
 /** 구경할 때 방의 양 끝에서 이만큼 안쪽까지만 걷는다 */
-const CLOSE_MARGIN = 74;
+const CLOSE_MARGIN = 46;
+/** 산책할 때 둘이 화면 가운데에서 떨어져 걷는 거리 */
+const STROLL_HALF = 33;
 /** 창에서 이만큼 떨어지면 벽과 바닥이 가장 어둡다. 방의 폭에 맞추면 창 가까이까지 밝아져서 정해 둔다 */
 const DIM_AT = 420;
 
@@ -183,7 +187,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
   const houseCover = outside && createHouseCover(outside);
   const marks = createMarks();
   const actor = createActor({ x: CENTER_X, ground: HOME_GROUND });
-  const mate = createActor({ x: CENTER_X + 56, ground: HOME_GROUND, phase: 2.2 });
+  const mate = createActor({ x: CENTER_X + STROLL_HALF, ground: HOME_GROUND, phase: 2.2 });
   actor.setStill(isStill);
   mate.setStill(isStill);
 
@@ -293,7 +297,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
       right: isFitting ? CENTER_X + far : Math.min(HOME_WALK.right, right),
       front: 312 + (floorEnd - ART_HEIGHT) * 0.55,
       // 지붕과 마당은 방 위에 덮는 그림이라 들린 몸이 그 밑으로 들어가지 않게 한다.
-      top: framing === "whole" ? HOME_ROOM.ceiling + 60 : 60 - nextShot.top / nextShot.zoom,
+      top: framing === "whole" ? HOME_ROOM.ceiling + 85 : 85 - nextShot.top / nextShot.zoom,
       floor: framing === "whole" || cover.bottom > 0 ? floorEnd : undefined,
     });
   };
@@ -321,7 +325,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     cover = nextCover;
     const seen = width / target.zoom / 2;
     // 양옆에 뜬 버튼에 몸이 가리지 않는 데까지만 걷는다. 패널이 붙은 방은 카메라가 따라가지 않아서 가운데에서 양옆으로 같은 만큼만 간다.
-    standReach = Math.min(seen - Math.max(86, cover.side / target.zoom + BODY_HALF), isTall() ? 300 : CENTER_X - HOME_WALK.left);
+    standReach = Math.min(seen - Math.max(60, cover.side / target.zoom + BODY_HALF), isTall() ? 300 : CENTER_X - HOME_WALK.left);
     panLimits = panLimitsOf(width, target.zoom, HOME_ROOM);
     if (isToggled && input && !isStill) glide = { from: shot, fromPan: pan.p, fromCovered: houseShown };
     else if (!glide) {
@@ -358,7 +362,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
   const takeSnapshot = () => {
     if (isStill || view.width === 0 || !input) return;
     painter.keepScene();
-    iris = { t: 0, x: actor.place.x, y: actor.place.y - 70 };
+    iris = { t: 0, ...toStage(actor.place, 100, 100) };
     isUnfinished = true;
     covered = 0;
   };
@@ -409,9 +413,9 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     actor.settle(world);
     if (act === "stroll") {
       const hasMate = !!input?.mate;
-      actor.moveTo(CENTER_X - (hasMate ? 56 : 0), HOME_GROUND);
+      actor.moveTo(CENTER_X - (hasMate ? STROLL_HALF : 0), HOME_GROUND);
       mate.settle(world);
-      mate.moveTo(CENTER_X + 58, HOME_GROUND - 6);
+      mate.moveTo(CENTER_X + STROLL_HALF, HOME_GROUND - 6);
       mate.begin("stroll", seconds + 1);
       strolled = 0;
     } else if (act === "listen") actor.moveTo(CENTER_X, HOME_GROUND, CHAIR_SEAT);
@@ -420,7 +424,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
       snore = 0;
       // 침대는 늘 창 앞에서 올라온다. 문 앞처럼 먼 데서는 그만큼 오래 뛰어야 순간이동처럼 보이지 않는다.
       const far = Math.max(0, Math.abs(actor.place.x - CENTER_X) - 120);
-      actor.jumpTo({ x: CENTER_X, ground: 288, lift: 0 }, isStill ? 0 : 52 + far * 0.1, isStill ? 0.01 : 0.56 + far * 0.0014);
+      actor.jumpTo(BED, isStill ? 0 : 52 + far * 0.1, isStill ? 0.01 : 0.56 + far * 0.0014);
     }
     // 딴 데를 보고 있었어도 돌보는 모습은 보여야 한다.
     stay = undefined;
@@ -544,8 +548,8 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     const edges = [
       [100, crown],
       [100, 214],
-      [34, 90],
-      [166, 90],
+      [78, 38],
+      [122, 38],
     ].map(([x, y]) => toStage(actor.place, x!, y!));
     const high = edges.reduce((best, p) => (p.y < best.y ? p : best));
     const low = Math.max(...edges.map(p => p.y));
@@ -556,7 +560,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     const middle = toStage(actor.place, 100, 110).x;
     events.onAnchor({
       x: (middle + (high.x - middle) * 0.5 + view.originX) * shot.zoom,
-      top: ((isLying ? toStage(actor.place, 100, 104).y : high.y) + view.originY - 4 - handRise) * shot.zoom,
+      top: ((isLying ? toStage(actor.place, 100, 150).y : high.y) + view.originY - 4 - handRise) * shot.zoom,
       bottom: (low + view.originY + 4) * shot.zoom,
       isUp: (actor.mode === "held" || actor.mode === "air") && actor.lift > 30,
       zoom: shot.zoom,
@@ -583,7 +587,8 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     world.hasMusic = house.hasMusic;
     const isSleeping = actor.act === "sleep";
     const sleepLeft = sleepLeftOf();
-    springTo(bed, sleepLeft > 0.4 ? 1 : 0, 2.2, 0.82, dt);
+    springTo(bed, sleepLeft > WAKE_SECONDS ? 1 : 0, 2.2, 0.82, dt);
+    if (isSleeping && sleepLeft <= WAKE_SECONDS && sleepLeft + dt > WAKE_SECONDS) actor.jumpTo({ ...BED, lift: 0 }, 0, WAKE_SECONDS);
     springTo(darkness, darknessGoal(), 1.1, 1, dt);
     waitOnFloor();
     actor.update(dt, world);
@@ -600,7 +605,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     if (isSleeping && bed.p > 0.8 && sleepLeft > 0.6) {
       snore += dt;
       if (Math.floor(snore / 0.62) !== Math.floor((snore - dt) / 0.62)) {
-        const at = toStage(actor.place, 142, 48);
+        const at = toStage(actor.place, 120, 22);
         marks.emit("sleep", at.x, at.y, { vx: 16, vy: -26, size: 0.9 });
       }
     }
@@ -760,7 +765,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
       const result = actor.drag(x, y, now, world);
       if (result === "lifted") events.onSay(pick(LIFT_LINES));
       else if (result === "rubbed") {
-        const at = toStage(actor.place, 60 + Math.random() * 80, 20);
+        const at = toStage(actor.place, 82 + Math.random() * 36, 14);
         marks.emit("heart", at.x, at.y);
         events.onHaptic("soft");
         events.onRub();

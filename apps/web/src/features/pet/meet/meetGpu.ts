@@ -1,3 +1,4 @@
+import { HEAD_CENTER } from "@/features/pet/body.js";
 import type { ITarget, TUniforms } from "@/features/pet/gpu/gl";
 import { createGpuPainter } from "@/features/pet/gpu/gpuPainter";
 import { lampUniforms, outdoorLight, roomLight, type ILamp } from "@/features/pet/gpu/light";
@@ -212,7 +213,7 @@ export const createMeetGpu = async (canvas: HTMLCanvasElement, top: HTMLCanvasEl
     const lightAt = lightOf(frame);
     const lamps = scene.isNight ? scene.glows(frame.darkness).filter(({ ground, r }) => ground !== undefined && r > 40) : [];
     const mine = frame.actors.find(shown => shown.isMine) ?? frame.actors[0]!;
-    const face = toStage(mine.actor.place, 100, 90);
+    const face = toStage(mine.actor.place, HEAD_CENTER[0], HEAD_CENTER[1]);
     const dusk = [face.x, face.y, ...(scene.venue.isHome ? HOME_VEIL : VEIL).map(strength => frame.darkness * strength)];
     // 장소에서 가장 크게 보일 때에 맞춰 두면 걸어 다니는 동안 장을 다시 만들지 않는다.
     const side = Math.ceil(REACH * 2 * scene.venue.scale[1] * k);

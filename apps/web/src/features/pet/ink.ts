@@ -400,7 +400,8 @@ const collect = (nodes: INode[], options: IInkOptions) => {
       // 자르는 모양은 적힌 자리가 아니라 쓰는 쪽의 좌표를 따른다.
       const shapes: IInk[] = [];
       for (const child of clips.get(clipId) ?? []) visit(child, { ...style, clip: undefined }, shapes);
-      style.clip = shapes;
+      // 자른 묶음 안에서 또 자르면 둘 다 지켜야 한다.
+      style.clip = [...(from.clip ?? []), ...shapes];
     }
     const trace = traceOfNode(node);
     if (trace?.ops.length) into.push(inkOf(trace, style, options));
@@ -526,6 +527,19 @@ export const strokeInk = (ctx: CanvasRenderingContext2D, ink: IInk, path: Path2D
   if (ink.dash) ctx.setLineDash([]);
 };
 
+/** 이어지는 조각들이 같은 모양으로 잘리면 한 번만 자른다. 긴 머리는 자르는 모양의 점이 수천 개라 조각마다 자르면 느리다. 다 그리면 undefined로 불러서 푼다 */
+export const createClipper = (ctx: CanvasRenderingContext2D, warp?: TWarp) => {
+  let held: IInk["clip"];
+  return (clip: IInk["clip"]) => {
+    if (clip === held) return;
+    if (held) ctx.restore();
+    held = clip;
+    if (!clip) return;
+    ctx.save();
+    for (const shape of clip) ctx.clip(pathOf(shape, warp), shape.rule);
+  };
+};
+
 /** 화면을 넉넉히 덮는 크기. 구멍 뚫린 넓은 면을 만들 때 쓴다 */
 export const FAR = 4000;
 
@@ -566,16 +580,14 @@ export const boxOf = (inks: IInk[]): IBox => {
 
 /** 휘지 않는 그림을 그대로 그린다. 가구, 떠오르는 표시처럼 부위가 없는 것에 쓴다. shade를 주면 큰 조각에 그늘을 넣는다 */
 export const drawInks = (ctx: CanvasRenderingContext2D, inks: IInk[], { warp, scale = 1, alpha = 1, shade }: { warp?: TWarp; scale?: number; alpha?: number; shade?: string } = {}) => {
+  const clipTo = createClipper(ctx, warp);
   for (const ink of inks) {
     const path = pathOf(ink, warp);
-    if (ink.clip) {
-      ctx.save();
-      for (const clip of ink.clip) ctx.clip(pathOf(clip, warp), clip.rule);
-    }
+    clipTo(ink.clip);
     fillInk(ctx, ink, path, alpha);
     if (shade && ink.fill && ink.area > 240 && ink.fillOpacity > 0.9) shadePath(ctx, path, ink.rule, 3.4 * scale, shade);
     strokeInk(ctx, ink, path, scale, alpha);
-    if (ink.clip) ctx.restore();
   }
+  clipTo(undefined);
   ctx.globalAlpha = 1;
 };

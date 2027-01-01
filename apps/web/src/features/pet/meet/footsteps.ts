@@ -1,4 +1,5 @@
 import { strideSeconds, type TActor } from "@/features/pet/actor";
+import { M } from "@/features/pet/body.js";
 import type { TSurface } from "./groundPainter";
 import type { ISceneView } from "./venuePieces";
 import type { TVenueId } from "./venueIds";
@@ -53,7 +54,7 @@ interface IFleck {
 }
 
 /** 두 발 사이의 반(캐릭터 좌표) */
-const HALF_STANCE = 15;
+const HALF_STANCE = M.ax;
 const PRINT_LIMIT = 60;
 const FLECK_LIMIT = 50;
 
@@ -130,7 +131,7 @@ export const createFootsteps = (random: () => number = Math.random) => {
           if (speed > 60 || random() < 0.4) kickUp(at, ground, scale, dx, 1);
         }
       }
-      if (last.lift > 14 && lift <= 3) for (const side of [-1, 1]) kickUp(x + side * HALF_STANCE * scale, ground, scale * 1.15, -side, 2);
+      if (last.lift > 14 && lift <= 3 && !isSeated) for (const side of [-1, 1]) kickUp(x + side * HALF_STANCE * scale, ground, scale * 1.15, -side, 2);
       last.lift = lift <= 3 ? 0 : Math.max(last.lift, lift);
       last.x = x;
       last.ground = ground;
@@ -161,11 +162,11 @@ export const createFootsteps = (random: () => number = Math.random) => {
           const alpha = Math.min(1, (1 - age / print.life) * 2.2);
           ctx.fillStyle = `rgba(${print.rim}, ${alpha * 0.75})`;
           ctx.beginPath();
-          ctx.ellipse(x - 0.8 * size, y + 1.5 * size, 10.6 * size, 5.1 * size, 0, 0, Math.PI * 2);
+          ctx.ellipse(x - 0.8 * size, y + 1.5 * size, 6.6 * size, 3.4 * size, 0, 0, Math.PI * 2);
           ctx.fill();
           ctx.fillStyle = `rgba(${print.shade}, ${alpha * 0.5})`;
           ctx.beginPath();
-          ctx.ellipse(x, y, 9.6 * size, 4.3 * size, 0, 0, Math.PI * 2);
+          ctx.ellipse(x, y, 5.9 * size, 2.8 * size, 0, 0, Math.PI * 2);
           ctx.fill();
         }
       for (const { x, y, size, age, life, color, angle } of flecks) {

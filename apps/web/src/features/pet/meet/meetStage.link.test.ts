@@ -1,5 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
-import type { TActor } from "@/features/pet/actor";
+import { LINK_GAP, type TActor } from "@/features/pet/actor";
+import { M } from "@/features/pet/body.js";
 import { sanitizeCharacter } from "@/features/pet/components/Character";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { DEFAULT_HOME } from "@/features/pet/home";
@@ -37,9 +38,6 @@ vi.mock("./meetPainter", async original => {
   };
 });
 
-const LINK_UNITS = 118;
-/** 그림판에서 머리가 가운데에서 옆으로 나온 폭 */
-const HEAD_HALF = 67;
 let frames: ((now: number) => void)[] = [];
 let now = 0;
 /** 걷는 동안 자리를 올리는 간격(ms). 요청이 느린 기기에서는 답을 기다리느라 이보다 벌어진다 */
@@ -130,7 +128,7 @@ const pair = (delay = 100, looks: [ICharacterSpec, ICharacterSpec] = [SLIM, SLIM
 };
 
 const apartOn = (screen: IScreen) => Math.abs(screen.me.x - screen.mate.x);
-const gapOn = (screen: IScreen) => LINK_UNITS * (screen.me.place.scale ?? 1);
+const gapOn = (screen: IScreen) => LINK_GAP * (screen.me.place.scale ?? 1);
 
 beforeEach(() => {
   frames = [];
@@ -169,9 +167,9 @@ describe("들어와 있는 상대와 손잡고 걷기", () => {
       });
       a.stage.steer(0, 0);
       expect(Math.abs(a.me.x - from)).toBeGreaterThan(300);
-      // 손을 잡는 자세는 손이 닿는 거리에서 0.29배 넘게 벌어지면 풀린다.
-      expect(off.a, `끄는 화면, ${delay}ms`).toBeLessThan(gap * 0.25);
-      expect(off.b, `따라가는 화면, ${delay}ms`).toBeLessThan(gap * 0.25);
+      // 손을 잡는 자세는 손이 닿는 거리에서 0.35배 넘게 벌어지면 풀린다. 소식이 늦는 동안 걷는 폭은 간격과 상관없이 10쯤이다.
+      expect(off.a, `끄는 화면, ${delay}ms`).toBeLessThan(gap * 0.28);
+      expect(off.b, `따라가는 화면, ${delay}ms`).toBeLessThan(gap * 0.28);
       run(5);
       for (const screen of [a, b]) expect(Math.abs(apartOn(screen) - gap), `선 뒤, ${delay}ms`).toBeLessThan(gap * 0.12);
       expect(Math.abs(Math.abs(a.me.x - b.me.x) - gap)).toBeLessThan(gap * 0.12);
@@ -256,7 +254,7 @@ describe("들어와 있는 상대와 손잡고 걷기", () => {
     const centerOf = (screen: IScreen) => (screen.views.at(-1)!.left + screen.views.at(-1)!.right) / 2;
     for (const screen of [a, b]) expect(Math.abs(centerOf(screen) - (screen.me.x + screen.mate.x) / 2)).toBeLessThan(2);
     const away = Math.sign(a.me.x - a.mate.x);
-    const head = HEAD_HALF * a.me.place.scale;
+    const head = M.a * a.me.place.scale;
     /** 앞선 사람의 머리 끝이 화면 끝에서 떨어진 거리 가운데 가장 작은 것 */
     const room = { lead: Infinity, follow: Infinity };
     const from = a.me.x;
@@ -362,8 +360,8 @@ describe("상대 캐릭터와 혼자 하는 미니게임", () => {
   /** 얼굴을 가리지 않게 옆으로 떨어져 나란히 서 있는지 */
   const expectBeside = ({ me, mate }: IScreen) => {
     const scale = me.place.scale ?? 1;
-    expect(Math.abs(me.x - mate.x) / scale).toBeGreaterThan(110);
-    expect(Math.abs(me.x - mate.x) / scale).toBeLessThan(190);
+    expect(Math.abs(me.x - mate.x) / scale).toBeGreaterThan(56);
+    expect(Math.abs(me.x - mate.x) / scale).toBeLessThan(100);
     expect(Math.abs(me.ground - mate.ground)).toBeLessThan(50);
   };
 

@@ -1,12 +1,13 @@
 import { createElement, type ReactNode } from "react";
 import { bakeLater } from "@/features/pet/bakeQueue";
+import { HEAD_CENTER } from "@/features/pet/body.js";
 import type { TSunFrom } from "@/features/pet/gpu/lightOnce";
 import { inkOfNode } from "@/features/pet/ink";
 import { sculpt } from "@/features/pet/meet/sculpt";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { bakePortrait } from "@/features/pet/portraitMount";
 import type { TPokeStyle } from "@/shared/lib/settings";
-import { HandShape, PokedShape } from "./components/PokeShapes";
+import { HandShape, HEAD_CLIP, HEAD_PLACE, PokedShape } from "./components/PokeShapes";
 
 /** 콕 찌르기 그림을 캐릭터와 같은 빛으로 굽는다. 찔리는 쪽은 누르기 전과 누른 뒤 두 장이고 손은 한 장이다 */
 
@@ -15,8 +16,6 @@ const SUN: TSunFrom = [-0.46, -0.62, 0.635];
 export const POKED_VIEW = [-24, -4, 232, 196] as const;
 /** 손끝이 (0, 0)인 손 그림의 자리 */
 export const HAND_VIEW = [-182, -46, 188, 108] as const;
-/** 캐릭터 머리는 그림판의 (100, 84)를 (84, 122)에 두고 0.93배로 그린다 */
-const HEAD = { x: 100, y: 84, toX: 84, toY: 122, scale: 0.93 };
 
 export interface IPokePictures {
   hand: HTMLCanvasElement;
@@ -40,10 +39,16 @@ const bakeShape = (node: ReactNode, [left, top, width, height]: readonly [number
     });
   });
 
-const bakeHead = (face: ICharacterSpec, isPressed: boolean, ratio: number) => {
+const bakeHead = async (face: ICharacterSpec, isPressed: boolean, ratio: number) => {
   const [left, top, width, height] = POKED_VIEW;
-  const view = [(left - HEAD.toX) / HEAD.scale + HEAD.x, (top - HEAD.toY) / HEAD.scale + HEAD.y, width / HEAD.scale, height / HEAD.scale];
-  return bakePortrait({ ...face, name: "", left: undefined, right: undefined, both: undefined, ...(isPressed ? { eyes: "squeeze", mouth: "open" } : {}) }, view, Math.round(width * ratio), true);
+  const { x, y, scale } = HEAD_PLACE;
+  const view = [(left - x) / scale + HEAD_CENTER[0], (top - y) / scale + HEAD_CENTER[1], width / scale, height / scale] as const;
+  const canvas = await bakePortrait({ ...face, name: "", left: undefined, right: undefined, both: undefined, ...(isPressed ? { eyes: "squeeze", mouth: "open" } : {}) }, view, Math.round(width * ratio), true);
+  const ctx = canvas.getContext("2d")!;
+  ctx.setTransform(ratio * scale, 0, 0, ratio * scale, -view[0] * ratio * scale, -view[1] * ratio * scale);
+  ctx.globalCompositeOperation = "destination-in";
+  ctx.fill(new Path2D(HEAD_CLIP));
+  return canvas;
 };
 
 /** ratio는 그림판 한 칸을 구울 화소 수고, color는 하트에 칠할 실 색이다 */

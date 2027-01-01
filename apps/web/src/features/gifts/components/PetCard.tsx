@@ -48,7 +48,7 @@ export const PetCard = ({
         </span>
       </span>
       <span className="absolute inset-x-0 bottom-[3%] flex justify-center">
-        <span aria-hidden className="absolute bottom-1 h-4 w-28 rounded-[50%] bg-[radial-gradient(closest-side,rgb(72_42_48/0.34),transparent)]" />
+        <span aria-hidden className="absolute bottom-1 h-3 w-14 rounded-[50%] bg-[radial-gradient(closest-side,rgb(72_42_48/0.34),transparent)]" />
         {spec === null ? (
           <CharacterPlaceholder label={`${partnerName}의 캐릭터, 아직 성별을 고르지 않았어요`} size={STAGE_SIZE} />
         ) : (

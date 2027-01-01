@@ -1,5 +1,6 @@
-import { createActor, DUET_VARIANTS, LINK_GAP, springTo, type ISpring, type IWorld, type TActor } from "@/features/pet/actor";
+import { createActor, DUET_VARIANTS, DUO_GAP, LINK_GAP, springTo, type ISpring, type IWorld, type TActor } from "@/features/pet/actor";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
+import { GROUND, HEAD_CENTER, M } from "@/features/pet/body.js";
 import { FACES, holdingOf } from "@/features/pet/petStage";
 import { figureOf } from "@/features/pet/rig";
 import { createMarks } from "@/features/pet/stageMarks";
@@ -132,21 +133,22 @@ const NEAR = 150;
 /** 나온 버튼은 이만큼 멀어져야 들어간다. 나오는 거리와 같으면 경계에 섰을 때 깜빡인다 */
 const FAR = 205;
 /** 둘이 이보다 가깝게 서 있으면 한쪽이 비켜선다. 캐릭터 배율을 곱해 쓴다 */
-const CROWDED = 60;
-/** 나란히 설 때의 간격. 머리가 큰 캐릭터끼리도 얼굴을 덮지 않는 거리다. 캐릭터 배율을 곱해 쓴다 */
-const ASIDE_GAP = 142;
-/** 둘이 하는 동작을 할 때 서는 간격. 캐릭터 배율을 곱해 쓴다. 머리가 겹치지 않을 만큼 떨어져 서고, 동작하는 동안에만 캐릭터가 알아서 다가선다 */
+const CROWDED = 36;
+/** 나란히 설 때의 간격. 양갈래처럼 넓은 머리끼리도 얼굴을 덮지 않는 거리다. 캐릭터 배율을 곱해 쓴다 */
+const ASIDE_GAP = 74;
+/** 발에서 얼굴 가운데와 몸 가운데까지의 높이. 캐릭터 좌표다 */
+const FACE_UP = GROUND - HEAD_CENTER[1];
+const BODY_UP = GROUND - M.yw;
 /** 둘이 붙어 다정하게 있는 동작. 이 동안에는 카메라가 두 사람에게 다가간다 */
 const TENDER_ACTS = new Set<string | undefined>([...DUO_ACTS.embrace, ...DUO_ACTS.kiss, ...DUO_ACTS.stroke]);
-const LEAN_ZOOM = { indoors: 1.38, outdoors: 1.6 };
+const LEAN_ZOOM = { indoors: 1.7, outdoors: 2 };
 
 /** 글을 남기는 놀 것 옆에 비켜설 때 그 그림의 끝에서 떨어지는 거리. 머리가 그림을 가리지 않는 만큼이다 */
-const ASIDE_TOY = 66;
-const DUO_GAP: Record<TDuo, number> = { embrace: 122, kiss: 126, stroke: 126, five: 162 };
+const ASIDE_TOY = 34;
 /** 손을 잡고 앞서 걷던 쪽이 멈춰서 상대를 기다리는 시간(초) */
 const LEAD_SECONDS = 2.5;
 /** 손을 잡은 둘의 거리가 LINK_GAP에서 이만큼 벗어나면 따라가는 쪽이 자리를 고친다. 캐릭터 배율을 곱해 쓴다 */
-const LINK_SLACK = 10;
+const LINK_SLACK = 6;
 /** 손을 잡고 따라 걷는 캐릭터는 앞선 쪽이 이만큼(초) 뒤에 가 있을 자리로 걷는다. 다 와서 걸음을 늦추는 만큼 뒤처지지 않게 한다 */
 /** 받은 자리까지 걸어가는 데 들이는 시간(초). 자리가 이보다 드물게 오면 그 간격의 TOLD_STRETCH배를 들인다. TOLD_GAP_MAX보다 오래 안 왔으면 서 있다가 새로 걷는 것으로 본다 */
 const TOLD_WITHIN = 0.32;
@@ -171,7 +173,7 @@ const SIT_SECONDS = 3600;
 /** 물속 아무 데나 앉아 몸을 담근 자리의 id. 상대 화면은 이 이름과 받은 자리로 같은 데에 앉힌다 */
 const SOAK = "soak";
 /** 몸을 담그고 앉으면 어깨까지 잠긴다. 캐릭터 좌표다 */
-const SOAK_DEPTH = 55;
+const SOAK_DEPTH = 112;
 /** 물이 이만큼(가장 깊은 데에 견준 비율) 깊어야 앉아서 몸을 담근다 */
 const SOAK_FROM = 0.7;
 /** 물에서 나와도 물가에서 이만큼 벗어나기 전에는 수건 차림으로 둔다 */
@@ -362,7 +364,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     const isTender = !isStill && !isClose && !iris && isMateHere() && TENDER_ACTS.has(me.act) && TENDER_ACTS.has(mate.act);
     if (isTender) {
       const ground = Math.max(me.ground, mate.ground);
-      leanAt = { x: (me.x + mate.x) / 2, y: ground - 96 * scaleAt(venue, ground) };
+      leanAt = { x: (me.x + mate.x) / 2, y: ground - FACE_UP * 0.86 * scaleAt(venue, ground) };
     }
     springTo(lean, isTender ? 1 : 0, 0.8, 1, dt);
   };
@@ -384,7 +386,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     return me.x + clamp((mate.x - me.x) / 2, -reach, reach);
   };
 
-  const isPairInView = () => isClose && isMateHere() && Math.abs(me.x - mate.x) < css.width / zoom - 110;
+  const isPairInView = () => isClose && isMateHere() && Math.abs(me.x - mate.x) < css.width / zoom - 70;
 
   const footGoal = () => {
     const { top, bottom } = scene.frame;
@@ -489,7 +491,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       if (isLinked && wasHere) {
         mateAt = to;
         settleMate();
-        const beside = fitTo(venue, at.x - LINK_GAP, at.ground);
+        const beside = fitTo(venue, at.x - LINK_GAP * scaleAt(venue, at.ground), at.ground);
         mate.moveTo(beside.x, beside.ground);
       } else {
         // 데려온 상대를 그대로 두면 상대 집에 가도 아무도 없다.
@@ -522,7 +524,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     mateAt = venueId;
     settleMate();
     mate.moveTo(at.x, at.ground);
-    if (!iris) marks.emit("sparkle", at.x, at.ground - 60);
+    if (!iris) marks.emit("sparkle", at.x, at.ground - BODY_UP * scaleAt(venue, at.ground));
   };
 
   /** 화면을 닫은 채 지금 장소의 그림을 굽는다 */
@@ -539,7 +541,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
 
   const cover = () => {
     dropPast();
-    iris = { t: 0.5, held: 0, x: me.place.x, y: me.place.y - 60 };
+    iris = { t: 0.5, held: 0, x: me.place.x, y: me.place.y - BODY_UP * me.place.scale };
     isDressed = false;
     scene.kiln.hurry(true);
   };
@@ -547,7 +549,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   const travel = (to: TVenueId, portal?: string) => {
     if (iris || !input) return;
     me.steer(0, 0, venue.pace);
-    iris = { t: isStill ? 0.5 : 0, to: { venue: to, portal }, x: me.place.x, y: me.place.y - 60 };
+    iris = { t: isStill ? 0.5 : 0, to: { venue: to, portal }, x: me.place.x, y: me.place.y - BODY_UP * me.place.scale };
     events.onHaptic("light");
     playMeetSound("travel");
     wake();
@@ -790,7 +792,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     if (!held.isDown) {
       if (actor.isSeated) {
         held.isDown = true;
-        if (held.seat.kind === "bath") for (let i = 0; i < 6; i++) marks.emit("bubble", actor.x + (i - 2.5) * 15, held.seat.ground - 10, { vx: (i - 2.5) * 34, vy: -90 - (i % 3) * 36, size: 0.45 + (i % 2) * 0.2 });
+        if (held.seat.kind === "bath") for (let i = 0; i < 6; i++) marks.emit("bubble", actor.x + (i - 2.5) * 9, held.seat.ground - 10, { vx: (i - 2.5) * 34, vy: -90 - (i % 3) * 36, size: 0.45 + (i % 2) * 0.2 });
       }
       return true;
     }
@@ -810,7 +812,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         // 이름이 뜨기 전에 준비되면 바로 열고, 이름을 띄웠으면 읽을 만큼은 둔다.
         const isRead = iris.held < TITLE_DELAY || iris.held > TITLE_SECONDS;
         if ((isDressed && isRead) || iris.held > (isEntering ? ENTER_SECONDS : DRESS_SECONDS)) {
-          iris = { t: isStill ? 1 : 0.5, x: me.place.x, y: me.place.y - 60 };
+          iris = { t: isStill ? 1 : 0.5, x: me.place.x, y: me.place.y - BODY_UP * me.place.scale };
           isEntering = false;
           scene.kiln.hurry(false);
         }
@@ -878,7 +880,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         fidgetAt = time + 5;
       }
       if (isKept && !mate.act && !mate.isWalking) {
-        mate.lookAt(me.place.x, me.place.y - 90 * scaleAt(venue, me.ground), 0.4);
+        mate.lookAt(me.place.x, me.place.y - FACE_UP * scaleAt(venue, me.ground), 0.4);
         // 게임을 하는 동안에는 폴짝 뛰는 것이 짝을 맞힌 반응이라서 까닭 없이 뛰지 않는다.
         if (!isStill && !isLinked && !hasPlaymate && time > fidgetAt) {
           fidgetAt = time + 5 + Math.random() * 4;
@@ -929,9 +931,10 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     const wasMateTrailing = isMateTrailing;
     isTrailing = isMateTrailing = false;
     if (isLinked && here) {
-      const isClose = apart < gap + slack * 3.4;
-      me.setLink(isClose && !mySeat ? sideTo(me, mate) : 0, amSlimmer);
-      mate.setLink(isClose && !mateSeat ? sideTo(mate, me) : 0, !amSlimmer);
+      const isClose = apart < gap + slack * 4;
+      const reach = Math.abs(me.x - mate.x) / scaleAt(venue, me.ground);
+      me.setLink(isClose && !mySeat ? sideTo(me, mate) : 0, amSlimmer, reach);
+      mate.setLink(isClose && !mateSeat ? sideTo(mate, me) : 0, !amSlimmer, reach);
       const off = Math.abs(apart - gap);
       // 앞선 쪽이 발을 떼자마자 같이 떼야 벌어지지 않는다. 제자리에서 자리를 고치는 작은 걸음에는 따라 움직이지 않는다.
       const isGoing = (going: { x: number; ground: number }) => Math.hypot(going.x, going.ground) > 20;
@@ -1028,9 +1031,9 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   const puff = ({ place }: TActor) => {
     for (let i = 0; i < 8; i++) {
       const turn = (i / 8) * Math.PI * 2;
-      marks.emit("dust", place.x + Math.cos(turn) * 26 * place.scale, place.y - (74 + Math.sin(turn) * 40) * place.scale, { vx: Math.cos(turn) * 34, vy: -18 + Math.sin(turn) * -22, size: 1.5 + (i % 3) * 0.35 });
+      marks.emit("dust", place.x + Math.cos(turn) * 24 * place.scale, place.y - (92 + Math.sin(turn) * 70) * place.scale, { vx: Math.cos(turn) * 34, vy: -18 + Math.sin(turn) * -22, size: 1.5 + (i % 3) * 0.35 });
     }
-    marks.emit("sparkle", place.x, place.y - 150 * place.scale, { size: 0.8 });
+    marks.emit("sparkle", place.x, place.y - FACE_UP * place.scale, { size: 0.8 });
   };
 
   /** 물에 들어가면 수건 차림으로 갈아입고, 물가를 벗어나면 제 옷으로 돌아온다. 자리만 보고 정해서 두 화면이 따로 같은 답을 낸다 */
@@ -1057,7 +1060,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     splashAt = SPLASH_GAP;
     for (const actor of isMateHere() ? [me, mate] : [me]) {
       if (actor.sunk < 4 || actor.speed < 30) continue;
-      for (const side of [-1, 1]) marks.emit("bubble", actor.x + side * (8 + Math.random() * 12) * actor.place.scale, actor.ground - 2, { vx: side * (24 + Math.random() * 30), vy: -46 - Math.random() * 40, size: 0.26 + Math.random() * 0.16, life: 0.5 });
+      for (const side of [-1, 1]) marks.emit("bubble", actor.x + side * (5 + Math.random() * 8) * actor.place.scale, actor.ground - 2, { vx: side * (24 + Math.random() * 30), vy: -46 - Math.random() * 40, size: 0.26 + Math.random() * 0.16, life: 0.5 });
     }
   };
 
@@ -1213,7 +1216,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       if (!input?.me || iris || !isMateHere() || mySeat || me.mode !== "free") return;
       const apart = distanceOf(spotOf(me), spotOf(mate)) / gapOf(ASIDE_GAP);
       if (apart > 0.85 && apart < 1.6) return;
-      walkMe(besideMate(ASIDE_GAP), () => me.lookAt(mate.place.x, mate.place.y - 90 * scaleAt(venue, mate.ground), 2));
+      walkMe(besideMate(ASIDE_GAP), () => me.lookAt(mate.place.x, mate.place.y - FACE_UP * scaleAt(venue, mate.ground), 2));
       wake();
     },
     setPaused(next: boolean) {
@@ -1251,7 +1254,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       steerAt = time;
       if (isMateHere() && mate.contains(x, y)) {
         leaveSeat();
-        walkMe(besideMate(ASIDE_GAP), () => me.lookAt(mate.place.x, mate.place.y - 90 * scaleAt(venue, mate.ground), 2));
+        walkMe(besideMate(ASIDE_GAP), () => me.lookAt(mate.place.x, mate.place.y - FACE_UP * scaleAt(venue, mate.ground), 2));
         return;
       }
       const thing = pickedOf(venue, x, y, scene.toyAt);
@@ -1308,7 +1311,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       playMeetSound(next ? "hold" : "letGo");
       if (next) {
         const at = spotOf(mate);
-        marks.emit("heart", (me.place.x + at.x) / 2, me.place.y - 80 * scaleAt(venue, me.ground), { size: 0.9 });
+        marks.emit("heart", (me.place.x + at.x) / 2, me.place.y - 96 * scaleAt(venue, me.ground), { size: 0.9 });
         if (!isMateLive) settleMate();
         // 들어와 있는 상대는 제 화면에서만 움직여서, 누른 쪽이 손이 닿는 거리로 다가선다.
         else if (!mySeat && !mateSeat && me.mode === "free" && !me.act) me.walkTo(besideMate(LINK_GAP), undefined, false, venue.pace);
@@ -1340,7 +1343,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       if (!state) {
         if (isMateLive) {
           if (isMateHere()) {
-            marks.emit("dust", mate.place.x, mate.ground - 30);
+            marks.emit("dust", mate.place.x, mate.ground - 50);
             playMeetSound("leave", "mate");
           }
           restMate();
@@ -1358,7 +1361,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       mateWorld = worldOf(false);
       if (!isMateHere()) {
         mateSeat = undefined;
-        if (wasHere) marks.emit("dust", mate.place.x, mate.ground - 30);
+        if (wasHere) marks.emit("dust", mate.place.x, mate.ground - 50);
         // 혼자 놀던 캐릭터가 사라진 것은 상대가 나간 것이 아니라 다른 장소로 들어온 것이다.
         if (wasHere && wasLive) playMeetSound("leave", "mate");
         // 혼자 놀던 캐릭터와 잡은 손을 두면, 다른 장소로 들어온 상대는 잡은 줄 모르는데 나만 그 장소로 끌려간다.
@@ -1370,7 +1373,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         mateSeat = undefined;
         mate.settle(mateWorld);
         mate.moveTo(to.x, to.ground);
-        marks.emit("sparkle", to.x, to.ground - 60);
+        marks.emit("sparkle", to.x, to.ground - BODY_UP * scaleAt(venue, to.ground));
         // 화면이 닫혀 있으면 상대가 온 것이 아니라 내가 상대 곁으로 가는 중이다.
         if (!iris) playMeetSound("arrive", "mate");
         events.onSend({ k: "sync", s: scene.states() });

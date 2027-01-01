@@ -25,6 +25,7 @@ import { useMapState, useMapWeather, weatherSpotKey } from "@/features/map/queri
 import { usePet } from "@/features/pet/queries";
 import { useAskPartnerLocationMutation, useClaimTripMutation, useDeletePulledFlagMutation, usePlantFlagMutation, usePullPlaceMutation, useRenameFlagMutation, useReplantPlaceMutation, useSetFlagColorMutation, useSetFlagMarksMutation, useSetFlagMemoMutation, useStartTripMutation } from "@/features/map/mutations";
 import { sanitizeCharacter, withGender } from "@/features/pet/components/Character";
+import { BUST_VIEW } from "@/features/pet/crops";
 import { usePortraitImage } from "@/features/pet/usePortraitImage";
 import { MAP_HINTS, useClosedMapHints, useFlagFilter, useFoodFilter, useMapLayers, useMapPlayFilter, type TMapHint } from "@/shared/lib/settings";
 import { clusterCenter, expansionLevel, LABEL_LEVEL, layoutPlaces, metersPerPixel, nativeLevelOfWeb, nudgeFromPeople, tailOf, webLevelOfNative, type IPlaceCluster, type IPlaceSpread } from "@/features/map/mapClusters";
@@ -974,12 +975,13 @@ export const MapPage = ({
   // 운명의 실을 끄면 두 사람을 연인 키우기 캐릭터로 그린다. 상대가 내 캐릭터를 꾸며 주므로 내 캐릭터는 pet.mine에, 상대 캐릭터는 pet 자체에 있다. 성별을 고르기 전이면 아직 없어서 사진으로 둔다.
   const characterOf = (who: TWho) => {
     const owner = who === "mine" ? pet?.mine : pet;
-    return owner?.gender ? withGender(sanitizeCharacter(owner.character), owner.gender) : undefined;
+    // 핀은 머리와 어깨만 보여 주니 잘려서 보일 손에 든 것은 뺀다.
+    return owner?.gender ? { ...withGender(sanitizeCharacter(owner.character), owner.gender), left: undefined, right: undefined, both: undefined } : undefined;
   };
   // 핀은 화면 배율 3배까지 또렷하게 보이는 크기로 굽는다.
   const portraits = {
-    mine: usePortraitImage(hidesTravel ? characterOf("mine") : undefined, (PIN_SIZE + 8) * 3),
-    partner: usePortraitImage(hidesTravel ? characterOf("partner") : undefined, (PIN_SIZE + 8) * 3),
+    mine: usePortraitImage(hidesTravel ? characterOf("mine") : undefined, BUST_VIEW, (PIN_SIZE + 8) * 3),
+    partner: usePortraitImage(hidesTravel ? characterOf("partner") : undefined, BUST_VIEW, (PIN_SIZE + 8) * 3),
   };
   const showsHomes = usesMyPosition && myPosition !== undefined;
   const partnerLive = mapState?.partnerLive ?? undefined;

@@ -1,5 +1,6 @@
 import type { TPetMoodReply } from "@/features/pet/api";
-import { MOOD_CROP, MOOD_REPLIES, type IMoodInfo } from "@/features/pet/mood";
+import { cropOf, MOOD_VIEW } from "@/features/pet/crops";
+import { MOOD_REPLIES, type IMoodInfo } from "@/features/pet/mood";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { josa } from "@/shared/lib/josa";
 import { Button, CheckIcon, Modal } from "@/shared/ui/ui";
@@ -31,7 +32,7 @@ export const MoodReplyModal = ({
 }) => (
   <Modal label="상태에 답하기" title={`${partnerName}의 지금 상태는 ${info.label}`} onClose={onClose} dismissible={!isSending}>
     <div className="flex items-center gap-3">
-      <Character spec={{ ...character, ...info.face }} label={`${info.label} 표정`} size={96} plain crop={MOOD_CROP} />
+      <Character spec={{ ...character, ...info.face }} label={`${info.label} 표정`} size={96} plain crop={cropOf(MOOD_VIEW)} />
       <div className="min-w-0 flex-1 break-keep">
         <p className="font-bold">{info.line}</p>
         <p className="mt-0.5 text-[0.85rem] text-muted">{ago === "방금" ? ago : `${ago}에`} 골랐어요</p>

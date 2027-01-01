@@ -139,7 +139,7 @@ export const homeSeatsOf = (home: IFurnishedHome): ISeat[] => {
   const placed = settle(HOME_ROOM, itemsIn(home));
   const chairs = placed.flatMap<ISeat>(item => {
     const chair = chairOf(item);
-    const reach = Math.round(21 * item.k);
+    const reach = Math.round(24 * item.k);
     return chair ? [{ id: item.name, kind: "bench", x: chair.x, ground: chair.ground, lift: chair.lift, slots: item.name === "sofa" ? [-reach, reach] : [0] }] : [];
   });
   const rugs = placed

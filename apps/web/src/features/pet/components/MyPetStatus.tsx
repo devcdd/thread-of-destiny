@@ -1,8 +1,9 @@
 import { useState, type ReactNode } from "react";
 import { ApiError } from "@/shared/api/client";
 import type { IPet, IPetHistory, IPetMakeover, IPetMood, TPetMood } from "@/features/pet/api";
+import { cropOf, MOOD_VIEW } from "@/features/pet/crops";
 import type { TGaugeKey } from "@/features/pet/gauges";
-import { bottomedGaugeOf, MOOD_CROP, MOOD_REPLIES, moodFaceOf, MOODS, moodInfoOf } from "@/features/pet/mood";
+import { bottomedGaugeOf, MOOD_REPLIES, moodFaceOf, MOODS, moodInfoOf } from "@/features/pet/mood";
 import { useAskPetMutation, useSetPetMoodMutation, useThankPetMakeoverMutation } from "@/features/pet/mutations";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import type { IFurnishedHome } from "@/features/pet/room/homePlan";
@@ -304,7 +305,7 @@ const MoodPicker = ({
               selected === info.mood && "game-picked",
             )}
           >
-            <Character spec={{ ...character, ...info.face }} label={`${info.label} 표정`} size={64} plain crop={MOOD_CROP} isFill className="aspect-[160/150] w-full max-w-[64px]" />
+            <Character spec={{ ...character, ...info.face }} label={`${info.label} 표정`} size={64} plain crop={cropOf(MOOD_VIEW)} isFill className="aspect-[160/150] w-full max-w-[64px]" />
             <span className="mt-0.5 text-[0.8rem] leading-tight font-bold whitespace-nowrap">{info.label}</span>
           </button>
         ))}

@@ -18,7 +18,7 @@ describe("umbrellas", () => {
   });
 
   it("떨어져 있으면 따로 쓰고, 가까이 서면 우산 하나를 같이 쓴다", () => {
-    const [far, near] = [[personAt(0), personAt(400)], [personAt(0), personAt(80)]];
+    const [far, near] = [[personAt(0), personAt(400)], [personAt(0), personAt(50)]];
     expect(rainOn(far).joined).toBe(0);
     const { umbrellas, joined } = rainOn(near);
     expect(joined).toBe(1);
@@ -26,7 +26,7 @@ describe("umbrellas", () => {
   });
 
   it("같이 쓰다가 멀어지면 다시 따로 편다", () => {
-    const people = [personAt(0), personAt(80)];
+    const people = [personAt(0), personAt(50)];
     const { umbrellas } = rainOn(people);
     people[1]!.actor.moveTo(500, 700);
     for (let step = 0; step < 60; step++) umbrellas.update(1 / 30, true, people);

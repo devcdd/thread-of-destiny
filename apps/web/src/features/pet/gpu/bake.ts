@@ -1,4 +1,4 @@
-import { boxOf, isSameShape, pathOf, type IBox, type IInk } from "@/features/pet/ink";
+import { boxOf, createClipper, isSameShape, pathOf, type IBox, type IInk } from "@/features/pet/ink";
 import type { ICells } from "./gl";
 import { blur, gridOf, halve, inflate, type IGrid } from "./inflate";
 import { isDarker, lineOf } from "./tint";
@@ -372,4 +372,50 @@ export const bakeInks = (inks: IInk[], { ratio, roundness, skin, isHair, line, i
   const spread = blur(halve(cover), SOFTNESS);
   const soft = { width: spread.width, height: spread.height, data: Uint8Array.from(spread.data, v => Math.round(Math.min(1, v) * 255)) };
   return { box, paint, relief: { width: columns, height: rows, data: relief }, soft };
+};
+
+/** 캐릭터는 가는 선으로 그려서 가구보다 촘촘한 칸으로 실루엣을 재야 그늘의 가장자리가 뭉개지지 않는다 */
+const FLAT_CELLS = 4;
+const FLAT_MARGIN = 4;
+
+/**
+ * 그늘과 윤기까지 그려 넣은 그림을 선과 색 그대로 굽는다. 굴곡을 재지 않아서 온 볕을 고르게 받는다.
+ * castsShadow가 true면 아래 부위에 드리울 실루엣(soft)도 남긴다. 무늬처럼 다른 면 안에 잘라 그린 조각은 실루엣에 넣지 않는다
+ */
+export const bakeFlat = (inks: IInk[], ratio: number, castsShadow: boolean): ISheet => {
+  const tight = boxOf(inks);
+  const box: IBox = { left: Math.floor(tight.left - FLAT_MARGIN), top: Math.floor(tight.top - FLAT_MARGIN), right: Math.ceil(tight.right + FLAT_MARGIN), bottom: Math.ceil(tight.bottom + FLAT_MARGIN) };
+  const [width, height] = [box.right - box.left, box.bottom - box.top];
+  const paint = document.createElement("canvas");
+  paint.width = Math.round(width * ratio);
+  paint.height = Math.round(height * ratio);
+  const ctx = paint.getContext("2d")!;
+  ctx.setTransform(paint.width / width, 0, 0, paint.height / height, 0, 0);
+  ctx.translate(-box.left, -box.top);
+  const clipTo = createClipper(ctx);
+  for (const ink of inks) {
+    const path = pathOf(ink);
+    clipTo(ink.clip);
+    ctx.save();
+    if (ink.fill) {
+      ctx.globalAlpha = ink.fillOpacity;
+      ctx.fillStyle = ink.fill;
+      ctx.fill(path, ink.rule);
+    }
+    if (ink.stroke) {
+      ctx.globalAlpha = ink.strokeOpacity;
+      if (ink.dash) ctx.setLineDash(ink.dash);
+      strokeWith(ctx, path, ink.stroke, ink.width, ink.cap);
+    }
+    ctx.restore();
+  }
+  clipTo(undefined);
+  const relief = { width: 1, height: 1, data: new Float32Array(4) };
+  if (!castsShadow) return { box, paint, relief, soft: { width: 1, height: 1, data: new Uint8Array(1) } };
+  const region = { left: 0, top: 0, width: width * FLAT_CELLS, height: height * FLAT_CELLS };
+  const cover = readCover(region, box, FLAT_CELLS, pen => {
+    for (const ink of inks) if (ink.fill && ink.fillOpacity > 0.6 && !ink.clip) drawShape(pen, ink);
+  });
+  const spread = blur(halve(cover), SOFTNESS);
+  return { box, paint, relief, soft: { width: spread.width, height: spread.height, data: Uint8Array.from(spread.data, v => Math.round(Math.min(1, v) * 255)) } };
 };

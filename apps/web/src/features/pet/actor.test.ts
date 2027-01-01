@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { ACT_BEAT, createActor, DUET_VARIANTS, GRIP, LINK_GAP, strideSeconds, type IWorld, type TAct, type THolding, type TMark } from "./actor";
+import { ACT_BEAT, createActor, DUET_VARIANTS, DUO_GAP, GRIP, LINK_GAP, strideSeconds, type IWorld, type TAct, type THolding, type TMark } from "./actor";
+import { CHEEK, GROUND, HANDS, HEAD_CENTER, M } from "./body.js";
 import type { ICharacterSpec } from "./parts.js";
 import { figureOf, liftsOf, toStage, warpOf } from "./rig";
 
@@ -29,7 +30,21 @@ const createWorld = (overrides: Partial<IWorld> = {}) => {
 
 const SPEC: ICharacterSpec = { hair: ["bang", "#3a312b"], top: ["tee", "#ffffff"], bottom: ["jeans", "#5b6b8c"] };
 const START = { x: 180, ground: 296 };
-const FACE = { x: 180, y: 190 };
+
+/** 그림판의 한 점이 자세를 따라 화면의 어디로 가는지 */
+const partAt = (actor: ReturnType<typeof createActor>, part: string, x: number, y: number) => {
+  const out = { x: 0, y: 0 };
+  warpOf(part, figureOf(SPEC), actor.pose, actor.place)(x, y, out);
+  return out;
+};
+
+/** 주먹이 화면의 어디에 있는지. side는 그림에서 보이는 쪽이고, 높이 들거나 굽힌 팔은 든 팔 그림으로 그린다 */
+const fistOf = (actor: ReturnType<typeof createActor>, side: -1 | 1) => {
+  const arm = side > 0 ? "arm-r" : "arm-l";
+  const part = liftsOf(figureOf(SPEC), actor.pose).has(arm) ? arm.replace("arm", "lift") : arm;
+  return partAt(actor, part, side > 0 ? 200 - HANDS.down[0] : HANDS.down[0], HANDS.down[1]);
+};
+const FACE = { x: 180, y: 296 - (GROUND - HEAD_CENTER[1]) * 0.83 };
 
 type TActor = ReturnType<typeof createActor>;
 
@@ -66,7 +81,8 @@ describe("actor", () => {
     const actor = createActor(START);
     const now = dragFace(actor, world, { x: FACE.x + 30, y: FACE.y });
     expect(actor.mode).toBe("pinched");
-    expect(actor.pose.pulls[0]!.dx).toBeGreaterThan(20);
+    // 얼굴 너비의 반 가까이 늘어난다.
+    expect(actor.pose.pulls[0]!.dx).toBeGreaterThan(M.a * 0.9);
     expect(actor.release(now, world)).toBe("snapped");
     run(actor, world, 3);
     expect(actor.pose.pulls).toEqual([]);
@@ -76,7 +92,7 @@ describe("actor", () => {
   it("위로 끌면 들리고, 가만히 놓으면 떨어져서 다시 선다", () => {
     const { world, marks } = createWorld();
     const actor = createActor(START);
-    dragFace(actor, world, { x: 180, y: 90 });
+    dragFace(actor, world, { x: FACE.x, y: FACE.y - 100 });
     expect(actor.mode).toBe("held");
     expect(actor.lift).toBeGreaterThan(20);
     run(actor, world, 1);
@@ -191,20 +207,20 @@ describe("actor", () => {
       const lifted = { left: false, right: false };
       run(actor, world, 4, () => {
         const { legL, legR } = actor.pose;
-        // 그림판에서 두 신발은 28만큼 떨어져 있다.
-        expect(28 + legR.x - legL.x).toBeGreaterThan(17);
+        // 그림판에서 두 발목은 M.ax의 두 배만큼 떨어져 있고, 신발의 너비가 12쯤이다.
+        expect(2 * M.ax + legR.x - legL.x).toBeGreaterThan(9.5);
         expect(Math.max(legL.y, legR.y)).toBeGreaterThan(-3.5);
-        lifted.left ||= legL.y < -6;
-        lifted.right ||= legR.y < -6;
+        lifted.left ||= legL.y < -9;
+        lifted.right ||= legR.y < -9;
       });
       expect(lifted).toEqual({ left: true, right: true });
     }
   });
 
-  it("방에서 걸을 때는 1초에 세 걸음쯤 떼고, 빨리 갈수록 걸음이 잦아진다", () => {
+  it("방에서 걸을 때는 1초에 두세 걸음 떼고, 빨리 갈수록 걸음이 잦아진다", () => {
     const stepsPerSecond = (pace: number) => 2 / strideSeconds(pace);
-    expect(stepsPerSecond(56)).toBeGreaterThan(2.8);
-    expect(stepsPerSecond(56)).toBeLessThan(3.2);
+    expect(stepsPerSecond(56)).toBeGreaterThan(2.1);
+    expect(stepsPerSecond(56)).toBeLessThan(2.6);
     expect(stepsPerSecond(150)).toBeGreaterThan(stepsPerSecond(56) + 1);
   });
 
@@ -409,14 +425,12 @@ describe("혼자 하는 동작", () => {
     }
   });
 
-  it("손 흔들기, 만세, 하품만 소매를 1.5배까지 늘이고 그 밖의 동작은 팔을 1.12배 넘게 늘이지 않는다", () => {
-    const RAISED = new Set<TAct>(["wave", "cheer", "yawn"]);
+  it("혼자 하는 동작은 팔을 1.12배 넘게 늘이지 않는다", () => {
     const acts: TAct[] = ["wave", "hop", "dance", "yawn", "look", "sit", "hungry", "sulk", "admire", "show", "land", "eat", "pat", "hug", "love", "listen", "stroll", "sleep", "cheer", "stroke"];
     for (const holding of ["none", "right", "each"] as const) {
       for (const name of acts) {
         const { reach } = rangeOf(name, holding);
-        expect(reach, `${name}, ${holding}`).toBeLessThanOrEqual(RAISED.has(name) ? 1.5 : 1.12);
-        if (RAISED.has(name) && holding === "none") expect(reach, name).toBeGreaterThan(1.4);
+        expect(reach, `${name}, ${holding}`).toBeLessThanOrEqual(1.12);
       }
     }
   });
@@ -424,7 +438,7 @@ describe("혼자 하는 동작", () => {
   it("들려서 버둥거릴 때도 팔을 1.12배 넘게 늘이지 않는다", () => {
     const { world } = createWorld();
     const actor = createActor(START);
-    dragFace(actor, world, { x: 180, y: 90 });
+    dragFace(actor, world, { x: FACE.x, y: FACE.y - 100 });
     let reach = 1;
     run(actor, world, 2, () => (reach = Math.max(reach, actor.pose.reachL, actor.pose.reachR)));
     expect(actor.mode).toBe("held");
@@ -432,7 +446,7 @@ describe("혼자 하는 동작", () => {
     expect(reach).toBeLessThanOrEqual(1.12);
   });
 
-  it("우산을 받친 손은 걸으면서 허리를 밀어도 손잡이에서 떨어지지 않고 팔은 1.2배까지만 늘인다", () => {
+  it("우산을 받친 손은 걸으면서 허리를 밀어도 손잡이에서 떨어지지 않고 팔은 1.12배까지만 늘인다", () => {
     const { world } = createWorld({ left: -5000, right: 5000 });
     for (const [side, toward] of [
       [1, 1],
@@ -447,13 +461,12 @@ describe("혼자 하는 동작", () => {
       for (let frame = 0; frame < 150; frame += 1) {
         actor.steer(frame < 110 ? toward : 0, 0, 210);
         actor.update(1 / 60, world);
-        const fist = { x: 0, y: 0 };
-        warpOf(side > 0 ? "arm-r" : "arm-l", figureOf(SPEC), actor.pose, actor.place)(100 + side * 42.5, 163.5, fist);
+        const fist = fistOf(actor, side);
         const grip = toStage(actor.place, side > 0 ? GRIP.x : 200 - GRIP.x, GRIP.y);
         seen.reach = Math.max(seen.reach, side > 0 ? actor.pose.reachR : actor.pose.reachL);
         seen.off = Math.max(seen.off, Math.hypot(fist.x - grip.x, fist.y - grip.y));
       }
-      expect(seen.reach, `${side}, ${toward}`).toBeLessThanOrEqual(1.2);
+      expect(seen.reach, `${side}, ${toward}`).toBeLessThanOrEqual(1.12);
       expect(seen.off, `${side}, ${toward}`).toBeLessThan(9);
     }
   });
@@ -555,16 +568,19 @@ describe("기분 동작", () => {
     actor.begin("hungry");
     const pitch: number[] = [];
     const arm: number[] = [];
+    let nearest = Infinity;
     while (actor.act) {
       actor.update(1 / 60, world);
       time += 1 / 60;
       pitch.push(actor.pose.pitch);
       arm.push(actor.pose.armL);
+      const belly = partAt(actor, "torso", 100, M.yw + 9);
+      nearest = Math.min(nearest, Math.max(...([-1, 1] as const).map(side => Math.hypot(fistOf(actor, side).x - belly.x, fistOf(actor, side).y - belly.y))));
     }
     expect(said).toHaveLength(1);
     expect(halfway(pitch)).toBeLessThan(said[0]!);
     expect(halfway(arm)).toBeGreaterThan(said[0]! + 0.1);
-    expect(Math.min(...arm)).toBeLessThan(-0.25);
+    expect(nearest).toBeLessThan(9);
   });
 
   it("춤과 노래 듣기는 몸이 먼저 흔들리고 머리, 팔 순서로 늦게 따라간다", () => {
@@ -753,32 +769,21 @@ describe("직접 몰기", () => {
 describe("둘이 하는 동작", () => {
   const SCALE = 0.83;
 
-  /** 그림판의 한 점이 자세를 따라 화면의 어디로 가는지 */
-  const partAt = (actor: TActor, part: string, x: number, y: number) => {
-    const out = { x: 0, y: 0 };
-    warpOf(part, figureOf(SPEC), actor.pose, actor.place)(x, y, out);
-    return out;
-  };
-
-  /** 상대 쪽 주먹이 화면의 어디에 있는지. 높이 들거나 굽힌 팔은 든 팔 그림으로 그린다 */
-  const fistOf = (actor: TActor, side: -1 | 1) => {
-    const arm = side > 0 ? "arm-r" : "arm-l";
-    const part = liftsOf(figureOf(SPEC), actor.pose).has(arm) ? arm.replace("arm", "lift") : arm;
-    return partAt(actor, part, 100 + side * 42.5, 163.5);
-  };
-
   /** 머리 둘레에서 높이 y인 곳의 오른쪽 끝 */
   const headEdgeAt = (actor: TActor, y: number) => {
     let edge = -Infinity;
     for (let turn = -90; turn <= 90; turn += 2) {
-      const at = partAt(actor, "head", 100 + 67 * Math.cos((turn * Math.PI) / 180), 86 + 66 * Math.sin((turn * Math.PI) / 180));
+      const at = partAt(actor, "head", 100 + M.a * Math.cos((turn * Math.PI) / 180), HEAD_CENTER[1] + (M.h / 2) * Math.sin((turn * Math.PI) / 180));
       if (Math.abs(at.y - y) < 3 * SCALE) edge = Math.max(edge, at.x);
     }
     return edge;
   };
 
-  /** 왼쪽에 선 lead가 gap(그림판 단위)만큼 떨어진 mate에게 청한다 */
-  const pair = (mine: TAct, theirs: TAct, variant: number, gap = 126) => {
+  const GAPS = { embrace: DUO_GAP.embrace, kiss: DUO_GAP.kiss, caress: DUO_GAP.stroke, five: DUO_GAP.five };
+
+  /** 왼쪽에 선 lead가 만나기에서 서는 거리만큼 떨어진 mate에게 청한다 */
+  const pair = (mine: keyof typeof GAPS, theirs: TAct, variant: number) => {
+    const gap = GAPS[mine];
     const { world, marks } = createWorld({ left: -2000, right: 2000 });
     const lead = createActor(START);
     const mate = createActor({ x: START.x + gap * SCALE, ground: START.ground });
@@ -802,14 +807,14 @@ describe("둘이 하는 동작", () => {
 
   it("하이파이브는 두 손이 가운데에서 만나고, 만난 자리의 표시는 청한 쪽만 낸다", () => {
     for (let variant = 0; variant < DUET_VARIANTS.five; variant += 1) {
-      const { lead, mate, marks, step } = pair("five", "five", variant, 162);
+      const { lead, mate, marks, step } = pair("five", "five", variant);
       let closest = Infinity;
       step(1.7, () => {
         const mine = fistOf(lead, 1);
         const theirs = fistOf(mate, -1);
         closest = Math.min(closest, Math.hypot(mine.x - theirs.x, mine.y - theirs.y));
       });
-      expect(closest, `변주 ${variant}`).toBeLessThan(14 * SCALE);
+      expect(closest, `변주 ${variant}`).toBeLessThan(9 * SCALE);
       expect(marks.filter(mark => mark === "pop").length, `변주 ${variant}`).toBe(variant === 2 ? 2 : 1);
       expect(lead.act).toBeUndefined();
       expect(lead.lift).toBeCloseTo(0, 0);
@@ -859,7 +864,7 @@ describe("둘이 하는 동작", () => {
   });
 
   it("같이 뛰어올라 치는 하이파이브는 몸을 0.88배 아래로 누르지 않는다", () => {
-    const { lead, mate, step } = pair("five", "five", 1, 162);
+    const { lead, mate, step } = pair("five", "five", 1);
     let low = 1;
     step(3, () => (low = Math.min(low, lead.place.stretchY, mate.place.stretchY)));
     expect(low).toBeGreaterThan(0.88);
@@ -867,19 +872,19 @@ describe("둘이 하는 동작", () => {
 
   it("안으면 서로 다가섰다가 제자리로 돌아오고, 선 자리는 바뀌지 않는다", () => {
     for (let variant = 0; variant < DUET_VARIANTS.embrace; variant += 1) {
-      const { lead, mate, step } = pair("embrace", "embrace", variant, 122);
+      const { lead, mate, step } = pair("embrace", "embrace", variant);
       step(1);
-      expect(mate.place.x - lead.place.x, `변주 ${variant}`).toBeLessThan(96 * SCALE);
+      expect(mate.place.x - lead.place.x, `변주 ${variant}`).toBeLessThan(2 * M.sw * SCALE);
       expect(lead.x).toBe(START.x);
       expect(lead.front).toBeGreaterThan(mate.front);
       step(2.8);
-      expect(mate.place.x - lead.place.x, `변주 ${variant}`).toBeCloseTo(122 * SCALE, 0);
+      expect(mate.place.x - lead.place.x, `변주 ${variant}`).toBeCloseTo(DUO_GAP.embrace * SCALE, 0);
     }
   });
 
   it("안는 동안 팔을 길게 늘이지 않고 몸도 크게 늘이거나 누르지 않는다", () => {
     for (let variant = 0; variant < DUET_VARIANTS.embrace; variant += 1) {
-      const { lead, mate, step } = pair("embrace", "embrace", variant, 122);
+      const { lead, mate, step } = pair("embrace", "embrace", variant);
       const seen = { reach: 1, low: 1, high: 1 };
       step(3.2, () => {
         for (const actor of [lead, mate]) {
@@ -896,10 +901,10 @@ describe("둘이 하는 동작", () => {
 
   it("안으면 청한 쪽의 손이 상대의 허리께에 놓이고, 상대 쪽 뒷머리를 머리 뒤로 숨긴다", () => {
     for (let variant = 0; variant < DUET_VARIANTS.embrace; variant += 1) {
-      const { lead, mate, step } = pair("embrace", "embrace", variant, 122);
+      const { lead, mate, step } = pair("embrace", "embrace", variant);
       step(0.9);
       const fist = fistOf(lead, 1);
-      const waist = toStage(mate.place, 100, 152);
+      const waist = toStage(mate.place, 100, M.yw);
       expect(Math.abs(fist.x - waist.x), `변주 ${variant}`).toBeLessThan(22 * SCALE);
       expect(Math.abs(fist.y - waist.y), `변주 ${variant}`).toBeLessThan(16 * SCALE);
       expect(lead.pose.tuck).toBeGreaterThan(0.9);
@@ -910,7 +915,7 @@ describe("둘이 하는 동작", () => {
   });
 
   it("안아 올리면 받는 쪽만 발이 떴다가 내려온다", () => {
-    const { lead, mate, step } = pair("embrace", "embrace", 1, 122);
+    const { lead, mate, step } = pair("embrace", "embrace", 1);
     step(1.5);
     expect(mate.lift).toBeGreaterThan(8);
     expect(lead.lift).toBe(0);
@@ -928,7 +933,29 @@ describe("둘이 하는 동작", () => {
     expect(lead.pose.yaw).toBeGreaterThan(0.8);
     step(0.8);
     expect(mate.face).toBe("happy");
-    expect(Math.min(mate.pose.armL, mate.pose.armR)).toBeGreaterThan(1.2);
+    // 두 손으로 볼을 받친다.
+    for (const side of [-1, 1] as const) {
+      const [fist, cheek] = [fistOf(mate, side), partAt(mate, "head", 100 + side * M.a * 0.6, M.chin)];
+      expect(Math.hypot(fist.x - cheek.x, fist.y - cheek.y)).toBeLessThan(8 * SCALE);
+    }
+  });
+
+  it("안거나 뽀뽀하는 얼굴은 서로 닿되 반 넘게 겹치지 않는다", () => {
+    for (const [mine, theirs] of [
+      ["embrace", "embrace"],
+      ["kiss", "blush"],
+    ] as const) {
+      for (let variant = 0; variant < 3; variant += 1) {
+        const { lead, mate, step } = pair(mine, theirs, variant);
+        let nearest = Infinity;
+        step(1.1, () => {
+          const [left, right] = [lead, mate].map(actor => partAt(actor, "head", HEAD_CENTER[0], HEAD_CENTER[1]));
+          nearest = Math.min(nearest, right!.x - left!.x);
+        });
+        expect(nearest, `${mine} ${variant}`).toBeLessThan(2.15 * M.a * SCALE);
+        expect(nearest, `${mine} ${variant}`).toBeGreaterThan(1.2 * M.a * SCALE);
+      }
+    }
   });
 
   it("쓰다듬는 손은 앉아서 기대 온 상대의 머리 위쪽에 얹히고, 내 머리에 가리지 않는다", () => {
@@ -937,10 +964,10 @@ describe("둘이 하는 동작", () => {
       step(0.8);
       step(1.2, () => {
         const fist = fistOf(lead, 1);
-        const head = partAt(mate, "head", 100, 86);
+        const head = partAt(mate, "head", HEAD_CENTER[0], HEAD_CENTER[1]);
         expect(mate.pose.sit, `변주 ${variant}`).toBeGreaterThan(0.9);
-        expect(fist.y, `변주 ${variant}`).toBeLessThan(head.y - 14 * SCALE);
-        expect(Math.abs(fist.x - head.x), `변주 ${variant}`).toBeLessThan(46 * SCALE);
+        expect(fist.y, `변주 ${variant}`).toBeLessThan(head.y - 12 * SCALE);
+        expect(Math.abs(fist.x - head.x), `변주 ${variant}`).toBeLessThan(16 * SCALE);
         expect(fist.x, `변주 ${variant}`).toBeGreaterThan(headEdgeAt(lead, fist.y) + 4 * SCALE);
       });
       expect(lead.pose.tuck).toBeGreaterThan(0.9);
@@ -950,17 +977,17 @@ describe("둘이 하는 동작", () => {
     }
   });
 
-  it("쓰다듬기와 하이파이브는 든 팔의 소매를 1.5배까지만 늘이고, 뽀뽀는 팔을 늘이지 않는다", () => {
-    for (const [mine, theirs, gap, limit] of [
-      ["caress", "petted", 126, 1.5],
-      ["five", "five", 162, 1.5],
-      ["kiss", "blush", 126, 1.12],
+  it("쓰다듬기와 하이파이브와 뽀뽀는 팔을 늘이지 않고 팔꿈치만 굽혀서 닿는다", () => {
+    for (const [mine, theirs] of [
+      ["caress", "petted"],
+      ["five", "five"],
+      ["kiss", "blush"],
     ] as const) {
       for (let variant = 0; variant < 3; variant += 1) {
-        const { lead, mate, step } = pair(mine, theirs, variant, gap);
+        const { lead, mate, step } = pair(mine, theirs, variant);
         let reach = 1;
         step(3.4, () => (reach = Math.max(reach, lead.pose.reachL, lead.pose.reachR, mate.pose.reachL, mate.pose.reachR)));
-        expect(reach, `${mine} ${variant}`).toBeLessThanOrEqual(limit);
+        expect(reach, `${mine} ${variant}`).toBeLessThanOrEqual(1.12);
       }
     }
   });
@@ -989,8 +1016,8 @@ describe("둘이 하는 동작", () => {
     step(0.7);
     step(1.3, () => {
       const fist = fistOf(lead, 1);
-      const cheek = partAt(mate, "head", 100 - 62, 108);
-      expect(Math.hypot(fist.x - cheek.x, fist.y - cheek.y)).toBeLessThan(12 * SCALE);
+      const cheek = partAt(mate, "head", 100 - M.a * 0.9, CHEEK[1]);
+      expect(Math.hypot(fist.x - cheek.x, fist.y - cheek.y)).toBeLessThan(6 * SCALE);
       expect(fist.x).toBeGreaterThan(headEdgeAt(lead, fist.y) + 6 * SCALE);
     });
   });
@@ -999,7 +1026,7 @@ describe("둘이 하는 동작", () => {
     const { mate, step } = pair("caress", "petted", 2);
     let most = 0;
     step(1.6, () => (most = Math.min(most, mate.pose.pulls[0]?.dx ?? 0)));
-    expect(most).toBeLessThan(-8);
+    expect(most).toBeLessThan(-4);
     expect(mate.face).toBe("pinched");
   });
 

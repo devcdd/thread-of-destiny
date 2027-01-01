@@ -11,7 +11,7 @@ import type { IPortal, IVenue } from "./venues";
 const SCALE = [0.5, 0.63] as const;
 const PACE = 210;
 /** 탕에 서면 허벅지까지 잠긴다 */
-const POOL_DEPTH = 27;
+const POOL_DEPTH = 45;
 
 /** 장소 왼쪽 끝이나 오른쪽 끝의 길목. 이름표는 길목 안쪽에 선 표지판 위에 띄운다 */
 const lane = (id: string, x: number, to: TOutdoorId, at: string, verb: string): IPortal => ({ id, x, ground: 704, to, at, verb, label: { x: x < 1000 ? x + 38 : x - 38, y: 476 } });
@@ -100,8 +100,8 @@ const BEACH: IVenue = {
   ],
   seats: [
     { id: "mat", kind: "floor", x: 480, ground: 712, lift: -8, slots: [-46, 46] },
-    { id: "logLeft", kind: "bench", x: 1432, ground: 744, lift: 13, slots: [0] },
-    { id: "logRight", kind: "bench", x: 1608, ground: 744, lift: 13, slots: [0] },
+    { id: "logLeft", kind: "bench", x: 1432, ground: 744, lift: 4, slots: [0] },
+    { id: "logRight", kind: "bench", x: 1608, ground: 744, lift: 4, slots: [0] },
     { id: "boat", kind: "bench", x: 1890, ground: 678, lift: 30, slots: [-40, 40] },
   ],
   toys: [
@@ -134,8 +134,8 @@ const MARKET: IVenue = {
     lane("toHarbor", 1928, "harbor", "toMarket", "항구 가기"),
   ],
   seats: [
-    { id: "tableA", kind: "bench", x: 620, ground: 738, lift: 20, slots: [-56, 56] },
-    { id: "tableB", kind: "bench", x: 1380, ground: 746, lift: 20, slots: [-56, 56] },
+    { id: "tableA", kind: "bench", x: 620, ground: 738, lift: 2, slots: [-56, 56] },
+    { id: "tableB", kind: "bench", x: 1380, ground: 746, lift: 2, slots: [-56, 56] },
   ],
   toys: [
     { id: "bun", kind: "eat", x: 380, ground: 600, verb: "붕어빵 사 먹기", reach: 90, box: [80, 170, 10] },
@@ -162,7 +162,7 @@ const FAIR: IVenue = {
   ],
   portals: [lane("toBeach", 74, "beach", "toFair", "바닷가 가기"), lane("toMarket", 2126, "market", "toFair", "시장 가기")],
   seats: [
-    { id: "carousel", kind: "ride", x: 560, ground: 706, lift: 40, slots: [-68, 68] },
+    { id: "carousel", kind: "ride", x: 560, ground: 706, lift: 33, slots: [-68, 68] },
     { id: "bench", kind: "bench", x: 1330, ground: 612, lift: 25, slots: [-30, 30] },
   ],
   toys: [
@@ -215,7 +215,7 @@ const FARM: IVenue = {
   ],
   portals: [lane("toRiver", 74, "river", "toFarm", "강변 가기"), lane("toBlossom", 2126, "blossom", "toFarm", "벚꽃길 가기")],
   seats: [
-    { id: "hay", kind: "bench", x: 900, ground: 680, lift: 34, slots: [-34, 34] },
+    { id: "hay", kind: "bench", x: 900, ground: 680, lift: 13, slots: [-34, 34] },
     { id: "bench", kind: "bench", x: 700, ground: 608, lift: 25, slots: [-30, 30] },
   ],
   toys: [
@@ -251,9 +251,9 @@ const FOREST: IVenue = {
     lane("toLookout", 2126, "lookout", "toForest", "전망대 오르기"),
   ],
   seats: [
-    { id: "stumpA", kind: "bench", x: 880, ground: 718, lift: 18, slots: [0] },
-    { id: "stumpB", kind: "bench", x: 1010, ground: 744, lift: 18, slots: [0] },
-    { id: "log", kind: "bench", x: 1420, ground: 656, lift: 20, slots: [-36, 36] },
+    { id: "stumpA", kind: "bench", x: 880, ground: 718, lift: 2, slots: [0] },
+    { id: "stumpB", kind: "bench", x: 1010, ground: 744, lift: 2, slots: [0] },
+    { id: "log", kind: "bench", x: 1420, ground: 656, lift: 8, slots: [-36, 36] },
     { id: "hammock", kind: "bench", x: 1880, ground: 640, lift: 30, slots: [-22, 22] },
   ],
   toys: [
@@ -286,9 +286,9 @@ const CAMP: IVenue = {
   portals: [lane("toLake", 74, "lake", "toCamp", "호숫가 가기"), lane("toForest", 2126, "forest", "toCamp", "숲속 가기")],
   seats: [
     { id: "tent", kind: "floor", x: 640, ground: 606, lift: -6, slots: [-30, 30] },
-    { id: "chairA", kind: "bench", x: 1030, ground: 724, lift: 22, slots: [0] },
-    { id: "chairB", kind: "bench", x: 1270, ground: 724, lift: 22, slots: [0] },
-    { id: "log", kind: "bench", x: 1150, ground: 790, lift: 14, slots: [-34, 34] },
+    { id: "chairA", kind: "bench", x: 1030, ground: 724, lift: 5, slots: [0] },
+    { id: "chairB", kind: "bench", x: 1270, ground: 724, lift: 5, slots: [0] },
+    { id: "log", kind: "bench", x: 1150, ground: 790, lift: 4, slots: [-34, 34] },
     { id: "mat", kind: "floor", x: 1560, ground: 784, lift: -8, slots: [-48, 48] },
   ],
   toys: [
@@ -373,8 +373,8 @@ const SNOW: IVenue = {
   portals: [lane("toLookout", 74, "lookout", "toSnow", "전망대 가기"), lane("toSpa", 2126, "spa", "toSnow", "온천 가기")],
   seats: [
     { id: "igloo", kind: "floor", x: 380, ground: 612, lift: -4, slots: [-22, 22] },
-    { id: "sled", kind: "bench", x: 1320, ground: 694, lift: 16, slots: [-24, 24] },
-    { id: "porch", kind: "bench", x: 1640, ground: 606, lift: 22, slots: [-30, 30] },
+    { id: "sled", kind: "bench", x: 1320, ground: 694, lift: 2, slots: [-24, 24] },
+    { id: "porch", kind: "bench", x: 1640, ground: 606, lift: 10, slots: [-30, 30] },
   ],
   toys: [
     { id: "snowman", kind: "build", x: 920, ground: 700, verb: "눈사람 만들기", reach: 90, box: [48, 110, 14] },
@@ -403,7 +403,7 @@ const SPA: IVenue = {
   ],
   pools: [{ x: 1180, ground: 716, rx: 212, ry: 48, depth: POOL_DEPTH }],
   portals: [lane("toSnow", 70, "snow", "toSpa", "눈밭 가기")],
-  seats: [{ id: "foot", kind: "bench", x: 1660, ground: 630, lift: 20, slots: [-34, 34] }],
+  seats: [{ id: "foot", kind: "bench", x: 1660, ground: 630, lift: 2, slots: [-34, 34] }],
   toys: [
     { id: "capybara", kind: "pet", x: 1178, ground: 690, verb: "쓰다듬기", reach: 64, box: [40, 50, 14] },
     { id: "bucket", kind: "play", x: 850, ground: 770, verb: "물 끼얹기", reach: 70, box: [30, 50, 12] },
@@ -465,7 +465,7 @@ const RIVER: IVenue = {
     { id: "bike", kind: "ride", x: 1100, ground: 668, lift: 30, slots: [-24, 24] },
     { id: "tent", kind: "floor", x: 340, ground: 702, lift: -6, slots: [-30, 30] },
     { id: "mat", kind: "floor", x: 960, ground: 780, lift: -8, slots: [-48, 48] },
-    { id: "table", kind: "bench", x: 1500, ground: 744, lift: 20, slots: [-56, 56] },
+    { id: "table", kind: "bench", x: 1500, ground: 744, lift: 2, slots: [-56, 56] },
     { id: "bench", kind: "bench", x: 1980, ground: 648, lift: 25, slots: [-30, 30] },
   ],
   toys: [
@@ -493,8 +493,8 @@ const FALLS: IVenue = {
   pools: [{ x: 1100, ground: 664, rx: 318, ry: 52, depth: POOL_DEPTH }],
   portals: [lane("toLake", 2126, "lake", "toFalls", "호숫가 가기")],
   seats: [
-    { id: "log", kind: "bench", x: 560, ground: 674, lift: 20, slots: [-36, 36] },
-    { id: "rock", kind: "bench", x: 1700, ground: 708, lift: 22, slots: [-26, 26] },
+    { id: "log", kind: "bench", x: 560, ground: 674, lift: 8, slots: [-36, 36] },
+    { id: "rock", kind: "bench", x: 1700, ground: 708, lift: 2, slots: [-26, 26] },
   ],
   toys: [
     { id: "cairn", kind: "build", x: 1820, ground: 786, verb: "돌탑 쌓기", reach: 80, box: [34, 80, 12] },

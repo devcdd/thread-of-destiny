@@ -1,4 +1,5 @@
 import type { TActor } from "@/features/pet/actor";
+import { HEAD_CENTER } from "@/features/pet/body.js";
 import { bubbleLinesOf } from "./bubbleLines";
 import { HEART_GLINT, HEART_PATH, WAITING_HEARTS } from "@/features/pet/heartPath";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
@@ -336,12 +337,12 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
     const near = 1 / (1 + Math.max(0, lift) / 110);
     const size = place.scale * (0.62 + near * 0.38);
     // 발밑의 짙은 그늘에 해를 등지고 왼쪽 아래로 눕는 그림자를 겹친다.
-    contactShadow(ctx, place.x, ground + 1, 50 * size, 10 * size, 0.5 * near);
+    contactShadow(ctx, place.x, ground + 1, 31 * size, 7.5 * size, 0.5 * near);
     if (hasCast) return;
     ctx.save();
-    ctx.translate(place.x - 24 * size, ground + 10 * size);
+    ctx.translate(place.x - 18 * size, ground + 8 * size);
     ctx.rotate(-0.16);
-    contactShadow(ctx, 0, 0, 62 * size, 15 * size, 0.24 * near);
+    contactShadow(ctx, 0, 0, 44 * size, 10 * size, 0.24 * near);
     ctx.restore();
   };
 
@@ -366,7 +367,7 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
     ctx.lineCap = "round";
     for (const phase of [0, 0.5]) {
       const t = (time * 0.32 + phase) % 1;
-      const rx = (46 + t * 38) * place.scale;
+      const rx = (30 + t * 30) * place.scale;
       ctx.strokeStyle = `rgba(255, 255, 255, ${(1 - t) * Math.min(1, t * 6) * 0.6})`;
       ctx.lineWidth = 2.4 - t * 1.2;
       ctx.beginPath();
@@ -376,7 +377,7 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
     ctx.strokeStyle = "rgba(255, 255, 255, 0.5)";
     ctx.lineWidth = 1.8;
     ctx.beginPath();
-    ctx.ellipse(place.x, waterline, 46 * place.scale, 9.5 * place.scale, 0, from, to);
+    ctx.ellipse(place.x, waterline, 30 * place.scale, 7 * place.scale, 0, from, to);
     ctx.stroke();
     ctx.restore();
   };
@@ -498,7 +499,7 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
 
       if (darkness > 0.005) {
         const mine = actors.find(shown => shown.isMine) ?? actors[0];
-        const face = mine ? toStage(mine.actor.place, 100, 90) : { x: (view.left + view.right) / 2, y: (view.top + view.bottom) / 2 };
+        const face = mine ? toStage(mine.actor.place, HEAD_CENTER[0], HEAD_CENTER[1]) : { x: (view.left + view.right) / 2, y: (view.top + view.bottom) / 2 };
         if (isOutside) {
           const hasMoon = scene.isNight && (scene.weather === "clear" || scene.weather === "partly");
           night.cover(under, view, (light = nightLight(darkness, face, scene.glows(darkness), hasMoon ? scene.orbAt?.(view) : undefined)));

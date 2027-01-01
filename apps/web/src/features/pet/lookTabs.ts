@@ -1,4 +1,5 @@
 import { josa } from "@/shared/lib/josa";
+import { bottomSpotOf, spotCrop, type TSpot } from "./crops";
 import {
   BOTTOM_LABELS,
   BOTTOMS_WITHOUT_COLOR,
@@ -80,21 +81,6 @@ export const rememberWorn = (last: TLastWorn, spec: ICharacterSpec): TLastWorn =
   return { hat: spec.hat ?? last.hat, glasses: spec.glasses ?? last.glasses, bottom: spec.bottom[0] === "none" ? last.bottom : spec.bottom, right, both };
 };
 
-// 캐릭터 그림판은 200 x 220이고 얼굴 가운데가 x = 100이다. 칸이 정사각형이라 모두 정사각형으로 자른다.
-const CROP = {
-  hair: "24 -8 152 152",
-  back: "-4 -22 208 208",
-  eyes: "60 54 80 80",
-  mouth: "64 72 72 72",
-  hat: "8 -34 184 184",
-  glasses: "50 46 100 100",
-  top: "42 102 116 116",
-  bottom: "50 118 100 100",
-  shoes: "64 156 72 72",
-  hand: "52 40 144 144",
-  front: "38 74 124 124",
-};
-
 const EMPTY_HANDS: Partial<ICharacterSpec> = { left: undefined, right: undefined, both: undefined };
 const TIE_COLOR = CLOTH_COLOR_HEX.red!;
 const HELD_ITEMS: Record<string, string> = { none: "없음", ...HELD_LABELS, ...FRONT_LABELS };
@@ -102,10 +88,10 @@ const HELD_ITEMS: Record<string, string> = { none: "없음", ...HELD_LABELS, ...
 const hexNameOf = (hexes: Record<string, string>, hex: string) => Object.keys(hexes).find(name => hexes[name]!.toLowerCase() === hex.toLowerCase()) ?? "";
 
 const groupOf = (
-  group: Pick<ILookGroup, "label" | "items" | "value" | "slot" | "color" | "wear"> & { crop: string; hides?: Partial<ICharacterSpec> },
+  group: Pick<ILookGroup, "label" | "items" | "value" | "slot" | "color" | "wear"> & { crop: TSpot | ((name: string) => TSpot); hides?: Partial<ICharacterSpec> },
 ): ILookGroup => {
   const { crop, hides, ...rest } = group;
-  return { ...rest, previewOf: name => ({ ...group.wear(name), ...EMPTY_HANDS, ...hides }), cropOf: () => crop };
+  return { ...rest, previewOf: name => ({ ...group.wear(name), ...EMPTY_HANDS, ...hides }), cropOf: name => spotCrop(typeof crop === "string" ? crop : crop(name)) };
 };
 
 const clothColor = (spec: ICharacterSpec, slot: TColorSlot, label: string, value: string | null | undefined): ILookColor => ({
@@ -137,7 +123,7 @@ export const lookViewOf = (tab: TLookTab, spec: ICharacterSpec, { hasBackHair, l
           },
         ],
         groups: [
-          groupOf({ label: "앞머리", items: fronts, value: spec.hair[0], wear: name => ({ ...spec, hair: [name, spec.hair[1]] }), crop: CROP.hair, hides }),
+          groupOf({ label: "앞머리", items: fronts, value: spec.hair[0], wear: name => ({ ...spec, hair: [name, spec.hair[1]] }), crop: "hair", hides }),
           ...(hasBackHair
             ? [
                 groupOf({
@@ -145,7 +131,7 @@ export const lookViewOf = (tab: TLookTab, spec: ICharacterSpec, { hasBackHair, l
                   items: HAIR_BACK_LABELS,
                   value: back,
                   wear: name => ({ ...spec, back: name === "none" ? undefined : [name, spec.back?.[1] ?? TIE_COLOR] }),
-                  crop: CROP.back,
+                  crop: "back",
                   hides,
                 }),
               ]
@@ -161,8 +147,8 @@ export const lookViewOf = (tab: TLookTab, spec: ICharacterSpec, { hasBackHair, l
         name: [EYES_LABELS[eyes], MOUTH_LABELS[mouth]].filter(Boolean).join(", "),
         colors: [],
         groups: [
-          groupOf({ label: "눈", items: EYES_LABELS, value: eyes, wear: name => ({ ...spec, eyes: name }), crop: CROP.eyes, hides }),
-          groupOf({ label: "입", items: MOUTH_LABELS, value: mouth, wear: name => ({ ...spec, mouth: name }), crop: CROP.mouth, hides }),
+          groupOf({ label: "눈", items: EYES_LABELS, value: eyes, wear: name => ({ ...spec, eyes: name }), crop: "eyes", hides }),
+          groupOf({ label: "입", items: MOUTH_LABELS, value: mouth, wear: name => ({ ...spec, mouth: name }), crop: "mouth", hides }),
         ],
       };
     }
@@ -178,7 +164,7 @@ export const lookViewOf = (tab: TLookTab, spec: ICharacterSpec, { hasBackHair, l
             value: hat,
             slot: "hat",
             wear: name => (name === "none" ? { ...spec, hat: undefined } : applyItem({ ...spec, hat: spec.hat ?? last.hat }, itemId("hat", name))),
-            crop: CROP.hat,
+            crop: "hat",
           }),
         ],
       };
@@ -195,7 +181,7 @@ export const lookViewOf = (tab: TLookTab, spec: ICharacterSpec, { hasBackHair, l
             value: glasses,
             slot: "glasses",
             wear: name => (name === "none" ? { ...spec, glasses: undefined } : applyItem({ ...spec, glasses: spec.glasses ?? last.glasses }, itemId("glasses", name))),
-            crop: CROP.glasses,
+            crop: "glasses",
           }),
         ],
       };
@@ -205,7 +191,7 @@ export const lookViewOf = (tab: TLookTab, spec: ICharacterSpec, { hasBackHair, l
       return {
         name: TOP_LABELS[top] ?? "",
         colors: [clothColor(spec, "topcolor", "옷 색", color), ...(TOPS_WITHOUT_ACCENT.has(top) ? [] : [clothColor(spec, "accent", "포인트 색", accent)])],
-        groups: [groupOf({ label: "상의", items: TOP_LABELS, value: top, slot: "top", wear: name => applyItem(spec, itemId("top", name)), crop: CROP.top })],
+        groups: [groupOf({ label: "상의", items: TOP_LABELS, value: top, slot: "top", wear: name => applyItem(spec, itemId("top", name)), crop: "top" })],
       };
     }
     case "하의": {
@@ -216,7 +202,7 @@ export const lookViewOf = (tab: TLookTab, spec: ICharacterSpec, { hasBackHair, l
       return {
         name: bottom === "none" ? "하의 없음" : (BOTTOM_LABELS[bottom] ?? ""),
         colors: bottom === "none" || BOTTOMS_WITHOUT_COLOR.has(bottom) ? [] : [clothColor(spec, "bottomcolor", "하의 색", color)],
-        groups: [groupOf({ label: "하의", items: BOTTOM_LABELS, value: bottom, slot: "bottom", wear: name => applyItem({ ...spec, bottom: bottom === "none" ? (last.bottom ?? spec.bottom) : spec.bottom }, itemId("bottom", name)), crop: CROP.bottom })],
+        groups: [groupOf({ label: "하의", items: BOTTOM_LABELS, value: bottom, slot: "bottom", wear: name => applyItem({ ...spec, bottom: bottom === "none" ? (last.bottom ?? spec.bottom) : spec.bottom }, itemId("bottom", name)), crop: bottomSpotOf })],
       };
     }
     // 신발은 모양이 하나라 색을 칸으로 고른다. 그래서 색 견본을 따로 두지 않는다.
@@ -226,7 +212,7 @@ export const lookViewOf = (tab: TLookTab, spec: ICharacterSpec, { hasBackHair, l
       return {
         name: `${color.names[value] ?? "다른 색"} 신발`,
         colors: [],
-        groups: [groupOf({ label: color.label, items: color.names, value, color, wear: color.wear, crop: CROP.shoes })],
+        groups: [groupOf({ label: color.label, items: color.names, value, color, wear: color.wear, crop: "shoes" })],
       };
     }
     case "소품": {
@@ -254,7 +240,7 @@ export const lookViewOf = (tab: TLookTab, spec: ICharacterSpec, { hasBackHair, l
             slot: "held",
             wear: name => (name === "none" ? { ...spec, ...EMPTY_HANDS } : applyItem(holding, itemId("held", name))),
             previewOf: name => (name === "none" ? { ...spec, ...EMPTY_HANDS } : applyItem(holding, itemId("held", name))),
-            cropOf: name => (name in FRONT_LABELS ? CROP.front : CROP.hand),
+            cropOf: name => spotCrop(name in FRONT_LABELS ? "front" : "hand"),
           },
         ],
       };

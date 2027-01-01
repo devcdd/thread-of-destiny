@@ -1,3 +1,4 @@
+import { FIVE_AT, HUG_AT, KISS_AT, PAT_FROM } from "@/features/pet/actor";
 import { petSound } from "@/features/pet/sound/player";
 import type { TSound } from "@/features/pet/sound/recipes";
 import type { TDuo } from "./meetStage";
@@ -55,11 +56,11 @@ export const MEET_CUES: Record<TMeetCue, ICue> = {
   seat: { sound: "tap" },
   open: { sound: "tap" },
   soak: { sound: "splash" },
-  // delay는 몸이나 손이 닿는 때(actor.ts의 HUG_AT, KISS_AT, PAT_FROM과 하이파이브의 HIT)다.
-  embrace: { sound: "cuddle", mate: 0.6, delay: 0.5 },
-  kiss: { sound: "smooch", mate: 0.6, delay: 0.42 },
-  stroke: { sound: "cuddle", mate: 0.6, delay: 0.45 },
-  five: { sound: "clap", mate: 0.6, delay: 0.45 },
+  // delay는 몸이나 손이 닿는 때다.
+  embrace: { sound: "cuddle", mate: 0.6, delay: HUG_AT },
+  kiss: { sound: "smooch", mate: 0.6, delay: KISS_AT },
+  stroke: { sound: "cuddle", mate: 0.6, delay: PAT_FROM },
+  five: { sound: "clap", mate: 0.6, delay: FIVE_AT },
   hold: { sound: "cuddle", mate: 0.6 },
   letGo: { sound: "tap" },
   say: { sound: "speak", mate: 0.7 },

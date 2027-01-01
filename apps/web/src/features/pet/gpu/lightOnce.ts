@@ -2,7 +2,7 @@ import type { ICells } from "./gl";
 
 /**
  * 구운 그림(bake)에 WebGL 없이 빛을 한 번 비춘다. 움직이지 않는 그림은 한 번 비춘 것을 그대로 찍으면 되어서,
- * 만나기의 배경과 가구, 아이콘이 GPU를 못 쓰는 기기에서도 입체로 보인다. 캐릭터는 figureLight가 비춘다
+ * 만나기의 배경과 가구, 아이콘이 GPU를 못 쓰는 기기에서도 입체로 보인다. 캐릭터는 그늘을 그려 넣은 그림이라 비추지 않는다
  */
 
 export type TSunFrom = readonly [number, number, number];

@@ -302,7 +302,7 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
     if (castsShadow(frame)) {
       const near = 1 / (1 + Math.max(0, who.lift) / 110);
       const { x, scale } = who.place;
-      groundShadow(x, who.ground - 2 * scale, 44 * scale * (0.62 + near * 0.38), 7.5 * scale * (0.6 + near * 0.4), 0.8 * near);
+      groundShadow(x, who.ground - 2 * scale, 28 * scale * (0.62 + near * 0.38), 7.5 * scale * (0.6 + near * 0.4), 0.8 * near);
       // 신발이 바닥에 닿는 자리는 좁고 짙어야 떠 있어 보이지 않는다.
       spot(x + scale, who.ground - 2.4 * scale, 40 * scale * near, 6.4 * scale * near, 1.15 * near * near);
     }
@@ -620,7 +620,7 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
     const t = actor.actTime;
     const alpha = Math.min(1, t / 0.12) * Math.min(1, Math.max(0, actor.actLeft - 0.2) / 0.25);
     if (alpha <= 0) return;
-    const at = toStage(actor.place, 100 + Math.sin(t * 9.5) * 34, 22);
+    const at = toStage(actor.place, 100 + Math.sin(t * 9.5) * 12, 12);
     pen.within(() => {
       pen.translate(at.x, at.y + 2 - Math.abs(Math.cos(t * 9.5)) * 3);
       pen.rotate(Math.sin(t * 9.5) * 0.22);

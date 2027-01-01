@@ -239,7 +239,7 @@ const SCATTERED = new Set<TMark>(["leaf", "flower", "crumb"]);
 export const SEATS: Record<string, Pick<ISpot, "x" | "ground" | "seat" | "faces">> = {
   beanbag: { x: 56, ground: 303, seat: 5, faces: 1 },
   armchair: { x: 56, ground: 303, seat: 6, faces: 1 },
-  sofa: { x: 274, ground: 303, seat: 4, faces: -1 },
+  sofa: { x: 292, ground: 303, seat: 4, faces: -1 },
 };
 
 /** 가구를 창에서 드는 빛으로 입체감 있게 굽는다. 그냥 그리는 것보다 오래 걸려서 한 프레임에 하나씩만 굽는다 */

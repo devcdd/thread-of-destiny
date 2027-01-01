@@ -77,10 +77,10 @@ describe("자리마다 놓던 때와 같은 모습", () => {
     expect(layersOf(at("shelf", 200, 212), at("tulips", 200, 128))).toEqual(["back", "back"]);
   });
 
-  it("만나기에서 앉는 자리와 폭이 전과 같다", () => {
+  it("만나기에서 앉는 자리는 가구 가운데이고 둘이 나란히 앉을 만큼 벌어진다", () => {
     expect(homeSeatsOf(homeWith("rug", "beanbag", "sofa"))).toEqual([
       { id: "beanbag", kind: "bench", x: 56, ground: 303, lift: 5, slots: [0] },
-      { id: "sofa", kind: "bench", x: 274, ground: 303, lift: 4, slots: [-21, 21] },
+      { id: "sofa", kind: "bench", x: 292, ground: 303, lift: 4, slots: [-24, 24] },
       { id: "rug", kind: "floor", x: 180, ground: 294, lift: -9, slots: [-36, 36] },
     ]);
     for (const name of NAMES.filter(each => FURNITURE_ZONES[each] === "rug")) expect(homeSeatsOf(homeWith(name))[0], name).toMatchObject({ id: "rug", x: 180, ground: 294 });
@@ -88,11 +88,11 @@ describe("자리마다 놓던 때와 같은 모습", () => {
 
   it("뒤집어 놓은 소파는 앉는 자리도 뒤집히고, 두 번째 러그는 id가 겹치지 않는다", () => {
     const seats = homeSeatsOf(furnishedOf(homeWith("sofa"), [{ ...at("sofa", 294, 301), flip: true }, at("heartrug", 180, 314), at("rug", 420, 330)]));
-    expect(seats.find(seat => seat.id === "sofa")).toMatchObject({ x: 314, ground: 303 });
+    expect(seats.find(seat => seat.id === "sofa")).toMatchObject({ x: 296, ground: 303 });
     expect(seats.filter(seat => seat.kind === "floor").map(seat => seat.id)).toEqual(["rug", "rug-rug"]);
   });
 
-  it("혼자 찾아가는 곳이 전과 같고, 뒤쪽 가구에는 가지 않는다", () => {
+  it("가구에 앉거나 바로 옆에서 구경하고, 뒤쪽 가구에는 가지 않는다", () => {
     const world = { back: 264, front: 330 } as Parameters<typeof homeSpotsOf>[1];
     const spotsOf = (...furniture: string[]) => homeSpotsOf({ placed: settle(HOME_ROOM, homeItemsFrom(homeWith(...furniture), null)), press: () => {}, poke: () => {} }, world);
     expect(spotsOf("rug", "shelf", "lamp", "sofa")).toMatchObject([
@@ -102,8 +102,8 @@ describe("자리마다 놓던 때와 같은 모습", () => {
     ]);
     const [left] = spotsOf("turntable");
     const [right] = spotsOf("piano");
-    expect(Math.abs(left!.x - 126)).toBeLessThan(5);
-    expect(Math.abs(right!.x - 234)).toBeLessThan(5);
+    expect(Math.abs(left!.x - 108)).toBeLessThan(5);
+    expect(Math.abs(right!.x - 252)).toBeLessThan(5);
     expect([left!.faces, right!.faces]).toEqual([-1, 1]);
   });
 

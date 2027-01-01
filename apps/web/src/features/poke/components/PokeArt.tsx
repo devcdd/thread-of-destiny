@@ -1,8 +1,9 @@
 import { useEffect, useId, useRef, useState, type ReactNode } from "react";
+import { HEAD_CENTER } from "@/features/pet/body.js";
 import { character, INK, type ICharacterSpec } from "@/features/pet/parts.js";
 import type { TPokeStyle } from "@/shared/lib/settings";
 import { cx } from "@/shared/ui/ui";
-import { HAND_PLACES, HandShape, heartPath, HIT_COLOR, HIT_MARKS, PokedShape } from "./PokeShapes";
+import { HAND_PLACES, HandShape, HEAD_CLIP, HEAD_PLACE, heartPath, HIT_COLOR, HIT_MARKS, PokedShape } from "./PokeShapes";
 
 // 누르면 목표보다 살짝 더 깊이 찔렀다가 되돌아오고, 떼면 스프링처럼 튀며 물러난다. 끝을 넘었다 오는 베지어로 낸다.
 const JAB_IN = "transform 220ms cubic-bezier(0.3, 1.7, 0.55, 1)";
@@ -129,15 +130,15 @@ const PetHead = ({ face, isPressed }: { face: ICharacterSpec; isPressed: boolean
     <>
       <defs>
         <clipPath id={clipId}>
-          {/* 어깨가 시작하는 높이까지는 머리카락을 그대로 두고, 그 아래는 얼굴 모양대로 잘라 어깨가 보이지 않게 한다. */}
-          <rect x="-20" y="-40" width="240" height="164" />
-          <ellipse cx="100" cy="86" rx="70" ry="55" />
+          <path d={HEAD_CLIP} />
         </clipPath>
       </defs>
-      {/* 캐릭터 그림판의 머리 가운데 (100, 84)를 (84, 122)에 둔다. 머리카락이 위로 솟아서 볼 콕 얼굴보다 조금 내린다. */}
-      <g transform="translate(84 122) scale(0.93) translate(-100 -84)" clipPath={`url(#${clipId})`}>
-        <g stroke={INK} strokeWidth={4} strokeLinecap="round" strokeLinejoin="round" dangerouslySetInnerHTML={{ __html: character(spec) }} />
-      </g>
+      <g
+        transform={`translate(${HEAD_PLACE.x} ${HEAD_PLACE.y}) scale(${HEAD_PLACE.scale}) translate(${-HEAD_CENTER[0]} ${-HEAD_CENTER[1]})`}
+        clipPath={`url(#${clipId})`}
+        className="[&_[data-part=neck]]:hidden [&_[data-part=torso]]:hidden"
+        dangerouslySetInnerHTML={{ __html: character(spec) }}
+      />
     </>
   );
 };

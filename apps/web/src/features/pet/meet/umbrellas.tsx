@@ -1,4 +1,5 @@
 import { GRIP, type TActor } from "@/features/pet/actor";
+import { M } from "@/features/pet/body.js";
 import { isDarker, isGreen } from "@/features/pet/gpu/tint";
 import type { IInk, IPoint } from "@/features/pet/ink";
 import { toStage } from "@/features/pet/rig";
@@ -26,9 +27,11 @@ interface IUmbrella {
 }
 
 /** 우산 하나로 덮을 수 있는 둘 사이(캐릭터 좌표). 경계에서 폈다 접었다 하지 않게 붙는 거리와 떨어지는 거리를 다르게 둔다 */
-const SHARE_IN = 150;
-const SHARE_OUT = 178;
-const SHARED_SIZE = 1.36;
+const SHARE_IN = 95;
+const SHARE_OUT = 120;
+/** 우산 그림을 혼자 쓸 때와 같이 쓸 때 줄이는 배율. 그림은 반지름이 96이라 그대로 쓰면 몸의 세 배가 넘는다 */
+const OWN_SIZE = 0.72;
+const SHARED_SIZE = 0.92;
 const PLAIN = "#f6cf5f";
 const TOGETHER = new Set(["embrace", "kiss", "blush", "five", "stroke", "caress", "petted"]);
 
@@ -54,13 +57,13 @@ export const createUmbrellas = (isStill: boolean) => {
   const poseOf = (who: ISheltered, time: number) => {
     const umbrella = held.get(who.actor)!;
     const { place } = who.actor;
-    const own = toStage(place, 100 + umbrella.side * 7, Math.min(14, who.crown + 8));
+    const own = toStage(place, 100 + umbrella.side * 16, Math.min(14, who.crown + 8));
     const other = people.find(each => each !== who);
     const shared = other ? umbrella.shared * umbrella.shared * (3 - 2 * umbrella.shared) : 0;
     const next = other && shared > 0 ? crownAt(other) : own;
     const at: IPoint = { x: mix(own.x, (own.x + next.x) / 2, shared), y: mix(own.y, Math.min(own.y, next.y), shared) };
     const open = pop(umbrella.open);
-    const size = place.scale * mix(1, SHARED_SIZE, shared);
+    const size = place.scale * mix(OWN_SIZE, SHARED_SIZE, shared);
     const sway = isStill ? 0 : Math.sin(time * 1.7 + place.x * 0.01) * 0.025;
     return { at, open, size, angle: place.angle + umbrella.side * 0.09 * (1 - shared) + sway, alpha: Math.min(1, umbrella.open * 5) };
   };
@@ -133,7 +136,7 @@ export const createUmbrellas = (isStill: boolean) => {
           {
             ground: Math.min(...grounds) + 0.4,
             draw(ctx) {
-              const hand = toStage(who.actor.place, who.hands.length ? (umbrella.side > 0 ? GRIP.x : 200 - GRIP.x) : 100 + umbrella.side * 34, GRIP.y);
+              const hand = who.hands.length ? toStage(who.actor.place, umbrella.side > 0 ? GRIP.x : 200 - GRIP.x, GRIP.y) : toStage(who.actor.place, 100 + umbrella.side * M.sw, M.ys);
               const top = { x: at.x + Math.sin(angle) * 70 * size, y: at.y - Math.cos(angle) * 70 * size };
               const along = { x: hand.x - top.x, y: hand.y - top.y };
               const length = Math.hypot(along.x, along.y) || 1;

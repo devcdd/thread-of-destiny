@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { BOTTOM, character, HAT, TOP, type ICharacterSpec } from "@/features/pet/parts.js";
+import { BOTTOM, character, fade, HAT, TOP, type ICharacterSpec } from "@/features/pet/parts.js";
 import { holdingOf } from "@/features/pet/petStage";
 import { bathLookOf } from "./bathLook";
 
@@ -29,7 +29,10 @@ describe("bathLookOf", () => {
     const draw = (spec: ICharacterSpec) => character({ ...spec, name: "" }).replace(/hs\d+/g, "");
     const drawn = [WORN, bathLookOf(WORN, false), bathLookOf(WORN, true)].map(draw);
     expect(new Set(drawn).size).toBe(3);
-    expect(drawn[1]).not.toContain(WORN.shoes);
+    // 그림에는 저장된 색이 아니라 바랜 색이 적힌다.
+    const shoes = fade(WORN.shoes!);
+    expect(drawn[0]).toContain(shoes);
+    expect(drawn[1]).not.toContain(shoes);
   });
 
   it("수건 차림의 옷은 상점과 꾸미기에 나오는 표에 없다", () => {

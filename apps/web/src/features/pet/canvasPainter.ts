@@ -41,7 +41,7 @@ export const createCanvasPainter = (canvas: HTMLCanvasElement): IPainter => {
     if (castsShadow(frame)) {
       ctx.fillStyle = `rgba(48, 38, 60, ${0.17 * near})`;
       ctx.beginPath();
-      ctx.ellipse(place.x, who.ground + 1, 46 * place.scale * (0.62 + near * 0.38), 7 * place.scale * (0.6 + near * 0.4), 0, 0, Math.PI * 2);
+      ctx.ellipse(place.x, who.ground + 1, 28 * place.scale * (0.62 + near * 0.38), 7 * place.scale * (0.6 + near * 0.4), 0, 0, Math.PI * 2);
       ctx.fill();
     }
     pose.boil = frame.isStill ? 0 : 0.28;
@@ -201,7 +201,7 @@ export const createCanvasPainter = (canvas: HTMLCanvasElement): IPainter => {
     if (spec && isUp) drawActor(actor, spec);
     if (darkness > 0.005) {
       // 얼굴은 보이게 캐릭터 둘레만 덜 어둡게 한다.
-      const face = toStage(actor.place, 100, 90);
+      const face = toStage(actor.place, 100, 38);
       const dusk = ctx.createRadialGradient(face.x, face.y, 30, face.x, face.y, 230);
       dusk.addColorStop(0, `rgba(30, 26, 74, ${darkness * 0.26})`);
       dusk.addColorStop(1, `rgba(30, 26, 74, ${darkness * 0.56})`);
@@ -217,7 +217,7 @@ export const createCanvasPainter = (canvas: HTMLCanvasElement): IPainter => {
     const t = actor.actTime;
     const alpha = Math.min(1, t / 0.12) * Math.min(1, Math.max(0, actor.actLeft - 0.2) / 0.25);
     if (alpha <= 0) return;
-    const at = toStage(actor.place, 100 + Math.sin(t * 9.5) * 34, 22);
+    const at = toStage(actor.place, 100 + Math.sin(t * 9.5) * 12, 12);
     ctx.save();
     ctx.translate(at.x, at.y + 2 - Math.abs(Math.cos(t * 9.5)) * 3);
     ctx.rotate(Math.sin(t * 9.5) * 0.22);

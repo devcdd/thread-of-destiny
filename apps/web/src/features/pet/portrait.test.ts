@@ -5,7 +5,7 @@ import { restPartsOf } from "./portrait";
 import { figureOf } from "./rig";
 
 const SPEC: ICharacterSpec = { hair: ["bang", "#3a312b"], back: ["pony", "#e8695a"], top: ["raincoat", "#ffffff"], bottom: ["none"] };
-const partsOf = (spec: ICharacterSpec) => createPartsOf(1)(figureOf(spec, 0), spec);
+const partsOf = (spec: ICharacterSpec) => createPartsOf(1)(figureOf(spec, 0));
 const namesOf = (spec: ICharacterSpec, isShut = false) => restPartsOf(partsOf(spec), isShut).map(({ part }) => part);
 
 describe("portrait", () => {

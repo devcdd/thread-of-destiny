@@ -1,161 +1,139 @@
-// 머리 모양. 앞머리(HAIR_FRONT)와 뒷머리(HAIR_BACK)를 따로 고르고, 뒷머리를 고르지 않아도 목덜미가 보이는 앞머리는 HAIR_NAPE를 같이 그린다.
-import { C, dark, E, isDeep, light, mirror, P, thin } from "./draw.js";
+// 머리 한 벌을 조립한다. 머리 모양은 hairstyles/에 key마다 함수 하나로 적고, 그리는 도구는 hairTools.js에 있다.
+// 앞머리 함수는 { front, nape?, napeLines?, strands?, rims?, fly?, shine?, ornaments?, hidesEars?, bareBack? }를,
+// 뒷머리 함수는 { back, backLines?, drape?, strands?, rims?, fly?, shine?, ornaments?, hidesEars?, hidesFly? }를 돌려준다.
+//   front 얼굴 위의 조각, nape 몸 뒤로 내려가는 목덜미 머리, back 몸 뒤의 조각, drape 어깨 앞으로 내려오는 조각
+//   strands 앞 덩어리 안에 긋는 결 선, backLines와 napeLines 뒤 덩어리 안에 긋는 결 선, rims 앞 덩어리 안에서 겹친 가닥의 윤곽, fly 덩어리 밖으로 삐친 머리카락, shine 윤기 붓자국 [x0, y0, x1, y1, 굵기], ornaments 장식 [path, 색]
+//   hidesEars 귀를 가리는지, hidesFly 앞머리의 fly를 그리지 않을지, bareBack 머리뼈에 붙는 머리라서 뒷머리가 none일 때 none의 뒤통수를 그리지 않을지
+import { CROWN, CX, M } from "./body.js";
+import { clipped, fade, fine, flat, hairDarkOf, hairLightOf, isDeep, LINE, mix, n2, P, PEN, seenAs } from "./draw.js";
+import backLength from "./hairstyles/backLength.js";
+import backTied from "./hairstyles/backTied.js";
+import frontBangs from "./hairstyles/frontBangs.js";
+import frontMenA from "./hairstyles/frontMenA.js";
+import frontMenB from "./hairstyles/frontMenB.js";
+import perm from "./hairstyles/perm.js";
+import { contourOf, HAIR_TOOLS, isLock, pressed, unionOf } from "./hairTools.js";
 
-// 점 [x, y, 휨]을 차례로 잇는다. 휨은 두 점 사이 길이에 대한 비율이고, 양수면 머리 바깥쪽으로 볼록하다. 머리 윤곽을 시계 방향으로 돈다.
-const run = (from, points) => {
-  let [x0, y0] = from;
-  return points
-    .map(([x, y, bend = 0]) => {
-      const cx = (x0 + x) / 2 + (y - y0) * bend, cy = (y0 + y) / 2 - (x - x0) * bend;
-      [x0, y0] = [x, y];
-      return `Q${cx.toFixed(1)} ${cy.toFixed(1)} ${x} ${y}`;
-    })
-    .join(" ");
-};
-// 가운데에서 왼쪽 끝까지만 적은 점을 오른쪽 끝에서 왼쪽 끝까지로 늘린다.
-const both = (half) => [...half.slice(1).map(([, , bend], i) => [200 - half[i][0], half[i][1], bend]).reverse(), ...half.slice(1)];
+const { a, h } = M;
 
-const CROWN = "M35 90 C30 43 62 17 100 17 C138 17 170 43 165 90";
-const TOUSLED = "M35 90 C31 60 43 37 63 26 C65 20 70 14 78 11 C77 14.5 78 17 81 18.5 C86 13 93 8 103 6 C101 10 101.5 13 104 15.5 C109 12.5 115 11.5 122 12.5 C119 14.5 118 17 119.5 19.5 C149 27 169 52 165 90";
-const front = (crown, points, c) => P(`${crown} ${run([165, 90], points)} Z`, c);
-// 머릿결 선. 검은 머리에 어두운 선을 그으면 안 보여서 밝은 선을 긋는다.
-const strand = (d, c, w = 2.2, op = 0.6) => thin(d, isDeep(c, 72) ? light(c, 0.3) : dark(c, 0.68), w, op);
+/** 고를 수 있는 앞머리와 뒷머리 */
+export const HAIR_FRONT = { ...frontBangs, ...frontMenA, ...frontMenB, ...perm.fronts };
+export const HAIR_BACK = { ...backLength, ...backTied, ...perm.backs };
 
-const BOWL = [[159, 91, 0.4], [128, 82.5, 0.06], [123, 74, -0.12], [118, 81.6, -0.12], [82, 81.6, 0.05], [77, 73.5, -0.12], [72, 82.4, -0.12], [41, 91, 0.06], [35, 90, 0.4]];
-const FULL = [[157, 93, 0.4], [151, 77, -0.1], [139, 87, 0.25], [132, 73.5, 0.15], [120, 83.5, 0.22], [112, 71.5, 0.15], [100, 81.5, 0.2], [88, 71.5, 0.2], [80, 83.5, 0.15], [68, 73.5, 0.22], [61, 87, 0.15], [49, 77, 0.25], [43, 93, 0.1], [35, 90, 0.4]];
-
-// 옆을 짧게 민 자리. 머리 색보다 옅게 칠해서 윗머리와 층이 진다.
-const shaved = (c) => mirror(P("M39 90 C35 76 36 62 42 50 L60 50 C54 62 48 76 46 91 Q42 95 39 90 Z", light(c, 0.24)));
-
-export const HAIR_FRONT = {
-  bowl: (c) => front(CROWN, BOWL, c),
-  spiky: (c) => front(TOUSLED, [[159, 92, 0.2], [153, 67, -0.08], [140, 81, 0.2], [137, 63, -0.12], [119, 82, 0.2], [116, 62, -0.14], [97, 81, 0.2], [95, 62, -0.14], [76, 81, 0.2], [74, 64, -0.12], [57, 84, 0.2], [52, 70, -0.12], [41, 93, 0.12], [35, 90, 0.2]], c),
-  part: (c) => front(CROWN, [[157, 93, 0.3], [149, 63, -0.06], [131, 38, -0.12], [92, 75, 0.12], [89, 67, -0.1], [62, 85, 0.14], [56, 72, -0.1], [42, 94, 0.1], [35, 90, 0.3]], c),
-  swept: (c) => shaved(c) + P(`M41 60 C35 36 48 6 98 6 C124 1 154 7 163 27 C168 38 166 50 159 60 ${run([159, 60], [[147, 63, 0.2], [136, 50, -0.12], [100, 46, 0.06], [64, 50, 0.06], [53, 63, -0.12], [41, 60, 0.2]])} Z`, c),
-  buzz: (c) => shaved(c) + P(`M38 63 C39 38 66 25 100 25 C134 25 161 38 162 63 ${run([162, 63], [[149, 65, 0.2], [134, 53, -0.1], [100, 50, 0.05], [66, 53, 0.05], [51, 65, -0.1], [38, 63, 0.2]])} Z`, c),
-  tuft: (c) => P(`M33 96 C26 80 27 60 37 44 C42 33 50 24 62 18 C61 13 63 8 67 3 C69 9 74 12 80 12 C86 7 95 2 107 0 C104 4 105 8 109 10.5 C117 8 127 8 135 12 C132 14 131 17 132 19 C148 25 160 38 166 53 C170 54 174 53 178 50 C177 57 174 62 170 65 C173 76 172 87 167 96 ${run([167, 96], [[158, 101, 0.2], [152, 77, -0.1], [141, 89, 0.2], [135, 72, -0.1], [125, 83, 0.15], [118, 67, 0.1], [103, 85, 0.2], [97, 69, -0.15], [87, 82, 0.1], [79, 68, 0.15], [64, 89, 0.2], [57, 73, -0.1], [43, 101, 0.15], [33, 96, 0.2]])} Z`, c),
-  curly: (c) => P(CURLS, c),
-  ahoge: (c) => P("M98 20 C92 7 100 -8 115 -6 C120 -5 122 -1 120 2 C117 -1 111 -1 108 3 C105 7 106 13 108 20 Z", c) + HAIR_FRONT.fringe(c),
-  fringe: (c) => front(CROWN, FULL, c),
-  locks: (c) => front(CROWN, both([[100, 81.5], [88, 71.5, 0.2], [80, 83.5, 0.15], [68, 73.5, 0.22], [61, 86, 0.15], [54, 76, 0.2], [56, 104, -0.04], [45, 131, 0.16], [35, 90, 0.1]]), c),
-  longhair: (c) => front(CROWN, both([[101, 44], [58, 82, -0.17], [55, 112, -0.05], [59, 138, 0.08], [41, 158, 0.16], [26, 136, 0.2], [35, 90, -0.08]]), c),
-  bang: (c) => front(CROWN, both([[100, 82], [92, 60, 0.12], [80, 84, 0.16], [75, 60, -0.06], [60, 86, 0.16], [57, 65, -0.06], [49, 82, 0.1], [42, 96, 0], [35, 90, 0.3]]), c),
-  comma: (c) => front(CROWN, [[157, 93, 0.3], [149, 62, -0.06], [128, 39, -0.14], [90, 61, -0.16], [97, 80, -0.34], [61, 80, 0.16], [56, 70, 0], [42, 94, 0.1], [35, 90, 0.3]], c),
-  asperm: (c) => P(`M34 92 C28 79 29 65 35 55 C34 40 46 28 61 25 C71 13 90 10 104 14.5 C118 10 136 15 144 26 C159 32 168 45 165 57 C171 69 171 81 166 92 ${run([166, 92], [[157, 98, 0.3], [150, 77, -0.2], [137, 83, 0.32], [124, 68, 0.28], [113, 52, -0.2], [108, 67, -0.25], [95, 81, 0.3], [85, 68, 0.28], [71, 83, 0.32], [59, 72, 0.25], [44, 98, 0.3], [34, 92, 0.3]])} Z`, c),
-  leaf: (c) => P(`M33 92 C28 43 60 14 104 15 C141 15 172 43 167 92 ${run([167, 92], [[171, 121, -0.12], [146, 104, 0.22], [140, 78, 0.1], [109, 42, -0.16], [61, 78, -0.16], [55, 104, 0.1], [29, 121, 0.22], [33, 92, -0.12]])} Z`, c),
-  wolf: (c) => P(`M31 88 C22 50 52 11 100 11 C148 11 178 50 169 88 ${run([169, 88], [[183, 106, -0.2], [165, 104, 0.15], [173, 128, -0.12], [148, 106, 0.2], [148, 80, 0.05], [135, 89, 0.2], [131, 70, -0.05], [118, 83, 0.18], [110, 60, 0.05], [98, 85, 0.18], [92, 68, -0.1], [78, 86, 0.18], [70, 70, -0.1], [60, 88, 0.18], [52, 80, 0], [52, 106, 0.05], [27, 128, 0.2], [35, 104, -0.12], [17, 106, 0.15], [31, 88, -0.2]])} Z`, c),
-  mullet: (c) => front(TOUSLED, [[158, 88, 0.3], [152, 62, -0.06], [143, 72, 0.2], [138, 59, -0.1], [124, 73, 0.2], [119, 58, -0.1], [104, 72, 0.2], [100, 57, -0.1], [84, 73, 0.2], [80, 59, -0.1], [64, 74, 0.2], [58, 61, -0.1], [52, 68, 0.2], [42, 88, -0.05], [35, 90, 0.3]], c),
-  crop: (c) => shaved(c) + P(`M39 62 C40 36 66 20 100 20 C134 20 160 36 161 62 ${run([161, 62], [[148, 70, 0.16], [140, 62, 0], [125, 69, 0.08], [121, 61.5, 0], [106, 68.5, 0.08], [103, 61.5, 0], [88, 69, 0.08], [84, 61.5, 0], [70, 69, 0.08], [66, 62, 0], [52, 70, 0.1], [39, 62, 0.16]])} Z`, c),
-  curtain: (c) => front(CROWN, both([[100, 42], [70, 82, 0.1], [64, 73, -0.05], [43, 98, 0.14], [35, 90, 0.2]]), c),
-  center: (c) => front(CROWN, both([[100, 43], [57, 79, -0.17], [43, 98, 0.06], [35, 90, 0.2]]), c),
-  choppy: (c) => front(CROWN, [[156, 98, 0.2], [150, 64, -0.05], [142, 71, 0.1], [138, 60, 0], [127, 68, 0.1], [124, 58.5, 0], [113, 66, 0.1], [109, 58, 0], [98, 69, 0.1], [94, 58.5, 0], [84, 65.5, 0.1], [79, 58, 0], [69, 70, 0.1], [63, 60, 0], [56, 70, 0.1], [50, 64, 0], [44, 98, -0.05], [35, 90, 0.2]], c),
-  hime: (c) => front(CROWN, both([[100, 81.5], [58, 83, 0.02], [59, 121, 0], [27, 122, 0.03], [35, 90, 0.14]]), c),
+/** 긴 머리는 후드 안에 모였다가 밑으로 나온다. 그 자리의 후드 폭에 맞춰 좁힌다 */
+const HOOD_NARROW = 0.76;
+/** 모자가 앞머리를 가리는 높이와 후드의 아래 끝. 이 아래로 내려온 머리만 그려서 정수리가 밖으로 나오지 않는다 */
+const HAT_EDGE = 0.29;
+const HOOD_EDGE = 1.06;
+/** 모자나 후드보다 넓은 머리는 그 밑에서 나오는 자리를 좁혀야 잘린 단면이 옆으로 보이지 않는다 */
+const PRESS = { hat: { at: HAT_EDGE, until: 0.62, half: 1.14 }, hood: { at: HOOD_EDGE, until: 1.5, half: 0.95 / HOOD_NARROW } };
+/** 뒤통수는 자르지 않고 낮춘다. 자르면 모자 뒤로 나온 포니테일이 끊긴다 */
+const SINK = 0.1;
+const pressedStyle = (style, cover) => {
+  const press = (pieces, sink) => pieces?.map((d) => pressed(d, PRESS[cover], sink));
+  const sink = cover === "hat" ? SINK : 1;
+  return {
+    ...style,
+    ...Object.fromEntries(["front", "drape", "strands", "rims", "fly"].map((key) => [key, press(style[key])])),
+    ...Object.fromEntries(["back", "backLines", "nape", "napeLines"].map((key) => [key, press(style[key], sink)])),
+    ornaments: style.ornaments?.map(([d, fill]) => [pressed(d, PRESS[cover]), fill]),
+  };
 };
 
-const CURLS = (() => {
-  const top = Array.from({ length: 9 }, (_, i) => { const a = Math.PI * (1.08 - (i * 1.16) / 8); return [100 + 62 * Math.cos(a), 72 - 50 * Math.sin(a)]; });
-  const bottom = [[143, 79], [122, 72], [100, 69], [78, 72], [57, 79], top[0]];
-  const points = [...top, ...bottom];
-  return `M${points[0].map((v) => v.toFixed(1)).join(" ")} ` + points.slice(1).map(([x, y], i) => {
-    const r = (Math.hypot(x - points[i][0], y - points[i][1]) * (i < 8 ? 0.54 : 0.6)).toFixed(1);
-    return `A${r} ${r} 0 0 1 ${x.toFixed(1)} ${y.toFixed(1)}`;
-  }).join(" ") + " Z";
-})();
+const styles = new Map();
+/** 머리 모양의 조각은 색과 상관없어서 쓴 것마다 한 번만 만든다 */
+const styleOf = (make, cover) => {
+  const made = styles.get(make) ?? { bare: make(HAIR_TOOLS) };
+  styles.set(make, made);
+  return cover ? (made[cover] ??= pressedStyle(made.bare, cover)) : made.bare;
+};
 
+/** 머리카락의 선은 몸의 선보다 가늘어야 가는 끝이 선에 묻히지 않는다 */
+const HAIR_LINE = LINE * 0.6;
+const DEEPEST = seenAs("#1d1412");
+/** 이보다 어두운 머리색에는 갈색 선이 묻혀서 머리색보다 더 어두운 선을 긋는다. 바랜 뒤의 밝기로 잰다 */
+const DARK_HAIR = 128;
+/** edge는 덩어리의 바깥선, grain은 안쪽 결의 색이다 */
+const tonesOf = (c) => (isDeep(fade(c), DARK_HAIR) ? { edge: mix(c, DEEPEST, 0.5), grain: mix(c, DEEPEST, 0.6) } : { edge: PEN, grain: mix(c, PEN, 0.85) });
+
+const linesOf = (lines, op, width, color) => (lines.length ? fine(lines.join(" "), op, n2(width), color) : "");
+
+/**
+ * 조각들을 겹쳐 한 덩어리로 그린다. 선을 두 배 굵기로 먼저 긋고 면으로 덮어서, 겹친 안쪽 선은 지워지고 바깥 윤곽만 남는다.
+ * 가닥마다 한쪽 가장자리를 끝에서 위로 길이를 달리해 그어 결로 쓴다. 한쪽만 그려서 선끼리 엇갈리지 않는다
+ */
+const mass = (pieces, fill, { edge, grain }, { lines = [], rims = [], shine = "" } = {}) => {
+  if (pieces.length === 0) return "";
+  const contours = pieces.flatMap((d, i) => (isLock(d) ? [contourOf(d, 0.22 + ((i * 7) % 6) * 0.1)] : []));
+  const union = unionOf(pieces);
+  return (
+    P(union, fill, `stroke="${edge}" stroke-width="${n2(HAIR_LINE * 2)}"`) +
+    pieces.map((d) => flat(d, fill)).join("") +
+    clipped(union, shine + linesOf(contours, 0.7, HAIR_LINE * 0.8, grain) + linesOf(lines, 0.62, HAIR_LINE * 0.75, grain) + linesOf(rims, 1, HAIR_LINE, edge))
+  );
+};
+const shineOf = (strokes, c) =>
+  strokes.map(([x0, y0, x1, y1, w]) => `<path d="M${n2(x0 * a)} ${n2(y0 * h)} L${n2(x1 * a)} ${n2(y1 * h)}" fill="none" stroke="${hairLightOf(c)}" stroke-width="${n2(w * h)}"/>`).join("");
+const flyOf = (lines = [], { edge }) => linesOf(lines, 1, HAIR_LINE, edge);
+/** color를 주면 적힌 색 대신 그 색으로 칠한다 */
+const ornamentsOf = (ornaments = [], color) => ornaments.map(([d, fill]) => P(d, color ?? fill, `stroke-width="${n2(HAIR_LINE * 1.3)}"`)).join("");
+
+/** 보통 부피의 정수리. 머리뼈에 붙는 앞머리를 긴 뒷머리와 합치면 얇은 윤곽이 뒷머리 안쪽에 남아서 이것을 덧댄다 */
+const CROWN_CAP = HAIR_TOOLS.shape("M-1.1 0.4 C-1.25 0.08 -0.64 -0.175 0 -0.175 C0.64 -0.175 1.25 0.08 1.1 0.4 C1.09 0.47 1.04 0.5 0.98 0.44 C0.9 0.33 0.5 0.25 0 0.25 C-0.5 0.25 -0.9 0.33 -0.98 0.44 C-1.04 0.5 -1.09 0.47 -1.1 0.4 Z");
+
+/** 도구가 준 조각은 정수리를 (0, 0)에 둔 것이라 그림판의 머리 자리로 옮긴다 */
+const place = (svg) => svg && `<g transform="translate(${CX} ${n2(CROWN)})">${svg}</g>`;
+const below = (k) => `M-100 ${n2(k * h)} L100 ${n2(k * h)} L100 220 L-100 220 Z`;
+
+/** 덮는 모자나 후드를 쓰면 정수리에 묶은 머리는 그 안에 들어간 셈 치고 다른 뒷머리로 그린다 */
+const BACK_UNDER_HAT = { buns: "none", topbun: "none", halfup: "long" };
+/** 후드는 머리 옆까지 덮어서, 옆으로 묶은 머리도 풀어서 안에 넣은 것으로 그린다 */
+const BACK_UNDER = { hat: BACK_UNDER_HAT, hood: { ...BACK_UNDER_HAT, twintail: "long", pony: "long", lowbun: "none" } };
+const BELOW_HAT = below(HAT_EDGE);
+const BELOW_HOOD = below(HOOD_EDGE);
 /** 이마를 드러낸 머리가 후드에 눌려 내려오는 길이. 그대로 두면 앞머리가 얼굴 구멍 위에 가려서 머리가 없어 보인다 */
-export const HOOD_DROP = { swept: 17, buzz: 15, center: 10, longhair: 10, leaf: 10, crop: 7, choppy: 7, part: 4 };
+const HOOD_DROP = { swept: 0.157, buzz: 0.139, center: 0.093, longhair: 0.093, leaf: 0.093, crop: 0.065, choppy: 0.065, part: 0.037 };
+const inHood = (svg) => svg && `<g transform="scale(${HOOD_NARROW} 1)">${svg}</g>`;
 
-/** 귀를 덮는 앞머리. 귀를 그리면 머리 옆으로 귀 테두리만 삐져나와서 뺀다 */
-export const COVERS_EARS = new Set(["curtain", "center", "choppy", "hime", "locks", "leaf", "wolf", "longhair"]);
+/**
+ * 머리 한 벌을 부위로 나눠 준다. behind는 몸 뒤, front는 얼굴과 어깨 앞, tie는 뒷머리를 따라 움직이는 머리끈이다.
+ * cover는 머리에 쓴 것이다. 정수리를 덮는 모자면 "hat", 후드면 "hood"고, 후드를 쓰면 얼굴 구멍으로 보일 앞머리를 window로 따로 준다.
+ * back과 nape, drape와 front는 저마다 한 덩어리로 합쳐서 사이에 선이 생기지 않는다
+ */
+export const hairOf = ({ front, back: picked, color, tieColor, cover }) => {
+  const back = BACK_UNDER[cover]?.[picked] ?? picked;
+  const f = styleOf(HAIR_FRONT[front], cover);
+  const b = f.bareBack && back === "none" ? {} : styleOf(HAIR_BACK[back], cover);
+  const crown = f.bareBack && back !== "none" ? [CROWN_CAP, ...f.front] : f.front;
+  const tones = tonesOf(color);
+  // 어깨 앞으로 내려온 머리가 있으면 장식과 삐친 머리카락은 그 위에 놓여서 같이 움직여야 한다.
+  const drape = b.drape ?? [];
+  const isDraped = drape.length > 0;
+  const ownFly = flyOf(b.fly, tones);
+  const ownOrnaments = ornamentsOf(b.ornaments, tieColor);
+  const hidesEars = !!(f.hidesEars || b.hidesEars);
 
-/** 앞머리 위에 긋는 머릿결. 뒷머리와 겹친 이음새를 지운 뒤에 그려야 해서 HAIR_FRONT와 나눠 둔다 */
-export const HAIR_LINES = {
-  bowl: (c) => strand("M123 74 C124 66 123 58 120 51 M77 73.5 C76 66 77 58 80 51 M99 30 C98 42 98 54 99 66", c),
-  spiky: (c) => strand("M116 62 C117 54 116 46 113 39 M95 62 C94 52 95 44 98 36 M74 64 C73 56 75 48 80 41 M137 63 C137 56 135 50 131 44", c),
-  part: (c) => strand("M131 38 C129 32 126 27 121 23 M122 42 C104 50 82 56 58 60 M126 34 C104 38 74 42 50 54 M140 40 C148 48 153 58 156 70", c),
-  swept: (c) => strand("M66 50 C66 34 82 21 106 18 M86 47 C90 34 106 26 128 25 M110 46.5 C114 39 126 34 146 36 M52 56 C48 44 52 34 60 28", c),
-  buzz: (c) => strand("M70 41 v4 M84 35 v4 M100 33 v4 M116 35 v4 M130 41 v4 M77 47 v3 M92 43 v3 M108 43 v3 M123 47 v3 M57 50 v4 M143 50 v4", c, 2, 0.55),
-  tuft: (c) => strand("M118 69 C120 58 116 46 108 36 M97 71 C94 58 96 46 102 34 M79 70 C75 58 78 46 86 36 M135 74 C137 62 132 50 124 40 M57 75 C54 64 57 54 64 46", c),
-  curly: (c) => strand("M58 50 a8 8 0 1 1 8 8 a4 4 0 0 1 -2 -7 M92 34 a8 8 0 1 1 8 8 a4 4 0 0 1 -2 -7 M126 46 a8 8 0 1 1 8 8 a4 4 0 0 1 -2 -7 M76 62 a7 7 0 1 1 7 6 M108 60 a7 7 0 1 1 7 6", c, 2.4),
-  ahoge: (c) => HAIR_LINES.fringe(c),
-  fringe: (c) => strand("M112 71.5 C113 62 111 54 107 47 M88 71.5 C87 62 89 54 93 47 M68 73.5 C66 64 69 55 75 48 M132 73.5 C134 64 131 55 125 48", c),
-  locks: (c) => strand("M112 71.5 C113 62 111 54 107 47 M88 71.5 C87 62 89 54 93 47 M68 73.5 C66 64 69 55 75 48 M132 73.5 C134 64 131 55 125 48 M47 84 C49 98 49 110 46 120 M153 84 C151 98 151 110 154 120", c),
-  longhair: (c) => strand("M101 44 C100 36 100 28 101 22 M84 50 C66 57 53 70 48 90 M116 50 C134 57 147 70 152 90 M46 104 C43 120 50 130 42 146 M154 104 C157 120 150 130 158 146", c),
-  bang: (c) => strand("M92 60 C91 52 93 45 96 39 M75 60 C74 52 77 44 83 38 M108 60 C109 52 107 45 104 39 M125 60 C126 52 123 44 117 38 M57 65 C56 57 60 49 67 43 M143 65 C144 57 140 49 133 43", c),
-  comma: (c) => strand("M128 39 C126 32 123 26 118 22 M114 43 C92 45 76 55 74 74 M122 36 C96 36 68 44 56 62 M137 44 C146 51 152 61 155 75", c),
-  asperm: (c) => strand("M113 54 C113 44 109 36 102 30 M104 58 C92 62 84 56 76 62 M92 44 C78 44 66 50 58 62 M124 50 C134 50 142 56 146 66", c),
-  leaf: (c) => strand("M109 42 C108 34 106 27 103 20 M94 45 C70 52 52 66 46 96 M123 45 C142 53 151 67 154 96 M84 34 C60 42 44 60 40 86 M130 34 C148 44 158 62 160 86", c),
-  wolf: (c) => strand("M110 60 C111 50 109 40 104 32 M92 68 C90 56 92 46 96 38 M70 70 C66 58 71 46 80 38 M131 70 C133 58 128 46 119 38 M44 84 C42 92 42 98 44 104 M156 84 C158 92 158 98 156 104", c),
-  mullet: (c) => strand("M119 58 C120 50 117 43 113 38 M100 57 C99 49 100 43 102 36 M80 59 C78 51 80 44 85 39 M138 59 C138 52 135 46 130 42 M58 61 C58 54 61 48 66 43", c),
-  crop: (c) => strand("M121 61.5 C121 55 119 50 116 45 M103 61.5 C104 55 104 49 103 43 M84 61.5 C84 55 86 50 89 45 M66 62 C66 56 69 51 73 47 M140 62 C139 56 136 51 131 47 M94 32 l4 5 M112 32 l-3 5 M78 37 l5 4 M126 38 l-4 4", c),
-  curtain: (c) => strand("M100 42 C100 34 100 28 100 23 M90 44 C80 50 68 58 58 74 M110 44 C120 50 132 58 142 74 M86 34 C66 40 50 54 43 78 M114 34 C134 40 150 54 157 78", c),
-  center: (c) => strand("M100 43 L100 21 M88 46 C68 53 53 66 47 86 M112 46 C132 53 147 66 153 86 M80 36 C60 44 46 60 41 80 M120 36 C140 44 154 60 159 80", c),
-  choppy: (c) => strand("M124 58.5 C124 52 122 47 119 43 M109 58 C109 51 108 46 106 41 M94 58.5 C94 51 95 46 97 41 M79 58 C78 52 80 47 83 43 M63 60 C62 54 65 49 69 45 M138 60 C139 54 136 49 131 45", c),
-  hime: (c) => strand("M100 30 L100 60 M84 34 C80 46 79 58 80 70 M116 34 C120 46 121 58 120 70 M66 42 C62 54 61 64 62 74 M134 42 C138 54 139 64 138 74 M50 92 L50 112 M150 92 L150 112 M42 96 L42 108 M158 96 L158 108", c),
+  const behindMass = (nape = [], napeLines = []) => mass([...(b.back ?? []), ...nape], hairDarkOf(color), tones, { lines: [...(b.backLines ?? []), ...napeLines] }) + (isDraped ? "" : ownFly);
+  if (cover === "hood")
+    return {
+      // 앞머리에 딸린 목덜미 머리는 후드 안에 들어간 셈 친다. 그리면 끝만 점처럼 삐져나온다
+      behind: place(inHood(behindMass())),
+      front: isDraped ? place(clipped(BELOW_HOOD, inHood(mass(drape, color, tones, { lines: b.strands, rims: b.rims, shine: shineOf(b.shine ?? [], color) }) + ownOrnaments))) : "",
+      window: `<g transform="translate(0 ${n2((HOOD_DROP[front] ?? 0) * h)})">${place(mass(crown, color, tones, { lines: f.strands, rims: f.rims, shine: shineOf(f.shine ?? [], color) }))}</g>`,
+      tie: "",
+      hidesEars,
+    };
+
+  const frontMass =
+    mass([...drape, ...crown], color, tones, { lines: [...(f.strands ?? []), ...(b.strands ?? [])], rims: [...(b.rims ?? []), ...(f.rims ?? [])], shine: shineOf([...(f.shine ?? []), ...(b.shine ?? [])], color) }) +
+    (b.hidesFly ? "" : flyOf(f.fly, tones)) +
+    (isDraped ? ownFly + ownOrnaments : "") +
+    ornamentsOf(f.ornaments);
+  return {
+    behind: place(behindMass(f.nape, f.napeLines)),
+    front: place(cover === "hat" ? clipped(BELOW_HAT, frontMass) : frontMass),
+    tie: isDraped ? "" : place(ownOrnaments),
+    hidesEars,
+    sitsLow: !!f.bareBack && back === "none",
+  };
 };
-
-const BACK = "M31 92 C27 42 61 14 100 14 C139 14 173 42 169 92";
-// 오른쪽 귀 옆에서 아래 가운데까지만 적은 점으로 뒷머리 한 바퀴를 그린다.
-const back = (right, c) => P(`${BACK} ${run([169, 92], [...right, ...[[169, 92], ...right].slice(0, -1).map(([x, y], i) => [200 - x, y, right[i][2]]).reverse()])} Z`, c);
-/** 귀 위에서 묶은 머리끈. 앞머리와 뒷머리 이음새를 지울 때 같이 지워지지 않게 앞머리 위에 그린다 */
-export const HAIR_TIE = {
-  halfup: (color) => tie(120, 16, color, 62),
-  pony: (color) => tie(133, 21, color, 52),
-  twintail: (color) => tie(33, 58, color, 24) + tie(167, 58, color, -24),
-};
-
-/** 덮는 모자를 쓰면 정수리에 묶은 머리는 모자 안에 들어간 셈 치고 다른 모양으로 그린다 */
-export const BACK_UNDER_HAT = { buns: "none", topbun: "none", halfup: "long" };
-/** 정수리를 납작하게 눌러서 뒷머리가 모자 위로 새어 나오지 않게 한다 */
-export const pressBack = (svg) => svg.replace(BACK, "M31 92 C31 84 33 78 38 72 L52 58 H148 L162 72 C167 78 169 84 169 92");
-// 목 뒤에 그늘진 안쪽 머리. 몸통과 머리에 가려서 목 양옆만 보인다.
-const inner = (hem, c) => P(`M58 112 H142 L138 ${hem} H62 Z`, dark(c, 0.8), 'stroke="none"');
-const ends = (d, c) => strand(d, c, 2.2, 0.55);
-const curl = (x, y, r, flip = 1) => `M${x} ${y} a${r} ${r} 0 1 ${flip > 0 ? 1 : 0} ${flip * r} ${r} a${r / 2} ${r / 2} 0 0 ${flip > 0 ? 1 : 0} ${flip * -r * 0.3} ${-r * 0.9}`;
-const tie = (x, y, color, rotate = 0) => `<g transform="rotate(${rotate} ${x} ${y})">${E(x, y, 5, 8, color, 'stroke-width="3.2"')}</g>`;
-const link = (x, y, c, w) => P(`M${x} ${y - 10} C${x - w} ${y - 15} ${x - w - 3} ${y + 4} ${x} ${y + 11} C${x + w + 3} ${y + 4} ${x + w} ${y - 15} ${x} ${y - 10} Z`, c, 'stroke-width="3.2"');
-
-export const HAIR_BACK = {
-  none: () => "",
-  bob: (c) => back([[171, 122, 0.08], [160, 137, 0.2], [134, 134, 0.12], [100, 134, 0]], c) + inner(134, c) + ends("M40 112 C40 122 43 128 48 132 M160 112 C160 122 157 128 152 132", c),
-  tassel: (c) => back([[171, 126, 0.03], [182, 143, -0.16], [160, 147, 0.12], [100, 145, 0]], c) + inner(145, c) + ends("M38 118 C38 128 36 135 32 140 M48 128 C48 134 47 139 45 142 M162 118 C162 128 164 135 168 140 M152 128 C152 134 153 139 155 142", c),
-  lob: (c) => back([[180, 136, 0.06], [170, 158, 0.22], [140, 157, 0.2], [100, 150, 0.05]], c) + inner(150, c) + ends("M38 116 C32 130 34 144 44 152 M50 132 C47 142 50 148 56 152 M162 116 C168 130 166 144 156 152 M150 132 C153 142 150 148 144 152", c),
-  hush: (c) => back([[172, 122, 0.06], [185, 139, -0.15], [173, 142, 0.14], [182, 164, -0.13], [162, 160, 0.16], [159, 178, -0.1], [140, 163, 0.16], [100, 152, 0]], c) + inner(152, c) + ends("M38 108 C38 120 35 130 28 136 M47 126 C46 140 40 152 30 159 M53 146 C52 156 50 163 46 169 M162 108 C162 120 165 130 172 136 M153 126 C154 140 160 152 170 159 M147 146 C148 156 150 163 154 169", c),
-  long: (c) => back([[173, 140, 0.02], [175, 182, 0.01], [160, 191, 0.2], [139, 184, 0.14], [136, 170, 0.05], [100, 170, 0]], c) + inner(170, c) + ends("M40 112 C38 134 37 156 37 178 M52 132 C50 150 49 166 50 182 M160 112 C162 134 163 156 163 178 M148 132 C150 150 151 166 150 182", c),
-  layered: (c) => back([[171, 116, 0.05], [187, 131, -0.18], [173, 135, 0.14], [191, 160, -0.16], [174, 163, 0.14], [184, 190, -0.12], [146, 187, 0.2], [136, 170, 0.08], [100, 170, 0]], c) + inner(170, c) + ends("M40 108 C40 118 36 125 28 129 M48 128 C47 144 40 154 27 157 M54 148 C52 164 46 176 36 184 M160 108 C160 118 164 125 172 129 M152 128 C153 144 160 154 173 157 M146 148 C148 164 154 176 164 184", c),
-  wavy: (c) => back([[176, 126, 0.2], [179, 157, 0.26], [163, 187, 0.3], [140, 181, 0.26], [135, 168, 0.1], [100, 168, 0]], c) + inner(168, c) + ends("M40 108 C32 122 46 132 38 148 C32 160 38 170 46 178 M52 128 C46 140 56 150 51 164 M160 108 C168 122 154 132 162 148 C168 160 162 170 154 178 M148 128 C154 140 144 150 149 164", c),
-  glam: (c) => back([[179, 114, 0.42], [185, 139, 0.46], [180, 163, 0.46], [160, 181, 0.46], [138, 172, 0.42], [100, 164, 0]], c) + inner(164, c) + ends([curl(24, 104, 8), curl(20, 130, 8), curl(28, 154, 8), curl(176, 104, 8, -1), curl(180, 130, 8, -1), curl(172, 154, 8, -1)].join(" "), c),
-  halfup: (c) => HAIR_BACK.long(c) + P("M110 20 C108 2 130 -14 152 -2 C176 12 184 46 174 82 C171 75 167 71 162 69 C160 73 157 76 153 77 C156 56 148 36 130 25 Z", c) + ends("M126 8 C150 6 166 32 165 62 M122 16 C138 20 152 36 157 60", c),
-  twintail: (c) => mirror(P("M40 54 C16 40 -4 62 -4 96 C-4 122 4 140 16 154 C16 146 18 141 23 137 C24 142 27 146 31 148 C36 120 46 96 46 70 Z", c) + ends("M26 60 C12 72 8 96 12 122 M34 70 C24 86 21 106 23 126", c)),
-  pony: (c) => P("M122 26 C122 2 150 -14 174 4 C200 26 202 74 186 120 C182 112 178 107 172 104 C170 110 166 114 161 116 C168 88 164 60 144 38 Z", c) + ends("M140 12 C166 14 180 46 176 88 M136 22 C156 30 168 56 168 88", c),
-  lowpony: (c, color) => P("M138 122 C156 116 172 126 172 146 C172 164 168 178 156 190 C154 183 150 179 145 177 C149 164 148 150 136 138 Z", c) + ends("M148 128 C160 134 164 150 160 170 M144 134 C152 142 156 154 154 168", c) + tie(141, 128, color, -40),
-  braids: (c, color) => mirror(P("M50 96 C34 98 26 108 30 122 L52 122 Z", c) + P("M35 175 C29 184 28 191 30 199 L37 192 L42 200 L47 191 C49 186 47 180 45 175 Z", c, 'stroke-width="3.4"') + link(40, 163, c, 10) + link(39.5, 144, c, 12) + link(40, 124, c, 13) + E(40, 175.5, 7, 4.8, color, 'stroke-width="3"')),
-  buns: (c) => mirror(P("M66 26 C70 10 56 -2 42 4 C28 8 24 26 34 36 C44 46 62 42 66 26 Z", c) + ends("M40 14 C48 8 58 14 56 23 C54 31 43 31 42 24 C42 20 46 18 49 20", c)),
-  topbun: (c) => P("M78 16 C70 2 82 -16 100 -15 C118 -16 130 2 122 16 C116 28 84 28 78 16 Z", c) + ends("M86 4 C92 -8 110 -8 113 2 C114 12 98 15 95 7 C94 2 99 0 103 2", c),
-  lowbun: (c) => P("M142 112 C150 99 176 101 181 119 C185 139 166 153 150 145 C138 138 134 124 142 112 Z", c) + ends("M151 116 C160 108 173 115 171 127 C169 138 153 138 152 128 C152 122 158 119 162 123", c),
-};
-
-/** 뒷머리를 고르지 않아도 목덜미로 내려오는 머리. 남자 캐릭터는 뒷머리를 고르지 않아서 울프컷이나 장발이 이것으로 완성된다 */
-export const HAIR_NAPE = {
-  longhair: (c) => P("M34 100 H166 L171 146 C160 158 146 158 136 150 H64 C54 158 40 158 29 146 Z", c) + inner(150, c),
-  leaf: (c) => P(`M44 100 H156 ${run([156, 100], [[158, 126, 0.05], [168, 143, -0.18], [146, 142, 0.14], [144, 150, 0], [100, 146, 0], [56, 150, 0], [54, 142, 0], [32, 143, 0.14], [42, 126, -0.18], [44, 100, 0.05]])} Z`, c) + inner(146, c),
-  wolf: (c) => P(`M40 100 H160 ${run([160, 100], [[163, 128, 0.04], [181, 143, -0.18], [164, 147, 0.14], [174, 167, -0.14], [144, 158, 0.18], [100, 150, 0], [56, 158, 0], [26, 167, 0.18], [36, 147, -0.14], [19, 143, 0.14], [37, 128, -0.18], [40, 100, 0.04]])} Z`, c) + inner(150, c) + ends("M46 118 C45 132 41 142 34 150 M154 118 C155 132 159 142 166 150", c),
-  mullet: (c) => P(`M50 100 H150 ${run([150, 100], [[154, 126, 0.04], [168, 140, -0.18], [150, 142, 0.14], [155, 155, -0.12], [136, 148, 0.16], [100, 146, 0], [64, 148, 0], [45, 155, 0.16], [50, 142, -0.12], [32, 140, 0.14], [46, 126, -0.18], [50, 100, 0.04]])} Z`, c) + inner(146, c),
-};
-
-// 덮는 모자 밑으로 내려오는 옆머리. 표에 없는 모양은 귀 앞 구레나룻만 그린다.
-const SIDEBURN = "M38 88 C35 76 36 66 40 58 L56 60 C50 68 47 78 46 90 Z";
-const UNDER_HAT = {
-  curly: (c) => C(42, 70, 11, c) + C(41, 86, 9, c),
-  buzz: () => "",
-  crop: () => "",
-  longhair: (c) => P("M38 62 C34 92 33 122 30 143 C36 151 42 153 47 152 C54 140 58 126 57 112 C56 96 56 80 60 62 Z", c),
-  locks: (c) => P("M38 62 C32 84 36 112 45 131 C54 122 58 106 55 90 C54 80 55 70 58 62 Z", c),
-  hime: (c) => P("M37 62 L28 122 L59 121 L58 62 Z", c),
-  leaf: (c) => P("M37 62 C32 84 34 108 29 121 C44 121 55 112 55 98 C55 84 56 72 60 62 Z", c),
-  wolf: (c) => P(`M37 62 C32 72 31 80 31 88 L17 106 L35 104 L27 128 C42 126 52 116 52 104 C52 88 54 74 58 62 Z`, c),
-  curtain: (c) => P("M38 62 C34 80 36 96 43 107 C52 98 58 86 62 62 Z", c),
-  center: (c) => P("M38 62 C34 78 36 94 43 103 C49 94 52 80 56 62 Z", c),
-  choppy: (c) => P("M38 62 C34 78 36 96 44 106 C49 94 50 80 54 62 Z", c),
-};
-export const underHat = (style, c) => mirror((UNDER_HAT[style] ?? (() => P(SIDEBURN, c)))(c));

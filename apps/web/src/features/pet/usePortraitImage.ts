@@ -1,17 +1,16 @@
 import { useEffect, useState } from "react";
+import type { TView } from "./crops";
 import type { ICharacterSpec } from "./parts.js";
 
-const WHOLE = [-10, -44, 220, 264];
-
-/** 온몸을 구운 PNG 주소. 다 굽기 전에는 undefined다. width는 그림의 화소 폭이다 */
-export const usePortraitImage = (spec: ICharacterSpec | undefined, width: number) => {
+/** view 자리를 구운 PNG 주소. 다 굽기 전에는 undefined다. view는 crops.ts의 상수처럼 늘 같은 배열이어야 하고, width는 그림의 화소 폭이다 */
+export const usePortraitImage = (spec: ICharacterSpec | undefined, view: TView, width: number) => {
   const look = spec && JSON.stringify({ ...spec, name: "" });
   const [baked, setBaked] = useState<{ look: string; url: string }>();
   useEffect(() => {
     if (!look) return;
     let isGone = false;
     void import("./portraitMount")
-      .then(({ portraitImage }) => portraitImage(JSON.parse(look) as ICharacterSpec, WHOLE, width))
+      .then(({ portraitImage }) => portraitImage(JSON.parse(look) as ICharacterSpec, view, width))
       .then(url => {
         if (!isGone) setBaked({ look, url });
       })
@@ -20,6 +19,6 @@ export const usePortraitImage = (spec: ICharacterSpec | undefined, width: number
     return () => {
       isGone = true;
     };
-  }, [look, width]);
+  }, [look, view, width]);
   return baked?.look === look ? baked?.url : undefined;
 };

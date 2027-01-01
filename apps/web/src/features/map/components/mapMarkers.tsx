@@ -9,6 +9,7 @@ import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
 import { PlayBookIcon } from "@/features/plays/components/PlayBookIcon";
 import { ScheduleDoodleIcon } from "@/features/calendar/components/ScheduleDoodleIcon";
 import { Character } from "@/features/pet/components/Character";
+import { BUST_VIEW, cropOf } from "@/features/pet/crops";
 import { Avatar, cx, HeartIcon } from "@/shared/ui/ui";
 
 // 지도 위 마커의 생김새. 카카오 JavaScript 지도(MapPage)는 이것을 그대로 띄우고,
@@ -18,6 +19,9 @@ export const PIN_SIZE = 48;
 // 아이콘(48px) 가운데에서 이름표를 띄우는 거리. 흔들리며 기우는 아이콘과 그림자에 닿지 않게 가장자리에서 10px 띄운다.
 export const LABEL_GAP = 34;
 
+/** 머리와 어깨만 잘라 쓰는 캐릭터. 잘린 가슴이 반듯하지 않게 아래를 둥글린다 */
+const BUST = "relative overflow-hidden rounded-b-[50%_24%] drop-shadow-[0_2px_3px_rgb(0_0_0/0.3)]";
+
 export const PinFace = ({ pin }: { pin: IPin }) =>
   pin.isHome ? (
     <span className="relative block p-0.5">
@@ -26,12 +30,12 @@ export const PinFace = ({ pin }: { pin: IPin }) =>
     </span>
   ) : pin.character ? (
     <span className="relative block" style={{ width: PIN_SIZE + 8 }}>
-      {/* 발밑에 그 사람 색 그림자를 깔아 누구 자리인지 가린다. */}
-      <span aria-hidden className="absolute bottom-0.5 left-1/2 h-2.5 w-9 -translate-x-1/2 rounded-full opacity-70" style={{ background: pin.color }} />
+      {/* 밑에 그 사람 색 그림자를 깔아 누구 자리인지 가린다. */}
+      <span aria-hidden className="absolute -bottom-1 left-1/2 h-3 w-11 -translate-x-1/2 rounded-full opacity-70" style={{ background: pin.color }} />
       {pin.portrait ? (
-        <img src={pin.portrait} alt={`${pin.user.nickname} 캐릭터`} width={PIN_SIZE + 8} height={Math.round((PIN_SIZE + 8) * 1.2)} className="relative block max-w-none drop-shadow-[0_2px_3px_rgb(0_0_0/0.3)]" />
+        <img src={pin.portrait} alt={`${pin.user.nickname} 캐릭터`} width={PIN_SIZE + 8} height={Math.round(((PIN_SIZE + 8) * BUST_VIEW[3]) / BUST_VIEW[2])} className={cx("block max-w-none", BUST)} />
       ) : (
-        <Character spec={pin.character} label={`${pin.user.nickname} 캐릭터`} size={PIN_SIZE + 8} isVector className="relative drop-shadow-[0_2px_3px_rgb(0_0_0/0.3)]" />
+        <Character spec={pin.character} label={`${pin.user.nickname} 캐릭터`} size={PIN_SIZE + 8} crop={cropOf(BUST_VIEW)} isVector className={BUST} />
       )}
       {pin.falling && <PinFalling kind={pin.falling} />}
     </span>
