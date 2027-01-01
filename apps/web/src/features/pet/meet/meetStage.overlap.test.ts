@@ -319,6 +319,27 @@ describe("스트림이 다시 붙는 사이에 소식을 잃었을 때", () => {
   });
 });
 
+describe("우리 방을 꾸미느라 풍경을 멈춘 동안", () => {
+  it("받은 안아주기와 표현은 버려서 마친 뒤에 나오지 않는다", () => {
+    const screen = open("market", at(0));
+    solo(8);
+    const spot = { v: "market", x: at(60).x, g: at(60).ground } as const;
+    screen.stage.remote(spot);
+    solo(1);
+    for (const event of [{ k: "act", a: "dance" }, { k: "duo", a: "embrace", n: 0 }] as const) {
+      screen.stage.setPaused(true);
+      screen.stage.remote(spot, [event]);
+      screen.stage.setPaused(false);
+      solo(0.5);
+      expect([screen.me.act, screen.mate.act]).toEqual([undefined, undefined]);
+      solo(5);
+    }
+    screen.stage.remote(spot, [{ k: "duo", a: "embrace", n: 0 }]);
+    solo(0.5);
+    expect(screen.me.act).toBe("embrace");
+  });
+});
+
 describe("상대가 떠나거나 장면이 바뀔 때", () => {
   const SPOT = { x: 0, g: 0 };
   /** 상대가 날리는 연을 같이 잡는다 */

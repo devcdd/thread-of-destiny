@@ -1354,6 +1354,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
 
   const applyEvent = (event: TMeetEvent) => {
     if (!isMateHere()) return;
+    // 우리 방을 꾸미는 동안에는 풍경이 멈춰 있어서, 받아 두면 꾸미기를 마친 뒤에 몰아서 나온다.
+    if (isPaused && (event.k === "act" || event.k === "duo")) return;
     switch (event.k) {
       case "act":
         mateSeat = undefined;
