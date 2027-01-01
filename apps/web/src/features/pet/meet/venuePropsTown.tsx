@@ -1,9 +1,11 @@
-import { Balloon, BALLOON_COLORS, CarouselBase, CarouselHorse, CarouselPole, CarouselTop, WHEEL_CARS, WHEEL_HUB, WHEEL_RADIUS, WheelCar, STRIKER_PAD, WheelLegs, WheelRim } from "./venueArtTown";
+import type { IPoint } from "@/features/pet/ink";
+import { Balloon, BALLOON_COLORS, BALLOON_STRING, CarouselBase, CarouselHorse, CarouselPole, CarouselTop, WHEEL_CARS, WHEEL_HUB, WHEEL_RADIUS, WheelCar, STRIKER_PAD, WheelLegs, WheelRim } from "./venueArtTown";
 import { springTo, type ISpring } from "@/features/pet/actor";
 import { Puck } from "./venueArtBits";
 import { seeded } from "./random";
 import { canvasOf, fillWith, SKY_TOP } from "./skyPainter";
 import { drawPiece, glow, runsOf, stand, type ISceneView } from "./venuePieces";
+import { createHandover } from "./venuePropsHand";
 import { createHold, type TPropMaker } from "./venueProps";
 
 /** 시장과 놀이공원에서만 쓰는 움직이는 것 */
@@ -271,7 +273,7 @@ export const striker =
     };
   };
 
-const CLAW_SECONDS = 1.7;
+export const CLAW_SECONDS = 1.7;
 
 /** 인형 뽑기. 집게가 내려갔다 올라오고, 뽑았는지는 누른 쪽이 정한 값(1이면 뽑음)을 따른다. top은 집게를 매단 높이, k는 기계를 줄인 배율이다 */
 export const clawGame =
@@ -352,19 +354,26 @@ export const photoFlash =
   kit => {
     const toy = kit.toy(id);
     let flash = 0;
+    const hold = createHold();
+    let shot = 0;
     return {
       toys: {
         [id]: {
+          tell: hold.tell,
           apply(_, world) {
             flash = 1;
             world.emit("sparkle", toy.x - 30, toy.ground - 150);
             world.emit("sparkle", toy.x + 34, toy.ground - 120);
-            world.emit("heart", toy.x, toy.ground - 190, { size: 1.1 });
           },
         },
       },
       update(dt) {
         flash = Math.max(0, flash - dt * 2.2);
+        hold.update();
+        // 첫 장은 apply가, 이어 찍는 것은 안무가 번쩍인다.
+        const taken = hold.value("shot") ?? 0;
+        if (taken > Math.max(1, shot)) flash = 1;
+        shot = taken;
       },
       lights(ctx) {
         if (flash <= 0) return;
@@ -382,14 +391,15 @@ export const balloons =
   kit => {
     const toy = kit.toy(id);
     const arts = BALLOON_COLORS.map(color => runsOf(<Balloon color={color} />).inks);
-    const flying: { tint: number; age: number }[] = [];
+    const flying: { tint: number; age: number; from: IPoint }[] = [];
+    const handover = createHandover({ x: toy.x + 8, y: toy.ground - 150 + BALLOON_STRING });
     return {
       toys: {
         [id]: {
           roll: world => Math.floor(world.random() * arts.length),
-          apply(value, world) {
-            flying.push({ tint: ((Math.round(value) % arts.length) + arts.length) % arts.length, age: 0 });
-            world.emit("sparkle", toy.x + 8, toy.ground - 170);
+          tell: handover.tell,
+          apply(value) {
+            flying.push({ tint: ((Math.round(value) % arts.length) + arts.length) % arts.length, age: 0, from: handover.at() });
           },
         },
       },
@@ -398,9 +408,9 @@ export const balloons =
         while (flying[0] && flying[0].age > BALLOON_SECONDS) flying.shift();
       },
       front(ctx) {
-        for (const { tint, age } of flying) {
-          const x = toy.x + 8 + Math.sin(age * 1.3 + tint) * 26 + age * 9;
-          const y = toy.ground - 150 - age * 74 - age * age * 2;
+        for (const { tint, age, from } of flying) {
+          const x = from.x + (Math.sin(age * 1.3 + tint) - Math.sin(tint)) * 26 + age * 9;
+          const y = from.y - BALLOON_STRING - age * 74 - age * age * 2;
           ctx.globalAlpha = Math.min(1, (BALLOON_SECONDS - age) / 2);
           ctx.strokeStyle = STRING;
           ctx.lineWidth = 1.8;

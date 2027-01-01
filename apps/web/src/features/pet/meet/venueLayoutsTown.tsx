@@ -7,6 +7,7 @@ import { BalloonCart, BunStall, Bunting, CandyCart, ClawMachine, Crates, FairSky
 import { FAR_TREES, FRONT_EDGE, HILLS, houseLookOf, posy, ROAD, ROAD_EDGE, specks, tufts, wildBlooms, type ILayout } from "./venueLayout";
 import { flat, grow, pieceOf, scatter, stand } from "./venuePieces";
 import { burst, campfire, lanterns, pickups, staged } from "./venueProps";
+import { takingTurns, wishCoins } from "./venuePropsHand";
 import { balloons, carousel, clawGame, fireworks, fountainJets, photoFlash, striker, wheel } from "./venuePropsTown";
 import { postbox } from "./venuePropsKeepsake";
 
@@ -80,14 +81,7 @@ export const VILLAGE: ILayout = {
   props: [
     pet("cat", "cat"),
     fountainJets(1000, 668, 692),
-    burst(
-      "fountain",
-      (toy, value, world) => {
-        world.emit("star", toy.x + value, toy.ground - 150, { vy: 120, vx: 0, size: 0.7 });
-        for (const side of [-1, 1]) world.emit("sparkle", toy.x + side * 34, toy.ground - 70);
-      },
-      world => Math.round((world.random() - 0.5) * 80),
-    ),
+    wishCoins("fountain"),
     postbox(),
   ],
 };
@@ -211,10 +205,7 @@ export const MARKET: ILayout = {
   props: [
     lanterns(MARKET_LINES.flatMap(x => [-100, 0, 100].map(dx => [x + dx, 586 - 250 + Math.abs(dx) * 0.13, 74] as const))),
     burst("bun", () => {}),
-    burst("bouquet", (toy, _, world) => {
-      for (let i = 0; i < 5; i++) world.emit("flower", toy.x + (i - 2) * 30, toy.ground - 120, { vx: (i - 2) * 26, vy: -80 });
-      world.emit("heart", toy.x, toy.ground - 170, { size: 1.1 });
-    }),
+    takingTurns("bouquet", 2),
     photoFlash("photo"),
     clawGame("claw", 606 - 118, 0.75),
   ],

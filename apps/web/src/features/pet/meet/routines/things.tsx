@@ -2,8 +2,9 @@ import { heldNode, type IHeldArt } from "@/features/pet/heldProp";
 import { CastleFlag, Shell } from "@/features/pet/meet/venueArt";
 import { ROD_LONG, RACK } from "@/features/pet/meet/rod";
 import { Apple, Rod } from "@/features/pet/meet/venueArtField";
-import { Acorn, SnowmanHat } from "@/features/pet/meet/venueArtHill";
-import { CAIRN_BASE, CAIRN_STONES, CairnStone, Raspberry } from "@/features/pet/meet/venueArtShore";
+import { SkipStone } from "@/features/pet/meet/venueArtBits";
+import { Acorn, Dipper, SnowmanHat } from "@/features/pet/meet/venueArtHill";
+import { CAIRN_BASE, CAIRN_STONES, CairnStone, Raspberry, BubbleWand, WAND } from "@/features/pet/meet/venueArtShore";
 
 /** 안무에서 손에 쥐는 것 가운데 장소에 놓인 그림을 그대로 쓰는 것. 쥐는 자리가 (0, 0)이고 크기는 장소의 좌표 그대로다 */
 
@@ -24,6 +25,16 @@ export const BERRIES = heldNode(
 );
 export const BERRY = heldNode("berry", <Raspberry x={0} y={-2} k={0.8} />);
 export const BERRIES_LEFT = heldNode("berries-left", <g transform="translate(0 -4)"><Raspberry x={-5} y={-3} k={0.8} /><Raspberry x={5} y={-1} k={0.74} color="#f08a7c" /></g>);
+
+export const SKIP_STONE = heldNode("skip-stone", <SkipStone />);
+
+/** 놓여 있던 크기(venueArtShore의 BubbleKit, venueArtHill의 Bucket)로 줄인 막대와 바가지 */
+const SMALL = 0.62;
+export const WAND_LONG = WAND.long * SMALL;
+export const BUBBLE_WAND = heldNode("bubble-wand", <g transform={`scale(${SMALL})`}><BubbleWand /></g>);
+const dipper = (open: -1 | 1, isFull: boolean) => heldNode(`dipper${open}${isFull ? "-full" : ""}`, <g transform={`scale(${SMALL})`}><Dipper open={open} isFull={isFull} /></g>);
+/** 놀 것이 있는 쪽마다 물이 담기는 쪽이 다르다 */
+export const DIPPERS = { [-1]: { empty: dipper(1, false), full: dipper(1, true) }, 1: { empty: dipper(-1, false), full: dipper(-1, true) } } as const;
 
 export const APPLE = heldNode("apple", <Apple />);
 

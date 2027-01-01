@@ -1,3 +1,4 @@
+import { washing } from "./venuePropsHand";
 import { isLampTime } from "@/features/pet/stageRoom";
 import { Bench, BigTree, Bush, Lamp, PicnicMat, Rock, Sign, TrailGate } from "./venueArt";
 import { StoneLantern } from "./venueArtField";
@@ -370,7 +371,7 @@ export const SPA: ILayout = {
     stand(<FootBath />, 1660, 628, 96),
     stand(<TowelRack />, 1850, 624, 44),
     pieceOf(<PoolFront />, 1180, 776, { y: 716 }),
-    stand(<Bucket />, 850, 770, 17),
+    stand(<Bucket />, 850, 770, 17, "bucket"),
     stand(<Rock k={0.7} />, 1500, 790, 24),
     stand(<Sign icon="snow" isLeft />, 108, 640, 10),
   ],
@@ -400,10 +401,7 @@ export const SPA: ILayout = {
   props: [
     bathWater({ x: 1180, y: 716, rx: POOL_RX, ry: POOL_RY, shallow: "#c8f3e6", deep: "#6cc9c8" }, { isUnder: true }),
     pet("capybara", "capybara"),
-    burst("bucket", (toy, _, world) => {
-      for (let i = 0; i < 5; i++) world.emit("bubble", toy.x + (i - 2) * 10, toy.ground - 46, { vx: (i - 2) * 30, vy: -120 - (i % 2) * 40, size: 0.8 });
-      world.emit("sweat", toy.x + 24, toy.ground - 64);
-    }),
+    washing("bucket"),
     // 껍질과 하트는 먹는 사람의 손과 얼굴에서 나와야 해서 안무(routines/spa.ts)가 낸다.
     burst("egg", () => {}),
     falling({ shape: MAPLE_LEAF, count: 22, colors: MAPLE_LEAVES, size: [5, 8], fall: 40, drift: 40, wind: 10 }),

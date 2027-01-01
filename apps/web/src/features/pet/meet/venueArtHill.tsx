@@ -63,7 +63,6 @@ export const pineWall = (far: string, back: string, front: string, isSnowy = fal
   </g>
 );
 
-
 /** 통통 튀는 큰 버섯 */
 export const GiantMushroom = () => (
   <>
@@ -748,10 +747,11 @@ export const IcePond = () => (
 
 /** 눈밭에 찍힌 눈 천사 */
 export const SnowAngel = () => (
-  <>
+  // 오른쪽으로 머리를 두고 누운 사람의 크기에 맞춰 길게 눕힌다.
+  <g transform="scale(1.6 0.62) rotate(90)">
     <path d="M-11 -6 C-34 -34 -66 -30 -70 -10 C-68 6 -38 14 -13 8 C-16 20 -24 30 -30 37 C-18 42 18 42 30 37 C24 30 16 20 13 8 C38 14 68 6 70 -10 C66 -30 34 -34 11 -6 C20 -14 16 -32 0 -32 C-16 -32 -20 -14 -11 -6 Z" fill="#c9dcf0" strokeWidth={2} strokeOpacity={0.35} />
     <path d="M-58 -10 C-46 -6 -34 -2 -22 0 M-54 -18 C-44 -15 -32 -9 -22 -4 M58 -10 C46 -6 34 -2 22 0 M54 -18 C44 -15 32 -9 22 -4 M-8 14 C-10 22 -13 28 -17 33 M8 14 C10 22 13 28 17 33 M0 14 V34" stroke={SNOW} strokeWidth={2.6} strokeOpacity={0.85} />
-  </>
+  </g>
 );
 
 /** 눈 위에 찍힌 발자국 한 줄. 오른쪽으로 걸어간 자국이다 */
@@ -898,6 +898,19 @@ export const FootBath = () => (
   </>
 );
 
+/** 바가지. 자루를 쥐는 자리가 (0, 0)이고 머리가 위로 간다. 눕혀 들면 물이 담기는 쪽이 위를 보게 open으로 왼쪽과 오른쪽을 고른다 */
+export const DIPPER_LONG = 42;
+export const Dipper = ({ open, isFull }: { open: -1 | 1; isFull: boolean }) => (
+  <>
+    <path d={`M0 8 V${-DIPPER_LONG + 8}`} strokeWidth={5.6} />
+    <path d={`M0 8 V${-DIPPER_LONG + 8}`} stroke={WOOD_LIGHT} strokeWidth={3} />
+    <g transform={`translate(0 ${-DIPPER_LONG}) scale(${open} 1)`}>
+      <path d="M7 -12 C-9 -12 -9 12 7 12 Z" fill={WOOD} strokeWidth={2.2} />
+      <ellipse cx="7" cy="0" rx="3.6" ry="12" fill={isFull ? POOL_WATER : "#8d5f3f"} strokeWidth={1.8} />
+    </g>
+  </>
+);
+
 /** 나무 바가지와 물통 */
 export const Bucket = sized(0.62, () => (
   <>
@@ -908,10 +921,12 @@ export const Bucket = sized(0.62, () => (
     <ellipse cx="0" cy="-34" rx="27" ry="7.6" fill={WOOD} strokeWidth={2.2} />
     <ellipse cx="0" cy="-33.4" rx="22.6" ry="5.4" fill={POOL_WATER} strokeWidth={1.6} />
     <path d="M-14 -33.6 c5 -2 9 -2 14 0" stroke={SNOW} strokeWidth={1.8} />
-    <path d="M4 -34 L40 -61" strokeWidth={5.6} />
-    <path d="M4 -34 L40 -61" stroke={WOOD_LIGHT} strokeWidth={3} />
-    <path d="M34 -68 C34 -53 58 -53 58 -68 Z" fill={WOOD} strokeWidth={2.2} />
-    <ellipse cx="46" cy="-68" rx="12" ry="3.6" fill="#8d5f3f" strokeWidth={1.8} />
+    <g data-part="dipper">
+      <path d="M4 -34 L40 -61" strokeWidth={5.6} />
+      <path d="M4 -34 L40 -61" stroke={WOOD_LIGHT} strokeWidth={3} />
+      <path d="M34 -68 C34 -53 58 -53 58 -68 Z" fill={WOOD} strokeWidth={2.2} />
+      <ellipse cx="46" cy="-68" rx="12" ry="3.6" fill="#8d5f3f" strokeWidth={1.8} />
+    </g>
   </>
 ));
 

@@ -2,7 +2,7 @@ import { springTo, type ISpring } from "@/features/pet/actor";
 import type { IInk } from "@/features/pet/ink";
 import { Apple, APPLE_SPOTS, AppleTree, HIGH_APPLES, SwanBack, SwanFront, WindmillBlades } from "./venueArtField";
 import { drawFish, FISH_COUNT } from "./critters/flyers";
-import { Bobber, SkipStone } from "./venueArtBits";
+import { Bobber } from "./venueArtBits";
 import { drawPiece, runsOf, stand } from "./venuePieces";
 import { createHeard, createHold, createRipples, type TPropMaker } from "./venueProps";
 import { BUCKET, FLOAT, ROD_TIP, type TFishingLine } from "./rod";
@@ -368,63 +368,6 @@ export const fishing =
           },
         },
       ],
-    };
-  };
-
-const THROW = 0.3;
-const HOP = 0.28;
-
-/** 물수제비. 던진 돌이 물 위를 튀고 닿는 자리마다 물결이 인다. 값은 튄 횟수다 */
-export const skipping =
-  (id: string, shore: number): TPropMaker =>
-  kit => {
-    const toy = kit.toy(id);
-    const pebble = runsOf(<SkipStone />).inks;
-    const ripples = createRipples();
-    let hops = 0;
-    let age = 10;
-    const spotOf = (hop: number) => ({ x: toy.x - 60 - hop * 62 + hop * hop * 3, y: shore - 12 - hop * 12 + hop * hop * 0.9 });
-    const stoneAt = () => {
-      if (age < THROW) {
-        const t = age / THROW;
-        const to = spotOf(0);
-        return { x: toy.x - 12 + (to.x - toy.x + 12) * t, y: toy.ground - 56 + (to.y - toy.ground + 56) * t * t };
-      }
-      const hop = Math.floor((age - THROW) / HOP);
-      if (hop + 1 >= hops) return undefined;
-      const t = (age - THROW) / HOP - hop;
-      const from = spotOf(hop);
-      const to = spotOf(hop + 1);
-      return { x: from.x + (to.x - from.x) * t, y: from.y + (to.y - from.y) * t - Math.sin(t * Math.PI) * 16 * (1 - hop * 0.1) };
-    };
-    return {
-      toys: {
-        [id]: {
-          roll: world => 2 + Math.floor(world.random() * 5),
-          apply(value, world) {
-            hops = clamp(value, 1, 7);
-            age = 0;
-            for (let hop = 0; hop < hops; hop++) {
-              const { x, y } = spotOf(hop);
-              ripples.add(x, y, THROW + hop * HOP, 1 - hop * 0.09);
-            }
-            if (hops >= 5) world.emit("star", toy.x - 40, toy.ground - 96, { vy: -180 });
-          },
-        },
-      },
-      update(dt) {
-        age += dt;
-        ripples.update(dt);
-      },
-      back(ctx) {
-        ripples.draw(ctx);
-        const stone = stoneAt();
-        if (!stone) return;
-        ctx.save();
-        ctx.translate(stone.x, stone.y);
-        kit.kiln.draw(ctx, pebble);
-        ctx.restore();
-      },
     };
   };
 

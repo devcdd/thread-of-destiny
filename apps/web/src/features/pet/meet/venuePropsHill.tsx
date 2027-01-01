@@ -19,9 +19,11 @@ export const bouncer =
     const squash: ISpring = { p: 0, v: 0 };
     const piece = kit.piece(id);
     if (piece) piece.squash = squash;
+    const hold = createHold();
     return {
       toys: {
         [id]: {
+          tell: hold.tell,
           apply(_, world) {
             squash.v -= 3.4;
             world.emit("note", toy.x - 34, toy.ground - 130);
@@ -30,7 +32,12 @@ export const bouncer =
           },
         },
       },
-      update: dt => springTo(squash, 0, 3.4, 0.22, dt),
+      update(dt) {
+        hold.update();
+        // 손으로 누르는 동안은 눌린 만큼 바로 들어가고, 놓으면 출렁인다.
+        const pressed = hold.value("pat") ?? 0;
+        springTo(squash, -pressed, pressed > 0.005 ? 9 : 3.4, pressed > 0.005 ? 0.8 : 0.22, dt);
+      },
     };
   };
 

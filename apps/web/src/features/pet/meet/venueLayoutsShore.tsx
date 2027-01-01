@@ -139,7 +139,7 @@ export const RIVER: ILayout = {
     stand(<KiteStand />, 640, 770, 14, "kite"),
     stand(<Willow />, 860, 630, 64),
     stand(<Basket />, 1032, 773, 14),
-    stand(<BubbleKit />, 1240, 730, 13),
+    stand(<BubbleKit />, 1240, 730, 13, "bubbles"),
     grow(<Reeds k={1.1} />, 1400, 606),
     stand(<StallTable cloth="#f6cf5f" />, 1500, 742, 60),
     stand(<Lamp isLit={isLampTime(sky)} />, 1560, 636, 16),

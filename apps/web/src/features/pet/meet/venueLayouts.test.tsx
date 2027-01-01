@@ -59,11 +59,11 @@ describe("바깥 장소의 그림 배치", () => {
     }
   });
 
-  it("이름표를 붙여 세운 그림은 모두 그 장소의 놀 것이다", () => {
+  it("이름표를 붙여 세운 그림은 모두 그 장소의 놀 것이거나 그 가운데 하나다", () => {
     for (const id of outdoorIds) {
       const { venue, stands } = sceneOf(id, false);
       for (const piece of stands) {
-        if (piece.id) expect(venue.toys.some(toy => toy.id === piece.id), `${id}의 ${piece.id}`).toBe(true);
+        if (piece.id) expect(venue.toys.some(toy => toy.id === piece.id?.replace(/-\d+$/, "")), `${id}의 ${piece.id}`).toBe(true);
       }
     }
   });

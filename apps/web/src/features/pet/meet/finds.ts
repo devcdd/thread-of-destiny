@@ -38,7 +38,8 @@ export const FIND_KINDS = [
     label: "공원 꽃",
     hint: "공원에서 꽃을 구경하면 나와요",
     toys: ["flowers"],
-    revealMs: 350,
+    // 안무(routines/blooms.tsx)에서 향을 맡은 때부터 세어, 눈을 뜨고 꽃을 놓아줄 때 보여 준다.
+    revealMs: 1500,
     items: [
       { id: "daisy", name: "데이지", tier: "common" },
       { id: "dandelion", name: "민들레", tier: "common" },
@@ -66,8 +67,8 @@ export const FIND_KINDS = [
     label: "시장 인형",
     hint: "시장에서 인형을 뽑으면 나와요",
     toys: ["claw"],
-    // 집게가 인형을 물고 다 올라온 때(venuePropsTown.tsx의 CLAW_SECONDS)에 맞춘다.
-    revealMs: 1400,
+    // 안무(routines/gets.tsx)에서 단추를 누른 때부터 세어, 꺼낸 캡슐을 번쩍 들 때 보여 준다.
+    revealMs: 2550,
     onlyAt: 1,
     items: [
       { id: "bearDoll", name: "곰 인형", tier: "common" },
@@ -177,7 +178,8 @@ export const FIND_KINDS = [
     label: "눈밭 보물",
     hint: "눈밭에서 눈 천사를 만들면 나와요",
     toys: ["angel"],
-    revealMs: 600,
+    // 안무(routines/angel.ts)에서 팔을 저은 때부터 세어, 일어나서 자국을 볼 때 보여 준다.
+    revealMs: 2500,
     onlyAt: 1,
     items: [
       { id: "snowflake", name: "눈 결정", tier: "common" },

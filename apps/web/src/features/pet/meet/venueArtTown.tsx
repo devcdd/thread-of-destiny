@@ -163,6 +163,9 @@ export const PhotoBooth = ({ isLit }: { isLit: boolean }) => (
   </>
 );
 
+/** 조이스틱의 손잡이, 누르는 단추, 배출구의 자리. 기계의 가운데에서 잰 장소 좌표다(판정은 venuePropsTown의 clawGame) */
+export const CLAW_PARTS = { stick: { x: -12, y: -62 }, button: { x: 10, y: -53 }, hole: { x: 0, y: -24 } } as const;
+
 /** 인형 뽑기 기계의 몸통. 집게는 따로 움직여서 prop이 그린다. 유리창은 -160부터 -70까지다 */
 export const ClawMachine = sized(0.75, ({ isLit }: { isLit: boolean }) => (
   <>
@@ -676,6 +679,17 @@ export const Balloon = ({ color }: { color: string }) => (
     <path d="M0 -4 C-22 -14 -22 -52 0 -54 C22 -52 22 -14 0 -4 Z" fill={color} strokeWidth={2.6} />
     <path d="M-4 0 L0 -5 L4 0 Z" fill={color} strokeWidth={2} />
     <path d="M-9 -40 c1 -5 4 -8 8 -9" stroke="#ffffff" strokeWidth={2.4} strokeOpacity={0.8} />
+  </>
+);
+
+/** 손에 쥔 풍선. 줄의 끝이 (0, 0)이다 */
+export const BALLOON_STRING = 44;
+export const BalloonOnString = ({ color }: { color: string }) => (
+  <>
+    <path d={`M0 2 C-5 -12 5 -28 0 ${-BALLOON_STRING}`} strokeWidth={1.8} />
+    <g transform={`translate(0 ${-BALLOON_STRING})`}>
+      <Balloon color={color} />
+    </g>
   </>
 );
 

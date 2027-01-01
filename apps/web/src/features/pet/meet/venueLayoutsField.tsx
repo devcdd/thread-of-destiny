@@ -28,9 +28,11 @@ import {
 import { butterflies, chick, ducks, pet } from "./critters/props";
 import { Fern } from "./venueArtHill";
 import { bloomColorOf, branches, farBushes, FAR_TREES, FRONT_EDGE, hills, HILLS, posy, road, ROAD, ROAD_EDGE, specks, tufts, wildBlooms, type ILayout } from "./venueLayout";
-import { flat, grow, pieceOf, scatter, stand } from "./venuePieces";
-import { burst, falling, fireflies, lanterns, PETAL, pond, swing } from "./venueProps";
-import { appleTree, fishing, glitter, shaker, skipping, swanBoat, windmill } from "./venuePropsField";
+import { flat, grow, pieceOf, stand } from "./venuePieces";
+import { falling, fireflies, lanterns, PETAL, pond, swing } from "./venueProps";
+import { appleTree, fishing, glitter, shaker, swanBoat, windmill } from "./venuePropsField";
+import { bloomBed, petalToss, skipping } from "./venuePropsHand";
+import { bloomScale, FLOWER_BED, FLOWER_PICKS, SUNFLOWER_PICKS, sunflowerScale, SUNFLOWERS } from "./venueBeds";
 import { gardenBed } from "./venuePropsGarden";
 import { wishes } from "./venuePropsKeepsake";
 
@@ -55,9 +57,6 @@ const inPond = (x: number, y: number) => ((x - 1450) / 250) ** 2 + ((y - 716) / 
 const POND_LILIES = [[1340, 734, true], [1380, 746, false], [1572, 700, false], [1312, 712, false]] as const;
 const onMat = (x: number, y: number) => Math.abs(x - 640) < 140 && Math.abs(y - 740) < 44;
 const isParkGrass = (x: number, y: number) => !onParkPath(x, y) && !inPond(x, y) && !onMat(x, y);
-
-/** 공원 꽃밭. 한 송이씩 캐릭터와 앞뒤를 가려서, 꽃 사이로 들어가면 꽃에 발이 묻힌다 */
-const FLOWER_BED = scatter(26, 5, { left: 196, right: 444, top: 652, bottom: 748 }, (x, y) => ((x - 320) / 124) ** 2 + ((y - 700) / 48) ** 2 < 1);
 
 export const PARK: ILayout = {
   horizon: 520,
@@ -86,7 +85,7 @@ export const PARK: ILayout = {
     stand(<Basket />, 712, 733, 14),
     stand(<Sign icon="village" />, 2106, 640, 10),
     stand(<Sign icon="blossom" isLeft />, 136, 710, 10),
-    ...FLOWER_BED.map(({ x, y, roll }) => stand(<Bloom color={bloomColorOf(roll)} k={0.85 + roll * 0.4} />, x, y)),
+    ...FLOWER_BED.map(({ x, y, roll }, index) => stand(<Bloom color={bloomColorOf(roll)} k={bloomScale(roll)} />, x, y, 0, `flowers-${index}`)),
   ],
   hangs: branches(["#a9dc8f", "#8cc68f"]),
   fronts: () => [
@@ -114,9 +113,7 @@ export const PARK: ILayout = {
     ducks({ x: 1450, ground: 716 }, ["#ffffff", "#f6e3a0"]),
     swing("swing"),
     butterflies({ x: 320, y: 600 }, ["#f7b2c4", "#f6cf5f", "#b9a4e6"]),
-    burst("flowers", (toy, _, world) => {
-      for (let i = 0; i < 4; i++) world.emit("flower", toy.x + (i - 1.5) * 44, toy.ground - 30, { vx: (i - 1.5) * 30, vy: -70 });
-    }),
+    bloomBed("flowers", FLOWER_PICKS),
   ],
 };
 
@@ -190,10 +187,7 @@ export const BLOSSOM: ILayout = {
     ),
     wishes(WISH_SPOTS),
     shaker("tree", PETALS),
-    burst("petals", (toy, _, world) => {
-      for (let i = 0; i < 9; i++) world.emit("flower", toy.x + (i - 4) * 9, toy.ground - 30, { vx: (i - 4) * 34, vy: -180 - (i % 3) * 40 });
-      world.emit("heart", toy.x, toy.ground - 100);
-    }),
+    petalToss("petals", PETALS),
     butterflies({ x: 1300, y: 650 }, ["#fff6ec", "#f6cf5f"]),
   ],
 };
@@ -206,8 +200,6 @@ const onFarmPath = (x: number, y: number) => {
 const inSunflowers = (x: number, y: number) => ((x - 330) / 136) ** 2 + ((y - 716) / 58) ** 2 < 1;
 const inCrop = (x: number, y: number) => Math.abs(x - 1560) < 80 && Math.abs(y - 778) < 26;
 const isFarmGrass = (x: number, y: number) => !onFarmPath(x, y) && !inSunflowers(x, y) && !inCrop(x, y);
-
-const SUNFLOWERS = scatter(20, 9, { left: 206, right: 454, top: 668, bottom: 764 }, (x, y) => ((x - 330) / 124) ** 2 + ((y - 716) / 48) ** 2 < 1);
 
 export const FARM: ILayout = {
   horizon: 520,
@@ -226,7 +218,7 @@ export const FARM: ILayout = {
     grow(<BigTree />, 2110, 570, 56),
     grow(<Bush />, 2010, 580, 38),
     stand(<Scarecrow />, 150, 706, 16),
-    ...SUNFLOWERS.map(({ x, y, roll }) => grow(<Sunflower k={0.8 + roll * 0.35} />, x, y)),
+    ...SUNFLOWERS.map(({ x, y, roll }, index) => grow(<Sunflower k={sunflowerScale(roll)} />, x, y, 0, `sunflowers-${index}`)),
     stand(<Sign icon="blossom" />, 2088, 640, 10),
     stand(<Sign icon="river" isLeft />, 112, 640, 10),
   ],
@@ -260,10 +252,7 @@ export const FARM: ILayout = {
     chick(560, 700, 812, 18),
     chick(1030, 1110, 818, 15),
     butterflies({ x: 330, y: 610 }, ["#fff6ec", "#f7b2c4"]),
-    burst("sunflowers", (toy, _, world) => {
-      for (let i = 0; i < 4; i++) world.emit("sparkle", toy.x + (i - 1.5) * 50, toy.ground - 110, { vy: -40 });
-      world.emit("heart", toy.x, toy.ground - 150);
-    }),
+    bloomBed("sunflowers", SUNFLOWER_PICKS),
   ],
 };
 

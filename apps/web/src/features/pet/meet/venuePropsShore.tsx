@@ -239,22 +239,30 @@ export const bubbles =
     const random = seeded(47);
     const live: IBubble[] = [];
     let blowing = 0;
+    const hold = createHold();
     let wait = 0;
     return {
       toys: {
         [id]: {
+          tell: hold.tell,
           apply() {
-            blowing = 2.4;
+            // 부는 동안은 안무가 정한다.
+            if (!hold.isHeld) blowing = 2.4;
           },
         },
       },
       update(dt) {
-        if (blowing > 0) {
-          blowing -= dt;
+        hold.update();
+        const kitPiece = kit.piece(id);
+        if (kitPiece) kitPiece.taken = hold.isHeld ? "wand" : undefined;
+        blowing -= dt;
+        if (blowing > 0 || (hold.value("blow") ?? 0) > 0) {
+          const ring = hold.point("ring") ?? { x: toy.x + 17, y: toy.ground - 44 };
+          const to = hold.value("to") ?? 1;
           wait -= dt;
           if (wait <= 0) {
             wait = 0.1;
-            live.push({ x: toy.x + 17, y: toy.ground - 44, vx: 26 + random() * 90, vy: -30 - random() * 80, r: 4 + random() * 8, age: 0, life: 2.2 + random() * 2 });
+            live.push({ x: ring.x + to * 4, y: ring.y, vx: to * (26 + random() * 90), vy: -30 - random() * 80, r: 4 + random() * 8, age: 0, life: 2.2 + random() * 2 });
           }
         }
         for (const bubble of live) {

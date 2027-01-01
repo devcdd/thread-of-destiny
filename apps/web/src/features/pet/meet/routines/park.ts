@@ -1,6 +1,7 @@
 import { heldArt } from "@/features/pet/heldProp";
 import { cheerArm } from "@/features/pet/routine";
 import { clamp, easeIn, easeOut, track } from "@/features/pet/timing";
+import { flowers } from "./blooms";
 import type { TRoutines } from "./types";
 
 const STONE = heldArt(
@@ -18,6 +19,7 @@ const RELEASE = 1.14;
 const NEAREST = 96;
 
 export const park: TRoutines = {
+  flowers,
   /**
    * 연못에 돌 던지기. 무릎을 굽혀 돌을 줍고, 일어서며 물을 보고, 뒷발에 무게를 실어 팔을 뒤로 뺐다가 앞발을 디디며 던진다.
    * 던지고 나면 팔이 끝까지 내려오고, 눈으로 돌을 좇다가 퐁당 떨어지면 좋아한다

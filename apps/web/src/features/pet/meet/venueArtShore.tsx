@@ -649,6 +649,16 @@ export const KiteStand = () => (
   </>
 );
 
+/** 비눗방울 막대. 쥐는 자리가 (0, 0)이고 고리가 위로 간다 */
+export const WAND = { x: 19, y: -38, lean: 0.27, long: 34 } as const;
+export const BubbleWand = () => (
+  <>
+    {outlined(`M0 8 V${-WAND.long + 8}`, YELLOW, 2.4)}
+    <circle cx="0" cy={-WAND.long} r="8.4" fill="#dff4ff" fillOpacity={0.6} strokeWidth={6} />
+    <circle cx="0" cy={-WAND.long} r="8.4" fill="none" stroke={YELLOW} strokeWidth={2.8} />
+  </>
+);
+
 /** 비눗방울 놀이. 작은 걸상에 올려 둔 통과 막대다 */
 export const BubbleKit = sized(0.62, () => (
   <>
@@ -661,9 +671,9 @@ export const BubbleKit = sized(0.62, () => (
     <Eyes x={-3} y={-38} gap={5} r={2} />
     <path d="M-5 -34 C-4 -32.4 -2 -32.4 -1 -34" strokeWidth={1.5} />
     <path d="M-15 -52 C-14.6 -55 -13 -56 -11 -57" stroke="#ffffff" strokeWidth={2.4} />
-    {outlined("M17 -31 L25 -62", YELLOW, 2.4)}
-    <circle cx="28" cy="-71" r="8.4" fill="#dff4ff" fillOpacity={0.6} strokeWidth={6} />
-    <circle cx="28" cy="-71" r="8.4" fill="none" stroke={YELLOW} strokeWidth={2.8} />
+    <g data-part="wand" transform={`translate(${WAND.x} ${WAND.y}) rotate(${(WAND.lean * 180) / Math.PI})`}>
+      <BubbleWand />
+    </g>
     {([[-26, -66, 8], [-12, -82, 5.4], [8, -88, 7], [44, -90, 5]] as const).map(([x, y, r]) => (
       <g key={x}>
         <circle cx={x} cy={y} r={r} fill="#d8f1ff" fillOpacity={0.6} strokeWidth={1.5} strokeOpacity={0.7} />
@@ -715,7 +725,6 @@ export const CliffVines = (
     <Vine x={1930} y={340} length={100} />
   </>
 );
-
 
 /** 돌탑의 돌. 밑돌부터 가운데의 x와 y, 반폭, 반높이, 기운 각(도), 색이다 */
 export const CAIRN_STONES = [

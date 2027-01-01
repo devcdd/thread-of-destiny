@@ -13,7 +13,8 @@ import { RACK } from "@/features/pet/meet/rod";
 import { APPLE_SPOTS, WINDMILL_HUB } from "@/features/pet/meet/venueArtField";
 import { BELL_CORD, GUITAR, SCOPE } from "@/features/pet/meet/venueArtHill";
 import { CAIRN_BASE, CAIRN_STONES, REEL_AT, SWITCH } from "@/features/pet/meet/venueArtShore";
-import { MALLET, STRIKER_PAD } from "@/features/pet/meet/venueArtTown";
+import { CLAW_PARTS, MALLET, STRIKER_PAD } from "@/features/pet/meet/venueArtTown";
+import { bloomScale, BOUQUET_BUCKETS, BOUQUET_STEM, FLOWER_PICKS, SUNFLOWER_PICKS, sunflowerScale } from "@/features/pet/meet/venueBeds";
 import { GUITAR_GRIP, MALLET_GRIP } from "./toolThings";
 import { ROUTINES, standBy } from "./index";
 
@@ -31,7 +32,8 @@ const apart = (at: IPoint, a: IPoint, b: IPoint) => {
 };
 
 /** 놀 것의 값마다 동작이나 손이 갈 데가 다른 안무는 값을 모두 돌려 본다 */
-const valuesOf = ({ id, routine }: (typeof CASES)[number]) => (routine.by ? [0, 1, 2, 3] : id === "apple" ? APPLE_SPOTS.map((_, index) => index) : [undefined]);
+const VALUES: Record<string, readonly number[]> = { apple: APPLE_SPOTS.map((_, index) => index), flowers: FLOWER_PICKS.map((_, index) => index), sunflowers: SUNFLOWER_PICKS.map((_, index) => index), bouquet: [0, 1], skip: [2, 3, 4, 5, 6] };
+const valuesOf = ({ id, routine }: (typeof CASES)[number]) => VALUES[id] ?? (routine.by ? [0, 1, 2, 3] : [undefined]);
 
 /** 무대 없이 캐릭터 하나만 세워 안무를 처음부터 끝까지 돌린다 */
 const perform = ({ venue: venueId, id, routine: whole }: (typeof CASES)[number], side: -1 | 1, height: number, each: (actor: ReturnType<typeof createActor>, t: number, routine: IRoutine) => void, { value: fixed, touch, tell }: { value?: number; touch?: (part: TTouchPart) => IPoint; tell?: (told: TTold) => void } = {}) => {
@@ -106,8 +108,12 @@ describe.each(CASES.map(each => [`${each.venue}/${each.id}`, each] as const))("%
   });
 });
 
-/** 손이 닿아 있어야 하는 때와 점. 점은 놀 것의 가운데에서 잰 장소 좌표이고, within은 손바닥이 떨어져도 되는 거리다 */
-const TOUCHES: { venue: TOutdoorId; id: string; value?: number; at?: number; point: readonly [x: number, y: number]; within: number }[] = [
+type TPoint = readonly [x: number, y: number];
+/**
+ * 손이 닿아 있어야 하는 때와 점. 점은 놀 것의 가운데에서 잰 장소 좌표이고, 선 쪽에 따라 다르면 놀 것이 있는 쪽(side)을 받는다.
+ * within은 손바닥이 떨어져도 되는 거리다. isTall은 가장 작은 키로는 닿지 않는 데라 빼고 재는 것이다
+ */
+const TOUCHES: { venue: TOutdoorId; id: string; value?: number; at?: number; point: TPoint | ((side: -1 | 1) => TPoint); within: number; isTall?: boolean }[] = [
   ...["shellA", "shellB", "shellC"].map(id => ({ venue: "beach" as const, id, point: [0, -9] as const, within: 6 })),
   ...["acornA", "acornB", "acornC"].map(id => ({ venue: "forest" as const, id, point: [0, -7] as const, within: 6 })),
   ...["berryA", "berryB"].map(id => ({ venue: "falls" as const, id, point: [0, -26] as const, within: 8 })),
@@ -120,23 +126,40 @@ const TOUCHES: { venue: TOutdoorId; id: string; value?: number; at?: number; poi
   ...CAIRN_STONES.slice(CAIRN_BASE).map(({ x, y, ry }, index) => ({ venue: "falls" as const, id: "cairn", value: index + 1, point: [x, y - ry] as const, within: 5 })),
   { venue: "river", id: "kite", at: 0.5, point: [REEL_AT.x, REEL_AT.y], within: 4 },
   { venue: "camp", id: "guitar", at: 0.53, point: [-2, -2 - GUITAR.hole - GUITAR_GRIP], within: 5 },
+  { venue: "lake", id: "skip", at: 0.46, point: [3, -24], within: 5 },
+  { venue: "blossom", id: "petals", at: 0.48, point: side => [-side * 4, -27], within: 6 },
+  { venue: "river", id: "bubbles", at: 0.46, point: side => [12 - side, -22], within: 6 },
+  { venue: "spa", id: "bucket", at: 0.46, point: side => [8 - side * 8, -27], within: 6 },
+  { venue: "market", id: "photo", at: 3.66, point: side => [side * 10, -62], within: 6 },
+  ...[0, 1].map(value => ({ venue: "market" as const, id: "claw", value, point: [CLAW_PARTS.button.x, CLAW_PARTS.button.y - 1] as const, within: 6 })),
+  { venue: "market", id: "claw", value: 1, at: 1, point: [CLAW_PARTS.stick.x, CLAW_PARTS.stick.y - 2], within: 8 },
+  { venue: "market", id: "bun", at: 0.52, point: [-30, -109], within: 6, isTall: true },
+  { venue: "river", id: "ramen", at: 0.46, point: [2, -62], within: 6 },
+  { venue: "fair", id: "snack", at: 0.44, point: side => [-side * 30, -78], within: 6 },
+  { venue: "harbor", id: "stall", at: 0.54, point: [-36, -104], within: 11 },
+  ...BOUQUET_BUCKETS.map((x, value) => ({ venue: "market" as const, id: "bouquet", value, point: [x, 4 - BOUQUET_STEM] as const, within: 6 })),
+  { venue: "fair", id: "balloon", at: 0.5, point: side => [-side * 3, -84], within: 6 },
+  { venue: "forest", id: "mushroom", point: side => [-side * 64, -58], within: 12 },
+  ...FLOWER_PICKS.map(({ x, y, roll }, value) => ({ venue: "park" as const, id: "flowers", value, at: 0.8, point: [x - 320, y - 700 - 25 * bloomScale(roll)] as const, within: 9 })),
+  ...SUNFLOWER_PICKS.map(({ x, y, roll }, value) => ({ venue: "farm" as const, id: "sunflowers", value, point: (side: -1 | 1) => [x - 330 - side * 13 * sunflowerScale(roll), y - 716 + 5 - 106 * sunflowerScale(roll)] as const, within: 9, isTall: true })),
   ...(["lake", "harbor"] as const).map(venue => ({ venue, id: "fish", at: 0.55, point: [RACK.x, RACK.y] as const, within: 6 })),
 ];
 
 describe("손이 물건에 닿는다", () => {
-  it.each(TOUCHES.map(each => [`${each.venue}/${each.id}${each.value === undefined ? "" : ` ${each.value}`}`, each] as const))("%s", (_, { venue, id, value, at, point, within }) => {
+  it.each(TOUCHES.map(each => [`${each.venue}/${each.id}${each.value === undefined ? "" : ` ${each.value}`}`, each] as const))("%s", (_, { venue, id, value, at, point, within, isTall }) => {
     const found = CASES.find(each => each.venue === venue && each.id === id)!;
     const toy = OUTDOORS[venue].toys.find(each => each.id === id)!;
     const far: string[] = [];
-    for (const height of [HEIGHT_RANGE.min, 173, HEIGHT_RANGE.max])
+    for (const height of [...(isTall ? [] : [HEIGHT_RANGE.min]), 173, HEIGHT_RANGE.max])
       for (const side of [-1, 1] as const) {
         let nearest = Infinity;
         perform(found, side, height, (actor, t, routine) => {
           if (Math.abs(t - (at ?? routine.hit)) > 0.05) return;
+          const [x, y] = typeof point === "function" ? point(actor.x < (routine.target?.(value ?? 1, toy) ?? toy).x ? 1 : -1) : point;
           for (const isRight of [false, true]) {
             const palm = palmOf(actor.pose, isRight);
             const spot = toStage(actor.place, palm.x, palm.y);
-            nearest = Math.min(nearest, Math.hypot(spot.x - toy.x - point[0], spot.y - toy.ground - point[1]));
+            nearest = Math.min(nearest, Math.hypot(spot.x - toy.x - x, spot.y - toy.ground - y));
           }
         }, { value });
         if (!(nearest <= within)) far.push(`${height}cm ${side > 0 ? "왼쪽" : "오른쪽"}에서 ${nearest.toFixed(1)}`);

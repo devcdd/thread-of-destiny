@@ -184,7 +184,7 @@ export const drawPiece = (ctx: CanvasRenderingContext2D, kiln: TStillKiln, piece
   if (piece.shadow > 0) contactShadow(ctx, piece.x, piece.ground + 1, piece.shadow * 1.12, Math.max(5, piece.shadow * 0.2), 0.34);
   ctx.save();
   ctx.translate(piece.x, piece.y);
-  if (piece.sway) ctx.transform(1, 0, windAt(time, piece.x) * piece.sway - (piece.lean ?? 0), 1, 0, 0);
+  if (piece.sway || piece.lean) ctx.transform(1, 0, windAt(time, piece.x) * (piece.sway ?? 0) - (piece.lean ?? 0), 1, 0, 0);
   if (piece.squash) ctx.scale(1 - piece.squash.p * 0.6, 1 + piece.squash.p);
   for (const run of piece.runs) {
     if (hidden?.has(run.part) || (piece.taken !== undefined && run.part === piece.taken)) continue;

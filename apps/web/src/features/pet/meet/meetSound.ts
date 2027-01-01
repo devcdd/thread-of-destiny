@@ -107,7 +107,7 @@ export const TOY_SOUNDS: Readonly<Record<string, TSound>> = {
   fountain: "splash",
   pond: "splash",
   fish: "splash",
-  skip: "splash",
+  skip: "whisk",
   bucket: "splash",
   bubbles: "splash",
   fire: "spark",
