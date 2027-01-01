@@ -98,6 +98,8 @@ export const KeepsakeSheet = ({ kind, partnerName, onLeft, onClose }: { kind: TK
   const bodyRef = useRef<HTMLDivElement>(null);
   const listTopRef = useRef(0);
   const isReading = !!reading;
+  // 읽으러 온 사람에게 쓰기 버튼보다 새 편지가 먼저 보이게 한 통을 위로 올린다.
+  const fresh = items?.find(isUnreadLetter);
 
   // 목록과 편지가 시트의 스크롤을 같이 써서, 편지는 처음부터 보이고 목록은 보던 자리로 돌아오게 한다.
   useLayoutEffect(() => {
@@ -146,6 +148,11 @@ export const KeepsakeSheet = ({ kind, partnerName, onLeft, onClose }: { kind: TK
                     </p>
                   )}
                 </div>
+                {fresh && (
+                  <div className="game-tile mb-2.5 game-corner">
+                    <LetterRow letter={fresh} partnerName={partnerName} onOpen={() => openLetter(fresh)} />
+                  </div>
+                )}
                 <button type="button" onClick={write} className={BUTTON}>
                   {words.write}
                 </button>
@@ -163,7 +170,7 @@ export const KeepsakeSheet = ({ kind, partnerName, onLeft, onClose }: { kind: TK
               ) : (
                 <>
                   <ul className="flex flex-col gap-2 px-1 pt-0.5">
-                    {items.map(item => (
+                    {items.filter(item => item !== fresh).map(item => (
                       <li key={item.id} className="game-tile game-corner">
                         {kind === "letter" ? (
                           <LetterRow letter={item} partnerName={partnerName} onOpen={() => openLetter(item)} />
