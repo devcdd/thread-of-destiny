@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { FURNITURE_LABELS } from "@/features/pet/home";
 import { HOME_ROOM } from "./homePlan";
-import { applyEdit, EMPTY_ROOM, freeSpotOf, isEmptyEdit, leftOf, lookEdit, movedTo, OUR_ROOM, placeOf, removalOf, roomSeatsOf, sanitizeRoom, settle, shortIdOf, undoOf, type IRoom, type IRoomItem } from "./roomPlan";
+import { applyEdit, EMPTY_ROOM, freeSpotOf, isEmptyEdit, lastUndoOf, leftOf, lookEdit, movedTo, OUR_ROOM, placeOf, removalOf, roomSeatsOf, sanitizeRoom, settle, shortIdOf, undoOf, type IRoom, type IRoomEdit, type IRoomItem, type IRoomUndo } from "./roomPlan";
 
 const item = (id: string, name: string, x: number, y: number): IRoomItem => ({ id, name, x, y, flip: false });
 const roomOf = (...items: IRoomItem[]): IRoom => ({ ...EMPTY_ROOM, items, stock: { shelf: 2, tulips: 1, sofa: 1 } });
@@ -92,6 +92,63 @@ describe("roomPlan", () => {
     const both = applyEdit(applyEdit(room, mine), lookEdit("floor", "mint"));
     expect(both.look).toEqual({ ...room.look, wall: "sky", floor: "mint" });
     expect(applyEdit(both, back).look).toEqual({ ...room.look, floor: "mint" });
+  });
+
+  describe("상대가 나중에 한 일은 되돌리기가 덮지 않는다", () => {
+    const start = (): IRoom => ({ ...roomOf(item("a", "sofa", 200, 300), item("b", "shelf", 400, 240)), stock: { sofa: 1, shelf: 1, lamp: 1 } });
+    const edited = (room: IRoom, ...edits: IRoomEdit[]) => {
+      const undos: IRoomUndo[] = [];
+      for (const edit of edits) {
+        undos.push({ edit, back: undoOf(room, edit) });
+        room = applyEdit(room, edit);
+      }
+      return { room, undos };
+    };
+    const moved = { put: [item("a", "sofa", 500, 400)] };
+    const at = (room: IRoom, id: string) => room.items.find(each => each.id === id);
+
+    it("내가 옮긴 가구를 상대가 치웠으면 다시 놓지 않고 그 앞 단계를 되돌린다", () => {
+      const { room, undos } = edited(start(), { put: [item("b", "shelf", 100, 240)] }, moved);
+      const now = applyEdit(room, { remove: ["a"] });
+      const last = lastUndoOf(now, undos)!;
+      expect(last.rest).toEqual([]);
+      const back = applyEdit(now, last.back);
+      expect(at(back, "a")).toBeUndefined();
+      expect(at(back, "b")!.x).toBe(400);
+      expect(lastUndoOf(now, undos.slice(1))).toBeUndefined();
+    });
+
+    it("함께 옮긴 것 가운데 상대가 치운 것만 건너뛴다", () => {
+      const { room, undos } = edited(start(), { put: [item("a", "sofa", 500, 400), item("b", "shelf", 100, 240)] });
+      const now = applyEdit(room, { remove: ["a"] });
+      expect(lastUndoOf(now, undos)!.back).toEqual({ put: [item("b", "shelf", 400, 240)] });
+    });
+
+    it("상대가 옮긴 가구는 상대가 놓은 자리에 둔다", () => {
+      const { room, undos } = edited(start(), moved, { put: [item("c", "lamp", 0, 240)] });
+      const now = applyEdit(room, { put: [item("a", "sofa", 50, 330), item("c", "lamp", 30, 240)] });
+      expect(lastUndoOf(now, undos)).toBeUndefined();
+    });
+
+    it("상대가 다시 바꾼 벽지는 그대로 둔다", () => {
+      const { room, undos } = edited(start(), lookEdit("wall", "sky"));
+      expect(lastUndoOf(applyEdit(room, lookEdit("wall", "mint")), undos)).toBeUndefined();
+      expect(lastUndoOf(applyEdit(room, lookEdit("floor", "mint")), undos)).toBeDefined();
+    });
+
+    it("내가 치운 것은 다시 놓고, 그사이 상대가 마지막 하나를 놓았으면 두고 지나간다", () => {
+      const { room, undos } = edited(start(), { remove: ["a"] });
+      expect(lastUndoOf(room, undos)!.back).toEqual({ put: [item("a", "sofa", 200, 300)] });
+      expect(lastUndoOf(applyEdit(room, { put: [item("z", "sofa", 0, 300)] }), undos)).toBeUndefined();
+    });
+
+    it("같은 가구를 내가 거듭 옮긴 것은 하나씩 되돌아간다", () => {
+      const { room, undos } = edited(start(), moved, { put: [item("a", "sofa", 600, 420)] });
+      const last = lastUndoOf(room, undos)!;
+      const once = applyEdit(room, last.back);
+      expect(at(once, "a")!.x).toBe(500);
+      expect(at(applyEdit(once, lastUndoOf(once, last.rest)!.back), "a")!.x).toBe(200);
+    });
   });
 
   it("남은 수는 놓은 만큼 줄어든다", () => {

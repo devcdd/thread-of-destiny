@@ -3,7 +3,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { getSharedRoom } from "@/features/pet/api";
 import { EDIT_ROOM_KEY, useEditRoomMutation } from "@/features/pet/mutations";
 import { queryKeys } from "@/shared/api/queryClient";
-import { applyEdit, EMPTY_ROOM, isEmptyEdit, sanitizeRoom, undoOf, type IRoomEdit } from "./roomPlan";
+import { applyEdit, EMPTY_ROOM, isEmptyEdit, lastUndoOf, sanitizeRoom, undoOf, type IRoomEdit, type IRoomUndo } from "./roomPlan";
 
 /** 이만큼까지 되돌린다 */
 const MAX_UNDO = 50;
@@ -12,7 +12,7 @@ const MAX_UNDO = 50;
 export const useSharedRoom = ({ onFailed }: { onFailed: (error: Error) => void }) => {
   const query = useQuery({ queryKey: queryKeys.sharedRoom, queryFn: async () => sanitizeRoom(await getSharedRoom()) });
   const saved = query.data ?? EMPTY_ROOM;
-  const [undos, setUndos] = useState<IRoomEdit[]>([]);
+  const [undos, setUndos] = useState<IRoomUndo[]>([]);
   const { mutate } = useEditRoomMutation({
     onFailed: error => {
       // 저장하지 못한 뒤로는 되돌릴 자리가 실제 방과 어긋난다.
@@ -33,19 +33,18 @@ export const useSharedRoom = ({ onFailed }: { onFailed: (error: Error) => void }
       if (isEmptyEdit(change)) return;
       const back = undoOf(roomRef.current, change);
       roomRef.current = applyEdit(roomRef.current, change);
-      setUndos(prev => [...prev, back].slice(-MAX_UNDO));
+      setUndos(prev => [...prev, { edit: change, back }].slice(-MAX_UNDO));
       mutate(change);
     },
     [mutate],
   );
 
   const undo = () => {
-    const back = undos.at(-1);
-    if (!back) return;
-    setUndos(undos.slice(0, -1));
-    if (isEmptyEdit(back)) return;
-    roomRef.current = applyEdit(roomRef.current, back);
-    mutate(back);
+    const last = lastUndoOf(roomRef.current, undos);
+    if (!last) return;
+    setUndos(last.rest);
+    roomRef.current = applyEdit(roomRef.current, last.back);
+    mutate(last.back);
   };
 
   return {
@@ -53,7 +52,7 @@ export const useSharedRoom = ({ onFailed }: { onFailed: (error: Error) => void }
     room,
     edit,
     undo,
-    canUndo: undos.length > 0,
+    canUndo: useMemo(() => !!lastUndoOf(room, undos), [room, undos]),
     /** 꾸미기를 새로 열 때 앞서 되돌리던 것을 잊는다 */
     forget: useCallback(() => setUndos([]), []),
   };

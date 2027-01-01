@@ -306,6 +306,33 @@ export const undoOf = (room: IRoom, { look, put = [], remove = [] }: IRoomEdit):
   return { ...(look && { look: lookBefore }), ...(back.length > 0 && { put: back }), ...(added.length > 0 && { remove: added }) };
 };
 
+/** 바꾼 것과, 그때의 방에서 셈해 둔 되돌릴 것 */
+export interface IRoomUndo {
+  edit: IRoomEdit;
+  back: IRoomEdit;
+}
+
+const isSameItem = (a: IRoomItem | undefined, b: IRoomItem | undefined) => a === b || (!!a && !!b && a.name === b.name && a.x === b.x && a.y === b.y && a.flip === b.flip);
+
+/** 되돌릴 것 가운데 지금 방에 해도 되는 것. 내가 바꾼 뒤로 상대가 치우거나 옮긴 가구와 상대가 바꾼 벽지는 상대가 한 대로 두고, 그사이 상대가 마지막 하나를 놓은 가구도 다시 놓지 않는다 */
+const liveUndoOf = (room: IRoom, { edit, back }: IRoomUndo): IRoomEdit => {
+  const now = (id: string) => room.items.find(item => item.id === id);
+  const isMine = (id: string) => isSameItem(now(id), edit.put?.find(item => item.id === id));
+  const put = (back.put ?? []).filter(item => isMine(item.id) && (!!now(item.id) || leftOf(room, item.name) > 0));
+  const remove = (back.remove ?? []).filter(isMine);
+  const look = Object.entries(back.look ?? {}).filter(([slot]) => room.look[slot as keyof IRoomLook] === edit.look?.[slot as keyof IRoomLook]);
+  return { ...(look.length > 0 && { look: Object.fromEntries(look) }), ...(put.length > 0 && { put }), ...(remove.length > 0 && { remove }) };
+};
+
+/** 지금 되돌릴 것과 그 앞에 남는 단계. 상대가 한 일에 모두 밀린 단계는 지나간다 */
+export const lastUndoOf = (room: IRoom, undos: readonly IRoomUndo[]): { back: IRoomEdit; rest: IRoomUndo[] } | undefined => {
+  for (let i = undos.length - 1; i >= 0; i--) {
+    const back = liveUndoOf(room, undos[i]!);
+    if (!isEmptyEdit(back)) return { back, rest: undos.slice(0, i) };
+  }
+  return undefined;
+};
+
 export const isEmptyEdit = ({ look, put = [], remove = [] }: IRoomEdit) => !look && put.length === 0 && remove.length === 0;
 
 /** 가구를 치운다. 위에 얹은 것은 그 앞 바닥으로 내린다 */
