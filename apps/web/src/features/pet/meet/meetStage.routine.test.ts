@@ -540,6 +540,22 @@ describe("둘이 같이 쓸 때", () => {
     expect(screen.onUse.mock.calls.map(([, , , isUndo]) => isUndo)).toEqual([false, true, true]);
   });
 
+  it("혼자 노는 상대가 불을 쬐러 오다가 내가 안아 주면 쬔 것으로 치지 않는다", () => {
+    const { x, ground } = toyOf("camp", "fire");
+    const screen = open("camp", { x: x - 70, ground: ground + 6 });
+    screen.stage.setPlaymate(true);
+    run(3);
+    screen.stage.setPlaymate(false);
+    startUse(screen, "fire");
+    waitFor(() => !!screen.me.show?.isLooping);
+    waitFor(() => screen.mate.isWalking);
+    run(0.36);
+    expect(screen.mate.show).toBeUndefined();
+    screen.stage.duo("embrace");
+    run(3);
+    expect(sounds.filter(({ by }) => by === "mate")).toEqual([]);
+  });
+
   it("같이 쬐던 불을 상대가 끄면 나도 일어선다", () => {
     const screen = openBeside("camp", "fire", 70);
     expect(screen.hud?.verb).toBe("같이 모닥불 쬐기");

@@ -939,7 +939,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   const stopShowing = (showing: IShowing, isSilent = false) => {
     if (showing.isDone) return;
     showing.isDone = true;
-    if (isSilent || time - showing.from >= showing.routine.hit - LATE_STOP) showing.effect(isSilent);
+    // 끼어들러 오던 혼자 노는 상대는 소식을 받은 것이 아니라서, 걸어온 시간으로 손이 닿았는지 알 수 없다.
+    if (isSilent || (!showing.isGuest && time - showing.from >= showing.routine.hit - LATE_STOP)) showing.effect(isSilent);
   };
 
   const standOf = (toy: IToy, { stand, behind = Infinity }: IRoutine): ISpotAt => {
