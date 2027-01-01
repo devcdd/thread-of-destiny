@@ -516,6 +516,8 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
       const isNewLook = !!previous?.spec && lookKeyOf(previous.spec) !== lookKeyOf(next.spec);
       // 걸어오는 사이에 돌보기로 돌아갔으면 보여 주지 않는다.
       const show = () => void (isNewLook && input?.staysPut && actor.begin("show"));
+      // 가구를 쓰러 가거나 쓰던 중이면 그만둔다. 그대로 두면 꾸미는 화면에서 책을 읽거나 의자로 걸어간다.
+      if (!previous?.staysPut) actor.quitErrand();
       if (isNewLook || !previous?.staysPut) {
         if (isStill || !actor.walkToMiddle(world, show)) show();
       }

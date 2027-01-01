@@ -63,6 +63,41 @@ const dragFace = (actor: TActor, world: IWorld, to: { x: number; y: number }) =>
 };
 
 describe("actor", () => {
+  it("방 가운데에 앉아 있을 때 꾸미기 시작하면 일어나서 바닥에 선다", () => {
+    for (const lift of [-9, 24]) {
+      const { world } = createWorld();
+      const actor = createActor(START);
+      actor.sitAt({ ...START, lift }, 30);
+      run(actor, world, 2);
+      expect(actor.isSeated).toBe(true);
+      actor.setMind({ fullness: 80, energy: 80, happiness: 80, staysPut: true, isDown: false });
+      let isShown = false;
+      const show = () => {
+        isShown = true;
+        actor.begin("show");
+      };
+      if (!actor.walkToMiddle(world, show)) show();
+      run(actor, world, 2);
+      expect(isShown).toBe(true);
+      expect(actor.isSeated).toBe(false);
+      expect(actor.place.y).toBeCloseTo(actor.ground, 0);
+    }
+  });
+
+  it("앉아 있거나 앉던 중에 쓰러지면 떠 있지 않고 바닥으로 내려온다", () => {
+    for (const seconds of [0.3, 2]) {
+      const { world } = createWorld();
+      const actor = createActor(START);
+      actor.sitAt({ ...START, lift: 24 }, 30);
+      run(actor, world, seconds);
+      for (let i = 0; i < 2; i++) actor.setMind({ fullness: 0, energy: 0, happiness: 0, staysPut: false, isDown: true });
+      run(actor, world, 2);
+      expect(actor.act).toBeUndefined();
+      expect(actor.isSeated).toBe(false);
+      expect(actor.lift).toBeLessThan(1);
+    }
+  });
+
   it("움직이지 않고 떼면 누른 것이다", () => {
     const { world } = createWorld();
     const actor = createActor(START);

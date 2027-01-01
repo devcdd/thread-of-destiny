@@ -2397,10 +2397,10 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     return stride(dt, world, toward.x, toward.y, from);
   };
 
-  /** 꾸미는 동안 서 있을 방 가운데로 걸어가고, 닿으면 then을 부른다. 이미 가운데면 걷지 않고 false다 */
+  /** 꾸미는 동안 서 있을 방 가운데로 걸어가고, 닿으면 then을 부른다. 이미 가운데에 서 있으면 걷지 않고 false다. 앉아 있으면 가운데여도 일어난다 */
   const walkToMiddle = (world: IWorld, then?: () => void) => {
     const middle = (world.left + world.right) / 2;
-    if (Math.abs(x - middle) <= 12) return false;
+    if (Math.abs(x - middle) <= 12 && lift === 0) return false;
     walkTo({ x: middle, ground: Math.max(ground, 290) }, then, true);
     return true;
   };
@@ -3228,7 +3228,11 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     setMind(next: IMindset) {
       mind = next;
       if (next.isDown) {
+        leaveSeat();
         act = goal = undefined;
+        isSeated = false;
+        // 앉아 있었거나 앉으러 내려가던 중이면 바닥으로 내린다. 쓰러진 동안에는 다음 일을 고르지 않아서 그대로 두면 떠 있는다.
+        if (mode === "free" && (jump ? jump.lift !== 0 : lift !== 0)) jumpTo({ x, ground, lift: 0 }, 0, 0.28);
       }
     },
     setHolding(next: THolding) {
