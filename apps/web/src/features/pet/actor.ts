@@ -1276,10 +1276,10 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         const [front, frontY] = side > 0 ? (["legLx", "legLy"] as const) : (["legRx", "legRy"] as const);
         target[front] = -side * 5 * body;
         target[frontY] = -11 * stomp * out;
-        // 팔짱. 가까운 팔이 가슴을 가로지르고 먼 손은 그 팔꿈치 위로 나온다.
+        // 팔짱. 가까운 팔이 가슴을 가로지르고 먼 팔은 팔꿈치만 몸 앞으로 내밀어야 어깨 뒤로 솟지 않는다.
         const huff = 2 * stomp + 1.5 * pulse(t, seconds - 0.72, 0.3);
         putHand(side > 0, { x: 100 - side * 13, y: 89 - huff }, arms, { layer: 1 });
-        putHand(side < 0, { x: 100 - side * 2, y: 94 - huff }, arms);
+        putHand(side < 0, { x: 100 + side * 6, y: 97 - huff }, arms, { elbow: 0.3 });
         if (passed(0.87, dt)) channels.stretch.v -= 0.6;
         break;
       }
