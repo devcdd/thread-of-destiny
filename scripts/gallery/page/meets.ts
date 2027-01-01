@@ -297,6 +297,7 @@ const actRows = ({ OUTDOORS, fitTo, routineOf, besideCan, standBy }: TMeet, who:
             stage.goTo(toy.id);
           },
         },
+        ...(routine?.loop ? [{ ...base, id: `${venue.id}-${toy.id}-end`, label: `${toy.verb} (그만하기를 누른 뒤)`, at: spots.left, isExtra: true, start: (stage: TMeetStage) => stage.goTo(toy.id), then: { at: routine.loop.from + 0.8, act: (stage: TMeetStage) => stage.goTo(toy.id) } }] : []),
         { ...base, id: `${venue.id}-${toy.id}-stop`, label: `${toy.verb} (도중에 걸어 나가기)`, at: spots.left, isExtra: true, start: (stage: TMeetStage) => stage.goTo(toy.id), then: { at: (routine?.hit ?? 0) + 0.3, act: (stage: TMeetStage) => stage.steer(-1, 0.3) } },
       ];
     }),
