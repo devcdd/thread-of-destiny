@@ -38,9 +38,10 @@ const (
 	AreaRoom      = "room"
 	AreaMeetFind  = "meetFind"
 	AreaPetTask   = "petTask"
+	AreaKeepsake  = "meetKeepsake"
 )
 
-var changeAreas = []string{AreaMe, AreaDiary, AreaSchedules, AreaDecide, AreaGifts, AreaPet, AreaPoke, AreaMap, AreaInbox, AreaBucket, AreaFood, AreaPlay, AreaBalance, AreaBooth, AreaChat, AreaDeco, AreaMeetTalk, AreaRoom, AreaMeetFind, AreaPetTask}
+var changeAreas = []string{AreaMe, AreaDiary, AreaSchedules, AreaDecide, AreaGifts, AreaPet, AreaPoke, AreaMap, AreaInbox, AreaBucket, AreaFood, AreaPlay, AreaBalance, AreaBooth, AreaChat, AreaDeco, AreaMeetTalk, AreaRoom, AreaMeetFind, AreaPetTask, AreaKeepsake}
 
 // 화면 하나가 쓴 횟수를 기억해 두는 시간과 커플마다 기억하는 화면 수.
 // 기억에서 빠진 화면은 자기가 쓴 만큼을 남이 바꾼 것으로 보고 한 번 다시 받을 뿐이다.

@@ -83,6 +83,7 @@ type taskSpot struct {
 
 // toyTasks는 바깥 장소마다 혼자 쓸 수 있는 놀 것이다. 장소가 고르게 나오게 장소를 먼저 고른다.
 // 공은 걷다가 부딪혀도 차여서 빼고, 줍도감에 넣을 것이 나오는 놀 것은 find가 따로 있어서 뺀다. 항구의 등대는 밤이면 처음부터 켜져 있어서 뺀다.
+// 글을 남기는 놀 것(keepsakeKinds)은 화면이 알리지 않고, 글을 저장할 때 서버가 센다.
 var toyTasks = []taskSpot{
 	{"village", [][]string{{"fountain"}, {"mailbox"}, {"cat"}}},
 	{"park", [][]string{{"pond"}, {"flowers"}}},

@@ -547,6 +547,28 @@ create table if not exists meet_finds (
     last_at timestamptz not null,
     primary key (couple_id, item)
 );
+-- 만나기에 남기는 글. kind는 소원 쪽지(wish), 자물쇠(lock), 편지(letter)이고 글자 수와 하루에 남길 수 있는 수는 서버의 pet/meet_keepsake.go가 안다.
+create table if not exists meet_keepsakes (
+    -- 화면이 만든 id. 답을 못 받아 다시 보내도 한 번만 남고, 쪽지와 자물쇠의 색도 이 값으로 정한다.
+    id uuid primary key,
+    couple_id uuid not null references couples(id) on delete cascade,
+    user_id uuid not null references users(id) on delete cascade,
+    kind text not null check (kind in ('wish', 'lock', 'letter')),
+    seq bigserial not null,
+    body text not null,
+    created_at timestamptz not null,
+    -- 편지를 받은 사람이 열어 본 때. 쪽지와 자물쇠는 비어 있다.
+    read_at timestamptz
+);
+create unique index if not exists meet_keepsakes_couple on meet_keepsakes (couple_id, kind, seq);
+-- 만나기에 글을 마지막으로 남긴 날(한국 날짜)과 그날 남긴 수. 지웠다 다시 남기며 하루 제한을 넘지 못하게 지운 것도 센다.
+create table if not exists meet_keepsake_days (
+    user_id uuid not null references users(id) on delete cascade,
+    kind text not null,
+    day date not null,
+    count int not null check (count > 0),
+    primary key (user_id, kind)
+);
 -- 오늘의 할 일을 사람과 날짜(한국)마다 몇 번 했는지. 무엇이 나오는지는 서버의 pet/pet_task.go가 사람과 날짜로 정한다.
 create table if not exists pet_tasks (
     user_id uuid not null references users(id) on delete cascade,
