@@ -78,6 +78,8 @@ func newServices(c *core.App) *Service {
 		Media:              m,
 	}
 	p := &pet.Service{App: c, Chat: ch, MeetCallLimiter: ratelimit.New(3, 10*time.Minute), MeetFindLimiter: ratelimit.New(1, pet.MeetFindGap)}
+	p.Media = m
+	p.MeetPhotoLimiter = ratelimit.New(60, time.Hour)
 	return &Service{
 		App:      c,
 		Account:  acc,

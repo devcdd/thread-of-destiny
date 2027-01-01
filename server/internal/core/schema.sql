@@ -593,6 +593,29 @@ create table if not exists meet_harvests (
     harvested_at timestamptz not null,
     primary key (couple_id, round)
 );
+-- 사진첩. 만나기의 장면을 찍어 남긴 사진이다. 파일은 다른 사진과 같은 데에 photo_id로 두는데, 그 이름으로 여는 /api/photos는 로그인을 보지 않는다.
+-- 그래서 photo_id는 화면에 주지 않고, 화면은 서명한 주소(pet/meet_photo.go)로만 사진을 받는다.
+create table if not exists meet_photos (
+    -- 화면이 만든 id. 답을 못 받아 다시 보내도 한 번만 남는다.
+    id uuid primary key,
+    photo_id uuid not null unique default gen_random_uuid(),
+    couple_id uuid not null references couples(id) on delete cascade,
+    user_id uuid not null references users(id) on delete cascade,
+    -- 찍은 곳. 집은 찍은 사람 기준(myHome, partnerHome)이다.
+    venue text not null,
+    seq bigserial not null,
+    width int not null,
+    height int not null,
+    bytes int not null,
+    created_at timestamptz not null
+);
+create unique index if not exists meet_photos_couple on meet_photos (couple_id, seq);
+-- 사진을 마지막으로 남긴 날(한국 날짜)과 그날 남긴 수. 지웠다 다시 남기며 하루 제한을 넘지 못하게 지운 것도 센다.
+create table if not exists meet_photo_days (
+    user_id uuid primary key references users(id) on delete cascade,
+    day date not null,
+    count int not null check (count > 0)
+);
 -- 오늘의 할 일을 사람과 날짜(한국)마다 몇 번 했는지. 무엇이 나오는지는 서버의 pet/pet_task.go가 사람과 날짜로 정한다.
 create table if not exists pet_tasks (
     user_id uuid not null references users(id) on delete cascade,

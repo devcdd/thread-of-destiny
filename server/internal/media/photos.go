@@ -151,6 +151,7 @@ func (a *Service) SweepPhotos(ctx context.Context) error {
 		union all select photo_id::text from bucket_items where photo_id = any($1::uuid[])
 		union all select id::text from booth_sheets where id = any($1::uuid[])
 		union all select id::text from booth_photos where id = any($1::uuid[])
+		union all select photo_id::text from meet_photos where photo_id = any($1::uuid[])
 		union all select photo_id::text from chat_messages where photo_id = any($1::uuid[])`))
 	if removed > 0 {
 		log.Printf("photo sweep: DB에 없는 사진 파일 %d개를 지웠습니다", removed)
@@ -222,6 +223,16 @@ func SweepDir(dir string, pattern *regexp.Regexp, now time.Time, known func(ids 
 
 // 한 번 만들면 바뀌지 않는 파일에 쓴다. 중간 프록시나 CDN이 남에게 내주지 않게 브라우저에만 오래 둔다.
 const ImmutableCache = "private, max-age=31536000, immutable"
+
+// ServePhoto는 볼 수 있는 사람인지 부른 쪽이 확인한 사진을 내려 준다. 사진 id를 화면에 주지 않는 기능이 쓴다.
+func (a *Service) ServePhoto(w http.ResponseWriter, r *http.Request, id string, isThumb bool) {
+	name := id + ".jpg"
+	if isThumb {
+		name = id + "_thumb.jpg"
+	}
+	w.Header().Set("X-Content-Type-Options", "nosniff")
+	http.ServeFile(w, r, a.photoPath(name))
+}
 
 // GET /api/photos/{file} — <img>로 부르는 주소라 토큰 없이 연다. 주소에 uuid가 들어가서 짐작하기 어렵다.
 // 파일은 한 번 만들면 바뀌지 않아서 오래 캐시하되, 중간 프록시나 CDN이 남에게 내주지 않게 브라우저에만 둔다.

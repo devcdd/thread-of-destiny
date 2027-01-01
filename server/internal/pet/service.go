@@ -7,6 +7,7 @@ import (
 
 	"thread-of-destiny/server/internal/chat"
 	"thread-of-destiny/server/internal/core"
+	"thread-of-destiny/server/internal/media"
 	"thread-of-destiny/server/internal/ratelimit"
 )
 
@@ -14,10 +15,14 @@ import (
 type Service struct {
 	*core.App
 	Chat *chat.Service
+	// 만나기에서 찍은 사진의 파일을 맡는다.
+	Media *media.Service
 	// 만나기로 부르는 푸시를 사람마다 막는다.
 	MeetCallLimiter *ratelimit.Limiter
 	// 만나기에서 잇달아 찾는 것을 사람마다 막는다.
 	MeetFindLimiter *ratelimit.Limiter
+	// 사진을 줄이는 일이 몰리지 않게 사람마다 막는다.
+	MeetPhotoLimiter *ratelimit.Limiter
 	// 찾은 것을 뽑는 난수. 테스트에서 나올 것을 정할 때 바꾸고, 비어 있으면 rand.IntN이다.
 	findIntN func(n int) int
 	// 그날의 할 일을 고르는 함수. 테스트에서 나올 것을 정할 때 바꾸고, 비어 있으면 petTasksOf다.
