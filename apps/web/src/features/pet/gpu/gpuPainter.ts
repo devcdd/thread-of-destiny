@@ -24,7 +24,7 @@ import { BED, CHAIR_INKS, furnitureInks, HAND_INKS, handInks, lookOf, type ILook
 import { CURTAIN_ROD, curtainInks, WINDOW_FRAME } from "./windowInks";
 import { AIR_FRAGMENT, PATCH_VERTEX, PLACE_VERTEX, ROOM_FRAGMENT, SKY_FRAGMENT } from "./roomShaders";
 import { fadeInks, faded } from "./propLook";
-import { PUFF_FRAGMENT, SHADE_FRAGMENT, SPRITE_FRAGMENT, SPRITE_VERTEX } from "./shaders";
+import { LIMB_SHADE_VERTEX, PUFF_FRAGMENT, SHADE_FRAGMENT, SPRITE_FRAGMENT, SPRITE_VERTEX } from "./shaders";
 import { bendSprite, createKiln, createSprite, createSpriteCache, drawSprite, type ISprite } from "./sprite";
 import { linearOf } from "./tint";
 
@@ -120,6 +120,7 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
     shade: gpu.program(SHADE_FRAGMENT, SPRITE_VERTEX),
     figure: gpu.program(FIGURE_FRAGMENT, SPRITE_VERTEX),
     figureShade: gpu.program(FIGURE_SHADE_FRAGMENT, SPRITE_VERTEX),
+    limbShade: gpu.program(FIGURE_SHADE_FRAGMENT, LIMB_SHADE_VERTEX),
     room: gpu.program(ROOM_FRAGMENT, PLACE_VERTEX),
     sky: gpu.program(SKY_FRAGMENT, PATCH_VERTEX),
     air: gpu.program(AIR_FRAGMENT, PATCH_VERTEX),

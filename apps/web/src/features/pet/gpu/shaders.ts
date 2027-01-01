@@ -69,6 +69,9 @@ void main() {
   gl_Position = vec4(v_at * u_view.xy + u_view.zw, 0.0, 1.0);
 }`;
 
+/** 팔이 몸에 드리우는 그늘. 어깨에서 멀어진 만큼(a_turn.z)만 밀려서 몸에 붙은 데에는 지지 않는다 */
+export const LIMB_SHADE_VERTEX = SPRITE_VERTEX.replace("a_at + u_shift", "a_at + u_shift * a_turn.z");
+
 /** 캐릭터 둘레로 떠오르는 표시를 볼록하게 비춘다. 색은 알파를 곱해서 내보낸다 */
 export const PUFF_FRAGMENT = `
 in vec2 v_uv;

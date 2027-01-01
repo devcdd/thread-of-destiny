@@ -1,6 +1,6 @@
 import type { IBox, IPoint, TWarp } from "@/features/pet/ink";
 import type { ISheet } from "./bake";
-import type { Gpu, IOwnMesh, IProgram, ITarget, ITexture, TBlend, TUniforms } from "./gl";
+import type { Gpu, IOwnMesh, IProgram, ITarget, ITexture, TBlend, TRange, TUniforms } from "./gl";
 
 /** 구운 그림 한 장. 격자 메시의 꼭짓점을 옮겨 그림째로 휘어 그린다 */
 export interface ISprite {
@@ -35,18 +35,34 @@ const columnsOf = (left: number, right: number, step: number, cut?: number) => {
 /** 겹친 두 줄이 어느 쪽인지 warp가 x로 가려낼 만큼만 떼어 둔다 */
 const CUT_GAP = 0.001;
 
+/** 위에서 아래로 나눈 가로줄의 자리. dense를 주면 bottom까지는 step으로, 그 아래는 rest로 나눈다 */
+const rowsOf = (top: number, bottom: number, step: number, dense?: IDense) => {
+  const ys = [top];
+  const spread = (to: number, by: number) => {
+    const from = ys.at(-1)!;
+    const count = Math.max(1, Math.round((to - from) / by));
+    for (let i = 1; i <= count; i++) ys.push(from + ((to - from) * i) / count);
+  };
+  if (dense && dense.bottom > top && dense.bottom < bottom) {
+    spread(dense.bottom, step);
+    spread(bottom, dense.rest);
+  } else spread(bottom, dense && dense.bottom <= top ? dense.rest : step);
+  return ys;
+};
+/** 그림의 위쪽만 크게 휠 때 촘촘하게 나눌 높이와, 그 아래를 나눌 간격 */
+interface IDense {
+  bottom: number;
+  rest: number;
+}
+
 /** cut은 그림을 세로로 가르는 x다. 두 가랑이처럼 따로 움직이는 것이 한 장에 있으면 그 사이의 격자가 늘어나 번진다 */
-export const createSprite = (gpu: Gpu, { box, paint, relief, soft }: ISheet, step = GRID, cut?: number): ISprite => {
-  const height = box.bottom - box.top;
+export const createSprite = (gpu: Gpu, { box, paint, relief, soft }: ISheet, step = GRID, cut?: number, dense?: IDense): ISprite => {
+  const ys = rowsOf(box.top, box.bottom, step, dense);
   const { xs, seam } = columnsOf(box.left, box.right, step, cut);
   const nx = xs.length - 1;
-  const ny = Math.max(1, Math.round(height / step));
+  const ny = ys.length - 1;
   const rest = new Float32Array((nx + 1) * (ny + 1) * 2);
-  for (let y = 0, i = 0; y <= ny; y++)
-    for (const x of xs) {
-      rest[i++] = x;
-      rest[i++] = box.top + (height * y) / ny;
-    }
+  for (const [row, y] of ys.entries()) for (const [column, x] of xs.entries()) rest.set([x, y], (row * xs.length + column) * 2);
   const indices = new Uint16Array((seam === undefined ? nx : nx - 1) * ny * 6);
   for (let y = 0, i = 0; y < ny; y++)
     for (let x = 0; x < nx; x++) {
@@ -56,6 +72,11 @@ export const createSprite = (gpu: Gpu, { box, paint, relief, soft }: ISheet, ste
       indices.set([a, a + 1, b, b, a + 1, b + 1], i);
       i += 6;
     }
+  return spriteOf(gpu, { box, paint, relief, soft }, rest, indices, { columns: nx, rows: ny, seam });
+};
+
+/** 구운 그림을 정해 둔 격자에 입힌다 */
+export const spriteOf = (gpu: Gpu, { box, paint, relief, soft }: ISheet, rest: Float32Array, indices: Uint16Array, grid: Pick<ISprite, "columns" | "rows" | "seam">): ISprite => {
   const live = new Float32Array((rest.length / 2) * 6);
   const picture = gpu.picture(paint);
   // 사파리는 다 쓴 canvas의 메모리를 한참 뒤에야 거둬서, 여러 벌을 구우면 한도를 넘는다.
@@ -66,9 +87,7 @@ export const createSprite = (gpu: Gpu, { box, paint, relief, soft }: ISheet, ste
     relief: gpu.values(relief),
     soft: gpu.values(soft),
     mesh: gpu.mesh([{ data: rest, sizes: [2] }, { data: live, sizes: [2, 4], isDynamic: true }], indices),
-    columns: nx,
-    rows: ny,
-    seam,
+    ...grid,
     rest,
     live,
   };
@@ -173,5 +192,5 @@ export const bendSprite = ({ columns, rows, seam = -1, rest, live, mesh }: ISpri
 
 export const rectOf = ({ left, top, right, bottom }: IBox) => [left, top, right - left, bottom - top] as const;
 
-export const drawSprite = (gpu: Gpu, program: IProgram, target: ITarget | undefined, sprite: ISprite, uniforms: TUniforms, blend: TBlend = "over") =>
-  gpu.draw(program, target, { u_paint: sprite.paint, u_relief: sprite.relief, u_soft: sprite.soft, u_box: rectOf(sprite.box), u_reliefBox: rectOf(sprite.box), u_shift: [0, 0], ...uniforms }, { blend, mesh: sprite.mesh });
+export const drawSprite = (gpu: Gpu, program: IProgram, target: ITarget | undefined, sprite: ISprite, uniforms: TUniforms, blend: TBlend = "over", range?: TRange) =>
+  gpu.draw(program, target, { u_paint: sprite.paint, u_relief: sprite.relief, u_soft: sprite.soft, u_box: rectOf(sprite.box), u_reliefBox: rectOf(sprite.box), u_shift: [0, 0], ...uniforms }, { blend, mesh: sprite.mesh, range });

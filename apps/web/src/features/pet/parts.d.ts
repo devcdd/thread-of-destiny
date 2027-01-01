@@ -61,5 +61,7 @@ export const FIRE_BASE: number;
 export const fade: (svg: string) => string;
 /** 갈색 잉크 선을 스스로 두르고 색도 바래게 한 조각이라, 밖에서 선 색과 굵기를 정하지 않아도 된다 */
 export const character: (spec: ICharacterSpec) => string;
+/** armShape.ts가 휘어 쓸 팔. arm-l은 내린 팔, arm-r은 겨드랑이에 가리던 데까지 그린 온전한 팔이다 */
+export const limbs: (spec: ICharacterSpec) => string;
 /** id는 SVG filter id다. 한 문서에 여러 명을 그릴 때 겹치지 않게 다르게 준다 */
 export const svgOf: (spec: ICharacterSpec, size?: number, id?: string) => string;

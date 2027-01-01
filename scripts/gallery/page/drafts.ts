@@ -116,9 +116,8 @@ const rangesOf = (studio: TStudio, start: (actor: TActor) => void, from: number,
   for (let time = 0; time < to; time += TICK) {
     actor.update(TICK, WORLD);
     if (time < from) continue;
-    const lifts = pet.liftsOf(figure, actor.pose);
     for (const [name, part, point] of [
-      ["hand", lifts.has("arm-l") ? "lift-l" : "arm-l", measure.hand],
+      ["hand", "arm-l", measure.hand],
       ["foot", "leg-l", measure.foot],
     ] as const) {
       pet.warpOf(part, figure, actor.pose, actor.place)(point[0], point[1], at);

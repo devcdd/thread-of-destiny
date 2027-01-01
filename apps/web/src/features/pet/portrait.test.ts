@@ -9,11 +9,9 @@ const partsOf = (spec: ICharacterSpec) => createPartsOf(1)(figureOf(spec, 0));
 const namesOf = (spec: ICharacterSpec, isShut = false) => restPartsOf(partsOf(spec), isShut).map(({ part }) => part);
 
 describe("portrait", () => {
-  it("쉬는 자세의 그림에 높이 든 팔 조각을 겹쳐 그리지 않는다", () => {
-    expect(partsOf(SPEC).filter(({ part }) => part.startsWith("lift"))).toHaveLength(2);
-    const names = namesOf(SPEC);
-    expect(names.filter(part => part.startsWith("lift"))).toEqual([]);
-    expect(names).toEqual(expect.arrayContaining(["arm-l", "arm-r"]));
+  it("멈춘 그림은 바깥선까지 그려 둔 팔을 쓴다", () => {
+    expect(namesOf(SPEC)).toEqual(expect.arrayContaining(["arm-l", "arm-r"]));
+    expect(namesOf(SPEC)).not.toContain("limb");
   });
 
   it("눈을 감은 그림은 눈동자 자리에만 감은 눈 선을 넣는다", () => {

@@ -42,23 +42,22 @@ export const keyOf = (name: string, inks: IInk[]) => {
   return `${name}:${inks.length}:${hash >>> 0}`;
 };
 
-/** 인형을 따로 구울 조각으로 나누는 함수를 만든다. 같은 인형이면 다시 나누지 않는다. ratio는 그림 한 칸을 구울 화소 수고, extra를 주면 그 조각만 나눈다 */
-export const createPartsOf = (ratio: number) => {
+/** 인형을 따로 구울 조각으로 나누는 함수를 만든다. isLive면 움직일 때 쓰는 묶음(IFigure의 live)으로 나누고, 좌우를 뒤집어 쓰는 두 팔은 같은 그림을 나눠 쓴다. 같은 인형이면 다시 나누지 않는다. ratio는 그림 한 칸을 구울 화소 수고, extra를 주면 그 조각만 나눈다 */
+export const createPartsOf = (ratio: number, isLive = false) => {
   const figures = { whole: new WeakMap<IFigure, IPart[]>(), sat: new WeakMap<IFigure, IPart[]>(), knelt: new WeakMap<IFigure, IPart[]>(), halves: new WeakMap<IFigure, IPart[]>() };
   return (figure: IFigure, extra?: TExtraParts): IPart[] => {
     const cached = figures[extra ?? "whole"].get(figure);
     if (cached) return cached;
     const parts: IPart[] = [];
-    const add = (part: string, inks: IInk[], at?: number) => {
+    const add = (part: string, inks: IInk[], at?: number, name = part) => {
       if (inks.length === 0) return;
       const isFine = CASTLESS.has(part) || part === "glasses";
-      parts.push({ part, at, key: keyOf(part, inks), bake: () => bakeFlat(inks, isFine ? ratio * FACE_DETAIL : ratio, !CASTLESS.has(part)) });
+      parts.push({ part, at, key: keyOf(name, inks), bake: () => bakeFlat(inks, isFine ? ratio * FACE_DETAIL : ratio, !CASTLESS.has(part)) });
     };
     if (extra === "halves") for (const { part, inks } of figure.halves()) add(part, inks);
     else if (extra) for (const { part, inks, at } of figure.seated(extra)) add(part, inks, at);
     else {
-      for (const [at, { part, inks }] of figure.groups.entries()) add(part, inks, at);
-      for (const { part, inks } of figure.lifted) add(part, inks);
+      for (const [at, { part, inks }] of (isLive ? figure.live : figure.groups).entries()) add(part, inks, at, isLive && part.startsWith("arm-") ? "limb" : part);
       add("lids", figure.lids);
     }
     figures[extra ?? "whole"].set(figure, parts);

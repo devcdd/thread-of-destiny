@@ -1,8 +1,11 @@
 import type { ICharacterSpec } from "@/features/pet/parts.js";
-import { BITES, claspedArmOf, figureOf, heldPiecesOf, isInClasp, LID_AT, liftsOf, seatedPartsOf, seatKindOf, stackOf, warpOf, type IFigure, type IHeldPiece, type IPlace, type IPose, type TClaspLayer } from "@/features/pet/rig";
+import { isOverlapped, seamOf, strokesOf, type IArm, type IStroke } from "@/features/pet/armShape";
+import { armOf, armPlacer, BITES, claspedArmOf, figureOf, frontArmsOf, heldPiecesOf, isInClasp, LID_AT, seatedPartsOf, seatKindOf, stackOf, warpOf, type IFigure, type IHeldPiece, type IPlace, type IPose, type TClaspLayer } from "@/features/pet/rig";
+import { armTurnOf } from "@/features/pet/turn";
 import { bakeFlat } from "./bake";
 import { createPartsOf, keyOf, ON_FACE, type IPart, type TExtraParts } from "./figureParts";
 import type { Gpu, IProgram, ITarget, TUniforms } from "./gl";
+import { bendLimb, createLimb, createLines, weaveLines, type ILimbSprite, type ILines } from "./limb";
 import { bendSprite, createSprite, createSpriteCache, drawSprite, rectOf, type ISprite, type TKiln } from "./sprite";
 
 /**
@@ -40,8 +43,6 @@ const CASTS: Record<string, ICast> = {
   bottom: { dx: 0.2, dy: 1.4, strength: 0.32, tint: ON_SKIN },
   "arm-l": { dx: 0.7, dy: 0.9, strength: 0.24, tint: ON_CLOTH },
   "arm-r": { dx: 0.7, dy: 0.9, strength: 0.24, tint: ON_CLOTH },
-  "lift-l": { dx: 0.7, dy: 0.9, strength: 0.24, tint: ON_SKIN },
-  "lift-r": { dx: 0.7, dy: 0.9, strength: 0.24, tint: ON_SKIN },
   "held-l": { dx: 0.6, dy: 1.1, strength: 0.26, tint: ON_CLOTH },
   "held-r": { dx: 0.6, dy: 1.1, strength: 0.26, tint: ON_CLOTH },
   front: { dx: 0.4, dy: 1.2, strength: 0.28, tint: ON_CLOTH },
@@ -56,6 +57,9 @@ const FOREHEAD = [100, 30] as const;
 /** 휘는 그림의 격자 간격. 몸이 가늘어서 가구보다 촘촘해야 하고, 관절에서 크게 꺾이는 팔다리는 더 촘촘하게 넘긴다 */
 const GRID = 6;
 const LIMB_GRID = 3.5;
+/** 몸판은 팔을 들면 겨드랑이 둘레만 당겨져서, 성기면 소매와 만나는 선이 어긋난다 */
+const TORSO_GRID = 2.5;
+const TORSO_DENSE = { bottom: 94, rest: GRID };
 const SPRITE_LIMIT = 70;
 const BITTEN = new Float32Array(BITES.flat());
 
@@ -63,6 +67,9 @@ const BITTEN = new Float32Array(BITES.flat());
 const HELD_CAST: ICast = { dx: 0.5, dy: 1, strength: 0.22, tint: ON_SKIN };
 /** 물건은 휘지 않아서 격자를 성기게 놓는다 */
 const HELD_GRID = 12;
+
+/** 앞머리 그늘도 빛나는 효과도 받지 않는 부위 */
+const PLAIN = { u_castStrength: 0, u_alpha: 1, u_puff: 1, u_glow: 0, u_bites: BITTEN, u_biteCount: 0 };
 
 const HOME: IPlace = { anchorX: 0, anchorY: 0, x: 0, y: 0, angle: 0, scale: 1, stretchX: 1, stretchY: 1 };
 
@@ -84,9 +91,17 @@ const heldKeyOf = (name: string, inks: IHeldPiece["inks"]) => {
 };
 
 /** ratio는 그림 한 칸을 구울 화소 수다 */
-export const createFigurePainter = (gpu: Gpu, programs: { figure: IProgram; figureShade: IProgram }, kiln: TKiln, ratio: number) => {
+export const createFigurePainter = (gpu: Gpu, programs: { figure: IProgram; figureShade: IProgram; limbShade: IProgram }, kiln: TKiln, ratio: number) => {
   const sprites = createSpriteCache(gpu, kiln, SPRITE_LIMIT);
-  const partsOf = createPartsOf(ratio);
+  const partsOf = createPartsOf(ratio, true);
+  /** 굴곡이 없는 면 */
+  const flat = gpu.values({ width: 1, height: 1, data: new Float32Array(4) });
+  const lines = new Map<string, ILines>();
+  const linesOf = (color: string) => {
+    const made = lines.get(color) ?? createLines(gpu, color);
+    lines.set(color, made);
+    return made;
+  };
   /** 자리마다 마지막으로 다 구워 그린 차림. 새 차림을 굽는 몇 프레임 동안 이것을 그린다 */
   const worn: ILook[] = [];
 
@@ -96,8 +111,9 @@ export const createFigurePainter = (gpu: Gpu, programs: { figure: IProgram; figu
     const parts = partsOf(look.figure, extra);
     for (const { part, at, key, bake } of parts) {
       const isTrousers = /^(sat-)?bottom$/.test(part) && !look.figure.isSkirt;
-      const isLimb = isTrousers || /^(arm|lift|leg|sat|knelt|bottom-)/.test(part);
-      const sprite = sprites.get(key, () => createSprite(gpu, bake(), isLimb ? LIMB_GRID : GRID, isTrousers ? 100 : undefined));
+      const isLimb = isTrousers || /^(leg|sat|knelt|bottom-)/.test(part);
+      const isArm = part.startsWith("arm-");
+      const sprite = sprites.get(key, () => (isArm ? createLimb(gpu, bake(), look.figure.limb!) : createSprite(gpu, bake(), part === "torso" ? TORSO_GRID : isLimb ? LIMB_GRID : GRID, isTrousers ? 100 : undefined, part === "torso" ? TORSO_DENSE : undefined)));
       if (sprite) pieces.push({ part, at, sprite });
     }
     return pieces.length === parts.length ? pieces : undefined;
@@ -122,13 +138,12 @@ export const createFigurePainter = (gpu: Gpu, programs: { figure: IProgram; figu
       const { figure } = worn[slot]!;
       const isShown = isInClasp(figure, pose, layer);
       const spriteAt = (name: string) => all.find(({ part }) => part === name)?.sprite;
-      const lifts = liftsOf(figure, pose);
+      const inFront = frontArmsOf(figure, pose);
       const seated = seatedPartsOf(figure, pose);
       const seat = seatKindOf(pose);
       // 앉기 시작할 때부터 구워 둬야 다 앉았을 때 바로 바꿔 그린다. 아직 못 구웠으면 서 있는 그림을 접은 채로 둔다.
       const seatPieces = seat && gather(worn[slot]!, seat);
       const seatedOn = (at: number | undefined) => (at !== undefined && seated.has(at) ? seatPieces?.find(piece => piece.at === at) : undefined);
-      const liftedOf = (part: string) => all.find(piece => piece.part === part);
       // 처음 돌아설 때 나눈 바지를 아직 못 구웠으면 한 장짜리 바지를 그대로 그린다.
       const stack = stackOf(figure, pose);
       const halves = stack.some(({ at }) => at === undefined) ? gather(worn[slot]!, "halves") : undefined;
@@ -171,23 +186,65 @@ export const createFigurePainter = (gpu: Gpu, programs: { figure: IProgram; figu
         if (!sprite) return;
         bendSprite(sprite, warp);
         if (!isCurl) drawSprite(gpu, programs.figureShade, target, sprite, { ...uniforms, u_shift: [HELD_CAST.dx * place.scale, HELD_CAST.dy * place.scale], u_tint: HELD_CAST.tint, u_strength: HELD_CAST.strength }, "shade");
-        drawSprite(gpu, programs.figure, target, sprite, { ...uniforms, u_castStrength: 0, u_alpha: 1, u_puff: 1, u_glow: 0, u_bites: BITTEN, u_biteCount: 0 });
+        drawSprite(gpu, programs.figure, target, sprite, { ...uniforms, ...PLAIN });
       };
-      const drawArm = (own: string, piece: IPiece) => {
-        const held = heldPiecesOf(figure, pose, place, own);
+      const pixel = 2 / (Math.abs((uniforms.u_view as readonly number[])[0]!) * target.width);
+      const drawLines = (strokes: IStroke[], put: ReturnType<typeof armPlacer>) => {
+        for (const color of new Set(strokes.map(stroke => stroke.color))) {
+          const { box, paint, mesh } = linesOf(color);
+          const { rest, live } = weaveLines(strokes.filter(stroke => stroke.color === color), put, place.scale, pixel);
+          if (rest.length === 0) continue;
+          mesh.update(0, rest);
+          mesh.update(1, live);
+          gpu.draw(programs.figure, target, { ...uniforms, u_paint: paint, u_relief: flat, u_box: rectOf(box), u_reliefBox: rectOf(box), u_shift: [0, 0], ...PLAIN }, { blend: "over", mesh, range: [0, rest.length / 2] });
+        }
+      };
+      const armAt = (part: string) => armOf(figure, pose, part === "arm-r");
+      const drawLimb = (arm: IArm, sprite: ILimbSprite, isRight: boolean) => {
+        const put = armPlacer(pose, place, isRight);
+        const { fore, end } = bendLimb(sprite, arm, put);
+        const cast = CASTS[isRight ? "arm-r" : "arm-l"]!;
+        drawSprite(gpu, programs.limbShade, target, sprite, { ...uniforms, u_shift: [cast.dx * place.scale, cast.dy * place.scale], u_tint: cast.tint, u_strength: cast.strength }, "shade");
+        const strokes = strokesOf(arm);
+        const upper = armTurnOf(pose, isRight).isFar ? strokes.upper : [...strokes.seam, ...strokes.upper];
+        const fill = (from: number, to: number) => drawSprite(gpu, programs.figure, target, sprite, { ...uniforms, ...PLAIN }, "over", [from, to - from]);
+        drawLines(strokes.side, put);
+        if (!isOverlapped(arm)) {
+          fill(0, end);
+          drawLines([...upper, ...strokes.fore], put);
+          return;
+        }
+        fill(0, fore);
+        drawLines(upper, put);
+        fill(fore, end);
+        drawLines(strokes.fore, put);
+      };
+      const drawArm = (piece: IPiece) => {
+        const held = heldPiecesOf(figure, pose, place, piece.part);
+        const arm = armAt(piece.part);
         for (const each of held) if (each.isUnder) drawHeld(each);
-        drawPiece(piece);
+        if (arm) drawLimb(arm, piece.sprite as ILimbSprite, piece.part === "arm-r");
         for (const each of held) if (!each.isUnder) drawHeld(each);
       };
 
+      let hasChest = false;
       for (const piece of pieces) {
         if (!isShown(piece.part)) continue;
-        const lift = lifts.get(piece.part);
-        if (lift?.isInFront) continue;
-        if (piece.part === "arm-l" || piece.part === "arm-r") drawArm(piece.part, lift ? liftedOf(lift.arm.part)! : piece);
-        else drawPiece(seatedOn(piece.at) ?? piece);
+        if (piece.part === "arm-l" || piece.part === "arm-r") {
+          if (!inFront.includes(piece.part)) drawArm(piece);
+          continue;
+        }
+        drawPiece(seatedOn(piece.at) ?? piece);
+        if (piece.part !== "torso" || hasChest) continue;
+        hasChest = true;
+        // 먼 팔은 몸통이 덮으니 팔이 붙은 선은 몸판의 가장자리가 된다.
+        for (const part of ["arm-l", "arm-r"]) {
+          const isRight = part === "arm-r";
+          const arm = armTurnOf(pose, isRight).isFar ? armAt(part) : undefined;
+          if (arm) drawLines(seamOf(arm), armPlacer(pose, place, isRight));
+        }
       }
-      for (const [own, { arm, isInFront }] of [...lifts].sort(([, a], [, b]) => a.layer - b.layer)) if (isInFront && isShown(own)) drawArm(own, liftedOf(arm.part)!);
+      for (const part of inFront) if (isShown(part)) drawArm(pieces.find(piece => piece.part === part)!);
     },
     sweep: () => sprites.sweep(),
   };

@@ -9,7 +9,7 @@ import { hairOf } from "./hair.js";
 import { BATH_HAT, COVERING_HATS, HAT, underBeret } from "./hats.js";
 import { FOOD, FRONT, HELD } from "./items.js";
 import { FIXED_OUTER, hoodBack, hoodFront, OUTER } from "./outers.js";
-import { ear, fist, head, neck } from "./skin.js";
+import { ear, fist, head, neck, WIDE } from "./skin.js";
 import { BATH_TOP, TOP as INNER } from "./tops.js";
 
 export { FRONT_HAND, HOLD_HAND, NIBBLE_HAND } from "./body.js";
@@ -122,6 +122,8 @@ const standing = (s) => {
 const inked = (svg) => `<g stroke="${PEN}" stroke-width="${LINE}" stroke-linecap="round" stroke-linejoin="round">${svg}</g>`;
 /** 캐릭터 설정을 받아 겹친 순서대로 그린 SVG 조각을 돌려준다. 갈색 잉크 선을 스스로 두르고 색도 여기서 바래게 해서, 밖에서 선 색을 정하지 않아도 된다 */
 export const character = (s) => fade(inked(s.collapsed ? collapsed(s) : standing(s)));
+/** armShape.ts가 휘어 쓸 팔. arm-l은 소매가 몸통에 붙은 자리를 재는 내린 팔이고, arm-r은 겨드랑이에 가리던 데까지 그린 온전한 팔이다 */
+export const limbs = (s) => fade(inked(part("torso", dressed(s.top, s.skin ?? "#ffe3cf", ["down", WIDE], ""))));
 /** 깜빡일 때 눈알 대신 긋는 감은 눈. character와 같은 선과 색으로 낸다 */
 export const lids = (hasLeft, hasRight, isLashed) => fade(inked(lidsOf(hasLeft, hasRight, isLashed)));
 /** 캐릭터 한 명의 SVG. 한 문서에 여러 명을 넣을 때는 filter id가 겹치지 않게 id를 다르게 준다 */

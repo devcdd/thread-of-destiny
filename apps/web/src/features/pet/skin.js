@@ -25,18 +25,31 @@ const NECK = `M${q(-nw, hy(0.84))} L${q(-nw, ys - nl * 0.25)} C${q(-nw, ys)} ${q
 const CHIN_SHADE = `M${q(-nw * 3, chin - 6)} L${q(nw * 3, chin - 6)} L${q(nw * 3, chin + nl * 0.5)} Q${q(nw * 0.3, chin + nl * 0.95)} ${q(-nw * 3, chin + nl * 0.42)} Z`;
 export const neck = (skin) => flat(NECK, skin) + clipped(NECK, flat(CHIN_SHADE, skinShadeOf(skin))) + P(NECK);
 
+/** 맨팔이 몸통에 붙는 겨드랑이 */
+export const ARMPIT = [sw - ua * 1.8, ys + armL * 0.14];
+/** 목에서 어깨로 내려오는 선. 가운데 점에서 둘로 나눠 그리고, 맨팔은 그 점에서 시작해 어깨가 한 선으로 이어진다 */
+const SLOPE = (() => {
+  const mid = (p, r) => [(p[0] + r[0]) / 2, (p[1] + r[1]) / 2];
+  const [a0, a1, a2, a3] = [[nw * 1.12, ys - 0.5], [sw * 0.7, ys - 0.2], [sw * 0.98, ys + 0.6], [sw - ua * 0.1, ys + ua * 1.5]];
+  const [b0, b1, b2] = [mid(a0, a1), mid(a1, a2), mid(a2, a3)];
+  const [c0, c1] = [mid(b0, b1), mid(b1, b2)];
+  return [a0, b0, c0, mid(c0, c1), c1, b2, a3];
+})();
+const slope = (points, side) => points.map(([dx, y], i) => (i % 3 === 0 ? "C" : "") + q(dx * side, y)).join(" ");
 /** 옷 밖으로 드러나는 어깨와 가슴. 민소매나 수건 차림의 밑에 깐다 */
 export const chest = (skin) => {
   const d =
-    `M${q(-nw * 1.12, ys - 0.5)} C${q(-sw * 0.7, ys - 0.2)} ${q(-sw * 0.98, ys + 0.6)} ${q(-sw + ua * 0.1, ys + ua * 1.5)} L${q(-sw + ua * 1.65, ys + armL * 0.16)} C${q(-sw * 0.8, yw - torso * 0.12)} ${q(-ww, yw - torso * 0.06)} ${q(-ww, yw)} ` +
+    `M${q(-SLOPE[0][0], SLOPE[0][1])} ${slope(SLOPE.slice(1), -1)} L${q(-ARMPIT[0], ARMPIT[1])} C${q(-sw * 0.8, yw - torso * 0.12)} ${q(-ww, yw - torso * 0.06)} ${q(-ww, yw)} ` +
     `C${q(-ww, yw + torso * 0.14)} ${q(-hw, yh - torso * 0.1)} ${q(-hw, yh)} L${q(hw, yh)} C${q(hw, yh - torso * 0.1)} ${q(ww, yw + torso * 0.14)} ${q(ww, yw)} ` +
-    `C${q(ww, yw - torso * 0.06)} ${q(sw * 0.8, yw - torso * 0.12)} ${q(sw - ua * 1.65, ys + armL * 0.16)} L${q(sw - ua * 0.1, ys + ua * 1.5)} C${q(sw * 0.98, ys + 0.6)} ${q(sw * 0.7, ys - 0.2)} ${q(nw * 1.12, ys - 0.5)}`;
+    `C${q(ww, yw - torso * 0.06)} ${q(sw * 0.8, yw - torso * 0.12)} ${q(...ARMPIT)} L${q(...SLOPE[6])} ${slope(SLOPE.slice(0, 6).reverse(), 1)}`;
   // 위쪽을 닫지 않고 그어야 목을 가로지르는 선이 생기지 않는다
   return flat(d, skin) + P(d) + fine(`M${q(-nw * 0.9, ys + 2.2)} Q${q(-nw * 0.3, ys + 3.2)} ${q(-0.6, ys + 2.4)} M${q(nw * 0.9, ys + 2.2)} Q${q(nw * 0.3, ys + 3.2)} ${q(0.6, ys + 2.4)}`, 0.45);
 };
 
 const lerp = (p, r, t) => [p[0] + (r[0] - p[0]) * t, p[1] + (r[1] - p[1]) * t];
 const toRight = ([x, y]) => [CX - x, y];
+/** 몸통에 가리던 안쪽까지 온전히 그린 내린 팔. armShape.ts가 이 그림을 휘어 모든 자세의 팔을 만든다 */
+export const WIDE = "wide";
 const SHOULDER_BONE = [sw - ua * 0.8, ys + ua * 0.8];
 /** 팔의 굵기. 0이 어깨, 1이 팔꿈치, 2가 손목이다 */
 const RADII = [[0, ua * 1.2], [0.35, ua * 1.08], [0.7, ua * 0.94], [1, ea], [1.3, ea * 1.05], [2, wr]];
@@ -47,7 +60,9 @@ const radiusAt = (u) => {
 };
 
 /** 자세의 뼈대. 어깨, 팔꿈치, 손목을 가운데에서 잰 [dx, y]로 준다 */
-export const bonesOf = (pose) => [SHOULDER_BONE, toRight(ARM_POSES[pose].elbow), toRight(ARM_POSES[pose].wrist)];
+export const bonesOf = (pose) => { const { elbow, wrist } = ARM_POSES[pose === WIDE ? "down" : pose]; return [SHOULDER_BONE, toRight(elbow), toRight(wrist)]; };
+/** 소매가 몸통에 붙는 겨드랑이. 온전한 팔은 겨드랑이에서 잘리지 않고 어깨 바로 밑까지 이어진다 */
+export const pitOf = (pose, pit, loose) => (pose === WIDE ? edgeAt(bonesOf(pose), 0.02, -1, loose) : pit);
 const unit = (from, to) => { const long = Math.hypot(to[0] - from[0], to[1] - from[1]) || 1; return [(to[0] - from[0]) / long, (to[1] - from[1]) / long]; };
 /** 팔꿈치를 굽힌 자세인지. 굽히면 위팔과 아래팔을 따로 그려서 아래팔이 위팔 앞에 온다 */
 export const isBent = (pose) => { const [s, e, w] = bonesOf(pose); const [d1, d2] = [unit(s, e), unit(e, w)]; return d1[0] * d2[0] + d1[1] * d2[1] < 0.9; };
@@ -70,7 +85,8 @@ const joined = (points) => through(points.map(([dx, y]) => [CX + dx, y]));
  * upper는 몸통에 붙는 조각이라 솔기에서 시작해 겨드랑이에서 끝나는 열린 path고, fore는 굽힌 팔의 아래팔이다.
  * from을 주면 몸통에 붙이지 않고 그 자리부터 닫힌 통으로 그린다. 소매 밑에 깔리는 살갗에 쓴다
  */
-export const tube = (pose, { to = 2, loose = 0, seam, pit, flare = 0, from }) => {
+export const tube = (pose, { to = 2, loose = 0, seam, pit: drawnPit, flare = 0, from }) => {
+  const pit = drawnPit && pitOf(pose, drawnPit, loose);
   const bones = bonesOf(pose);
   const bent = isBent(pose);
   const end = bent ? Math.min(to, 1) : to;
@@ -79,7 +95,7 @@ export const tube = (pose, { to = 2, loose = 0, seam, pit, flare = 0, from }) =>
   const isFree = from !== undefined;
   const outer = isFree ? steps(from, end).map((u) => edgeAt(bones, u, 1, extraAt(u))) : [seam, ...steps(0.16, end).map((u) => edgeAt(bones, u, 1, extraAt(u)))];
   // 겨드랑이보다 위에 있는 안쪽 점을 지나면 선이 겨드랑이에서 갈고리처럼 꺾인다.
-  const inner = isFree ? steps(end, from).map((u) => edgeAt(bones, u, -1, extraAt(u))) : [...steps(end, 0.42).map((u) => edgeAt(bones, u, -1, extraAt(u))).filter(([, y], i) => i === 0 || y > pit[1] + 2), pit];
+  const inner = isFree ? steps(end, from).map((u) => edgeAt(bones, u, -1, extraAt(u))) : [...steps(end, pose === WIDE ? 0.1 : 0.42).map((u) => edgeAt(bones, u, -1, extraAt(u))).filter(([, y], i) => i === 0 || y > pit[1] + 2), pit];
   const close = isFree ? " Z" : "";
   /** u 자리를 가로지르는 선의 양 끝. 소맷부리 선과 줄무늬를 그을 때 쓴다. isFore를 주면 팔꿈치 너머도 위팔이나 아래팔을 곧게 늘인 자리로 친다 */
   const ring = (u, isFore) => [edgeAt(bones, u, 1, extraAt(u), isFore), edgeAt(bones, u, -1, extraAt(u), isFore)];
@@ -99,9 +115,8 @@ export const tube = (pose, { to = 2, loose = 0, seam, pit, flare = 0, from }) =>
   return { upper, fore: `${line([inn.at(-1), tip])} ${joined([tip, farTip, ...out])} L${q(...inn[0])} ${joined(inn)} Z`, ring };
 };
 
-/** 맨팔이 몸통에 붙는 겨드랑이와 어깨 위쪽 끝 */
-export const ARMPIT = [sw - ua * 1.8, ys + armL * 0.14];
-export const SHOULDER_TOP = [sw - ua * 0.2, ys + 0.4];
+/** 맨팔이 몸통에 붙는 어깨 위쪽 끝 */
+export const SHOULDER_TOP = SLOPE[3];
 /**
  * 오른팔 살갗. 옷이 어깨를 덮지 않으면 isBare를 준다. 그러면 upper가 어깨에서 시작해 겨드랑이에서 끝나는 열린 path가 되고 rig가 소매처럼 읽는다.
  * 소매 밑에 깔리는 팔은 몸판 위로 살갗이 비치지 않게 어깨 아래에서 시작한다
@@ -110,22 +125,25 @@ export const SHOULDER_TOP = [sw - ua * 0.2, ys + 0.4];
 const UNDER_SLEEVE = 0.55;
 export const armSkin = (pose, skin, isBare = false) => {
   const { upper, fore } = tube(pose, isBare ? { seam: SHOULDER_TOP, pit: ARMPIT } : { from: UNDER_SLEEVE });
-  return { upper: P(upper, skin, isBare ? 'data-mat="sleeve"' : ""), fore: fore && P(fore, skin) };
+  return { upper: P(upper, skin, `data-mat="${isBare ? "sleeve" : "tube"}"`), fore: fore && P(fore, skin) };
 };
 
-/** 내린 오른손. 엄지가 몸 쪽에 있다 */
+/** 손에 다는 표시. 물건을 든 팔은 주먹을 따로 그려서 armShape.ts가 이것을 보고 손을 뺀다 */
+const HAND = 'data-mat="hand"';
+/** 내린 오른손. 엄지가 몸 쪽에 있다. 손목은 팔에서 이어지는 살이라 가로지르는 선을 긋지 않는다 */
 export const hand = (skin) =>
   P(
     `M${q(wx - wr, ywr - 0.4)} C${q(wx - wr * 1.2, ywr + hl * 0.1)} ${q(wx - hd * 0.62, ywr + hl * 0.22)} ${q(wx - hd * 0.6, ywr + hl * 0.42)} C${q(wx - hd * 0.6, ywr + hl * 0.56)} ${q(wx - hd * 0.47, ywr + hl * 0.63)} ${q(wx - hd * 0.38, ywr + hl * 0.55)} ` +
       `C${q(wx - hd * 0.38, ywr + hl * 0.78)} ${q(wx - hd * 0.3, ywr + hl * 0.96)} ${q(wx - hd * 0.1, ywr + hl)} C${q(wx + hd * 0.12, ywr + hl * 1.04)} ${q(wx + hd * 0.36, ywr + hl * 0.96)} ${q(wx + hd * 0.42, ywr + hl * 0.7)} ` +
-      `C${q(wx + hd * 0.48, ywr + hl * 0.45)} ${q(wx + wr * 1.25, ywr + hl * 0.2)} ${q(wx + wr, ywr - 0.4)} Z`,
+      `C${q(wx + hd * 0.48, ywr + hl * 0.45)} ${q(wx + wr * 1.25, ywr + hl * 0.2)} ${q(wx + wr, ywr - 0.4)}`,
     skin,
+    HAND,
   ) +
-  fine(
+  `<g ${HAND}>${fine(
     `M${q(wx - hd * 0.38, ywr + hl * 0.55)} C${q(wx - hd * 0.36, ywr + hl * 0.46)} ${q(wx - hd * 0.3, ywr + hl * 0.38)} ${q(wx - hd * 0.24, ywr + hl * 0.34)} ` +
       `M${q(wx - hd * 0.02, ywr + hl * 0.74)} L${q(wx - hd * 0.03, ywr + hl * 0.98)} M${q(wx + hd * 0.19, ywr + hl * 0.72)} L${q(wx + hd * 0.21, ywr + hl * 0.95)}`,
     0.75,
-  );
+  )}</g>`;
 
 /** 물건을 쥔 주먹. 그림판의 (x, y)가 가운데다. 손가락 마디가 바깥쪽을 보게 side로 좌우를 고른다 */
 export const fist = (skin, [x, y], side = -1) => {

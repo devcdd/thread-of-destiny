@@ -43,6 +43,9 @@ export interface IOwnMesh extends IMesh {
   drop: () => void;
 }
 
+/** 메시에서 그릴 만큼. 꼭짓점이나 index의 시작과 수다 */
+export type TRange = readonly [from: number, count: number];
+
 /** over는 앞에 얹기, add는 빛 더하기, shade는 아래 색에 곱하기다. screen은 빛을 더하되 1을 넘지 않아서 밝은 데의 무늬가 남는다 */
 export type TBlend = "none" | "over" | "add" | "screen" | "shade";
 
@@ -298,7 +301,7 @@ export class Gpu {
   }
 
   /** target이 undefined면 화면에 그린다. mesh가 없으면 화면을 덮는 삼각형이다 */
-  draw(program: IProgram, target: ITarget | undefined, uniforms: TUniforms, { blend = "none", mesh }: { blend?: TBlend; mesh?: IMesh } = {}) {
+  draw(program: IProgram, target: ITarget | undefined, uniforms: TUniforms, { blend = "none", mesh, range = [0, mesh?.count ?? 0] }: { blend?: TBlend; mesh?: IMesh; range?: TRange } = {}) {
     const gl = this.gl;
     gl.bindFramebuffer(gl.FRAMEBUFFER, target?.framebuffer ?? null);
     gl.viewport(0, 0, target?.width ?? this.canvas.width, target?.height ?? this.canvas.height);
@@ -315,8 +318,8 @@ export class Gpu {
     }
     gl.bindVertexArray(mesh?.vao ?? this.empty);
     if (!mesh) gl.drawArrays(gl.TRIANGLES, 0, 3);
-    else if (mesh.isIndexed) gl.drawElements(mesh.mode, mesh.count, gl.UNSIGNED_SHORT, 0);
-    else gl.drawArrays(mesh.mode, 0, mesh.count);
+    else if (mesh.isIndexed) gl.drawElements(mesh.mode, range[1], gl.UNSIGNED_SHORT, range[0] * 2);
+    else gl.drawArrays(mesh.mode, ...range);
   }
 
   /** 다음에 새 컨텍스트를 만들 수 있게 GPU 메모리를 바로 돌려준다 */

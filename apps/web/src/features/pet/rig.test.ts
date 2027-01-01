@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
-import { armTo, figureOf, handTo, liftsOf, palmOf, restPose, seatedPartsOf, toRest, toStage, warpOf, type IPlace, type IPose } from "./rig";
-import { CX, EYE, GROUND, HANDS, KNEEL_DROP, M, SEAT_DROP, SHOULDER } from "./body.js";
+import { armTo, figureOf, frontArmsOf, handTo, palmOf, restPose, seatedPartsOf, toRest, toStage, warpOf, type IPlace, type IPose } from "./rig";
+import { ARM_POSES, CX, EYE, GROUND, HANDS, KNEEL_DROP, M, SEAT_DROP, SHOULDER } from "./body.js";
 import { boxOf, type IInk } from "./ink";
 import * as parts from "./parts.js";
 import type { ICharacterSpec } from "./parts.js";
@@ -14,6 +14,10 @@ const moved = (part: string, spec: ICharacterSpec, pose: Partial<IPose>, x: numb
 };
 
 const [FIST_X, FIST_Y] = HANDS.down;
+/** 물건을 든 팔은 손목까지만 그리고, 주먹은 물건과 함께 그린다. 그 손목의 자리와 주먹 가운데까지의 거리 */
+const WRIST = ARM_POSES.down.wrist;
+const FIST_LONG = Math.hypot(HANDS.hold[0] - ARM_POSES.hold.wrist[0], HANDS.hold[1] - ARM_POSES.hold.wrist[1]);
+const wristOf = (isRight: boolean, spec: ICharacterSpec, pose: Partial<IPose>) => moved(isRight ? "arm-r" : "arm-l", spec, pose, isRight ? 200 - WRIST[0] : WRIST[0], WRIST[1]);
 const backInksOf = (spec: ICharacterSpec) =>
   figureOf(spec)
     .groups.filter(group => group.part === "hair-back")
@@ -74,42 +78,22 @@ describe("rig", () => {
     for (const worn of covers) for (const back of ["buns", "topbun"]) expect(inksWith(back, worn), JSON.stringify([back, worn])).toEqual(inksWith(undefined, worn));
   });
 
-  it("팔을 높이 들면 어느 상의든 소매를 둥글게 닫은 팔로 바꾸고, 모양 그대로 어깨에서 돌린다", () => {
-    for (const name of Object.keys(parts.TOP)) {
-      const spec: ICharacterSpec = { ...SPEC, top: [name, "#a9c8ef", "#ffffff"] };
-      const figure = figureOf(spec);
-      for (const angle of [0.9, 1.9, 2.6]) {
-        const pose = { armL: angle, armR: angle };
-        const lifts = liftsOf(figure, { ...restPose(), ...pose });
-        expect([...lifts.keys()], name).toEqual(["arm-l", "arm-r"]);
-        for (const [part, { arm, isInFront }] of lifts) {
-          expect(isInFront, `${name} ${angle}`).toBe(angle > 2.3);
-          const open = figure.groups.filter(group => group.part === part).flatMap(group => group.inks).findLast(ink => ink.fill && ink.material === "sleeve")!;
-          const [topX, topY] = [open.points[0]!, open.points[1]!];
-          const [pitX, pitY] = [open.points.at(-2)!, open.points.at(-1)!];
-          expect(arm.inks.some(ink => ink.ops.includes(2) && ink.points[0] === topX && ink.points.length === open.points.length + 6), `${name} ${part}`).toBe(true);
-          const top = moved(arm.part, spec, pose, topX, topY);
-          const pit = moved(arm.part, spec, pose, pitX, pitY);
-          expect(Math.hypot(top.x - pit.x, top.y - pit.y), `${name} ${part} ${angle} 소매 폭`).toBeCloseTo(Math.hypot(topX - pitX, topY - pitY), 3);
-          expect(Math.hypot((top.x + pit.x - topX - pitX) / 2, (top.y + pit.y - topY - pitY) / 2), `${name} ${part} ${angle} 어깨`).toBeLessThan(20);
-        }
-      }
-      expect(liftsOf(figure, { ...restPose(), armL: 0.7, armR: 0.7 }).size, name).toBe(0);
-    }
-    expect(liftsOf(figureOf({ ...SPEC, both: [Object.keys(parts.FRONT)[0]!, "#e8695a"] }), { ...restPose(), armL: 1.4, armR: 1.4 }).size).toBe(0);
+  it("팔을 높이 들면 머리 앞에 그리고, 두 손으로 든 팔은 옮기지 않는다", () => {
+    const front = (spec: ICharacterSpec, pose: Partial<IPose>) => frontArmsOf(figureOf(spec), { ...restPose(), ...pose });
+    for (const angle of [0.7, 0.9, 1.9]) expect(front(SPEC, { armL: angle, armR: angle }), String(angle)).toEqual([]);
+    expect(front(SPEC, { armL: 2.6, armR: 2.6 })).toEqual(["arm-l", "arm-r"]);
+    expect(front({ ...SPEC, both: [Object.keys(parts.FRONT)[0]!, "#e8695a"] }, { armL: 2.6, armR: 2.6 })).toEqual([]);
   });
 
   it("팔꿈치를 굽혀 손을 흔들면 팔을 얼굴 뒤에 그리고, 손이 제 크기로 머리 옆에 나온다", () => {
-    const fist = { x: FIST_X, y: FIST_Y };
     for (const name of Object.keys(parts.TOP)) {
       const spec: ICharacterSpec = { ...SPEC, top: [name, "#a9c8ef", "#ffffff"] };
       const figure = figureOf(spec);
       for (const fold of [1.2, 1.5, 1.8]) {
         const pose = { armR: 1.2, foldR: fold };
-        const lifts = liftsOf(figure, { ...restPose(), ...pose });
-        expect([...lifts].map(([part, { isInFront }]) => [part, isInFront]), name).toEqual([["arm-r", false]]);
-        const hand = moved("lift-r", spec, pose, 200 - fist.x, fist.y);
-        const tip = moved("lift-r", spec, pose, 200 - fist.x + 1.5, fist.y + 2);
+        expect(frontArmsOf(figure, { ...restPose(), ...pose }), name).toEqual([]);
+        const hand = moved("arm-r", spec, pose, 200 - FIST_X, FIST_Y);
+        const tip = moved("arm-r", spec, pose, 200 - FIST_X + 1.5, FIST_Y + 2);
         const cheek = Math.max(...Array.from({ length: figure.head!.points.length / 2 }, (_, i) => (Math.abs(figure.head!.points[i * 2 + 1]! - hand.y) < 6 ? figure.head!.points[i * 2]! : 0)));
         expect(hand.x, `${name} ${fold} 볼 바깥`).toBeGreaterThan(cheek + 6);
         expect(hand.y, `${name} ${fold} 어깨 위`).toBeLessThan(SHOULDER[1]);
@@ -126,14 +110,11 @@ describe("rig", () => {
         { armR: 1.35, reachR: 1.5 },
         { armL: 1.3, armR: 1.3, reachL: 1.42, reachR: 1.42 },
       ]) {
-        for (const [part, x] of [
-          ["arm-l", handX],
-          ["arm-r", 200 - handX],
-        ] as const) {
-          const sleeve = moved(part, spec, pose, x, handY);
-          const fist = moved("front", spec, pose, x, handY);
-          expect(fist.y, `${name} ${part}`).toBeLessThan(handY - 1);
-          expect(Math.hypot(sleeve.x - fist.x, sleeve.y - fist.y), `${name} ${part}`).toBeLessThan(0.01);
+        for (const isRight of [false, true]) {
+          const wrist = wristOf(isRight, spec, pose);
+          const fist = moved("front", spec, pose, isRight ? 200 - handX : handX, handY);
+          expect(fist.y, `${name} ${isRight}`).toBeLessThan(handY - 1);
+          expect(Math.abs(Math.hypot(wrist.x - fist.x, wrist.y - fist.y) - FIST_LONG), `${name} ${isRight}`).toBeLessThan(0.1);
         }
       }
     }
@@ -145,14 +126,14 @@ describe("rig", () => {
       const spec: ICharacterSpec = { ...SPEC, left: [name, "#e8695a"], right: [name, "#e8695a"] };
       for (const angle of [-0.12, 0.3, 0.6]) {
         const pose = { armL: angle, armR: angle, reachL: 1.15, reachR: 1.15 };
-        for (const [arm, held, x] of [
-          ["arm-l", "held-l", handX],
-          ["arm-r", "held-r", 200 - handX],
+        for (const [isRight, held, x] of [
+          [false, "held-l", handX],
+          [true, "held-r", 200 - handX],
         ] as const) {
-          const sleeve = moved(arm, spec, pose, x, handY);
+          const wrist = wristOf(isRight, spec, pose);
           const fist = moved(held, spec, pose, x, handY);
           const top = moved(held, spec, pose, x, handY - 40);
-          expect(Math.hypot(sleeve.x - fist.x, sleeve.y - fist.y), `${name} ${held} ${angle} 주먹`).toBeLessThan(0.01);
+          expect(Math.abs(Math.hypot(wrist.x - fist.x, wrist.y - fist.y) - FIST_LONG), `${name} ${held} ${angle} 주먹`).toBeLessThan(0.1);
           expect(Math.abs(Math.atan2(top.x - fist.x, fist.y - top.y)), `${name} ${held} ${angle} 기울기`).toBeLessThan(0.12);
         }
       }
@@ -183,7 +164,7 @@ describe("rig", () => {
     ] as const) {
       const hand = armTo(isRight, x, y, bend, 2, fold);
       const pose = isRight ? { armR: hand.angle, reachR: hand.reach, foldR: fold, bend } : { armL: hand.angle, reachL: hand.reach, foldL: fold, bend };
-      const fist = moved(isRight ? "lift-r" : "lift-l", SPEC, pose, isRight ? 200 - FIST_X : FIST_X, FIST_Y);
+      const fist = moved(isRight ? "arm-r" : "arm-l", SPEC, pose, isRight ? 200 - FIST_X : FIST_X, FIST_Y);
       expect(Math.hypot(fist.x - x, fist.y - y), `${isRight ? "오른팔" : "왼팔"} ${x},${y}`).toBeLessThan(3);
     }
   });
@@ -313,13 +294,10 @@ describe("rig", () => {
   });
 
   it("팔꿈치만 굽힌 팔은 소매가 솔기에 붙은 채 굽는다", () => {
-    const pose = { ...restPose(), armR: 0.3, foldR: 1.1 };
-    expect(liftsOf(figureOf(SPEC), pose).size).toBe(0);
-    const { top, pit } = figureOf(SPEC).seams[1];
+    const { top, pit } = figureOf(SPEC).limb!.hole;
     for (const { x, y } of [top, pit]) {
-      const at = moved("arm-r", SPEC, pose, 200 - x, y);
-      expect(at.x).toBeCloseTo(200 - x);
-      expect(at.y).toBeCloseTo(y);
+      const at = moved("arm-r", SPEC, { armR: 0.3, foldR: 1.1 }, 200 - x, y);
+      expect(Math.hypot(at.x - (200 - x), at.y - y)).toBeLessThan(3);
     }
   });
 

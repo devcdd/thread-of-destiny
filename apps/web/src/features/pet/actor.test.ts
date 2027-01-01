@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { ACT_BEAT, CHEER_VARIANTS, createActor, DUET_VARIANTS, DUO_GAP, gripAt, KISS_AT, LINK_GAP, strideSeconds, type IWorld, type TAct, type THolding, type TMark } from "./actor";
 import { CHEEK, CX, GROUND, HANDS, HEAD_CENTER, KNEEL_DROP, M, MOUTH_Y, SEAT_DROP } from "./body.js";
 import type { ICharacterSpec } from "./parts.js";
-import { figureOf, liftsOf, palmOf, toStage, warpOf } from "./rig";
+import { figureOf, palmOf, toStage, warpOf } from "./rig";
 import { BASE_HEIGHT, HEIGHT_RANGE, statureOf } from "./stature";
 
 const createWorld = (overrides: Partial<IWorld> = {}) => {
@@ -39,12 +39,8 @@ const partAt = (actor: ReturnType<typeof createActor>, part: string, x: number, 
   return out;
 };
 
-/** 주먹이 화면의 어디에 있는지. side는 그림에서 보이는 쪽이고, 높이 들거나 굽힌 팔은 든 팔 그림으로 그린다 */
-const fistOf = (actor: ReturnType<typeof createActor>, side: -1 | 1) => {
-  const arm = side > 0 ? "arm-r" : "arm-l";
-  const part = liftsOf(figureOf(SPEC), actor.pose).has(arm) ? arm.replace("arm", "lift") : arm;
-  return partAt(actor, part, side > 0 ? 200 - HANDS.down[0] : HANDS.down[0], HANDS.down[1]);
-};
+/** 주먹이 화면의 어디에 있는지. side는 그림에서 보이는 쪽이다 */
+const fistOf = (actor: ReturnType<typeof createActor>, side: -1 | 1) => partAt(actor, side > 0 ? "arm-r" : "arm-l", side > 0 ? 200 - HANDS.down[0] : HANDS.down[0], HANDS.down[1]);
 const FACE = { x: 180, y: 296 - (GROUND - HEAD_CENTER[1]) * 0.83 };
 
 type TActor = ReturnType<typeof createActor>;

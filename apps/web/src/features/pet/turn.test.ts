@@ -16,9 +16,10 @@ const order = (pose: Partial<IPose>, spec = SPEC) => stackOf(figureOf(spec), pos
 
 describe("돌아선 몸", () => {
   it("정면이면 어느 부위도 옮기지 않고 차례도 그대로다", () => {
-    const { groups } = figureOf(SPEC);
-    expect(order({})).toEqual(groups.map(({ part }) => part));
-    for (const { part } of groups)
+    const { live } = figureOf(SPEC);
+    expect(order({})).toEqual(live.map(({ part }) => part));
+    // 팔은 armShape.test.ts에서 따로 본다.
+    for (const { part } of live.filter(({ part }) => !part.startsWith("arm-")))
       for (const [x, y] of [[88, 60], [112, 100], [91, 150], [109, 205]] as const) {
         const out = moved(part, {}, x, y);
         expect(out.x, part).toBeCloseTo(x, 6);

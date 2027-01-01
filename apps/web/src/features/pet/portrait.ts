@@ -38,13 +38,11 @@ const isOnFace = ({ part }: IPart) => part === "lids" || ON_FACE.has(part);
 const pieces = new Map<string, IPiece>();
 const splitters = new Map<number, ReturnType<typeof createPartsOf>>();
 
-/** 자세에 따라 다른 조각 대신 그리는 조각. 감은 눈(lids)과 높이 든 팔(lift)이라 쉬는 자세에는 그리지 않는다 */
-const isSwapped = ({ part }: IPart) => part === "lids" || part.startsWith("lift");
-
 /** 쉬는 자세로 그릴 조각만 순서대로 고른다. 눈을 감은 그림은 눈동자만 감은 눈 선으로 바꾼다 */
 export const restPartsOf = (all: IPart[], isShut: boolean) => {
   const lids = isShut ? all.find(({ part }) => part === "lids") : undefined;
-  return all.flatMap(each => (isSwapped(each) ? [] : each.part === "eye" && lids ? [lids] : [each]));
+  // 감은 눈은 눈동자 대신 그리는 조각이라 차례대로 그리지 않는다.
+  return all.flatMap(each => (each.part === "lids" ? [] : each.part === "eye" && lids ? [lids] : [each]));
 };
 
 const partsAt = (spec: ICharacterSpec, ratio: number, isShut: boolean) => {

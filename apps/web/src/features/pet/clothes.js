@@ -2,7 +2,7 @@
 // 상의는 tops.js와 outers.js, 하의와 신발은 bottoms.js에 있다.
 import { M, q } from "./body.js";
 import { clipped, fine, FINE, flat, flip, P, part } from "./draw.js";
-import { armSkin, hand, tube } from "./skin.js";
+import { armSkin, hand, tube, WIDE } from "./skin.js";
 
 const { nl, nw, ys, sw, torso, yw, yh, hw, ww, ua, ease, L, yk } = M;
 
@@ -84,7 +84,7 @@ export const sleeve = (fit, c, { to = 0.6, flare = 0, cuff = 0.1, over, isShaded
   const far = (u) => ring(u, true);
   const cuffLine = cuff ? fine(across(ring(to - cuff)), 0.5) : "";
   // 몸통에 붙는 조각은 rig가 찾아서 높이 든 팔의 어깨를 둥글게 닫는다. 무늬와 그늘이 테두리 안쪽을 덮어서 테두리를 한 번 더 긋는다.
-  const onUpper = clipped(upper, (over?.(near) ?? "") + (isShaded ? sleeveShade(near, 0.5, fore ? 1 : to) : "")) + fine(`M${q(...fit.seam)} L${q(...fit.pit)}`, 0.35);
+  const onUpper = clipped(upper, (over?.(near) ?? "") + (isShaded ? sleeveShade(near, pose === WIDE ? 0 : 0.5, fore ? 1 : to) : "")) + (pose === WIDE ? "" : fine(`M${q(...fit.seam)} L${q(...fit.pit)}`, 0.35));
   if (!fore) return { upper: P(upper, c, SLEEVE) + onUpper + cuffLine + P(upper), fore: "" };
   return { upper: P(upper, c, SLEEVE) + onUpper + P(upper), fore: flat(fore, c) + clipped(fore, (over?.(far) ?? "") + (isShaded ? sleeveShade(far, 1.05, to) : "")) + cuffLine + P(fore) };
 };
@@ -97,7 +97,7 @@ export const arms = (po, skin, worn) => {
   const one = (pose) => {
     const bare = armSkin(pose, skin, !worn);
     const own = worn?.(pose) ?? { upper: "", fore: "" };
-    return bare.upper + (pose === "down" ? hand(skin) : "") + own.upper + bare.fore + own.fore;
+    return bare.upper + (pose === "down" || pose === WIDE ? hand(skin) : "") + own.upper + bare.fore + own.fore;
   };
   return part("arm-l", flip(one(po[0]))) + part("arm-r", one(po[1]));
 };

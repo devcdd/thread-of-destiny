@@ -3,7 +3,7 @@ import { CX, hy, M, q } from "./body.js";
 import { tucked } from "./bottoms.js";
 import { arms, bodice, FIT, neckBand, shadow, shirt, SLEEVE, sleeve, sleeveShade } from "./clothes.js";
 import { C, clipped, dark, fine, FINE, flat, isDeep, light, LINE, mirror, mix, P, PEN, shadeOf, star } from "./draw.js";
-import { tube } from "./skin.js";
+import { pitOf, tube, WIDE } from "./skin.js";
 
 const { h, a, nw, ys, sw, torso, yw, yc, hw, ua, ease, L } = M;
 
@@ -147,10 +147,11 @@ const puffSleeve = (fit, c, stops, k, marks) => (pose) => {
   const to = stops.at(-1);
   const { fore, ring } = tube(pose, { to, loose: fit.loose, seam: fit.seam, pit: fit.pit });
   const near = fore ? stops.filter((u) => u <= 1) : stops;
+  const pit = pitOf(pose, fit.pit, fit.loose);
   const outer = [fit.seam, ...near.map((u) => ring(u)[0])];
-  const inner = [...near.map((u) => ring(u)[1]).reverse().filter(([, y], i) => i === 0 || y > fit.pit[1] + 4), fit.pit];
+  const inner = [...near.map((u) => ring(u)[1]).reverse().filter(([, y], i) => i === 0 || y > pit[1] + 4), pit];
   const upper = `M${q(...outer[0])} ${puffs(outer, -k)} ${fore ? puffs([outer.at(-1), inner[0]], -0.45) : `L${q(...inner[0])}`} ${puffs(inner, -k)}`;
-  const drawn = P(upper, c, SLEEVE) + clipped(upper, sleeveShade(ring, 0.5, near.at(-1)) + near.slice(0, -1).map((u) => marks(ring, u)).join("")) + P(upper);
+  const drawn = P(upper, c, SLEEVE) + clipped(upper, sleeveShade(ring, pose === WIDE ? 0 : 0.5, near.at(-1)) + near.slice(0, -1).map((u) => marks(ring, u)).join("")) + P(upper);
   if (!fore) return { upper: drawn, fore: "" };
   const far = [1.02, ...stops.filter((u) => u > 1)];
   const out = far.map((u) => ring(u)[0]);
