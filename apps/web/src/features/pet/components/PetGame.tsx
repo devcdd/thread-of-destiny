@@ -169,6 +169,7 @@ export const PetGame = ({
   // 주소에 탭이 남아 있으면 다음에 받은 선물의 꾸미러 가기가 같은 주소라서 듣지 않는다.
   useEffect(() => {
     if (!startTab) return;
+    clearCare();
     dropQueryParam("tab");
     dropQueryParam("item");
   }, [startTab]);
