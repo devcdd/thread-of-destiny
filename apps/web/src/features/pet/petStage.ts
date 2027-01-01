@@ -5,6 +5,7 @@ import { FACES } from "./expression";
 import { CROWN, GROUND, M } from "./body.js";
 import { blanketAt, gripAlphaAt, patHandAt, SLEEP, type TCareRoutine } from "./careRoutines";
 import { createCanvasPainter } from "./canvasPainter";
+import { frameGapOf } from "./framePace";
 import type { ILamp } from "./gpu/light";
 import { createHomeLife } from "./homeLife/homeLife";
 import { createHomeDoor } from "./meet/homeDoor";
@@ -51,9 +52,6 @@ const COVER_MS = 400;
 
 /** 다음 장면을 굽는 동안 앞 장면을 덮어 두는 가장 긴 시간(초) */
 const HOLD_SECONDS = 1.6;
-
-/** 화면이 가만히 있을 때는 배터리를 아끼려고 초당 30번만 그린다 */
-const IDLE_FRAME_MS = 31;
 
 const ACT_OF: Record<TPetAction, TAct> = {
   feed: "eat",
@@ -719,7 +717,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
   const tick = (now: number) => {
     if (!isRunning) return;
     const gap = now - lastAt;
-    if (gap >= (isQuick() ? 6 : IDLE_FRAME_MS)) {
+    if (gap >= frameGapOf({ isQuick: isQuick(), isBehind, isBaking: isUnfinished || !!coming })) {
       lastAt = now;
       const dt = Math.min(0.1, gap / 1000);
       advance(dt);
@@ -767,7 +765,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     set,
     resize,
     setPaused,
-    /** 창이 방을 덮으면 혼자 하던 일을 그만두고 기다린다 */
+    /** 창이 방을 덮으면 혼자 하던 일을 그만두고 기다리면서 덜 그린다 */
     setBehind(next: boolean) {
       if (next && !isBehind && !input?.reaction) actor.quitErrand();
       isBehind = next;

@@ -42,7 +42,7 @@ import { IS_FINE_POINTER } from "@/shared/lib/shell";
 import { LoadState } from "@/shared/ui/LoadState";
 import { goBackOr } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
-import { cx, TAP_AREA } from "@/shared/ui/ui";
+import { cx, TAP_AREA, useIsOverlayOpen } from "@/shared/ui/ui";
 import { sanitizeCharacter, withGender } from "./Character";
 import { FindBookIcon } from "./FindArt";
 import { FindCard } from "./FindCard";
@@ -239,6 +239,9 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
 
   // 우리 방을 꾸미는 동안에는 꾸미기 화면이 덮고 있어서 그리지 않는다. 나간 것은 아니라서 소식은 계속 주고받는다.
   useEffect(() => stageRef.current?.setPaused(!isOn || isDecorating), [isOn, isDecorating]);
+
+  const isBehind = useIsOverlayOpen();
+  useEffect(() => stageRef.current?.setBehind(isBehind), [isBehind, startAt]);
 
   // 가려진 화면은 자리를 올리지 않고 나간 것으로 알린다. 돌아오면 다시 들어간다.
   useEffect(() => {

@@ -2,6 +2,7 @@ import { CHEER_VARIANTS, createActor, DUET_VARIANTS, DUO_GAP, LINK_GAP, springTo
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { GROUND, HEAD_CENTER, M } from "@/features/pet/body.js";
 import { FACES } from "@/features/pet/expression";
+import { frameGapOf } from "@/features/pet/framePace";
 import { EMPTY_HANDS, holdingOf, IN_BOWL } from "@/features/pet/petStage";
 import { figureOf, rearOf } from "@/features/pet/rig";
 import { onlookOf } from "@/features/pet/onlook";
@@ -267,7 +268,6 @@ const SOAK_FROM = 0.7;
 const BATH_SIDE = 110;
 /** 물속을 걸을 때 물방울이 튀는 간격(초) */
 const SPLASH_GAP = 0.24;
-const IDLE_FRAME_MS = 31;
 const IRIS_SECONDS = 0.28;
 /** 새 장소를 닫은 채 준비하는 시간의 상한(초). 그림이 많거나 느린 기기에서도 이만큼만 기다리고 연다 */
 const DRESS_SECONDS = 1.8;
@@ -326,6 +326,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   let lastAt = 0;
   let isRunning = false;
   let isPaused = false;
+  let isBehind = false;
 
   /** 상대가 만나기에 들어와 있어서 받은 자리대로 움직이는지. 아니면 혼자 노는 캐릭터다 */
   let isMateLive = false;
@@ -1675,7 +1676,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   const tick = (now: number) => {
     if (!isRunning) return;
     const gap = now - lastAt;
-    if (gap >= (isQuick() ? 6 : IDLE_FRAME_MS)) {
+    if (gap >= frameGapOf({ isQuick: isQuick(), isBehind, isBaking: !isDressed })) {
       lastAt = now;
       advance(Math.min(0.1, gap / 1000));
       draw();
@@ -1807,6 +1808,10 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         push = { dx: 0, dy: 0 };
         me.steer(0, 0, 0);
       } else wake();
+    },
+    /** 창이 풍경을 덮으면 덜 그린다 */
+    setBehind(next: boolean) {
+      isBehind = next;
     },
     destroy() {
       isPaused = true;
