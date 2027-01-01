@@ -25,6 +25,7 @@ import {
   freeSlotOf,
   isMovingSeat,
   isPoolside,
+  handSpotOf,
   nearbyOf,
   pickedOf,
   poolAt,
@@ -123,7 +124,7 @@ const DUO_ACTS: Record<TDuo, readonly [mine: Parameters<TActor["begin"]>[0], the
   stroke: ["caress", "petted"],
   five: ["five", "five"],
 };
-const TOY_ACTS: Record<Exclude<TToyKind, "ball" | "write">, Parameters<TActor["begin"]>[0]> = { pet: "stroke", build: "stroke", pick: "admire", look: "admire", eat: "eat", play: "cheer", touch: "wave" };
+const TOY_ACTS: Record<Exclude<TToyKind, "ball" | "write">, Parameters<TActor["begin"]>[0]> = { pet: "stroke", build: "stroke", pick: "admire", look: "admire", eat: "eat", play: "cheer", touch: "reach" };
 const DUO_CARE: Partial<Record<TDuo, "hug" | "pat" | "love">> = { embrace: "hug", kiss: "love", stroke: "pat" };
 /** 같은 돌보기를 이 간격(초)보다 자주 세지 않는다 */
 const CARE_GAP = 4;
@@ -613,7 +614,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     }
     playToySound(toy, verb !== toy.verb);
     if (toy.kind === "ball") return kick(560, me, true);
-    me.begin(TOY_ACTS[toy.kind], 1.2, at.x >= me.place.x ? 1 : -1);
+    const side = at.x >= me.place.x ? 1 : -1;
+    me.begin(TOY_ACTS[toy.kind], 1.2, side, undefined, handSpotOf(toy, at, side));
     const value = scene.use(toy, myWorld);
     events.onHaptic("soft");
     events.onSend({ k: "toy", id: toy.id, v: value });

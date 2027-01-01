@@ -33,7 +33,8 @@ const SHARE_OUT = 120;
 const OWN_SIZE = 0.72;
 const SHARED_SIZE = 0.92;
 const PLAIN = "#f6cf5f";
-const TOGETHER = new Set(["embrace", "kiss", "blush", "five", "stroke", "caress", "petted"]);
+/** 우산을 든 손까지 쓰는 동작. 하는 동안 우산을 접는다 */
+const HANDS_ON = new Set(["embrace", "kiss", "blush", "five", "stroke", "reach", "caress", "petted"]);
 
 const colorOf = (color: string | undefined) => (color && !isGreen(color) && isDarker(color, "#e6e1d8") && !isDarker(color, "#4a4a55") ? color : PLAIN);
 const ease = (from: number, to: number, seconds: number, dt: number) => (from < to ? Math.min(to, from + dt / seconds) : Math.max(to, from - dt / seconds));
@@ -74,7 +75,7 @@ export const createUmbrellas = (isStill: boolean) => {
       const wasSharing = isSharing;
       people = next;
       const [a, b] = people;
-      const isFree = ({ actor }: ISheltered) => isRaining && actor.mode === "free" && !TOGETHER.has(actor.act ?? "");
+      const isFree = ({ actor }: ISheltered) => isRaining && actor.mode === "free" && !HANDS_ON.has(actor.act ?? "");
       const apart = a && b ? Math.hypot(a.actor.place.x - b.actor.place.x, (a.actor.ground - b.actor.ground) * 1.6) / a.actor.place.scale : Infinity;
       isSharing = !!a && !!b && isFree(a) && isFree(b) && apart < (isSharing ? SHARE_OUT : SHARE_IN);
       const holder = isSharing ? (a!.actor.place.x <= b!.actor.place.x ? a : b) : undefined;

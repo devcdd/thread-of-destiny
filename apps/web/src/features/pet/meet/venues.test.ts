@@ -10,6 +10,7 @@ import {
   distanceOf,
   fitTo,
   freeSlotOf,
+  handSpotOf,
   isPoolside,
   nearbyOf,
   pickedOf,
@@ -80,6 +81,34 @@ describe("장소", () => {
         expect(distanceOf(beside, toy), `${venue.id}의 ${toy.id}`).toBeLessThanOrEqual(toy.reach);
       }
     }
+  });
+});
+
+describe("handSpotOf", () => {
+  const toys = venues.flatMap(({ toys }) => toys);
+  const toyOf = (id: string) => toys.find(toy => toy.id === id)!;
+
+  it("어느 쪽에서 써도 손은 놀 것의 내 쪽 절반에 간다", () => {
+    for (const toy of toys) {
+      if (!toy.box) continue;
+      for (const side of [-1, 1] as const) {
+        const { x, y } = handSpotOf(toy, toy, side);
+        const inset = (toy.x - x) * side;
+        expect(inset, toy.id).toBeGreaterThan(0);
+        expect(inset, toy.id).toBeLessThanOrEqual(toy.box[0]);
+        expect(y, toy.id).toBeLessThan(toy.ground);
+      }
+    }
+  });
+
+  it("불은 안에 손을 넣지 않고 가장자리에서 쬔다", () => {
+    const fire = toyOf("fire");
+    expect(fire.x - handSpotOf(fire, fire, 1).x).toBe(fire.box![0]);
+  });
+
+  it("움직인 놀 것은 지금 있는 자리로 손이 간다", () => {
+    const cat = toyOf("cat");
+    expect(handSpotOf(cat, { x: cat.x + 50, ground: cat.ground }, 1).x).toBe(handSpotOf(cat, cat, 1).x + 50);
   });
 });
 

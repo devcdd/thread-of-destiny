@@ -17,6 +17,14 @@ describe("umbrellas", () => {
     expect(rainOn([me]).umbrellas.topOf(me.actor, 0)).toBeLessThan(700 - 180 * me.actor.place.scale);
   });
 
+  it("놀 것에 손을 뻗는 동안은 우산을 접는다", () => {
+    const me = personAt(100);
+    const { umbrellas } = rainOn([me]);
+    me.actor.begin("reach");
+    for (let step = 0; step < 60; step++) umbrellas.update(1 / 30, true, [me]);
+    expect(umbrellas.topOf(me.actor, 0)).toBeUndefined();
+  });
+
   it("떨어져 있으면 따로 쓰고, 가까이 서면 우산 하나를 같이 쓴다", () => {
     const [far, near] = [[personAt(0), personAt(400)], [personAt(0), personAt(50)]];
     expect(rainOn(far).joined).toBe(0);

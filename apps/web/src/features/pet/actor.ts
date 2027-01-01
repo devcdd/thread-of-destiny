@@ -119,6 +119,7 @@ export type TAct =
   | "blush"
   | "five"
   | "stroke"
+  | "reach"
   | "caress"
   | "petted";
 
@@ -148,6 +149,7 @@ const ACT_SECONDS: Record<TAct, number> = {
   blush: 2.2,
   five: 1.6,
   stroke: 2,
+  reach: 1.2,
   caress: 2.7,
   petted: 2.7,
 };
@@ -162,10 +164,10 @@ export interface IMindset {
   isDown: boolean;
 }
 
-/** 손에 든 것. each는 두 손에 하나씩, both는 두 손으로 든 큰 물건 하나다 */
 /** 오른손으로 우산을 받쳐 들 때 손이 가는 자리(캐릭터 좌표). 왼손은 좌우를 뒤집는다 */
 export const GRIP = { x: 144, y: 76 };
 
+/** 손에 든 것. each는 두 손에 하나씩, both는 두 손으로 든 큰 물건 하나다 */
 export type THolding = "none" | "left" | "right" | "each" | "both";
 
 /** 둘이 하는 동작에서 상대와 내가 맡은 쪽 */
@@ -224,6 +226,8 @@ const PET_DUCK = 3;
 /** 토닥이는 손이 처음 닿는 때와 그 뒤의 간격(초) */
 export const PAT_FROM = 0.5;
 const PAT_EVERY = 0.34;
+/** 놀 것에 뻗는 손이 몸의 가운데에서 떨어지는 가장 짧은 거리 */
+const AIM_OUT = M.sw + 24;
 /** 볼을 잡는 손이 놓이는 자리. 상대의 가운데에서 내 쪽으로 잰 거리다 */
 const CHEEK_GRIP = M.a * 0.9;
 /** 눌리거나 늘어나는 볼이 둘레를 끌고 가는 크기 */
@@ -401,7 +405,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
   let stoodFor = 1;
   let phase = start.phase ?? 0;
   let isSeated = false;
-  let act: { name: TAct; t: number; seconds: number; side: -1 | 1; duet?: IDuet } | undefined;
+  let act: { name: TAct; t: number; seconds: number; side: -1 | 1; duet?: IDuet; aim?: IPoint } | undefined;
   let goal: { x: number; ground: number; then?: () => void; isHurry?: boolean; pace?: number; stuckFor: number; via: { x: number; ground: number }[] } | undefined;
   /** 조이스틱으로 미는 방향과 가장 빠를 때의 빠르기. 크기가 1보다 작으면 그만큼 천천히 걷는다 */
   let drive: { x: number; y: number; pace: number } | undefined;
@@ -468,9 +472,10 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     comeDown(0.14);
   };
 
-  const begin = (name: TAct, seconds = ACT_SECONDS[name], side: -1 | 1 = 1, duet?: IDuet) => {
+  /** aim은 stroke와 reach가 손을 뻗을 화면의 한 점이다 */
+  const begin = (name: TAct, seconds = ACT_SECONDS[name], side: -1 | 1 = 1, duet?: IDuet, aim?: IPoint) => {
     // 둘이 하는 동작은 걸어온 쪽과 서 있던 쪽이 같이 기다려야 박자가 어긋나지 않는다.
-    act = { name, t: duet || walkedFor > SETTLE_AFTER ? -ACT_BEAT : 0, seconds, side, duet };
+    act = { name, t: duet || walkedFor > SETTLE_AFTER ? -ACT_BEAT : 0, seconds, side, duet, aim };
     goal = drive = undefined;
     idleFor = 0;
     if (name === "eat") {
@@ -523,7 +528,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     const at = head();
     const floatAt = () => ({ x: at.x + (world.random() - 0.5) * 62 * place.scale, y: at.y + (6 + world.random() * 40) * place.scale });
 
-    const { duet } = act;
+    const { duet, aim } = act;
     const isLead = duet?.isLead ?? true;
     const variant = duet?.variant ?? 0;
     const apart = duet ? clamp(Math.abs(duet.x - x) / place.scale, 24, 240) : DUET_APART;
@@ -558,6 +563,13 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     const reachTo = (point: IPoint, k: number) => sendHand(side > 0, point, "down", k);
     /** 상대의 반대쪽 팔을 내 몸 앞으로 돌려 상대에게 보낸다 */
     const wrapTo = (point: IPoint, k: number) => sendHand(side < 0, point, "out", k);
+    /** 놀 것 쪽의 빈손을 aim으로 보낸다. 그 손에 든 것이 있으면 몸만 기울인다 */
+    const reachOut = (rub: number, k: number) => {
+      if (!aim || (holding !== "none" && holding !== (side > 0 ? "left" : "right"))) return;
+      const point = toRest(place, aim.x, aim.y);
+      // 앞뒤로 겹쳐 서 있으면 손이 제 가슴에 얹히지 않게 옆으로 빼고, 물에 잠겨서 놀 것이 높아도 손을 흔드는 것처럼 보이지 않게 어깨 밑에 둔다.
+      reachTo({ x: 100 + side * (Math.max(AIM_OUT, side * (point.x - 100)) + rub * 5), y: Math.max(M.ys + 12, point.y) + Math.abs(rub) * 1.2 }, k);
+    };
     /** 두 팔을 머리 위로 벌려 든다 */
     const cheer = (k: number) => {
       // 상대 쪽 팔은 상대의 팔과 엇갈리지 않게 더 세운다.
@@ -1026,13 +1038,26 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         break;
       }
       case "stroke": {
-        // 만지는 쪽으로 몸을 기울이고, 허리 높이의 물건에 손을 얹어 쓸어 준다.
-        target[nearArm] = (0.5 + Math.sin(t * 9.5) * 0.07) * fade;
-        target[nearFold] = 0.2 * fade;
+        // 만지는 쪽으로 몸을 기울이고 손을 얹어 쓸어 준다. 낮은 것일수록 더 숙인다.
+        const low = aim ? clamp((toRest(place, aim.x, aim.y).y - M.yw) / (M.yc - M.yw), 0, 1) : 0.5;
+        const rub = Math.sin(t * 9.5);
         target.yaw = 0.7 * side * fade;
-        target.pitch = 0.3 * fade;
-        target.bend = 8 * side * fade;
-        target.sway = 0.06 * side * fade;
+        target.pitch = (0.2 + 0.2 * low) * fade;
+        target.bend = (4 + 8 * low) * side * fade;
+        target.sway = (0.03 + 0.06 * low) * side * fade;
+        target.legLy = target.legRy = target.rise = -12 * low * fade;
+        tempo.rise = CHANNELS.legLy;
+        reachOut(rub, fade);
+        break;
+      }
+      case "reach": {
+        // 몸을 살짝 젖혔다가 손을 쭉 내밀고, 닿은 채로 잠깐 머문다.
+        const out = track(t, [[0, 0], [0.12, -0.15, easeOut], [0.34, 1, easeBack], [seconds - 0.4, 1], [seconds - 0.08, 0]]);
+        target.yaw = 0.75 * side * fade;
+        target.pitch = 0.1 * fade;
+        target.bend = 5 * side * out;
+        target.sway = 0.04 * side * out;
+        reachOut(0, clamp(out, 0, 1));
         break;
       }
       case "caress": {

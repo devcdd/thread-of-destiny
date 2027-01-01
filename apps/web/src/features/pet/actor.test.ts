@@ -279,6 +279,29 @@ describe("actor", () => {
     for (const name of ["wave", "cheer", "yawn", "dance"] as const) expect(highest("right", name).right, name).toBeLessThan(0.75);
   });
 
+  it("놀 것에 손을 뻗으면 놀 것 쪽 손이 그 자리에 닿고, 그 손에 든 것이 있으면 뻗지 않는다", () => {
+    const nearest = (name: TAct, side: -1 | 1, holding: THolding = "none") => {
+      const { world } = createWorld();
+      const actor = createActor(START);
+      const aim = { x: START.x + side * 50, y: START.ground - 85 };
+      actor.setHolding(holding);
+      actor.begin(name, 1.2, side, undefined, aim);
+      let gap = Infinity;
+      run(actor, world, 1.2, () => {
+        const fist = fistOf(actor, side);
+        gap = Math.min(gap, Math.hypot(fist.x - aim.x, fist.y - aim.y));
+      });
+      return gap;
+    };
+    for (const name of ["reach", "stroke"] as const) {
+      for (const side of [-1, 1] as const) {
+        expect(nearest(name, side), `${name} ${side}`).toBeLessThan(8);
+        expect(nearest(name, side, side > 0 ? "right" : "left"), `${name} ${side}`).toBeGreaterThan(12);
+        expect(nearest(name, side, side > 0 ? "left" : "right"), `${name} ${side}`).toBeLessThan(8);
+      }
+    }
+  });
+
   it("하품하면 입이 천천히 벌어졌다 닫힌다", () => {
     const { world } = createWorld();
     const actor = createActor(START);

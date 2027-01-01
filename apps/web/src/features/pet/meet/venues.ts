@@ -238,6 +238,18 @@ export const approachOf = (venue: IVenue, from: ISpotAt, to: ISpotAt, reach: num
   return fitTo(venue, to.x + (from.x - to.x) * share, to.ground + (from.ground - to.ground) * share);
 };
 
+/** 놀 것을 쓸 때 손을 뻗을 자리. at은 놀 것이 지금 있는 자리이고, side는 내가 볼 때 놀 것이 있는 쪽이다 */
+export const handSpotOf = ({ id, kind, box = [0, 0, 0] }: IToy, at: ISpotAt, side: -1 | 1): { x: number; y: number } => {
+  const [wide, tall] = box;
+  // 동물은 얼굴을 가리지 않게 머리나 등 위에 손을 얹는다.
+  if (kind === "pet") return { x: at.x - side * wide * 0.15, y: at.ground - tall * 0.88 };
+  // 쌓는 것은 처음에 box보다 훨씬 낮아서, 다 쌓은 높이가 아니라 아래쪽 옆면을 만진다.
+  if (kind === "build") return { x: at.x - side * wide * 0.45, y: at.ground - Math.max(30, tall * 0.35) };
+  // 불에는 손을 넣지 않고 앞에서 쬔다.
+  if (id === "fire") return { x: at.x - side * wide, y: at.ground - tall };
+  return { x: at.x - side * wide * 0.4, y: at.ground - clamp(tall * 0.5, 50, 78) };
+};
+
 /** a에서 b로 곧게 가면 막힌 곳을 가로지르는지. 둘레를 스치는 것은 가로지르는 것이 아니다 */
 const crosses = (block: IBlock, a: ISpotAt, b: ISpotAt) => {
   const ax = (a.x - block.x) / block.rx;

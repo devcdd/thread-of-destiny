@@ -147,7 +147,11 @@ const SOLO: Record<TSoloAct, string> = {
   sulk: "삐짐",
   admire: "구경",
   stroke: "만지기",
+  reach: "손 뻗기",
 };
+
+/** 만나기의 놀 것 대신 손을 뻗어 볼 자리(캐릭터 그림판). 고양이 머리와 나무줄기쯤이다 */
+const AIM: Partial<Record<TSoloAct, readonly [x: number, y: number]>> = { stroke: [160, 118], reach: [166, 70] };
 
 const lookOf = (pet: TPet, act: TSoloAct) => {
   const gauge = { hungry: "fullness", sulk: "happiness" }[act as string];
@@ -158,12 +162,12 @@ const soloRowOf = (pet: TPet, act: TSoloAct): ISoloRow =>
   act === "sit"
     ? // 바닥에 뛰어 앉았다가 일어나는 것까지 본다. 앉는 높이는 petStage의 FLOOR_SEAT다.
       { id: act, label: `${SOLO[act]} sit`, start: actor => actor.sitAt({ x: 250, ground: GROUND, lift: -9 }, 1.8), span: () => evenly(2.7) }
-    : { id: act, label: `${SOLO[act]} ${act}`, look: lookOf(pet, act), start: actor => actor.begin(act), span: actor => evenly(actor.actLeft) };
+    : { id: act, label: `${SOLO[act]} ${act}`, look: lookOf(pet, act), start: actor => actor.begin(act, undefined, 1, undefined, onFigure(...AIM[act] ?? [100, 211])), span: actor => evenly(actor.actLeft) };
 
 const moodClips = (pet: TPet) => (["wave", "hop", "dance", "cheer", "show", "land"] as const).map(act => soloClip(soloRowOf(pet, act)));
 
 const idleClips = (pet: TPet) => [
-  ...(["yawn", "look", "sit", "hungry", "sulk", "admire", "stroke"] as const).map(act => soloClip(soloRowOf(pet, act))),
+  ...(["yawn", "look", "sit", "hungry", "sulk", "admire", "stroke", "reach"] as const).map(act => soloClip(soloRowOf(pet, act))),
   soloClip({ id: "rest", label: "가만히 서 있기", start: () => {}, span: () => evenly(6) }),
   soloClip({ id: "roam", label: "혼자 놀기", x: 250, follows: true, isFree: true, start: () => {}, span: () => evenly(14) }),
 ];
