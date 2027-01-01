@@ -50,6 +50,7 @@ pnpm gallery film motion --clips act-duet/embrace1   # 동작 하나를 실제 �
 | `outing` | 돌보기에서 나가는 산책길(낮과 밤)과 노래 무대 |
 | `body-turn` | 몸을 돌린 자세(`turn`)에서 머리, 모자, 안경, 상의, 하의, 든 물건, 눈과 입을 하나씩 바꿔 입힌 모습. 옷이나 머리를 더하면 돌아선 몸에서도 이어지는지 본다. 줄은 `angles`, `stride`, `hair`, `back`, `hat`, `glasses`, `top`, `bottom`, `held`, `eyes`, `mouth`다 |
 | `act-*` | 동작마다 8장을 시간 순서로 늘어놓은 것. 돌보기는 앱의 `petStage`를 그대로 돌린다. `act-walk`의 `planted`와 `plantedRun`은 카메라를 세워 둬서 디딘 발이 밀리는지 보이고, `start`, `stop`, `reverse`는 걸음이 바뀌는 때를 촘촘히 찍는다. `act-touch`는 손가락으로 누르고 당기고 들어 던지는 것을 흉내 낸다 |
+| `act-care-close` | 돌보기를 캐릭터 가까이서 크게 본 것. 줄은 `sleep`, `walk`, `hug`, `pat`, `sing`, `love`와 `onigiri`, `donut` 같은 음식 이름이고, `low-feed`(게이지가 낮을 때), `again-pat`(이어서 누를 때), `still-sleep`(움직임 줄이기), `night-pat`(밤)처럼 앞에 말을 붙인 줄도 있다. 고친 뒤에는 `--frames 24`로 찍어 본다 |
 | `draft-lineup`, `draft-look` | 남녀가 나란히 선 모습과, 눈과 입과 옷 몇 가지를 지금 것과 시안으로 번갈아 놓은 것 |
 | `draft-acts` | 손 흔들기, 걷는 한 걸음, 만나기의 안아주기를 지금 것과 시안으로 줄마다 놓은 것. 팔과 다리의 길이, 걸을 때 손발이 움직인 폭을 재서 JSON의 `notes`에 남긴다 |
 | `draft-room`, `draft-small` | 가구를 놓은 방과 가구 옆에 세운 모습, 지도 핀과 위젯, 연인 키우기 카드의 크기로 줄인 모습 |

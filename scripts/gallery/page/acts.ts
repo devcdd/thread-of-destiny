@@ -65,7 +65,7 @@ const strideSpan = (pace: number, from = 0.7): ISpan => {
 type TCareAct = "eat" | "sleep" | "stroll" | "hug" | "pat" | "listen" | "love";
 type TDuetAct = "embrace" | "kiss" | "blush" | "five" | "caress" | "petted";
 /** 놀 것을 쓰는 안무(perform)는 장소가 있어야 해서 meets.ts의 meet-act 판에서 본다 */
-type TSoloAct = Exclude<TAct, TCareAct | TDuetAct | "perform">;
+type TSoloAct = Exclude<TAct, TCareAct | "full" | "savor" | "shy" | TDuetAct | "perform">;
 
 const createCast = (studio: TStudio) => {
   const marks = studio.pet.createMarks();
@@ -427,56 +427,90 @@ const CARES: Record<TPetAction, string> = {
   love: "사랑해 love",
 };
 const CARE_VIEW = { width: 250, top: 14, height: 316 };
-/** 돌보기가 끝나고 이어서 하는 동작까지 찍는 시간(초) */
-const CARE_TAIL = 0.6;
+/** 손과 얼굴이 어떻게 만나는지 볼 때 쓰는 가까운 칸 */
+const CARE_CLOSE = { width: 128, top: 98, height: 214 };
+/** 돌보기가 끝나고 이어서 하는 여운까지 찍는 시간(초) */
+const CARE_TAIL = 1.5;
+
+interface ICareRow {
+  id: string;
+  label: string;
+  action: TPetAction;
+  /** ACTIONS에서 고르는 몇 번째 차림(음식)인지 */
+  pose?: number;
+  stats?: { fullness: number; energy: number; happiness: number };
+  view?: typeof CARE_VIEW;
+  /** 이어서 누르는 때(초) */
+  again?: readonly number[];
+  isStill?: boolean;
+  isNight?: boolean;
+}
 
 /** 돌보기는 장면이 바뀌고 침대가 올라오는 것까지 petStage가 맡아서, 앱의 무대를 그대로 돌리며 찍는다 */
-const careClips = () =>
-  (Object.entries(CARES) as [TPetAction, string][]).map(
-    ([action, label]): IClip => ({
-      id: action,
-      label,
-      open(studio, who, cell, looks = wornLooks(who)) {
-        const zoom = cell / CARE_VIEW.width;
-        const nothing = () => {};
-        reseed();
-        const { pet, painter } = studio;
-        const own = document.createElement("canvas");
-        const stage = pet.createPetStage(own, { onTap: nothing, onRub: nothing, onSay: nothing, onHaptic: nothing, onAnchor: nothing }, false);
-        if (studio.kind === "gpu") stage.replacePainter(painter, nothing);
-        stage.resize(cell, Math.round(CARE_VIEW.height * zoom), { zoom, top: -CARE_VIEW.top * zoom }, "fitting");
-        const info = pet.ACTIONS.find(each => each.action === action)!;
-        const spec = looks[who];
-        const input = { spec, home: pet.DEFAULT_HOME, scene: "room" as const, weather: null, mate: looks.mate, stats: { fullness: 70, energy: 70, happiness: 70 }, staysPut: false, isWaiting: false };
-        stage.set(input);
-        passTime(200);
-        stage.set({ ...input, spec: { ...spec, ...info.poses[0] }, scene: info.scene ?? "room", reaction: { action, key: 1, ms: info.ms } });
-        const span = evenly(info.ms / 1000 + CARE_TAIL);
-        let time = 0;
-        let isOver = false;
-        return {
-          timesFor: span.times,
-          seconds: span.seconds + 0.6,
-          usesClock: true,
-          get time() {
-            return time;
-          },
-          step(dt) {
-            time += dt;
-            if (isOver || time < info.ms / 1000) return;
-            isOver = true;
-            stage.set(input);
-          },
-          shoot: into => studio.snap(studio.kind === "gpu" ? studio.canvas : own, into),
-          close: () => stage.destroy(),
-        };
+const careClip = ({ id, label, action, pose = 0, stats = { fullness: 70, energy: 70, happiness: 70 }, view = CARE_VIEW, again = [], isStill = false, isNight }: ICareRow): IClip => ({
+  id,
+  label,
+  open(studio, who, cell, looks = wornLooks(who)) {
+    const zoom = cell / view.width;
+    const nothing = () => {};
+    reseed();
+    const { pet, painter } = studio;
+    const own = document.createElement("canvas");
+    const stage = pet.createPetStage(own, { onTap: nothing, onRub: nothing, onSay: nothing, onHaptic: nothing, onAnchor: nothing }, isStill);
+    if (studio.kind === "gpu") stage.replacePainter(painter, nothing);
+    stage.resize(cell, Math.round(view.height * zoom), { zoom, top: -view.top * zoom }, "fitting");
+    const info = pet.ACTIONS.find(each => each.action === action)!;
+    const spec = looks[who];
+    const input = { spec, home: pet.DEFAULT_HOME, scene: "room" as const, weather: isNight === undefined ? null : ({ kind: "clear", night: isNight, tempC: 18 } as const), mate: looks.mate, stats, staysPut: false, isWaiting: false };
+    const press = (key: number) => stage.set({ ...input, spec: { ...spec, ...info.poses[pose] }, scene: info.scene ?? "room", reaction: { action, key, ms: info.ms } });
+    stage.set(input);
+    passTime(200);
+    press(1);
+    const over = (again.at(-1) ?? 0) + info.ms / 1000;
+    const span = evenly(over + CARE_TAIL);
+    let time = 0;
+    let isOver = false;
+    return {
+      timesFor: span.times,
+      seconds: span.seconds + 0.6,
+      usesClock: true,
+      get time() {
+        return time;
       },
-    }),
-  );
+      step(dt) {
+        time += dt;
+        for (const [i, at] of again.entries()) if (time >= at && time - dt < at) press(i + 2);
+        if (isOver || time < over) return;
+        isOver = true;
+        stage.set(input);
+      },
+      shoot: into => studio.snap(studio.kind === "gpu" ? studio.canvas : own, into),
+      close: () => stage.destroy(),
+    };
+  },
+});
+
+const careClips = () => (Object.entries(CARES) as [TPetAction, string][]).map(([action, label]) => careClip({ id: action, label, action }));
+
+/** 가까이서 본 돌보기. 음식마다, 게이지가 낮을 때, 이어서 누를 때, 움직임을 줄였을 때다 */
+const careCloseClips = (pet: TPet) => {
+  const low = { fullness: 15, energy: 15, happiness: 15 };
+  return [
+    ...(Object.entries(CARES) as [TPetAction, string][]).filter(([action]) => action !== "feed" && action !== "snack").map(([action, label]) => careClip({ id: action, label, action, view: CARE_CLOSE })),
+    ...(["feed", "snack"] as const).flatMap(action =>
+      pet.ACTIONS.find(each => each.action === action)!.poses.map((food, pose) => careClip({ id: food.right![0], label: `${CARES[action]} · ${food.right![0]}`, action, pose, view: CARE_CLOSE })),
+    ),
+    ...(["feed", "sleep", "pat", "hug"] as const).map(action => careClip({ id: `low-${action}`, label: `${CARES[action]} · 게이지가 낮을 때`, action, stats: low, view: CARE_CLOSE })),
+    ...(["pat", "hug", "love"] as const).map(action => careClip({ id: `again-${action}`, label: `${CARES[action]} · 0.5초와 1.2초에 이어서 누를 때`, action, again: [0.5, 1.2], view: CARE_CLOSE })),
+    ...(Object.entries(CARES) as [TPetAction, string][]).map(([action, label]) => careClip({ id: `still-${action}`, label: `${label} · 움직임 줄이기`, action, isStill: true, view: CARE_CLOSE })),
+    careClip({ id: "night-pat", label: "쓰다듬기 · 밤", action: "pat", isNight: true, view: CARE_CLOSE }),
+  ];
+};
 
 /** 동작 판의 이름은 찍은 파일의 이름이기도 하다 */
 export const ACT_SHEETS = {
   "act-care": { title: "돌보기", clips: careClips },
+  "act-care-close": { title: "가까이서 본 돌보기", clips: careCloseClips },
   "act-mood": { title: "혼자 하는 동작: 신날 때와 반응", clips: moodClips },
   "act-idle": { title: "혼자 하는 동작: 한가할 때와 기분", clips: idleClips },
   "act-walk": { title: "걷기", clips: walkClips },
