@@ -33,6 +33,7 @@ const LET_GO = 3.1;
 export const striker: IRoutine = {
   seconds: 3.5,
   hit: STRIKE,
+  umbrella: "aside",
   by: value => ({ onlook: [{ do: "startle", from: STRIKE, to: JUDGED + 0.1, at: [0, 180] }, { do: value >= 86 ? "clap" : value < 68 ? "laugh" : "watch", from: JUDGED + 0.1 }] }),
   busy: LET_GO,
   stand: { out: 112, front: 6, from: 1, at: () => STRIKER_PAD.x },
@@ -189,6 +190,7 @@ const kiteTogether: Pick<IRoutine, "seconds" | "hit" | "busy" | "loop" | "onlook
 export const kite: IRoutine = {
   seconds: REEL_DOWN + 0.5,
   hit: YANK,
+  umbrella: "aside",
   onlook: [{ do: "gaze", from: YANK + 0.15, to: WIND_END, at: [6 + KITE_SKY.x, KITE_SKY.up] }],
   busy: Infinity,
   stand: { out: 36, from: -1, at: () => REEL_AT.x },

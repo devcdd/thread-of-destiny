@@ -1541,7 +1541,10 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     return ([[wornBy("me"), me], [isMateHere() ? wornBy("mate") : undefined, mate]] as const).flatMap(([spec, actor]) => {
       if (!spec) return [];
       const hands = ([!spec.right && 1, !spec.left && -1] as const).filter(side => side !== false).map(side => (actor.isBack ? (-side as -1 | 1) : side));
-      return [{ actor, hands: spec.both || isEating(actor) ? [] : hands, color: spec.top[1] ?? undefined, crown: figureOf(dressed(spec, actor)).crown }];
+      const showing = actor === me ? myShowing : mateShowing;
+      const facing = (showing?.toy.x ?? actor.x) >= actor.x ? 1 : -1;
+      const rest = actor.show ? ({ at: (showing?.show === actor.show && showing?.routine.umbrella) || "shoulder", away: facing > 0 ? -1 : 1 } as const) : undefined;
+      return [{ actor, rest, hands: spec.both || isEating(actor) ? [] : hands, color: spec.top[1] ?? undefined, crown: figureOf(dressed(spec, actor)).crown }];
     });
   };
 

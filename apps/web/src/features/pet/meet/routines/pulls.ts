@@ -21,6 +21,7 @@ const bladeAt = (m: IMoves, blade: number, long: number, wide: number): IPoint =
 export const windmill: IRoutine = {
   seconds: 3.1,
   hit: PUSHED,
+  umbrella: "aside",
   onlook: [{ do: "gaze", from: PUSHED + 0.15, at: [0, 230] }],
   busy: PUSHED + 0.8,
   stand: { out: 76, front: 10, from: 1 },
@@ -79,6 +80,7 @@ const RING = 0.45;
 export const bell: IRoutine = {
   seconds: 3.2,
   hit: LET_GO,
+  umbrella: "aside",
   onlook: [{ do: "startle", from: LET_GO + 0.1, to: LET_GO + 1.1, at: [0, 130] }, { do: "clap", from: LET_GO + 1.1, at: [0, 130] }],
   busy: LET_GO + 0.5,
   stand: { out: 44, front: 14 },
@@ -133,6 +135,7 @@ const TRUNK = { x: 0, wide: 13 } as const;
 export const tree: IRoutine = {
   seconds: 3.85,
   hit: FALLS,
+  umbrella: "aside",
   onlook: [{ do: "gaze", from: SHAKES[0], at: [0, 200] }],
   busy: FALLS + 0.6,
   stand: { out: 74, front: 6 },

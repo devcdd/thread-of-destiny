@@ -199,6 +199,7 @@ const TOSS = { dip: 0.48, up: 0.98, smell: 1.5, low: 1.84, fling: 2.02, tickle: 
 export const petals: IRoutine = {
   seconds: 4.7,
   hit: TOSS.fling,
+  umbrella: "aside",
   onlook: [{ do: "laugh", from: TOSS.tickle }, { do: "gaze", from: TOSS.fling + 0.1, at: [0, 190] }],
   stand: { out: 50, front: 2 },
   play(m) {

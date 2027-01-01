@@ -2,7 +2,7 @@ import { gripAt, type TActor } from "@/features/pet/actor";
 import { M } from "@/features/pet/body.js";
 import { isDarker, isGreen } from "@/features/pet/gpu/tint";
 import type { IInk, IPoint } from "@/features/pet/ink";
-import { palmOf, toStage } from "@/features/pet/rig";
+import { aboveWaist, palmOf, toStage } from "@/features/pet/rig";
 import { seeded } from "./random";
 import type { TStillKiln } from "./stillKiln";
 import { UmbrellaInside, UmbrellaTop } from "./venueArtBits";
@@ -18,13 +18,25 @@ export interface ISheltered {
   color?: string;
   /** 머리나 모자 꼭대기(캐릭터 좌표) */
   crown: number;
+  /** 놀 것을 쓰느라 두 손이 다 바쁜 동안 우산을 두는 데. away는 놀 것의 반대쪽이다 */
+  rest?: { at: "shoulder" | "aside"; away: -1 | 1 };
 }
 
 interface IUmbrella {
   open: number;
   shared: number;
   side: -1 | 1;
+  /** 손에서 어깨로 옮겨 걸친 정도 */
+  rested: number;
+  /** 바닥에 펴 둔 자리. 접은 뒤에 옮긴다 */
+  laid?: { x: number; ground: number; scale: number; side: -1 | 1 };
 }
+
+/** 어깨에 걸친 우산이 뒤로 기우는 각과, 바닥에 눕혀 살 끝과 손잡이가 땅에 닿는 각(rad) */
+const SHOULDERED = 0.44;
+const LAID = 0.76;
+/** 펴 둔 우산이 캐릭터에서 떨어지는 거리와 물러난 깊이, 살 끝을 이은 선의 높이(캐릭터 좌표) */
+const LAID_AT = { out: 74, back: 16, up: 49 } as const;
 
 /** 우산 하나로 덮을 수 있는 둘 사이(캐릭터 좌표). 경계에서 폈다 접었다 하지 않게 붙는 거리와 떨어지는 거리를 다르게 둔다 */
 const SHARE_IN = 95;
@@ -34,7 +46,7 @@ const OWN_SIZE = 0.72;
 const SHARED_SIZE = 0.92;
 const PLAIN = "#f6cf5f";
 /** 우산을 든 손까지 쓰는 동작. 하는 동안 우산을 접는다 */
-const HANDS_ON = new Set(["embrace", "kiss", "blush", "five", "stroke", "reach", "caress", "petted", "perform"]);
+const HANDS_ON = new Set(["embrace", "kiss", "blush", "five", "stroke", "reach", "caress", "petted"]);
 
 const colorOf = (color: string | undefined) => (color && !isGreen(color) && isDarker(color, "#e6e1d8") && !isDarker(color, "#4a4a55") ? color : PLAIN);
 const ease = (from: number, to: number, seconds: number, dt: number) => (from < to ? Math.min(to, from + dt / seconds) : Math.max(to, from - dt / seconds));
@@ -57,8 +69,15 @@ export const createUmbrellas = (isStill: boolean) => {
   /** 우산살 끝을 이은 선의 가운데와 크기, 기울기 */
   const poseOf = (who: ISheltered, time: number) => {
     const umbrella = held.get(who.actor)!;
-    const { place } = who.actor;
-    const own = toStage(place, 100 + (gripAt(umbrella.side, who.actor.pose.turn).x - 100) * (16 / 44), Math.min(14, who.crown + 8));
+    const { place, pose } = who.actor;
+    const { laid } = umbrella;
+    if (laid) {
+      return { at: { x: laid.x, y: laid.ground - LAID_AT.up * laid.scale }, open: pop(umbrella.open), size: laid.scale * OWN_SIZE, angle: laid.side * LAID, alpha: Math.min(1, umbrella.open * 5) };
+    }
+    const rested = umbrella.rested * umbrella.rested * (3 - 2 * umbrella.rested);
+    const high = Math.min(14, who.crown + 8);
+    // 걸친 우산은 숙이고 기우는 머리를 따라간다.
+    const own = toStage(place, mix(100 + (gripAt(umbrella.side, pose.turn).x - 100) * (16 / 44), 100 + umbrella.side * 27 + pose.bend * aboveWaist(high), rested), high + (4 + pose.bow * aboveWaist(high)) * rested);
     const other = people.find(each => each !== who);
     const shared = other ? umbrella.shared * umbrella.shared * (3 - 2 * umbrella.shared) : 0;
     const next = other && shared > 0 ? crownAt(other) : own;
@@ -66,7 +85,7 @@ export const createUmbrellas = (isStill: boolean) => {
     const open = pop(umbrella.open);
     const size = place.scale * mix(OWN_SIZE, SHARED_SIZE, shared);
     const sway = isStill ? 0 : Math.sin(time * 1.7 + place.x * 0.01) * 0.025;
-    return { at, open, size, angle: place.angle + umbrella.side * 0.09 * (1 - shared) + sway, alpha: Math.min(1, umbrella.open * 5) };
+    return { at, open, size, angle: place.angle + umbrella.side * mix(0.09 * (1 - shared), SHOULDERED, rested) + sway, alpha: Math.min(1, umbrella.open * 5) };
   };
 
   return {
@@ -76,20 +95,31 @@ export const createUmbrellas = (isStill: boolean) => {
       people = next;
       const [a, b] = people;
       const isFree = ({ actor }: ISheltered) => isRaining && actor.mode === "free" && !HANDS_ON.has(actor.act ?? "");
+      const canShare = (who: ISheltered) => isFree(who) && !who.rest;
       const apart = a && b ? Math.hypot(a.actor.place.x - b.actor.place.x, (a.actor.ground - b.actor.ground) * 1.6) / a.actor.place.scale : Infinity;
-      isSharing = !!a && !!b && isFree(a) && isFree(b) && apart < (isSharing ? SHARE_OUT : SHARE_IN);
+      isSharing = !!a && !!b && canShare(a) && canShare(b) && apart < (isSharing ? SHARE_OUT : SHARE_IN);
       const holder = isSharing ? (a!.actor.place.x <= b!.actor.place.x ? a : b) : undefined;
       for (const who of people) {
-        const umbrella = held.get(who.actor) ?? { open: isRaining && dt === 0 ? 1 : 0, shared: 0, side: 1 as const };
+        const umbrella = held.get(who.actor) ?? { open: isRaining && dt === 0 ? 1 : 0, shared: 0, side: 1 as const, rested: 0 };
         held.set(who.actor, umbrella);
         const isGuest = isSharing && who !== holder;
         // 같이 쓸 때는 상대가 있는 쪽 손으로 옮겨 든다.
         const wanted = isSharing ? (holder!.actor.place.x <= (holder === a ? b! : a!).actor.place.x ? 1 : -1) : umbrella.side;
-        umbrella.side = who.hands.includes(wanted) ? wanted : (who.hands[0] ?? wanted);
-        const isUp = isFree(who) && !isGuest;
+        if (who.rest) umbrella.side = who.rest.away;
+        else umbrella.side = who.hands.includes(wanted) ? wanted : (who.hands[0] ?? wanted);
+        // 손에 든 우산과 바닥에 둔 우산 사이는 한 번 접었다가 옮긴 자리에서 편다.
+        const isLaying = who.rest?.at === "aside";
+        const isMoving = isLaying !== !!umbrella.laid;
+        if (isMoving && umbrella.open < 0.02) {
+          const { place, ground } = who.actor;
+          umbrella.laid = isLaying ? { x: place.x + umbrella.side * LAID_AT.out * place.scale, ground: ground - LAID_AT.back, scale: place.scale, side: umbrella.side } : undefined;
+          umbrella.rested = 0;
+        }
+        const isUp = isFree(who) && !isGuest && !isMoving;
+        umbrella.rested = isStill ? Number(!!who.rest) : ease(umbrella.rested, Number(!!who.rest && !isLaying), 0.3, dt);
         umbrella.open = isStill ? Number(isUp) : ease(umbrella.open, Number(isUp), isUp ? 0.34 : 0.22, dt);
         umbrella.shared = isStill ? Number(isSharing && isUp) : ease(umbrella.shared, Number(isSharing && isUp), 0.45, dt);
-        who.actor.setShelter(isUp && who.hands.length ? umbrella.side : 0);
+        who.actor.setShelter(isUp && !who.rest && who.hands.length ? umbrella.side : 0);
       }
       return isSharing && !wasSharing;
     },
@@ -97,7 +127,7 @@ export const createUmbrellas = (isStill: boolean) => {
     topOf(actor: TActor, time: number) {
       const tops = people.flatMap(who => {
         const umbrella = held.get(who.actor);
-        if (!umbrella || umbrella.open < 0.02 || (who.actor !== actor && umbrella.shared < 0.5)) return [];
+        if (!umbrella || umbrella.laid || umbrella.open < 0.02 || (who.actor !== actor && umbrella.shared < 0.5)) return [];
         const { at, size, open } = poseOf(who, time);
         return [at.y - 92 * size * Math.min(1, open)];
       });
@@ -107,7 +137,7 @@ export const createUmbrellas = (isStill: boolean) => {
     keepDry(ctx: CanvasRenderingContext2D, view: ISceneView, time: number) {
       for (const who of people) {
         const umbrella = held.get(who.actor);
-        if (!umbrella || umbrella.open < 0.6) continue;
+        if (!umbrella || umbrella.laid || umbrella.open < 0.6) continue;
         const { at, size, angle } = poseOf(who, time);
         const area = new Path2D();
         area.rect(view.left - 40, view.top - 40, view.right - view.left + 80, view.bottom - view.top + 80);
@@ -127,7 +157,7 @@ export const createUmbrellas = (isStill: boolean) => {
         if (!umbrella || umbrella.open < 0.02) return [];
         const { at, open, size, angle, alpha } = poseOf(who, time);
         const art = inksOf(colorOf(who.color));
-        const grounds = umbrella.shared > 0 ? people.map(each => each.actor.ground) : [who.actor.ground];
+        const grounds = umbrella.laid ? [umbrella.laid.ground] : umbrella.shared > 0 ? people.map(each => each.actor.ground) : [who.actor.ground];
         const place = (ctx: CanvasRenderingContext2D) => {
           ctx.translate(at.x, at.y);
           ctx.rotate(angle);
@@ -139,7 +169,12 @@ export const createUmbrellas = (isStill: boolean) => {
             draw(ctx) {
               // 몸을 돌리는 동안 손이 우산을 따라잡지 못해도 손잡이는 손에 붙어 있다.
               const grip = palmOf(who.actor.pose, umbrella.side > 0);
-              const hand = who.hands.length ? toStage(who.actor.place, grip.x, grip.y) : toStage(who.actor.place, 100 + umbrella.side * M.sw, M.ys);
+              const inHand = toStage(who.actor.place, grip.x, grip.y);
+              const { pose } = who.actor;
+              const onShoulder = toStage(who.actor.place, 100 + umbrella.side * M.sw + pose.bend * aboveWaist(M.ys), M.ys + pose.bow * aboveWaist(M.ys));
+              const rested = who.hands.length ? umbrella.rested : 1;
+              // 바닥에 둔 우산의 손잡이 끝은 땅에 닿는다.
+              const hand = umbrella.laid ? { x: at.x - Math.sin(angle) * 48 * size, y: at.y + Math.cos(angle) * 48 * size } : { x: mix(inHand.x, onShoulder.x, rested), y: mix(inHand.y, onShoulder.y, rested) };
               const top = { x: at.x + Math.sin(angle) * 70 * size, y: at.y - Math.cos(angle) * 70 * size };
               const along = { x: hand.x - top.x, y: hand.y - top.y };
               const length = Math.hypot(along.x, along.y) || 1;
@@ -172,7 +207,7 @@ export const createUmbrellas = (isStill: boolean) => {
             },
           },
           {
-            ground: Math.max(...grounds) + 0.6 + who.actor.front,
+            ground: Math.max(...grounds) + 0.6 + (umbrella.laid ? 0 : who.actor.front),
             draw(ctx) {
               ctx.save();
               ctx.globalAlpha *= alpha;

@@ -79,6 +79,7 @@ const TALL = { touch: 0.7, measure: 1.24, tiptoe: 1.66, give: 2.36, lean: 2.86, 
 export const sunflowers: IRoutine = {
   seconds: 4.6,
   hit: TALL.touch,
+  umbrella: "aside",
   ...besideBloom(SUNFLOWER_PICKS, FIELD, { out: 54, front: 56 }),
   play(m) {
     const { t, side } = m;

@@ -244,6 +244,8 @@ export interface IRoutine {
   onlook?: readonly IOnlookCue[];
   play: (moves: IMoves) => void;
   /** 모래성을 쌓는 단계나 불을 켜고 끄는 것처럼 놀 것의 값마다 하는 동작이 다르면, 그 값에서 달라지는 것 */
+  /** 비 오는 날 우산을 두는 데. 비우면 어깨에 걸친다. 두 팔을 머리 위로 들거나 긴 것을 휘두르거나 누울 때는 뒤에 펴 둔다 */
+  umbrella?: "aside";
   by?: (value: number) => Partial<Pick<IRoutine, "seconds" | "hit" | "busy" | "loop" | "onlook" | "play">>;
 }
 

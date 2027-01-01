@@ -25,6 +25,19 @@ describe("umbrellas", () => {
     expect(umbrellas.topOf(me.actor, 0)).toBeUndefined();
   });
 
+  it("놀 것을 쓰는 동안 어깨에 걸치면 머리 위에 그대로 있고, 뒤에 펴 두면 이름표가 내려왔다가 다시 들면 올라간다", () => {
+    const me = personAt(100);
+    const { umbrellas } = rainOn([me]);
+    const play = (rest?: ISheltered["rest"]) => {
+      for (let step = 0; step < 60; step++) umbrellas.update(1 / 30, true, [{ ...me, rest }]);
+      return umbrellas.topOf(me.actor, 0);
+    };
+    expect(play({ at: "shoulder", away: -1 })).toBeLessThan(700 - 180 * me.actor.place.scale);
+    expect(play({ at: "aside", away: -1 })).toBeUndefined();
+    expect(umbrellas.drawables({ draw() {} } as never, 0).every(({ ground }) => ground < 700)).toBe(true);
+    expect(play()).toBeDefined();
+  });
+
   it("떨어져 있으면 따로 쓰고, 가까이 서면 우산 하나를 같이 쓴다", () => {
     const [far, near] = [[personAt(0), personAt(400)], [personAt(0), personAt(50)]];
     expect(rainOn(far).joined).toBe(0);

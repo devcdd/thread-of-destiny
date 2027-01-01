@@ -1,5 +1,5 @@
 import { APPLE_SPOTS } from "@/features/pet/meet/venueArtField";
-import type { IMoves } from "@/features/pet/routine";
+import type { IMoves, IRoutine } from "@/features/pet/routine";
 import { clamp, easeOut, track } from "@/features/pet/timing";
 import { pickUp } from "./pick";
 import { ACORN, APPLE, BERRIES, BERRIES_LEFT, BERRY, SHELLS } from "./things";
@@ -153,7 +153,7 @@ const RUBS = 3;
  * 사과 따기. 딸 사과를 올려다보고 팔을 뻗어 손바닥으로 감싼 뒤, 비틀어서 딴다. 팔이 모자라면 발돋움하고, 그래도 모자라면 폴짝 뛴다.
  * 딴 사과는 가슴에 문질러 닦고 들어 본다
  */
-export const apple = pickUp({
+export const apple: IRoutine = { ...pickUp({
   grab: APPLE_GRAB,
   raised: APPLE_RAISED,
   admires: 1.5,
@@ -219,6 +219,6 @@ export const apple = pickUp({
     if (m.passed(APPLE_RAISED + 1.02)) m.emit("heart", m.body(-22, 18), { vx: -10, vy: -44, size: 0.7 });
     m.face(m.t > 0.3 && m.t < APPLE_GRAB ? "focus" : at > 0.7 ? "happy" : undefined);
   },
-});
+}), umbrella: "aside" };
 
 const appleY = (m: IMoves) => m.toy.ground + (APPLE_SPOTS[m.value]?.[1] ?? 0);

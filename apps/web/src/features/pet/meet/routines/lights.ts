@@ -339,6 +339,7 @@ const asideOf = (m: IMoves) => clamp((dropTo(m, m.toy.ground - LANTERN.up + LANT
 const lanternOn: IRoutine = {
   seconds: 2.9,
   hit: TURNED,
+  umbrella: "aside",
   onlook: [{ do: "gaze", from: TURNED + 0.1, at: [LANTERN.x, LANTERN.up] }],
   busy: 2.0,
   stand: { out: 30, front: 6, from: 1, at: () => LANTERN.x },

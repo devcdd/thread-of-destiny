@@ -193,6 +193,7 @@ const PRINT = { take: 3.66, see: 4.06, done: 5.1 } as const;
 export const photo: IRoutine = {
   seconds: 5.5,
   hit: SHOTS[0],
+  umbrella: "aside",
   onlook: [{ do: "laugh", from: SHOTS[0] + 0.3, to: PRINT.take }],
   busy: SHOTS[2],
   stand: { out: 44, front: 24 },

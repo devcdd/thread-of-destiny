@@ -33,6 +33,7 @@ const PRAY = { from: 2.46, to: 3.8 } as const;
 export const wish: IRoutine = {
   seconds: 4.6,
   hit: TIED,
+  umbrella: "aside",
   stand: { out: 30, front: 8, at: value => wishSpot(value)[0] },
   target: (value, toy) => ({ x: toy.x + wishSpot(value)[0], ground: toy.ground }),
   play(m) {
