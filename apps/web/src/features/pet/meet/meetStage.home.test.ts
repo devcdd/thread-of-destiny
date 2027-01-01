@@ -75,3 +75,14 @@ it("혼자 지내던 상대가 손에 든 것은 낮밤이 바뀌어 방을 새�
   show(["cat"], true);
   expect(mate.act).not.toBe("perform");
 });
+
+it("혼자 지내던 상대가 앉는 중에 소파가 치워지면 빈자리에 앉지 않고 도로 선다", () => {
+  const { mate, show } = visit();
+  show(["sofa"]);
+  run(900, () => mate.lift > 1 && !mate.isSeated && !mate.act);
+  expect(mate.lift).toBeGreaterThan(1);
+  show([]);
+  run(1);
+  expect(mate.isSeated).toBe(false);
+  expect(mate.lift).toBeCloseTo(0);
+});

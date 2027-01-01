@@ -431,6 +431,8 @@ interface IJump {
   seconds: number;
   /** 뛰지 않고 자리에 내려앉거나 자리에서 일어나는 것이다 */
   seat?: "sit" | "rise";
+  /** 혼자 할 일을 하러 자리에 앉는 것이다 */
+  isErrand?: boolean;
   then?: () => void;
 }
 
@@ -791,7 +793,11 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       if (act) restAfter = rest;
     };
     if (!to) return start();
-    walkTo(to, seat === undefined ? start : () => sitDown({ ...to, lift: seat }, start), false, undefined, via);
+    const sit = () => {
+      sitDown({ ...to, lift: seat! }, start);
+      jump!.isErrand = true;
+    };
+    walkTo(to, seat === undefined ? start : sit, false, undefined, via);
     isOnWay = true;
   };
   /** 돌보기의 안무(careRoutines.ts)를 시작한다 */
@@ -3241,8 +3247,14 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     dropAct() {
       act = undefined;
     },
-    /** 가구를 쓰거나 책을 읽는 것처럼 혼자 하던 일이나, 그러러 가던 걸음을 그만둔다. 앉아서 하던 것이면 손에 든 것만 놓고 잠깐 더 앉아 있다 */
+    /** 가구를 쓰거나 책을 읽는 것처럼 혼자 하던 일이나, 그러러 가던 걸음을 그만둔다. 앉는 중이었으면 도로 일어서고, 앉아서 하던 것이면 손에 든 것만 놓고 잠깐 더 앉아 있다 */
     quitErrand() {
+      if (jump?.isErrand) {
+        jumpTo({ x: jump.fromX, ground: jump.fromGround, lift: 0 }, 6, 0.3);
+        idleFor = 0;
+        nextIdle = QUIT_REST;
+        return;
+      }
       if (goal && isOnWay) {
         goal = undefined;
         speed = 0;
