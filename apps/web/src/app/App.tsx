@@ -39,7 +39,6 @@ import { AttendanceWatcher } from "@/features/gifts/components/AttendanceWatcher
 import { GiftWatcher } from "@/features/gifts/components/GiftWatcher";
 import { MeetPage } from "@/features/pet/components/MeetPage";
 import { PetPage } from "@/features/pet/components/PetPage";
-import { ReliefContext } from "@/features/pet/relief";
 import { MapPage } from "@/features/map/components/MapPage";
 import { clearScanScripts } from "@/features/calendar/scanScripts";
 import { forgetLiveShareAllowed } from "@/features/map/liveSharePermission";
@@ -564,17 +563,9 @@ const AppBody = () => {
       case "booth-jam":
         return <BoothJamPage key={route.id} me={current} colors={colors} jamId={route.id} />;
       case "pet":
-        return (
-          <ReliefContext value>
-            <PetPage key={route.mine ? "mine" : "partner"} me={current} startMine={route.mine} />
-          </ReliefContext>
-        );
+        return <PetPage key={route.mine ? "mine" : "partner"} me={current} startMine={route.mine} />;
       case "pet-meet":
-        return (
-          <ReliefContext value>
-            <MeetPage key={route.at ?? "home"} me={current} startAt={route.at} />
-          </ReliefContext>
-        );
+        return <MeetPage key={route.at ?? "home"} me={current} startAt={route.at} />;
       case "patch-notes":
         return <PatchNotes />;
       case "decide-new":

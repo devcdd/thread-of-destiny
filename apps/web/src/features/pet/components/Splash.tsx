@@ -42,8 +42,8 @@ export const SplashWord = ({ text, delay = 120, className }: { text: string; del
 
 const RESULT_COLORS: Record<TOutcome, string> = {
   win: "",
-  lose: "[--letter-low:#6f9bdc] [--letter-line:#33456f] [--letter-mid:#b4d3f6] [--letter-top:#f6fbff]",
-  draw: "[--letter-low:#ef7fa4] [--letter-line:#7a2f4e] [--letter-mid:#ffb9cd] [--letter-top:#fff5f8]",
+  lose: "[--letter-line:#33456f] [--letter:#b4d3f6]",
+  draw: "[--letter-line:#7a2f4e] [--letter:#ffb9cd]",
 };
 
 /** 미니게임이 끝난 판 위에 잠깐 뜨는 결과. 이긴 돌을 먼저 볼 수 있게 조금 늦게 나오고, 저절로 사라진다. 결과는 판 위의 글자가 읽어 준다 */

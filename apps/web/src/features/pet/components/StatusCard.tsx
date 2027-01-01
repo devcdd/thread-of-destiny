@@ -50,7 +50,7 @@ export const StatusCard = ({
               <span className="tabular-nums">Lv.{level}</span>
               {/* 막대가 들어와 글자가 올라가서, 모서리에 두면 숫자를 덮는다. 글자 오른쪽 위로 뺀다. */}
               {hasReward && <span className="absolute -top-1.5 -right-2 size-2.5 rounded-full border-[1.5px] border-white bg-thread" />}
-              <span aria-hidden className="mt-[3px] block h-[5px] overflow-hidden rounded-full bg-[#4a332b]/18 shadow-[inset_0_1px_1.5px_rgb(58_34_24/0.35)]">
+              <span aria-hidden className="mt-[3px] block h-[5px] overflow-hidden rounded-full bg-[#4a332b]/18">
                 <span className="block h-full rounded-full transition-[width] duration-700" style={{ width: `${percent}%`, background: XP_GREEN }} />
               </span>
             </span>

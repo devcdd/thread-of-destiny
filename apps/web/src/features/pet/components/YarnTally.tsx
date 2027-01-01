@@ -59,7 +59,7 @@ export const YarnTally = ({ value, isHeld, isKnown }: { value: number; isHeld: b
           key={change.key}
           aria-hidden
           className={cx(
-            "pointer-events-none absolute top-full right-0 z-10 mt-2 rounded-full px-2 py-0.5 text-[0.85rem] leading-tight font-bold tabular-nums shadow-sm",
+            "pointer-events-none absolute top-full right-0 z-10 mt-2 rounded-full px-2 py-0.5 text-[0.85rem] leading-tight font-bold tabular-nums",
             isSpent ? "bg-[#4a332b] text-white motion-safe:animate-[yarn-spent_1500ms_ease-out_both]" : "bg-[#ffd45c] text-[#4a332b] motion-safe:animate-[yarn-got_1500ms_ease-out_both]",
           )}
         >

@@ -23,7 +23,7 @@ export const PetGuide = ({ partnerName, onClose }: { partnerName: string; onClos
   <Modal label="놀이 방법" title="연인 키우기는 이렇게 해요" onClose={onClose}>
     <ul className="space-y-2">
       {tipsOf(partnerName).map(({ icon: Icon, plate, title, text }) => (
-        <li key={title} className="game-tile flex items-start gap-3 rounded-2xl px-3 py-2.5">
+        <li key={title} className="game-tile flex items-start gap-3 game-corner px-3 py-2.5">
           <span className="game-plate flex size-12 shrink-0 items-center justify-center" style={{ "--plate": plate } as CSSProperties}>
             <Icon className="size-9" />
           </span>

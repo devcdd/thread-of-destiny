@@ -102,7 +102,7 @@ const KindShelf = ({ kind, finds, pickedId, onPick, ...place }: IGoProps & { kin
   const isDone = count === kind.items.length;
   const picked = kind.items.find(({ id }) => id === pickedId);
   return (
-    <section aria-label={kind.label} className="game-tile rounded-2xl px-2 pt-2.5 pb-2">
+    <section aria-label={kind.label} className="game-tile game-corner px-2 pt-2.5 pb-2">
       <div className="flex items-center gap-1 px-1.5 pb-1.5">
         <h3 className="text-[0.92rem] font-bold">{kind.label}</h3>
         {isDone && <ClaimedIcon className="size-5" />}
@@ -124,9 +124,9 @@ const FindCell = ({ item: { id, name, tier }, find, isPicked, onPick }: { item: 
     aria-expanded={isPicked}
     aria-label={find ? `${name}, ${find.count}번 찾음` : `아직 못 찾은 것, ${FIND_TIERS[tier].label}`}
     onClick={onPick}
-    className={cx("flex min-w-0 flex-1 flex-col items-center rounded-xl pt-1 pb-1.5 active:scale-95", isPicked && "game-picked")}
+    className={cx("flex min-w-0 flex-1 flex-col items-center game-corner pt-1 pb-1.5 active:scale-95", isPicked && "game-tile game-picked")}
   >
-    <span aria-hidden className={cx("flex aspect-square w-[calc(100%-0.5rem)] max-w-16 items-center justify-center rounded-2xl p-1", find ? (tier === "rare" ? "bg-[#ffe9a8]" : "bg-[#fdf3e6]") : "bg-ink/6")}>
+    <span aria-hidden className={cx("flex aspect-square w-[calc(100%-0.5rem)] max-w-16 items-center justify-center rounded-2xl p-1 [--doodle-ink:#4a332b]", find ? (tier === "rare" ? "bg-[#ffe9a8]" : "bg-[#fdf3e6]") : "bg-ink/6")}>
       <span className={cx("size-full", !find && "opacity-20 brightness-0 dark:opacity-30 dark:invert")}>
         <FindArt id={id} className="size-full" />
       </span>

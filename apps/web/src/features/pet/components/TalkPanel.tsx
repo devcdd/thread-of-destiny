@@ -104,7 +104,7 @@ export const TalkPanel = ({
       aria-label="대화"
       className={cx(
         // 둥근 모서리 뒤로 바탕색이 비치지 않게 장면 위로 조금 겹친다.
-        "relative z-10 -mt-5 flex h-[56%] max-h-[28rem] min-h-52 shrink-0 flex-col rounded-t-3xl bg-paper text-ink shadow-[0_-4px_16px_rgba(45,43,40,0.12)]",
+        "relative z-10 -mt-5 flex h-[56%] max-h-[28rem] min-h-52 shrink-0 flex-col rounded-t-3xl bg-paper text-ink shadow-[0_0_0_2px_var(--game-line-day)]",
         "lying:mt-0 lying:h-full lying:max-h-none lying:w-76 lying:rounded-none",
       )}
     >
@@ -170,7 +170,7 @@ export const TalkPanel = ({
           autoComplete="off"
           aria-label="캐릭터가 할 말"
           placeholder="하고 싶은 말"
-          className="game-track h-11 min-w-0 flex-1 rounded-full px-4 text-base outline-none placeholder:text-ink/65 focus-visible:ring-2 focus-visible:ring-[#f5a55a]"
+          className="game-track h-11 min-w-0 flex-1 rounded-full px-4 [--track:var(--color-card)] text-base outline-none placeholder:text-ink/65 focus-visible:ring-2 focus-visible:ring-[#f5a55a]"
         />
         <button
           type="submit"
@@ -178,8 +178,7 @@ export const TalkPanel = ({
           disabled={!line.trim()}
           // 버튼으로 초점이 옮겨 가면 이어서 쓰는 중에 키보드가 내려간다.
           onMouseDown={event => event.preventDefault()}
-          className="game-key flex size-11 shrink-0 items-center justify-center rounded-full disabled:opacity-45"
-          style={{ "--key": "#ffb55e" } as CSSProperties}
+          className="game-key flex size-11 shrink-0 items-center justify-center rounded-full [--key:#ffb65c] disabled:opacity-45"
         >
           <PaperPlaneIcon />
         </button>

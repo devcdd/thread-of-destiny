@@ -77,7 +77,7 @@ const PickStack = ({ items, spec, home, isDisabled, onOpen }: { items: IShopItem
         <span
           key={id}
           style={{ zIndex: STACK_SIZE - i }}
-          className={cx("flex size-10 items-center justify-center overflow-hidden rounded-full border-2 border-card", i > 0 && "-ml-5")}
+          className={cx("flex size-10 items-center justify-center overflow-hidden rounded-full border-[1.5px] border-(--game-line)", i > 0 && "-ml-5")}
         >
           <ItemThumb id={id} spec={spec} home={home} className="w-12" />
         </span>

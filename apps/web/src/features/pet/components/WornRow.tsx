@@ -23,7 +23,7 @@ export const WornRow = ({
       <div className={cx("min-w-0", color ? "w-24 shrink-0" : "flex-1")}>
         <p className={cx("text-[0.9rem] leading-tight font-bold break-keep", colors.length > 1 ? "truncate" : "line-clamp-2")}>{name}</p>
         {colors.length > 1 && (
-          <div role="radiogroup" aria-label="바꿀 색" className="mt-0.5 flex rounded-full bg-ink/10 p-0.5">
+          <div role="radiogroup" aria-label="바꿀 색" className="mt-0.5 flex rounded-full bg-card p-0.5 shadow-[inset_0_0_0_1.5px_var(--game-line)]">
             {colors.map(item => (
               <button
                 key={item.label}
@@ -31,7 +31,7 @@ export const WornRow = ({
                 role="radio"
                 aria-checked={item === color}
                 onClick={() => setLabel(item.label)}
-                className={cx("h-5 flex-auto rounded-full px-1 text-[0.7rem] whitespace-nowrap", TAP_AREA_ROW, item === color ? "bg-card font-bold shadow-sm" : "text-muted")}
+                className={cx("h-5 flex-auto rounded-full px-1 text-[0.7rem] whitespace-nowrap", TAP_AREA_ROW, item === color ? "bg-[#ffb65c] font-bold text-[#4a332b]" : "text-muted")}
               >
                 {item.label}
               </button>

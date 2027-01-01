@@ -31,6 +31,9 @@
   }
 }
 
+/* 연인 키우기 안에서만 입히는 모양. 내 실타래 창처럼 안팎에서 같이 여는 것을 나눈다. */
+@custom-variant game (.game-page &);
+
 /* 어두운 화면. Tailwind 유틸리티가 --color-* 변수를 읽어서 변수만 바꾸면 화면 전체가 따라온다. */
 @layer base {
   html[data-theme="dark"] {
@@ -449,13 +452,20 @@ body {
   transition: none;
 }
 
-/* 연인 키우기와 만나기 화면. 앱의 회색 바탕 대신 크림색과 갈색을 써서 방 그림과 아래 패널이 한 화면처럼 이어진다 */
+/*
+ * 연인 키우기와 만나기 화면. 앱의 회색 바탕 대신 크림색과 갈색을 써서 방 그림과 아래 패널이 한 화면처럼 이어진다.
+ * 버튼과 칸은 캐릭터의 바깥선처럼 잉크 선(--game-line)을 두른 평평한 스티커다. 방 그림은 테마를 타지 않아서 그 위에 뜨는 것은 늘 낮의 선(--game-line-day)을 쓴다
+ */
 @utility game-page {
   --color-paper: #f8ead7;
   --color-card: #fffaf2;
   --color-line: #ead6bb;
   --color-ink: #4a332b;
   --color-muted: #7f6250;
+  --game-line-day: #6b4a3c;
+  --game-line: var(--game-line-day);
+  --game-drop: 0 2px 0 rgb(58 34 24 / 0.26);
+  --doodle-ink: #4a332b;
   color: var(--color-ink);
   @variant dark {
     --color-paper: #2b2229;
@@ -463,54 +473,44 @@ body {
     --color-line: #51434d;
     --color-ink: #f7ecdf;
     --color-muted: #c0aca6;
+    --game-line: #8b7781;
+    --doodle-ink: #b39a94;
   }
   & .btn-primary,
-  & .btn-line {
-    --btn-edge: color-mix(in oklab, var(--btn) 68%, #8a4a2a);
-    border-color: transparent;
+  & .btn-line,
+  & .btn-thread {
+    border: 0;
     font-weight: 700;
-    color: #4a2a1c;
-    background: linear-gradient(180deg, color-mix(in oklab, var(--btn) 58%, #fff) 0%, var(--btn) 48%, color-mix(in oklab, var(--btn) 90%, #c4683a) 100%);
     box-shadow:
-      inset 0 1.5px 0 rgb(255 255 255 / 0.75),
-      0 3px 0 var(--btn-edge),
-      0 6px 10px -2px rgb(74 42 26 / 0.28);
+      inset 0 0 0 1.5px var(--game-line-day),
+      var(--game-drop);
     transition:
       translate 90ms ease-out,
       box-shadow 90ms ease-out;
     &:active:not(:disabled) {
-      translate: 0 2.5px;
+      translate: 0 2px;
       opacity: 1;
-      box-shadow:
-        inset 0 1.5px 0 rgb(255 255 255 / 0.55),
-        0 0.5px 0 var(--btn-edge),
-        0 2px 4px -1px rgb(74 42 26 / 0.3);
+      box-shadow: inset 0 0 0 1.5px var(--game-line-day);
     }
     &:disabled {
-      --btn: color-mix(in oklab, var(--color-ink) 16%, var(--color-paper));
       color: color-mix(in oklab, var(--color-ink) 72%, var(--color-paper));
-      background: var(--btn);
-      box-shadow: inset 0 1.5px 2px rgb(58 34 24 / 0.16);
+      background: color-mix(in oklab, var(--color-ink) 12%, var(--color-paper));
+      box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--color-ink) 30%, var(--color-paper));
     }
   }
+  & .btn-primary,
+  & .btn-line {
+    --doodle-ink: #4a332b;
+    color: #4a332b;
+  }
   & .btn-primary {
-    --btn: #ffb65c;
-  }
-  & .segmented {
-    border-color: transparent;
-    background: color-mix(in oklab, var(--color-ink) 10%, var(--color-paper));
-    box-shadow: inset 0 1.5px 3px rgb(58 34 24 / 0.2);
-  }
-  & .segmented [aria-pressed="true"] {
-    font-weight: 700;
-    color: #4a2a1c;
-    background: linear-gradient(180deg, #ffd9a6, #ffb65c 55%, #f9a94c);
-    box-shadow:
-      inset 0 1.5px 0 rgb(255 255 255 / 0.75),
-      0 2px 0 #c98242;
+    background: #ffb65c;
   }
   & .btn-line {
-    --btn: #fff1dc;
+    background: #fff7ea;
+  }
+  & .doodle {
+    stroke: var(--doodle-ink);
   }
 }
 
@@ -521,126 +521,87 @@ body {
   --color-line: #ead6bb;
   --color-ink: #4a332b;
   --color-muted: #7f6250;
+  --game-line: var(--game-line-day);
+  --doodle-ink: #4a332b;
   color: var(--color-ink);
 }
 
-/* 패널 위에 놓는 두툼한 칸. 고른 탭과 상품 칸이 쓴다. 색은 --tile로 바꾼다 */
+/* 잉크 선을 두른 칸. 칸을 가득 채운 그림 위에도 선이 보이고 안쪽 자리가 줄지 않게 outline으로 그린다. 색은 --tile로 바꾼다 */
 @utility game-tile {
-  --tile-face: var(--tile, var(--color-card));
-  --tile-edge: color-mix(in oklab, var(--tile-face) 80%, #8a5a41);
-  background: linear-gradient(180deg, color-mix(in oklab, var(--tile-face) 60%, #fff) 0%, var(--tile-face) 38%);
-  box-shadow:
-    inset 0 1.5px 0 rgb(255 255 255 / 0.9),
-    0 3px 0 var(--tile-edge),
-    0 5px 9px -2px rgb(74 42 26 / 0.22);
-  @variant dark {
-    background: var(--tile-face);
-    box-shadow:
-      inset 0 1.5px 0 rgb(255 255 255 / 0.12),
-      0 3px 0 color-mix(in oklab, var(--tile-face) 62%, #000),
-      0 5px 9px -2px rgb(0 0 0 / 0.4);
+  background: var(--tile, var(--color-card));
+  outline: var(--tile-line-width, 1.5px) solid var(--tile-line, var(--game-line));
+  outline-offset: calc(var(--tile-line-width, 1.5px) * -1);
+  &:focus-visible {
+    outline: 3px solid var(--color-ink);
+    outline-offset: 1px;
   }
 }
 
-/* 방 위에 띄우는 접시. 방 그림은 테마를 타지 않아서 어두운 화면에서도 밝은 접시로 둔다 */
-@utility game-plate-day {
-  --plate-low: color-mix(in oklab, var(--plate) 80%, #8a4a2c);
-  border-radius: 999px;
-  background:
-    radial-gradient(ellipse 58% 34% at 50% 14%, rgb(255 255 255 / 0.72), rgb(255 255 255 / 0) 100%),
-    radial-gradient(circle at 50% 34%, color-mix(in oklab, var(--plate) 38%, #fff), color-mix(in oklab, var(--plate) 82%, #fff) 78%);
-  box-shadow:
-    inset 0 -3px 5px color-mix(in srgb, var(--plate-low) 45%, transparent),
-    inset 0 0 0 1.5px rgb(255 255 255 / 0.55),
-    0 2.5px 0 var(--plate-low),
-    0 4px 7px -1px rgb(74 42 26 / 0.26);
+/* 칸의 모서리. 손으로 그은 것처럼 네 귀퉁이를 조금씩 다르게 굴린다 */
+@utility game-corner {
+  border-radius: 1.2rem 0.9rem 1.25rem 0.95rem / 0.95rem 1.25rem 0.9rem 1.15rem;
 }
 
-/* 아이콘 밑에 까는 둥근 받침. 사탕처럼 위가 밝고 아래에 두께가 있다. 색은 --plate로 준다 */
+/* 풍경이나 목록 위에 떠 있는 칸 밑에 까는 그림자 */
+@utility game-lift {
+  box-shadow: var(--game-drop);
+}
+
+/* 아이콘 밑에 까는 둥근 받침. 색은 --plate로 준다 */
 @utility game-plate {
-  @apply game-plate-day;
-  @variant dark {
-    background:
-      radial-gradient(ellipse 58% 34% at 50% 14%, rgb(255 255 255 / 0.26), rgb(255 255 255 / 0) 100%),
-      radial-gradient(circle at 50% 34%, color-mix(in oklab, var(--plate) 72%, #fff), color-mix(in oklab, var(--plate) 78%, #2b1c18) 82%);
-    box-shadow:
-      inset 0 0 0 1.5px rgb(255 255 255 / 0.2),
-      0 2.5px 0 color-mix(in oklab, var(--plate) 48%, #1a100d),
-      0 4px 7px -1px rgb(0 0 0 / 0.4);
-  }
+  --doodle-ink: #4a332b;
+  border-radius: 999px;
+  background: color-mix(in oklab, var(--plate) 58%, #fffaf2);
 }
 
-/* 고른 칸에 두르는 테두리. 칸의 그림자와 겹치지 않게 outline으로 그린다 */
+/* 고른 칸. game-tile의 면과 선을 바꾼다 */
 @utility game-picked {
-  outline: 3px solid #ee7d20;
-  outline-offset: -1px;
+  --tile: color-mix(in oklab, #ffb65c 42%, var(--color-card));
+  --tile-line: #e8741c;
+  --tile-line-width: 3px;
   @variant dark {
-    outline-color: #ffb65c;
+    --tile-line: #ffb65c;
   }
 }
 
 /* 고른 칸의 귀퉁이에 붙는 표시 */
 @utility game-badge {
   color: #fff;
-  background: linear-gradient(180deg, #ffab4d, #ec7517);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.6),
-    0 0 0 2px var(--color-paper),
-    0 2px 4px rgb(58 34 24 / 0.35);
+  background: #e8741c;
+  box-shadow: 0 0 0 1.5px var(--color-card);
 }
 
-/* 색을 고르는 동그라미. 물감 방울처럼 위에는 빛이 맺히고 아래는 그늘진다. 색은 --paint로 준다 */
+/* 색을 고르는 동그라미. 색은 --paint로 준다 */
 @utility game-paint {
-  background:
-    radial-gradient(ellipse 46% 30% at 38% 22%, rgb(255 255 255 / 0.75), rgb(255 255 255 / 0) 100%),
-    radial-gradient(circle at 50% 28%, rgb(255 255 255 / 0.22), rgb(255 255 255 / 0) 52%),
-    var(--paint);
-  box-shadow:
-    inset 0 -4px 6px -1px rgb(40 18 10 / 0.3),
-    inset 0 1px 1px rgb(255 255 255 / 0.5),
-    0 2px 3px rgb(58 34 24 / 0.32);
+  background: var(--paint);
+  box-shadow: inset 0 0 0 1.5px var(--game-line);
 }
 
-/* 게이지. 홈을 파고(track) 그 안을 윤기 나는 색(fill)으로 채운다. 색은 --fill로 준다 */
+/* 게이지. 잉크 선을 두른 칸(track)을 한 가지 색(fill)으로 채운다. 색은 --fill로 준다. 입력칸은 --track을 밝게 바꿔 쓴다 */
 @utility game-track {
   border-radius: 999px;
-  background: color-mix(in oklab, var(--color-ink) 20%, var(--color-paper));
-  box-shadow:
-    inset 0 1.5px 2.5px rgb(58 34 24 / 0.4),
-    0 1px 0 rgb(255 255 255 / 0.55);
-  @variant dark {
-    box-shadow: inset 0 1.5px 2.5px rgb(0 0 0 / 0.5);
-  }
+  background: var(--track, var(--color-line));
+  box-shadow: inset 0 0 0 1.5px var(--game-line);
 }
 @utility game-fill {
   border-radius: 999px;
-  background: linear-gradient(180deg, color-mix(in oklab, var(--fill) 55%, #fff) 0%, var(--fill) 46%, color-mix(in oklab, var(--fill) 86%, #6b3a2a) 100%);
-  box-shadow:
-    inset 0 1px 0 rgb(255 255 255 / 0.6),
-    0 0 0 0.5px color-mix(in oklab, var(--fill) 60%, #6b3a2a);
+  background: var(--fill);
 }
 
-/* 방과 만나기 장소 위에 뜨는 볼록한 버튼. 위에서 빛을 받고 아래에 두께가 있어서 누르면 내려앉는다. 색은 --key로 바꾼다 */
+/* 방과 만나기 장소 위에도 뜨는 버튼. 배경에 묻히지 않게 밝은 면에 잉크 선을 두르고, 누르면 그림자 위로 내려앉는다. 색은 --key로 바꾼다 */
 @utility game-key {
-  --key-face: var(--key, #fff7ea);
-  --key-edge: color-mix(in oklab, var(--key-face) 66%, #8a5a41);
+  --doodle-ink: #4a332b;
   color: #4a332b;
-  background: linear-gradient(180deg, color-mix(in oklab, var(--key-face) 45%, #fff) 0%, var(--key-face) 52%, color-mix(in oklab, var(--key-face) 88%, #c98f62) 100%);
+  background: var(--key, #fff7ea);
   box-shadow:
-    inset 0 1.5px 0 rgb(255 255 255 / 0.95),
-    inset 0 -2px 3px rgb(140 82 50 / 0.16),
-    0 3px 0 var(--key-edge),
-    0 7px 12px -1px rgb(58 34 24 / 0.34);
+    inset 0 0 0 1.5px var(--game-line-day),
+    var(--game-drop);
   transition:
     translate 90ms ease-out,
     box-shadow 90ms ease-out;
   &:active:not(:disabled) {
-    translate: 0 2.5px;
-    box-shadow:
-      inset 0 1.5px 0 rgb(255 255 255 / 0.7),
-      inset 0 -1px 2px rgb(140 82 50 / 0.16),
-      0 0.5px 0 var(--key-edge),
-      0 2px 5px -1px rgb(58 34 24 / 0.4);
+    translate: 0 2px;
+    box-shadow: inset 0 0 0 1.5px var(--game-line-day);
   }
 }
 
@@ -781,12 +742,9 @@ body {
   }
 }
 @utility splash-letter {
-  --edge: var(--letter-line, #7a3a1f);
-  color: var(--letter-mid, #ffd45c);
-  background: linear-gradient(180deg, var(--letter-top, #fffbe0) 12%, var(--letter-mid, #ffd45c) 52%, var(--letter-low, #ff9a3c) 88%);
-  background-clip: text;
-  -webkit-text-fill-color: transparent;
-  filter: drop-shadow(0 1.5px 0 var(--edge)) drop-shadow(0 -1.5px 0 var(--edge)) drop-shadow(1.5px 0 0 var(--edge)) drop-shadow(-1.5px 0 0 var(--edge)) drop-shadow(0 4px 3px rgb(60 20 20 / 0.4));
+  color: var(--letter, #ffd45c);
+  -webkit-text-stroke: 5px var(--letter-line, #6b3a22);
+  paint-order: stroke fill;
   @media (prefers-reduced-motion: no-preference) {
     animation: splash-pop 520ms cubic-bezier(0.3, 0.7, 0.4, 1) backwards;
   }
@@ -814,7 +772,6 @@ body {
   width: 0.55rem;
   height: 0.8rem;
   opacity: 0;
-  box-shadow: inset 0 -2px 2px rgb(80 30 40 / 0.18);
   @media (prefers-reduced-motion: no-preference) {
     animation: splash-confetti 2.1s cubic-bezier(0.16, 0.7, 0.5, 1);
   }
@@ -822,17 +779,13 @@ body {
 
 /* 만나기의 지도를 두르는 나무 액자 */
 @utility map-frame {
-  padding: 5px;
+  padding: 6px;
   border-radius: 1.4rem;
-  background: linear-gradient(160deg, #e0ad74, #b97f49 45%, #9c6738);
-  box-shadow:
-    inset 0 1.5px 0 rgb(255 236 200 / 0.8),
-    inset 0 -2px 2px rgb(84 48 22 / 0.4),
-    0 3px 0 #7d5029,
-    0 8px 14px -3px rgb(58 34 24 / 0.4);
+  background: #d9a468;
+  box-shadow: inset 0 0 0 1.5px var(--game-line-day);
   & > div {
     background: #9fd57f;
-    box-shadow: 0 0 0 1.5px rgb(84 48 22 / 0.55);
+    box-shadow: 0 0 0 1.5px var(--game-line-day);
   }
 }
 
@@ -887,9 +840,7 @@ body {
     inset: 0;
     border-radius: 999px;
     border: 2.5px solid #fff3c4;
-    box-shadow:
-      0 0 0 1.5px rgb(236 140 40 / 0.75),
-      inset 0 0 8px rgb(255 190 80 / 0.9);
+    box-shadow: 0 0 0 1.5px rgb(236 140 40 / 0.75);
     @media (prefers-reduced-motion: no-preference) {
       animation: map-ring 2.2s ease-out infinite;
     }
@@ -928,7 +879,7 @@ body {
 @utility map-pin {
   display: flex;
   translate: -50% calc(-100% - 11cqw);
-  filter: drop-shadow(0 3px 3px rgb(46 26 18 / 0.4));
+  filter: drop-shadow(0 2px 0 rgb(46 26 18 / 0.35));
   @media (prefers-reduced-motion: no-preference) {
     animation: map-pin 1.5s ease-in-out infinite;
   }
@@ -955,7 +906,6 @@ body {
   color: #fff;
   -webkit-text-stroke: 3.5px #56392f;
   paint-order: stroke fill;
-  text-shadow: 0 2px 3px rgb(46 26 18 / 0.35);
 }
 
 /* 방 위에 떠오르는 수치. 게이지 색(--gain)이 밝은 벽에서도 읽히게 game-label처럼 테두리를 두른다 */
@@ -964,7 +914,6 @@ body {
   color: color-mix(in oklab, var(--gain) 62%, #fff);
   -webkit-text-stroke: 4.5px #56392f;
   paint-order: stroke fill;
-  text-shadow: 0 2px 4px rgb(46 26 18 / 0.35);
 }
 
 /* diary-page가 바꾸는 색의 원래 값. html에서 값이 정해진 채 내려가서, 색을 바꾼 칸 안에서도 테마의 색을 읽을 수 있다. */

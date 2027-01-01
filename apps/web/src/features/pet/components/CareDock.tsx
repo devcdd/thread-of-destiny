@@ -10,7 +10,7 @@ const WANTS: Record<TGaugeKey, string> = { fullness: "배고파해요", energy: 
 
 /**
  * 방 아래에 띄우는 돌보기 버튼 여덟 개. 패널 없이 바닥 위에 바로 놓아서 방이 화면 끝까지 보인다.
- * 버튼 사이 빈 자리는 방이 눌리게 두고, 접시 색으로 어느 게이지가 오르는지 알린다
+ * 버튼 사이 빈 자리는 방이 눌리게 두고, 버튼 색으로 어느 게이지가 오르는지 알린다
  */
 export const CareDock = ({
   stats,
@@ -69,7 +69,7 @@ const CareKey = ({
     // 기다리는 동안에도 눌러서 캐릭터가 하는 말을 듣는다. 다른 돌보기가 재생되는 동안만 막는다.
     <button type="button" {...OWN_SOUND} disabled={isBlocked} onClick={onClick} className="group pointer-events-auto relative flex w-full max-w-24 flex-col items-center transition-opacity disabled:pointer-events-none disabled:opacity-45">
       {isSuggested && (
-        <span className="absolute -top-3 z-1 rounded-full px-2 py-0.5 text-[0.68rem] leading-tight font-bold whitespace-nowrap text-[#3b2620] shadow-[inset_0_1px_0_rgb(255_255_255/0.6),0_2px_4px_rgb(58_34_24/0.3)]" style={{ background: color }}>
+        <span className="absolute -top-3 z-1 rounded-full px-2 py-0.5 text-[0.68rem] leading-tight font-bold whitespace-nowrap text-[#3b2620] shadow-[inset_0_0_0_1.5px_var(--game-line-day)]" style={{ background: color }}>
           {WANTS[gauge]}
         </span>
       )}
@@ -78,8 +78,10 @@ const CareKey = ({
           ×{count}
         </span>
       )}
-      <span className={cx("relative flex size-[3.25rem] items-center justify-center transition-transform", wait > 0 ? "group-active:-rotate-6" : "group-active:translate-y-0.5 group-active:scale-95")}>
-        <span className={cx("game-plate-day absolute inset-0", wait > 0 && "saturate-[0.55]")} style={{ "--plate": color } as CSSProperties} aria-hidden />
+      <span
+        className={cx("game-key relative flex size-[3.25rem] items-center justify-center rounded-full", wait > 0 ? "group-active:-rotate-6" : "group-active:translate-y-0.5")}
+        style={{ "--key": `color-mix(in oklab, ${color} ${wait > 0 ? 22 : 58}%, #fffaf2)` } as CSSProperties}
+      >
         {wait > 0 && <WaitRing done={1 - wait / cooldown} color={color} />}
         <span className={cx("relative flex h-[72%] justify-center", wait > 0 && "scale-[0.86] opacity-50")}>{info.icon}</span>
       </span>
@@ -95,7 +97,7 @@ const CareKey = ({
 /** 다시 돌볼 수 있을 때까지 시계 방향으로 차오르는 고리 */
 const WaitRing = ({ done, color }: { done: number; color: string }) => (
   <svg viewBox="0 0 48 48" className="absolute inset-0 m-auto h-full max-w-full -rotate-90" fill="none" strokeWidth={3.4} strokeLinecap="round" aria-hidden>
-    <circle cx="24" cy="24" r="21.5" className="stroke-[#4a332b]/15" />
-    <circle cx="24" cy="24" r="21.5" pathLength={100} stroke={color} strokeDasharray={`${Math.min(1, Math.max(0.02, done)) * 100} 100`} className="transition-[stroke-dasharray] duration-1000 ease-linear" />
+    <circle cx="24" cy="24" r="20" className="stroke-[#4a332b]/15" />
+    <circle cx="24" cy="24" r="20" pathLength={100} stroke={color} strokeDasharray={`${Math.min(1, Math.max(0.02, done)) * 100} 100`} className="transition-[stroke-dasharray] duration-1000 ease-linear" />
   </svg>
 );

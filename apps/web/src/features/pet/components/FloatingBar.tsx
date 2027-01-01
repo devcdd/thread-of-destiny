@@ -33,14 +33,13 @@ export const FloatingBar = ({ children }: { children: ReactNode }) => {
     if (hidden) scroller.scrollBy({ top: hidden.bottom - barTop + 10, behavior: smoothScroll() });
   }, []);
   return (
-    // 어두운 화면에서는 ink가 밝은 색이라 그림자가 빛처럼 보인다. 그래서 늘 검정으로 드리운다.
     <div
       ref={ref}
       data-floating-bar
       onFocus={() => (hasFocusRef.current = true)}
       // 저장하는 동안 꺼진 버튼은 누르지 않아도 초점을 잃는다. 그때는 막대에 있던 것으로 친다.
       onBlur={({ target }) => (hasFocusRef.current = target.matches(":disabled"))}
-      className="game-tile absolute inset-x-2 bottom-[calc(0.6rem+env(safe-area-inset-bottom))] z-20 flex h-[3.9rem] items-center gap-2 rounded-[1.7rem] px-2 py-1.5 motion-safe:animate-[gift-open_220ms_ease-out]"
+      className="game-tile game-lift absolute inset-x-2 bottom-[calc(0.6rem+env(safe-area-inset-bottom))] z-20 flex h-[3.9rem] items-center gap-2 rounded-[1.7rem] px-2 py-1.5 motion-safe:animate-[gift-open_220ms_ease-out]"
     >
       {children}
     </div>

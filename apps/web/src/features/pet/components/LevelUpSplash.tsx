@@ -19,14 +19,14 @@ export const LevelUpSplash = ({ level, onClaim, onClose }: { level: number; onCl
     return () => clearTimeout(timer);
   }, [closeRef]);
   return (
-    <div role="status" className="splash-level pointer-events-none fixed inset-0 z-[44] flex flex-col items-center pt-[max(7.5rem,19dvh)]" style={{ "--show": `${SHOW_MS}ms` } as CSSProperties}>
+    <div role="status" className="splash-level game-float pointer-events-none fixed inset-0 z-[44] flex flex-col items-center pt-[max(7.5rem,19dvh)]" style={{ "--show": `${SHOW_MS}ms` } as CSSProperties}>
       <span className="sr-only">애정 레벨이 올랐어요. 이제 Lv.{level}이에요</span>
       <div aria-hidden className="relative isolate flex flex-col items-center">
         <span className="gift-rays [--rays:24rem]" />
         <Confetti />
         <SplashWord text="레벨 업!" className="text-[2.6rem]" />
         <span className="splash-medal relative mt-2 flex items-center">
-          <AffectionIcon className="size-24 drop-shadow-[0_4px_5px_rgb(60_24_30/0.4)]" />
+          <AffectionIcon className="size-24" />
           <span className="game-label -ml-1 text-[3.4rem] leading-none font-bold tabular-nums [-webkit-text-stroke-width:7px]">{level}</span>
         </span>
       </div>

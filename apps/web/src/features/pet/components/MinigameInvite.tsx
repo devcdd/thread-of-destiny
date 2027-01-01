@@ -44,7 +44,7 @@ export const MinigameSheet = ({
               onPick(kind);
               close();
             }}
-            className="game-tile flex items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-transform active:translate-y-0.5 disabled:opacity-50"
+            className="game-tile flex items-center gap-3 game-corner px-3 py-2.5 text-left transition-transform active:translate-y-0.5 disabled:opacity-50"
           >
             <Icon className="size-14 shrink-0" />
             <span className="min-w-0">
@@ -79,7 +79,7 @@ export const MinigameInvite = ({ game, partnerName, isPending, onAccept, onQuit 
   return (
     <div
       role="status"
-      className="absolute inset-x-3 top-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)] z-10 mx-auto flex max-w-md items-center gap-2 game-tile rounded-3xl py-2 pr-2 pl-4 text-ink motion-safe:animate-[gift-open_200ms_ease-out]"
+      className="absolute inset-x-3 top-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)] z-10 mx-auto flex max-w-md items-center gap-2 game-float game-tile game-lift rounded-3xl py-2 pr-2 pl-4 text-ink motion-safe:animate-[gift-open_200ms_ease-out]"
     >
       <p className="min-w-0 flex-1 text-[0.9rem] leading-snug font-bold break-keep">
         {isMine ? (

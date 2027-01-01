@@ -11,7 +11,7 @@ export const HistoryList = ({ history, doneOnly = false }: { history?: IPetHisto
       {ACTIONS.filter(({ action }) => !doneOnly || byAction.has(action)).map(({ action, label, icon }) => {
         const item = byAction.get(action);
         return (
-          <li key={action} className={cx("game-tile flex items-center gap-2 rounded-2xl py-2.5 pr-2 pl-2.5", !item && "opacity-60")}>
+          <li key={action} className={cx("game-tile flex items-center gap-2 game-corner py-2.5 pr-2 pl-2.5", !item && "opacity-60")}>
             <span className="flex size-11 shrink-0 items-center justify-center [&>svg]:size-11">{icon}</span>
             <span className="min-w-0 flex-1 leading-tight">
               <span className="block text-[0.82rem] font-bold">{label}</span>

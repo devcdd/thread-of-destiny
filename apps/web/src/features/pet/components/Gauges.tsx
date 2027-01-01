@@ -50,7 +50,7 @@ const Gain = ({ value, color }: { value: number; color: string }) => {
   return (
     <span
       key={gain.key}
-      className="pointer-events-none absolute top-full right-0 z-10 mt-3 rounded-full px-1.5 py-0.5 text-[0.8rem] leading-tight font-bold text-[#2d2b28] tabular-nums shadow-sm motion-safe:animate-[gain-rise_1400ms_ease-out_both]"
+      className="pointer-events-none absolute top-full right-0 z-10 mt-3 rounded-full px-1.5 py-0.5 text-[0.8rem] leading-tight font-bold text-[#2d2b28] tabular-nums motion-safe:animate-[gain-rise_1400ms_ease-out_both]"
       style={{ background: color }}
       aria-hidden
     >

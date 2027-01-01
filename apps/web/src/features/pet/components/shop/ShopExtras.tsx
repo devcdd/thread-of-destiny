@@ -63,7 +63,7 @@ const Ticket = ({ icon, title, description, onClick, children }: { icon: ReactNo
     <button
       type="button"
       onClick={onClick}
-      className="game-tile flex w-full items-center gap-3 rounded-2xl px-3 py-2.5 text-left transition-[translate] active:translate-y-0.5"
+      className="game-tile flex w-full items-center gap-3 game-corner px-3 py-2.5 text-left transition-[translate] active:translate-y-0.5"
     >
       {icon}
       <span className="min-w-0 flex-1">

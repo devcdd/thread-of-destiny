@@ -394,7 +394,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
         )}
 
         {hasHint && !isTalking && !invite && !board && !finding.shown && (
-          <p className="pointer-events-none absolute inset-x-0 top-[calc(max(0.75rem,env(safe-area-inset-top))+4rem)] z-10 mx-auto w-fit max-w-[calc(100%-1.5rem)] rounded-full bg-[#4a2f28]/80 px-4 py-2 text-center text-[0.82rem] text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.25),0_4px_10px_rgb(58_34_24/0.3)]">
+          <p className="pointer-events-none absolute inset-x-0 top-[calc(max(0.75rem,env(safe-area-inset-top))+4rem)] z-10 mx-auto w-fit max-w-[calc(100%-1.5rem)] rounded-full bg-[#4a2f28]/80 px-4 py-2 text-center text-[0.82rem] text-white">
             조이스틱으로 걷거나, 가고 싶은 곳을 눌러요
           </p>
         )}

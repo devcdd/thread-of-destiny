@@ -95,7 +95,7 @@ export const MinigamePanel = ({
       aria-label={MINIGAME_LABELS[game.kind]}
       className={cx(
         // 둥근 모서리 뒤로 바탕색이 비치지 않게 장면 위로 조금 겹친다.
-        "relative z-10 -mt-5 flex shrink-0 flex-col items-center gap-2 rounded-t-[1.75rem] bg-paper px-3 pt-2.5 pb-[max(0.6rem,env(safe-area-inset-bottom))] text-ink shadow-[inset_0_2px_0_rgb(255_255_255/0.65),0_-5px_14px_rgb(58_34_24/0.26)] dark:shadow-[inset_0_2px_0_rgb(255_255_255/0.12),0_-5px_14px_rgb(0_0_0/0.4)]",
+        "relative z-10 -mt-5 flex shrink-0 flex-col items-center gap-2 rounded-t-[1.75rem] bg-paper px-3 pt-2.5 pb-[max(0.6rem,env(safe-area-inset-bottom))] text-ink shadow-[0_0_0_2px_var(--game-line-day)]",
         "lying:mt-0 lying:w-76 lying:justify-center lying:rounded-none",
       )}
     >

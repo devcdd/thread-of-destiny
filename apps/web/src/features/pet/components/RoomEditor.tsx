@@ -259,7 +259,7 @@ export const RoomEditor = ({
       <div
         ref={trayRef}
         className={cx(
-          "relative z-10 -mt-4 shrink-0 rounded-t-3xl bg-paper pt-1.5 pb-[max(0.6rem,env(safe-area-inset-bottom))] shadow-[0_-4px_16px_rgba(45,43,40,0.12)]",
+          "relative z-10 -mt-4 shrink-0 rounded-t-3xl bg-paper pt-1.5 pb-[max(0.6rem,env(safe-area-inset-bottom))] shadow-[0_0_0_2px_var(--game-line-day)]",
           "lying:mt-0 lying:flex lying:w-72 lying:flex-col lying:rounded-none lying:pr-[env(safe-area-inset-right)]",
           phase === "opening" && "animate-[sheet-up_cubic-bezier(0.32,0.72,0,1)_backwards]",
           phase === "closing" && "animate-[sheet-down_cubic-bezier(0.32,0.72,0,1)_forwards]",
@@ -369,8 +369,8 @@ const FurnitureTray = ({
               if (!wasTaken) (isAllPlaced ? onFind : onAdd)(name);
             }}
             className={cx(
-              "relative flex w-20 shrink-0 flex-col items-center rounded-2xl pt-1.5 pb-1 transition-transform select-none [-webkit-touch-callout:none] active:translate-y-0.5 lying:w-[calc((100%-1rem)/3)]",
-              isAllPlaced ? "bg-ink/6 shadow-[inset_0_1px_3px_rgb(58_34_24/0.2)]" : "game-tile",
+              "relative flex w-20 shrink-0 flex-col items-center game-corner pt-1.5 pb-1 transition-transform select-none [-webkit-touch-callout:none] active:translate-y-0.5 lying:w-[calc((100%-1rem)/3)]",
+              isAllPlaced ? "bg-ink/8" : "game-tile",
               selectedName === name && "ring-2 ring-thread",
             )}
           >
@@ -379,7 +379,7 @@ const FurnitureTray = ({
             </span>
             <span className={cx("w-full truncate px-1 text-center text-[0.72rem] leading-5", isAllPlaced && "text-muted")}>{isAllPlaced ? "놓았어요" : FURNITURE_LABELS[name]}</span>
             {isGift && <span className="absolute top-1 left-1 rounded-full bg-thread px-1.5 text-[0.65rem] leading-4 font-bold text-paper">선물</span>}
-            {left > 1 && <span className="absolute top-1 right-1 min-w-5 rounded-full bg-[#e8695a] px-1.5 text-center text-[0.72rem] leading-5 font-bold text-white shadow-[0_1px_2px_rgb(58_34_24/0.35)]">{left}</span>}
+            {left > 1 && <span className="absolute top-1 right-1 min-w-5 rounded-full bg-[#e8695a] px-1.5 text-center text-[0.72rem] leading-5 font-bold text-white">{left}</span>}
           </button>
         );
       })}
@@ -415,7 +415,7 @@ const ShopTile = ({ onClick }: { onClick: () => void }) => (
   <button
     type="button"
     onClick={onClick}
-    className="flex min-h-22 w-20 shrink-0 flex-col items-center justify-center gap-0.5 rounded-2xl border border-dashed border-ink/30 text-[0.72rem] leading-tight text-muted active:scale-95 lying:w-[calc((100%-1rem)/3)]"
+    className="flex min-h-22 w-20 shrink-0 flex-col items-center justify-center gap-0.5 game-corner border-[1.5px] border-dashed border-(--game-line) text-[0.72rem] leading-tight text-muted active:scale-95 lying:w-[calc((100%-1rem)/3)]"
   >
     <ShopIcon className="size-7" />
     상점 가기

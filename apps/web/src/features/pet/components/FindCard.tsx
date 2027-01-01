@@ -43,7 +43,7 @@ export const FindCard = ({ find: { item, mine }, partnerName, className, onClose
         <button
           type="button"
           className={cx(
-            "game-float game-tile pointer-events-auto motion-safe:animate-[gift-open_260ms_ease-out] relative flex items-center rounded-3xl text-left",
+            "game-float game-tile game-lift pointer-events-auto motion-safe:animate-[gift-open_260ms_ease-out] relative flex items-center rounded-3xl text-left",
             mine ? "gap-3 py-2.5 pr-5 pl-3" : "gap-2 py-1.5 pr-4 pl-2",
             isRare && "[--tile:#ffe9a8]",
           )}

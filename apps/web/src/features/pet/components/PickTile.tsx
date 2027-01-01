@@ -32,8 +32,8 @@ export const PickTile = ({
     data-gifted={(isGifted && !isOn) || undefined}
     onClick={onClick}
     className={cx(
-      "game-tile relative flex min-w-0 flex-col overflow-hidden rounded-2xl border border-line active:scale-95",
-      isOn ? "game-picked" : "hover:border-ink/30",
+      "game-tile relative flex min-w-0 flex-col overflow-hidden game-corner active:scale-95",
+      isOn && "game-picked",
     )}
   >
     {children}

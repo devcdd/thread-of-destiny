@@ -12,9 +12,9 @@ export const IconTab = ({ label, text = label, isOn, onClick, children }: { labe
     aria-label={label}
     onClick={onClick}
     className={cx(
-      "flex min-w-0 flex-1 flex-col items-center rounded-xl pt-1 pb-0.5 active:scale-95",
+      "flex min-w-0 flex-1 flex-col items-center game-corner pt-1 pb-0.5 active:scale-95",
       TAP_AREA_Y,
-      isOn ? "game-tile font-bold" : "text-muted",
+      isOn ? "game-key font-bold [--key:#ffb65c]" : "text-muted",
     )}
   >
     {/* 버튼째 흐리게 하면 작은 이름이 잘 안 읽혀서 그림만 흐리게 한다. */}

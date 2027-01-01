@@ -254,15 +254,17 @@ export const PetStage = ({
   );
 };
 
-/** 테두리 없이 옅은 그림자만 둔 말풍선. 만나기의 말풍선(meetPainter)과 같은 모양이다. 꼬리는 캐릭터 머리를 가리키고, 말풍선이 발밑에 있으면 위로 뒤집는다 */
+/** 버튼과 같은 잉크 선을 두른 말풍선. 꼬리는 캐릭터 머리를 가리키고, 말풍선이 발밑에 있으면 위로 뒤집는다 */
 const SpeechBubble = ({ text }: { text: string }) => (
-  <p className="relative mb-[3px] origin-bottom rounded-[18px] bg-white px-[15px] py-[8px] text-[15px] leading-[20px] font-bold whitespace-nowrap text-[#2d2b28] drop-shadow-[0_2px_4px_rgb(45_43_40/0.28)] group-data-below:mt-[3px] group-data-below:mb-0 group-data-below:origin-top motion-safe:animate-[gift-open_250ms_ease-out]">
+  <p className="relative mb-[3px] origin-bottom rounded-[18px] bg-white px-[15px] py-[8px] text-[15px] leading-[20px] font-bold whitespace-nowrap text-[#2d2b28] shadow-[inset_0_0_0_1.5px_var(--game-line-day)] group-data-below:mt-[3px] group-data-below:mb-0 group-data-below:origin-top motion-safe:animate-[gift-open_250ms_ease-out]">
     <svg
-      viewBox="-9 -1 18 9"
-      className="absolute top-full left-[calc(50%+var(--tail,0px))] -mt-px h-[9px] w-[18px] -translate-x-1/2 group-data-below:top-auto group-data-below:bottom-full group-data-below:mt-0 group-data-below:-mb-px group-data-below:-scale-y-100"
+      viewBox="-9 -3 18 12"
+      className="absolute top-full left-[calc(50%+var(--tail,0px))] -mt-[3px] h-[12px] w-[18px] -translate-x-1/2 group-data-below:top-auto group-data-below:bottom-full group-data-below:mt-0 group-data-below:-mb-[3px] group-data-below:-scale-y-100"
       aria-hidden
     >
-      <path d="M9-1V0C4.5 0 3.5 8 0 8S-4.5 0-9 0V-1Z" fill="#ffffff" />
+      {/* 말풍선의 아래 선을 덮어야 꼬리와 한 면으로 이어진다. */}
+      <path d="M7.5-3V-.6C4.5-.4 3.3 8 0 8S-4.5-.4-7.5-.6V-3Z" fill="#ffffff" />
+      <path d="M8-.75C4.5-.75 3.3 8 0 8S-4.5-.75-8-.75" className="stroke-(--game-line-day)" fill="none" strokeWidth={1.5} />
     </svg>
     {text}
   </p>

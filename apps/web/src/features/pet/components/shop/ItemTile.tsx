@@ -34,8 +34,8 @@ export const ItemTile = memo(({
       aria-pressed={isPicked}
       onClick={() => onToggle(id)}
       className={cx(
-        "game-tile relative flex h-full w-full flex-col items-center overflow-hidden rounded-2xl border border-line pb-1 text-center active:scale-95",
-        isPicked ? "game-picked" : "hover:border-ink/30",
+        "game-tile relative flex h-full w-full flex-col items-center overflow-hidden game-corner pb-1 text-center active:scale-95",
+        isPicked && "game-picked",
       )}
     >
       <ItemThumb id={id} spec={spec} home={home} className="w-full rounded-none!" />

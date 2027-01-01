@@ -81,7 +81,7 @@ export const VenueSheet = ({
                       style={spotStyle(id)}
                     >
                       {isHere && <span aria-hidden className="map-ring" />}
-                      <span className={cx("relative max-w-full truncate rounded-full px-2.5 py-0.5 text-[0.82rem] font-bold", isHere ? "game-key [--key:#ffb65c]" : "game-tile text-[#4a332b] [--tile:#fffaf2]")}>{venueLabelOf(id, partnerName)}</span>
+                      <span className={cx("game-key relative max-w-full truncate rounded-full px-2.5 py-0.5 text-[0.82rem] font-bold", isHere && "[--key:#ffb65c]")}>{venueLabelOf(id, partnerName)}</span>
                     </button>
                   );
                 })}

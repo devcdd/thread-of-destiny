@@ -74,7 +74,7 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
   };
   const bubble = cx(
     "flex items-center gap-1.5 rounded-3xl px-4 py-2 text-center text-[0.9rem] break-keep",
-    isGame ? cx("game-page game-tile font-bold", isProblem && "text-thread!") : cx("text-paper shadow-lg shadow-black/20", isProblem ? "bg-thread" : "bg-ink"),
+    isGame ? cx("game-page game-tile game-lift font-bold", isProblem && "text-thread!") : cx("text-paper shadow-lg shadow-black/20", isProblem ? "bg-thread" : "bg-ink"),
   );
   const content = toast && (
     <>

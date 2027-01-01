@@ -1,34 +1,13 @@
-import { isValidElement, useId, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode, type Ref } from "react";
-import { useIsRelief } from "@/features/pet/relief";
-import { cx, YarnIcon } from "@/shared/ui/ui";
+import { useId, type ComponentProps, type ReactNode } from "react";
+import { cx } from "@/shared/ui/ui";
 
 export const INK = "#2d2b28";
 
-/** 같은 그림인지 알아보는 글. 부모가 다시 그려질 때마다 children이 새로 만들어져서 내용으로 견준다 */
-const markOf = (node: ReactNode): string => {
-  if (Array.isArray(node)) return node.map(markOf).join();
-  if (!isValidElement<Record<string, unknown>>(node)) return String(node ?? "");
-  const { children, ...props } = node.props;
-  return `${typeof node.type === "string" ? node.type : ""}${JSON.stringify(props)}${markOf(children as ReactNode)}`;
-};
-
-/** 이만큼(ms) 기다려도 구운 그림이 나오지 않으면 SVG를 보인다 */
-const BAKE_WAIT_MS = 600;
-/** 한 번 받은 뒤로는 이미 구운 아이콘을 첫 화면부터 바로 놓는다 */
-let baker: typeof import("@/features/pet/doodleBaker") | undefined;
-
-interface IDoodleProps {
-  children: ReactNode;
-  className?: string;
-}
-
-/** 앱에서 쓰는 손그림 아이콘. 연인 키우기에서는 볼록하게 구운 그림으로, 다른 화면과 위젯, 네이티브 지도에서는 SVG로 그린다 */
-export const Doodle = (props: IDoodleProps) => (useIsRelief() ? <ReliefDoodle {...props} /> : <FlatDoodle {...props} />);
-
-const FlatDoodle = ({ children, className = "size-10", ref }: IDoodleProps & { ref?: Ref<SVGSVGElement> }) => {
+/** 앱에서 쓰는 손그림 아이콘. 위젯과 네이티브 지도는 SVG 글로 바꿔 쓰고 CSS가 닿지 않아서 선 색을 속성으로 적는다 */
+export const Doodle = ({ children, className = "size-10" }: { children: ReactNode; className?: string }) => {
   const id = `doodle${useId().replace(/[^a-zA-Z0-9]/g, "")}`;
   return (
-    <svg ref={ref} viewBox="0 0 48 48" className={className} fill="none" stroke={INK} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
+    <svg viewBox="0 0 48 48" className={cx("doodle", className)} fill="none" stroke={INK} strokeWidth={2.6} strokeLinecap="round" strokeLinejoin="round" aria-hidden>
       <defs>
         <filter id={id} x="-10%" y="-10%" width="120%" height="120%">
           <feTurbulence type="fractalNoise" baseFrequency="0.06" numOctaves={2} seed={4} result="n" />
@@ -37,56 +16,6 @@ const FlatDoodle = ({ children, className = "size-10", ref }: IDoodleProps & { r
       </defs>
       <g filter={`url(#${id})`}>{children}</g>
     </svg>
-  );
-};
-
-/** SVG로 자리를 잡아 두고, 볼록하게 구운 그림이 나오면 바꾼다. 납작한 그림이 번쩍이지 않게 굽는 동안에는 SVG를 숨긴다 */
-const ReliefDoodle = ({ children, className = "size-10" }: IDoodleProps) => {
-  const svgRef = useRef<SVGSVGElement>(null);
-  const canvasRef = useRef<HTMLCanvasElement>(null);
-  const [baked, setBaked] = useState<{ mark: string; icon: HTMLCanvasElement }>();
-  const mark = markOf(children);
-  const childrenRef = useRef(children);
-  useLayoutEffect(() => {
-    childrenRef.current = children;
-  });
-  useLayoutEffect(() => {
-    let isGone = false;
-    let stop: (() => void) | void;
-    const svg = svgRef.current;
-    const width = (svg ?? canvasRef.current)?.clientWidth ?? 0;
-    const show = () => void (svg && (svg.style.opacity = ""));
-    const begin = () => {
-      stop = baker?.bakeDoodle(childrenRef.current, width, icon => {
-        if (isGone) return;
-        if (icon) setBaked({ mark, icon });
-        else show();
-      });
-    };
-    if (svg) svg.style.opacity = "0";
-    const giveUp = setTimeout(show, BAKE_WAIT_MS);
-    if (baker) begin();
-    else
-      import("@/features/pet/doodleBaker").then(loaded => {
-        baker = loaded;
-        if (!isGone) begin();
-      }, show);
-    return () => {
-      isGone = true;
-      clearTimeout(giveUp);
-      stop?.();
-      show();
-    };
-  }, [mark]);
-  const icon = baked?.mark === mark ? baked.icon : undefined;
-  useLayoutEffect(() => {
-    if (icon) canvasRef.current?.getContext("2d")?.drawImage(icon, 0, 0);
-  }, [icon]);
-  if (icon) return <canvas ref={canvasRef} width={icon.width} height={icon.height} className={className} aria-hidden />;
-  return (
-    <FlatDoodle ref={svgRef} className={className}>
-      {children}
-    </FlatDoodle>
   );
 };
 
@@ -420,22 +349,18 @@ export const DoodleBlob = ({ className, fill = "#ffffff" }: { className?: string
   </Doodle>
 );
 
-/** 화면 위에 띄우는 동그라미 버튼. 연인 키우기에서는 볼록한 버튼, 지도와 채팅에서는 삐뚤빼뚤한 손그림 버튼이다. fill로 켜진 상태를 칠한다 */
-export const DoodleButton = ({ label, fill, className, style, children, ...props }: { label: string; fill?: string } & Omit<ComponentProps<"button">, "type" | "aria-label">) => {
-  const isRelief = useIsRelief();
-  return (
-    <button
-      type="button"
-      aria-label={label}
-      className={cx("relative flex size-12 items-center justify-center", isRelief ? "game-key rounded-full" : "drop-shadow-sm active:scale-90", className)}
-      style={isRelief && fill ? ({ ...style, "--key": fill } as ComponentProps<"button">["style"]) : style}
-      {...props}
-    >
-      {!isRelief && <DoodleBlob className="absolute inset-0 size-full" fill={fill} />}
-      <span className="relative">{children}</span>
-    </button>
-  );
-};
+/** 화면 위에 띄우는 동그라미 버튼. 연인 키우기에서는 옆의 알약 모양 버튼과 같은 game-key, 지도와 채팅에서는 삐뚤빼뚤한 손그림이다. fill로 켜진 상태를 칠한다 */
+export const DoodleButton = ({ label, fill, className, children, ...props }: { label: string; fill?: string } & Omit<ComponentProps<"button">, "type" | "aria-label">) => (
+  <button
+    type="button"
+    aria-label={label}
+    className={cx("relative flex size-12 items-center justify-center rounded-full drop-shadow-sm active:scale-90 game:game-key game:drop-shadow-none game:active:scale-100", className)}
+    {...props}
+  >
+    <DoodleBlob className="absolute inset-0 size-full game:hidden" fill={fill} />
+    <span className="relative">{children}</span>
+  </button>
+);
 
 /** 애정 레벨. 반짝이는 분홍 하트에 초록 잎이 하나 돋아 있다. 잎은 경험치 바 색과 같다 */
 export const AffectionIcon = ({ className }: { className?: string }) => (
@@ -460,26 +385,18 @@ export const PadlockIcon = ({ className }: { className?: string }) => (
   </Doodle>
 );
 
-/** 실타래. 연인 키우기에서는 YarnIcon과 같은 모양을 부풀려 그리고, 다른 화면에서는 YarnIcon을 그대로 쓴다 */
-export const YarnBallIcon = ({ className }: { className?: string }) => (useIsRelief() ? <ReliefYarnBall className={className} /> : <YarnIcon className={className} />);
-
-const ReliefYarnBall = ({ className }: { className?: string }) => (
+/** 실타래. 다른 아이콘처럼 잉크 선을 둘렀다. 연인 키우기 밖에서는 YarnIcon을 쓴다 */
+export const YarnBallIcon = ({ className }: { className?: string }) => (
   <Doodle className={className}>
-    <path d="M32.6 33.4c3 2.4 3.2 5.8 6.6 7 2.2.8 4.2 0 5.2-1.4" stroke="#c93f37" strokeWidth={3.6} />
-    <circle cx="22" cy="22" r="17.4" fill="#e2564b" />
-    <g stroke="#a62d29" strokeWidth={1.5}>
-      <path d="M6.4 16.6c7.4 3.6 20.6 3.2 29.4-3" />
-      <path d="M4.8 25.4c8 5 24 4.6 34-4.6" />
-      <path d="M9.6 35c6.4-10 17-20.8 26.4-24.2" />
-      <path d="M17.4 38.6c2.8-10.6 10-21.8 19.4-26" />
+    <path d="M31 34c3.4 1.6 3.6 5.6 7.4 6.4 2.4.5 4.4-.5 5.2-2.4" strokeWidth={6.6} />
+    <path d="M31 34c3.4 1.6 3.6 5.6 7.4 6.4 2.4.5 4.4-.5 5.2-2.4" stroke="#e2564b" strokeWidth={2.6} />
+    <circle cx="21.6" cy="21.6" r="16.8" fill="#e2564b" />
+    <g stroke="#ffd9cf" strokeWidth={2.2}>
+      <path d="M8 15.6c7.4 3.4 19 2.8 27-3.4" />
+      <path d="M6.6 24.4c8 4.6 22.4 4 31-4.8" />
+      <path d="M11.6 33.6c6-9.6 15.6-18.6 24-22.4" />
+      <path d="M19.4 37.2c2.6-10 9-19.6 17.4-23.8" />
     </g>
-    <g stroke="#ff9c8c" strokeWidth={2.1}>
-      <path d="M7 14c7 3.4 19.8 3 28-2.8" />
-      <path d="M5 22.4c7.8 5 23.6 4.4 33.4-4.6" />
-      <path d="M7.8 32.6c6.2-9.8 16.6-20.2 26-23.6" />
-      <path d="M14.6 37.6c2.8-10.4 9.8-21.4 19-25.6" />
-    </g>
-    <path d="M12.2 11.6c1.8-1.6 3.8-2.4 6-2.8" stroke="#ffffff" strokeWidth={2.4} strokeOpacity={0.75} />
   </Doodle>
 );
 

@@ -84,7 +84,7 @@ const CALM_STATS: IPet["stats"] = { fullness: 80, energy: 80, happiness: 80 };
 /** 내 캐릭터 화면 아래에 띄우는 안내 칸. 방은 테마를 타지 않아서 어두운 화면에서도 밝은 색으로 둔다. 낮은 화면에서 방을 밀어내지 않게 화면 높이의 40%까지만 커지고 그 안에서 스크롤한다 */
 const NoteCard = ({ children }: { children: ReactNode }) => (
   <div className="px-2.5 pb-[max(0.6rem,env(safe-area-inset-bottom))]">
-    <div className="pointer-events-auto game-float game-tile max-h-[40dvh] overflow-y-auto overscroll-contain rounded-3xl px-4 py-3.5">{children}</div>
+    <div className="pointer-events-auto game-float game-tile game-lift max-h-[40dvh] overflow-y-auto overscroll-contain rounded-3xl px-4 py-3.5">{children}</div>
   </div>
 );
 
@@ -300,7 +300,7 @@ const MoodPicker = ({
               setSelected(info.mood);
             }}
             className={cx(
-              "game-tile flex flex-col items-center rounded-2xl pt-1 pb-1.5 transition-transform active:scale-95 disabled:opacity-60",
+              "game-tile flex flex-col items-center game-corner pt-1 pb-1.5 transition-transform active:scale-95 disabled:opacity-60",
               selected === info.mood && "game-picked",
             )}
           >

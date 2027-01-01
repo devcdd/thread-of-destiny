@@ -29,7 +29,7 @@ export const AcquiredSplash = ({ ids, isGift, caption, spec, home, onClose }: Om
   const shown = ids.slice(0, SHOWN_MAX);
   const rest = ids.length - shown.length;
   return (
-    <div role="status" className="splash-level pointer-events-none fixed inset-x-0 top-[44dvh] bottom-0 z-[44] flex flex-col items-center justify-center pb-[8dvh] [--veil-y:48%]" style={{ "--show": `${SHOW_MS}ms` } as CSSProperties}>
+    <div role="status" className="splash-level game-float pointer-events-none fixed inset-x-0 top-[44dvh] bottom-0 z-[44] flex flex-col items-center justify-center pb-[8dvh] [--veil-y:48%]" style={{ "--show": `${SHOW_MS}ms` } as CSSProperties}>
       <div className="relative isolate flex flex-col items-center">
         <span aria-hidden className="gift-rays [--rays:25rem]" />
         <Confetti delay={160} />
@@ -44,7 +44,7 @@ export const AcquiredSplash = ({ ids, isGift, caption, spec, home, onClose }: Om
             </li>
           ))}
         </ul>
-        <p className="splash-medal mt-3 text-[0.95rem] font-bold text-[#fff3dc] [text-shadow:0_1.5px_3px_rgb(50_16_30/0.8)]" style={{ animationDelay: "620ms" }}>
+        <p className="splash-medal game-label mt-3 text-[0.95rem] font-bold" style={{ animationDelay: "620ms" }}>
           {rest > 0 && `외 ${rest}개, `}
           {caption}
         </p>

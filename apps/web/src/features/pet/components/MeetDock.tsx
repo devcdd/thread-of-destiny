@@ -25,7 +25,7 @@ const DUOS: readonly { name: TDuo; label: string; Icon: TIcon }[] = [
   { name: "five", label: "하이파이브", Icon: FiveIcon },
 ];
 
-/** 볼록한 동그라미 버튼. 이름은 풍경 위에 바로 얹는다 */
+/** 동그라미 버튼. 이름은 풍경 위에 바로 얹는다 */
 const DockButton = ({ label, isOn, isExpanded, onPress, className, children }: { label: string; isOn?: boolean; isExpanded?: boolean; onPress: () => void; className?: string; children: ReactNode }) => (
   <button type="button" aria-pressed={isOn} aria-expanded={isExpanded} className={cx("group flex h-15 flex-col items-center", className)} {...usePress(onPress)}>
     <span className={cx("game-key relative flex size-12 items-center justify-center rounded-full group-active:translate-y-0.5", (isOn || isExpanded) && "[--key:#ffb9c9]")}>{children}</span>

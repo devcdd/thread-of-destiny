@@ -173,7 +173,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
                 TAP_AREA_Y,
                 // "나"는 한 글자라 좁아서 화면 끝까지 누르는 자리를 넓힌다.
                 value === "partner" ? "min-w-0" : "shrink-0 after:-right-3.5",
-                view === value ? "bg-linear-to-b from-[#ffcf8c] to-[#ffb052] font-bold text-[#4a332b] shadow-[inset_0_1.5px_0_rgb(255_255_255/0.75),inset_0_-2px_2px_rgb(140_82_50/0.22),0_1px_2px_rgb(58_34_24/0.3)]" : "text-[#4a332b]/75",
+                view === value ? "bg-[#ffb65c] font-bold text-[#4a332b]" : "text-[#4a332b]/75",
               )}
             >
               {/* 고른 탭만 굵게 바뀌어도 폭이 그대로이게 굵은 글씨 폭을 늘 잡아 둔다. */}
