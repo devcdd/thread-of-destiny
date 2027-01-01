@@ -22,6 +22,15 @@ describe("되돌리기 기록", () => {
     expect(change(history, "CROWN")).toBe(history);
   });
 
+  it("슬라이더를 미는 동안 지나간 모습은 쌓지 않고 밀기 전으로 한 번에 되돌린다", () => {
+    const slide = (history: ReturnType<typeof startHistory<string>>, ...drafts: string[]) => drafts.reduce((prev, draft, i) => changeDraft(prev, draft, isSame, i > 0), history);
+    const once = slide(startHistory("170"), "171", "172", "180");
+    expect(once).toEqual({ saved: "170", draft: "180", past: ["170"] });
+    const twice = slide(once, "179", "175");
+    expect(undoDraft(twice).draft).toBe("180");
+    expect(undoDraft(undoDraft(twice)).draft).toBe("170");
+  });
+
   it("되돌린 뒤 다시 바꾸면 되돌린 자리에서 이어서 쌓는다", () => {
     const history = change(undoDraft(change(startHistory("비니"), "베레모", "왕관")), "고깔");
     expect(history.past).toEqual(["비니", "베레모"]);

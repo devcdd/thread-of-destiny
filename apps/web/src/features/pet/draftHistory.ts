@@ -16,9 +16,9 @@ export interface IDraftHistory<T> {
 
 export const startHistory = <T>(saved: T): IDraftHistory<T> => ({ saved, draft: saved, past: [] });
 
-/** 모습을 바꾸고 앞 모습을 쌓는다. 같은 모습이면 쌓지 않는다 */
-export const changeDraft = <T>(history: IDraftHistory<T>, draft: T, isSame: TIsSame<T>): IDraftHistory<T> =>
-  isSame(history.draft, draft) ? history : { ...history, draft, past: [...history.past, history.draft].slice(-UNDO_LIMIT) };
+/** 모습을 바꾸고 앞 모습을 쌓는다. 같은 모습이면 쌓지 않는다. isSliding이면 슬라이더를 미는 중이라, 지나간 값을 쌓지 않고 밀기 전으로 한 번에 되돌린다 */
+export const changeDraft = <T>(history: IDraftHistory<T>, draft: T, isSame: TIsSame<T>, isSliding = false): IDraftHistory<T> =>
+  isSame(history.draft, draft) ? history : isSliding && history.past.length > 0 ? { ...history, draft } : { ...history, draft, past: [...history.past, history.draft].slice(-UNDO_LIMIT) };
 
 export const undoDraft = <T>(history: IDraftHistory<T>): IDraftHistory<T> =>
   history.past.length === 0 ? history : { ...history, draft: history.past.at(-1)!, past: history.past.slice(0, -1) };
@@ -35,7 +35,7 @@ export const useDraftHistory = <T>(saved: T, isSame: TIsSame<T>) => {
   const [stored, setHistory] = useState(() => startHistory(saved));
   const history = syncSaved(stored, saved, isSame);
   if (history !== stored) setHistory(history);
-  const change = (draft: T) => setHistory(prev => changeDraft(prev, draft, isSame));
+  const change = (draft: T, isSliding = false) => setHistory(prev => changeDraft(prev, draft, isSame, isSliding));
   return {
     draft: history.draft,
     /** 저장된 모습과 다른지 */

@@ -630,6 +630,31 @@ body {
   background: color-mix(in oklab, var(--fill) 84%, var(--game-fade));
 }
 
+/* 밀어서 값을 고르는 입력. 받침과 손잡이 그림은 컴포넌트가 그리고, 여기서는 누르는 자리만 44px로 남긴 투명한 손잡이를 둔다 */
+@utility game-slider {
+  appearance: none;
+  background: transparent;
+  outline: none;
+  cursor: pointer;
+  touch-action: pan-y;
+  &::-webkit-slider-runnable-track {
+    height: 2.75rem;
+    background: transparent;
+  }
+  &::-webkit-slider-thumb {
+    appearance: none;
+    width: 2.75rem;
+    height: 2.75rem;
+    background: transparent;
+  }
+  &::-moz-range-thumb {
+    width: 2.75rem;
+    height: 2.75rem;
+    border: 0;
+    background: transparent;
+  }
+}
+
 /* 방과 만나기 장소 위에도 뜨는 버튼. 배경에 묻히지 않게 밝은 면에 잉크 선을 두르고, 누르면 그림자 위로 내려앉는다. 색은 --key로 바꾼다 */
 @utility game-key {
   --doodle-ink: var(--game-line-day);

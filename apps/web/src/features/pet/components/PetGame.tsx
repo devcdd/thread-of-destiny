@@ -532,6 +532,7 @@ export const PetGame = ({
                 priceOf={id => prices.get(id)}
                 gifted={gifted}
                 hasBackHair={pet.gender !== "male"}
+                mineHeight={mineLook?.spec.height}
               />
               <DraftBar
                 history={look}

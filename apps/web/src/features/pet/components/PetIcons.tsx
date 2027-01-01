@@ -125,6 +125,15 @@ export const HairIcon = ({ className }: { className?: string }) => (
   </Doodle>
 );
 
+/** 키 분류. 눈금자 옆에 위아래로 늘이는 화살표 */
+export const HeightIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M9.4 7.6h13.8v32.8H9.4Z" fill="#ffd977" />
+    <path d="M23.2 14.2h-6M23.2 20.8h-8.4M23.2 27.4h-6M23.2 34h-8.4" strokeWidth={2.2} />
+    <path d="M34.4 10.4v27.2M29 15.8l5.4-5.8 5.4 5.8M29 32.2l5.4 5.8 5.4-5.8" />
+  </Doodle>
+);
+
 /** 안경 분류. 짙은 알이 반짝이는 선글라스 */
 export const GlassesIcon = ({ className }: { className?: string }) => (
   <Doodle className={className}>

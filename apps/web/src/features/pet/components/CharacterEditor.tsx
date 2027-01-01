@@ -3,16 +3,20 @@ import { Button } from "@/shared/ui/ui";
 import { lookViewOf, pressTile, rememberWorn, type ILookColor, type ILookGroup, type TLastWorn, type TLookTab } from "@/features/pet/lookTabs";
 import { useScrollToPicked } from "@/features/pet/panelScroll";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
+import { BASE_HEIGHT } from "@/features/pet/stature";
 import { isSameLook, itemId, tabLabelOf, WEAR_TABS } from "@/features/pet/wardrobe";
 import { CategoryBar, type ICategory } from "./CategoryBar";
 import { Character } from "./Character";
-import { CapIcon, FaceIcon, GlassesIcon, HairIcon, HandIcon, LockIcon, ShirtIcon, ShoesIcon, ShortsIcon } from "./PetIcons";
+import { HeightPicker } from "./HeightPicker";
+import { CapIcon, FaceIcon, GlassesIcon, HairIcon, HandIcon, HeightIcon, LockIcon, ShirtIcon, ShoesIcon, ShortsIcon } from "./PetIcons";
 import { LazyArt, PickTile } from "./PickTile";
 import { WornRow } from "./WornRow";
 
-const TABS: (ICategory & { label: TLookTab })[] = [
+/** 키는 칸에서 고르지 않고 슬라이더로 정해서 lookTabs에 없다 */
+const TABS: (ICategory & { label: TLookTab | "키" })[] = [
   { label: "머리", icon: HairIcon },
   { label: "얼굴", icon: FaceIcon },
+  { label: "키", icon: HeightIcon },
   { label: "모자", icon: CapIcon },
   { label: "안경", icon: GlassesIcon },
   { label: "상의", icon: ShirtIcon },
@@ -23,7 +27,7 @@ const TABS: (ICategory & { label: TLookTab })[] = [
 const tabOf = (label?: string) => TABS.find(tab => tab.label === label) ?? TABS[0]!;
 
 /** 고른 것의 이름과 색 줄을 두지 않는 분류. 고를 색이 없거나 색이 곧 칸이다 */
-const TABS_WITHOUT_ROW = new Set<TLookTab>(["얼굴", "신발"]);
+const TABS_WITHOUT_ROW = new Set<string>(["얼굴", "신발"]);
 
 /** 분류를 바꾸자마자 그릴 칸 수. 넓은 화면(6열)에서 처음 보이는 네 줄이다 */
 const EAGER_TILES = 24;
@@ -40,9 +44,10 @@ export const CharacterEditor = ({
   priceOf,
   gifted,
   hasBackHair = true,
+  mineHeight,
 }: {
   spec: ICharacterSpec;
-  onChange: (spec: ICharacterSpec) => void;
+  onChange: (spec: ICharacterSpec, isSliding?: boolean) => void;
   canWear: (id: string) => boolean;
   /** 상점에서 파는 값. 팔지 않는 것이면 undefined다 */
   priceOf: (id: string) => number | undefined;
@@ -50,11 +55,13 @@ export const CharacterEditor = ({
   gifted: string[];
   /** false면 뒷머리를 숨긴다. 남자 캐릭터는 뒷머리가 없다 */
   hasBackHair?: boolean;
+  /** 상대가 키우는 내 캐릭터의 키. 키를 고를 때 견줘 준다 */
+  mineHeight?: number;
 }) => {
   const [tab, setTab] = useState(() => tabOf(gifted.map(id => tabLabelOf(id, WEAR_TABS)).find(label => label !== undefined)));
   const [last, setLast] = useState<TLastWorn>({});
   const bodyRef = useScrollToPicked(tab.label);
-  const view = lookViewOf(tab.label, spec, { hasBackHair, last });
+  const view = tab.label === "키" ? undefined : lookViewOf(tab.label, spec, { hasBackHair, last });
 
   const wear = (next: ICharacterSpec) => {
     setLast(prev => rememberWorn(prev, spec));
@@ -65,18 +72,19 @@ export const CharacterEditor = ({
   return (
     <>
       <CategoryBar label="외형 분류" items={TABS} value={tab.label} onChange={label => setTab(tabOf(label))}>
-        {!view.blocked && !TABS_WITHOUT_ROW.has(tab.label) && (
+        {view && !view.blocked && !TABS_WITHOUT_ROW.has(tab.label) && (
           <WornRow name={view.name} colors={view.colors} isLocked={isLocked} onPick={(color, name) => wear(color.wear(name))} />
         )}
       </CategoryBar>
       <div key={tab.label} ref={bodyRef} className="min-h-56 space-y-4 pt-3">
-        {view.blocked && (
+        {!view && <HeightPicker height={spec.height ?? BASE_HEIGHT} mineHeight={mineHeight} onChange={(height, isSliding) => onChange({ ...spec, height }, isSliding)} />}
+        {view?.blocked && (
           <div className="flex flex-col items-center gap-3 px-4 py-8 text-center">
             <p className="text-[0.9rem] text-balance break-keep text-muted">{view.blocked}</p>
             <Button onClick={() => setTab(tabOf("상의"))}>상의 바꾸기</Button>
           </div>
         )}
-        {view.groups.map((group, index) => (
+        {view?.groups.map((group, index) => (
           <LookGroup
             key={group.label}
             group={group}
