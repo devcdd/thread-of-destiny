@@ -99,7 +99,8 @@ export const createHomeLife = (painter: TPainter, { layerOf, windows, weather, n
         at,
         k: item.k,
         isLit: !!lit?.isLit,
-        poke: () => (LIGHTS[item.name] ? painter.nudge(item.id) : painter.poke(item.id, quiet)),
+        // 걸어오는 사이에 사용자가 음악을 틀었으면, 다시 눌러 끄지 않게 흔들기만 한다.
+        poke: () => (LIGHTS[item.name] || (needs === "silence" && painter.hasMusic) ? painter.nudge(item.id) : painter.poke(item.id, quiet)),
         lift: () => painter.take(item.id),
         light: isOn => painter.light(item.id, isOn),
       });

@@ -158,6 +158,19 @@ describe("homeLife", () => {
     expect(lights()).toEqual([]);
   });
 
+  it("음악을 틀러 가는 사이에 사용자가 틀어 둔 음악은 끄지 않는다", () => {
+    const cast = live(["musicbox"]);
+    const tune = cast.options().find(({ kind }) => kind === "music")!;
+    let isPlayed = false;
+    perform(cast, tune.errand(), () => {
+      if (!cast.actor.isWalking || isPlayed) return;
+      isPlayed = true;
+      cast.painter.poke(tune.item!.id, cast.world);
+    });
+    expect(isPlayed).toBe(true);
+    expect(cast.painter.hasMusic).toBe(true);
+  });
+
   it("안고 있던 인형은 도중에 그만둬도 제자리로 돌아온다", () => {
     const cast = live(["teddy"]);
     const teddy = cast.options().find(({ kind }) => kind === "cuddle")!;
