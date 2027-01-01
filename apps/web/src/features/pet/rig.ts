@@ -289,9 +289,9 @@ const ARM_RETURN = 3.25;
 const FOLD_LIMIT = 2.8;
 /** 팔꿈치가 놓이는 자리와 둥글게 굽는 폭의 반. 자리는 어깨에서 손까지의 길이에 곱한다 */
 const ELBOW = 0.46;
-const ELBOW_ROUND = 3.6;
+const ELBOW_ROUND = M.ea * 1.45;
 /** 몸 앞으로 접은 아래팔은 이쪽을 향해 나와서 이만큼까지 짧아 보인다. 길이를 그대로 두면 팔꿈치가 양옆으로 솟는다 */
-const FOREARM_SHORT = 0.42;
+const FOREARM_SHORT = 0.52;
 /** 팔을 늘여도 그대로인 손과 소매 윗부분의 길이 */
 const PALM = 9;
 const CUFF = 6;
@@ -361,7 +361,7 @@ const HEAD_PARTS = new Set(["hair-back", "hood-back", "ear", ...Object.keys(DEPT
 const STILL_PARTS = new Set(["cheek", "eye", "eye-line", "brow", "mouth", "glasses"]);
 
 /** 팔꿈치를 fold만큼 접은 아래팔이 보이는 길이의 배율 */
-const forearmOf = (fold: number) => 1 - FOREARM_SHORT * ramp(0, 1.5, -fold);
+const forearmOf = (fold: number) => 1 - FOREARM_SHORT * ramp(0, 1.35, -fold);
 
 /**
  * 높이 든 팔의 한 점. 굵기와 손의 크기는 그대로 두고 소매만 늘인 뒤, 팔꿈치에서 fold만큼 위로 꺾는다.
@@ -499,7 +499,7 @@ const KNEE: IPoint = { x: 100 - M.kx, y: M.yk };
 const ANKLE: IPoint = { x: 100 - M.ax, y: M.ya };
 const [THIGH, SHIN] = [Math.hypot(KNEE.x - HIP.x, KNEE.y - HIP.y), Math.hypot(ANKLE.x - KNEE.x, ANKLE.y - KNEE.y)];
 /** 무릎이 둥글게 굽는 폭의 반 */
-const KNEE_ROUND = 7;
+const KNEE_ROUND = M.kn * 1.5;
 /** 이쪽을 향해 든 무릎이 들린 발을 따라 올라오는 정도와 바깥으로 벌어지는 정도 */
 const KNEE_UP = 0.82;
 const KNEE_OUT = 0.16;

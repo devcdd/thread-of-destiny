@@ -345,7 +345,7 @@ const CHANNELS = {
   kneeL: [5, 0.9],
   kneeR: [5, 0.9],
   // 두 발을 바닥에 둔 채 무릎을 굽혀 몸을 낮춘 높이. 발과 몸에 같은 값을 써야 발이 바닥에서 뜨거나 꺼지지 않는다.
-  crouch: [6, 0.9],
+  crouch: [3.6, 0.9],
   sit: [5, 0.75],
   kneel: [5, 0.75],
   hairX: [2.1, 0.22],
@@ -380,8 +380,9 @@ const REST: Record<TChannel, number> = {
   legLy: 0,
   legRx: 0,
   legRy: 0,
-  kneeL: 0,
-  kneeR: 0,
+  // 걷지 않을 때 굽힌 무릎은 저마다 바깥으로 조금 벌어진다.
+  kneeL: -0.35,
+  kneeR: 0.35,
   crouch: 0,
   sit: 0,
   kneel: 0,
@@ -550,6 +551,24 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
   /** 앉거나 무릎을 꿇은 만큼 몸이 내려가는 높이 */
   const dropOf = () => SEAT_DROP * channels.sit.p * (1 - channels.kneel.p) + KNEEL_DROP * channels.kneel.p;
   const crouched = () => Math.max(0, channels.crouch.p);
+  /** 내려앉거나 멈춘 충격을 무릎과 몸으로 나눠 받는다 */
+  const absorb = (power: number) => {
+    channels.stretch.v -= power * 0.6;
+    channels.crouch.v += power * 420;
+  };
+  /** 높이 드는 팔과 내리는 팔은 도중에 팔꿈치를 접는다. 곧은 채로 돌리면 두 팔이 T자를 그리며 지나간다 */
+  const bendRaisedArms = () => {
+    for (const [arm, fold] of [["armL", "foldL"], ["armR", "foldR"]] as const) {
+      const now = channels[arm].p;
+      // 손을 몸 앞에 모으는 팔은 팔꿈치가 반대로 굽어 있어서 여기서 펴면 옆으로 뻗은 채 굳는다.
+      if (target[fold] < 0) continue;
+      const isLowering = now > 0.5 && now - target[arm] > 0.35;
+      const isRaising = target[arm] > 1.6 && target[arm] - now > 0.4;
+      if (!isLowering && !isRaising) continue;
+      target[fold] = Math.max(target[fold], 1.6 * Math.sin(Math.PI * clamp(now / 2.4, 0.15, 1)));
+      tempo[fold] = [6, 0.85];
+    }
+  };
 
   /** 안거나 쓰다듬는 쪽은 팔이 상대 위로 가게, 뽀뽀는 받는 쪽의 볼이 입술을 덮게 앞에 그린다. 키 차이가 커서 머리가 가슴에 안기면 작은 쪽의 얼굴이 가리지 않게 앞에 둔다 */
   const isInFront = ({ name, duet }: IAct) => {
@@ -698,18 +717,23 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       case "cheer":
       case "hop":
       case "show": {
-        // 뛰기 전에 무릎을 굽히듯 납작해졌다가 튀어 오른다.
+        // 뛰기 전에 무릎을 굽혔다가 펴면서 튀어 오른다.
         const isCrouching = t < 0.16 || (name === "cheer" && t > 0.62 && t < 0.76);
         tempo.stretch = LEAP_TEMPO;
-        if (isCrouching) target.stretch = -0.09;
-        if (passed(0.18, dt)) jumpTo({ x, ground, lift: 0 }, name === "show" ? 15 : 24, 0.44, () => (channels.stretch.v -= LEAP_THUD));
-        const up = clamp((t - 0.14) / 0.12, 0, 1) * clamp(left / 0.2, 0, 1);
+        if (isCrouching) {
+          target.stretch = -0.03;
+          target.crouch = 12;
+          tempo.crouch = [5, 0.9];
+        }
+        if (passed(0.18, dt)) jumpTo({ x, ground, lift: 0 }, name === "show" ? 15 : 24, 0.44, () => absorb(LEAP_THUD));
+        const up = clamp((t - 0.14) / 0.12, 0, 1) * clamp(left / 0.3, 0, 1);
         // 만세는 두 팔을 머리 위로 벌려 든다. 새 옷을 보여 줄 때는 옷이 가리지 않게 옆으로만 벌리고 손끝을 세운다.
-        const [height, fold] = name === "cheer" ? [2.2, 0.35] : name === "show" ? [0.7, 0.5] : [0.5, 0.4];
-        target.armL = target.armR = t < 0.16 ? -0.08 : height * up;
-        target.foldL = target.foldR = fold * up;
+        const [height, fold] = name === "cheer" ? [2.2, 0.35] : name === "show" ? [0.7, 0.5] : [0.5, 0.35];
+        // 웅크릴 때는 팔꿈치를 뒤로 빼 둔다.
+        target.armL = target.armR = t < 0.16 ? 0.14 : height * up;
+        target.foldL = target.foldR = t < 0.16 ? -0.5 : fold * up;
         if (name === "show" && passed(0.45, dt)) for (const dx of [-34, 32]) world.emit("sparkle", at.x + dx * place.scale, at.y + 62 * place.scale);
-        if (name === "cheer" && passed(0.76, dt)) jumpTo({ x, ground, lift: 0 }, 24, 0.44, () => (channels.stretch.v -= LEAP_THUD));
+        if (name === "cheer" && passed(0.76, dt)) jumpTo({ x, ground, lift: 0 }, 24, 0.44, () => absorb(LEAP_THUD));
         break;
       }
       case "dance": {
@@ -721,14 +745,19 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         target.sway = Math.sin(beat) * 0.09 * groove;
         target.bend = Math.sin(beat - 0.6) * 5 * groove;
         target.tilt = Math.sin(beat - 1.1) * 0.13 * groove;
-        target.stretch = (bounce * 0.07 - 0.02) * groove - 0.05 * Math.max(0, -start);
+        target.stretch = (bounce * 0.04 - 0.01) * groove - 0.03 * Math.max(0, -start);
+        // 박자마다 무릎을 굽혔다 편다.
+        target.crouch = 5.5 * (1 - bounce) * groove + 8 * Math.max(0, -start);
+        tempo.crouch = [6, 0.8];
         target.rise = 1.5 * bounce * groove;
         target.armL = (0.4 + Math.sin(beat - 1.6) * 0.3) * groove;
         target.armR = (0.4 - Math.sin(beat - 1.6) * 0.3) * groove;
         target.foldL = (1.3 + Math.sin(beat - 1.9) * 0.5) * groove;
         target.foldR = (1.3 - Math.sin(beat - 1.9) * 0.5) * groove;
-        target.legLy = Math.max(0, Math.sin(beat + 0.3)) * -12 * groove;
-        target.legRy = Math.max(0, -Math.sin(beat + 0.3)) * -12 * groove;
+        target.legLy = Math.max(0, Math.sin(beat + 0.3)) * -13 * groove;
+        target.legRy = Math.max(0, -Math.sin(beat + 0.3)) * -13 * groove;
+        target.kneeL = -0.6;
+        target.kneeR = 0.6;
         target.yaw = Math.sin(beat * 0.5 - 0.4) * 0.45 * groove;
         if (every(0.75, dt)) world.emit("note", at.x + (world.random() - 0.5) * 76 * place.scale, at.y + 8);
         break;
@@ -738,7 +767,8 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         const up = ease(t / 0.75) * (1 - ease((t - 1.4) / 0.3));
         const after = ease((t - 1.45) / 0.2) * clamp(left / 0.3, 0, 1);
         target.armL = target.armR = 2.45 * up + Math.sin(t * 24) * 0.02 * up;
-        target.foldL = target.foldR = 0.5 * up;
+        // 두 손이 귀 옆을 지나 올라가고 내려온다.
+        target.foldL = target.foldR = 0.5 * up + 1.7 * Math.sin(Math.PI * up);
         target.stretch = 0.09 * up - 0.05 * after;
         target.pitch = -0.6 * up + 0.35 * after;
         target.tilt = 0.07 * up;
@@ -840,14 +870,20 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         target.stretch = -0.03;
         break;
       }
-      case "land":
+      case "land": {
+        // 떨어진 힘을 무릎으로 받으면서 팔을 벌려 균형을 잡고, 일어서며 내린다.
+        const down = 1 - ease(t / (seconds * 0.85));
         tempo.stretch = LEAP_TEMPO;
-        target.stretch = -0.08 * clamp(left / 0.3, 0, 1);
-        target.armL = target.armR = 0.45 * fade;
-        target.foldL = target.foldR = 0.6 * fade;
-        target.legLx = -7 * fade;
-        target.legRx = 7 * fade;
+        tempo.crouch = [6, 0.8];
+        tempo.armL = tempo.armR = tempo.foldL = tempo.foldR = [5, 0.75];
+        target.stretch = -0.03 * down;
+        target.crouch = 10 * down;
+        target.armL = target.armR = 0.5 * down;
+        target.foldL = target.foldR = 0.7 * down;
+        target.legLx = -7 * down;
+        target.legRx = 7 * down;
         break;
+      }
       case "eat": {
         const chew = [0.42, 0.78, 1.12, 1.46, 1.72].filter(at => at < seconds - 0.45);
         for (const [i, when] of chew.entries())
@@ -1315,7 +1351,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       nextIdle = 0.9 + world.random() * 1.6;
       if (wasSitting && lift !== 0) {
         isSeated = false;
-        jumpTo({ x, ground: Math.min(world.front, ground + 5), lift: 0 }, 16, 0.4, () => (channels.stretch.v -= 1.4));
+        jumpTo({ x, ground: Math.min(world.front, ground + 5), lift: 0 }, 16, 0.4, () => absorb(1.4));
       }
     }
   };
@@ -1349,7 +1385,8 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     // 무릎은 가는 쪽으로 굽는다. 몸이 앞을 보고 있어서 옆모습만큼 다 굽히지는 않는다.
     target.kneeL = target.kneeR = towardX * (0.62 + 0.12 * hurry);
     // 두 발이 다 바닥에 있을 때 몸이 낮아져야 벌린 두 다리가 컴퍼스처럼 뻣뻣하지 않다.
-    target.crouch = (1 - Math.abs(c)) ** 1.5 * 1.8 * size;
+    target.crouch = (1 - Math.abs(c)) ** 1.5 * 1.6 * size;
+    tempo.crouch = [7, 0.9];
     tempo.legLy = tempo.legRy = [9.5, 0.85];
     // 용수철이 늦게 따라오는 만큼 앞당겨서, 발을 가장 높이 들었을 때 몸이 가장 많이 기운다. 뛸 때는 가는 쪽으로 몸을 숙인다.
     const roll = Math.cos(phase + cadence * 0.09);
@@ -1394,7 +1431,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       goal = undefined;
       speed = 0;
       // 멈추면서 살짝 주저앉았다 선다.
-      if (walkedFor > SETTLE_AFTER) channels.stretch.v -= 0.5;
+      if (walkedFor > SETTLE_AFTER) absorb(0.35);
       nextIdle = 0.7 + world.random() * 1.8;
       idleFor = 0;
       then?.();
@@ -1402,7 +1439,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     }
     // 떼기 전에 가려는 반대쪽으로 몸을 조금 젖히며 웅크린다.
     if (walkedFor === 0 && stoodFor > CROUCH_AFTER) {
-      channels.stretch.v -= 0.55;
+      absorb(0.35);
       channels.sway.v -= Math.sign(dx) * 0.5;
     }
     const step = Math.min(distance, speed * dt);
@@ -1431,7 +1468,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     if (size <= 0.01 && speed < 6) {
       drive = undefined;
       speed = 0;
-      if (walkedFor > SETTLE_AFTER) channels.stretch.v -= 0.5;
+      if (walkedFor > SETTLE_AFTER) absorb(0.35);
       nextIdle = 2 + world.random() * 2;
       return 0;
     }
@@ -1630,11 +1667,18 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     const kick = Math.sin(time * 11) * struggle;
     target.legLx = downX * 30 - 2;
     target.legRx = downX * 30 + 2;
-    target.legLy = downY * 6 + kick * 10;
-    target.legRy = downY * 6 - kick * 10;
+    // 옆으로 늘어진 만큼 발을 올려야 다리가 늘어나지 않고, 버둥거릴 때는 무릎을 번갈아 접는다.
+    const hang = downY * 4 - (downX * 30) ** 2 / 150;
+    target.legLy = hang - Math.max(0, kick) * 20;
+    target.legRy = hang - Math.max(0, -kick) * 20;
+    target.kneeL = -0.55;
+    target.kneeR = 0.55;
     const raise = (1 - downY) * 0.85;
     target.armL = raise - downX * 0.9 + 0.2 + (0.5 + Math.sin(time * 13) * 0.35) * struggle;
     target.armR = raise + downX * 0.9 + 0.2 + (0.5 - Math.sin(time * 13) * 0.35) * struggle;
+    // 아래팔은 위팔보다 한 박자 늦게 따라와서 팔이 물결친다.
+    target.foldL = 0.2 + (0.5 + Math.sin(time * 13 - 1.1) * 0.5) * struggle;
+    target.foldR = 0.2 + (0.5 - Math.sin(time * 13 - 1.1) * 0.5) * struggle;
     target.reachL = target.reachR = 1.04 + (ARM_REACH - 1.04) * struggle;
     target.hairX = downX * 15;
     target.hairY = (downY - 1) * 9;
@@ -1858,6 +1902,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       target.itemR = target.itemL;
     } else place.scale = world.scaleAt(ground) * stature;
 
+    if (mode === "free" && !act?.duet) bendRaisedArms();
     if (isSeated && act?.name !== "sit") isSeated = false;
     if (link !== 0 && mode === "free" && !act && !jump) {
       // 출렁이다 든 팔 그림으로 넘어가면 팔이 한 번 튄다.
@@ -1892,6 +1937,8 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     const isShut = (blinkAt - time < 0.08 && !isStill) || isTurning || shut;
     lid = clamp(lid + (isShut ? -dt / 0.05 : dt / 0.1), 0, 1);
     pose.breath = isStill ? 0 : (Math.sin(time * (mind.energy < 30 ? 1.7 : 2.5)) + 1) / 2;
+    // 몸을 조금 늘여 세울 때는 발을 바닥에 남긴다. 그대로 두면 온몸이 살짝 떠 보인다.
+    const planted = act?.duet ? 0 : clamp(channels.rise.p, 0, 4);
     Object.assign(pose, {
       yaw: clamp(channels.yaw.p, -1.1, 1.1),
       pitch: channels.pitch.p,
@@ -1905,8 +1952,8 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       reachR: channels.reachR.p,
       foldL: channels.foldL.p,
       foldR: channels.foldR.p,
-      legL: { x: channels.legLx.p, y: channels.legLy.p - crouched() },
-      legR: { x: channels.legRx.p, y: channels.legRy.p - crouched() },
+      legL: { x: channels.legLx.p, y: channels.legLy.p - crouched() + planted },
+      legR: { x: channels.legRx.p, y: channels.legRy.p - crouched() + planted },
       kneeL: channels.kneeL.p,
       kneeR: channels.kneeR.p,
       sit: clamp(channels.sit.p, 0, 1),
