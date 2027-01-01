@@ -25,9 +25,15 @@ const JUMPED = 40;
 /** 멈춘 뒤 발 하나를 제자리로 모으는 시간(초)과, 모으지 않고 둬도 되는 거리 */
 const GATHER_SECONDS = 0.15;
 const GATHERED = 1.5;
+/** 다 내딛지 못한 발이 바닥으로 내려오는 빠르기. 그림판 단위/초다 */
+const LANDING = 150;
 /** 옆으로 걸을 때 두 발이 한 줄에 가까워지는 정도 */
 const NARROW = 0.6;
 
+/** 뛰는 정도와 몸짓의 크기가 1초에 바뀌는 한도 */
+const EASE_IN = 7;
+
+const nearer = (from: number, to: number, step: number) => from + clamp(to - from, -step, step);
 const mix = (from: number, to: number, k: number) => from + (to - from) * k;
 const smooth = (from: number, to: number, v: number) => ease(clamp((v - from) / (to - from), 0, 1));
 
@@ -74,6 +80,9 @@ export interface IStride {
 export const createGait = (isRightFirst = false) => {
   let phase = 0;
   let isWalking = false;
+  /** 뛰는 정도와 몸짓의 크기. 걷는 빠르기를 조금 늦게 따라간다 */
+  let run = 0;
+  let size = 0.25;
   /** 발을 디딘 자리에 두는 동안이다. 멈춰서 두 발을 다 모으면 꺼진다 */
   let isPlanted = false;
   let gathering: { foot: 0 | 1; t: number } | undefined;
@@ -106,11 +115,13 @@ export const createGait = (isRightFirst = false) => {
   /** velocity(방 단위/초)로 걷는다. 몸은 이미 at까지 옮겨 간 뒤다 */
   const walk = (dt: number, at: IGround, velocity: { x: number; ground: number }): IStride => {
     follow(at);
+    if (!isWalking) [run, size] = [0, 0.25];
     const [vx, vy] = [velocity.x / at.scale, velocity.ground / at.scale];
     const pace = Math.hypot(vx, vy * DEPTH);
     const aside = pace > 0 ? Math.abs(vx) / pace : 1;
-    const run = smooth(RUN[0], RUN[1], pace);
-    const size = clamp(pace / 45, 0.25, 1);
+    // 벽에 막히거나 손을 떼면 빠르기가 한 프레임에 바뀐다. 든 발의 높이까지 같이 바뀌면 발이 바닥으로 순간이동한다.
+    run = nearer(run, smooth(RUN[0], RUN[1], pace), dt * EASE_IN);
+    size = nearer(size, clamp(pace / 45, 0.25, 1), dt * EASE_IN);
     const down = mix(DOWN.walk, DOWN.run, run);
     const cycles = stepsPerSecond(pace, aside) / 2;
     if (!isWalking) {
@@ -130,10 +141,12 @@ export const createGait = (isRightFirst = false) => {
       const isStretched = foot.isDown && Math.hypot(foot.x - at.x, foot.ground - at.ground) / at.scale > FAR[1];
       if (own < down && !isStretched) {
         if (!foot.isDown) {
-          Object.assign(foot, { isDown: true, lift: 0 });
+          foot.isDown = true;
           falls += 1;
           fallen = foot;
         }
+        // 갑자기 느려지면 다 내딛지 못한 발이 허공에 있다. 한 프레임에 내려놓지 않고 그 자리에서 바닥으로 내린다.
+        foot.lift = Math.max(0, foot.lift - LANDING * dt);
         const t = own / down;
         // 디디면 발끝이 금방 내려오고, 떼기 전에는 뒤꿈치부터 들린다.
         const strike = mix(STRIKE.walk, STRIKE.run, run) * (1 - smooth(0, 0.2, t));

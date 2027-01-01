@@ -2,13 +2,14 @@ import { CHEEK, CROWN, GROUND, HANDS, HEAD_CENTER, KNEEL_DROP, M, MOUTH_Y, SEAT_
 import { createPerformance, FOOT, type IRoutine, type IScenery, type TPerformance } from "./routine";
 import { createGait, type IFoot } from "./gait";
 import { CLAP_GAP, onlookAt, type TOnlook } from "./onlook";
-import { ARM_REACH, armTo, bendTo, CENTER, GROUND_Y, handTo, restPose, toRest, toStage, type IPlace, type IPose, type IPull, type TArmLayer } from "./rig";
+import { forearmOf } from "./armPose";
+import { ARM_REACH, armTo, bendTo, CENTER, GROUND_Y, handTo, palmOf, restPose, toRest, toStage, trailOf, type IArmTrail, type IPlace, type IPose, type IPull, type TArmLayer } from "./rig";
 import { careRoutineOf, type ICareBody, type TCareRoutine } from "./careRoutines";
 import type { IPoint } from "./ink";
 import { clamp, ease, easeBack, easeIn, easeOut, pulse, springTo, track, type ISpring } from "./timing";
-import { footShift } from "./turn";
 import { faceOfAct } from "./actFaces";
 import { createExpression, type TFace } from "./expression";
+import { armHang, footShift } from "./turn";
 
 export { springTo, type ISpring };
 export { strideSeconds } from "./gait";
@@ -194,6 +195,10 @@ export interface IMindset {
 const GRIP = { out: 44, across: -18, y: 76 };
 /** side 쪽 손으로 우산을 받쳐 들 때 손이 가는 자리. 우산을 등 뒤로 들지 않게, 반대쪽으로 돌아서면 손을 몸 앞으로 가져온다 */
 export const gripAt = (side: -1 | 1, turn: number): IPoint => ({ x: 100 + side * (GRIP.out + (GRIP.across - GRIP.out) * ease(clamp(-side * turn, 0, 1))), y: GRIP.y });
+
+/** 우산을 받친 손이 자리를 옮기는 빠르기와, 그 팔의 팔꿈치가 몸에서 벌어진 각(rad) */
+const SHELTER_HZ = 7;
+const SHELTER_ELBOW = 0.1;
 
 /** 손에 든 것. each는 두 손에 하나씩, both는 두 손으로 든 큰 물건 하나다 */
 export type THolding = "none" | "left" | "right" | "each" | "both";
@@ -521,8 +526,11 @@ const CHASE = 34;
 /** 입에 무언가를 물고 있는 얼굴. 말풍선이 떠도 입을 움직이지 않는다 */
 const MOUTH_BUSY = new Set<TFace>(["bite", "munch", "sleepy", "asleep"]);
 
+const minus = (a: IPoint, b: IPoint): IPoint => ({ x: a.x - b.x, y: a.y - b.y });
 /** 안무를 시작할 때 걷던 발을 선 자리로 모으는 시간(초) */
 const PLANT_SECONDS = 0.14;
+/** 걷다가 둘이 하는 동작으로 넘어갈 때 한 발을 떼어 디딜 자리로 옮기는 시간(초) */
+const REPLANT = 0.16;
 
 /** 뛰어오르는 동작 동안 몸이 눌리고 늘어나는 용수철. 많이 출렁이면 머리가 옆으로 퍼져 보인다 */
 const LEAP_TEMPO = [4.4, 0.42] as const;
@@ -564,6 +572,8 @@ const SIDED: readonly (readonly [left: TChannel, right: TChannel, sign: 1 | -1])
   ["kneeL", "kneeR", 1],
   ["itemL", "itemR", 1],
 ];
+
+const ARM_CHANNELS: ReadonlySet<TChannel> = new Set(["armL", "foldL", "foreL", "reachL"]);
 
 const pick = <T,>(list: readonly T[], random: () => number) => list[Math.floor(random() * list.length)]!;
 
@@ -772,21 +782,40 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     const spotOf = (rest: IPoint, foot: IPoint): IPoint => ({ x: x + (rest.x + foot.x - CENTER.x) * place.scale, y: ground - lift + sunk + (rest.y + foot.y - GROUND) * place.scale });
     standFeet([spotOf(FOOT.left, footL), spotOf(FOOT.right, footR)], k);
   };
+  /** 이번 걸음에서 두 발을 둔 화면의 자리. 걷지 않으면 비어 있다 */
+  let walkedTo: [IPoint, IPoint] | undefined;
   /** 걷는 발을 디딘 자리에 둔다. 몸이 오르내리거나 기울거나 돌아도 디딘 발은 화면에서 움직이지 않는다 */
   const stepFeet = () => {
     const spotOf = (foot: IFoot): IPoint => ({ x: foot.x, y: foot.ground - lift + sunk + (FOOT.left.y - GROUND - foot.lift) * place.scale });
-    standFeet([spotOf(gait.feet[0]), spotOf(gait.feet[1])], 1);
+    walkedTo = [spotOf(gait.feet[0]), spotOf(gait.feet[1])];
+    standFeet(walkedTo, 1);
     pose.rollL = gait.feet[0].roll;
     pose.rollR = gait.feet[1].roll;
   };
 
+  /** 걷다가 바로 둘이 하는 동작을 시작할 때 발이 있던 자리와 디딜 자리의 차이. 한 발씩 떼어 디디면서 없앤다 */
+  let trailing: { gaps: [IPoint, IPoint]; t: number } | undefined;
   /** 둘이 하는 동작에서 내디딘 발을 그 자리에 둔다. 몸이 다가가거나 기울어도 디딘 발은 미끄러지지 않는다 */
-  const treadFeet = ([left, right]: readonly [ISole, ISole]) => {
+  const treadFeet = ([left, right]: readonly [ISole, ISole], dt: number) => {
     const spotOf = (isRight: boolean, { out, up }: ISole): IPoint => {
       const rest = isRight ? FOOT.right : FOOT.left;
       return { x: x + (rest.x + footShift(pose.turn - pose.twist, isRight, isBack).x + out - CENTER.x) * place.scale, y: ground - lift + sunk + (rest.y - GROUND - up) * place.scale };
     };
-    standFeet([spotOf(false, left), spotOf(true, right)], 1);
+    const spots: [IPoint, IPoint] = [spotOf(false, left), spotOf(true, right)];
+    if (walkedTo) trailing = { gaps: [minus(walkedTo[0], spots[0]), minus(walkedTo[1], spots[1])], t: 0 };
+    walkedTo = undefined;
+    if (trailing) {
+      trailing.t += dt;
+      const { gaps, t } = trailing;
+      const first = Math.hypot(gaps[0].x, gaps[0].y) > Math.hypot(gaps[1].x, gaps[1].y) ? 0 : 1;
+      for (const [i, gap] of gaps.entries()) {
+        const k = clamp((t - (i === first ? 0 : REPLANT * 0.6)) / REPLANT, 0, 1);
+        const hop = Math.min(5, Math.abs(gap.x) * 0.3) * Math.sin(Math.PI * k);
+        spots[i] = { x: spots[i]!.x + gap.x * (1 - ease(k)), y: spots[i]!.y + gap.y * (1 - ease(k)) - hop * place.scale };
+      }
+      if (t > REPLANT * 1.6) trailing = undefined;
+    }
+    standFeet(spots, 1);
     pose.rollL = left.roll;
     pose.rollR = right.roll;
   };
@@ -889,6 +918,26 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     }
   };
 
+  /** 우산을 받친 손의 자리와 팔. 몸을 돌리면 손이 반대쪽으로 넘어가서, 자리를 옮기고 팔은 이어서 풀어야 아래로 내려갔다 오지 않는다 */
+  let sheltering: { side: -1 | 1; x: ISpring; y: ISpring; trail: IArmTrail } | undefined;
+  const holdShelter = (side: -1 | 1, dt: number) => {
+    const isRight = side > 0;
+    const [arm, reach, fold, fore] = isRight ? (["armR", "reachR", "foldR", "foreR"] as const) : (["armL", "reachL", "foldL", "foreL"] as const);
+    const turn = channels.turn.p + channels.twist.p;
+    const at = gripAt(side, channels.turn.p);
+    if (sheltering?.side !== side) {
+      const from = palmOf(pose, isRight);
+      sheltering = { side, x: spring(from.x), y: spring(from.y), trail: trailOf(channels[arm].p - armHang(turn), channels[fold].p, channels[reach].p, channels[fore].p, turn) };
+    }
+    const { x: handX, y: handY, trail } = sheltering;
+    springTo(handX, at.x, SHELTER_HZ, 1, dt);
+    springTo(handY, at.y, SHELTER_HZ, 1, dt);
+    const held = handTo(isRight, handX.p, handY.p, { elbow: SHELTER_ELBOW, trail, dt, max: ARM_REACH, bend: channels.bend.p, bow: channels.bow.p, turn });
+    for (const [key, value] of [[arm, held.angle], [reach, held.reach], [fold, held.fold], [fore, held.fore]] as const) {
+      target[key] = value;
+      Object.assign(channels[key], { p: value, v: 0 });
+    }
+  };
   /** 그 손에 든 것이 있거나 우산을 받치고 있는지 */
   const isBusy = (isRight: boolean) => holding === "both" || holding === "each" || holding === (isRight ? "right" : "left") || (shelter !== 0 && shelter > 0 === isRight);
   /** 빈손을 그림판의 point로 k만큼 보낸다. 몸이 숙이거나 돌아서도 닿고, 가까운 데는 팔꿈치를 솟게 하는 대신 아래팔이 짧아 보이게 한다 */
@@ -906,6 +955,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
   };
   /** 가슴 앞으로 접은 팔을 머리 쪽으로 올릴 때 아래팔이 아래로 크게 돌아가지 않고 어깨를 스쳐 가까운 쪽으로 돈다 */
   const foldNear = (spring: ISpring, key: "foldL" | "foldR") => {
+    const was = spring.p;
     const round = Math.PI * 2;
     if (Math.abs(target[key] - spring.p) <= Math.PI + 0.1) return;
     target[key] += target[key] < spring.p ? round : -round;
@@ -914,6 +964,10 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     const over = Math.sign(spring.p) * round;
     spring.p -= over;
     target[key] -= over;
+    // 아래팔은 접는 쪽에 따라 짧아 보이는 정도가 달라서, 보이던 길이를 이어 줘야 손이 튀지 않는다.
+    const fore = channels[key === "foldL" ? "foreL" : "foreR"];
+    const turn = channels.turn.p + channels.twist.p;
+    fore.p = ((1 + fore.p) * forearmOf(was, turn)) / forearmOf(spring.p, turn) - 1;
   };
   /** 한쪽 다리에 무게를 싣는다. 골반은 그쪽으로 나가고 가슴은 반대로 기울고, 남은 발은 느슨하게 벌어진다. 몸이 도는 동작에도 더할 수 있다 */
   const leanOn = (toward: -1 | 1, k: number) => {
@@ -2047,6 +2101,8 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
   const flipBody = () => {
     isBack = !isBack;
     for (const [left, right, sign] of SIDED) {
+      // 우산은 돌아서도 화면의 같은 쪽에 있어서, 받친 손과 빈손을 바꾸지 않는다.
+      if (sheltering && ARM_CHANNELS.has(left)) continue;
       const [l, r] = [{ ...channels[left] }, { ...channels[right] }];
       Object.assign(channels[left], { p: r.p * sign, v: r.v * sign });
       Object.assign(channels[right], { p: l.p * sign, v: l.v * sign });
@@ -2119,9 +2175,9 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     for (const isRight of [false, true]) {
       const ahead = isRight ? swing : -swing;
       const side = isRight ? turn : -turn;
-      // 뛸 때는 팔꿈치를 접고 어깨부터 크게 흔든다.
+      // 뛸 때는 팔꿈치를 직각 가까이 접고 어깨부터 크게 흔든다. 더 접으면 앞으로 나온 손이 가슴 위까지 올라온다.
       const arm = side * (ahead * (0.5 + 0.2 * pump) + 0.02 - 0.16 * pump) * size + front * (0.07 + 0.06 * pump + (0.05 + 0.08 * pump) * ahead) * size;
-      const fold = side * (0.22 + 1.4 * pump + (ahead + 1) * (0.12 + 0.08 * pump)) * size - front * (ahead + 1) * (0.2 + 0.34 * pump) * size * inward;
+      const fold = side * (0.22 + 0.98 * pump + (ahead + 1) * (0.12 + 0.04 * pump)) * size - front * (ahead + 1) * (0.2 + 0.34 * pump) * size * inward;
       target[isRight ? "armR" : "armL"] = arm;
       target[isRight ? "foldR" : "foldL"] = fold;
       // 정면으로 걸을 때 앞뒤로 나간 팔은 짧아 보인다.
@@ -2797,13 +2853,8 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         target.twist *= 0.2;
         target.bend *= 0.4;
       }
-      const at = gripAt(shelter, channels.turn.p);
-      const grip = bendTo(shelter > 0, at.x, at.y, "down", channels.bend.p, ARM_REACH, channels.turn.p + channels.twist.p);
-      target[shelter > 0 ? "armR" : "armL"] = grip.angle;
-      target[shelter > 0 ? "reachR" : "reachL"] = grip.reach;
-      target[shelter > 0 ? "foldR" : "foldL"] = grip.fold;
-      target[shelter > 0 ? "foreR" : "foreL"] = 0;
-    }
+      holdShelter(shelter, dt);
+    } else sheltering = undefined;
 
     for (const key of Object.keys(CHANNELS) as TChannel[]) {
       if (key === "sway") continue;
@@ -2885,7 +2936,9 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       isClasping,
     });
     if (gait.isPlanted) stepFeet();
-    if (soles) treadFeet(soles);
+    if (soles) treadFeet(soles, dt);
+    else trailing = undefined;
+    if (!gait.isPlanted) walkedTo = undefined;
     if (shown && !isSeated) plantFeet(shown, clamp(act!.t / PLANT_SECONDS, 0, 1));
     updatePulls(dt);
   };
