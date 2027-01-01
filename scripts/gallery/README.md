@@ -39,6 +39,8 @@ pnpm gallery film motion --clips act-duet/embrace1   # 동작 하나를 실제 �
 | `furniture-home-room` | 각자의 집에 가구를 놓은 배치를 방째로 본 것. 원래 자리에 놓은 집과 끌어서 놓은 집, 앞으로 끌어올수록 커지는 정도가 나온다 |
 | `furniture-ours`, `furniture-ours-objet` | 우리 방에 놓이는 크기의 가구와 오브제 |
 | `venue` | 만나기의 장소를 휴대폰 화면째로 본 것. `--rows forest-day,spa-night`처럼 장소와 때(`day`, `golden`, `night`)를 붙여 아무 장소나 고른다. `park-night-rain`처럼 날씨(`partly`, `cloudy`, `rain`, `snow`)를 더 붙일 수 있다. `forest-day@1880`처럼 x를 붙이면 그 자리를 가운데에 두고 찍는다 |
+| `arm-joints` | 팔을 든 각과 팔꿈치를 굽힌 각을 바꿔 가며 어깨, 겨드랑이, 팔꿈치를 크게 본 것. `--rows 1.2,held`처럼 든 각을 고른다. `held` 줄은 물건을 든 팔이 몸을 돌리는 동안 접혔다 넘어가는 모습이다 |
+| `arm-tops` | 상의마다 팔을 내리고, 들고, 접고, 돌아선 모습. 소매나 어깨를 고치면 꼭 본다. `--rows sweater,padding`처럼 상의를 고른다. 11벌을 넘기면 PNG가 16384px보다 길어져서 아래쪽에 위의 그림이 되풀이되니 나눠 찍는다 |
 | `critter` | 만나기에 사는 동물(`meet/critters`). 첫 칸은 사람 옆에 세운 크기고, 나머지 칸은 쳐다보기, 딴짓, 쓰다듬는 동안을 차례로 늘어놓은 것이다. `--rows cat,sheep`처럼 동물을 고른다 |
 | `seat` | 만나기에서 앉는 자리마다 두 사람을 앉힌 모습. 한 사람 자리에는 `--who`로 고른 캐릭터가 앉는다. `--wear`와 `--mate-wear`로 키를 바꿔 볼 수 있다. 자리를 더하거나 앉는 자세를 고친 뒤 엉덩이와 발이 자리에 맞는지 본다. `--rows park/bench,lake`처럼 자리나 장소를 고른다 |
 | `seat-wear` | 하의와 다리까지 내려오는 상의마다 남녀를 바닥과 의자에 앉힌 모습. 옷을 더하거나 `features/pet/seated.ts`를 고친 뒤 다리와 자락이 접힌 모양을 본다 |
