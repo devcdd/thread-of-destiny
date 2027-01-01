@@ -119,6 +119,7 @@ func (a *Service) routes() http.Handler {
 	handle("POST /api/schedules/scan", a.RequireCouple(a.Schedule.HandleScanSchedules))
 	handle("POST /api/schedules/batch", a.RequireCouple(a.Touches(a.Schedule.HandleCreateSchedules, core.AreaSchedules)))
 	handle("POST /api/schedules/download-link", a.RequireCouple(a.Schedule.HandleScheduleDownloadLink))
+	handle("GET /api/schedules/search", a.RequireCouple(a.Schedule.HandleSearchSchedules))
 	handle("GET /api/schedules/places", a.RequireCouple(a.Schedule.HandleListSchedulePlaces))
 	handle("GET /api/calendar-decos", a.RequireCouple(a.Schedule.HandleListDecos))
 	handle("POST /api/calendar-decos", a.RequireCouple(a.Touches(a.Schedule.HandleCreateDeco, core.AreaDeco)))
