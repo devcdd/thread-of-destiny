@@ -4,7 +4,7 @@ import { PROP_INK, PROP_LINE } from "@/features/pet/gpu/propLook";
 import type { IInk } from "@/features/pet/ink";
 import { seeded } from "./random";
 import { sculpt } from "./sculpt";
-import { BigTree, Boat, Bush, Castle, Fountain, Gate, Lamp, Palm, Parasol, Rock, Sailboat, SwingFrame, YELLOW } from "./venueArt";
+import { BigTree, Boat, Bush, Castle, Fountain, Gate, Lamp, Palm, Parasol, Rock, Sailboat, SWING_HANG, SwingFrame, SwingSeat, YELLOW } from "./venueArt";
 import { Barn, CherryTree, HayBales, Pier, Reeds, Sunflower, SwanBack, SwanFront, WindmillBlades, WindmillTower, WINDMILL_HUB, WishTree } from "./venueArtField";
 import { CAPYBARA } from "./critters/capybara";
 import { SHEEP } from "./critters/sheep";
@@ -410,7 +410,21 @@ const landmarks = (isLit: boolean): IStand[] => {
     at("blossom", <CherryTree bloom="#fbdce4" />, 23, -7, 0.125, 12),
     at("blossom", <WishTree />, 2, 3, 0.14, 12),
     at("park", <BigTree />, -22, -6, 0.2, 14),
-    at("park", <SwingFrame />, 14, 0, 0.292, 20),
+    at(
+      "park",
+      <>
+        <SwingFrame />
+        {[-40, 40].map(x => (
+          <g key={x} transform={`translate(${x} ${-SWING_HANG})`}>
+            <SwingSeat />
+          </g>
+        ))}
+      </>,
+      14,
+      0,
+      0.292,
+      20,
+    ),
     { node: <WindmillTower isLit={isLit} />, x: wx, y: wy, scale: mill, shadow: 13 },
     { node: <WindmillBlades />, x: wx, y: wy - WINDMILL_HUB * mill, scale: mill, turn: 0.4, ground: wy + 0.1 },
     at("farm", <Barn isLit={isLit} />, 20, -4, 0.15, 20),

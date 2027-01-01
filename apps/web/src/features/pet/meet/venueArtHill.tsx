@@ -596,15 +596,17 @@ export const Cabin = ({ isLit }: { isLit: boolean }) => (
     )}
     <path d="M0 -196 c-12 -9 -17 -14 -17 -21 c0 -6 4 -9 8.4 -9 c4.4 0 7.2 2.6 8.6 6 c1.4 -3.4 4.2 -6 8.6 -6 c4.4 0 8.4 3 8.4 9 c0 7 -5 12 -17 21 Z" fill={isLit ? LIT : GLASS} strokeWidth={5.6} transform="translate(0 32)" />
     <path d="M0 -196 c-12 -9 -17 -14 -17 -21 c0 -6 4 -9 8.4 -9 c4.4 0 7.2 2.6 8.6 6 c1.4 -3.4 4.2 -6 8.6 -6 c4.4 0 8.4 3 8.4 9 c0 7 -5 12 -17 21 Z" fill={isLit ? LIT : GLASS} stroke="#fff4e4" strokeWidth={2.6} transform="translate(0 32)" />
-    <path d="M-118 -10 V-92 C-118 -112 -56 -112 -56 -92 V-10 Z" fill="#fff4e4" strokeWidth={2.4} />
-    <path d="M-112 -10 V-90 C-112 -105 -62 -105 -62 -90 V-10 Z" fill="#a5673f" strokeWidth={2.4} />
-    <path d="M-99 -12 V-99 M-87 -12 V-101 M-75 -12 V-99" strokeWidth={1.7} strokeOpacity={0.4} />
-    <path d="M-111 -78 h14 M-111 -28 h14" stroke="#f2c14e" strokeWidth={4} />
-    <circle cx="-68" cy="-46" r="3.2" fill="#f2c14e" strokeWidth={1.7} />
-    <circle cx="-87" cy="-72" r="12.6" fill="none" strokeWidth={10.4} />
-    <circle cx="-87" cy="-72" r="12.6" fill="none" stroke={PINE} strokeWidth={6.6} />
-    <path d="M-87 -85 v.1 M-76 -78 v.1 M-98 -78 v.1 M-75 -66 v.1 M-99 -66 v.1" stroke={CORAL} strokeWidth={4} />
-    <path d="M-87 -59 L-96 -64 L-96 -53 Z M-87 -59 L-78 -64 L-78 -53 Z" fill={CORAL} strokeWidth={1.7} />
+    <path d="M-120 -10 V-114 C-120 -134 -54 -134 -54 -114 V-10 Z" fill="#fff4e4" strokeWidth={2.4} />
+    <path d="M-114 -10 V-112 C-114 -127 -60 -127 -60 -112 V-10 Z" fill="#a5673f" strokeWidth={2.4} />
+    <path d="M-100.5 -12 V-121 M-87 -12 V-123 M-73.5 -12 V-121" strokeWidth={1.7} strokeOpacity={0.4} />
+    <path d="M-113 -98 h15 M-113 -30 h15" stroke="#f2c14e" strokeWidth={4} />
+    <circle cx="-66" cy="-54" r="3.2" fill="#f2c14e" strokeWidth={1.7} />
+    <g transform="translate(0 -18)">
+      <circle cx="-87" cy="-72" r="12.6" fill="none" strokeWidth={10.4} />
+      <circle cx="-87" cy="-72" r="12.6" fill="none" stroke={PINE} strokeWidth={6.6} />
+      <path d="M-87 -85 v.1 M-76 -78 v.1 M-98 -78 v.1 M-75 -66 v.1 M-99 -66 v.1" stroke={CORAL} strokeWidth={4} />
+      <path d="M-87 -59 L-96 -64 L-96 -53 Z M-87 -59 L-78 -64 L-78 -53 Z" fill={CORAL} strokeWidth={1.7} />
+    </g>
     <path d="M-28 -128 H88 V-62 H-28 Z" fill="#fff4e4" strokeWidth={2.4} />
     <path d="M-21 -121 H81 V-68 H-21 Z" fill={isLit ? LIT : "#bfe0f3"} strokeWidth={2.2} />
     <path d="M-21 -121 C-12 -108 -10 -92 -21 -80 Z M27 -121 C20 -108 18 -92 27 -80 Z M33 -121 C40 -108 42 -92 33 -80 Z M81 -121 C72 -108 70 -92 81 -80 Z" fill={CORAL} strokeWidth={1.9} />

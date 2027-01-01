@@ -327,7 +327,7 @@ export const SNOW: ILayout = {
     [380, 556, 110],
     [1640, 510, 140],
     [1610, 432, 90],
-    [1523, 540, 70],
+    [1523, 526, 70],
   ],
   ball: { node: <Snowball />, radius: 18 },
   props: [
