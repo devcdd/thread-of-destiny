@@ -40,7 +40,7 @@ import { DraftBar } from "./DraftBar";
 import { RenameModal } from "./RenameModal";
 import { ShopPanel, type IShopStart } from "./ShopPanel";
 import { TaskSheet } from "./TaskSheet";
-import { applyItem, isHomeSlot, isSameLook, splitItem, wornColorsOf, wornItemsOf } from "@/features/pet/wardrobe";
+import { applyItem, isHomeSlot, isSameLook, itemLabelOf, splitItem, wornColorsOf, wornItemsOf } from "@/features/pet/wardrobe";
 import { pick, useCare } from "@/features/pet/useCare";
 import { useHudTray } from "@/features/pet/useHudTray";
 import { AMBIENT_BUBBLE_MS, useCareTalk } from "@/features/pet/useIdleTalk";
@@ -133,6 +133,7 @@ export const PetGame = ({
   const [isReplying, setIsReplying] = useState(false);
   const [isRenaming, setIsRenaming] = useState(false);
   const [acquired, setAcquired] = useState<IAcquired>();
+  const [shopDone, setShopDone] = useState<{ text: string; isHome: boolean }>();
   const [isLookBuying, setIsLookBuying] = useState(false);
   const look = useDraftHistory(saved, isSameLook);
   const [showsHair, setShowsHair] = useState(false);
@@ -163,6 +164,7 @@ export const PetGame = ({
       room.reset(savedHome);
       setPicks([]);
       setShopStart(undefined);
+      setShopDone(undefined);
     }
   }
 
@@ -188,6 +190,7 @@ export const PetGame = ({
     room.reset(savedHome);
     setPicks([]);
     setShopStart(undefined);
+    setShopDone(undefined);
     setShowsHair(false);
     clearCare();
     fullView.close();
@@ -364,12 +367,14 @@ export const PetGame = ({
   }, [asksName]);
 
   // 옷과 벽지는 칸마다 하나라서 같은 칸의 다른 것을 고르면 바꿔 담는다. 가구는 여러 개 놓는다.
-  const togglePick = (id: string) =>
+  const togglePick = (id: string) => {
+    setShopDone(undefined);
     setPicks(prev => {
       if (prev.includes(id)) return prev.filter(pick => pick !== id);
       const { slot } = splitItem(id);
       return [...prev.filter(pick => slot === "home" || splitItem(pick).slot !== slot), id];
     });
+  };
 
   /** 상점에서 담은 방 상품까지 놓아 본 집 */
   const withPicks = (ids: string[]): IFurnishedHome => {
@@ -407,7 +412,8 @@ export const PetGame = ({
       if (result.bought > 0) {
         setAcquired({ ids: bought, isGift: false, caption: `${result.bought}개를 사서 ${done}`, key: Date.now() });
         say(pick(BOUGHT_LINES), AMBIENT_BUBBLE_MS);
-      } else toast(done, "success");
+      }
+      setShopDone({ text: `${josa(picks.length === 1 ? itemLabelOf(picks[0]!) : `${picks.length}개`, "을", "를")} ${done}`, isHome: clothes.length === 0 });
       dropSent();
       return true;
     } catch (error) {
@@ -430,7 +436,7 @@ export const PetGame = ({
       ? { ...base, ...(!partnerMood && isCollapsed(pet.stats) ? { collapsed: true } : moodFaceOf(pet.stats, partnerMood)) }
       : { ...base, ...bottomedGaugeOf(pet.stats)?.face };
   const ambientLine = useCareTalk(pet, {
-    override: pickedHome.length > 0 ? "우와, 방이 예뻐졌다!" : isHatOff ? "모자는 잠깐 벗어 볼게!" : mode === "dress" || pickedClothes.length > 0 ? "어때, 잘 어울려?" : mode === "shop" ? "뭐 사 줄 거야?" : undefined,
+    override: pickedHome.length > 0 || (mode === "shop" && shopDone?.isHome) ? "우와, 방이 예뻐졌다!" : isHatOff ? "모자는 잠깐 벗어 볼게!" : mode === "dress" || pickedClothes.length > 0 || (mode === "shop" && shopDone) ? "어때, 잘 어울려?" : mode === "shop" ? "뭐 사 줄 거야?" : undefined,
     isBusy: !!(reaction || busyLine),
     canChat: isCare,
   });
@@ -532,8 +538,17 @@ export const PetGame = ({
               picks={picks}
               isBusy={isSaving}
               start={shopStart}
+              // 획득 장면의 설명이 막대 위에 겹친다.
+              done={acquired ? undefined : shopDone?.text}
               onToggle={togglePick}
               onBuy={buyPicks}
+              onSee={() => {
+                haptic("selection");
+                changeMode("care");
+                // 손짓을 알려 주는 말이 산 것을 두고 하는 말을 덮는다.
+                hasHintedRef.current = true;
+                say(pick(BOUGHT_LINES), AMBIENT_BUBBLE_MS);
+              }}
               onOpenLevel={onOpenLevel}
               rename={canRename ? { price: pet.renamePrice ?? 0, onOpen: openRename } : undefined}
               genderSwap={

@@ -2,6 +2,12 @@ import { useState } from "react";
 import { useGifts } from "@/features/gifts/queries";
 import { WalletDialog } from "./WalletDialog";
 
+/** 실타래를 어디서 받는지 보여 주는 창 */
+export const EarnPointsDialog = (props: { onClose: () => void; onLeave?: () => void; onOpenLevel?: () => void }) => {
+  const gifts = useGifts().data;
+  return gifts && <WalletDialog gifts={gifts} {...props} />;
+};
+
 /** 실타래가 모자랄 때 사는 창에 두는 말. 누르면 실타래 창을 열어 어디서 받는지 보여 준다 */
 export const PointsShortage = ({
   lacks,
@@ -13,7 +19,6 @@ export const PointsShortage = ({
   onLeave: () => void;
   onOpenLevel?: () => void;
 }) => {
-  const gifts = useGifts().data;
   const [isOpen, setIsOpen] = useState(false);
   return (
     <>
@@ -25,7 +30,7 @@ export const PointsShortage = ({
         )}
         <span className="underline underline-offset-2">출석하고 끄적끄적을 남기면 쌓여요</span>
       </button>
-      {isOpen && gifts && <WalletDialog gifts={gifts} onClose={() => setIsOpen(false)} onLeave={onLeave} onOpenLevel={onOpenLevel} />}
+      {isOpen && <EarnPointsDialog onClose={() => setIsOpen(false)} onLeave={onLeave} onOpenLevel={onOpenLevel} />}
     </>
   );
 };

@@ -9,7 +9,7 @@ export const PRICED_BUTTON = "h-full! min-w-0 flex-1 flex-wrap gap-y-0! px-3! le
  * 고른 것이 있는 동안 엄지가 닿는 시트 맨 아래에 뜨는 버튼 막대.
  * 목록과 같이 밀리지 않게 스크롤 칸이 아니라 PetSheet에 맞춰 놓는다. 그래서 스크롤 칸(PanelScroll)에는 position을 주지 않는다
  */
-export const FloatingBar = ({ children }: { children: ReactNode }) => {
+export const FloatingBar = ({ note, children }: { /** 버튼 위에 한 줄로 적는 말 */ note?: ReactNode; children: ReactNode }) => {
   const ref = useRef<HTMLDivElement>(null);
   const hasFocusRef = useRef(false);
   // 저장이나 되돌리기를 누르면 막대째 사라져서, 키보드로 쓰던 사람은 다음 Tab에 화면 밖으로 나간다. 남아 있는 탭으로 초점을 옮긴다.
@@ -35,13 +35,14 @@ export const FloatingBar = ({ children }: { children: ReactNode }) => {
   return (
     <div
       ref={ref}
-      data-floating-bar
+      data-floating-bar={note ? "tall" : "plain"}
       onFocus={() => (hasFocusRef.current = true)}
       // 저장하는 동안 꺼진 버튼은 누르지 않아도 초점을 잃는다. 그때는 막대에 있던 것으로 친다.
       onBlur={({ target }) => (hasFocusRef.current = target.matches(":disabled"))}
-      className="game-tile game-lift absolute inset-x-2 bottom-[calc(0.6rem+env(safe-area-inset-bottom))] z-20 flex h-[3.9rem] items-center gap-2 rounded-[1.7rem] px-2 py-1.5 motion-safe:animate-[gift-open_220ms_ease-out]"
+      className="game-tile game-lift absolute inset-x-2 bottom-[calc(0.6rem+env(safe-area-inset-bottom))] z-20 rounded-[1.7rem] px-2 py-1.5 motion-safe:animate-[gift-open_220ms_ease-out]"
     >
-      {children}
+      {note && <p className="pb-1 text-center text-[0.85rem] leading-tight break-keep text-muted">{note}</p>}
+      <div className="flex h-[2.9rem] items-center gap-2">{children}</div>
     </div>
   );
 };

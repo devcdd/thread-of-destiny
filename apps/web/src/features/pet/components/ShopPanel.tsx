@@ -1,4 +1,5 @@
 import { useCallback, useMemo, useState, type ReactNode } from "react";
+import { EarnPointsDialog } from "@/features/gifts/components/PointsShortage";
 import { useLatestRef } from "@/shared/hooks/useLatestRef";
 import { Button } from "@/shared/ui/ui";
 import { CategoryBar, type ICategory } from "./CategoryBar";
@@ -8,6 +9,7 @@ import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { CapIcon, ClaimedIcon, CurtainIcon, FloorIcon, GlassesIcon, HandIcon, LampIcon, RollerIcon, ShirtIcon, ShortsIcon, TagIcon, VaseIcon } from "./PetIcons";
 import { CheckoutModal } from "./shop/CheckoutModal";
 import { ItemTile } from "./shop/ItemTile";
+import { DoneBar } from "./shop/DoneBar";
 import { PickBar } from "./shop/PickBar";
 import { ShopExtras, type IShopExtras } from "./shop/ShopExtras";
 import { TileSections } from "./shop/TileSections";
@@ -48,7 +50,7 @@ export interface IShopStart {
 
 /**
  * 의상과 가구 상점. 누른 것은 picks에 담기고 위쪽 방에서 한꺼번에 입어 보거나 놓아 본다.
- * 가진 것만 담았으면 바로 입히거나 놓고, 살 것이 섞여 있으면 확인 창을 한 번 거친다.
+ * 값과 남는 실타래가 적힌 막대(PickBar)에서 바로 사서 입히거나 놓고, 그 자리에서 방으로 보러 간다. 선물은 상대에게 가는 것이라 확인 창을 한 번 거친다.
  * 산 것은 내가 키우는 상대 캐릭터에, 선물은 상대가 키우는 내 캐릭터에 들어간다
  */
 export const ShopPanel = ({
@@ -63,8 +65,10 @@ export const ShopPanel = ({
   picks,
   isBusy,
   start,
+  done,
   onToggle,
   onBuy,
+  onSee,
   onOpenLevel,
   rename,
   genderSwap,
@@ -82,9 +86,13 @@ export const ShopPanel = ({
   picks: string[];
   isBusy: boolean;
   start?: IShopStart;
+  /** 방금 입히거나 놓은 것을 두고 하는 말. 다음 것을 담으면 사라진다 */
+  done?: string;
   onToggle: (id: string) => void;
   /** 담은 것을 사서 입히거나 놓는다. gift면 내 캐릭터의 외형에 넣고 선물로 알린다. 끝나면 true */
   onBuy: (gift: boolean) => Promise<boolean>;
+  /** 산 것을 입은 모습을 넓은 방에서 보러 간다 */
+  onSee: () => void;
   onOpenLevel: () => void;
 }) => {
   // PetGame이 1초마다 다시 그려지면서 같은 값도 새 객체로 넘긴다. 상품 칸까지 매번 다시 그려지지 않게 바뀐 것만 새로 넘긴다.
@@ -117,6 +125,7 @@ export const ShopPanel = ({
   const summary = summarizePicks(shop, picks, { owned, inUse, giftOwned, points });
   const bottomCover = bottomCoverOf(spec, picks);
   const [confirming, setConfirming] = useState<"use" | "gift">();
+  const [isEarning, setIsEarning] = useState(false);
   // 확인 창에서 모두 빼면 닫은 것으로 둔다. 그대로 두면 다음에 하나만 담아도 창이 다시 열린다.
   if (confirming && !(confirming === "gift" ? summary.canGift : summary.items.length > 0)) setConfirming(undefined);
   // 선물은 내 캐릭터에 들어가서 내 캐릭터에 입혀 보여 준다.
@@ -181,12 +190,16 @@ export const ShopPanel = ({
           summary={summary}
           spec={thumbSpec}
           home={thumbHome}
+          points={points}
           isBusy={isBusy}
-          onUse={() => (summary.toBuy.length > 0 ? setConfirming("use") : void onBuy(false))}
+          onUse={() => void onBuy(false)}
+          onShort={() => setIsEarning(true)}
           onGift={() => setConfirming("gift")}
           onOpenList={() => setConfirming(!summary.useLabel && summary.canGift ? "gift" : "use")}
         />
       )}
+      {done && summary.items.length === 0 && <DoneBar text={done} points={points} onSee={onSee} />}
+      {isEarning && <EarnPointsDialog onClose={() => setIsEarning(false)} onOpenLevel={onOpenLevel} />}
       {confirming && (
         <CheckoutModal
           isGift={confirming === "gift"}
