@@ -7,10 +7,11 @@ import { drawInks, inkOfNode } from "./ink";
 import { settledOf } from "./meet/groundPainter";
 import { seeded } from "./meet/random";
 import { drawWeather } from "./meet/weatherPainter";
-import { castsShadow, type IPainter, type IStageFrame, type IView } from "./painter";
+import { castsShadow, eachMark, type IPainter, type IStageFrame, type IView } from "./painter";
 import { bakePark, PARK_AREAS, PARK_TILE, releaseSheets, type TParkLayer, type TParkSheets } from "./parkPainter";
 import type { ICharacterSpec } from "./parts.js";
 import { drawFigure, figureOf, toStage } from "./rig";
+import { stampMark } from "./stageMarks";
 import { ART_HEIGHT, CENTER_X } from "./stageView";
 
 const starAt = seeded(41);
@@ -160,7 +161,7 @@ export const createCanvasPainter = (canvas: HTMLCanvasElement): IPainter => {
   };
 
   const drawBed = (spec: ICharacterSpec) => {
-    const { actor, time, snore } = frame;
+    const { actor, time } = frame;
     const sink = (1 - frame.bed) * (view.height - view.originY - 100);
     ctx.save();
     ctx.translate(0, sink);
@@ -178,17 +179,6 @@ export const createCanvasPainter = (canvas: HTMLCanvasElement): IPainter => {
     ctx.translate(0, sink);
     drawInks(ctx, art.bedFoot, { shade: "rgba(48, 38, 82, 0.14)" });
     ctx.restore();
-    if (snore > 0.7) {
-      const nose = toStage(actor.place, 109, 103);
-      const r = 4.5 + breath * 3;
-      ctx.fillStyle = "rgba(214, 238, 252, 0.75)";
-      ctx.strokeStyle = "#5b8fb8";
-      ctx.lineWidth = 1.8;
-      ctx.beginPath();
-      ctx.arc(nose.x + r * 0.8, nose.y + r * 0.35, r, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.stroke();
-    }
   };
 
   const drawRoom = () => {
@@ -259,7 +249,7 @@ export const createCanvasPainter = (canvas: HTMLCanvasElement): IPainter => {
       else if (next.scene === "stage") drawHall();
       else drawRoom();
       drawHand();
-      next.marks.draw(ctx);
+      eachMark(next, mark => stampMark(ctx, mark));
       const { iris } = next;
       if (iris && kept) {
         const t = iris.t * iris.t * (3 - 2 * iris.t);

@@ -1,8 +1,8 @@
 import type { TActor } from "./actor";
 import type { IInk } from "./ink";
 import type { ICharacterSpec } from "./parts.js";
-import type { IFigure } from "./rig";
-import type { TMarks } from "./stageMarks";
+import { toStage, type IFigure } from "./rig";
+import type { IShownMark, TMarks } from "./stageMarks";
 import type { ILamp } from "./gpu/light";
 import type { IRoomLook } from "./room/roomPlan";
 import type { IItem, ILight, TLayer, TMover, TRoom } from "./stageRoom";
@@ -115,3 +115,13 @@ export interface IPainter {
 
 /** 의자나 이불 속처럼 바닥에 발이 닿지 않아 그림자를 그리지 않는지 */
 export const castsShadow = ({ scene, bed }: IStageFrame) => scene !== "stage" && bed < 0.4;
+
+/** 다 그린 장면 위에 얹을 표시를 차례로 넘긴다. 잠든 코에서 부푸는 방울도 여기에 든다 */
+export const eachMark = ({ actor, spec, bed, snore, time, marks }: IStageFrame, visit: (mark: IShownMark) => void) => {
+  if (spec && bed > 0.02 && snore > 0.7) {
+    const nose = toStage(actor.place, 109, 103);
+    const r = 4.5 + Math.sin(time * 2.1) * 3;
+    visit({ mark: "bubble", color: "#eef7fd", x: nose.x + r * 0.8, y: nose.y + r * 0.35, size: r / 6, angle: 0, alpha: 1 });
+  }
+  marks.each(visit);
+};

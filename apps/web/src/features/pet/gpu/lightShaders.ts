@@ -84,6 +84,31 @@ void main() {
   o_color = vec4(toLinear(paint.rgb / paint.a) * (u_tint + lampsOn(vec3(0.0, 0.0, 1.0), v_at, 40.0)) * paint.a, paint.a);
 }`;
 
+/** 떠오르는 표시를 놓는 네모. u_spot은 가운데 x, y와, 네모의 반폭을 돌린 축이다 */
+export const MARK_VERTEX = `
+uniform vec4 u_view;
+uniform vec4 u_spot;
+out vec2 v_uv;
+void main() {
+  v_uv = vec2(gl_VertexID & 1, gl_VertexID >> 1);
+  vec2 side = v_uv * 2.0 - 1.0;
+  vec2 at = u_spot.xy + side.x * u_spot.zw + side.y * vec2(-u_spot.w, u_spot.z);
+  gl_Position = vec4(at * u_view.xy + u_view.zw, 0.0, 1.0);
+}`;
+
+/** 화면 색으로 구운 표시를 그대로 얹는다. 앞 장면을 걷어 내는 동안에는 걷힌 자리에만 보인다 */
+export const MARK_FRAGMENT = `
+in vec2 v_uv;
+out vec4 o_color;
+uniform sampler2D u_from;
+uniform float u_alpha;
+/** POST_FRAGMENT의 u_iris와 같은 값이다 */
+uniform vec3 u_iris;
+void main() {
+  float shown = u_iris.z >= 0.0 ? 1.0 - smoothstep(-1.0, 1.0, length(gl_FragCoord.xy - u_iris.xy) - u_iris.z) : 1.0;
+  o_color = texture(u_from, v_uv) * u_alpha * shown;
+}`;
+
 /** 그려 둔 뒤쪽 장면을 옮기면서, 매끈한 바닥에는 캐릭터를 바닥 선에서 뒤집어 흐릿하게 비춘다 */
 export const BEHIND_FRAGMENT = `
 in vec2 v_at;

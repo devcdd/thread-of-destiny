@@ -479,7 +479,6 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
           }
         }
         scene.kiln.follow();
-        marks.draw(front);
         scene.drawFront(front, view);
       }
 
@@ -527,6 +526,8 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
       }
       if (!inside) scene.drawLights(under, darkness);
       if (isLayered) scene.drawLights(front, darkness, "source-atop");
+      // 표시는 이름표처럼 장면 위에 얹는다. 어둠과 노을보다 먼저 그리면 밤에 묻힌다.
+      if (!inside) marks.draw(front);
       if (stamps) finish?.(stamps.list, light, covers);
 
       if (lean > 0) {

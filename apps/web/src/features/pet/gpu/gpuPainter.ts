@@ -2,21 +2,21 @@ import type { TActor } from "@/features/pet/actor";
 import { GLASS } from "@/features/pet/components/Scenery";
 import { CURTAINS, FLOORS, WALLS, type TFloorMaterial } from "@/features/pet/home";
 import type { IInk } from "@/features/pet/ink";
-import { castsShadow, type IPainter, type IStageExtra, type IStageFrame, type IStagePlaced, type IView } from "@/features/pet/painter";
+import { castsShadow, eachMark, type IPainter, type IStageExtra, type IStageFrame, type IStagePlaced, type IView } from "@/features/pet/painter";
 import { settledOf, type TSettled } from "@/features/pet/meet/groundPainter";
 import { bakePark, PARK_AREAS, PARK_LAMPS, PARK_TILE, releaseSheets, type TParkLayer, type TParkSheets } from "@/features/pet/parkPainter";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { toStage } from "@/features/pet/rig";
 import type { IRoomLook } from "@/features/pet/room/roomPlan";
-import { markInks } from "@/features/pet/stageMarks";
-import { BEHIND, CLOCKS, MOTIONS, WALL_HEARTS, type TLayer } from "@/features/pet/stageRoom";
+import { MARK_SPAN, markImage } from "@/features/pet/stageMarks";
+import { BEHIND, CLOCKS, MOTIONS, wallHearts, type TLayer } from "@/features/pet/stageRoom";
 import { ART_HEIGHT, CENTER_X } from "@/features/pet/stageView";
 import { bakeInks } from "./bake";
 import { createFigurePainter } from "./figure";
 import { FIGURE_FRAGMENT, FIGURE_SHADE_FRAGMENT } from "./figureShaders";
 import { Gpu, type IProgram, type ITarget, type ITexture, type TUniforms } from "./gl";
 import { HALL_LIGHT, lampsIn, lampUniforms, parkLamp, parkLight, roomLight, skyUniforms, type ILamp } from "./light";
-import { BEHIND_FRAGMENT, BRIGHT_FRAGMENT, CAST_FRAGMENT, CAST_SLANT, LAYER_FRAGMENT, PAINTED_FRAGMENT, POST_FRAGMENT, SPOT_FRAGMENT, SPREAD_FRAGMENT } from "./lightShaders";
+import { BEHIND_FRAGMENT, BRIGHT_FRAGMENT, CAST_FRAGMENT, CAST_SLANT, LAYER_FRAGMENT, MARK_FRAGMENT, MARK_VERTEX, PAINTED_FRAGMENT, POST_FRAGMENT, SPOT_FRAGMENT, SPREAD_FRAGMENT } from "./lightShaders";
 import { Pen } from "./pen";
 import { createPace, QUALITIES } from "./pace";
 import { HALL_FRAGMENT, PARK_FALL_FRAGMENT, PARK_SKY_FRAGMENT } from "./placeShaders";
@@ -126,6 +126,7 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
     cast: gpu.program(CAST_FRAGMENT, PATCH_VERTEX),
     behind: gpu.program(BEHIND_FRAGMENT, PLACE_VERTEX),
     painted: gpu.program(PAINTED_FRAGMENT, PATCH_VERTEX),
+    mark: gpu.program(MARK_FRAGMENT, MARK_VERTEX),
     bright: gpu.program(BRIGHT_FRAGMENT),
     spread: gpu.program(SPREAD_FRAGMENT),
     post: gpu.program(POST_FRAGMENT),
@@ -155,6 +156,14 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
     ctx.fill(new Path2D(GLASS));
     return gpu.picture(image);
   })();
+
+  const markPictures = new Map<HTMLCanvasElement, ITexture>();
+  const markPicture = (...look: Parameters<typeof markImage>) => {
+    const image = markImage(...look);
+    let picture = markPictures.get(image);
+    if (!picture) markPictures.set(image, (picture = gpu.picture(image)));
+    return picture;
+  };
 
   /** 화면에 맞춘 크기와 지금 그리는 해상도 단계 */
   const full = { width: 0, height: 0 };
@@ -383,20 +392,16 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
   };
 
   const drawLoveHearts = () => {
-    const heart = spriteOf("love", () => markInks("heart", "#f58ba6", 0), { roundness: 7 });
-    for (const [i, [x, y, k]] of WALL_HEARTS.entries()) {
-      const beat = k * 1.35 * (1 + Math.max(0, Math.sin(frame.time * 5.2 + i)) * 0.2);
-      pen.within(() => {
-        pen.translate(x, y + Math.sin(frame.time * 1.6 + i) * 4);
-        pen.scale(beat, beat);
-        pen.translate(-12, -12);
-        stamp(heart, { gloss: 0.4, glow: 0.12, cast: [2.6, 4, 0.5] });
-      });
+    // 벽보다는 밝게 비춰야 밤에도 분홍으로 보인다.
+    const { u_sunColor } = roomLight(frame).figure;
+    for (const { mark, color, x, y, size } of wallHearts(frame.time)) {
+      const wide = MARK_SPAN * size;
+      gpu.draw(programs.painted, canvasTarget, { ...place, ...light, u_area: [x - wide / 2, y - wide / 2, wide, wide], u_from: markPicture(mark, color), u_tint: u_sunColor }, { blend: "over", mesh: gpu.quad });
     }
   };
 
   const drawBed = () => {
-    const { actor, bed, time, snore } = frame;
+    const { actor, bed, time } = frame;
     const sink = (1 - bed) * (view.height - view.originY - 100);
     const wood: ILook = { roundness: 13, gloss: 0.12 };
     const breath = Math.sin(time * 2.1);
@@ -415,15 +420,6 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
     pen.within(() => {
       pen.translate(0, sink);
       stamp(spriteOf("bed/foot", () => BED.foot, wood), { gloss: 0.12, cast: [0, -2, 0.5] });
-    });
-    if (snore <= 0.7) return;
-    const nose = toStage(actor.place, 109, 103);
-    const r = 4.5 + breath * 3;
-    pen.within(() => {
-      pen.translate(nose.x + r * 0.8, nose.y + r * 0.35);
-      pen.scale(r / 6, r / 6);
-      pen.translate(-12, -12);
-      stamp(markSprite("bubble", "#eef7fd"), { alpha: 0.86, gloss: 0.9 });
     });
   };
 
@@ -632,26 +628,17 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
     });
   };
 
-  const markSprite = (mark: Parameters<typeof markInks>[0], color: string) => spriteOf(`mark/${mark}${color}`, () => markInks(mark, color, 0), { roundness: 4.5 }, ratio * 1.2);
-
-  const drawMarks = () =>
-    frame.marks.each(({ mark, color, x, y, angle, size, alpha }) =>
-      pen.within(() => {
-        pen.translate(x, y);
-        pen.rotate(angle);
-        pen.scale(size, size);
-        pen.translate(-12, -12);
-        stamp(markSprite(mark, color), { alpha, gloss: 0.42, glow: mark === "sparkle" || mark === "star" ? 0.75 : 0.16 });
-      }),
-    );
-
-  /** 밝은 데를 번지게 하고 색을 화면에 맞춰 내보낸다 */
+  /** 밝은 데를 번지게 하고 색을 화면에 맞춰 내보낸다. 표시는 평평한 손그림이라 조명과 번지는 빛을 받지 않게 마지막에 얹는다 */
   const develop = (target: ITarget | undefined) => {
     const { iris, time } = frame;
     const t = iris ? iris.t * iris.t * (3 - 2 * iris.t) : 0;
     const scale = pixelRatio();
     const hole = iris && kept ? [(iris.x + view.originX) * scale, canvas.height - (iris.y + view.originY) * scale, t * Math.hypot(canvas.width, canvas.height)] : [0, 0, -1];
     gpu.draw(programs.post, target, { u_scene: scene!, u_bloom: bloom[0]!, u_halo: halo!, u_kept: kept ?? bloom[0]!, u_size: [canvas.width, canvas.height], u_iris: hole, u_time: time });
+    eachMark(frame, ({ mark, color, x, y, angle, size, alpha }) => {
+      const half = (MARK_SPAN / 2) * size;
+      gpu.draw(programs.mark, target, { ...place, u_spot: [x, y, Math.cos(angle) * half, Math.sin(angle) * half], u_from: markPicture(mark, color), u_alpha: alpha, u_iris: hole }, { blend: "over", mesh: gpu.quad });
+    });
   };
 
   const spreadLight = () => {
@@ -681,7 +668,6 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
       else if (next.scene === "stage") drawHall();
       else drawRoom();
       drawHand();
-      drawMarks();
       spreadLight();
       if (!next.iris && kept) {
         gpu.dropTarget(kept);

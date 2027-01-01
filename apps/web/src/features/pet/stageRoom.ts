@@ -4,9 +4,10 @@ import { Floor, furnitureArtOf, ROOM_LIFT, Wall } from "./components/Scenery";
 import { springTo, type ISpot, type ISpring, type IWorld, type TMark } from "./actor";
 import { CURTAINS, FLOORS, FURNITURE_ZONES, WALLS, type TFurnitureZone } from "./home";
 import { FROM_WINDOW } from "./gpu/light";
-import { boxOf, drawInks, inkOfNode, inkOfSvg, type IBox, type IInk } from "./ink";
+import { boxOf, drawInks, inkOfNode, type IBox, type IInk } from "./ink";
 import { sculpt } from "./meet/sculpt";
 import type { IRoomLook } from "./room/roomPlan";
+import { stampMark, type IShownMark } from "./stageMarks";
 import { drawSunPatch, drawWindow, windowArtOf, type IWindowArt } from "./windowArt";
 
 /** 창밖에 보일 하늘 */
@@ -292,7 +293,6 @@ export const buildItem = (name: string): IItem | undefined => {
   };
 };
 
-const WALL_HEART = inkOfSvg('<path d="M0 10 c-8-5-13-9-13-15 0-4 3-7 6-7 3 0 5 2 7 5 2-3 4-5 7-5 3 0 6 3 6 7 0 6-5 10-13 15Z" fill="#f7b2c4" stroke-width="2.4"/>', { wobble: 0.6 });
 const HEARTS: readonly (readonly [number, number, number])[] = [
   [200, 50, 1],
   [240, 150, 0.8],
@@ -309,7 +309,10 @@ const HEARTS: readonly (readonly [number, number, number])[] = [
   [330, -96, 0.7],
 ];
 /** 문까지 걸어가서 사랑해를 해도 벽에 하트가 뜨게, 같은 무늬를 오른쪽 벽에 한 번 더 놓는다 */
-export const WALL_HEARTS = [...HEARTS, ...HEARTS.map(([x, y, k]) => [x + 450, y, k] as const)];
+const WALL_HEARTS = [...HEARTS, ...HEARTS.map(([x, y, k]) => [x + 450, y, k] as const)];
+/** 사랑해를 하는 동안 벽에서 두근거리는 하트 */
+export const wallHearts = (time: number) =>
+  WALL_HEARTS.map(([x, y, k], i): IShownMark => ({ mark: "heart", color: "#f7b2c4", x, y: y + Math.sin(time * 1.6 + i) * 4, size: k * 1.2 * (1 + Math.max(0, Math.sin(time * 5.2 + i)) * 0.2), angle: 0, alpha: 1 }));
 
 export const isItemLit = (item: IItem, isNight: boolean) => !!LIGHTS[item.name] && (item.isLit ?? (isNight || BURNING.has(item.name)));
 
@@ -607,15 +610,7 @@ export const createRoom = ({ floorEnd = FLOOR_END, dimAt }: IRoomOptions = {}) =
         stamp(ctx, fading.wall);
         ctx.globalAlpha = 1;
       }
-      if (isLove)
-        for (const [i, [x, y, k]] of WALL_HEARTS.entries()) {
-          const beat = k * (1 + Math.max(0, Math.sin(time * 5.2 + i)) * 0.2);
-          ctx.save();
-          ctx.translate(x, y + Math.sin(time * 1.6 + i) * 4);
-          ctx.scale(beat, beat);
-          drawInks(ctx, WALL_HEART);
-          ctx.restore();
-        }
+      if (isLove) for (const heart of wallHearts(time)) stampMark(ctx, heart);
       const kind = weather?.kind ?? "clear";
       for (const dx of windows) {
         ctx.save();
