@@ -50,13 +50,13 @@ export const YarnTally = ({ value, isHeld, isKnown }: { value: number; isHeld: b
   const isSpent = !!change && change.amount < 0;
   return (
     <span className="relative flex items-center gap-1">
-      <YarnBallIcon key={change?.key} className={cx("size-5.5 shrink-0", change && (isSpent ? "motion-safe:animate-[yarn-unwind_700ms_ease-out]" : "motion-safe:animate-[yarn-wind_700ms_ease-out]"))} />
+      <YarnBallIcon key={`yarn-${change?.key}`} className={cx("size-5.5 shrink-0", change && (isSpent ? "motion-safe:animate-[yarn-unwind_700ms_ease-out]" : "motion-safe:animate-[yarn-wind_700ms_ease-out]"))} />
       <span ref={textRef} className="tabular-nums">
         {first}
       </span>
       {change && (
         <span
-          key={change.key}
+          key={`change-${change.key}`}
           aria-hidden
           className={cx(
             "pointer-events-none absolute top-full right-0 z-10 mt-2 rounded-full px-2 py-0.5 text-[0.85rem] leading-tight font-bold tabular-nums",
