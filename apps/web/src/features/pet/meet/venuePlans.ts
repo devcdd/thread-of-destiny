@@ -138,7 +138,7 @@ const MARKET: IVenue = {
     { id: "tableB", kind: "bench", x: 1380, ground: 746, lift: 2, slots: [-56, 56] },
   ],
   toys: [
-    { id: "bun", kind: "eat", x: 380, ground: 600, verb: "붕어빵 사 먹기", reach: 90, box: [80, 170, 10] },
+    { id: "bun", kind: "eat", food: "fishbread", x: 380, ground: 600, verb: "붕어빵 사 먹기", reach: 90, box: [80, 170, 10] },
     { id: "bouquet", kind: "look", x: 700, ground: 600, verb: "꽃 고르기", reach: 90, box: [70, 170, 10] },
     { id: "photo", kind: "play", x: 1330, ground: 606, verb: "사진 찍기", reach: 90, box: [60, 190, 10] },
     { id: "claw", kind: "play", x: 1650, ground: 610, verb: "인형 뽑기", reach: 84, box: [44, 170, 10] },
@@ -167,7 +167,7 @@ const FAIR: IVenue = {
   ],
   toys: [
     { id: "striker", kind: "play", x: 870, ground: 608, verb: "힘자랑 하기", reach: 84, box: [36, 270, 10] },
-    { id: "snack", kind: "eat", x: 1540, ground: 614, verb: "솜사탕 먹기", reach: 90, box: [60, 150, 10] },
+    { id: "snack", kind: "eat", food: "cottoncandy", x: 1540, ground: 614, verb: "솜사탕 먹기", reach: 90, box: [60, 150, 10] },
     { id: "balloon", kind: "touch", x: 1790, ground: 642, verb: "풍선 날리기", reach: 80, box: [40, 200, 10] },
   ],
   spawn: { x: 300, ground: 770 },
@@ -407,7 +407,7 @@ const SPA: IVenue = {
   toys: [
     { id: "capybara", kind: "pet", x: 1178, ground: 690, verb: "쓰다듬기", reach: 64, box: [40, 50, 14] },
     { id: "bucket", kind: "play", x: 850, ground: 770, verb: "물 끼얹기", reach: 70, box: [30, 50, 12] },
-    { id: "egg", kind: "eat", x: 640, ground: 642, verb: "온천 달걀 먹기", reach: 70, box: [30, 50, 10] },
+    { id: "egg", kind: "eat", food: "egg", x: 640, ground: 642, verb: "온천 달걀 먹기", reach: 70, box: [30, 50, 10] },
   ],
   spawn: { x: 300, ground: 760 },
 };
@@ -436,7 +436,7 @@ const HARBOR: IVenue = {
     { id: "bench", kind: "bench", x: 1792, ground: 648, lift: 25, slots: [-30, 30] },
   ],
   toys: [
-    { id: "stall", kind: "eat", x: 1290, ground: 636, verb: "어묵 먹기", reach: 110, box: [90, 150, 10] },
+    { id: "stall", kind: "eat", food: "fishcake", x: 1290, ground: 636, verb: "어묵 먹기", reach: 110, box: [90, 150, 10] },
     { id: "fish", kind: "play", x: 1492, ground: 622, verb: "낚시하기", reach: 90, box: [40, 100, 12] },
     { id: "gull", kind: "pet", x: 640, ground: 694, verb: "쓰다듬기", reach: 70, box: [32, 56, 12] },
     { id: "light", kind: "touch", x: 1990, ground: 628, verb: "등대 불 켜기", reach: 130, box: [44, 330, 12] },
@@ -471,7 +471,7 @@ const RIVER: IVenue = {
   toys: [
     { id: "kite", kind: "touch", x: 640, ground: 770, verb: "연 날리기", reach: 80, box: [34, 76, 12] },
     { id: "bubbles", kind: "play", x: 1240, ground: 730, verb: "비눗방울 불기", reach: 70, box: [28, 80, 12] },
-    { id: "ramen", kind: "eat", x: 1740, ground: 634, verb: "라면 먹기", reach: 110, box: [90, 190, 10] },
+    { id: "ramen", kind: "eat", food: "noodles", x: 1740, ground: 634, verb: "라면 먹기", reach: 110, box: [90, 190, 10] },
   ],
   spawn: { x: 1900, ground: 760 },
 };

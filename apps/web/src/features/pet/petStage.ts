@@ -138,7 +138,7 @@ const DIM_AT = 420;
 const DOOR_LAMP = { r: 46, tint: "255, 206, 136", color: [1, 0.65, 0.28] } as const;
 
 /** 그릇째 들고 먹는 음식. 베어 문 자국을 내면 그릇이 깨져 보인다 */
-const IN_BOWL = new Set(["ricebowl", "noodles", "pudding"]);
+export const IN_BOWL = new Set(["ricebowl", "noodles", "pudding"]);
 
 const pick = <T,>(list: readonly T[]) => list[Math.floor(Math.random() * list.length)]!;
 
@@ -148,7 +148,7 @@ const PULL_LINES = ["아야야, 늘어나!", "볼은 안 돼애~", "쭈우욱…
 
 const lookKeyOf = ({ hair, back, hat, top, bottom, shoes, left, right, both, skin, glasses }: ICharacterSpec) => JSON.stringify([hair, back, hat, top, bottom, shoes, left, right, both, skin, glasses]);
 
-const EMPTY_HANDS = { left: undefined, right: undefined, both: undefined };
+export const EMPTY_HANDS = { left: undefined, right: undefined, both: undefined };
 export const holdingOf = ({ left, right, both }: ICharacterSpec): THolding => (both ? "both" : left && right ? "each" : left ? "left" : right ? "right" : "none");
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));

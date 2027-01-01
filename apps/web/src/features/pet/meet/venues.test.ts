@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_HOME } from "@/features/pet/home";
+import { FOOD, HELD } from "@/features/pet/parts.js";
 import { EMPTY_ROOM } from "@/features/pet/room/roomPlan";
 import {
   approachOf,
@@ -110,6 +111,13 @@ describe("handSpotOf", () => {
     const cat = toyOf("cat");
     expect(handSpotOf(cat, { x: cat.x + 50, ground: cat.ground }, 1).x).toBe(handSpotOf(cat, cat, 1).x + 50);
   });
+});
+
+it("먹는 놀 것마다 손에 들 음식의 그림이 있다", () => {
+  for (const { id, kind, food } of venues.flatMap(({ toys }) => toys)) {
+    if (kind === "eat") expect(food && (food in HELD || food in FOOD), id).toBe(true);
+    else expect(food, id).toBeUndefined();
+  }
 });
 
 describe("fitTo", () => {

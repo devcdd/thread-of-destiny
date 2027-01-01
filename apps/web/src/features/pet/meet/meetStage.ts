@@ -1,7 +1,7 @@
 import { createActor, DUET_VARIANTS, DUO_GAP, LINK_GAP, springTo, type ISpring, type IWorld, type TActor } from "@/features/pet/actor";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { GROUND, HEAD_CENTER, M } from "@/features/pet/body.js";
-import { FACES, holdingOf } from "@/features/pet/petStage";
+import { EMPTY_HANDS, FACES, holdingOf, IN_BOWL } from "@/features/pet/petStage";
 import { figureOf } from "@/features/pet/rig";
 import { createMarks } from "@/features/pet/stageMarks";
 import { bathLookOf } from "./bathLook";
@@ -125,6 +125,8 @@ const DUO_ACTS: Record<TDuo, readonly [mine: Parameters<TActor["begin"]>[0], the
   five: ["five", "five"],
 };
 const TOY_ACTS: Record<Exclude<TToyKind, "ball" | "write">, Parameters<TActor["begin"]>[0]> = { pet: "stroke", build: "stroke", pick: "admire", look: "admire", eat: "eat", play: "cheer", touch: "reach" };
+/** 음식을 입에 대고 베어 먹는 시간(초). 다른 놀 것처럼 짧으면 한 입 베어 물고 사라진다 */
+const EAT_SECONDS = 1.9;
 const DUO_CARE: Partial<Record<TDuo, "hug" | "pat" | "love">> = { embrace: "hug", kiss: "love", stroke: "pat" };
 /** 같은 돌보기를 이 간격(초)보다 자주 세지 않는다 */
 const CARE_GAP = 4;
@@ -274,6 +276,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   let wanted: TVenueId | undefined;
   /** 그동안 누른 놀 것. 화면이 열리면 걸어가서 쓴다 */
   let errand: string | undefined;
+  /** 마지막으로 산 음식. 먹는 동작을 하는 동안만 손에 들려 보인다 */
+  let eaten: string | undefined;
   let caredAt: Partial<Record<TDuo, number>> = {};
   let lastVariant: Partial<Record<TDuo, number>> = {};
   let greetedAt = -100;
@@ -615,7 +619,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     playToySound(toy, verb !== toy.verb);
     if (toy.kind === "ball") return kick(560, me, true);
     const side = at.x >= me.place.x ? 1 : -1;
-    me.begin(TOY_ACTS[toy.kind], 1.2, side, undefined, handSpotOf(toy, at, side));
+    eaten = toy.food;
+    me.begin(TOY_ACTS[toy.kind], toy.kind === "eat" ? EAT_SECONDS : 1.2, side, undefined, handSpotOf(toy, at, side));
     const value = scene.use(toy, myWorld);
     events.onHaptic("soft");
     events.onSend({ k: "toy", id: toy.id, v: value });
@@ -1002,6 +1007,9 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     hud();
   };
 
+  /** 놀 것에서 산 음식을 두 손으로 들고 먹는 중인지 */
+  const isEating = (actor: TActor) => actor === me && actor.act === "eat" && !!eaten;
+
   /** isSoaking이면 몸을 담그고 앉아 눈을 지그시 감고 볼이 달아오른다 */
   const dressed = (spec: ICharacterSpec, actor: TActor, isSoaking = false): ICharacterSpec => ({
     ...spec,
@@ -1011,6 +1019,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     ...(actor.face ? FACES[actor.face] : {}),
     ...(actor.act === "kiss" ? { eyes: "smile", mouth: "open" } : {}),
     ...(actor.act === "sulk" ? { eyes: "angry", mouth: "frown" } : {}),
+    ...(isEating(actor) ? { ...EMPTY_HANDS, nibble: eaten } : {}),
   });
   const isSoaking = (held: typeof mySeat) => !!held?.isDown && held.seat.kind === "bath";
 
@@ -1071,7 +1080,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     return ([[wornBy("me"), me], [isMateHere() ? wornBy("mate") : undefined, mate]] as const).flatMap(([spec, actor]) => {
       if (!spec) return [];
       const hands = ([!spec.right && 1, !spec.left && -1] as const).filter(side => side !== false);
-      return [{ actor, hands: spec.both ? [] : hands, color: spec.top[1] ?? undefined, crown: figureOf(dressed(spec, actor)).crown }];
+      return [{ actor, hands: spec.both || isEating(actor) ? [] : hands, color: spec.top[1] ?? undefined, crown: figureOf(dressed(spec, actor)).crown }];
     });
   };
 
@@ -1091,6 +1100,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     if (!input || css.width === 0) return;
     const actors: IShownActor[] = [];
     const [mine, theirs] = [wornBy("me"), wornBy("mate")];
+    if (isEating(me) && IN_BOWL.has(eaten!)) me.pose.bites = 0;
     if (mine) actors.push({ actor: me, spec: dressed(mine, me, isSoaking(mySeat)), name: input.names.me, ...spokenBy("me"), waterline: waterlineOf(me), isMine: true });
     if (theirs && isMateHere()) actors.push({ actor: mate, spec: dressed(theirs, mate, isSoaking(mateSeat)), name: input.names.mate, ...spokenBy("mate"), waterline: waterlineOf(mate), isMine: false });
     const target = nearby && !mySeat ? (nearby.kind === "portal" ? nearby.portal : nearby.kind === "seat" ? nearby.seat : scene.toyAt(nearby.toy)) : undefined;

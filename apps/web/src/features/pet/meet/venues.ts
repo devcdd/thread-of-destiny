@@ -63,6 +63,8 @@ export interface IToy extends ISpotAt {
   reach: number;
   /** 누르면 이 놀 것을 쓴 것으로 보는 범위. 서 있는 그림은 발밑보다 위쪽을 누르기 쉬워서 위로 넓다. 꽃밭처럼 걸어 들어가는 곳에는 두지 않는다 */
   box?: readonly [side: number, up: number, down: number];
+  /** 먹는 놀 것에서 두 손으로 들어 입에 대는 음식. parts.js의 HELD나 FOOD의 이름이다 */
+  food?: string;
 }
 
 export interface IVenue {
