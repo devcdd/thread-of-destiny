@@ -81,60 +81,55 @@ describe.each(CASES.map(each => [`${each.venue}/${each.id}`, each] as const))("%
     expect(routine.hit).toBeLessThan(routine.seconds);
   });
 
-  it.each([
-    [1, 173],
-    [-1, 173],
-    [1, HEIGHT_RANGE.min],
-    [-1, HEIGHT_RANGE.max],
-  ] as const)("놀 것이 %i쪽에 있고 키가 %icm여도 손이 튀거나 발이 미끄러지지 않고, 효과는 한 번만 난다", (side, height) => {
-    for (const value of valuesOf(each)) {
-      let last: IPoint[] | undefined;
-      const jumps: string[] = [];
-      const slips: string[] = [];
-      let planted: IPoint[] | undefined;
-      const { hits } = perform(each, side, height, (actor, t) => {
-        const palms = [palmOf(actor.pose, false), palmOf(actor.pose, true)];
-        palms.forEach((palm, i) => {
-          const moved = last ? Math.hypot(palm.x - last[i]!.x, palm.y - last[i]!.y) : 0;
-          if (!(moved < FASTEST)) jumps.push(`${t.toFixed(2)}초 ${i ? "오른손" : "왼손"} ${moved.toFixed(1)}`);
+  // 값이 많은 안무는 한데 돌리면 느린 CI에서 시간 제한을 넘는다.
+  const values = valuesOf(each).map(value => [value === undefined ? "" : ` (값 ${value})`, value] as const);
+  const stances = ([[1, 173], [-1, 173], [1, HEIGHT_RANGE.min], [-1, HEIGHT_RANGE.max]] as const).flatMap(stance => values.map(value => [...stance, ...value] as const));
+
+  it.each(stances)("놀 것이 %i쪽에 있고 키가 %icm여도 손이 튀거나 발이 미끄러지지 않고, 효과는 한 번만 난다%s", (side, height, _, value) => {
+    let last: IPoint[] | undefined;
+    const jumps: string[] = [];
+    const slips: string[] = [];
+    let planted: IPoint[] | undefined;
+    const { hits } = perform(each, side, height, (actor, t) => {
+      const palms = [palmOf(actor.pose, false), palmOf(actor.pose, true)];
+      palms.forEach((palm, i) => {
+        const moved = last ? Math.hypot(palm.x - last[i]!.x, palm.y - last[i]!.y) : 0;
+        if (!(moved < FASTEST)) jumps.push(`${t.toFixed(2)}초 ${i ? "오른손" : "왼손"} ${moved.toFixed(1)}`);
+      });
+      last = palms;
+      const { footL, footR } = actor.show!.shown;
+      const feet = [
+        [FOOT.left, actor.pose.legL, footL],
+        [FOOT.right, actor.pose.legR, footR],
+      ] as const;
+      const now = feet.map(([rest, leg, moved]) => {
+        const shift = footShift((actor.pose.turn - actor.pose.twist) * (1 - Math.max(actor.pose.sit, actor.pose.kneel)), rest === FOOT.right);
+        const at = toStage(actor.place, rest.x + leg.x + shift.x, rest.y + leg.y);
+        return { x: at.x - moved.x * actor.place.scale, y: at.y - moved.y * actor.place.scale };
+      });
+      if (t > 0.3) {
+        planted ??= now;
+        now.forEach((foot, i) => {
+          const slip = Math.hypot(foot.x - planted![i]!.x, foot.y - planted![i]!.y) / actor.place.scale;
+          if (!(slip < 1.5)) slips.push(`${t.toFixed(2)}초 ${i ? "오른발" : "왼발"} ${slip.toFixed(1)}`);
         });
-        last = palms;
-        const { footL, footR } = actor.show!.shown;
-        const feet = [
-          [FOOT.left, actor.pose.legL, footL],
-          [FOOT.right, actor.pose.legR, footR],
-        ] as const;
-        const now = feet.map(([rest, leg, moved]) => {
-          const shift = footShift((actor.pose.turn - actor.pose.twist) * (1 - Math.max(actor.pose.sit, actor.pose.kneel)), rest === FOOT.right);
-          const at = toStage(actor.place, rest.x + leg.x + shift.x, rest.y + leg.y);
-          return { x: at.x - moved.x * actor.place.scale, y: at.y - moved.y * actor.place.scale };
-        });
-        if (t > 0.3) {
-          planted ??= now;
-          now.forEach((foot, i) => {
-            const slip = Math.hypot(foot.x - planted![i]!.x, foot.y - planted![i]!.y) / actor.place.scale;
-            if (!(slip < 1.5)) slips.push(`${t.toFixed(2)}초 ${i ? "오른발" : "왼발"} ${slip.toFixed(1)}`);
-          });
-        }
-      }, { value });
-      expect({ value, jumps, slips, hits }).toEqual({ value, jumps: [], slips: [], hits: 1 });
-    }
+      }
+    }, { value });
+    expect({ value, jumps, slips, hits }).toEqual({ value, jumps: [], slips: [], hits: 1 });
   });
 
-  it("팔이 얼굴을 가리거나 막대로 접히거나 늘어진 채로 머물지 않는다", () => {
+  it.each(values)("팔이 얼굴을 가리거나 막대로 접히거나 늘어진 채로 머물지 않는다%s", (_, value) => {
     const figure = figureOf(sanitizeCharacter(undefined));
-    for (const value of valuesOf(each)) {
-      const held: Record<string, number> = {};
-      perform(each, 1, 165, actor => {
-        for (const isRight of [false, true]) {
-          const fault = armFaultOf({ frontArmsOf, warpOf }, figure, actor.pose, actor.place, isRight);
-          if (!fault || (fault === "cover" && FACE_TOUCHING.includes(`${venue}/${id}`))) continue;
-          const key = `${isRight ? "오른팔" : "왼팔"} ${fault}`;
-          held[key] = (held[key] ?? 0) + DT;
-        }
-      }, { value });
-      expect(Object.entries(held).filter(([, seconds]) => seconds > LONGEST_FAULT), `값 ${value}`).toEqual([]);
-    }
+    const held: Record<string, number> = {};
+    perform(each, 1, 165, actor => {
+      for (const isRight of [false, true]) {
+        const fault = armFaultOf({ frontArmsOf, warpOf }, figure, actor.pose, actor.place, isRight);
+        if (!fault || (fault === "cover" && FACE_TOUCHING.includes(`${venue}/${id}`))) continue;
+        const key = `${isRight ? "오른팔" : "왼팔"} ${fault}`;
+        held[key] = (held[key] ?? 0) + DT;
+      }
+    }, { value });
+    expect(Object.entries(held).filter(([, seconds]) => seconds > LONGEST_FAULT)).toEqual([]);
   });
 });
 
@@ -344,22 +339,19 @@ describe("손에 든 도구", () => {
     expect(away).toEqual([]);
   });
 
-  it("기타는 코드를 옮겨도 몸에서 움직이지 않고, 줄을 치는 손이 울림구멍을 지난다", () => {
-    for (const side of [-1, 1] as const)
-      for (const height of HEIGHTS) {
-        const holes: IPoint[] = [];
-        let farthest = 0;
-        perform(caseOf("camp", "guitar"), side, height, (actor, t, { loop }) => {
-          if (t < loop!.from || t > loop!.to) return;
-          const hole = heldAt(actor, "guitar", GUITAR_GRIP)!;
-          holes.push({ x: (hole.x - actor.x) / actor.place.scale, y: (hole.y - actor.ground) / actor.place.scale });
-          farthest = Math.max(farthest, gapOf(palmAt(actor, false), hole));
-        });
-        const [xs, ys] = [holes.map(({ x }) => x), holes.map(({ y }) => y)];
-        expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(22);
-        expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(14);
-        expect(farthest).toBeLessThan(13);
-      }
+  it.each(([-1, 1] as const).flatMap(side => HEIGHTS.map(height => [side, height] as const)))("%i쪽의 기타는 키가 %icm여도 코드를 옮길 때 몸에서 움직이지 않고, 줄을 치는 손이 울림구멍을 지난다", (side, height) => {
+    const holes: IPoint[] = [];
+    let farthest = 0;
+    perform(caseOf("camp", "guitar"), side, height, (actor, t, { loop }) => {
+      if (t < loop!.from || t > loop!.to) return;
+      const hole = heldAt(actor, "guitar", GUITAR_GRIP)!;
+      holes.push({ x: (hole.x - actor.x) / actor.place.scale, y: (hole.y - actor.ground) / actor.place.scale });
+      farthest = Math.max(farthest, gapOf(palmAt(actor, false), hole));
+    });
+    const [xs, ys] = [holes.map(({ x }) => x), holes.map(({ y }) => y)];
+    expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(22);
+    expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(14);
+    expect(farthest).toBeLessThan(13);
   });
 
   it("망원경을 볼 때 눈이 접안경 앞에 온다", () => {

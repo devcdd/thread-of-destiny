@@ -73,22 +73,21 @@ describe("돌보기의 안무", () => {
     }
   });
 
-  it("처음부터 끝까지, 끝난 뒤에도 몸이 튀지 않고 팔과 몸을 늘이지 않는다", () => {
-    for (const mind of [undefined, { fullness: 10, energy: 10, happiness: 10 }])
-      for (const name of NAMES) {
-        const { actor, world } = createCast(mind);
-        actor.care(name, SECONDS[name]);
-        const gauge = createGauge(actor);
-        for (let frame = 0; frame < (SECONDS[name] + 0.8) / FRAME; frame++) {
-          actor.update(FRAME, world);
-          gauge.look(frame * FRAME);
-          expect(Math.max(actor.pose.reachL, actor.pose.reachR), name).toBeLessThanOrEqual(1.12);
-          expect(actor.place.stretchY, name).toBeGreaterThan(0.94);
-          expect(actor.place.stretchY, name).toBeLessThan(1.06);
-        }
-        expect(gauge.jumps, name).toEqual([]);
-        expect(actor.act, name).toBeUndefined();
+  it.each(NAMES)("%s의 처음부터 끝까지, 끝난 뒤에도 몸이 튀지 않고 팔과 몸을 늘이지 않는다", name => {
+    for (const mind of [undefined, { fullness: 10, energy: 10, happiness: 10 }]) {
+      const { actor, world } = createCast(mind);
+      actor.care(name, SECONDS[name]);
+      const gauge = createGauge(actor);
+      for (let frame = 0; frame < (SECONDS[name] + 0.8) / FRAME; frame++) {
+        actor.update(FRAME, world);
+        gauge.look(frame * FRAME);
+        expect(Math.max(actor.pose.reachL, actor.pose.reachR), name).toBeLessThanOrEqual(1.12);
+        expect(actor.place.stretchY, name).toBeGreaterThan(0.94);
+        expect(actor.place.stretchY, name).toBeLessThan(1.06);
       }
+      expect(gauge.jumps, name).toEqual([]);
+      expect(actor.act, name).toBeUndefined();
+    }
   });
 
   it("어느 음식을 먹어도 손이 튀지 않는다", () => {
@@ -121,21 +120,20 @@ describe("돌보기의 안무", () => {
     }
   });
 
-  it("하던 중에 다른 돌보기로 바꿔도 몸이 튀지 않는다", () => {
-    for (const from of NAMES)
-      for (const to of NAMES) {
-        const { actor, world } = createCast();
-        actor.care(from, SECONDS[from]);
-        for (let t = 0; t < SECONDS[from] * 0.45; t += FRAME) actor.update(FRAME, world);
-        // 볼에 댄 손을 급히 내리면 아래팔이 한두 프레임 빠르게 돈다.
-        const gauge = createGauge(actor, 1.5);
-        actor.care(to, SECONDS[to]);
-        for (let t = 0; t < 0.6; t += FRAME) {
-          actor.update(FRAME, world);
-          gauge.look(t);
-        }
-        expect(gauge.jumps, `${from}에서 ${to}`).toEqual([]);
+  it.each(NAMES)("%s 도중에 다른 돌보기로 바꿔도 몸이 튀지 않는다", from => {
+    for (const to of NAMES) {
+      const { actor, world } = createCast();
+      actor.care(from, SECONDS[from]);
+      for (let t = 0; t < SECONDS[from] * 0.45; t += FRAME) actor.update(FRAME, world);
+      // 볼에 댄 손을 급히 내리면 아래팔이 한두 프레임 빠르게 돈다.
+      const gauge = createGauge(actor, 1.5);
+      actor.care(to, SECONDS[to]);
+      for (let t = 0; t < 0.6; t += FRAME) {
+        actor.update(FRAME, world);
+        gauge.look(t);
       }
+      expect(gauge.jumps, `${from}에서 ${to}`).toEqual([]);
+    }
   });
 
   it("이어서 누르면 길어지고, 거두는 동작은 늘어난 끝에 맞춰 한다", () => {
