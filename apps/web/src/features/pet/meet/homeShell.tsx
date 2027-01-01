@@ -36,7 +36,7 @@ interface IMood {
 
 /** 때와 날씨마다 집 둘레를 물들이는 빛. 하늘은 이미 제 색이라 옅게만 입힌다 */
 const MOODS: Partial<Record<TKind | "night" | "golden", IMood>> = {
-  night: { shade: ["#c6cbf6", "#a5b0ec", "#8da6da"] },
+  night: { shade: ["#c9cde6", "#a4abc9", "#8590b0"] },
   golden: { shade: ["#fff0e2", "#ffe6cc", "#ffdcbc"], light: ["rgba(255, 150, 90, 0.35)", "rgba(255, 158, 84, 0.5)"], lamp: 0.4 },
   rain: { shade: ["#d3dbea", "#c0cbe0", "#b2c0d8"], lamp: 0.55 },
   snow: { shade: ["#e8edf8", "#dfe7f5"], lamp: 0.5 },

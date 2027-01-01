@@ -29,10 +29,10 @@ const DAYS: Record<TKind, { sun: TRgb; beam: number }> = {
   rain: { sun: [0.82, 0.86, 0.94], beam: 0 },
   snow: { sun: [0.93, 0.955, 1.02], beam: 0.1 },
 };
-const NIGHT: TRgb = [0.17, 0.205, 0.53];
+const NIGHT: TRgb = [0.185, 0.212, 0.445];
 /** 밤에 캐릭터를 비추는 빛. 방이 어두워도 표정이 보이고 배경에서 떠오르게 더 밝다 */
-const NIGHT_FIGURE: TRgb = [0.45, 0.43, 0.66];
-const DEEP_NIGHT: TRgb = [0.17, 0.19, 0.4];
+const NIGHT_FIGURE: TRgb = [0.465, 0.445, 0.6];
+const DEEP_NIGHT: TRgb = [0.165, 0.182, 0.345];
 const SUNBEAM: TRgb = [1, 0.88, 0.62];
 const GOLDEN_BEAM: TRgb = [1.1, 0.6, 0.3];
 /** 노을이 질 때 방을 채우는 빛 */
@@ -60,9 +60,9 @@ const SKIES: Record<"day" | "night", Record<TKind, ISkyLook>> = {
     snow: { top: "#aebccd", low: "#e6edf5", cloud: "#dce4ee", weather: [0, 1, 0, 1] },
   },
   night: {
-    clear: { top: "#16204a", low: "#4f5f9c", cloud: "#7f8abd", weather: [1, 0, 0, 0] },
-    partly: { top: "#19244e", low: "#525f97", cloud: "#8791bd", weather: [0.9, 0.56, 0, 0] },
-    cloudy: { top: "#232b44", low: "#48516f", cloud: "#69739a", weather: [0, 1, 0, 0] },
+    clear: { top: "#1c2548", low: "#546094", cloud: "#818ab4", weather: [1, 0, 0, 0] },
+    partly: { top: "#1f284b", low: "#576190", cloud: "#8991b6", weather: [0.9, 0.56, 0, 0] },
+    cloudy: { top: "#252c43", low: "#4a526d", cloud: "#6b7495", weather: [0, 1, 0, 0] },
     rain: { top: "#1e2536", low: "#414a62", cloud: "#59637f", weather: [0, 1, 0.8, 0] },
     snow: { top: "#2a3350", low: "#5c6789", cloud: "#77819f", weather: [0, 1, 0, 1] },
   },
@@ -145,7 +145,7 @@ export const PARK_LIGHT = { u_sunColor: PARK_SUN, u_shade: PARK_SHADE, u_sunFrom
 
 /** 날씨에 따라 산책길의 땅과 나무가 받는 빛. 흐릴수록 어둡고 푸르다 */
 const PARK_TINTS: Record<TKind, TRgb> = { clear: [1, 1, 1], partly: [0.96, 0.97, 0.99], cloudy: [0.74, 0.79, 0.86], rain: [0.52, 0.58, 0.68], snow: [0.84, 0.88, 0.96] };
-const NIGHT_PARK: TRgb = [0.16, 0.225, 0.5];
+const NIGHT_PARK: TRgb = [0.168, 0.226, 0.41];
 const GOLDEN_PARK: TRgb = [1.02, 0.77, 0.6];
 
 /** 산책길을 비추는 빛. tint는 배경에 곱하고 나머지는 캐릭터에 쓴다 */
