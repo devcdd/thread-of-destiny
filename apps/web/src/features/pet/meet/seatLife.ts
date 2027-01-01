@@ -31,7 +31,8 @@ export interface ISeatCue {
 export type TSight = "stars" | "water" | "petals" | "frost" | "fire" | "sky" | "room";
 
 const WATERSIDE: ReadonlySet<TVenueId> = new Set(["beach", "lake", "harbor", "river", "falls"]);
-const FIRESIDE: ReadonlySet<string> = new Set(["camp/chairA", "camp/chairB", "camp/log", "beach/logLeft", "beach/logRight"]);
+/** 불을 마주 보고 앉는 자리. 캠핑장의 통나무는 모닥불이 등 뒤에 있어서 뺀다 */
+const FIRESIDE: ReadonlySet<string> = new Set(["camp/chairA", "camp/chairB", "beach/logLeft", "beach/logRight"]);
 export const sightOf = (venue: { id: TVenueId; isHome: boolean }, seatId: string, sky: TSky | null | undefined): TSight => {
   if (venue.isHome) return "room";
   if (FIRESIDE.has(`${venue.id}/${seatId}`)) return "fire";

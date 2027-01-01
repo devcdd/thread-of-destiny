@@ -82,7 +82,7 @@ describe("앉아서 보는 것", () => {
     expect(sightOf(at("lake"), "pier", { kind: "clear", night: false })).toBe("water");
     expect(sightOf(at("blossom"), "mat", { kind: "clear", night: false })).toBe("petals");
     expect(sightOf(at("snow"), "igloo", { kind: "clear", night: true })).toBe("frost");
-    expect(sightOf(at("camp"), "log", { kind: "clear", night: true })).toBe("fire");
+    expect(sightOf(at("camp"), "chairA", { kind: "clear", night: true })).toBe("fire");
     expect(sightOf({ id: "ourRoom", isHome: true }, "sofa", null)).toBe("room");
   });
 });
