@@ -12,9 +12,9 @@ import type { IFullView } from "@/features/pet/useFullView";
 import { haptic } from "@/shared/lib/haptics";
 import { cx } from "@/shared/ui/ui";
 import { CareGain } from "./CareGain";
-import { CameraIcon, DoodleButton, NearIcon, ShrinkIcon, WholeIcon } from "./PetIcons";
+import { HudKey } from "./HudParts";
+import { NearIcon, ShrinkIcon, WholeIcon } from "./PetIcons";
 import { PetStage } from "./PetStage";
-import { RailKey } from "./RailKey";
 
 /** 재생할 돌보기 반응. key가 바뀌면 처음부터 다시 재생한다 */
 export interface IRoomReaction {
@@ -24,26 +24,24 @@ export interface IRoomReaction {
   scene?: TScene;
 }
 
-const RAIL = "flex flex-col gap-1 [@media(max-height:700px)]:gap-0";
+/** 위 버튼 줄 바로 아래의 오른쪽 끝. 묶음을 펼친 동안에는 말풍선(z-20)이 판을 덮지 않게 그 위로 올린다 */
+const RAIL = "absolute right-3 top-[calc(max(0.75rem,env(safe-area-inset-top))+3.25rem)] z-10 has-[[aria-expanded=true]]:z-20 flex flex-col gap-1.5";
 const NO_COVER: IStageCover = { bottom: 0, side: 0 };
 
 /**
  * 캐릭터가 사는 방. 돌보는 동안에는 reaction에 맞춰 움직이고, 산책하면 공원으로, 노래하면 무대로 바뀐다.
- * isWide면 화면을 다 채우고 게이지 줄(hud), 양옆 버튼(leftRail, rightRail), 아래 버튼 묶음(dock)을 방 위에 띄운다.
+ * isWide면 화면을 다 채우고 오른쪽 버튼 줄(rail)과 아래 버튼 묶음(dock)을 방 위에 띄운다.
  * 아니면 패널이 붙는 높이까지만 차지하고, 방 대신 캐릭터를 크게 잡는다. 이때는 위 버튼 줄의 가운데를 비워 둬야 머리가 가리지 않는다
  */
 export const Room = ({
   topBar,
-  hud,
-  leftRail,
-  rightRail,
+  rail,
   dock,
   isWide = false,
   isShrinking = false,
   isDockHidden = false,
   isCovered = false,
   fullView,
-  hidesCamera = false,
   spec,
   walkMate,
   home,
@@ -66,11 +64,8 @@ export const Room = ({
   weatherOf: "mine" | "partner";
   /** 방 위에 띄우는 나가기 버튼과 전환 스위치 */
   topBar: ReactNode;
-  /** 위 버튼 줄 바로 아래에 띄우는 게이지 줄 */
-  hud?: ReactNode;
-  /** 벽 쪽 양옆에 세로로 띄우는 버튼. RailKey로 감싸 넘긴다 */
-  leftRail?: ReactNode;
-  rightRail?: ReactNode;
+  /** 벽 오른쪽에 세로로 띄우는 버튼. HudKey로 만든다 */
+  rail?: ReactNode;
   /** 화면 아래에 띄우는 버튼 묶음. 캐릭터는 이 위까지만 걸어 나온다 */
   dock?: ReactNode;
   isWide?: boolean;
@@ -80,10 +75,8 @@ export const Room = ({
   isDockHidden?: boolean;
   /** 꾸미기 화면이 방을 통째로 덮고 있다. 보이지 않는 동안에는 그리지도 눌리지도 않는다 */
   isCovered?: boolean;
-  /** 없으면 구경하기 버튼을 두지 않는다 */
+  /** 구경하기. 여는 버튼은 rail에 두고, 구경하는 동안 되돌리는 버튼은 방이 둔다 */
   fullView?: IFullView;
-  /** 구경하기를 다른 묶음에서 열어서, 구경하는 동안에만 되돌리는 버튼을 둔다 */
-  hidesCamera?: boolean;
   spec: ICharacterSpec;
   /** 산책할 때 옆에서 같이 걷는 캐릭터 */
   walkMate?: ICharacterSpec;
@@ -134,7 +127,7 @@ export const Room = ({
     const [section, rail, dockBox] = [sectionRef.current, railRef.current, dockRef.current];
     if (!section || !rail || !dockBox) return;
     const measure = () => {
-      const next = { bottom: dockBox.offsetHeight, side: Math.ceil(rail.getBoundingClientRect().right - section.getBoundingClientRect().left) };
+      const next = { bottom: dockBox.offsetHeight, side: Math.ceil(section.getBoundingClientRect().right - rail.getBoundingClientRect().left) };
       setCover(prev => (prev.bottom === next.bottom && prev.side === next.side ? prev : next));
     };
     measure();
@@ -164,7 +157,6 @@ export const Room = ({
         isWaiting={isWaiting}
         framing={framing}
         cover={cover}
-        hasHud={isWide && !!hud}
         label={label}
         tapLabel={tapLabel}
         onTap={onTap}
@@ -181,51 +173,29 @@ export const Room = ({
         <div key={String(isWide)} className="flex items-center justify-between *:pointer-events-auto motion-safe:animate-[fade-in_260ms_ease-out]">
           {topBar}
         </div>
-        {hasFloats && hud && (
-          <div inert={isBare} className={cx("mt-2 *:pointer-events-auto motion-safe:animate-[fade-in_260ms_ease-out]", floats)}>
-            {hud}
-          </div>
-        )}
       </div>
       {hasFloats && (
-        <div
-          className={cx(
-            "pointer-events-none absolute inset-x-1.5 z-10 flex items-start justify-between motion-safe:animate-[fade-in_260ms_ease-out]",
-            hud ? "top-[calc(max(0.75rem,env(safe-area-inset-top))+6.15rem)]" : "top-[calc(max(0.75rem,env(safe-area-inset-top))+3.5rem)]",
+        <div ref={railRef} inert={isBare} className={cx(RAIL, "pointer-events-none min-h-px w-14 motion-safe:animate-[fade-in_260ms_ease-out]", floats)}>
+          {rail}
+        </div>
+      )}
+      {isTouring && fullView && (
+        <div className={cx(RAIL, "motion-safe:animate-[fade-in_260ms_ease-out]")}>
+          <HudKey
+            label="원래대로"
+            name="원래대로 보기"
+            onClick={() => {
+              haptic("light");
+              fullView.close();
+            }}
+          >
+            <ShrinkIcon className="size-8" />
+          </HudKey>
+          {!isElsewhere && (
+            <HudKey label={fullView.isNear ? "방 전체" : "가까이"} name={fullView.isNear ? "방 전체 보기" : "가까이 보기"} onClick={toggleNear}>
+              {fullView.isNear ? <WholeIcon className="size-8" /> : <NearIcon className="size-8" />}
+            </HudKey>
           )}
-        >
-          <div ref={railRef} inert={isBare} className={cx(RAIL, "min-h-px w-14 *:pointer-events-auto", floats)}>
-            {leftRail}
-          </div>
-          <div className={RAIL}>
-            <div inert={isBare} className={cx(RAIL, "*:pointer-events-auto", floats)}>
-              {rightRail}
-            </div>
-            {fullView && (isTouring || !hidesCamera) && (
-              <>
-                <RailKey label={isTouring ? "원래대로" : "구경하기"} className={cx("pointer-events-auto transition-opacity duration-200", (!isWide || isCovered) && "opacity-0")}>
-                  <DoodleButton
-                    label={isTouring ? "원래대로 보기" : "방 구경하기"}
-                    disabled={!isWide}
-                    onClick={() => {
-                      haptic("light");
-                      if (isTouring) fullView.close();
-                      else fullView.open();
-                    }}
-                  >
-                    {isTouring ? <ShrinkIcon className="size-8" /> : <CameraIcon className="size-8" />}
-                  </DoodleButton>
-                </RailKey>
-                {isTouring && !isElsewhere && (
-                  <RailKey label={fullView.isNear ? "방 전체" : "가까이"} className="pointer-events-auto motion-safe:animate-[fade-in_260ms_ease-out]">
-                    <DoodleButton label={fullView.isNear ? "방 전체 보기" : "가까이 보기"} onClick={toggleNear}>
-                      {fullView.isNear ? <WholeIcon className="size-8" /> : <NearIcon className="size-8" />}
-                    </DoodleButton>
-                  </RailKey>
-                )}
-              </>
-            )}
-          </div>
         </div>
       )}
       {hasFloats && (

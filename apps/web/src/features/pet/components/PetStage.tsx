@@ -39,7 +39,6 @@ export const PetStage = ({
   float,
   framing,
   cover = NO_COVER,
-  hasHud = false,
   isCovered = false,
   ...input
 }: IStageInput & {
@@ -57,8 +56,6 @@ export const PetStage = ({
   framing: TFraming;
   /** home에서 방 위에 뜬 버튼 묶음이 가리는 폭. 바닥과 캐릭터가 그 뒤로 가지 않게 구도와 걷는 범위를 맞춘다 */
   cover?: IStageCover;
-  /** 위 버튼 줄 아래에 게이지 줄이 한 줄 더 떠 있다 */
-  hasHud?: boolean;
   /** 다른 화면이 통째로 덮고 있어서 그리지 않아도 된다 */
   isCovered?: boolean;
 }) => {
@@ -179,7 +176,7 @@ export const PetStage = ({
     };
   }, []);
 
-  useLayoutEffect(() => measureRef.current?.(), [framing, cover.bottom, cover.side, hasHud]);
+  useLayoutEffect(() => measureRef.current?.(), [framing, cover.bottom, cover.side]);
 
   useLayoutEffect(() => stageRef.current?.set(input));
 
@@ -217,7 +214,7 @@ export const PetStage = ({
       <canvas ref={outsideRef} aria-hidden width={1} height={1} className="pointer-events-none invisible absolute inset-0 size-full origin-top-left will-change-transform" />
       <div ref={restRef} className="pointer-events-none invisible absolute top-0 left-0 h-(--room)" aria-hidden />
       {/* 방 위쪽 버튼 줄이 끝나는 높이. 말풍선이 이 아래에서 멈춘다. */}
-      <div ref={limitRef} className={cx("pointer-events-none invisible absolute top-0 left-0 box-content pt-[max(0.75rem,env(safe-area-inset-top))]", hasHud ? "h-[5.65rem]" : "h-[2.9rem]")} aria-hidden />
+      <div ref={limitRef} className="pointer-events-none invisible absolute top-0 left-0 box-content h-11 pt-[max(0.75rem,env(safe-area-inset-top))]" aria-hidden />
       {!input.spec && (
         <span className="pointer-events-none absolute left-1/2 -translate-x-1/2" style={{ bottom: stand.bottom }}>
           <CharacterPlaceholder label={`${label}, 아직 성별을 고르지 않았어요`} size={Math.round(190 * stand.zoom)} />

@@ -5,9 +5,9 @@ import { isVenueId, type TVenueId } from "@/features/pet/meet/venueIds";
 import { useGardenQuery, useMeetKeepsakeCounts } from "@/features/pet/queries";
 import { haptic } from "@/shared/lib/haptics";
 import { HarvestBadge } from "./GardenIcons";
+import { HudKey } from "./HudParts";
 import { MailBadge } from "./KeepsakeIcons";
 import { MeetIcon } from "./MeetIcons";
-import { DoodleButton } from "./PetIcons";
 
 /**
  * 방 위에 띄우는 만나기 버튼. 상대가 만나기에 와 있으면 점을 달고 상대가 있는 장소에서 시작한다. 안 읽은 편지가 있으면 봉투를 달고, 상대가 없을 때는 우체통이 있는 동네에서 시작한다.
@@ -21,16 +21,21 @@ export const MeetButton = ({ startAt, partnerAt, onGo = go => go() }: { startAt:
   const canHarvest = !!garden && isGrown(garden);
   const at = isWaiting ? partnerAt : hasMail ? KEEPSAKES.letter.venue : canHarvest ? GARDEN.venue : startAt;
   return (
-    <DoodleButton
-      label={["만나기", isWaiting && "상대가 와 있어요", hasMail && "안 읽은 편지가 있어요", canHarvest && "텃밭에 거둘 것이 있어요"].filter(Boolean).join(", ")}
+    <HudKey
+      label="만나기"
+      name={["만나기", isWaiting && "상대가 와 있어요", hasMail && "안 읽은 편지가 있어요", canHarvest && "텃밭에 거둘 것이 있어요"].filter(Boolean).join(", ")}
       onClick={() => {
         haptic("light");
         onGo(() => navigate(`/gifts/pet/meet?at=${at}`));
       }}
+      badge={
+        <>
+          {isWaiting && <span aria-hidden className="absolute -top-1 -right-1 size-3.5 rounded-full border-2 border-white bg-thread" />}
+          {hasMail ? <MailBadge className="absolute -top-1.5 -left-1.5" /> : canHarvest && <HarvestBadge plant={garden.plant} className="absolute -top-1.5 -left-1.5" />}
+        </>
+      }
     >
       <MeetIcon className="size-8" />
-      {isWaiting && <span aria-hidden className="absolute -top-1 -right-1.5 size-3 rounded-full border-2 border-white bg-[#e8695a]" />}
-      {hasMail ? <MailBadge className="absolute -right-2 -bottom-1" /> : canHarvest && <HarvestBadge plant={garden.plant} className="absolute -right-2 -bottom-1" />}
-    </DoodleButton>
+    </HudKey>
   );
 };

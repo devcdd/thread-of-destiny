@@ -363,7 +363,7 @@ export const DoodleButton = ({ label, fill, className, children, ...props }: { l
   <button
     type="button"
     aria-label={label}
-    className={cx("relative flex size-12 items-center justify-center rounded-full drop-shadow-sm active:scale-90 game:game-key game:drop-shadow-none game:active:scale-100", className)}
+    className={cx("relative flex size-12 items-center justify-center rounded-full drop-shadow-sm active:scale-90 game:size-11 game:game-key game:drop-shadow-none game:active:scale-100", className)}
     {...props}
   >
     <DoodleBlob className="absolute inset-0 size-full game:hidden" fill={fill} />
@@ -425,6 +425,17 @@ export const TaskIcon = ({ className }: { className?: string }) => (
     <path d="M14.8 18.6l2.4 2.4 4.2-4.6M14.8 28.6l2.4 2.4 4.2-4.6" stroke="#5fae63" strokeWidth={3} />
     <path d="M26 19.4h7" strokeWidth={2} opacity={0.45} />
     <path d="M33.4 25.2l2.5 5 5.6.8-4 3.9.9 5.5-5-2.6-5 2.6 1-5.5-4.1-3.9 5.6-.8Z" fill="#ffd45c" />
+  </Doodle>
+);
+
+/** 할 일과 기록을 모은 수첩. 고리로 묶은 표지에 별을 붙이고 책갈피를 늘어뜨렸다 */
+export const NoteIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M29.4 38.4h5.8v6l-2.9-2-2.9 2Z" fill="#e8695a" strokeWidth={2} />
+    <path d="M13.6 6.8h21.6c2 0 3.4 1.4 3.4 3.4v25.4c0 2-1.4 3.4-3.4 3.4H13.6c-1.8 0-3-1.2-3-3V9.8c0-1.8 1.2-3 3-3Z" fill="#8fb4e3" />
+    <path d="M17.6 6.8V39" strokeWidth={2} opacity={0.5} />
+    <path d="M7.4 13.4h6.4M7.4 22.9h6.4M7.4 32.4h6.4" strokeWidth={3} />
+    <path d="M28 14.6l2.5 5 5.5.8-4 3.9.9 5.5-4.9-2.6-4.9 2.6.9-5.5-4-3.9 5.5-.8Z" fill="#ffd45c" strokeWidth={2} />
   </Doodle>
 );
 

@@ -2,7 +2,7 @@ import { useState, type ReactNode } from "react";
 import { ApiError } from "@/shared/api/client";
 import type { IPet, IPetHistory, IPetMakeover, IPetMood, TPetMood } from "@/features/pet/api";
 import { cropOf, MOOD_VIEW } from "@/features/pet/crops";
-import type { TGaugeKey } from "@/features/pet/gauges";
+import { GAUGES, type TGaugeKey } from "@/features/pet/gauges";
 import { bottomedGaugeOf, MOOD_REPLIES, moodFaceOf, MOODS, moodInfoOf } from "@/features/pet/mood";
 import { useAskPetMutation, useSetPetMoodMutation, useThankPetMakeoverMutation } from "@/features/pet/mutations";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
@@ -14,13 +14,14 @@ import { josa } from "@/shared/lib/josa";
 import { useToast } from "@/shared/ui/Toast";
 import { Button, cx, HeartIcon, Modal } from "@/shared/ui/ui";
 import { Character, sanitizeCharacter } from "./Character";
-import { Gauges } from "./Gauges";
+import { DrainRow } from "./DrainRow";
 import { HistoryList } from "./HistoryList";
+import { GaugeFace, HudKey } from "./HudParts";
 import { MeetButton } from "./MeetButton";
+import { EmoteIcon } from "./MeetIcons";
 import { MoodBadge } from "./MoodBadge";
 import { NameTag } from "./NameTag";
-import { ChartIcon, DoodleButton } from "./PetIcons";
-import { RailKey } from "./RailKey";
+import { ChartIcon, MoonIcon, RiceBallIcon } from "./PetIcons";
 import { Room } from "./Room";
 
 /** 하루에 한 번 상대를 부르는 버튼. 상대가 아직 내 캐릭터를 키우지 않으면 키워 달라고 한다 */
@@ -82,11 +83,28 @@ const MakeoverThanks = ({ partnerName, text, isQuiet, onThank }: { partnerName: 
 // 상대가 바빴던 날에도 내 캐릭터가 배고파하거나 삐지는 몸짓을 하지 않게, 게이지가 바닥나면 방에는 이 값을 넘긴다.
 const CALM_STATS: IPet["stats"] = { fullness: 80, energy: 80, happiness: 80 };
 
-/** 내 캐릭터 화면 아래에 띄우는 안내 칸. 방은 테마를 타지 않아서 어두운 화면에서도 밝은 색으로 둔다. 낮은 화면에서 방을 밀어내지 않게 화면 높이의 40%까지만 커지고 그 안에서 스크롤한다 */
+/** 내 캐릭터 화면 아래에 띄우는 안내 칸. 방은 테마를 타지 않아서 어두운 화면에서도 밝은 색으로 둔다. 낮은 화면에서 방을 밀어내지 않게 화면 높이의 44%까지만 커지고 그 안에서 스크롤한다 */
 const NoteCard = ({ children }: { children: ReactNode }) => (
-  <div className="px-2.5 pb-[max(0.6rem,env(safe-area-inset-bottom))]">
-    <div className="pointer-events-auto game-float game-tile game-lift max-h-[40dvh] overflow-y-auto overscroll-contain rounded-3xl px-4 py-3.5">{children}</div>
+  <div className="px-3 pb-[max(0.75rem,env(safe-area-inset-bottom))]">
+    <div className="pointer-events-auto game-float game-tile game-lift max-h-[44dvh] overflow-y-auto overscroll-contain rounded-[1.5rem] px-4 py-3">{children}</div>
   </div>
+);
+
+const GAUGE_ICONS: Record<TGaugeKey, ReactNode> = {
+  fullness: <RiceBallIcon className="h-full max-w-full" />,
+  energy: <MoonIcon className="h-full max-w-full" />,
+  happiness: <EmoteIcon className="h-full max-w-full" />,
+};
+
+/** 내 캐릭터의 게이지. 돌보기 줄과 같은 고리로 보이지만 내가 채울 수 없어서 누르지 못한다. 낮아도 배고픔이나 삐짐으로 바꿔 부르지 않는다 */
+const GaugeRow = ({ stats }: { stats: IPet["stats"] }) => (
+  <ul className="-mx-1.5 mb-2.5 grid grid-cols-3 border-b border-line pb-2.5 lying:mb-0 lying:w-84 lying:shrink-0 lying:border-0 lying:pb-0">
+    {GAUGES.map(({ key, label, color }) => (
+      <li key={key} role="meter" aria-label={label} aria-valuenow={stats[key]} aria-valuemin={0} aria-valuemax={100}>
+        <GaugeFace icon={GAUGE_ICONS[key]} color={color} value={stats[key]} label={label} note={stats[key]} />
+      </li>
+    ))}
+  </ul>
 );
 
 /** 상대가 돌보는 내 캐릭터. 나는 돌보거나 꾸밀 수 없고 상태만 본다. 엎어져 울거나 못 받은 돌보기를 세는 대신, 앉아서 기다리다가 상대를 부를 수 있게 한다 */
@@ -196,19 +214,15 @@ export const MyPetStatus = ({
         isWide
         topBar={topBar}
         fullView={fullView}
-        hud={<Gauges stats={stats} warnsLow={false} onDrain={onDrain} />}
-        rightRail={
+        rail={
           <>
-            <RailKey label="만나기">
-              <MeetButton startAt="myHome" partnerAt={meetAt} />
-            </RailKey>
+            <MeetButton startAt="myHome" partnerAt={meetAt} />
             {history.length > 0 && (
-              <RailKey label="기록">
-                <DoodleButton label="받은 돌보기 기록" onClick={() => setIsHistoryOpen(true)}>
-                  <ChartIcon className="size-8" />
-                </DoodleButton>
-              </RailKey>
+              <HudKey label="기록" name="받은 돌보기 기록" onClick={() => setIsHistoryOpen(true)}>
+                <ChartIcon className="size-8" />
+              </HudKey>
             )}
+            {onDrain && <DrainRow stats={stats} onDrain={onDrain} />}
           </>
         }
         spec={isWaiting ? character : { ...character, ...moodFaceOf(stats, moodInfo ?? (isDelighted ? moodInfoOf("happy") : undefined)) }}
@@ -221,30 +235,35 @@ export const MyPetStatus = ({
         onTap={() => setIsPickingMood(true)}
         stats={isLow ? CALM_STATS : stats}
         isWaiting={isWaiting}
-        badge={
-          <MoodBadge at={mood?.at} onClick={() => setIsPickingMood(true)}>
-            {moodInfo?.label ?? "상태 고르기"}
-          </MoodBadge>
-        }
         dock={
           <NoteCard>
-            {moodInfo && !!mood?.replies?.length && (
-              <div className="mb-3 border-b border-line pb-3">
-                <p className="text-[0.85rem] break-keep text-muted">
-                  {partnerIs} '{moodInfo.label}' 상태를 보고
-                </p>
-                {MOOD_REPLIES.filter(({ reply }) => mood.replies?.includes(reply)).map(({ reply, text }) => (
-                  <p key={reply} className="mt-0.5 text-[0.95rem] font-bold break-keep">
-                    {text}
+            <div className="lying:flex lying:items-center lying:gap-6">
+              <GaugeRow stats={stats} />
+              <div className="min-w-0 flex-1">
+                {moodInfo && !!mood?.replies?.length && (
+                  <div className="mb-3 border-b border-line pb-3">
+                    <p className="text-[0.85rem] break-keep text-muted">
+                      {partnerIs} '{moodInfo.label}' 상태를 보고
+                    </p>
+                    {MOOD_REPLIES.filter(({ reply }) => mood.replies?.includes(reply)).map(({ reply, text }) => (
+                      <p key={reply} className="mt-0.5 text-[0.95rem] font-bold break-keep">
+                        {text}
+                      </p>
+                    ))}
+                  </div>
+                )}
+                {makeover && <MakeoverThanks partnerName={partnerName} text={makeover.text} isQuiet={isQuiet} onThank={() => setHasThanked(true)} />}
+                <div className="flex items-center gap-3">
+                  <p className="min-w-0 flex-1 text-[0.9rem] text-balance break-keep text-muted">
+                    {josa(petName || myName, "은", "는")} {partnerIs} 돌보고 꾸며 줘요.
                   </p>
-                ))}
+                  <MoodBadge at={mood?.at} onClick={() => setIsPickingMood(true)}>
+                    {moodInfo?.label ?? "상태 고르기"}
+                  </MoodBadge>
+                </div>
+                {asked !== undefined && <AskPartner partnerName={partnerName} asked={asked} isQuiet={isQuiet} isRaised />}
               </div>
-            )}
-            {makeover && <MakeoverThanks partnerName={partnerName} text={makeover.text} isQuiet={isQuiet} onThank={() => setHasThanked(true)} />}
-            <p className="text-[0.9rem] break-keep text-muted">
-              {josa(petName || myName, "은", "는")} {partnerIs} 돌보고 꾸며 줘요. 캐릭터를 눌러 지금 상태를 알려 줄 수 있어요.
-            </p>
-            {asked !== undefined && <AskPartner partnerName={partnerName} asked={asked} isQuiet={isQuiet} isRaised />}
+            </div>
           </NoteCard>
         }
       />

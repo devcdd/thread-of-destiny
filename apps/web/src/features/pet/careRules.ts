@@ -41,6 +41,12 @@ export const waitTextOf = (seconds: number) => {
   return minutes % 60 > 0 ? `${hours}시간 ${minutes % 60}분 뒤` : `${hours}시간 뒤`;
 };
 
+/** 좁은 칸에 적는 남은 시간. 한 시간이 넘으면 시간만 올려 적는다 */
+export const waitShortOf = (seconds: number) => {
+  const minutes = Math.max(1, Math.ceil(seconds / 60));
+  return minutes < 60 ? `${minutes}분 뒤` : `${Math.ceil(minutes / 60)}시간 뒤`;
+};
+
 // 게이지를 차례로 채우는 동안 먼저 채운 것이 조금 빠져도 다 채운 것으로 본다.
 const FILLED = 95;
 

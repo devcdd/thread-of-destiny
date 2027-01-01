@@ -34,7 +34,7 @@ export const StatusCard = ({
   const percent = affection ? Math.round(levelProgressOf(affection) * 100) : 0;
   const part = cx("flex h-full items-center", TAP_AREA_Y, "active:scale-95");
   return (
-    <div className="game-key flex h-10 shrink-0 items-center rounded-full text-[0.9rem] font-bold whitespace-nowrap">
+    <div className="game-key flex h-11 shrink-0 items-center rounded-full text-[0.9rem] font-bold whitespace-nowrap">
       {level !== undefined && (
         <>
           <button

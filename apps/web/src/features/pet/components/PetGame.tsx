@@ -12,9 +12,9 @@ import { ACTIONS } from "@/features/pet/careActions";
 import { isAllFilled } from "@/features/pet/careRules";
 import type { TGaugeKey } from "@/features/pet/gauges";
 import { CharacterEditor } from "./CharacterEditor";
-import { BackIcon, HouseIcon, ShirtIcon, DoodleButton, ShopIcon } from "./PetIcons";
+import { BackIcon, DoodleButton } from "./PetIcons";
 import { CareDock } from "./CareDock";
-import { Gauges } from "./Gauges";
+import { CareRail, type TCareTray } from "./CareRail";
 import { GENDER_LABELS } from "./GenderSetup";
 import { HomeEditor } from "./HomeEditor";
 import { AcquiredSplash, type IAcquired } from "./shop/AcquiredSplash";
@@ -22,7 +22,6 @@ import { MoodBadge } from "./MoodBadge";
 import { MoodReplyModal } from "./MoodReplyModal";
 import { NameTag } from "./NameTag";
 import { LookCheckoutModal } from "./LookCheckoutModal";
-import { MeetButton } from "./MeetButton";
 import { ModeFrame } from "./ModeFrame";
 import { bottomedGaugeOf, isCollapsed, MOOD_REPLIES, moodFaceOf, moodInfoOf } from "@/features/pet/mood";
 import { useDraftHistory } from "@/features/pet/draftHistory";
@@ -35,17 +34,14 @@ import { furnishedOf, homeOrderOf, inOldSpots, isSameFurnished, withHomeItem, ty
 import { petSound } from "@/features/pet/sound/player";
 import { useSheetPhase } from "@/features/pet/sheetPhase";
 import { useEscapeKey } from "@/shared/hooks/useEscapeKey";
-import { RailKey } from "./RailKey";
-import { RecordButton } from "./RecordButton";
 import { Room } from "./Room";
 import { DraftBar } from "./DraftBar";
 import { RenameModal } from "./RenameModal";
 import { ShopPanel, type IShopStart } from "./ShopPanel";
-import { TaskButton } from "./TaskButton";
 import { TaskSheet } from "./TaskSheet";
 import { applyItem, isHomeSlot, isSameLook, splitItem, wornColorsOf, wornItemsOf } from "@/features/pet/wardrobe";
-import { useCareHudDraft } from "@/features/pet/hudDraft/CareHud";
 import { pick, useCare } from "@/features/pet/useCare";
+import { useHudTray } from "@/features/pet/useHudTray";
 import { AMBIENT_BUBBLE_MS, useCareTalk } from "@/features/pet/useIdleTalk";
 
 /** care는 방이 화면을 다 채우는 평소 화면이고, home은 그 위를 꾸미기 화면이 덮는다. 나머지는 방 아래에 고르개가 붙는 모드다 */
@@ -54,16 +50,14 @@ type TMode = "care" | "dress" | "home" | "shop";
 /** 저장하지 않은 것. 외형이나 방을 고쳤거나 상점에서 담은 것이 있다 */
 export type TDraftKind = "look" | "home" | "picks";
 
-/** 돌보기 화면에서 들어가는 모드. room은 고르개가 붙는 모드의 방 높이다. 집 꾸미기는 방을 통째로 덮는 화면이라 없다 */
+/** 방 아래에 고르개가 붙는 모드. room은 그때의 방 높이다 */
 const MODES: {
-  mode: Exclude<TMode, "care">;
+  mode: Exclude<TMode, "care" | "home">;
   label: string;
-  icon: (props: { className?: string }) => ReactNode;
-  room?: string;
+  room: string;
 }[] = [
-  { mode: "dress", label: "외형", icon: ShirtIcon, room: "calc(clamp(15rem,60dvh - 7.4rem,27rem) + env(safe-area-inset-top))" },
-  { mode: "home", label: "집 꾸미기", icon: HouseIcon },
-  { mode: "shop", label: "상점", icon: ShopIcon, room: "calc(clamp(11rem,29dvh,18rem) + env(safe-area-inset-top))" },
+  { mode: "dress", label: "외형", room: "calc(clamp(15rem,60dvh - 7.4rem,27rem) + env(safe-area-inset-top))" },
+  { mode: "shop", label: "상점", room: "calc(clamp(11rem,29dvh,18rem) + env(safe-area-inset-top))" },
 ];
 
 /** 방이 통째로 다른 곳으로 바뀌는 장면. 그동안은 아래 돌보기 버튼을 치워서 장면을 가리지 않는다 */
@@ -176,8 +170,10 @@ export const PetGame = ({
     dropQueryParam("item");
   }, [startTab]);
 
+  const tray = useHudTray<TCareTray>();
   const changeMode = (value: TMode) => {
     setMode(value);
+    tray.close();
     look.reset(saved);
     room.reset(savedHome);
     setPicks([]);
@@ -426,18 +422,6 @@ export const PetGame = ({
   const bubble = reaction?.line ?? busyLine ?? ambientLine;
   const roomHeight = panel?.room;
   const playing = reaction && { action: reaction.info.action, count: reaction.count };
-  const hudDraft = useCareHudDraft({
-    pet,
-    play: { stats: pet.stats, playing, waitOf, onCare: info => void care(info) },
-    onDecorate: goTo,
-    onOpenTasks: () => setIsTasksOpen(true),
-    onOpenRecord,
-    onTour: () => {
-      haptic("light");
-      fullView.open();
-    },
-    onGo: onAskDiscard,
-  });
 
   return (
     <div className="contents" style={roomHeight ? ({ "--room": roomHeight } as CSSProperties) : undefined}>
@@ -457,30 +441,24 @@ export const PetGame = ({
           )
         }
         fullView={fullView}
-        // 오른 수치는 캐릭터 위에 뜬다.
-        hud={<Gauges stats={pet.stats} showsGain={false} onDrain={onDrain} />}
-        leftRail={MODES.map(({ mode: value, label, icon: Icon }) => (
-          <RailKey key={value} label={label}>
-            <DoodleButton label={label} onClick={() => goTo(value)}>
-              <Icon className="size-8" />
-            </DoodleButton>
-          </RailKey>
-        ))}
-        rightRail={
-          <>
-            <RailKey label="만나기">
-              <MeetButton startAt="partnerHome" partnerAt={pet.meet?.partnerAt} onGo={onAskDiscard} />
-            </RailKey>
-            <RailKey label="할 일">
-              <TaskButton onOpen={() => setIsTasksOpen(true)} />
-            </RailKey>
-            <RailKey label="기록">
-              <RecordButton badgesReady={pet.badgesReady ?? 0} onOpen={onOpenRecord} />
-            </RailKey>
-          </>
+        rail={
+          <CareRail
+            pet={pet}
+            tray={tray}
+            onGo={onAskDiscard}
+            onDecorate={goTo}
+            onTour={() => {
+              haptic("light");
+              fullView.open();
+            }}
+            onOpenTasks={() => {
+              haptic("selection");
+              setIsTasksOpen(true);
+            }}
+            onOpenRecord={onOpenRecord}
+          />
         }
-        dock={<CareDock stats={pet.stats} playing={playing} waitOf={waitOf} onCare={info => void care(info)} />}
-        {...hudDraft}
+        dock={<CareDock stats={pet.stats} playing={playing} waitOf={waitOf} onCare={info => void care(info)} tray={tray} onDrain={onDrain} />}
         spec={shown}
         walkMate={walkMate}
         badge={

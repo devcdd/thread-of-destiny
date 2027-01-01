@@ -184,7 +184,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
       </div>
       {mine && (
         // 캐릭터 이름은 이름표에만 두고, 탭은 누구 캐릭터인지 알게 상대 이름과 "나"로 쓴다. 이름이 길면 상대 이름이 줄어든다.
-        <div role="tablist" aria-label="누구의 캐릭터를 볼지" className="game-key ml-2 flex min-w-0 gap-0.5 rounded-full p-1">
+        <div role="tablist" aria-label="누구의 캐릭터를 볼지" className="game-key ml-2 flex h-11 min-w-0 items-stretch gap-0.5 rounded-full p-1 *:items-center">
           {(
             [
               ["partner", partnerName],
@@ -198,7 +198,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
               aria-selected={view === value}
               onClick={() => askDiscard(() => switchView(value))}
               className={cx(
-                "grid max-w-24 grid-cols-[minmax(0,1fr)] rounded-full px-3 py-1.5 text-[0.85rem] @max-[19.25rem]:px-2",
+                "grid max-w-24 grid-cols-[minmax(0,1fr)] rounded-full px-3 text-[0.85rem] @max-[19.25rem]:px-2",
                 TAP_AREA_Y,
                 // "나"는 한 글자라 좁아서 화면 끝까지 누르는 자리를 넓힌다.
                 value === "partner" ? "min-w-0" : "shrink-0 after:-right-3.5",
@@ -283,7 +283,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
           onClose={() => setLevelUp(undefined)}
         />
       )}
-      {taskCards.card && <TaskCard key={taskCards.card.key} card={taskCards.card} partnerName={partnerName} className="top-[calc(max(0.75rem,env(safe-area-inset-top))+6.25rem)]" onClose={taskCards.dismiss} />}
+      {taskCards.card && <TaskCard key={taskCards.card.key} card={taskCards.card} partnerName={partnerName} className="top-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)]" onClose={taskCards.dismiss} />}
       {isLevelOpen && affection && (
         <AffectionModal
           affection={affection}
