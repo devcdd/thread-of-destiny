@@ -319,7 +319,7 @@ describe("들어와 있는 상대의 걸음", () => {
     run(1);
     run(3, () => {
       if (!b.mate.isWalking) stood += 1;
-      turned = Math.min(turned, b.mate.pose.yaw * toward);
+      turned = Math.min(turned, b.mate.pose.turn * toward);
     });
     a.stage.steer(0, 0);
     expect(Math.abs(a.me.x - from)).toBeGreaterThan(500);

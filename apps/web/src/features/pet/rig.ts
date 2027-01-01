@@ -781,6 +781,8 @@ interface ILegPose {
   turn: number;
   isRight: boolean;
   roll: number;
+  /** 기운 몸에서 신발만 되세우는 각. 돌아서서 몸을 숙여도 신발 바닥은 바닥과 나란하다 */
+  level: number;
 }
 
 /**
@@ -788,7 +790,7 @@ interface ILegPose {
  * knee가 0이면 무릎을 이쪽으로 들어 허벅지가 짧아 보이고, -1이나 1이면 그쪽 옆으로 굽힌다.
  * 돌려준 함수의 top은 다리가 시작되는 골반에서 그 점이 놓인 자리다
  */
-const legOf = ({ foot, knee, turn, isRight, roll }: ILegPose) => {
+const legOf = ({ foot, knee, turn, isRight, roll, level }: ILegPose) => {
   const { side, size } = turnedOf(turn);
   const inward = legIn(turn);
   const toe = isRight ? -side : side;
@@ -806,7 +808,7 @@ const legOf = ({ foot, knee, turn, isRight, roll }: ILegPose) => {
   const bent = between(ahead, aside, Math.min(1, Math.abs(knee)));
   const thighLean = leanOf(hip, bent) - leanOf(HIP, KNEE);
   const shinLean = leanOf(bent, ankle) - leanOf(KNEE, ANKLE);
-  const drop = shinLean * TOE_DROP * Math.min(1, Math.abs(knee)) * ramp(1, 8, lift) * (1 - size);
+  const drop = shinLean * TOE_DROP * Math.min(1, Math.abs(knee)) * ramp(1, 8, lift) * (1 - size) + level * Math.min(1, size * 4);
   return (x: number, y: number, top: IPoint): IPoint => {
     const thighAt = (y - HIP.y) / (KNEE.y - HIP.y);
     const shinAt = (y - KNEE.y) / (ANKLE.y - KNEE.y);
@@ -879,8 +881,8 @@ export const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace
   const itemCos = Math.cos(itemAngle);
   const itemSin = Math.sin(itemAngle);
   const movedLegs = [
-    legOf({ foot: pose.legL, knee: pose.kneeL, turn: hipTurn, isRight: false, roll: pose.rollL }),
-    legOf({ foot: { x: -pose.legR.x, y: pose.legR.y }, knee: -pose.kneeR, turn: hipTurn, isRight: true, roll: pose.rollR }),
+    legOf({ foot: pose.legL, knee: pose.kneeL, turn: hipTurn, isRight: false, roll: pose.rollL, level: -place.angle }),
+    legOf({ foot: { x: -pose.legR.x, y: pose.legR.y }, knee: -pose.kneeR, turn: hipTurn, isRight: true, roll: pose.rollR, level: place.angle }),
   ] as const;
   /** 그 높이의 몸통이 돌아간 만큼 x를 옮긴다 */
   const turnedX = (x: number, y: number) => {

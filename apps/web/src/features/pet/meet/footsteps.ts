@@ -1,4 +1,4 @@
-import { strideSeconds, type TActor } from "@/features/pet/actor";
+import type { TActor } from "@/features/pet/actor";
 import { M } from "@/features/pet/body.js";
 import type { TSurface } from "./groundPainter";
 import type { ISceneView } from "./venuePieces";
@@ -82,8 +82,8 @@ export const createFootsteps = (random: () => number = Math.random) => {
   let look: IStepLook = {};
   let prints: IPrint[] = [];
   let flecks: IFleck[] = [];
-  /** 캐릭터마다 마지막으로 본 자리와 다음 발을 디딜 때까지 걸은 거리 */
-  const walkers: { x: number; ground: number; walked: number; side: 1 | -1; lift: number }[] = [];
+  /** 캐릭터마다 마지막으로 본 자리와 그때까지 발을 디딘 횟수 */
+  const walkers: { x: number; ground: number; falls: number; lift: number }[] = [];
 
   /** 발을 디딘 자리에서 튄다. dx는 나아가는 방향이라 먼지는 그 반대로 밀린다 */
   const kickUp = (x: number, y: number, size: number, dx: number, count: number) => {
@@ -106,31 +106,24 @@ export const createFootsteps = (random: () => number = Math.random) => {
       flecks = [];
       walkers.length = 0;
     },
-    /** 캐릭터가 움직인 만큼 발을 디딘다. slot은 캐릭터마다 하나씩 쓰는 번호다 */
-    follow(slot: number, { x, ground, lift, speed, isWalking, isSeated, place: { scale } }: TActor) {
+    /** 캐릭터가 발을 디딘 자리에 자국을 남긴다. slot은 캐릭터마다 하나씩 쓰는 번호다 */
+    follow(slot: number, { x, ground, lift, speed, footfalls, footfall, isSeated, place: { scale } }: TActor) {
       const last = walkers[slot];
       const moved = last ? Math.hypot(x - last.x, (ground - last.ground) * 1.8) : 0;
       // 문을 지나 들어오거나 받은 자리로 옮겨진 것은 걸은 것이 아니다.
       if (!last || moved > 60) {
-        walkers[slot] = { x, ground, walked: 0, side: 1, lift: 0 };
+        walkers[slot] = { x, ground, falls: footfalls, lift: 0 };
         return;
       }
       const dx = moved > 0.01 ? (x - last.x) / moved : 0;
-      if (isWalking && !isSeated && speed > 20) {
-        last.walked += moved;
-        // actor의 gait가 한 발을 디디는 동안 나아가는 거리와 같다.
-        const pace = (speed * strideSeconds(speed)) / 2;
-        if (last.walked >= pace) {
-          last.walked = 0;
-          last.side = last.side === 1 ? -1 : 1;
-          const at = x + last.side * HALF_STANCE * scale;
-          if (look.print) {
-            prints.push({ x: at, y: ground - 1, size: scale, age: 0 });
-            if (prints.length > PRINT_LIMIT) prints.shift();
-          }
-          if (speed > 60 || random() < 0.4) kickUp(at, ground, scale, dx, 1);
+      if (last.falls !== footfalls && !isSeated && speed > 20) {
+        if (look.print) {
+          prints.push({ x: footfall.x, y: footfall.ground - 1, size: scale, age: 0 });
+          if (prints.length > PRINT_LIMIT) prints.shift();
         }
+        if (speed > 60 || random() < 0.4) kickUp(footfall.x, footfall.ground, scale, dx, 1);
       }
+      last.falls = footfalls;
       if (last.lift > 14 && lift <= 3 && !isSeated) for (const side of [-1, 1]) kickUp(x + side * HALF_STANCE * scale, ground, scale * 1.15, -side, 2);
       last.lift = lift <= 3 ? 0 : Math.max(last.lift, lift);
       last.x = x;

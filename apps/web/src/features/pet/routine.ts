@@ -188,7 +188,7 @@ export interface IRoutine {
 
 /** 안무가 정하는 몸의 채널. actor.ts의 CHANNELS에 있는 이름이다 */
 export type TRoutineChannel =
-  | "yaw" | "pitch" | "tilt" | "headX" | "headY" | "bend" | "bow" | "crouch" | "kneeL" | "kneeR" | "sway" | "nudge" | "rise" | "stretch" | "mouth"
+  | "turn" | "twist" | "yaw" | "pitch" | "tilt" | "headX" | "headY" | "bend" | "bow" | "crouch" | "kneeL" | "kneeR" | "sway" | "nudge" | "rise" | "stretch" | "mouth"
   | `${"arm" | "reach" | "fold" | "fore" | "grip"}${"L" | "R"}`;
 
 /** actor.ts가 넘겨주는 몸 */
@@ -319,7 +319,7 @@ export const createPerformance = (routine: IRoutine, scenery: IScenery, side: -1
       const at = (reaches[hand] ??= { x: { p: from.x, v: 0 }, y: { p: from.y, v: 0 }, elbow: { p: now(named("arm", hand)), v: 0 } });
       springTo(at.x, to.x, hz, 1, dt);
       springTo(at.y, to.y, hz, 1, dt);
-      const solve = (raise?: number) => handTo(isRight(hand), at.x.p, at.y.p, { elbow: raise, bend: now("bend"), bow: now("bow") });
+      const solve = (raise?: number) => handTo(isRight(hand), at.x.p, at.y.p, { elbow: raise, bend: now("bend"), bow: now("bow"), turn: now("turn") + now("twist") });
       springTo(at.elbow, elbow ?? solve().angle, ELBOW_HZ, 1, dt);
       const { angle, reach, fold, fore } = solve(at.elbow.p);
       put(named("arm", hand), angle);

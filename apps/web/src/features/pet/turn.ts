@@ -149,7 +149,12 @@ export const shoeOf = (size: number, toe: number, roll: number) => {
     at(x: number, y: number) {
       const ahead = x * toe;
       const k = size * clamp((y + 1) / 5, 0, 1);
-      return rolled(x * (1 + k * (ahead > 0 ? TOE_LONG : -HEEL_SHORT)), y);
+      const long = x * (1 + k * (ahead > 0 ? TOE_LONG : -HEEL_SHORT));
+      const turned = rolled(long, y);
+      if (roll <= 0) return turned;
+      // 앞꿈치를 디디면 발가락은 꺾여서 바닥에 남는다. 통째로 돌리면 신발 코가 바닥을 뚫는다.
+      const flat = clamp((long * toe - BALL * size + 1) / 4, 0, 1);
+      return { x: turned.x + (long - turned.x) * flat, y: turned.y + (y - turned.y) * flat };
     },
   };
 };

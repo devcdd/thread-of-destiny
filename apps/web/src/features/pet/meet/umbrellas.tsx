@@ -1,8 +1,8 @@
-import { GRIP, type TActor } from "@/features/pet/actor";
+import { gripAt, type TActor } from "@/features/pet/actor";
 import { M } from "@/features/pet/body.js";
 import { isDarker, isGreen } from "@/features/pet/gpu/tint";
 import type { IInk, IPoint } from "@/features/pet/ink";
-import { toStage } from "@/features/pet/rig";
+import { palmOf, toStage } from "@/features/pet/rig";
 import { seeded } from "./random";
 import type { TStillKiln } from "./stillKiln";
 import { UmbrellaInside, UmbrellaTop } from "./venueArtBits";
@@ -58,7 +58,7 @@ export const createUmbrellas = (isStill: boolean) => {
   const poseOf = (who: ISheltered, time: number) => {
     const umbrella = held.get(who.actor)!;
     const { place } = who.actor;
-    const own = toStage(place, 100 + umbrella.side * 16, Math.min(14, who.crown + 8));
+    const own = toStage(place, 100 + (gripAt(umbrella.side, who.actor.pose.turn).x - 100) * (16 / 44), Math.min(14, who.crown + 8));
     const other = people.find(each => each !== who);
     const shared = other ? umbrella.shared * umbrella.shared * (3 - 2 * umbrella.shared) : 0;
     const next = other && shared > 0 ? crownAt(other) : own;
@@ -137,7 +137,9 @@ export const createUmbrellas = (isStill: boolean) => {
           {
             ground: Math.min(...grounds) + 0.4,
             draw(ctx) {
-              const hand = who.hands.length ? toStage(who.actor.place, umbrella.side > 0 ? GRIP.x : 200 - GRIP.x, GRIP.y) : toStage(who.actor.place, 100 + umbrella.side * M.sw, M.ys);
+              // 몸을 돌리는 동안 손이 우산을 따라잡지 못해도 손잡이는 손에 붙어 있다.
+              const grip = palmOf(who.actor.pose, umbrella.side > 0);
+              const hand = who.hands.length ? toStage(who.actor.place, grip.x, grip.y) : toStage(who.actor.place, 100 + umbrella.side * M.sw, M.ys);
               const top = { x: at.x + Math.sin(angle) * 70 * size, y: at.y - Math.cos(angle) * 70 * size };
               const along = { x: hand.x - top.x, y: hand.y - top.y };
               const length = Math.hypot(along.x, along.y) || 1;

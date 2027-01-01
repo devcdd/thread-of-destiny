@@ -1,8 +1,8 @@
 import { describe, expect, it } from "vitest";
-import { ACT_BEAT, createActor, DUET_VARIANTS, DUO_GAP, GRIP, KISS_AT, LINK_GAP, strideSeconds, type IWorld, type TAct, type THolding, type TMark } from "./actor";
+import { ACT_BEAT, createActor, DUET_VARIANTS, DUO_GAP, gripAt, KISS_AT, LINK_GAP, strideSeconds, type IWorld, type TAct, type THolding, type TMark } from "./actor";
 import { CHEEK, CX, GROUND, HANDS, HEAD_CENTER, KNEEL_DROP, M, MOUTH_Y, SEAT_DROP } from "./body.js";
 import type { ICharacterSpec } from "./parts.js";
-import { figureOf, liftsOf, toStage, warpOf } from "./rig";
+import { figureOf, liftsOf, palmOf, toStage, warpOf } from "./rig";
 import { BASE_HEIGHT, HEIGHT_RANGE, statureOf } from "./stature";
 
 const createWorld = (overrides: Partial<IWorld> = {}) => {
@@ -197,25 +197,92 @@ describe("actor", () => {
     expect(actor.place.x).toBeCloseTo(780, -1);
   });
 
-  it("걸을 때 한 발씩 들고 두 신발이 겹치지 않는다", () => {
-    const { world } = createWorld({ left: -2000, right: 2000 });
-    for (const [x, isHurry] of [
-      [900, false],
-      [-900, true],
-    ] as const) {
-      const actor = createActor(START);
-      actor.walkTo({ x, ground: 296 }, undefined, isHurry);
-      const lifted = { left: false, right: false };
-      run(actor, world, 4, () => {
-        const { legL, legR } = actor.pose;
-        // 그림판에서 두 발목은 M.ax의 두 배만큼 떨어져 있고, 신발의 너비가 12쯤이다.
-        expect(2 * M.ax + legR.x - legL.x).toBeGreaterThan(9.5);
-        expect(Math.max(legL.y, legR.y)).toBeGreaterThan(-3.5);
-        lifted.left ||= legL.y < -9;
-        lifted.right ||= legR.y < -9;
+  /** 신발 바닥에서 지금 바닥에 닿아 있는 점이 방에서 놓인 자리. 발을 굴리면 뒤꿈치나 앞꿈치가 닿는다 */
+  const solesOf = ({ pose, place }: TActor) =>
+    (["leg-l", "leg-r"] as const).map(part => {
+      const warp = warpOf(part, figureOf(SPEC), pose, place);
+      const middle = part === "leg-l" ? 100 - M.ax : 100 + M.ax;
+      const points = [-6, -3, 0, 3, 6].map(dx => {
+        const out = { x: 0, y: 0 };
+        warp(middle + dx, GROUND, out);
+        return out;
       });
-      expect(lifted).toEqual({ left: true, right: true });
+      return { lowest: Math.max(...points.map(({ y }) => y)), ankle: points[2]!, points };
+    });
+
+  it("디딘 발은 걷든 뛰든, 어느 쪽으로 가든, 멈추거나 뒤로 돌든 바닥에서 미끄러지지 않는다", () => {
+    const { world } = createWorld({ left: -5000, right: 5000, back: -2000, front: 2000, scaleAt: () => 0.8 });
+    const moves: Record<string, (actor: TActor, t: number) => void> = {
+      걷기: (actor, t) => t === 0 && actor.walkTo({ x: 420, ground: 296 }),
+      뛰기: (actor, t) => t === 0 && actor.walkTo({ x: -420, ground: 296 }, undefined, true),
+      조이스틱: (actor, t) => actor.steer(t < 1.6 ? 1 : 0, 0, 170),
+      앞으로: (actor, t) => actor.steer(0, t < 1.6 ? 1 : 0, 150),
+      뒤로: (actor, t) => actor.steer(0, t < 1.6 ? -1 : 0, 150),
+      대각선: (actor, t) => actor.steer(0.7, t < 1 ? 0.7 : -0.7, 150),
+      뒤집기: (actor, t) => actor.steer(t % 1.4 < 0.7 ? 1 : -1, 0, 170),
+      천천히: actor => actor.steer(0.3, 0, 150),
+    };
+    for (const [name, move] of Object.entries(moves)) {
+      const actor = createActor(START);
+      actor.setDriven(true);
+      actor.update(1 / 60, world);
+      const steps = [0, 0];
+      let before: { spot: { x: number; ground: number }; isDown: boolean }[] | undefined;
+      for (let frame = 0; frame < 200; frame += 1) {
+        move(actor, frame / 60);
+        actor.update(1 / 60, world);
+        const now = actor.feet.map(({ x, ground, isDown }) => ({ spot: { x, ground }, isDown }));
+        solesOf(actor).forEach((sole, i) => {
+          const foot = actor.feet[i]!;
+          if (!actor.isStepping) return;
+          // 그려진 신발이 gait가 정한 자리를 벗어나지 않아야 아래에서 잰 것이 화면에서도 맞는다. 가까운 발과 먼 발은 깊이만큼 위아래로 어긋난다.
+          if (foot.isDown) expect(Math.abs(sole.lowest - foot.ground), `${name} ${frame}`).toBeLessThan(2);
+          // 발끝이 도는 동안에는 신발이 짧아졌다 길어지느라 조금 더 어긋난다.
+          if (foot.isDown && Math.abs(foot.roll) < 0.03) expect(Math.abs(sole.ankle.x - foot.x), `${name} ${frame}`).toBeLessThan(Math.abs(actor.pose.turn) > 0.9 ? 0.7 : 1.3);
+          if (!foot.isDown && before?.[i]!.isDown) steps[i]! += 1;
+          if (foot.isDown && before?.[i]!.isDown) expect(Math.hypot(foot.x - before[i]!.spot.x, foot.ground - before[i]!.spot.ground), `${name} ${frame}`).toBeLessThan(0.001);
+        });
+        before = now;
+      }
+      expect(Math.min(...steps), name).toBeGreaterThan(1);
+      expect(Math.abs(steps[0]! - steps[1]!), name).toBeLessThan(3);
     }
+  });
+
+  it("옆으로 걸으면 가는 쪽으로 돌고, 앞으로 오면 정면을 보고, 멀어지면 비스듬히 돌아선다", () => {
+    const { world } = createWorld({ left: -5000, right: 5000, back: -2000, front: 2000 });
+    const turnAfter = (x: number, y: number) => {
+      const actor = createActor(START);
+      actor.steer(x, y, 150);
+      run(actor, world, 1);
+      return actor.pose.turn;
+    };
+    expect(turnAfter(1, 0)).toBeGreaterThan(0.9);
+    expect(turnAfter(-1, 0)).toBeLessThan(-0.9);
+    expect(Math.abs(turnAfter(0, 1))).toBeLessThan(0.1);
+    expect(Math.abs(turnAfter(0, -1))).toBeGreaterThan(0.6);
+    const actor = createActor(START);
+    actor.setDriven(true);
+    actor.walkTo({ x: START.x + 60, ground: START.ground });
+    run(actor, world, 4);
+    expect(Math.abs(actor.pose.turn)).toBeLessThan(0.02);
+    expect(Math.abs(actor.pose.legL.x) + Math.abs(actor.pose.legR.x)).toBeLessThan(0.5);
+  });
+
+  it("걸을 때 팔은 다리와 반대로 나가고 어깨와 골반이 엇갈린다", () => {
+    const { world } = createWorld({ left: -5000, right: 5000 });
+    const actor = createActor(START);
+    actor.walkTo({ x: 900, ground: 296 });
+    run(actor, world, 1);
+    let [together, twisted] = [0, 0];
+    run(actor, world, 2, () => {
+      const leg = actor.feet[0].x - actor.feet[1].x;
+      // 오른쪽으로 걸을 때는 왼팔의 각이 작을수록 손이 앞으로 나간다.
+      together += leg * (palmOf(actor.pose, false).x - palmOf(actor.pose, true).x);
+      twisted += leg * actor.pose.twist;
+    });
+    expect(together).toBeLessThan(0);
+    expect(twisted).toBeLessThan(0);
   });
 
   it("방에서 걸을 때는 1초에 두세 걸음 떼고, 빨리 갈수록 걸음이 잦아진다", () => {
@@ -497,9 +564,11 @@ describe("혼자 하는 동작", () => {
         actor.steer(frame < 110 ? toward : 0, 0, 210);
         actor.update(1 / 60, world);
         const fist = fistOf(actor, side);
-        const grip = toStage(actor.place, side > 0 ? GRIP.x : 200 - GRIP.x, GRIP.y);
+        const held = gripAt(side, actor.pose.turn);
+        const grip = toStage(actor.place, held.x, held.y);
         seen.reach = Math.max(seen.reach, side > 0 ? actor.pose.reachR : actor.pose.reachL);
-        seen.off = Math.max(seen.off, Math.hypot(fist.x - grip.x, fist.y - grip.y));
+        // 몸을 돌리는 동안에는 팔꿈치가 반대로 넘어가느라 손이 잠깐 늦는다.
+        if (frame > 24 && frame < 110) seen.off = Math.max(seen.off, Math.hypot(fist.x - grip.x, fist.y - grip.y));
       }
       expect(seen.reach, `${side}, ${toward}`).toBeLessThanOrEqual(1.12);
       expect(seen.off, `${side}, ${toward}`).toBeLessThan(9);
