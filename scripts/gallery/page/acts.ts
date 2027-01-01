@@ -89,6 +89,10 @@ interface ISoloRow {
   /** 손가락으로 만지는 것처럼, 도는 동안 프레임마다 더 할 일을 만든다 */
   touch?: () => TDuring;
   x?: number;
+  /** 서 있는 바닥의 앞뒤 자리 */
+  from?: number;
+  /** 바닥에 찬 물의 깊이 */
+  depth?: number;
   crop?: ICrop;
   /** 앱에서 이 동작을 할 때 짓고 있는 얼굴 */
   look?: Partial<ICharacterSpec>;
@@ -98,14 +102,15 @@ interface ISoloRow {
   isFree?: boolean;
 }
 
-const soloClip = ({ id, label, start, span, touch, x = 250, crop: view = SOLO_CROP, look, follows, isFree }: ISoloRow): IClip => ({
+const soloClip = ({ id, label, start, span, touch, x = 250, from = GROUND, depth, crop: view = SOLO_CROP, look, follows, isFree }: ISoloRow): IClip => ({
   id,
   label,
   open(studio, who, cell, looks = wornLooks(who)) {
     const ratio = (cell * devicePixelRatio) / view.width;
     reseed();
     const { marks, world, faced } = createCast(studio);
-    const actor = studio.pet.createActor({ x, ground: GROUND });
+    if (depth) world.depthAt = () => depth;
+    const actor = studio.pet.createActor({ x, ground: from });
     actor.setStature(statureOf(looks[who].height));
     actor.setDriven(!isFree);
     actor.update(TICK, world);
@@ -175,12 +180,37 @@ const idleClips = (pet: TPet) => [
   soloClip({ id: "roam", label: "혼자 놀기", x: 250, follows: true, isFree: true, start: () => {}, span: () => evenly(14) }),
 ];
 
+/** 앞뒤로 걷는 것을 볼 때 서는 바닥의 뒤쪽과 앞쪽 */
+const [BACK, FRONT] = [262, 318];
+/** 카메라를 세워 두고 걷는 길을 다 비추는 칸 */
+const STILL_CROP: ICrop = { left: 130, top: 110, width: 300, height: 202 };
+/** from초부터 to초까지 고르게 나눈 때 */
+const afterStart = (from: number, to: number): ISpan => ({ seconds: to, times: frames => Array.from({ length: frames }, (_, i) => from + ((to - from) * i) / (frames - 1)) });
+
 const walkClips = () => [
   soloClip({ id: "walk", label: "걷기 시작해서 멈출 때까지", x: 150, follows: true, start: actor => actor.walkTo({ x: 240, ground: GROUND }), span: () => evenly(2.4) }),
   soloClip({ id: "step", label: "옆으로 걷는 한 걸음", x: 150, follows: true, start: actor => actor.walkTo({ x: 600, ground: GROUND }), span: () => strideSpan(56) }),
   soloClip({ id: "hurry", label: "뛰어가는 한 걸음", x: 150, follows: true, start: actor => actor.walkTo({ x: 600, ground: GROUND }, undefined, true), span: () => strideSpan(118, 1) }),
   soloClip({ id: "drive", label: "만나기에서 조이스틱으로 걷는 한 걸음", x: 150, follows: true, start: actor => actor.steer(1, 0, 150), span: () => strideSpan(150) }),
-  soloClip({ id: "driveBack", label: "만나기에서 뒤로 걷는 한 걸음", x: 250, start: actor => actor.steer(0, -1, 150), span: () => strideSpan(150) }),
+  // 카메라를 세워 두면 디딘 발이 바닥에서 미끄러지는지 마룻장과 견줘 볼 수 있다.
+  soloClip({ id: "planted", label: "카메라를 세우고 본 걸음(디딘 발이 미끄러지는지)", x: 190, crop: STILL_CROP, start: actor => actor.walkTo({ x: 400, ground: GROUND }), span: () => afterStart(1.1, 1.1 + strideSeconds(56)) }),
+  soloClip({ id: "plantedRun", label: "카메라를 세우고 본 뛰기(디딘 발이 미끄러지는지)", x: 90, crop: STILL_CROP, start: actor => actor.steer(1, 0, 150), span: () => afterStart(0.7, 0.7 + strideSeconds(150)) }),
+  soloClip({ id: "driveFront", label: "만나기에서 앞으로 걷는 한 걸음", x: 250, from: BACK, start: actor => actor.steer(0, 1, 110), span: () => afterStart(0.3, 0.3 + strideSeconds(110)) }),
+  soloClip({ id: "driveBack", label: "만나기에서 뒤로 걷는 한 걸음", x: 250, from: FRONT, start: actor => actor.steer(0, -1, 110), span: () => afterStart(0.3, 0.3 + strideSeconds(110)) }),
+  soloClip({ id: "diagonalFront", label: "대각선 앞으로 걷는 한 걸음", x: 150, from: BACK, follows: true, start: actor => actor.steer(0.7, 0.7, 130), span: () => afterStart(0.3, 0.3 + strideSeconds(130)) }),
+  soloClip({ id: "diagonalBack", label: "대각선 뒤로 걷는 한 걸음", x: 350, from: FRONT, follows: true, start: actor => actor.steer(-0.7, -0.7, 130), span: () => afterStart(0.3, 0.3 + strideSeconds(130)) }),
+  soloClip({ id: "start", label: "조이스틱으로 걷기 시작할 때", x: 190, crop: STILL_CROP, start: actor => actor.steer(1, 0, 150), span: () => evenly(0.6) }),
+  soloClip({ id: "stop", label: "조이스틱을 놓고 멈출 때", x: 90, crop: STILL_CROP, start: actor => actor.steer(1, 0, 150), touch: () => (actor, time) => void (time > 0.9 && time < 0.94 && actor.steer(0, 0, 150)), span: () => afterStart(0.86, 1.7) }),
+  soloClip({
+    id: "reverse",
+    label: "방향을 뒤집을 때",
+    x: 130,
+    crop: STILL_CROP,
+    start: actor => actor.steer(1, 0, 150),
+    touch: () => (actor, time) => actor.steer(time < 0.9 ? 1 : -1, 0, 150),
+    span: () => afterStart(0.84, 1.5),
+  }),
+  soloClip({ id: "wade", label: "물속에서 걷는 한 걸음", x: 150, follows: true, depth: 22, start: actor => actor.steer(1, 0, 150), span: () => strideSpan(110) }),
   pairClip({
     id: "link",
     label: "만나기에서 손잡고 걷는 한 걸음",
