@@ -9,6 +9,7 @@ import { ROUTINES, routineOf } from "./routines";
 import { stubCanvas, stubPage } from "./stubCanvas";
 import { OUTDOORS } from "./venuePlans";
 import { scaleAt, type ISpotAt, type TOutdoorId } from "./venues";
+import type { IScene } from "./venueScene";
 
 const actors: TActor[] = [];
 vi.mock("@/features/pet/actor", async original => {
@@ -19,6 +20,19 @@ vi.mock("@/features/pet/actor", async original => {
       const actor = real.createActor(...args);
       actors.push(actor);
       return actor;
+    },
+  };
+});
+
+const scenes: IScene[] = [];
+vi.mock("./venueScene", async original => {
+  const real = await original<typeof import("./venueScene")>();
+  return {
+    ...real,
+    createScene: (...args: Parameters<typeof real.createScene>) => {
+      const scene = real.createScene(...args);
+      scenes.push(scene);
+      return scene;
     },
   };
 });
@@ -213,6 +227,30 @@ describe("내가 놀 것을 쓸 때", () => {
     expect(screen.mate.act).toBe("perform");
     run(1.5);
     expect(screen.mate.act).toBeUndefined();
+  });
+
+  it("상대의 발이 닿기를 기다리는 사이에 또 차인 공은 옛 자리로 되돌아가지 않는다", () => {
+    const { x, ground } = OUTDOORS.park.toys.find(({ id }) => id === "ball")!;
+    const state = { v: "park", x: x - 30, g: ground } as const;
+    const kicked = (from: number): TMeetEvent => ({ k: "ball", x: from, g: ground, vx: 300, vg: 0, vz: 0 });
+    for (const isMine of [true, false]) {
+      const screen = open("park", { x: x + 40, ground });
+      const ball = scenes.at(-1)!.ball!;
+      screen.stage.remote(state);
+      run(1);
+      if (isMine) screen.stage.steer(-1, 0);
+      screen.stage.remote(state, [kicked(x)]);
+      run(0.1);
+      if (!isMine) screen.stage.remote(state, [kicked(x + 200)]);
+      let farthest = 0;
+      for (let i = 0; i < 40; i += 1) {
+        const was = ball.x;
+        run(1 / 60);
+        farthest = Math.max(farthest, Math.abs(ball.x - was));
+      }
+      expect(Math.abs(ball.x - x)).toBeGreaterThan(60);
+      expect(farthest).toBeLessThan(15);
+    }
   });
 
   it("손을 떠나기 전에 걸어가면 아무 일도 없던 것이 된다", () => {

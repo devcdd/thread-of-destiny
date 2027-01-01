@@ -836,6 +836,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   const kick = (power: number, by: TActor, isMine: boolean, isRolled = false) => {
     const { ball } = scene;
     if (!ball) return;
+    mateKick = undefined;
     scene.kick(spotOf(by), power);
     // 두 손으로 민 것은 떠오르지 않고 굴러간다.
     if (isRolled) ball.vz = 0;
@@ -871,6 +872,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
 
   let mateKick: { at: number; event: Extract<TMeetEvent, { k: "ball" }> } | undefined;
   const moveBall = ({ x, g, vx, vg, vz }: Extract<TMeetEvent, { k: "ball" }>) => {
+    mateKick = undefined;
     if (scene.ball) Object.assign(scene.ball, { x, ground: g, vx, vg, vz });
   };
   /** 상대가 찬 공. 공 앞에 서 있던 상대는 발을 휘두르고, 발이 닿는 때에 맞춰 공을 움직인다 */
@@ -1601,7 +1603,6 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     myWorld.hasMusic = mateWorld.hasMusic = scene.hasMusic;
     if (mateKick && time >= mateKick.at) {
       moveBall(mateKick.event);
-      mateKick = undefined;
     }
     // 손을 잡고 바닥을 눌러 걷는 동안에도 내가 모는 중이다. 상대를 따라가는 걸음은 빼야 서로 끌려다니지 않는다.
     if (asideTo && (!me.heading || distanceOf(me.heading, asideTo) >= 1)) asideTo = undefined;
