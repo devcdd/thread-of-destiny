@@ -23,8 +23,9 @@ const LOST = JUDGED + 1.75;
 export const claw: IRoutine = {
   seconds: LOST,
   hit: CLAW.press,
+  onlook: [{ do: "watch", at: [0, 84] }],
   stand: { out: 58, front: 10, from: -1 },
-  by: value => ({ seconds: value > 0 ? WON.end : LOST }),
+  by: value => (value > 0 ? { seconds: WON.end, onlook: [{ do: "startle", from: JUDGED + 0.1, to: WON.show, at: [0, 84] }, { do: "clap", from: WON.show }, { do: "watch", at: [0, 84] }] } : { seconds: LOST }),
   play(m) {
     const { t, side } = m;
     const isWon = m.value > 0;
@@ -123,6 +124,7 @@ const FLOAT = { pick: 0.5, draw: 1.04, kiss: 1.62, free: 2.5, wave: 2.94 } as co
 export const balloon: IRoutine = {
   seconds: 4.7,
   hit: FLOAT.free,
+  onlook: [{ do: "gaze", from: FLOAT.free + 0.2, at: [20, 330] }],
   stand: { out: 62, front: 12 },
   play(m) {
     const { t, side } = m;
@@ -189,6 +191,7 @@ const SHROOM = { pats: [0.5, 0.78, 1.06], push: 1.66, bump: 2.3 } as const;
 export const mushroom: IRoutine = {
   seconds: 4.1,
   hit: SHROOM.push,
+  onlook: [{ do: "laugh", from: SHROOM.bump + 0.1 }],
   stand: { out: 184, front: 6 },
   play(m) {
     const { t, side } = m;

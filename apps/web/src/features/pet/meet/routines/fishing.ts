@@ -26,6 +26,7 @@ const RACKED = 6.72;
 export const fishing: IRoutine = {
   seconds: 7.1,
   hit: STRIKE,
+  onlook: [{ do: "startle", from: LEAP - 0.1, to: CAUGHT + 0.5 }, { do: "clap", from: CAUGHT + 0.5, to: DROP + 0.4 }],
   // 낚아 올리는 도중에 다시 눌러도 물고기를 담고 낚싯대를 내려놓을 때까지 이어서 한다.
   busy: RACKED,
   // 손잡이가 나보다 물 쪽에 놓이게 비켜선다.

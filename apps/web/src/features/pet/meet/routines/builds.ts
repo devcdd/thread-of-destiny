@@ -18,7 +18,13 @@ const on = (m: IMoves, dx: number, up: number) => m.spot(m.toy.x + m.side * dx, 
  * 단계마다 다른 안무. 몸이 돌아선 동안과 아닌 동안의 팔꿈치가 반대쪽에 놓여서, 손이 가슴 앞에 있을 때 몸을 돌리면 팔이 뒤집힌다.
  * 그래서 turn은 두 손이 내려갈 때까지 지킨다
  */
-const stagesOf = (stand: IRoutine["stand"], stages: readonly TStage[]): IRoutine => ({ ...stages[1]!, stand, by: value => stages[value] ?? {} });
+const stagesOf = (stand: IRoutine["stand"], stages: readonly TStage[]): IRoutine => ({ ...stages[1]!, stand, by: value => ({ ...stages[value], onlook: reactionTo(value, stages) }) });
+/** 무너뜨리면 놀랐다가 웃고, 다 만들면 손뼉을 친다 */
+const reactionTo = (value: number, stages: readonly TStage[]): IRoutine["onlook"] => {
+  const hit = stages[value]?.hit ?? 0;
+  if (value === 0) return [{ do: "startle", from: hit, to: hit + 0.9 }, { do: "laugh", from: hit + 0.9 }];
+  return value === stages.length - 1 ? [{ do: "clap", from: hit + 0.8 }] : undefined;
+};
 
 /** 다 만든 뒤 한 걸음 물러나 바라본다. 끝나기 전에 제자리로 돌아온다 */
 const stepBack = (m: IMoves, from: number, until: number, far = 13): IStance => {

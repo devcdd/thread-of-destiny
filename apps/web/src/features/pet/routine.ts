@@ -2,6 +2,7 @@ import type { IWorld, TFace, TMark } from "./actor";
 import { CHEEK, CX, GROUND, HANDS, HEAD_CENTER, M, MOUTH_Y } from "./body.js";
 import type { IHeldArt, TGrip } from "./heldProp";
 import type { IPoint } from "./ink";
+import type { IOnlookCue } from "./onlook";
 import { aboveWaist, handTo, palmOf, toRest, toStage, type IHeldProp, type IPlace, type IPose, type IPull, type TArmLayer } from "./rig";
 import type { TTouchPart } from "./meet/venues";
 import type { TSound } from "./sound/recipes";
@@ -229,9 +230,11 @@ export interface IRoutine {
   again?: { from: number; to: number };
   /** 거의 움직이지 않고 이어지는 사이(초). 배터리를 아끼려고 이때는 덜 그린다 */
   calm?: readonly [from: number, to: number];
+  /** 곁에 가만히 있는 사람이 하는 반응. 먼저 적은 것이 앞서고, 적지 않은 사이에는 쳐다본다 */
+  onlook?: readonly IOnlookCue[];
   play: (moves: IMoves) => void;
   /** 모래성을 쌓는 단계나 불을 켜고 끄는 것처럼 놀 것의 값마다 하는 동작이 다르면, 그 값에서 달라지는 것 */
-  by?: (value: number) => Partial<Pick<IRoutine, "seconds" | "hit" | "loop" | "play">>;
+  by?: (value: number) => Partial<Pick<IRoutine, "seconds" | "hit" | "loop" | "onlook" | "play">>;
 }
 
 export const routineFor = (routine: IRoutine, value: number): IRoutine => (routine.by ? { ...routine, ...routine.by(value) } : routine);

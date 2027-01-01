@@ -13,9 +13,10 @@ const SWEEPS = [0.7, 1.3, 1.9] as const;
  * 눈 천사 만들기. 두 팔을 벌리고 눈 위로 벌렁 누워, 팔은 위아래로 다리는 좌우로 세 번 젓는다. 몸을 웅크려 조심조심 일어나 눈을 털고는
  * 찍힌 자국을 보고 기뻐한다. 몸을 뒤로 눕히는 그림이 없어서 옆으로 누운 모습을 위에서 내려다본 것처럼 보여 준다
  */
-const make: Pick<IRoutine, "seconds" | "hit" | "play"> = {
+const make: Pick<IRoutine, "seconds" | "hit" | "onlook" | "play"> = {
   seconds: 5.5,
   hit: LIE.sweep + LIE.stroke,
+  onlook: [{ do: "startle", from: LIE.down, to: LIE.sweep + 0.8 }, { do: "laugh", from: LIE.sweep + 0.8, to: LIE.up }, { do: "clap", from: LIE.joy }],
   play(m) {
     const { t, side } = m;
     const { open, fall, down, sweep, stroke, up, stand, joy } = LIE;
@@ -85,9 +86,10 @@ const make: Pick<IRoutine, "seconds" | "hit" | "play"> = {
 const KICKS = [0.56, 1.04, 1.52] as const;
 
 /** 눈 덮기. 선 채로 발끝으로 눈을 끌어다 세 번 덮고, 발로 콩콩 다진다 */
-const cover: Pick<IRoutine, "seconds" | "hit" | "play"> = {
+const cover: Pick<IRoutine, "seconds" | "hit" | "onlook" | "play"> = {
   seconds: 2.9,
   hit: KICKS[1],
+  onlook: [],
   play(m) {
     const { t, side } = m;
     const swing = track(t, KICKS.flatMap(at => [[at - 0.28, 0], [at - 0.14, -1], [at, 1, easeIn], [at + 0.14, 0.4]] as const));

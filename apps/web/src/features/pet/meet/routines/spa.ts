@@ -71,6 +71,7 @@ export const spa: TRoutines = {
   egg: {
     seconds: 4.9,
     hit: BITE,
+    onlook: [{ do: "laugh", from: KNOCKS[0]!, to: KNOCKS[1]! + 1 }],
     stand: { out: 69, front: 7 },
     play(m) {
       const { t } = m;

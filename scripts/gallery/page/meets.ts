@@ -340,6 +340,16 @@ const actRows = ({ OUTDOORS, fitTo, routineOf, besideCan, standBy }: TMeet, who:
         { ...base, id: `${venue.id}-${toy.id}-rain`, label: `${toy.verb} (우산을 쓰고)`, at: spots.left, sky: RAIN, isExtra: true, start: (stage: TMeetStage) => stage.goTo(toy.id) },
         {
           ...base,
+          id: `${venue.id}-${toy.id}-near`,
+          label: `${toy.verb} (상대가 쓰는 것을 건너편에서 볼 때)`,
+          at: fitTo(venue, toy.x + Math.sign(toy.x - stand.x || 1) * Math.max(70, Math.abs(toy.x - stand.x)), stand.ground + 6),
+          mate: { ...stand, look: looks.mate },
+          isUse: false,
+          isExtra: true,
+          start: (stage: TMeetStage) => stage.remote({ v: venue.id, x: stand.x, g: stand.ground }, [{ k: "toy", id: toy.id, v: 1 }]),
+        },
+        {
+          ...base,
           id: `${venue.id}-${toy.id}-both`,
           label: `${toy.verb} (둘이 함께)`,
           at: spots.right,
@@ -423,5 +433,11 @@ export const paintMeetActs = paintRows(
   "놀 것을 쓰는 안무",
   (meet, { who, looks, frames, rows }) => actRows(meet, who, looks, frames).filter(({ id, hasRoutine, isExtra }) => (rows ? !isExtra || rows.includes(id) : hasRoutine && !isExtra)),
   { width: cellWidth(PER_ROW), height: 380, isClose: true, keeps: 225 },
+);
+/** 둘이 함께 나오는 줄은 칸이 넓어야 둘 다 보인다 */
+export const paintMeetDuos = paintRows(
+  "놀 것을 쓰는 상대 곁",
+  (meet, { who, looks, frames, rows }) => actRows(meet, who, looks, frames).filter(({ id, hasRoutine }) => (rows ? rows.includes(id) : hasRoutine && id.endsWith("-near"))),
+  { width: cellWidth(4), height: 380, isClose: true, keeps: 262 },
 );
 export const paintMeetWays = paintRows("걷는 쪽", (_, { who, looks }) => wayRows(who, looks));

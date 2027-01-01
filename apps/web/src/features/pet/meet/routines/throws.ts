@@ -17,6 +17,7 @@ const COIN_LANDS = WISH.toss + WISH.flight;
 export const fountain: IRoutine = {
   seconds: 4.3,
   hit: WISH.toss,
+  onlook: [{ do: "clap", from: COIN_LANDS + 0.1 }, { do: "watch", from: WISH.toss, at: [0, 30] }],
   effect: "landing",
   target: (value, toy) => ({ x: toy.x + value, ground: toy.ground + 3 + ((Math.abs(value) * 3) % 7) }),
   stand: { out: 226, front: 18 },
@@ -93,7 +94,11 @@ export const skip: IRoutine = {
   seconds: 5.2,
   hit: SKIP.throw,
   stand: { out: 56, front: 6, from: 1 },
-  by: value => ({ seconds: lastSkip(clamp(value, 1, 7)) + SKIP_AFTER }),
+  by: value => {
+    const last = lastSkip(clamp(value, 1, 7));
+    // 잘 튀면 손뼉을 치고, 금방 빠지면 웃는다.
+    return { seconds: last + SKIP_AFTER, onlook: [{ do: value >= 4 ? "clap" : "laugh", from: last + 0.15 }, { do: "watch", from: SKIP.throw, at: [170, 0] }] };
+  },
   play(m) {
     const { t, side, value } = m;
     const { grab, chest, pass, weigh, back, throw: thrown } = SKIP;
@@ -194,6 +199,7 @@ const TOSS = { dip: 0.48, up: 0.98, smell: 1.5, low: 1.84, fling: 2.02, tickle: 
 export const petals: IRoutine = {
   seconds: 4.7,
   hit: TOSS.fling,
+  onlook: [{ do: "laugh", from: TOSS.tickle }, { do: "gaze", from: TOSS.fling + 0.1, at: [0, 190] }],
   stand: { out: 50, front: 2 },
   play(m) {
     const { t, side } = m;

@@ -155,6 +155,7 @@ const BUNCH = { sniff: 2.84, show: 3.64, back: 4.84 } as const;
 export const bouquet: IRoutine = {
   seconds: 5.44,
   hit: PICKS[0],
+  onlook: [{ do: "clap", from: BUNCH.show, to: BUNCH.back }],
   busy: BUNCH.show,
   stand: { out: 56, front: 4, at: value => BOUQUET_BUCKETS[value % 2]! },
   target: (value, toy) => ({ x: toy.x + BOUQUET_BUCKETS[value % 2]!, ground: toy.ground }),

@@ -3,6 +3,7 @@ import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { GROUND, HEAD_CENTER, M } from "@/features/pet/body.js";
 import { EMPTY_HANDS, FACES, holdingOf, IN_BOWL } from "@/features/pet/petStage";
 import { figureOf, rearOf } from "@/features/pet/rig";
+import { onlookOf } from "@/features/pet/onlook";
 import { routineFor, type IRoutine, type TPerformance } from "@/features/pet/routine";
 import { createMarks } from "@/features/pet/stageMarks";
 import { statureOf } from "@/features/pet/stature";
@@ -184,6 +185,10 @@ const STAND_SLACK = 7;
 const BALL_TOUCH = 26;
 /** 상대가 안무를 그만둔 소식은 늦게 온다. 손이 닿기 이만큼(초) 전에 그만둔 것으로 보이면 이미 닿은 것으로 본다 */
 const LATE_STOP = 0.25;
+/** 놀 것을 쓰는 사람이나 그 놀 것에서 이 안에 가만히 있으면 거기에 반응한다 */
+const ONLOOK_REACH = 250;
+/** 본 것에 반응하기까지 걸리는 시간(초) */
+const ONLOOK_LAG = 0.12;
 
 /** 놀 것을 쓰는 안무 하나. 둘이 하나씩 할 수 있다 */
 interface IShowing {
@@ -930,6 +935,21 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     wasPerforming = isPerforming;
   };
 
+  /**
+   * 곁에 가만히 있는 사람이 노는 사람에게 반응한다. 노는 사람의 안무가 어디까지 갔는지로 정해서, 상대에게 따로 알리지 않아도 두 화면에서 같은 때에 같은 반응을 한다
+   */
+  const followOnlook = (who: "me" | "mate") => {
+    const [watcher, player, showing] = who === "me" ? [me, mate, mateShowing] : [mate, me, myShowing];
+    const isSeen = showing?.show && showing.show === player.show && isMateHere() && !iris && Math.min(distanceOf(spotOf(watcher), spotOf(player)), distanceOf(spotOf(watcher), showing.toy)) < ONLOOK_REACH;
+    if (!isSeen) return watcher.setOnlook(undefined);
+    const { toy, routine } = showing;
+    const cue = onlookOf(routine.onlook, player.actTime - ONLOOK_LAG);
+    const side = toy.x >= player.x ? 1 : -1;
+    const { scale } = player.place;
+    const onClap = () => playRoutineSound("clap", { loudness: 0.22 }, who);
+    watcher.setOnlook({ kind: cue.do, onClap, at: cue.at ? { x: toy.x + side * cue.at[0], y: toy.ground - cue.at[1] } : { x: player.x + side * 26 * scale, y: player.place.y - 96 * scale } });
+  };
+
   const useThing = (thing: TNearby) => {
     if (iris) return;
     if (thing.kind === "portal") return travel(thing.portal.to, thing.portal.at);
@@ -1226,7 +1246,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     isMateNear = apart < (wasNear ? FAR : NEAR);
     if (!isMateLive && here) {
       // 혼자 노는 상대는 내가 곁에 있거나 손을 잡은 동안 딴 데로 가지 않고 나를 본다. 버튼을 누르려는 사이에 가 버리지 않게 한다.
-      const isKept = isMateNear || isLinked || hasPlaymate;
+      // 내가 놀 것을 쓰는 동안에는 조금 떨어져 있어도 서서 본다.
+      const isKept = isMateNear || isLinked || hasPlaymate || (!!me.show && apart < ONLOOK_REACH);
       mate.setDriven(isKept);
       if (isMateNear && !wasNear) {
         // 게임을 하러 내 옆으로 걸어오는 중이면 다 와서 선다.
@@ -1239,7 +1260,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       if (isKept && !mate.act && !mate.isWalking) {
         mate.lookAt(me.place.x, me.place.y - FACE_UP * me.place.scale, 0.4);
         // 게임을 하는 동안에는 폴짝 뛰는 것이 짝을 맞힌 반응이라서 까닭 없이 뛰지 않는다.
-        if (!isStill && !isLinked && !hasPlaymate && time > fidgetAt) {
+        if (me.show) fidgetAt = Math.max(fidgetAt, time + 2);
+        else if (!isStill && !isLinked && !hasPlaymate && time > fidgetAt) {
           fidgetAt = time + 5 + Math.random() * 4;
           mate.begin(Math.random() < 0.5 ? "hop" : "wave", undefined, sideTo(mate, me));
         }
@@ -1334,6 +1356,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     }
 
     lens = undefined;
+    followOnlook("me");
+    followOnlook("mate");
     me.update(dt, myWorld);
     if (here) mate.update(dt, mateWorld);
     checkShowings();

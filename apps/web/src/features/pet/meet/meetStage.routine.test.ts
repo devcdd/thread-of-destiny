@@ -432,3 +432,40 @@ describe("놀 것 뒤에 가려지는 자리", () => {
     expect(Math.abs(screen.me.x - 1450)).toBeLessThan(60);
   });
 });
+
+describe("곁에서 노는 것을 볼 때", () => {
+  const GUITAR = routineOf("camp", "guitar")!;
+  /** 상대가 기타를 치는 동안 내가 gap만큼 떨어져 있다 */
+  const openGuitar = (gap: number) => {
+    const { x, ground } = OUTDOORS.camp.toys.find(({ id }) => id === "guitar")!;
+    const screen = open("camp", { x: x + gap, ground: ground + 20 });
+    screen.stage.remote({ v: "camp", x: x - 46, g: ground + 6 }, [{ k: "toy", id: "guitar", v: 1 }]);
+    for (let i = 0; i < 300 && !screen.mate.show; i += 1) run(1 / 60);
+    expect(screen.mate.act).toBe("perform");
+    return screen;
+  };
+
+  it("가까이 가만히 서 있으면 안무의 때에 맞춰 듣고, 끝나면 손뼉을 치고, 다시 선다", () => {
+    const screen = openGuitar(90);
+    run(0.1);
+    expect(screen.me.onlooking).toBe("watch");
+    run(GUITAR.onlook![0]!.from! + 0.4);
+    expect(screen.me.onlooking).toBe("listen");
+    screen.stage.remote({ v: "camp", x: screen.mate.x, g: screen.mate.ground }, [{ k: "done", id: "guitar" }]);
+    for (let i = 0; i < 400 && screen.me.onlooking === "listen"; i += 1) run(1 / 60);
+    expect(screen.me.onlooking).toBe("clap");
+    run(6);
+    expect(screen.mate.show).toBeUndefined();
+    expect(screen.me.onlooking).toBeUndefined();
+    expect(screen.toys()).toHaveLength(0);
+  });
+
+  it("걷기 시작하면 바로 그만하고, 멀리 있으면 반응하지 않는다", () => {
+    const screen = openGuitar(90);
+    run(2);
+    screen.stage.steer(1, 0);
+    run(0.1);
+    expect(screen.me.onlooking).toBeUndefined();
+    expect(openGuitar(600).me.onlooking).toBeUndefined();
+  });
+});

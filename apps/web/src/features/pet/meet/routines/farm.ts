@@ -92,6 +92,7 @@ export const farm: TRoutines = {
   sprout: {
     seconds: WATERING_SECONDS,
     hit: 1.95,
+    onlook: [{ do: "clap", from: STOP + 0.2 }],
     play(m) {
       const { t } = m;
       const down = Math.max(m.hold(0, GRAB + 0.05, 0.36, 0.34), m.hold(DROP - 0.34, DROP + 0.04, 0.32, 0.36));

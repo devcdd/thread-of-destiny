@@ -7,7 +7,7 @@ import { sumOf } from "./pick";
 import { MATCH, MATCH_BOX, MATCH_LIT, MATCH_OUT, SAND, SAND_BITS } from "./toolThings";
 
 /** 눈을 대고 보거나 불을 켜고 끄는 놀 것의 안무. 켜 둔 것을 끌 때는 놀 것의 값이 0이다 */
-const switched = (on: IRoutine, { seconds, hit, play }: IRoutine): IRoutine => ({ ...on, by: value => (value ? {} : { seconds, hit, play, loop: undefined }) });
+const switched = (on: IRoutine, { seconds, hit, play }: IRoutine): IRoutine => ({ ...on, by: value => (value ? {} : { seconds, hit, play, loop: undefined, onlook: undefined }) });
 
 /** 선 자세에서 눈의 높이. 그림판 좌표다 */
 const EYES = 38.5;
@@ -30,6 +30,7 @@ const tubeAt = (m: IMoves, aim: number, { x, y }: IPoint): IPoint => ({ x: m.toy
 export const scope: IRoutine = {
   seconds: 3.5,
   hit: SEEN,
+  onlook: [{ do: "gaze", from: AWAY + 0.1, at: [240, 330] }],
   busy: AWAY + 0.6,
   stand: { out: 33, front: 4, from: -1, at: () => SCOPE.eye.x },
   play(m) {
@@ -298,6 +299,7 @@ const asideOf = (m: IMoves) => clamp((dropTo(m, m.toy.ground - LANTERN.up + LANT
 const lanternOn: IRoutine = {
   seconds: 2.9,
   hit: TURNED,
+  onlook: [{ do: "gaze", from: TURNED + 0.1, at: [LANTERN.x, LANTERN.up] }],
   busy: 2.0,
   stand: { out: 30, front: 6, from: 1, at: () => LANTERN.x },
   play(m) {
@@ -386,6 +388,7 @@ const PULLED = 1.25;
 const lightOn: IRoutine = {
   seconds: 2.95,
   hit: PULLED,
+  onlook: [{ do: "gaze", from: PULLED + 0.25, at: [0, 280] }],
   busy: 1.9,
   stand: LEVER_STAND,
   play(m) {

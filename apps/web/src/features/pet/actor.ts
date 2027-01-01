@@ -1,6 +1,7 @@
 import { CHEEK, CROWN, GROUND, HANDS, HEAD_CENTER, KNEEL_DROP, M, MOUTH_Y, SEAT_DROP, SHOULDER } from "./body.js";
 import { createPerformance, FOOT, type IRoutine, type IScenery, type TPerformance } from "./routine";
 import { createGait, type IFoot } from "./gait";
+import { CLAP_GAP, onlookAt, type TOnlook } from "./onlook";
 import { ARM_REACH, armTo, bendTo, CENTER, GROUND_Y, handTo, restPose, toRest, toStage, type IPlace, type IPose, type IPull, type TArmLayer } from "./rig";
 import { careRoutineOf, type ICareBody, type TCareRoutine } from "./careRoutines";
 import type { IPoint } from "./ink";
@@ -74,6 +75,14 @@ export interface IWorld {
   fit?: (x: number, ground: number) => { x: number; ground: number };
   /** 걸어 들어가는 물이 있는 바닥에서 그 자리의 물 깊이(화면 좌표). 그만큼 발이 가라앉고 걸음이 느려진다 */
   depthAt?: (x: number, ground: number) => number;
+}
+
+/** 곁에서 노는 사람에게 하는 반응. at은 바라볼 화면의 한 점이다 */
+export interface IOnlook {
+  kind: TOnlook;
+  at: IPoint;
+  /** 손뼉이 마주칠 때마다 부른다 */
+  onClap: () => void;
 }
 
 /** 혼자서 하는 일 하나. 걸어가서 routine이나 act를 하고, 둘 다 없으면 걷기만 한다 */
@@ -647,6 +656,8 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
   let layerR: TArmLayer = 0;
   /** 말하는 동안의 손짓. side는 듣는 상대가 있는 쪽이고 없으면 0이다 */
   let talking: { t: number; side: -1 | 0 | 1; isLeft: boolean } | undefined;
+  /** 곁에서 노는 사람에게 반응하는 것과, 시작한 지 지난 시간(초) */
+  let onlook: (IOnlook & { t: number; isOn?: boolean; face?: TFace }) | undefined;
   /** 콕 눌린 쪽과 지난 시간(초) */
   let poked: { t: number; side: -1 | 1 } | undefined;
   /** 들렸을 때 팔다리를 늘어뜨리는 쪽. 손가락이 처음 튀는 것을 그대로 따라가면 팔이 꺾인다 */
@@ -2515,6 +2526,44 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     fidgetIn = 2.4 + world.random() * 2.6;
   };
 
+  /** 서거나 앉아서 곁의 사람이 노는 것에 반응한다. 걷거나 말하거나 다른 동작을 하는 동안에는 쉰다 */
+  const stepOnlook = (dt: number) => {
+    if (!onlook) return;
+    onlook.face = undefined;
+    onlook.isOn = false;
+    const isSitting = isSeated && act?.name === "sit" && !act.show;
+    if ((act && !isSitting) || goal || drive || jump || talking || poked || mind.isDown) return;
+    onlook.isOn = true;
+    onlook.t += isStill ? 0 : dt;
+    const { at, kind, t } = onlook;
+    const { near, far, ...body } = onlookAt(kind, isStill ? 0.9 : onlook.t);
+    const side = at.x >= place.x ? 1 : -1;
+    // 손을 잡았거나 우산을 받치고 있으면 몸을 돌릴 때 손이 어긋난다.
+    const isFree = link === 0 && shelter === 0;
+    target.turn = isFree ? side * body.turn : 0;
+    target.yaw = clamp((at.x - place.x) / (170 * place.scale), -0.95, 0.95) * body.gaze;
+    target.pitch = clamp((at.y - place.y + (GROUND - HEAD_CENTER[1]) * place.scale) / (190 * place.scale), -0.8, 0.8) * body.gaze;
+    target.tilt = side * (body.tilt ?? 0);
+    target.bend = side * (body.bend ?? 0) * (isFree ? 1 : 0.4);
+    target.headY = body.headY ?? 0;
+    target.bow += (body.bow ?? 0) * (isFree ? 1 : 0.3);
+    if (!isSitting && isFree) {
+      target.rise = body.rise ?? 0;
+      target.crouch = body.crouch ?? 0;
+      target.stretch = body.stretch ?? 0;
+    }
+    const isPaired = !!near && !!far;
+    for (const [hand, isRight] of [[near, side > 0], [far, side < 0]] as const) {
+      // 손뼉처럼 두 손으로 하는 것은 한 손이 차 있으면 하지 않는다.
+      if (!hand || (link !== 0 && link > 0 === isRight) || (isPaired && (link !== 0 || isBusy(!isRight)))) continue;
+      putHand(isRight, { x: 100 + side * hand.x, y: hand.y }, hand.k, hand);
+      if (kind === "clap") tempo[isRight ? "armR" : "armL"] = tempo[isRight ? "foldR" : "foldL"] = [9, 0.9];
+    }
+    if (kind === "clap" && !isStill && t > 0.3 && link === 0 && !isBusy(true) && !isBusy(false) && Math.floor(t / CLAP_GAP) > Math.floor((t - dt) / CLAP_GAP)) onlook.onClap();
+    onlook.face = body.face;
+    if (body.isShut) shut = true;
+  };
+
   /** 말하거나 눌렸을 때 하던 것 위에 얹는 몸짓. 걷는 중에는 고개만 움직인다 */
   const stepReactions = (dt: number) => {
     const isStanding = !act && !goal && !drive && !mind.isDown;
@@ -2672,7 +2721,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         if (!isStill) {
           target.bend = Math.sin(time * 0.9) * 1.3;
           target.tilt = Math.sin(time * 0.7) * 0.022;
-          if (!mind.isDown && lift === 0 && !talking && !poked) stepFidget(dt, world);
+          if (!mind.isDown && lift === 0 && !talking && !poked && !onlook) stepFidget(dt, world);
         }
         if (gaze && time < gaze.until) {
           target.yaw = clamp((gaze.x - x) / 110, -0.95, 0.95);
@@ -2680,7 +2729,10 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         }
         if (idleFor > nextIdle) think(world);
       }
-      if (mode === "free" && !jump) stepReactions(dt);
+      if (mode === "free" && !jump) {
+        stepOnlook(dt);
+        stepReactions(dt);
+      }
       if ((!goal && !drive) || jump) {
         if (isBack) turnBack();
         else isAway = false;
@@ -2942,7 +2994,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       if (act?.name === "yawn") return "sleepy";
       if (act?.name === "love" && !act.show) return "happy";
       if (act?.show) return act.show.shown.face;
-      return undefined;
+      return onlook?.face;
     },
     setMind(next: IMindset) {
       mind = next;
@@ -2959,6 +3011,14 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     /** 손에 다시 든 물건이 작게 나타나 제 크기로 커진다 */
     popItem() {
       channels.itemScale.p = 0.2;
+    },
+    /** 곁에서 노는 사람에게 할 반응. 프레임마다 부르고, 그만 볼 때는 비운다 */
+    setOnlook(next: IOnlook | undefined) {
+      onlook = next && { ...next, t: onlook?.kind === next.kind ? onlook.t : 0 };
+    },
+    /** 지금 하고 있는 반응. 걷거나 다른 동작을 하느라 쉬고 있으면 없다 */
+    get onlooking() {
+      return onlook?.isOn ? onlook.kind : undefined;
     },
     setStill(next: boolean) {
       isStill = next;

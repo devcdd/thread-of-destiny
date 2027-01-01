@@ -31,6 +31,7 @@ export const park: TRoutines = {
     behind: 92,
     seconds: 2.75,
     hit: RELEASE,
+    onlook: [{ do: "clap", from: RELEASE + 0.75 }],
     effect: "landing",
     roll(from, toy, random) {
       const ahead = from.x <= toy.x ? 1 : -1;

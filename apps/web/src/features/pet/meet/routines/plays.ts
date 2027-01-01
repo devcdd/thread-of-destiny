@@ -15,6 +15,7 @@ const BLOW = { take: 0.46, dips: [0.98, 1.24], lips: 1.72, from: 2, to: 3.66, po
 export const bubbles: IRoutine = {
   seconds: 5.8,
   hit: BLOW.from,
+  onlook: [{ do: "laugh", from: BLOW.poke + 0.05 }, { do: "gaze", from: BLOW.from + 0.4, at: [120, 210] }],
   busy: BLOW.to,
   stand: { out: 66, front: 6 },
   play(m) {
@@ -104,6 +105,7 @@ const WASH = { take: 0.46, scoops: [0.84, 2.2], foot: 1.34, shoulder: 3.06, sigh
 export const bucket: IRoutine = {
   seconds: 5.5,
   hit: WASH.foot,
+  onlook: [{ do: "laugh", from: WASH.shoulder + 0.3, to: WASH.sigh + 0.6 }],
   busy: WASH.sigh,
   stand: { out: 74, front: 4 },
   play(m) {
@@ -191,6 +193,7 @@ const PRINT = { take: 3.66, see: 4.06, done: 5.1 } as const;
 export const photo: IRoutine = {
   seconds: 5.5,
   hit: SHOTS[0],
+  onlook: [{ do: "laugh", from: SHOTS[0] + 0.3, to: PRINT.take }],
   busy: SHOTS[2],
   stand: { out: 44, front: 24 },
   play(m) {
