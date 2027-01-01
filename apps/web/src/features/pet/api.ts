@@ -1,4 +1,5 @@
 import type { IFind, IFound } from "@/features/pet/meet/finds";
+import type { IKeepsake, IKeepsakeCounts, IKeepsakePage, TKeepsakeKind } from "@/features/pet/meet/keepsakes";
 import type { TMinigame } from "@/features/pet/meet/minigame";
 import type { THomeItem } from "@/features/pet/room/homePlan";
 import type { IRoomEdit } from "@/features/pet/room/roomPlan";
@@ -162,6 +163,21 @@ export const getMeetFinds = () => request<{ finds: IFind[] }>("/api/pet/meet/fin
 
 /** 찾을 수 있는 놀 것을 썼다. 무엇을 찾았는지는 서버가 뽑고, 너무 자주 보내면 429가 온다 */
 export const postMeetFind = (used: { venue: string; toy: string }) => request<IFound & IWithTask>("/api/pet/meet/finds", { method: "POST", body: JSON.stringify(used) });
+
+/** 만나기에 둘이 남긴 글의 수와 장소에 그릴 것 */
+export const getMeetKeepsakeCounts = () => request<IKeepsakeCounts>("/api/pet/meet/keepsakes");
+
+/** 만나기에 남긴 글을 최근 것부터 준다. before를 주면 그 차례보다 앞선 것을 준다. 받고 아직 열어 보지 않은 편지에는 내용이 없다 */
+export const getMeetKeepsakes = (kind: TKeepsakeKind, before?: number) => request<IKeepsakePage>(`/api/pet/meet/keepsakes/${kind}${before === undefined ? "" : `?before=${before}`}`);
+
+/** 글을 남긴다. 하루에 남길 수 있는 수를 넘으면 429가 온다. 편지만 상대에게 푸시가 간다 */
+export const postMeetKeepsake = (input: { id: string; kind: TKeepsakeKind; body: string }) => request<IKeepsake & IWithTask>("/api/pet/meet/keepsakes", { method: "POST", body: JSON.stringify(input) });
+
+/** 받은 편지를 열어 본다. 이때부터 보낸 사람에게 읽은 것으로 보인다 */
+export const readMeetLetter = (id: string) => request<IKeepsake>(`/api/pet/meet/keepsakes/${id}/read`, { method: "POST" });
+
+/** 내가 남긴 글을 지운다 */
+export const deleteMeetKeepsake = (id: string) => request<void>(`/api/pet/meet/keepsakes/${id}`, { method: "DELETE" });
 
 /** 방금 한 일로 센 오늘의 할 일. 오늘의 할 일이 아니거나 이미 끝난 일이면 없다 */
 interface IWithTask {

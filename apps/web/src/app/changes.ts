@@ -39,6 +39,7 @@ const AREA_KEYS: Record<string, QueryKey[]> = {
   meetTalk: [queryKeys.meetTalks],
   meetFind: [queryKeys.meetFinds],
   petTask: [queryKeys.petTasks],
+  meetKeepsake: [queryKeys.meetKeepsakes],
   room: [queryKeys.sharedRoom],
 };
 

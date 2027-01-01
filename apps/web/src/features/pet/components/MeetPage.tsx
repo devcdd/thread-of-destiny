@@ -10,6 +10,7 @@ import { playMeetSound } from "@/features/pet/meet/meetSound";
 import { createMeetStage, type IMeetHud, type IMeetInput, type TMeetStage } from "@/features/pet/meet/meetStage";
 import { bubbleTextOf } from "@/features/pet/meet/talk";
 import { useFinding } from "@/features/pet/meet/useFinding";
+import { useKeepsakes } from "@/features/pet/meet/useKeepsakes";
 import { useMeetGpu } from "@/features/pet/meet/useMeetGpu";
 import { useMeetTalk } from "@/features/pet/meet/useMeetTalk";
 import { useMeetTasks } from "@/features/pet/meet/useMeetTasks";
@@ -38,6 +39,8 @@ import { sanitizeCharacter, withGender } from "./Character";
 import { FindBookIcon } from "./FindArt";
 import { FindCard } from "./FindCard";
 import { FindSheet } from "./FindSheet";
+import { MailBadge } from "./KeepsakeIcons";
+import { KeepsakeLayer } from "./KeepsakeLayer";
 import { LevelUpSplash, type ILevelUp } from "./LevelUpSplash";
 import { MeetDock } from "./MeetDock";
 import { BellIcon, MapIcon } from "./MeetIcons";
@@ -128,7 +131,8 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
   const minigame = useMinigame({ stageRef, partnerName, isOn, onStale: () => linkRef.current?.flush() });
   const { board, invite } = minigame;
   const finding = useFinding({ onShare: id => linkRef.current?.push({ k: "find", id }) });
-  const tasks = useMeetTasks({ hud, finding, isCovered: !!levelUp });
+  const keepsakes = useKeepsakes({ stageRef, venue: hud.venue, startAt });
+  const tasks = useMeetTasks({ hud, finding, isCovered: !!levelUp || keepsakes.isOpen });
   // 미니게임을 하는 동안에는 판이 그 자리를 쓰고, 접으면 열어 두었던 대화로 돌아온다.
   const isTalkOpen = isTalking && !minigame.isOpen;
   const isKeyboardOpen = useKeyboardOpen();
@@ -169,9 +173,9 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
     [JSON.stringify([mine?.character, mine?.gender, mine?.name, mine?.home, mine?.homeItems, pet.character, pet.gender, pet.name, pet.home, pet.homeItems, weather]), room, !!ours.query.data, me.user.id, me.user.nickname, me.partner?.id, partnerName],
   );
 
-  const handlers = useRef({ care: care.mutate, onGame: minigame.receive, onSent: tasks.onSent, onUse: tasks.onUse, onMateFind: finding.showMate });
+  const handlers = useRef({ care: care.mutate, onGame: minigame.receive, onSent: tasks.onSent, onUse: tasks.onUse, onMateFind: finding.showMate, onWrite: keepsakes.open });
   useLayoutEffect(() => {
-    handlers.current = { care: care.mutate, onGame: minigame.receive, onSent: tasks.onSent, onUse: tasks.onUse, onMateFind: finding.showMate };
+    handlers.current = { care: care.mutate, onGame: minigame.receive, onSent: tasks.onSent, onUse: tasks.onUse, onMateFind: finding.showMate, onWrite: keepsakes.open };
   });
 
   useLayoutEffect(() => {
@@ -189,6 +193,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
         onHaptic: haptic,
         onUse: (...used) => handlers.current.onUse(...used),
         onMateFind: id => handlers.current.onMateFind(id),
+        onWrite: toyId => handlers.current.onWrite(toyId),
       },
       startAt,
       reducesMotion(),
@@ -247,7 +252,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
   // 꾸미는 사이에 상대가 받아서 게임이 시작되면 판이 꾸미기 화면에 가려진다.
   if (isDecorating && minigame.isOpen) setIsDecorating(false);
 
-  const isCovered = isPicking || isChoosing || isDecorating || isBookOpen || minigame.isOpen;
+  const isCovered = isPicking || isChoosing || isDecorating || isBookOpen || keepsakes.isOpen || minigame.isOpen;
   useEffect(() => {
     if (isCovered || !isOn) return;
     const held = new Set<string>();
@@ -302,6 +307,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
     }
   };
 
+  const isNoticeFree = !isTalking && !invite && !board && !finding.shown && !tasks.card && !tasks.notice;
   const isMateElsewhere = hud.mateAt !== undefined && hud.mateAt !== hud.venue;
 
   return (
@@ -335,6 +341,12 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
             >
               <MapIcon className="size-7 shrink-0" />
               <span className="truncate">{venueLabelOf(hud.venue, partnerName)}</span>
+              {keepsakes.unread > 0 && (
+                <>
+                  <span className="sr-only">, 동네에 안 읽은 편지 있음</span>
+                  <MailBadge className="absolute -top-1.5 -left-1" />
+                </>
+              )}
             </button>
             <div className="ml-auto flex shrink-0 items-center gap-2">
               {/* 우리 방에는 찾을 것이 없고, 꾸미기와 나란히 놓으면 장소 이름이 잘린다. */}
@@ -406,11 +418,13 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
 
         <MeetTaskOverlay tasks={tasks} partnerName={partnerName} isLow={!minigame.isOpen && (!!invite || !!board)} isHigh={minigame.isOpen || (isTalkOpen && isKeyboardOpen)} isBusy={isTalking || !!invite || !!board || !!finding.shown} />
 
-        {hasHint && !isTalking && !invite && !board && !finding.shown && !tasks.card && !tasks.notice && (
+        {hasHint && isNoticeFree && !keepsakes.hasMail && (
           <p className="pointer-events-none absolute inset-x-0 top-[calc(max(0.75rem,env(safe-area-inset-top))+4rem)] z-10 mx-auto w-fit max-w-[calc(100%-1.5rem)] rounded-full bg-[#4a2f28]/80 px-4 py-2 text-center text-[0.82rem] text-white">
             조이스틱으로 걷거나, 가고 싶은 곳을 눌러요
           </p>
         )}
+
+        <KeepsakeLayer keepsakes={keepsakes} partnerName={partnerName} canNotify={isNoticeFree} />
 
         {hasDock && (
           <MeetDock
@@ -523,6 +537,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
           mate={{ at: hud.mateAt ?? "partnerHome", name: input.names.mate, spec: input.mate, color: colors.partner }}
           partnerName={partnerName}
           homes={input.homes}
+          hasMail={keepsakes.unread > 0}
           isNight={!!weather?.mine?.night}
           onPick={id => stageRef.current?.travel(id)}
           onClose={() => setIsPicking(false)}

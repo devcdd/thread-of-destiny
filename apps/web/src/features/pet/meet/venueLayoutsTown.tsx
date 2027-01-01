@@ -7,6 +7,7 @@ import { FAR_TREES, FRONT_EDGE, HILLS, houseLookOf, posy, ROAD, ROAD_EDGE, speck
 import { flat, grow, pieceOf, scatter, stand } from "./venuePieces";
 import { burst, campfire, crab, lanterns, pet, pickups, staged } from "./venueProps";
 import { balloons, carousel, clawGame, fireworks, fountainJets, photoFlash, striker, wheel } from "./venuePropsTown";
+import { postbox } from "./venuePropsKeepsake";
 
 /** 동네와 그 동쪽으로 이어지는 바닷가, 놀이공원, 시장의 그림 배치 */
 
@@ -87,10 +88,7 @@ export const VILLAGE: ILayout = {
       },
       world => Math.round((world.random() - 0.5) * 80),
     ),
-    burst("mailbox", (toy, _, world) => {
-      world.emit("heart", toy.x, toy.ground - 124, { size: 1.1 });
-      world.emit("sparkle", toy.x + 18, toy.ground - 100);
-    }),
+    postbox(),
   ],
 };
 

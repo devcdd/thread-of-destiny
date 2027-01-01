@@ -13,6 +13,7 @@ export type TMeetCue =
   | TDuo
   | "travel"
   | "seat"
+  | "open"
   | "soak"
   | "hold"
   | "letGo"
@@ -48,6 +49,7 @@ const GAP_MS = 250;
 export const MEET_CUES: Record<TMeetCue, ICue> = {
   travel: { sound: "depart" },
   seat: { sound: "tap" },
+  open: { sound: "tap" },
   soak: { sound: "splash" },
   // delay는 몸이나 손이 닿는 때(actor.ts의 HUG_AT, KISS_AT, PAT_FROM과 하이파이브의 HIT)다.
   embrace: { sound: "cuddle", mate: 0.6, delay: 0.5 },

@@ -30,7 +30,7 @@ it("모닥불을 피운 것과 끈 것을 가려서 알린다", () => {
   const onUse = vi.fn();
   let verb: string | undefined;
   const homes = { mine: DEFAULT_HOME, partner: DEFAULT_HOME, ours: EMPTY_ROOM };
-  const stage = createMeetStage(stubCanvas(), { onHud: hud => (verb = hud.verb), onSend() {}, onFlush() {}, onCare() {}, onHaptic() {}, onUse, onMateFind() {} }, "camp", false, false);
+  const stage = createMeetStage(stubCanvas(), { onHud: hud => (verb = hud.verb), onSend() {}, onFlush() {}, onCare() {}, onHaptic() {}, onUse, onMateFind() {}, onWrite() {} }, "camp", false, false);
   const weather = { kind: "clear", night: false } as const;
   stage.set({ me: sanitizeCharacter(undefined), mate: sanitizeCharacter(undefined), names: { me: "나", mate: "상대" }, givesWay: false, homes, weather: { mine: weather, partner: weather }, isLoaded: true } as never);
   run(3);

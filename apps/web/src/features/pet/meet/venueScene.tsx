@@ -14,7 +14,7 @@ import { Ball, GroundLantern, LAMP_GLASS_Y, LANTERN_FLAME_Y } from "./venueArt";
 import { FRONT_EDGE } from "./venueLayout";
 import { LAYOUTS } from "./venueLayouts";
 import { BAKE_RATIO, drawCast, drawNear, drawPiece, glow, isSeen, runsOf, stand, type IDrawable, type IGlow, type ILook, type ISceneView } from "./venuePieces";
-import type { IToyPlay } from "./venueProps";
+import type { IProp, IToyPlay } from "./venueProps";
 import { DEPTH, fitTo, type ISpotAt, type IToy, type IVenue, type TOutdoorId } from "./venues";
 
 /**
@@ -95,6 +95,8 @@ export interface IScene {
   hasMusic: boolean;
   /** 우리 방만 있다. 가구를 옮길 때마다 장면을 새로 만들지 않고 바뀐 것만 반영한다 */
   setRoom?: (room: IRoom) => void;
+  /** 남긴 글을 그리는 바깥 장소만 있다 */
+  setKeepsakes?: (...args: Parameters<NonNullable<IProp["setKeepsakes"]>>) => void;
 }
 
 /** 화면 폭과 하늘 높이를 1로 본 자리다. scatter는 자리를 정수로 맞춰서 별이 화면 양 끝에만 뜬다 */
@@ -504,6 +506,9 @@ const createOutdoor = (venue: IVenue, look: ILook, isStill: boolean): IScene => 
     poke: () => undefined,
     pokeNamed: () => {},
     spots: () => [],
+    setKeepsakes(counts, world) {
+      for (const prop of props) prop.setKeepsakes?.(counts, world);
+    },
     get hasMusic() {
       return props.some(prop => prop.hasMusic?.());
     },

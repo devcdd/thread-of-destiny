@@ -1,8 +1,9 @@
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
-import { askPet, callMeet, carePet, checkoutPetItems, claimPetLevelReward, drainPetGauge, editSharedRoom, pickPetGender, postMeetFind, postMinigame, putPartnerCharacter, putPartnerHome, renamePet, replyPetMood, sendMeetTalk, setPetMood, swapPetGender, tellPetTask, thankPetMakeover, type IMeetTalk, type IPet, type TPetAction, type TPetGender, type TPetMood, type TPetMoodReply } from "./api";
+import { askPet, callMeet, carePet, checkoutPetItems, claimPetLevelReward, deleteMeetKeepsake, drainPetGauge, editSharedRoom, pickPetGender, postMeetFind, postMeetKeepsake, postMinigame, putPartnerCharacter, putPartnerHome, readMeetLetter, renamePet, replyPetMood, sendMeetTalk, setPetMood, swapPetGender, tellPetTask, thankPetMakeover, type IMeetTalk, type IPet, type TPetAction, type TPetGender, type TPetMood, type TPetMoodReply } from "./api";
 import { type IGifts } from "@/features/gifts/api";
 import { withFound, type IFind } from "@/features/pet/meet/finds";
+import { countedWith, withKeepsake, withoutKeepsake, withReadLetter, type IKeepsakeCounts, type TKeepsakeKind, type TKeepsakePages } from "@/features/pet/meet/keepsakes";
 import { withTalk, type TTalkPages } from "@/features/pet/meet/talk";
 import { sanitizeRoom, type IRoom, type IRoomEdit } from "@/features/pet/room/roomPlan";
 import { emitTaskDone } from "@/features/pet/taskBus";
@@ -218,6 +219,53 @@ export const useMeetFindMutation = () => {
       }
       await applyTask(client, task);
     },
+  });
+};
+
+/**
+ * 내가 바꾼 글을 목록과 수에 바로 넣고 다시 받는다. 시트가 닫히자마자 나무에 달리는 것이 보여야 해서 답을 기다리지 않는다.
+ * 바꾸기 전에 시작된 다시 받기는 방금 바꾼 것을 빼고 와서 덮을 수 있어서 버린다
+ */
+const syncKeepsakes = async (client: QueryClient, kind: TKeepsakeKind, change: { list: (data: TKeepsakePages) => TKeepsakePages; counts: (counts: IKeepsakeCounts) => IKeepsakeCounts }) => {
+  await client.cancelQueries({ queryKey: queryKeys.meetKeepsakes });
+  client.setQueryData<TKeepsakePages>(queryKeys.meetKeepsakesOf(kind), data => data && change.list(data));
+  client.setQueryData<IKeepsakeCounts>(queryKeys.meetKeepsakeCounts, counts => counts && change.counts(counts));
+  void client.invalidateQueries({ queryKey: queryKeys.meetKeepsakes });
+};
+
+/** 만나기에 소원 쪽지나 자물쇠, 편지를 남긴다 */
+export const useLeaveKeepsakeMutation = (kind: TKeepsakeKind) => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { id: string; body: string }) => postMeetKeepsake({ ...input, kind }),
+    onSuccess: async ({ task, ...item }) => {
+      await syncKeepsakes(client, kind, { list: data => withKeepsake(data, item), counts: counts => countedWith(counts, kind, item.id, 1) });
+      await applyTask(client, task);
+    },
+  });
+};
+
+/** 받은 편지를 열어 본다 */
+export const useReadLetterMutation = () => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: readMeetLetter,
+    onSuccess: letter =>
+      syncKeepsakes(client, "letter", {
+        list: data => withReadLetter(data, letter),
+        counts: counts => ({ ...counts, letter: { ...counts.letter, unread: Math.max(0, counts.letter.unread - 1) } }),
+      }),
+    // 보낸 사람이 그 사이에 지운 편지면 목록에서도 빠져야 한다.
+    onError: () => void client.invalidateQueries({ queryKey: queryKeys.meetKeepsakes }),
+  });
+};
+
+/** 내가 남긴 글을 지운다 */
+export const useDeleteKeepsakeMutation = (kind: TKeepsakeKind) => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: deleteMeetKeepsake,
+    onSuccess: (_, id) => syncKeepsakes(client, kind, { list: data => withoutKeepsake(data, id), counts: counts => countedWith(counts, kind, id, -1) }),
   });
 };
 

@@ -54,7 +54,8 @@ import { LanternLine } from "./venueArtTown";
 import { branches, farBushes, FRONT_EDGE, hills, MAPLE_LEAF, mapleLeaves, posy, road, ROAD, ROAD_EDGE, specks, tufts, wildBlooms, type ILayout } from "./venueLayout";
 import { flat, grow, pieceOf, scatter, stand } from "./venuePieces";
 import { burst, butterflies, campfire, falling, fireflies, lanterns, pet, pickups, staged } from "./venueProps";
-import { aurora, bathWater, bell, bouncer, hammock, hangingLantern, locks, puffs, stamp, stargazer, strummer, sunbeams } from "./venuePropsHill";
+import { aurora, bathWater, bell, bouncer, hammock, hangingLantern, puffs, stamp, stargazer, strummer, sunbeams } from "./venuePropsHill";
+import { locks } from "./venuePropsKeepsake";
 
 /** 공원 뒤 산으로 이어지는 숲속, 캠핑장, 전망대, 눈밭과 온천의 그림 배치 */
 
@@ -261,7 +262,7 @@ export const LOOKOUT: ILayout = {
   windows: [],
   props: [
     stargazer("scope"),
-    locks("lock", LOCK_SPOTS, ["#e8695a", "#f6cf5f", "#8fb4e3", "#f7b2c4", "#a8dcc8"]),
+    locks(LOCK_SPOTS),
     bell("bell", 150),
     butterflies({ x: 520, y: 700 }, ["#f7b2c4", "#f6cf5f"]),
   ],

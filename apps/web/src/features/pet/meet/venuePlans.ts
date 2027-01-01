@@ -41,7 +41,7 @@ const VILLAGE: IVenue = {
   seats: [{ id: "bench", kind: "bench", x: 1250, ground: 606, lift: 25, slots: [-30, 30] }],
   toys: [
     { id: "fountain", kind: "touch", x: 1000, ground: 668, verb: "동전 던지기", reach: 150, box: [90, 150, 36] },
-    { id: "mailbox", kind: "touch", x: 276, ground: 598, verb: "편지 넣기", reach: 80, box: [28, 130, 10] },
+    { id: "mailbox", kind: "write", x: 276, ground: 598, verb: "편지 넣기", reach: 120, box: [28, 130, 10] },
     { id: "cat", kind: "pet", x: 1360, ground: 640, verb: "쓰다듬기", reach: 70, box: [32, 64, 12] },
   ],
   spawn: { x: 1000, ground: 760 },
@@ -191,7 +191,7 @@ const BLOSSOM: IVenue = {
     { id: "mat", kind: "floor", x: 1830, ground: 772, lift: -8, slots: [-48, 48] },
   ],
   toys: [
-    { id: "wish", kind: "touch", x: 1120, ground: 642, verb: "소원 쪽지 달기", reach: 110, box: [70, 230, 14] },
+    { id: "wish", kind: "write", x: 1120, ground: 642, verb: "소원 쪽지 달기", reach: 150, box: [70, 230, 14] },
     { id: "tree", kind: "touch", x: 1560, ground: 614, verb: "나무 흔들기", reach: 100, box: [60, 240, 12] },
     { id: "petals", kind: "play", x: 700, ground: 776, verb: "꽃잎 뿌리기", reach: 80, box: [50, 40, 16] },
   ],
@@ -350,7 +350,7 @@ const LOOKOUT: IVenue = {
   ],
   toys: [
     { id: "scope", kind: "look", x: 1000, ground: 608, verb: "망원경 보기", reach: 76, box: [26, 110, 10] },
-    { id: "lock", kind: "touch", x: 1210, ground: 600, verb: "자물쇠 걸기", reach: 80, box: [60, 80, 10] },
+    { id: "lock", kind: "write", x: 1210, ground: 600, verb: "자물쇠 걸기", reach: 150, box: [60, 80, 10] },
     { id: "bell", kind: "touch", x: 1420, ground: 614, verb: "사랑의 종 치기", reach: 90, box: [60, 190, 10] },
   ],
   spawn: { x: 1000, ground: 770 },

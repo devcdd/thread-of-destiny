@@ -4,6 +4,7 @@ import type { IHome } from "@/features/pet/home";
 import nightMap from "@/features/pet/meet/map/night.webp";
 import dayMap from "@/features/pet/meet/map/day.webp";
 import { drawMapHouse } from "@/features/pet/meet/mapHouse";
+import { KEEPSAKES } from "@/features/pet/meet/keepsakes";
 import { MAP, MAP_HOUSE, MAP_SPOTS } from "@/features/pet/meet/venueMap";
 import { VENUE_IDS, venueLabelOf, type IHomes, type TVenueId } from "@/features/pet/meet/venues";
 import { OWN_SOUND } from "@/features/pet/sound/usePetSound";
@@ -11,6 +12,7 @@ import { haptic } from "@/shared/lib/haptics";
 import { BottomSheet } from "@/shared/ui/BottomSheet";
 import { cx } from "@/shared/ui/ui";
 import { CharacterFace } from "./Character";
+import { MailBadge } from "./KeepsakeIcons";
 
 const percent = (value: number, whole: number) => `${(value / whole) * 100}%`;
 const spotStyle = (id: TVenueId): CSSProperties => ({ left: percent(MAP_SPOTS[id][0], MAP.width), top: percent(MAP_SPOTS[id][1], MAP.height) });
@@ -28,6 +30,7 @@ export const VenueSheet = ({
   mate,
   partnerName,
   homes,
+  hasMail,
   isNight,
   onPick,
   onClose,
@@ -36,6 +39,8 @@ export const VenueSheet = ({
   mate: IMapPerson;
   partnerName: string;
   homes: IHomes;
+  /** 동네 우체통에 안 읽은 편지가 있다 */
+  hasMail: boolean;
   isNight: boolean;
   onPick: (id: TVenueId) => void;
   onClose: () => void;
@@ -66,13 +71,14 @@ export const VenueSheet = ({
                 ))}
                 {VENUE_IDS.map(id => {
                   const isHere = id === here;
+                  const isMailHere = hasMail && id === KEEPSAKES.letter.venue;
                   return (
                     <button
                       key={id}
                       type="button"
                       {...OWN_SOUND}
                       disabled={isHere}
-                      aria-label={[venueLabelOf(id, partnerName), isHere && "지금 여기", id === mate.at && `${mate.name} 있음`].filter(Boolean).join(", ")}
+                      aria-label={[venueLabelOf(id, partnerName), isHere && "지금 여기", id === mate.at && `${mate.name} 있음`, isMailHere && "안 읽은 편지 있음"].filter(Boolean).join(", ")}
                       onClick={() => {
                         haptic("selection");
                         onPick(id);
@@ -84,6 +90,7 @@ export const VenueSheet = ({
                     >
                       {isHere && <span aria-hidden className="map-ring" />}
                       <span className={cx("game-key relative max-w-full truncate rounded-full px-2.5 py-0.5 text-[0.82rem] font-bold", isHere && "[--key:#ffb65c]")}>{venueLabelOf(id, partnerName)}</span>
+                      {isMailHere && <MailBadge className="absolute bottom-3.5 left-[calc(50%+0.9rem)]" />}
                     </button>
                   );
                 })}

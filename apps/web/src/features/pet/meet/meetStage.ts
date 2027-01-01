@@ -6,6 +6,7 @@ import { createMarks } from "@/features/pet/stageMarks";
 import { bathLookOf } from "./bathLook";
 import type { TFindId } from "./finds";
 import { createFootsteps } from "./footsteps";
+import type { IKeepsakeCounts } from "./keepsakes";
 import type { TSky } from "@/features/pet/stageRoom";
 import { createMeetPainter, TITLE_DELAY, type IMeetFrame, type IMeetGpu, type IShownActor } from "./meetPainter";
 import { playMeetSound, playToySound } from "./meetSound";
@@ -111,6 +112,8 @@ export interface IMeetEvents {
   onUse: (venue: TVenueId, toyId: string, value: number, isUndo: boolean) => void;
   /** 같은 장소에 있는 상대가 줍도감에 넣을 것을 찾았을 때 */
   onMateFind: (id: TFindId) => void;
+  /** 글을 남기는 놀 것을 썼을 때. 글을 남기기 전에는 아무것도 달리지 않아서 onUse와 onSend는 부르지 않는다 */
+  onWrite: (toyId: string) => void;
 }
 
 const DUO_ACTS: Record<TDuo, readonly [mine: Parameters<TActor["begin"]>[0], theirs: Parameters<TActor["begin"]>[0]]> = {
@@ -119,7 +122,7 @@ const DUO_ACTS: Record<TDuo, readonly [mine: Parameters<TActor["begin"]>[0], the
   stroke: ["caress", "petted"],
   five: ["five", "five"],
 };
-const TOY_ACTS: Record<Exclude<TToyKind, "ball">, Parameters<TActor["begin"]>[0]> = { pet: "stroke", build: "stroke", pick: "admire", look: "admire", eat: "eat", play: "cheer", touch: "wave" };
+const TOY_ACTS: Record<Exclude<TToyKind, "ball" | "write">, Parameters<TActor["begin"]>[0]> = { pet: "stroke", build: "stroke", pick: "admire", look: "admire", eat: "eat", play: "cheer", touch: "wave" };
 const DUO_CARE: Partial<Record<TDuo, "hug" | "pat" | "love">> = { embrace: "hug", kiss: "love", stroke: "pat" };
 /** 같은 돌보기를 이 간격(초)보다 자주 세지 않는다 */
 const CARE_GAP = 4;
@@ -137,6 +140,8 @@ const ASIDE_GAP = 142;
 const TENDER_ACTS = new Set<string | undefined>([...DUO_ACTS.embrace, ...DUO_ACTS.kiss, ...DUO_ACTS.stroke]);
 const LEAN_ZOOM = { indoors: 1.38, outdoors: 1.6 };
 
+/** 글을 남기는 놀 것 옆에 비켜설 때 그 그림의 끝에서 떨어지는 거리. 머리가 그림을 가리지 않는 만큼이다 */
+const ASIDE_TOY = 66;
 const DUO_GAP: Record<TDuo, number> = { embrace: 122, kiss: 126, stroke: 126, five: 162 };
 /** 손을 잡고 앞서 걷던 쪽이 멈춰서 상대를 기다리는 시간(초) */
 const LEAD_SECONDS = 2.5;
@@ -264,6 +269,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   let awayFor = 0;
   /** 들어오거나 도착해서 화면이 닫혀 있는 동안 고른 장소. 화면이 열리면 간다 */
   let wanted: TVenueId | undefined;
+  /** 그동안 누른 놀 것. 화면이 열리면 걸어가서 쓴다 */
+  let errand: string | undefined;
   let caredAt: Partial<Record<TDuo, number>> = {};
   let lastVariant: Partial<Record<TDuo, number>> = {};
   let greetedAt = -100;
@@ -279,6 +286,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   let past: { image: HTMLCanvasElement; age: number; fade: number } | undefined;
   let lastHud = "";
   let nearby: TNearby | undefined;
+  let keepsakes: IKeepsakeCounts | undefined;
 
   const worldOf = (isMine: boolean): IWorld => ({
     ...venue.floor,
@@ -397,6 +405,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     if (scene && scene !== next) scene.release();
     venueId = id;
     scene = next;
+    if (keepsakes) scene.setKeepsakes?.(keepsakes);
     venue = scene.venue;
     zoom = zoomOf(scene);
     myWorld = worldOf(true);
@@ -592,6 +601,14 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     if (!verb) return;
     const at = scene.toyAt(toy);
     me.lookAt(at.x, at.ground - 40, 2);
+    if (toy.kind === "write") {
+      // 앞에 서 있으면 나무나 철망에 새로 달리는 글이 머리에 가린다.
+      const side = me.x < toy.x ? -1 : 1;
+      walkMe(fitTo(venue, toy.x + side * ((toy.box?.[0] ?? 0) + ASIDE_TOY), toy.ground + 16), () => me.lookAt(at.x, at.ground - 40, 2));
+      // 놀 것의 소리는 글을 남겼을 때 낸다. 여기서는 시트만 연다.
+      playMeetSound("open");
+      return events.onWrite(toy.id);
+    }
     playToySound(toy, verb !== toy.verb);
     if (toy.kind === "ball") return kick(560, me, true);
     me.begin(TOY_ACTS[toy.kind], 1.2, at.x >= me.place.x ? 1 : -1);
@@ -641,6 +658,19 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       if (thing.kind !== "toy" || distanceOf(spotOf(me), scene.toyAt(thing.toy)) <= reach) useThing(thing);
     };
     walkMe(approachOf(venue, from, at, reach), arrived);
+  };
+
+  /** 이 장소의 놀 것까지 걸어가서 쓴다 */
+  const goTo = (toyId: string) => {
+    if (iris) {
+      errand = toyId;
+      return;
+    }
+    const toy = venue.toys.find(({ id }) => id === toyId);
+    if (!toy || !input?.me) return;
+    steerAt = time;
+    goUse({ kind: "toy", toy });
+    wake();
   };
 
   /** 상대 옆자리. 내가 지금 있는 쪽에 선다 */
@@ -792,8 +822,10 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       if (iris.t >= 1) {
         iris = undefined;
         const next = wanted;
-        wanted = undefined;
+        const toyId = errand;
+        wanted = errand = undefined;
         if (next && next !== venueId) travel(next);
+        else if (toyId) goTo(toyId);
         else if (push.dx || push.dy) me.steer(push.dx, push.dy, venue.pace);
       }
     }
@@ -1256,6 +1288,15 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       actor.begin(name, undefined, isMateHere() ? sideTo(actor, who === "me" ? mate : me) : 1);
       wake();
     },
+    /** 만나기에 남긴 글. 처음 받은 것은 원래 달려 있던 것으로 그리고, 그 뒤에 늘어난 것은 달리는 모습을 보여 준다 */
+    setKeepsakes(next: IKeepsakeCounts) {
+      const isFirst = !keepsakes;
+      keepsakes = next;
+      if (!input) return;
+      scene.setKeepsakes?.(next, isFirst || iris ? undefined : myWorld);
+      wake();
+    },
+    goTo,
     duo,
     /** 손을 잡거나 놓는다 */
     link() {

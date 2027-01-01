@@ -2,7 +2,7 @@ import { springTo, type ISpring } from "@/features/pet/actor";
 import type { IInk } from "@/features/pet/ink";
 import { Apple, APPLE_SPOTS, AppleTree, ROD_TIP, SwanBack, SwanFront, WindmillBlades } from "./venueArtField";
 import { Fish } from "./venueArtCritters";
-import { Bobber, SkipStone, WishNote } from "./venueArtBits";
+import { Bobber, SkipStone } from "./venueArtBits";
 import { drawPiece, runsOf, stand } from "./venuePieces";
 import { createRipples, type TPropMaker } from "./venueProps";
 
@@ -10,44 +10,6 @@ import { createRipples, type TPropMaker } from "./venueProps";
 
 const TURN = Math.PI * 2;
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, Math.round(value)));
-
-/** 소원 나무. 쪽지를 달 때마다 하나씩 늘고, 다 차면 처음부터 다시 단다. spots는 나무 밑동에서 잰 매다는 자리다 */
-export const wishes =
-  (id: string, spots: readonly (readonly [x: number, y: number])[], colors: readonly string[]): TPropMaker =>
-  kit => {
-    const toy = kit.toy(id);
-    const notes = colors.map(color => runsOf(<WishNote color={color} />).inks);
-    let count = 3;
-    return {
-      toys: {
-        [id]: {
-          roll: () => (count >= spots.length ? 1 : count + 1),
-          apply(value, world) {
-            count = clamp(value, 0, spots.length);
-            const [x, y] = spots[count - 1] ?? [0, -100];
-            world.emit("sparkle", toy.x + x, toy.ground + y + 22);
-            world.emit("heart", toy.x + x, toy.ground + y - 12, { size: 0.9 });
-          },
-          state: () => count,
-        },
-      },
-      drawables: () => [
-        {
-          ground: toy.ground + 1,
-          draw(ctx) {
-            for (let index = 0; index < count; index++) {
-              const [x, y] = spots[index]!;
-              ctx.save();
-              ctx.translate(toy.x + x, toy.ground + y);
-              ctx.rotate(Math.sin(kit.now() * 1.6 + index * 1.3) * 0.12);
-              kit.kiln.draw(ctx, notes[index % notes.length]!);
-              ctx.restore();
-            }
-          },
-        },
-      ],
-    };
-  };
 
 const SHAKE_SECONDS = 3.2;
 

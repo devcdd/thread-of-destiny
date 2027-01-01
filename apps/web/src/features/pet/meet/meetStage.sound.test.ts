@@ -23,7 +23,7 @@ const MATE_IN_PARK: IMeetState = { v: "park", x: 1800, g: 740 };
 
 const enter = () => {
   const weather = { kind: "clear", night: false } as const;
-  const stage = createMeetStage(stubCanvas(), { onHud() {}, onSend() {}, onFlush() {}, onCare() {}, onHaptic() {}, onUse() {}, onMateFind() {} }, "park", false, false);
+  const stage = createMeetStage(stubCanvas(), { onHud() {}, onSend() {}, onFlush() {}, onCare() {}, onHaptic() {}, onUse() {}, onWrite() {}, onMateFind() {} }, "park", false, false);
   stage.set({ me: sanitizeCharacter(undefined), mate: sanitizeCharacter(undefined), names: { me: "나", mate: "상대" }, givesWay: false, homes: { mine: DEFAULT_HOME, partner: DEFAULT_HOME, ours: EMPTY_ROOM }, weather: { mine: weather, partner: weather }, isLoaded: true } as never);
   return stage;
 };

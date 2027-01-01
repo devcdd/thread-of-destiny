@@ -460,6 +460,7 @@ export const Fountain = () => (
   </>
 );
 
+/** 우체통. 깃발과 편지는 안 읽은 편지가 있는지에 따라 움직여서 venuePropsKeepsake의 postbox가 그린다 */
 export const Mailbox = () => (
   <>
     <path d="M-5.6 -1 L-4.4 -62 L4.4 -62 L5.6 -1 Z" fill={TRUNK} />
@@ -467,13 +468,26 @@ export const Mailbox = () => (
     <path d="M-31 -60 L-31 -92 C-31 -122 31 -122 31 -92 L31 -60 C16 -56 -16 -56 -31 -60 Z" fill={CORAL} />
     <path d="M-23 -64 L-23 -91 C-23 -112 23 -112 23 -91 L23 -64 C12 -61 -12 -61 -23 -64 Z" fill="#f28a7b" strokeWidth={2} />
     <path d="M-16 -94 C-8 -96 8 -96 16 -94" strokeWidth={5.6} />
-    <path d="M-13 -96 L-10 -108 L12 -106 L10 -95 Z" fill="#fffaf2" strokeWidth={1.8} />
-    <path d="M-10 -107 L0 -100 L12 -105" strokeWidth={1.4} />
     <path d="M0 -66 c-8 -5.6 -12 -9 -12 -14 c0 -4 2.8 -6 5.6 -6 c3 0 5.2 1.6 6.4 4 c1.2 -2.4 3.4 -4 6.4 -4 c2.8 0 5.6 2 5.6 6 c0 5 -4 8.4 -12 14 Z" fill={CREAM} strokeWidth={1.8} />
     <path d="M-26 -98 C-24 -106 -18 -111 -10 -113" stroke="#ffb9ac" strokeWidth={3} />
-    <path d="M31 -76 h7 V-98" strokeWidth={6} />
-    <path d="M31 -76 h7 V-98" stroke={YELLOW} strokeWidth={3.2} />
-    <path d="M36 -98 L36 -110 L50 -104 L36 -97 Z" fill={YELLOW} strokeWidth={2} />
+  </>
+);
+
+/** 우체통 옆의 깃발. 우체통에 단 자리가 (0, 0)이다 */
+export const MailFlag = () => (
+  <>
+    <path d="M-5 0 H0 V-22" strokeWidth={6} />
+    <path d="M-5 0 H0 V-22" stroke={YELLOW} strokeWidth={3.2} />
+    <path d="M-1 -22 L-1 -34 L13 -28 L-1 -21 Z" fill={YELLOW} strokeWidth={2} />
+  </>
+);
+
+/** 우체통 투입구로 나온 편지. 투입구에 걸친 자리가 (0, 0)이고 아래쪽은 통에 들어가 있다 */
+export const MailEnvelope = () => (
+  <>
+    <path d="M-15 4 L-12 -16 L14 -14 L12 5 Z" fill="#fffaf2" strokeWidth={1.8} />
+    <path d="M-12 -15 L0 -5 L14 -13" strokeWidth={1.5} />
+    <path d="M0 -1.6 c-2.6 -1.9 -3.9 -3 -3.9 -4.7 c0 -1.4 1 -2.1 1.9 -2.1 c1 0 1.7 .6 2 1.4 c.3 -.8 1 -1.4 2 -1.4 c.9 0 1.9 .7 1.9 2.1 c0 1.7 -1.3 2.8 -3.9 4.7 Z" fill={CORAL} strokeWidth={1.1} />
   </>
 );
 

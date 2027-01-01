@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { canvasOf } from "@/features/pet/gpu/lightOnce";
 import { drawSoftly } from "@/features/pet/gpu/soften";
 import { springTo, type ISpring, type IWorld } from "@/features/pet/actor";
+import type { IKeepsakeCounts } from "./keepsakes";
 import type { TStillKiln } from "./stillKiln";
 import { Campfire, POND, SWING_ROPE, SwingFrame, SwingSeat } from "./venueArt";
 import { Butterfly, Crab, Duck } from "./venueArtCritters";
@@ -50,6 +51,8 @@ export interface IProp {
   lights?: (ctx: CanvasRenderingContext2D, darkness: number) => void;
   seatShift?: (seatId: string, slot: number, isTaken: boolean) => ISeatShift | undefined;
   hasMusic?: () => boolean;
+  /** 만나기에 남긴 글이 바뀌면 받는다. world를 주면 새로 생긴 것을 움직여 보여 주고, 없으면 처음부터 있던 것처럼 그린다 */
+  setKeepsakes?: (counts: IKeepsakeCounts, world?: IWorld) => void;
 }
 
 export interface IPropKit {

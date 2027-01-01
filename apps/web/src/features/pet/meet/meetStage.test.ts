@@ -17,7 +17,7 @@ const run = (seconds: number) => {
 };
 
 const enter = () => {
-  const stage = createMeetStage(stubCanvas(), { onHud() {}, onSend() {}, onFlush() {}, onCare() {}, onHaptic() {}, onUse() {}, onMateFind() {} }, "market", false, false);
+  const stage = createMeetStage(stubCanvas(), { onHud() {}, onSend() {}, onFlush() {}, onCare() {}, onHaptic() {}, onUse() {}, onMateFind() {}, onWrite() {} }, "market", false, false);
   const weather = { kind: "clear", night: false } as const;
   stage.set({
     me: sanitizeCharacter(undefined),

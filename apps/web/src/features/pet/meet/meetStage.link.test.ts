@@ -62,7 +62,7 @@ const WIDE = { ...SLIM, back: ["twintail", SLIM.hair[1]] as ICharacterSpec["back
 const open = (venue: "market" | "partnerHome" | "myHome" | "ourRoom", givesWay: boolean, looks: [ICharacterSpec, ICharacterSpec] = [SLIM, SLIM]): IScreen => {
   const from = actors.length;
   const screen = { hud: undefined, queue: [], sentAt: -Infinity, sent: "" } as unknown as IScreen;
-  screen.stage = createMeetStage(stubCanvas(), { onHud: hud => (screen.hud = hud), onSend: event => screen.queue.push(event), onFlush() {}, onCare() {}, onHaptic() {}, onUse() {}, onMateFind() {} }, venue, false, false);
+  screen.stage = createMeetStage(stubCanvas(), { onHud: hud => (screen.hud = hud), onSend: event => screen.queue.push(event), onFlush() {}, onCare() {}, onHaptic() {}, onUse() {}, onMateFind() {}, onWrite() {} }, venue, false, false);
   const weather = { kind: "clear", night: false } as const;
   screen.stage.set({
     me: looks[0],

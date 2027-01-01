@@ -32,7 +32,8 @@ import { Fern } from "./venueArtHill";
 import { bloomColorOf, branches, farBushes, FAR_TREES, FRONT_EDGE, hills, HILLS, posy, road, ROAD, ROAD_EDGE, specks, tufts, wildBlooms, type ILayout } from "./venueLayout";
 import { flat, grow, pieceOf, scatter, stand } from "./venuePieces";
 import { burst, butterflies, ducks, falling, fireflies, lanterns, pacer, pet, PETAL, pond, staged, swing } from "./venueProps";
-import { appleTree, fishing, glitter, shaker, skipping, swanBoat, windmill, wishes } from "./venuePropsField";
+import { appleTree, fishing, glitter, shaker, skipping, swanBoat, windmill } from "./venuePropsField";
+import { wishes } from "./venuePropsKeepsake";
 
 /** 동네 서쪽으로 이어지는 공원, 벚꽃길, 목장과 호숫가의 그림 배치 */
 
@@ -188,7 +189,7 @@ export const BLOSSOM: ILayout = {
       BLOSSOM_LINES.flatMap(x => [-90, -30, 30, 90].map(dx => [x + dx, 366, 62] as const)),
       "255, 196, 176",
     ),
-    wishes("wish", WISH_SPOTS, ["#fff6ec", "#f6cf5f", "#f7b2c4", "#a8dcc8", "#b9a4e6"]),
+    wishes(WISH_SPOTS),
     shaker("tree", PETALS),
     burst("petals", (toy, _, world) => {
       for (let i = 0; i < 9; i++) world.emit("flower", toy.x + (i - 4) * 14, toy.ground - 50, { vx: (i - 4) * 34, vy: -180 - (i % 3) * 40 });

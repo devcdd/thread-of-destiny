@@ -3,7 +3,6 @@ import { springTo, type ISpring } from "@/features/pet/actor";
 import { CampLantern, LoveBell } from "./venueArtHill";
 import { BLUEBIRD, paintBird } from "./birdPainter";
 import { SKY_TOP } from "./skyPainter";
-import { LoveLock } from "./venueArtBits";
 import { drawPiece, flat, runsOf, type ISceneView } from "./venuePieces";
 import type { TPropMaker } from "./venueProps";
 import { paintPool, type IPool } from "./waterPainter";
@@ -11,7 +10,6 @@ import { paintPool, type IPool } from "./waterPainter";
 /** 숲속, 캠핑장, 전망대, 눈밭, 온천에서만 쓰는 움직이는 것 */
 
 const TURN = Math.PI * 2;
-const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, Math.round(value)));
 
 /** 치면 통통 튀는 것. 그림은 놀 것과 같은 id로 세워 둔다 */
 export const bouncer =
@@ -157,43 +155,6 @@ export const hangingLantern =
         },
       ],
       glows: darkness => (isLit ? [{ x, y: y + 24, r: 170, tint: "255, 226, 150", strength: 0.25 + darkness * 0.7 }] : []),
-    };
-  };
-
-/** 철망에 거는 자물쇠. 걸 때마다 하나씩 늘고, 다 차면 처음부터 다시 건다. spots는 철망 밑에서 잰 거는 자리다 */
-export const locks =
-  (id: string, spots: readonly (readonly [x: number, y: number])[], colors: readonly string[]): TPropMaker =>
-  kit => {
-    const toy = kit.toy(id);
-    const hung = colors.map(color => runsOf(<LoveLock color={color} />).inks);
-    let count = 4;
-    return {
-      toys: {
-        [id]: {
-          roll: () => (count >= spots.length ? 1 : count + 1),
-          apply(value, world) {
-            count = clamp(value, 0, spots.length);
-            const [x, y] = spots[count - 1] ?? [0, -40];
-            world.emit("heart", toy.x + x, toy.ground + y - 16, { size: 0.9 });
-            world.emit("sparkle", toy.x + x + 12, toy.ground + y);
-          },
-          state: () => count,
-        },
-      },
-      drawables: () => [
-        {
-          ground: toy.ground + 1,
-          draw(ctx) {
-            for (let index = 0; index < count; index++) {
-              const [x, y] = spots[index]!;
-              ctx.save();
-              ctx.translate(toy.x + x, toy.ground + y);
-              kit.kiln.draw(ctx, hung[index % hung.length]!);
-              ctx.restore();
-            }
-          },
-        },
-      ],
     };
   };
 

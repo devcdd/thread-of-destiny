@@ -1,4 +1,5 @@
 import { QueryClient, useQueryClient } from "@tanstack/react-query";
+import type { TKeepsakeKind } from "@/features/pet/meet/keepsakes";
 import type { TStatsWho } from "@/features/stats/api";
 import { ApiError, onSessionCleared } from "./client";
 
@@ -46,6 +47,9 @@ export const queryKeys = {
   meetTalks: ["meet-talks"] as const,
   meetFinds: ["meet-finds"] as const,
   petTasks: ["pet-tasks"] as const,
+  meetKeepsakes: ["meet-keepsakes"] as const,
+  meetKeepsakeCounts: ["meet-keepsakes", "counts"] as const,
+  meetKeepsakesOf: (kind: TKeepsakeKind) => ["meet-keepsakes", kind] as const,
   sharedRoom: ["shared-room"] as const,
   receivedPoke: ["received-poke"] as const,
   superPoke: ["super-poke"] as const,
