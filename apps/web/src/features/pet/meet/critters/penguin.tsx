@@ -1,5 +1,6 @@
 import { BLUSH, HalfEye, OpenEye, ShutEye } from "./bits";
-import { lineOf, partsOf } from "./puppet";
+import { lineOf, partsOf, type IJoint } from "./puppet";
+import type { IMood } from "./mind";
 import type { ICritter } from "./types";
 
 /** 목도리를 두른 젠투펭귄. 정수리까지 100이고 이쪽을 보고 선다 */
@@ -90,6 +91,19 @@ const parts = partsOf(K, () => ({
   glad: [<>{EYES.map(x => <ShutEye key={x} {...EYE} x={x} bulge={-0.9} />)}</>, 0, -84],
 }), ["tail", "feet", "wingL", "wingR", "body", "head", "face", "bill", "open", "scarf", "knot"]);
 
+const FEET = [0, 0] as const;
+/** 뒤뚱거리거나, 쓰다듬는 동안 제자리에서 몸을 좌우로 흔든다 */
+const swayOf = (m: IMood) => {
+  const waddle = m.doing("waddle") * Math.sin(m.since("waddle") * 7);
+  return { turn: waddle * 0.07 + Math.sin(m.time * 7) * 0.035 * m.glad, x: waddle * 1.5 };
+};
+const shakeOf = (m: IMood) => m.doing("shake") * Math.sin(m.since("shake") * 26);
+const headOf = (m: IMood): IJoint => {
+  const call = m.doing("call");
+  const look = m.look * (1 - call);
+  return { x: look + m.side * (1.4 * m.pet + m.rub), y: -m.breath * 0.4 - call * 2.4 - m.pet * 1.4, turn: -swayOf(m).turn * 0.7 + look * 0.06 + m.side * (0.16 * m.pet + 0.05 * m.rub) + shakeOf(m) * 0.13 };
+};
+
 export const PENGUIN: ICritter = {
   k: K,
   still: parts.still,
@@ -106,25 +120,25 @@ export const PENGUIN: ICritter = {
     ],
     breath: 2.4,
   },
+  limbs: m => ({ head: [[FEET, swayOf(m)], [NECK, headOf(m)]], back: [[FEET, swayOf(m)]] }),
   draw(pen, m) {
     const p = parts();
     const flap = m.doing("flap");
-    const waddle = m.doing("waddle") * Math.sin(m.since("waddle") * 7);
     const call = m.doing("call");
-    // 쓰다듬는 동안에는 제자리에서 몸을 좌우로 흔들며 날개를 파닥인다.
-    const sway = waddle * 0.07 + Math.sin(m.time * 7) * 0.035 * m.glad;
+    const sway = swayOf(m).turn;
+    // 쓰다듬는 동안에는 날개를 파닥인다.
     const beat = Math.sin(m.time * 17);
     const wing = 0.06 + flap * (0.55 + beat * 0.34) + m.pet * (0.34 + beat * 0.16) + call * 0.4 + Math.max(0, m.breath) * 0.02;
     const tall = 1 + m.breath * 0.008 + flap * 0.02;
     pen.put(p.tail, { turn: Math.sin(m.time * 15) * 0.2 * m.glad });
     pen.put(p.feet);
-    pen.join([0, 0], { turn: sway, x: waddle * 1.5 }, () => {
+    pen.join(FEET, swayOf(m), () => {
       pen.put(p.wingL, { turn: wing });
       pen.put(p.wingR, { turn: -wing });
       pen.put(p.body, { sx: 2 - tall, sy: tall });
-      const shake = m.doing("shake") * Math.sin(m.since("shake") * 26);
+      const shake = shakeOf(m);
       const look = m.look * (1 - call);
-      pen.join(NECK, { x: look + m.side * (1.4 * m.pet + m.rub), y: -m.breath * 0.4 - call * 2.4 - m.pet * 1.4, turn: -sway * 0.7 + look * 0.06 + m.side * (0.16 * m.pet + 0.05 * m.rub) + shake * 0.13 }, () => {
+      pen.join(NECK, headOf(m), () => {
         pen.put(p.head);
         const face = { x: look * 3.4 + shake * 2, y: -call * 3 };
         pen.put(p.face, face);

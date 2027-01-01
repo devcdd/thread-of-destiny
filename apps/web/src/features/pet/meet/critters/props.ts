@@ -7,7 +7,7 @@ import type { ISpotAt } from "@/features/pet/meet/venues";
 import { CRITTERS, duckOf, type TCritterId } from "./index";
 import { drawBird, drawButterfly, flapOf } from "./flyers";
 import { createMind, PET_SECONDS, type TMind } from "./mind";
-import { createPen } from "./puppet";
+import { carriedBy, createPen } from "./puppet";
 import type { ICritter, IGait } from "./types";
 
 /** 장소에 동물을 놓는 prop. 그림은 부위마다 kiln으로 구워 찍어서 나무나 집처럼 조명과 어둠을 받는다 */
@@ -74,6 +74,11 @@ export const pet =
     return {
       toys: {
         [id]: {
+          tell: () => mind.greet(),
+          touch(part) {
+            const [x, y] = carriedBy(critter.limbs?.(mind)[part] ?? [], critter.touch?.[part] ?? [0, 0]);
+            return { x: toy.x + x * critter.k * side, y: toy.ground + y * critter.k };
+          },
           apply(value) {
             const seconds = value > 1 ? value : PET_SECONDS;
             const from = mind.sideOf(toy, people);

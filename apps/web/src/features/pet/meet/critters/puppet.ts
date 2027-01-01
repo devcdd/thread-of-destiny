@@ -30,6 +30,16 @@ export interface IJoint {
   sy?: number;
 }
 
+/** 몸에서 먼 관절까지 차례로 이은 것. [도는 축, 움직인 정도]를 몸 쪽부터 적는다 */
+export type TLimb = readonly (readonly [at: readonly [x: number, y: number], joint: IJoint])[];
+
+/** 관절이 움직인 만큼 그림의 한 점이 옮겨 간 자리. 펜이 찍는 자리와 같다 */
+export const carriedBy = (limb: TLimb, point: readonly [x: number, y: number]): [x: number, y: number] =>
+  limb.reduceRight<[number, number]>(([px, py], [[x, y], { x: dx = 0, y: dy = 0, turn = 0, sx = 1, sy = 1 }]) => {
+    const [ax, ay] = [(px - x) * sx, (py - y) * sy];
+    return [x + dx + ax * Math.cos(turn) - ay * Math.sin(turn), y + dy + ax * Math.sin(turn) + ay * Math.cos(turn)];
+  }, [...point]);
+
 export type TPartNodes<K extends string> = Record<K, readonly [node: ReactNode, x?: number, y?: number]>;
 
 const shrink = (k: number, key: string, node: ReactNode) => createElement("g", { key, transform: `scale(${k})`, stroke: PEN, strokeWidth: OUTLINE / k }, node);

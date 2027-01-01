@@ -1,5 +1,6 @@
 import { BLUSH, fluffOf, HalfEye, OpenEye, ShutEye } from "./bits";
 import { lineOf, partsOf, type IJoint } from "./puppet";
+import type { IMood } from "./mind";
 import type { ICritter } from "./types";
 
 /** 서 있는 양. 머리 꼭대기까지 100이고 몸은 오른쪽을 보며 얼굴은 이쪽으로 돌렸다 */
@@ -102,6 +103,18 @@ const parts = partsOf(K, () => ({
   glad: [<>{EYES.map(x => <ShutEye key={x} {...EYE} x={x} w={3} bulge={-0.9} />)}</>, 40, -80],
 }), ["farLegs", "tail", "nearLegs", "body", "neck", "earL", "earR", "head", "nose", "mouth", "open", "cap"]);
 
+const munchOf = (m: IMood) => Math.max(m.doing("graze") > 0.8 ? 1 : 0, m.doing("chew")) * Math.sin(m.time * 11);
+/** 풀을 뜯을 때는 목을 땅까지 내리고, 얼굴은 목이 내려간 만큼 되돌려 땅을 본다 */
+const DOWN = 1.28;
+const neckOf = (m: IMood): IJoint => {
+  const graze = m.doing("graze");
+  return { y: m.breath * 0.5 + graze * 12, x: m.side * 1.4 * m.pet + graze * 7, turn: graze * DOWN + m.look * (1 - graze) * 0.05 + m.side * 0.05 * m.pet };
+};
+const headOf = (m: IMood): IJoint => {
+  const graze = m.doing("graze");
+  return { turn: -graze * DOWN * 0.9 + m.look * (1 - graze) * 0.05 + m.side * (0.2 * m.pet + 0.05 * m.rub) + 0.05 * Math.sin(m.time * 0.5), y: -1.4 * m.pet + munchOf(m) * 0.5 };
+};
+
 export const SHEEP: ICritter = {
   k: K,
   still: parts.still,
@@ -120,6 +133,7 @@ export const SHEEP: ICritter = {
     breath: 3.4,
     rest: [2.5, 7],
   },
+  limbs: m => ({ head: [[WITHERS, neckOf(m)], [POLL, headOf(m)]], back: [] }),
   draw(pen, m) {
     const p = parts();
     const graze = m.doing("graze");
@@ -129,13 +143,11 @@ export const SHEEP: ICritter = {
     pen.put(p.tail, { turn: Math.sin(m.time * 1.1) * 0.05 + Math.sin(m.time * 19) * (0.24 * m.doing("wag") + 0.1 * m.glad * m.pet) });
     pen.put(p.nearLegs);
     pen.put(p.body, body);
-    const munch = Math.max(graze > 0.8 ? 1 : 0, m.doing("chew")) * Math.sin(m.time * 11);
+    const munch = munchOf(m);
     const look = m.look * (1 - graze);
-    // 풀을 뜯을 때는 목을 땅까지 내리고, 얼굴은 목이 내려간 만큼 되돌려 땅을 본다.
-    const down = graze * 1.28;
-    pen.join(WITHERS, { y: m.breath * 0.5 + graze * 12, x: m.side * 1.4 * m.pet + graze * 7, turn: down + look * 0.05 + m.side * 0.05 * m.pet }, () => {
+    pen.join(WITHERS, neckOf(m), () => {
       pen.put(p.neck);
-      pen.join(POLL, { turn: -down * 0.9 + look * 0.05 + m.side * (0.2 * m.pet + 0.05 * m.rub) + 0.05 * Math.sin(m.time * 0.5), y: -1.4 * m.pet + munch * 0.5 }, () => {
+      pen.join(POLL, headOf(m), () => {
         // 기분이 좋으면 귀가 뒤로 늘어진다.
         const droop = 0.12 + 0.34 * m.pet + 0.2 * m.glad - 0.16 * m.near * (1 - m.glad);
         const flap = Math.max(0, Math.sin(m.time * 0.71) - 0.9) * 9 * Math.sin(m.time * 21);

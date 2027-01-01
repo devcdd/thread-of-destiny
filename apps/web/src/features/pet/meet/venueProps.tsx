@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { canvasOf } from "@/features/pet/gpu/lightOnce";
 import { faded, PROP_INK } from "@/features/pet/gpu/propLook";
+import type { IPoint } from "@/features/pet/ink";
 import { springTo, type ISpring, type IWorld } from "@/features/pet/actor";
 import type { TTold } from "@/features/pet/routine";
 import type { IGarden } from "./garden";
@@ -10,7 +11,7 @@ import { Campfire, POND, SWING_HANG, SWING_ROPE, SwingFrame, SwingSeat } from ".
 import { seeded } from "./random";
 import { drawPiece, glow, runsOf, stand, type IDrawable, type IGlow, type ILook, type IPiece, type ISceneView } from "./venuePieces";
 import { createSplashes } from "./venueSplash";
-import type { ISeat, ISpotAt, IToy, IVenue } from "./venues";
+import type { ISeat, ISpotAt, IToy, IVenue, TTouchPart } from "./venues";
 import type { IGardenPlay } from "./venuePropsGarden";
 import { paintPool } from "./waterPainter";
 
@@ -33,6 +34,8 @@ export interface IToyPlay {
   apply: (value: number, world: IWorld) => void;
   /** 안무가 프레임마다 넘기는 값(IMoves.tell)을 받는다 */
   tell?: (told: TTold, who: "me" | "mate") => void;
+  /** 동물의 머리나 등이 지금 있는 자리(장소 좌표) */
+  touch?: (part: TTouchPart) => IPoint;
   /** 뒤늦게 온 상대에게 넘겨줄 지금 상태 */
   state?: () => number;
 }

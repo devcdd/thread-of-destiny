@@ -1,5 +1,6 @@
 import { HalfEye, OpenEye, ShutEye } from "./bits";
-import { lineOf, partsOf } from "./puppet";
+import { lineOf, partsOf, type IJoint } from "./puppet";
+import type { IMood } from "./mind";
 import type { ICritter } from "./types";
 
 /** 부두에 내려앉은 재갈매기. 정수리까지 100이고 오른쪽을 본다 */
@@ -82,6 +83,18 @@ const parts = partsOf(K, () => ({
   shut: [<ShutEye key="shut" {...EYE} bulge={0.8} />, EYE.x, EYE.y],
 }), ["farLeg", "nearLeg", "tail", "body", "wing", "head", "beak", "open"]);
 
+const HIP = [0, -28] as const;
+/** 쓰다듬으면 이만큼 몸을 낮춘다 */
+const LOW = 2.6;
+const bodyOf = (m: IMood): IJoint => ({ turn: -0.1 * m.doing("call") + 0.05 * m.doing("peer"), y: LOW * m.pet });
+const headOf = (m: IMood): IJoint => {
+  const [call, preen] = [m.doing("call"), m.doing("preen")];
+  // 새는 고개를 끊어서 돌린다.
+  const tilt = Math.round(Math.sin(m.time * 0.8) * 1.4) * 0.05 * (1 - m.pet);
+  const nibble = Math.sin(m.since("preen") * 13) * preen;
+  return { turn: tilt - 0.36 * call + 0.3 * m.doing("peer") + 0.52 * preen + nibble * 0.05 - 0.16 * m.pet + m.rub * 0.05, y: 3.4 * m.pet - call * 1.6 + preen * 3, x: m.look * 1.2 - preen * 2 };
+};
+
 export const GULL: ICritter = {
   k: K,
   still: parts.still,
@@ -98,27 +111,24 @@ export const GULL: ICritter = {
     ],
     breath: 2.2,
   },
+  limbs: m => ({ head: [[HIP, bodyOf(m)], [NECK, headOf(m)]], back: [[HIP, bodyOf(m)]] }),
   draw(pen, m) {
     const p = parts();
     const call = m.doing("call");
     const stretch = m.doing("stretch");
     const preen = m.doing("preen");
-    const peer = m.doing("peer");
     const breath = 1 + m.breath * 0.01;
-    const low = m.pet * 2.6;
+    const low = LOW * m.pet;
     if (stretch > 0.1) pen.put(p.spread, { x: 9, y: low, turn: 0.2 - 0.5 * (1 - stretch) + Math.sin(m.since("stretch") * 9 - 0.5) * 0.05 * stretch, sx: 0.5 + 0.42 * stretch, sy: 0.3 + 0.66 * stretch });
     pen.put(p.farLeg);
     pen.put(p.nearLeg);
-    pen.join([0, -28], { turn: -0.1 * call + 0.05 * peer, y: low }, () => {
+    pen.join(HIP, bodyOf(m), () => {
       pen.put(p.tail, { turn: Math.sin(m.time * 15) * (0.1 * m.glad * m.pet + 0.06 * m.doing("preen")) });
       pen.put(p.body, { sy: breath });
       // 날개는 기지개를 켤 때만 펴진다. 접은 날개와 바꿔 그리는 순간이 튀지 않게 작게 접은 채로 바꾼다.
       if (stretch > 0.1) pen.put(p.spread, { turn: -0.5 * (1 - stretch) + Math.sin(m.since("stretch") * 9) * 0.05 * stretch, sx: 0.55 + 0.45 * stretch, sy: 0.3 + 0.7 * stretch });
       else pen.put(p.wing, { turn: 0.05 * m.pet + Math.sin(m.time * 13) * 0.02 * m.pet, y: m.breath * -0.3 });
-      const nibble = Math.sin(m.since("preen") * 13) * preen;
-      // 새는 고개를 끊어서 돌린다.
-      const tilt = Math.round(Math.sin(m.time * 0.8) * 1.4) * 0.05 * (1 - m.pet);
-      pen.join(NECK, { turn: tilt - 0.36 * call + 0.3 * peer + 0.52 * preen + nibble * 0.05 - 0.16 * m.pet + m.rub * 0.05, y: 3.4 * m.pet - call * 1.6 + preen * 3, x: m.look * 1.2 - preen * 2 }, () => {
+      pen.join(NECK, headOf(m), () => {
         pen.put(p.head);
         pen.put(call > 0.35 && Math.sin(m.since("call") * 17) > -0.35 ? p.gape : p.beak);
         const lid = Math.max(m.lid, call * 0.4, preen * 0.8);

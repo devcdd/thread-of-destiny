@@ -1,5 +1,6 @@
 import { BLUSH, HalfEye, OpenEye, ShutEye } from "./bits";
-import { lineOf, partsOf } from "./puppet";
+import { lineOf, partsOf, type IJoint } from "./puppet";
+import type { IMood } from "./mind";
 import type { ICritter } from "./types";
 
 /** 탕에 몸을 담근 카피바라. 물 위로 등과 머리만 나와 있고 머리에 유자를 얹었다. y = 0이 물의 겉이고 오른쪽을 본다 */
@@ -60,6 +61,13 @@ const parts = partsOf(K, () => ({
   shut: [<ShutEye key="shut" {...EYE} w={3.2} bulge={0.8} />, EYE.x, EYE.y],
 }), ["back", "earFar", "head", "ear", "half", "yuzu"]);
 
+const easeOf = (m: IMood) => Math.max(m.pet, m.doing("doze") * 0.8, m.glad * 0.5);
+/** 서두르지 않는다. 쳐다볼 때도 고개만 천천히 든다 */
+const headOf = (m: IMood): IJoint => {
+  const ease = easeOf(m);
+  return { y: -m.breath * 0.72 + 2.4 * ease, turn: 0.07 * ease - 0.06 * m.near * (1 - ease) - 0.07 * m.doing("sigh") + 0.02 * m.rub, x: 0.8 * m.look };
+};
+
 export const CAPYBARA: ICritter = {
   k: K,
   still: parts.still,
@@ -78,15 +86,15 @@ export const CAPYBARA: ICritter = {
     breath: 4.2,
     rest: [3, 8],
   },
+  limbs: m => ({ head: [[NAPE, headOf(m)]], back: [[[0, 0], { y: -m.breath * 0.9 }]] }),
   draw(pen, m) {
     const p = parts();
-    const ease = Math.max(m.pet, m.doing("doze") * 0.8, m.glad * 0.5);
+    const ease = easeOf(m);
     const bob = m.breath * 0.9;
     const chew = m.doing("chew") * Math.sin(m.since("chew") * 9);
     const sigh = m.doing("sigh");
     pen.put(p.back, { y: -bob, sy: 1 + m.breath * 0.012 });
-    // 서두르지 않는다. 쳐다볼 때도 고개만 천천히 든다.
-    pen.join(NAPE, { y: -bob * 0.8 + 2.4 * ease, turn: 0.07 * ease - 0.06 * m.near * (1 - ease) - 0.07 * sigh + 0.02 * m.rub, x: 0.8 * m.look }, () => {
+    pen.join(NAPE, headOf(m), () => {
       const flick = m.doing("flick") * Math.sin(m.since("flick") * 30);
       const fold = -0.5 * ease;
       pen.put(p.earFar, { turn: fold + flick * 0.3 });

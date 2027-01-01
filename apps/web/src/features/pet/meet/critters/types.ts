@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import type { IInk } from "@/features/pet/ink";
 import type { IMindPlan, IMood } from "./mind";
-import type { TPen } from "./puppet";
+import type { TLimb, TPen } from "./puppet";
 
 /** 걷거나 헤엄치는 정도. phase는 걸음에 맞춰 도는 각도(라디안)고 pace는 0이면 서 있고 1이면 제 빠르기로 간다 */
 export interface IGait {
@@ -34,5 +34,7 @@ export interface ICritter {
   mind: Omit<IMindPlan, "seed" | "isStill">;
   /** 쓰다듬을 자리를 그림의 좌표로 적은 것 */
   touch?: Record<"head" | "back", readonly [x: number, y: number]>;
+  /** 쓰다듬는 동안 머리와 등이 움직이는 관절. 손이 이것을 따라간다 */
+  limbs?: (mood: IMood) => Record<"head" | "back", TLimb>;
   draw: (pen: TPen, mood: IMood, gait?: IGait) => void;
 }

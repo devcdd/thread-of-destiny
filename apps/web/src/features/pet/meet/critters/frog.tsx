@@ -1,5 +1,6 @@
 import { BLUSH, HalfEye, OpenEye, ShutEye } from "./bits";
-import { lineOf, partsOf } from "./puppet";
+import { lineOf, partsOf, type IJoint } from "./puppet";
+import type { IMood } from "./mind";
 import type { ICritter } from "./types";
 
 /** 웅크린 청개구리. 눈 위까지 60이고 이쪽을 본다 */
@@ -62,6 +63,10 @@ const parts = partsOf(K, () => ({
   shut: [<>{EYES.map(x => <ShutEye key={x} {...EYE} x={x} bulge={0.7} />)}</>, 0, EYE.y],
 }), ["sides", "body", "arms", "sac", "head", "mouth", "open"]);
 
+const NAPE = [0, -28] as const;
+const croakOf = (m: IMood) => m.doing("croak") * (0.55 + 0.45 * Math.sin(m.since("croak") * 11));
+const headOf = (m: IMood): IJoint => ({ y: 4.6 * m.pet - croakOf(m) * 1.4 - m.breath * 0.3, turn: m.look * 0.05 + m.side * (0.07 * m.pet + 0.05 * m.rub), x: m.look * 0.8 });
+
 export const FROG: ICritter = {
   k: K,
   still: parts.still,
@@ -78,9 +83,10 @@ export const FROG: ICritter = {
     breath: 1.1,
     rest: [2.5, 7],
   },
+  limbs: m => ({ head: [[NAPE, headOf(m)]], back: [[NAPE, headOf(m)]] }),
   draw(pen, m) {
     const p = parts();
-    const croak = m.doing("croak") * (0.55 + 0.45 * Math.sin(m.since("croak") * 11));
+    const croak = croakOf(m);
     const hop = m.doing("hop") * Math.max(0, Math.sin((m.since("hop") / 0.9) * Math.PI));
     const crouch = m.pet * 0.12;
     pen.join([0, 0], { y: -7 * hop, sy: 1 + hop * 0.05 }, () => {
@@ -91,7 +97,7 @@ export const FROG: ICritter = {
       const pulse = 0.5 + 0.5 * m.breath;
       const sac = { sx: 0.84 + 0.08 * pulse + 0.34 * croak, sy: 0.5 + 0.12 * pulse + 0.6 * croak };
       if (croak <= 0.1) pen.put(p.sac, sac);
-      pen.join([0, -28], { y: 4.6 * m.pet - croak * 1.4 - m.breath * 0.3, turn: m.look * 0.05 + m.side * (0.07 * m.pet + 0.05 * m.rub), x: m.look * 0.8 }, () => {
+      pen.join(NAPE, headOf(m), () => {
         pen.put(p.head);
         if (croak > 0.1) pen.put(p.sac, { ...sac, y: 2 });
         pen.put(m.glad > 0.4 ? p.smile : p.mouth, { x: m.look * 1.6 });

@@ -1,4 +1,5 @@
 import { type IWorld, type ISpot } from "@/features/pet/actor";
+import type { IPoint } from "@/features/pet/ink";
 import type { IStageExtra, IStagePlaced } from "@/features/pet/painter";
 import type { IRoom, IRoomLook } from "@/features/pet/room/roomPlan";
 import { isLampTime, whenOf, type TRoom, type TSky, type TWhen } from "@/features/pet/stageRoom";
@@ -16,7 +17,7 @@ import { FRONT_EDGE } from "./venueLayout";
 import { LAYOUTS } from "./venueLayouts";
 import { BAKE_RATIO, drawCast, drawNear, drawPiece, glow, isSeen, runsOf, stand, type IDrawable, type IGlow, type ILook, type ISceneView } from "./venuePieces";
 import type { IProp, IToyPlay } from "./venueProps";
-import { DEPTH, fitTo, type ISpotAt, type IToy, type IVenue, type TOutdoorId } from "./venues";
+import { DEPTH, fitTo, type ISpotAt, type IToy, type IVenue, type TOutdoorId, type TTouchPart } from "./venues";
 
 /**
  * 만나기 장소 한 곳의 그림과 그 안에서 움직이는 것. 집과 우리 방은 roomScene이 도면대로 그린다.
@@ -87,6 +88,7 @@ export interface IScene {
   use: (toy: IToy, world: IWorld) => number;
   apply: (toyId: string, value: number, world: IWorld) => void;
   tell?: (toyId: string, ...told: Parameters<NonNullable<IToyPlay["tell"]>>) => void;
+  touchOf?: (toyId: string, part: TTouchPart) => IPoint | undefined;
   /** 뒤늦게 온 상대에게 넘겨줄 지금 상태 */
   states: () => Record<string, number>;
   ball?: IBall;
@@ -492,6 +494,7 @@ const createOutdoor = (venue: IVenue, look: ILook, isStill: boolean): IScene => 
     },
     apply: (toyId, value, world) => plays.get(toyId)?.apply(value, world),
     tell: (toyId, told, who) => plays.get(toyId)?.tell?.(told, who),
+    touchOf: (toyId, part) => plays.get(toyId)?.touch?.(part),
     states() {
       const states: Record<string, number> = {};
       for (const [id, play] of plays) if (play.state) states[id] = play.state();

@@ -22,14 +22,14 @@ export interface IMindPlan {
   isStill?: boolean;
 }
 
-/** 쓰다듬는 시간을 따로 주지 않았을 때의 값(초). 캐릭터의 stroke 동작이 손을 대고 있는 시간이다 */
+/** 쓰다듬는 시간을 따로 주지 않았을 때의 값(초). 안무 없이 하는 stroke 동작이 손을 대고 있는 시간이다 */
 export const PET_SECONDS = 1.5;
 /** 손을 뗀 뒤에도 기분이 좋은 시간(초) */
 const GLAD_SECONDS = 2.8;
 /** 이만큼 가까이 온 사람을 쳐다본다 */
 const NOTICE = 190;
-/** 쓰다듬는 손이 오가는 빠르기. actor.ts의 stroke와 같아서 손과 머리가 같이 움직인다 */
-const RUB = 9.5;
+/** 손이 한 번 쓸고 돌아오는 시간(초). 안무의 손과 동물의 머리가 이 박자로 같이 움직인다 */
+export const RUB_SECONDS = 0.8;
 const BLINK = 0.17;
 
 export interface IMood {
@@ -67,6 +67,7 @@ export const createMind = ({ seed, idles, rest = [3.5, 9], breath = 2.6, isStill
   let idleAge = 0;
   let petLeft = 0;
   let petAge = 0;
+  let waiting = 0;
   let gladLeft = 0;
   let side: -1 | 1 = 1;
   const look: ISpring = { p: 0, v: 0 };
@@ -101,7 +102,7 @@ export const createMind = ({ seed, idles, rest = [3.5, 9], breath = 2.6, isStill
       return side;
     },
     get rub() {
-      return Math.sin(petAge * RUB) * clamp(pet.p, 0, 1);
+      return Math.sin((petAge / RUB_SECONDS) * Math.PI * 2) * clamp(pet.p, 0, 1);
     },
     get glad() {
       return clamp(glad.p, 0, 1);
@@ -127,11 +128,17 @@ export const createMind = ({ seed, idles, rest = [3.5, 9], breath = 2.6, isStill
       // 하던 딴짓은 바로 끊지 않고 마무리한다.
       if (idle) idleAge = Math.max(idleAge, idle.seconds - 0.3);
     },
+    /** 사람이 손을 내밀고 있다. 하던 딴짓을 마무리하고 기다린다. 프레임마다 부른다 */
+    greet() {
+      waiting = 0.2;
+      if (idle) idleAge = Math.max(idleAge, idle.seconds - 0.3);
+    },
     /** at은 동물이 있는 자리고 people은 같은 장소에 있는 사람들이다 */
     update(dt: number, at: ISpotAt, people: readonly ISpotAt[]) {
       time += dt;
       petAge += dt;
       petLeft = Math.max(0, petLeft - dt);
+      waiting -= dt;
       gladLeft = Math.max(0, gladLeft - dt);
       blinking += dt / BLINK;
       blinkIn -= dt;
@@ -153,7 +160,7 @@ export const createMind = ({ seed, idles, rest = [3.5, 9], breath = 2.6, isStill
           idle = undefined;
           idleIn = between(...rest);
         }
-        if (!idle && petLeft <= 0 && gladLeft < GLAD_SECONDS * 0.4) {
+        if (!idle && petLeft <= 0 && waiting <= 0 && gladLeft < GLAD_SECONDS * 0.4) {
           idleIn -= dt;
           if (idleIn <= 0 && idles.length) {
             idle = idles[Math.floor(random() * idles.length)]!;

@@ -1,5 +1,6 @@
 import { BLUSH, HalfEye, NOSE, OpenEye, ShutEye } from "./bits";
-import { lineOf, partsOf } from "./puppet";
+import { lineOf, partsOf, type IJoint } from "./puppet";
+import type { IMood } from "./mind";
 import type { ICritter } from "./types";
 
 /** 웅크리고 앉은 토끼. 귀 끝까지 100이고 몸은 오른쪽을 보며 얼굴은 이쪽으로 돌렸다 */
@@ -93,6 +94,25 @@ const parts = partsOf(K, () => ({
   shut: [<>{EYES.map(x => <ShutEye key={x} {...EYE} x={x} bulge={0.7} />)}</>, 19, -55],
 }), ["tail", "body", "haunch", "paws", "earL", "earR", "head", "muzzle", "nose", "open"]);
 
+/** 쓰다듬으면 몸을 납작하게 낮추고 귀를 등에 붙인다 */
+const lowOf = (m: IMood) => m.pet * 0.85 + m.glad * 0.15;
+/** 세수할 때 앞발이 오가는 정도 */
+const scrubOf = (m: IMood) => Math.sin(m.since("wash") * 15);
+const BODY = [-6, 0] as const;
+const bodyOf = (m: IMood): IJoint => {
+  const [low, breath] = [lowOf(m), m.breath * 0.014];
+  return { sy: 1 - 0.13 * low + breath, sx: 1 + 0.06 * low - breath * 0.5 };
+};
+const headOf = (m: IMood): IJoint => {
+  const [low, wash, sniff, rub] = [lowOf(m), m.doing("wash"), m.doing("sniff"), scrubOf(m)];
+  const look = m.look * (1 - wash);
+  return {
+    x: look * 1.4 + m.side * m.rub * 1.2 + 2 * low,
+    y: 9.6 * low - m.breath * 0.4 - sniff * 2.4 + wash * (2.4 + rub * 0.8),
+    turn: look * 0.06 + m.side * m.rub * 0.05 + 0.06 * low - 0.1 * sniff + wash * rub * 0.05,
+  };
+};
+
 export const RABBIT: ICritter = {
   k: K,
   still: parts.still,
@@ -109,28 +129,23 @@ export const RABBIT: ICritter = {
     breath: 1.5,
     rest: [2.5, 7],
   },
+  limbs: m => ({ head: [[NECK, headOf(m)]], back: [[BODY, bodyOf(m)]] }),
   draw(pen, m) {
     const p = parts();
     const wash = m.doing("wash");
     const listen = m.doing("listen");
     const sniff = m.doing("sniff");
-    const rub = Math.sin(m.since("wash") * 15);
-    // 쓰다듬으면 몸을 납작하게 낮추고 귀를 등에 붙인다.
-    const low = m.pet * 0.85 + m.glad * 0.15;
+    const rub = scrubOf(m);
+    const low = lowOf(m);
     const breath = m.breath * 0.014;
-    const squat = 1 - 0.13 * low;
     pen.put(p.tail, { turn: Math.sin(m.time * 14) * 0.1 * m.glad, y: 2 * low });
-    pen.put(p.body, { sy: squat + breath, sx: 1 + 0.06 * low - breath * 0.5 });
+    pen.put(p.body, bodyOf(m));
     pen.put(p.haunch, { sy: 1 - 0.06 * low + breath * 0.6 });
     if (wash < 0.4) pen.put(p.paws, { sy: 1 - 0.1 * low });
     const look = m.look * (1 - wash);
     pen.join(
       NECK,
-      {
-        x: look * 1.4 + m.side * m.rub * 1.2 + 2 * low,
-        y: 9.6 * low - m.breath * 0.4 - sniff * 2.4 + wash * (2.4 + rub * 0.8),
-        turn: look * 0.06 + m.side * m.rub * 0.05 + 0.06 * low - 0.1 * sniff + wash * rub * 0.05,
-      },
+      headOf(m),
       () => {
         // 평소에는 두 귀가 따로 돌고, 소리를 들을 때는 하나씩 기울인다.
         const swivel = Math.sin(m.time * 0.9) * 0.05;

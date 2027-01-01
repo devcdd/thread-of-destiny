@@ -1,7 +1,8 @@
 import { clamp } from "@/features/pet/timing";
 import { BLUSH, HalfEye, NOSE, OpenEye, ShutEye } from "./bits";
+import type { IMood } from "./mind";
 import type { ICritter } from "./types";
-import { lineOf, partsOf } from "./puppet";
+import { lineOf, partsOf, type IJoint } from "./puppet";
 
 /** 앉아 있는 치즈 고양이. 귀 끝까지 100이고 가슴이 이쪽을 보고 꼬리가 오른쪽으로 감긴다 */
 const K = 0.37;
@@ -117,6 +118,18 @@ const parts = partsOf(K, () => ({
   tongue: [<path key="tongue" d="M-4.8 -64.6 C-5 -60.8 -1 -60.8 -1.2 -64.6 Z" fill="#ec9a9a" strokeWidth={0.9} />, -3, -65],
 }), ["tip", "tail", "body", "legs", "earL", "earR", "head", "muzzle", "open"]);
 
+/** 손이 닿으면 머리를 손 쪽으로 밀어 올리고 비빈다 */
+const headOf = (m: IMood): IJoint => {
+  const wash = m.doing("wash");
+  const lick = Math.sin(m.since("wash") * 8.4);
+  const look = m.look * (1 - wash);
+  return {
+    x: look * 1.6 + m.side * (2.6 * m.pet + m.rub * 1.8) - wash * 2,
+    y: -m.breath * 0.5 - 3.6 * m.pet - Math.abs(m.rub) * 0.8 + wash * (4 + lick * 1.3),
+    turn: look * 0.07 + m.side * (0.16 * m.pet + m.rub * 0.07) - wash * (0.16 + lick * 0.05) + m.doing("gaze") * 0.2,
+  };
+};
+
 export const CAT: ICritter = {
   k: K,
   still: parts.still,
@@ -132,6 +145,7 @@ export const CAT: ICritter = {
     ],
     breath: 3,
   },
+  limbs: m => ({ head: [[NECK, headOf(m)]], back: [] }),
   draw(pen, m) {
     const p = parts();
     const wash = m.doing("wash");
@@ -147,16 +161,10 @@ export const CAT: ICritter = {
     pen.put(p.body, { sx: 2 - breath, sy: breath });
     pen.put(p.legs, { sy: 1 + (breath - 1) * 0.5 });
     const look = m.look * (1 - wash);
-    const lift = m.breath * 0.5;
-    // 손이 닿으면 머리를 손 쪽으로 밀어 올리고 비빈다.
     const push = m.pet;
     pen.join(
       NECK,
-      {
-        x: look * 1.6 + m.side * (2.6 * push + m.rub * 1.8) - wash * 2,
-        y: -lift - 3.6 * push - Math.abs(m.rub) * 0.8 + wash * (4 + lick * 1.3),
-        turn: look * 0.07 + m.side * (0.16 * push + m.rub * 0.07) - wash * (0.16 + lick * 0.05) + m.doing("gaze") * 0.2,
-      },
+      headOf(m),
       () => {
         // 귀는 가끔 쫑긋하고, 쓰다듬으면 옆으로 눕는다.
         const twitch = Math.max(0, Math.sin(m.time * 0.83) - 0.93) * 14 * Math.sin(m.time * 26);

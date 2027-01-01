@@ -3,7 +3,7 @@ import type { IInk } from "@/features/pet/ink";
 import { OUTDOORS } from "@/features/pet/meet/venuePlans";
 import { handSpotOf, petSpotOf, type IToy } from "@/features/pet/meet/venues";
 import { createMind, CRITTERS, PET_SECONDS } from "./index";
-import { createPen } from "./puppet";
+import { carriedBy, createPen } from "./puppet";
 import type { ICritter } from "./types";
 
 const AT = { x: 0, ground: 700 };
@@ -51,6 +51,27 @@ describe("쓰다듬을 자리", () => {
   });
 });
 
+describe("쓰다듬는 손이 따라갈 자리", () => {
+  const spots = Object.entries<ICritter>(CRITTERS).filter(([, { touch }]) => touch);
+
+  it("관절을 차례로 따라가 옮겨 간다", () => {
+    const [x, y] = carriedBy([[[10, 0], { x: 1 }], [[10, -10], { turn: Math.PI / 2 }]], [10, -20]);
+    expect(x).toBeCloseTo(21);
+    expect(y).toBeCloseTo(-10);
+  });
+
+  it.each(spots)("%s의 머리는 쓰다듬으면 움직이되 그림에서 크게 벗어나지 않는다", (_, critter) => {
+    const mind = run(createMind({ ...critter.mind, seed: 3, isStill: true }), 1, 40);
+    const at = () => carriedBy(critter.limbs!(mind).head, critter.touch!.head);
+    const before = at();
+    mind.stroke(3, 1);
+    let farthest = 0;
+    run(mind, 2, 40, () => (farthest = Math.max(farthest, Math.hypot(at()[0] - before[0], at()[1] - before[1]))));
+    expect(farthest * critter.k).toBeGreaterThan(0.5);
+    expect(farthest * critter.k).toBeLessThan(20);
+  });
+});
+
 describe("createMind", () => {
   const plan = { seed: 4, idles: [{ name: "wash", seconds: 2 }] };
 
@@ -92,6 +113,16 @@ describe("createMind", () => {
     mind.stroke(3, 1);
     run(mind, 0.5);
     run(mind, 2, undefined, () => expect(mind.isIdling).toBe(false));
+  });
+
+  it("손을 내밀면 하던 딴짓을 마무리하고 기다린다", () => {
+    const mind = createMind({ ...plan, rest: [0.1, 0.2] });
+    while (!mind.isIdling) run(mind, STEP);
+    run(mind, 0.5, undefined, () => mind.greet());
+    run(mind, 1, undefined, () => {
+      mind.greet();
+      expect(mind.isIdling).toBe(false);
+    });
   });
 
   it("움직임 줄이기를 켜면 딴짓을 하지 않고 숨도 멈춘다", () => {
