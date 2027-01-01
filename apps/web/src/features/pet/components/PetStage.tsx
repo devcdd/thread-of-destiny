@@ -196,7 +196,8 @@ export const PetStage = ({
 
   useLayoutEffect(() => measureRef.current?.(), [framing, cover.bottom, cover.side, corners.left, corners.right]);
 
-  useLayoutEffect(() => stageRef.current?.set(input));
+  const line = input.reaction ? bubble : (playLine?.text ?? bubble);
+  useLayoutEffect(() => stageRef.current?.set({ ...input, line }));
 
   useEffect(() => stageRef.current?.setPaused(!isActive || isCovered), [isActive, isCovered]);
   const isBehind = useIsOverlayOpen();
@@ -212,7 +213,6 @@ export const PetStage = ({
     const rect = event.currentTarget.getBoundingClientRect();
     return [event.pointerId, event.clientX - rect.left, event.clientY - rect.top, performance.now()] as const;
   };
-  const line = input.reaction ? bubble : (playLine?.text ?? bubble);
 
   return (
     <>

@@ -83,6 +83,8 @@ export interface IStageInput {
   staysPut: boolean;
   /** 돌아다니지 않고 바닥에 앉아 기다리게 한다 */
   isWaiting: boolean;
+  /** 지금 떠 있는 말풍선. 바뀌면 입을 움직인다 */
+  line?: string;
 }
 
 export interface IStageAnchor {
@@ -479,6 +481,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
   const set = (next: IStageInput) => {
     const previous = input;
     input = next;
+    if (next.line && next.line !== previous?.line) actor.speak(next.line);
     if (!next.reaction) worn = next.spec;
     actor.setMind({ ...next.stats, staysPut: next.staysPut, isDown: !!next.spec?.collapsed && !next.reaction });
     // 음식은 안무가 쥐여 줘서 두 손이 비어 있는 것으로 본다.
