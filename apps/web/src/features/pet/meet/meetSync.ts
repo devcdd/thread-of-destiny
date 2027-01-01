@@ -1,3 +1,4 @@
+import { isFindId } from "./finds";
 import type { IMeetState, TDuo, TEmote, TMeetEvent } from "./meetStage";
 import { isVenueId } from "./venues";
 
@@ -44,6 +45,8 @@ export const readMeetEvent = (raw: unknown): TMeetEvent | undefined => {
       return isNumber(raw.x) && isNumber(raw.g) && isNumber(raw.vx) && isNumber(raw.vg) && isNumber(raw.vz) ? { k: "ball", x: raw.x, g: raw.g, vx: raw.vx, vg: raw.vg, vz: raw.vz } : undefined;
     case "poke":
       return isId(raw.id) ? { k: "poke", id: raw.id } : undefined;
+    case "find":
+      return isFindId(raw.id) ? { k: "find", id: raw.id } : undefined;
     case "sync": {
       if (!isRecord(raw.s)) return undefined;
       const states = Object.fromEntries(Object.entries(raw.s).filter((entry): entry is [string, number] => isId(entry[0]) && isNumber(entry[1])));

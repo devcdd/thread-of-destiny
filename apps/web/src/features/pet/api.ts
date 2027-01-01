@@ -1,3 +1,4 @@
+import type { IFind, IFound } from "@/features/pet/meet/finds";
 import type { TMinigame } from "@/features/pet/meet/minigame";
 import type { THomeItem } from "@/features/pet/room/homePlan";
 import type { IRoomEdit } from "@/features/pet/room/roomPlan";
@@ -153,6 +154,12 @@ export const getMeetTalks = (before?: number) => request<IMeetTalkPage>(`/api/pe
 
 /** 만나기에서 한 말을 남긴다. 상대에게 푸시는 가지 않는다 */
 export const sendMeetTalk = ({ id, body }: { id: string; body: string }) => request<IMeetTalk>("/api/pet/meet/talks", { method: "POST", body: JSON.stringify({ id, body }) });
+
+/** 둘이 만나기에서 찾은 것. 처음 찾은 차례다 */
+export const getMeetFinds = () => request<{ finds: IFind[] }>("/api/pet/meet/finds");
+
+/** 찾을 수 있는 놀 것을 썼다. 무엇을 찾았는지는 서버가 뽑고, 너무 자주 보내면 429가 온다 */
+export const postMeetFind = (used: { venue: string; toy: string }) => request<IFound>("/api/pet/meet/finds", { method: "POST", body: JSON.stringify(used) });
 
 /** 둘이 함께 꾸미는 우리 방. 그리기 전에 sanitizeRoom으로 거른다 */
 export const getSharedRoom = () => request<unknown>("/api/pet/room");

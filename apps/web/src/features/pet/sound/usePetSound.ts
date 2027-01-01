@@ -15,7 +15,9 @@ export const usePetSound = (isQuiet: boolean) => {
   const isShown = useIsScreenActive();
   const isAllowed = canMakeSound({ isOn, isWorkMode, isQuiet, isShown });
   useEffect(() => {
-    petSound.setAllowed(isAllowed);
+    // 만나기에서 나오면 두 화면의 효과가 함께 돈다. 떠나는 화면은 끄는 일을 뒷정리에서만 해야 돌아온 화면이 켠 소리를 다시 끄지 않는다.
+    if (!isAllowed) return;
+    petSound.setAllowed(true);
     return () => petSound.setAllowed(false);
   }, [isAllowed]);
   return {

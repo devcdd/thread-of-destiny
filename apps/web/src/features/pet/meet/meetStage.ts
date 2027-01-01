@@ -4,6 +4,7 @@ import { FACES, holdingOf } from "@/features/pet/petStage";
 import { figureOf } from "@/features/pet/rig";
 import { createMarks } from "@/features/pet/stageMarks";
 import { bathLookOf } from "./bathLook";
+import type { TFindId } from "./finds";
 import { createFootsteps } from "./footsteps";
 import type { TSky } from "@/features/pet/stageRoom";
 import { createMeetPainter, TITLE_DELAY, type IMeetFrame, type IMeetGpu, type IShownActor } from "./meetPainter";
@@ -54,6 +55,7 @@ export type TMeetEvent =
   | { k: "toy"; id: string; v: number }
   | { k: "ball"; x: number; g: number; vx: number; vg: number; vz: number }
   | { k: "poke"; id: string }
+  | { k: "find"; id: TFindId }
   | { k: "sync"; s: Record<string, number> }
   | { k: "link"; on: 0 | 1 }
   /** 손을 잡은 채 제 뜻으로 걷기 시작했거나 멈췄다 */
@@ -104,6 +106,10 @@ export interface IMeetEvents {
   /** 상대 캐릭터를 안거나 쓰다듬어서 돌보기로 셀 때 */
   onCare: (action: "hug" | "pat" | "love") => void;
   onHaptic: IWorld["haptic"];
+  /** 내가 놀 것을 썼을 때. 줍도감에 넣을 것을 찾은 것인지는 받는 쪽이 가린다 */
+  onUse: (venue: TVenueId, toyId: string, value: number) => void;
+  /** 같은 장소에 있는 상대가 줍도감에 넣을 것을 찾았을 때 */
+  onMateFind: (id: TFindId) => void;
 }
 
 const DUO_ACTS: Record<TDuo, readonly [mine: Parameters<TActor["begin"]>[0], theirs: Parameters<TActor["begin"]>[0]]> = {
@@ -553,6 +559,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     const value = scene.use(toy, myWorld);
     events.onHaptic("soft");
     events.onSend({ k: "toy", id: toy.id, v: value });
+    events.onUse(venueId, toy.id, value);
   };
 
   /** 앉아 있는 동안 우리 방의 가구가 옮겨지거나 치워지면 일어난다. 상대는 제 화면에서 일어난 자리를 곧 보내온다 */
@@ -687,6 +694,9 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         break;
       case "poke":
         scene.pokeNamed(event.id, mateWorld);
+        break;
+      case "find":
+        events.onMateFind(event.id);
         break;
       case "sync": {
         // 서로 자기 상태를 보내서, 더 쌓은 모래성과 켜 둔 모닥불 쪽으로 맞춘다.

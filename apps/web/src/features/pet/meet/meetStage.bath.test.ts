@@ -23,7 +23,7 @@ const pool = spa.pools![0]!;
 const enter = () => {
   const hud: Partial<IMeetHud> = {};
   const flushed = vi.fn();
-  const stage = createMeetStage(stubCanvas(), { onHud: next => Object.assign(hud, { verb: undefined }, next), onSend() {}, onFlush: flushed, onCare() {}, onHaptic() {} }, "spa", false, false);
+  const stage = createMeetStage(stubCanvas(), { onHud: next => Object.assign(hud, { verb: undefined }, next), onSend() {}, onFlush: flushed, onCare() {}, onHaptic() {}, onUse() {}, onMateFind() {} }, "spa", false, false);
   const weather = { kind: "clear", night: false } as const;
   stage.set({ me: sanitizeCharacter(undefined), mate: sanitizeCharacter(undefined), names: { me: "나", mate: "상대" }, givesWay: false, homes, weather: { mine: weather, partner: weather }, isLoaded: true } as never);
   run(12);

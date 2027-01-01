@@ -8,6 +8,7 @@ import { sanitizeHome } from "@/features/pet/home";
 import { openMeetLink, type TMeetLink } from "@/features/pet/meet/meetLink";
 import { createMeetStage, type IMeetHud, type IMeetInput, type TMeetStage } from "@/features/pet/meet/meetStage";
 import { bubbleTextOf } from "@/features/pet/meet/talk";
+import { useFinding } from "@/features/pet/meet/useFinding";
 import { useMeetGpu } from "@/features/pet/meet/useMeetGpu";
 import { useMeetTalk } from "@/features/pet/meet/useMeetTalk";
 import { useMinigame } from "@/features/pet/meet/useMinigame";
@@ -17,6 +18,7 @@ import { usePet } from "@/features/pet/queries";
 import { furnishedOf } from "@/features/pet/room/homePlan";
 import { OUR_ROOM } from "@/features/pet/room/roomPlan";
 import { useSharedRoom } from "@/features/pet/room/useSharedRoom";
+import { usePetSound } from "@/features/pet/sound/usePetSound";
 import type { IMe } from "@/shared/api/types";
 import { usePageVisible } from "@/shared/hooks/usePageVisible";
 import { colorsOf } from "@/shared/lib/colors";
@@ -30,6 +32,9 @@ import { goBackOr } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
 import { cx, TAP_AREA } from "@/shared/ui/ui";
 import { sanitizeCharacter, withGender } from "./Character";
+import { FindBookIcon } from "./FindArt";
+import { FindCard } from "./FindCard";
+import { FindSheet } from "./FindSheet";
 import { LevelUpSplash, type ILevelUp } from "./LevelUpSplash";
 import { MeetDock } from "./MeetDock";
 import { BellIcon, MapIcon } from "./MeetIcons";
@@ -65,9 +70,10 @@ export const MeetPage = ({ me, startAt }: { me: IMe; startAt?: TVenueId }) => {
   const petQuery = usePet();
   const pet = petQuery.data;
   const leave = goBackOr("/gifts/pet");
+  const { onPointerDownCapture } = usePetSound(me.quietMode ?? false);
   return (
     // 대화의 키보드가 올라오면 --kb만큼 줄여서 입력칸이 키보드 바로 위에 오고 두 캐릭터도 그 위에 남는다.
-    <main className="game-page relative mx-auto h-[calc(100dvh-var(--kb,0px))] max-w-3xl overflow-hidden bg-[#bfe0f6]">
+    <main onPointerDownCapture={onPointerDownCapture} className="game-page relative mx-auto h-[calc(100dvh-var(--kb,0px))] max-w-3xl overflow-hidden bg-[#bfe0f6]">
       <h1 className="sr-only">만나기</h1>
       {pet ? (
         <MeetGame pet={pet} me={me} startAt={startAt ?? "myHome"} onLeave={leave} />
@@ -95,6 +101,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
   const [isPicking, setIsPicking] = useState(false);
   const [isChoosing, setIsChoosing] = useState(false);
   const [isDecorating, setIsDecorating] = useState(false);
+  const [isBookOpen, setIsBookOpen] = useState(false);
   const [line, setLine] = useState("");
   const [hasHint, setHasHint] = useState(true);
   const isActive = useIsScreenActive();
@@ -115,6 +122,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
   const mine = pet.mine;
   const minigame = useMinigame({ stageRef, partnerName, onStale: () => linkRef.current?.flush() });
   const { board, invite } = minigame;
+  const finding = useFinding({ onShare: id => linkRef.current?.push({ k: "find", id }) });
   // 미니게임을 하는 동안에는 판이 그 자리를 쓰고, 접으면 열어 두었던 대화로 돌아온다.
   const isTalkOpen = isTalking && !minigame.isOpen;
   const isKeyboardOpen = useKeyboardOpen();
@@ -155,9 +163,9 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
     [JSON.stringify([mine?.character, mine?.gender, mine?.name, mine?.home, mine?.homeItems, pet.character, pet.gender, pet.name, pet.home, pet.homeItems, weather]), room, !!ours.query.data, me.user.id, me.user.nickname, me.partner?.id, partnerName],
   );
 
-  const handlers = useRef({ care: care.mutate, onGame: minigame.receive });
+  const handlers = useRef({ care: care.mutate, onGame: minigame.receive, onUse: finding.use, onMateFind: finding.showMate });
   useLayoutEffect(() => {
-    handlers.current = { care: care.mutate, onGame: minigame.receive };
+    handlers.current = { care: care.mutate, onGame: minigame.receive, onUse: finding.use, onMateFind: finding.showMate };
   });
 
   useLayoutEffect(() => {
@@ -170,6 +178,8 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
         onFlush: () => linkRef.current?.flush(),
         onCare: action => handlers.current.care({ action }),
         onHaptic: haptic,
+        onUse: (...used) => handlers.current.onUse(...used),
+        onMateFind: id => handlers.current.onMateFind(id),
       },
       startAt,
       reducesMotion(),
@@ -228,7 +238,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
   // 꾸미는 사이에 상대가 받아서 게임이 시작되면 판이 꾸미기 화면에 가려진다.
   if (isDecorating && minigame.isOpen) setIsDecorating(false);
 
-  const isCovered = isPicking || isChoosing || isDecorating || minigame.isOpen;
+  const isCovered = isPicking || isChoosing || isDecorating || isBookOpen || minigame.isOpen;
   useEffect(() => {
     if (isCovered || !isOn) return;
     const held = new Set<string>();
@@ -302,7 +312,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
         {/* 키보드가 올라오면 장면이 낮아져서 말풍선이 이 버튼들 뒤로 들어간다. */}
         {!minigame.isOpen && !(isTalkOpen && isKeyboardOpen) && (
           <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] *:pointer-events-auto">
-            <DoodleButton label="나가기" onClick={onLeave}>
+            <DoodleButton label="나가기" className="shrink-0" onClick={onLeave}>
               <DoorIcon className="size-8" />
             </DoodleButton>
             <button
@@ -317,6 +327,18 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
               <span className="truncate">{venueLabelOf(hud.venue, partnerName)}</span>
             </button>
             <div className="ml-auto flex shrink-0 items-center gap-2">
+              {/* 우리 방에는 찾을 것이 없고, 꾸미기와 나란히 놓으면 장소 이름이 잘린다. */}
+              {hud.venue !== "ourRoom" && (
+                <DoodleButton
+                  label="줍도감"
+                  onClick={() => {
+                    haptic("selection");
+                    setIsBookOpen(true);
+                  }}
+                >
+                  <FindBookIcon className="size-8" />
+                </DoodleButton>
+              )}
               {hud.venue === "ourRoom" && (
                 <button
                   type="button"
@@ -360,7 +382,18 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
           board && !minigame.isOpen && <MinigameChip game={board} onOpen={minigame.unfold} />
         )}
 
-        {hasHint && !isTalking && !invite && !board && (
+        {finding.shown && (
+          <FindCard
+            key={finding.shown.key}
+            find={finding.shown}
+            partnerName={partnerName}
+            // 미니게임의 초대나 접어 둔 판이 있으면 그 아래에 띄워서 답하는 버튼을 가리지 않는다.
+            className={invite || board ? "top-[calc(max(0.75rem,env(safe-area-inset-top))+8rem)]" : "top-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)]"}
+            onClose={finding.dismiss}
+          />
+        )}
+
+        {hasHint && !isTalking && !invite && !board && !finding.shown && (
           <p className="pointer-events-none absolute inset-x-0 top-[calc(max(0.75rem,env(safe-area-inset-top))+4rem)] z-10 mx-auto w-fit max-w-[calc(100%-1.5rem)] rounded-full bg-[#4a2f28]/80 px-4 py-2 text-center text-[0.82rem] text-white shadow-[inset_0_1px_0_rgb(255_255_255/0.25),0_4px_10px_rgb(58_34_24/0.3)]">
             조이스틱으로 걷거나, 가고 싶은 곳을 눌러요
           </p>
@@ -467,6 +500,8 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
           <MinigameInvite game={invite} partnerName={partnerName} isPending={minigame.isPending} onAccept={() => void minigame.accept()} onQuit={() => void minigame.quit()} />
         </div>
       )}
+
+      {isBookOpen && <FindSheet here={hud.venue} partnerName={partnerName} onGo={id => stageRef.current?.travel(id)} onClose={() => setIsBookOpen(false)} />}
 
       {isPicking && (
         <VenueSheet

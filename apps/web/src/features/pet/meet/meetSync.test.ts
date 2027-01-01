@@ -13,6 +13,8 @@ describe("readMeetEvent", () => {
     expect(readMeetEvent({ k: "toy", id: "castle", v: 2 })).toEqual({ k: "toy", id: "castle", v: 2 });
     expect(readMeetEvent({ k: "toy", id: "castle" })).toBeUndefined();
     expect(readMeetEvent({ k: "poke", id: "<b>" })).toBeUndefined();
+    expect(readMeetEvent({ k: "find", id: "pearlShell" })).toEqual({ k: "find", id: "pearlShell" });
+    expect(readMeetEvent({ k: "find", id: "dragon" })).toBeUndefined();
     expect(readMeetEvent({ k: "link", on: 1 })).toEqual({ k: "link", on: 1 });
     expect(readMeetEvent({ k: "link", on: true })).toBeUndefined();
     expect(readMeetEvent({ k: "lead", on: 1 })).toEqual({ k: "lead", on: 1 });

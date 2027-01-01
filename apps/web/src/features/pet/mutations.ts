@@ -1,6 +1,7 @@
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { askPet, callMeet, carePet, checkoutPetItems, claimPetLevelReward, drainPetGauge, editSharedRoom, pickPetGender, postMinigame, putPartnerCharacter, putPartnerHome, renamePet, replyPetMood, sendMeetTalk, setPetMood, swapPetGender, thankPetMakeover, type IMeetTalk, type IPet, type TPetAction, type TPetGender, type TPetMood, type TPetMoodReply } from "./api";
+import { askPet, callMeet, carePet, checkoutPetItems, claimPetLevelReward, drainPetGauge, editSharedRoom, pickPetGender, postMeetFind, postMinigame, putPartnerCharacter, putPartnerHome, renamePet, replyPetMood, sendMeetTalk, setPetMood, swapPetGender, thankPetMakeover, type IMeetTalk, type IPet, type TPetAction, type TPetGender, type TPetMood, type TPetMoodReply } from "./api";
 import { type IGifts } from "@/features/gifts/api";
+import { withFound, type IFind } from "@/features/pet/meet/finds";
 import { withTalk, type TTalkPages } from "@/features/pet/meet/talk";
 import { sanitizeRoom, type IRoom, type IRoomEdit } from "@/features/pet/room/roomPlan";
 import { queryKeys } from "@/shared/api/queryClient";
@@ -172,6 +173,26 @@ export const useSendMeetTalkMutation = ({ onSaid, onFailed }: { onSaid: (talk: I
       onSaid(talk);
     },
     onError: (error, { body }) => onFailed(error, body),
+  });
+};
+
+/** 만나기에서 놀 것을 써서 무엇을 찾았는지 묻는다. 놀이는 화면에서 이미 끝나서 실패해도 알리지 않는다 */
+export const useMeetFindMutation = () => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: postMeetFind,
+    scope: { id: "meet-find" },
+    onSuccess: async found => {
+      // 찾기 전에 시작된 다시 받기는 방금 찾은 것을 빼고 와서 덮을 수 있다. 버리고 아래에서 새로 받는다.
+      const wasFetching = client.isFetching({ queryKey: queryKeys.meetFinds }) > 0;
+      if (wasFetching) await client.cancelQueries({ queryKey: queryKeys.meetFinds });
+      client.setQueryData<IFind[]>(queryKeys.meetFinds, finds => finds && withFound(finds, found, new Date().toISOString()));
+      if (wasFetching) void client.invalidateQueries({ queryKey: queryKeys.meetFinds });
+      if (found.reward > 0) {
+        patchPet(client, prev => ({ ...prev, points: found.points }));
+        syncGifts(client, found.points);
+      }
+    },
   });
 };
 
