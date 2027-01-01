@@ -143,6 +143,22 @@ func TestWaterOnceADayEach(t *testing.T) {
 	}
 }
 
+// 자정 앞에 보낸 물이 자정 뒤에 준 물보다 늦게 처리돼도, 오늘 준 것이 어제로 되돌아가서 또 줄 수 있게 되면 안 된다.
+func TestLateWaterFromYesterdayIsRefused(t *testing.T) {
+	a := newDBApp(t)
+	me, _ := newTestCouple(t, a)
+	growTo(t, a, me, "pumpkin", 0)
+	move := clockAt(a, time.Date(2027, 1, 2, 0, 0, 0, 0, core.KST))
+	water(t, a, me)
+	move(-time.Millisecond)
+	wantCode(t, a.HandleWaterGarden, me, "", http.StatusConflict)
+	move(time.Minute)
+	wantCode(t, a.HandleWaterGarden, me, "", http.StatusConflict)
+	if got := gardenOf(t, a, me); got.Growth != 1 || !got.Watered.Mine {
+		t.Fatalf("오늘 준 한 번만 남아야 합니다: %+v", got)
+	}
+}
+
 func TestBothWaterAtTheSameTime(t *testing.T) {
 	a := newDBApp(t)
 	me, you := newTestCouple(t, a)

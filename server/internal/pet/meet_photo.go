@@ -163,9 +163,10 @@ func (a *Service) HandleKeepMeetPhoto(w http.ResponseWriter, r *http.Request) er
 		return httpx.Error(http.StatusConflict, fmt.Sprintf("사진첩이 가득 찼어요. 둘이 합쳐 %d장까지 남길 수 있으니 사진을 지우고 다시 남겨 주세요", meetPhotoMax))
 	}
 	day := core.DayOf(now)
+	// 자정 앞에 보낸 사진이 늦게 처리되면 오늘 수로 센다.
 	tag, err := tx.Exec(ctx, `insert into meet_photo_days as d (user_id, day, count) values ($1, $2, 1)
-		on conflict (user_id) do update set day = excluded.day, count = case when d.day = excluded.day then d.count + 1 else 1 end
-		where d.day <> excluded.day or d.count < $3`, u.ID, day, meetPhotoDaily)
+		on conflict (user_id) do update set day = greatest(d.day, excluded.day), count = case when d.day >= excluded.day then d.count + 1 else 1 end
+		where d.day < excluded.day or d.count < $3`, u.ID, day, meetPhotoDaily)
 	if err != nil {
 		return err
 	}

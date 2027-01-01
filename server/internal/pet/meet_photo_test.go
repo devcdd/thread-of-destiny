@@ -164,3 +164,25 @@ func TestMeetPhotoLimits(t *testing.T) {
 		t.Fatalf("자리가 나고 날이 바뀌면 다시 남겨야 한다: %d %s", rec.Code, rec.Body)
 	}
 }
+
+// 자정 앞에 보낸 사진이 자정 뒤에 남긴 사진보다 늦게 처리되면 오늘 수로 센다. 날짜를 되돌리면 오늘 센 수가 사라진다.
+func TestLateMeetPhotoCountsForToday(t *testing.T) {
+	a := newPhotoApp(t)
+	me, _ := newTestCouple(t, a)
+	midnight := time.Date(2027, 1, 2, 0, 0, 0, 0, core.KST)
+	now := midnight.Add(-time.Millisecond)
+	a.Now = func() time.Time { return now }
+	if _, err := a.DB.Exec(context.Background(), `insert into meet_photo_days (user_id, day, count) values ($1, '2027-01-02', $2)`, me.ID, meetPhotoDaily-1); err != nil {
+		t.Fatal(err)
+	}
+	body := snapOf(t, 40)
+	if rec := snap(a, me, 1, "park", body); rec.Code != http.StatusCreated {
+		t.Fatalf("아직 한 장 남았다: %d %s", rec.Code, rec.Body)
+	}
+	for _, at := range []time.Time{now, midnight} {
+		now = at
+		if rec := snap(a, me, 2, "park", body); rec.Code != http.StatusTooManyRequests {
+			t.Fatalf("%v: 오늘 남길 수를 넘겼다: %d %s", at, rec.Code, rec.Body)
+		}
+	}
+}

@@ -192,9 +192,10 @@ func (a *Service) HandleAddKeepsake(w http.ResponseWriter, r *http.Request) erro
 // claimKeepsake는 오늘 남긴 수를 하나 올리고, 이미 다 남겼으면 429로 답할 오류를 준다. 두 기기에서 동시에 남겨도 줄을 잠그고 세어서 넘지 않는다.
 func claimKeepsake(ctx context.Context, q core.Execer, userID, name string, kind keepsakeKind, now time.Time) error {
 	day := core.DayOf(now)
+	// 자정 앞에 보낸 글이 늦게 처리되면 오늘 수로 센다.
 	tag, err := q.Exec(ctx, `insert into meet_keepsake_days as d (user_id, kind, day, count) values ($1, $2, $3, 1)
-		on conflict (user_id, kind) do update set day = excluded.day, count = case when d.day = excluded.day then d.count + 1 else 1 end
-		where d.day <> excluded.day or d.count < $4`, userID, name, day, kind.daily)
+		on conflict (user_id, kind) do update set day = greatest(d.day, excluded.day), count = case when d.day >= excluded.day then d.count + 1 else 1 end
+		where d.day < excluded.day or d.count < $4`, userID, name, day, kind.daily)
 	if err != nil {
 		return err
 	}

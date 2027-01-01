@@ -196,8 +196,9 @@ func (a *Service) HandleWaterGarden(w http.ResponseWriter, r *http.Request) erro
 	if bed.isGrown() {
 		return httpx.Error(http.StatusConflict, "이미 다 자랐어요. 이제 거둘 수 있어요")
 	}
+	// 자정 앞에 보낸 요청이 늦게 처리돼도 오늘 준 것을 어제로 되돌리지 않는다.
 	tag, err := tx.Exec(ctx, `insert into meet_garden_waters as w (couple_id, user_id, day) values ($1, $2, $3)
-		on conflict (couple_id, user_id) do update set day = excluded.day where w.day <> excluded.day`, u.CoupleID, u.ID, day)
+		on conflict (couple_id, user_id) do update set day = excluded.day where w.day < excluded.day`, u.CoupleID, u.ID, day)
 	if err != nil {
 		return err
 	}

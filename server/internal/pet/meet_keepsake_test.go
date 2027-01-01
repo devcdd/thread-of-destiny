@@ -195,6 +195,25 @@ func indexOfID(t *testing.T, id string) int {
 	return n
 }
 
+// 자정 앞에 보낸 글이 자정 뒤에 남긴 글보다 늦게 처리되면 오늘 수로 센다. 날짜를 되돌리면 오늘 센 수가 사라진다.
+func TestLateKeepsakeCountsForToday(t *testing.T) {
+	a := newDBApp(t)
+	me, _ := newTestCouple(t, a)
+	midnight := time.Date(2027, 1, 2, 0, 0, 0, 0, core.KST)
+	now := midnight.Add(-time.Millisecond)
+	a.Now = func() time.Time { return now }
+	if _, err := a.DB.Exec(context.Background(), `insert into meet_keepsake_days (user_id, kind, day, count) values ($1, 'wish', '2027-01-02', $2)`, me.ID, keepsakeKinds["wish"].daily-1); err != nil {
+		t.Fatal(err)
+	}
+	leave(t, a, me, 1, "wish", "소원")
+	for _, at := range []time.Time{now, midnight} {
+		now = at
+		if rec := call(a.HandleAddKeepsake, me, keepsakeBody(2, "wish", "소원")); rec.Code != http.StatusTooManyRequests {
+			t.Fatalf("%v: 오늘 남길 수를 넘겼습니다: %d %s", at, rec.Code, rec.Body)
+		}
+	}
+}
+
 func TestOnlyTheWriterDeletes(t *testing.T) {
 	a := newDBApp(t)
 	me, you := newTestCouple(t, a)
