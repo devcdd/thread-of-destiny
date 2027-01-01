@@ -82,7 +82,7 @@ export const mirror: TChore = grip =>
       m.hand("near", m.path([[0.1, m.hang("near")], [0.6, m.body(36, 92)], [1, hair], [2.9, hair], [3.5, m.body(18, 88)], [5.5, m.body(18, 88)], [6.2, m.hang("near")]]), { elbow: 0.9, layer: 1, hz: 10 });
       m.hand("far", m.path([[0.5, m.hang("far")], [0.9, m.body(-32, 92)], [1.3, m.body(-M.a - 2, 42 + 3 * down)], [2.9, m.body(-M.a - 2, 42)], [3.5, m.body(-15, 108)], [5.5, m.body(-15, 108)], [6.2, m.hang("far")]]), { elbow: 0.7, layer: 1 });
       if (m.passed(4.1)) m.emit("sparkle", m.body(24, 16), { vx: 10, vy: -22, size: 0.8 });
-      m.face(pose > 0.5 ? "happy" : comb > 0.5 ? "focus" : undefined);
+      m.face(pose > 0.5 ? "proud" : comb > 0.5 ? "focus" : undefined);
     },
     { hit: 1 },
   );
@@ -481,7 +481,7 @@ export const paint: TChore = grip =>
       }
       if (m.passed(8.9)) grip.poke();
       m.look(grip.at, m.hold(0, 9.4, 0.3, 0.4));
-      m.face(check > 0.4 ? "munch" : t > 9.2 && t < seconds - 0.3 ? "happy" : brush > 0.6 ? "focus" : undefined);
+      m.face(check > 0.4 ? "smile" : t > 9.2 && t < seconds - 0.3 ? "proud" : brush > 0.6 ? "focus" : undefined);
     },
     { hit: 1.3 },
   );
@@ -523,7 +523,7 @@ export const straighten: TChore = grip =>
       m.hand("far", raise(m, "far", [2.9, 3.6, 4.9, 5.7], m.body(-15, 110)), { elbow: 0.45 });
       if (m.passed(1.45) || m.passed(2.4)) grip.poke();
       m.look(grip.at, m.hold(0, 5.1, 0.3, 0.4));
-      m.face(check > 0.6 && t > 4 ? "happy" : touch > 0.5 ? "focus" : undefined);
+      m.face(check > 0.6 && t > 4 ? "proud" : touch > 0.5 ? "focus" : undefined);
     },
     { hit: 1.2 },
   );
@@ -565,7 +565,7 @@ export const wipe: TChore = grip =>
       if (size > 0) m.carry("near", CLOTH, { scale: size, follow: 0, grip: "cover", y: 2 });
       if (m.passed(5.2)) m.emit("sparkle", spot(m, grip, 0, -8), { vy: -12, size: 0.9 });
       m.look(grip.at, m.hold(0, 5.5, 0.3, 0.4));
-      m.face(huff > 0.4 ? "yum" : t > 5.3 && t < seconds - 0.3 ? "happy" : scrub > 0.6 ? "focus" : undefined);
+      m.face(huff > 0.4 ? "yum" : t > 5.3 && t < seconds - 0.3 ? "proud" : scrub > 0.6 ? "focus" : undefined);
     },
     { hit: 1.3 },
   );

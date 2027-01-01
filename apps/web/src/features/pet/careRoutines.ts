@@ -217,7 +217,7 @@ const cupped = (isShy: boolean) => (body: ICareBody): IRoutine => ({
     const on = 1 - m.span(end - 0.42, end - 0.04);
     const beat = Math.sin((t - 0.24) * (isShy ? 9 : 7.4)) * m.hold(0.24, end - 0.46, 0.2, 0.2);
     m.pose({ bend: 2.6 * beat, lean: 0.03 * beat, tilt: (isShy ? 0.1 : 0.04) * on + 0.07 * beat, crouch: (isShy ? 4 : 1.5) * on, rise: isShy ? 0 : 2.2 * Math.abs(beat), headY: 1.2 * on, pitch: (isShy ? 0.34 : -0.06) * on, yaw: isShy ? -0.3 * on : 0 });
-    m.face(t < end - 0.24 ? (isShy ? "yum" : "happy") : undefined);
+    m.face(t < end - 0.24 ? (isShy ? "shy" : "happy") : undefined);
     for (const hand of HANDS) {
       if (!body.isFree(hand)) continue;
       const hang = m.hang(hand);
@@ -301,7 +301,7 @@ const bask = (body: ICareBody): IRoutine => ({
     const rub = Math.sin((t - 0.5) * 8) * touch;
     const sway = Math.sin(t * 2.6) * on;
     m.pose({ pitch: -0.2 * look + 0.12 * touch, tilt: m.side * (0.05 * look + 0.1 * touch + 0.015 * rub), bend: 1.5 * sway, lean: 0.01 * sway, headY: 1.1 * touch, crouch: 1.4 * on, stretch: 0.01 * look });
-    m.face(t < 0.5 ? "happy" : t < end - 0.3 ? "yum" : undefined);
+    m.face(t < 0.5 ? "happy" : t < end - 0.3 ? "tender" : undefined);
     if (touch > 0.7) m.shut();
     if (HANDS.every(body.isFree)) {
       const hang = m.hang("near");
@@ -348,7 +348,7 @@ const hug = (body: ICareBody): IRoutine => ({
       },
       6,
     );
-    m.face(isSad && t < HUG_WRAP + 0.3 ? "crying" : t < HUG_OPEN + 0.1 || left < 0.3 ? "happy" : "yum");
+    m.face(isSad && t < HUG_WRAP + 0.3 ? "crying" : t < HUG_OPEN + 0.1 ? "happy" : left < 0.5 ? "shy" : "tender");
     if (wrapped > 0.5) m.shut();
     for (const hand of HANDS) {
       const isNear = hand === "near";
@@ -410,7 +410,7 @@ const love = (body: ICareBody): IRoutine => ({
       pitch: 0.42 * gather + 0.16 * (out - Math.max(0, give)) - 0.12 * give,
     });
     m.step("near", { x: 4 * Math.max(0, give), y: -3 * Math.max(0, give) + 7 * pulse(t, LOVE_GIVE - 0.14, 0.24) });
-    m.face(t < 0.28 ? "yum" : t < LOVE_GIVE - 0.16 ? "eager" : "happy");
+    m.face(t < 0.28 ? "shy" : t < LOVE_GIVE - 0.16 ? "eager" : left > 0.5 ? "happy" : "shy");
     if (gather > 0.6) m.shut();
 
     const chest = m.body(0, 84);

@@ -8,7 +8,7 @@ import { clamp, springTo, type ISpring } from "./timing";
 
 export type TFace =
   | "surprised" | "dizzy" | "ouch" | "pinched" | "happy" | "sleepy" | "crying" | "bite" | "munch" | "focus" | "wince" | "eager" | "yum" | "drowsy" | "asleep"
-  | "smile" | "tender" | "shy" | "proud" | "sulky";
+  | "smile" | "tender" | "shy" | "proud" | "sulky" | "kiss";
 
 export const FACES: Record<TFace, Partial<ICharacterSpec>> = {
   surprised: { eyes: "big", mouth: "open" },
@@ -34,6 +34,7 @@ export const FACES: Record<TFace, Partial<ICharacterSpec>> = {
   shy: { eyes: "shy", mouth: "bashful" },
   proud: { eyes: "smile", mouth: "beam" },
   sulky: { eyes: "sulky", mouth: "pout" },
+  kiss: { eyes: "dot", mouth: "peck" },
 };
 
 /** 그림을 바꾸지 않고 얼굴에 더하는 힘 */
@@ -129,8 +130,8 @@ export interface IExpressionCue {
   isStill: boolean;
 }
 
-/** 깜빡임과 눈길만 쓰는 난수. 돌아다닐 데를 고르는 난수와 나눠서, 얼굴을 고쳐도 몸이 하는 일은 그대로다 */
-const dice = (seed: number) => {
+/** 표정과 눈길만 쓰는 난수. 돌아다닐 데를 고르는 난수와 나눠서, 얼굴을 고쳐도 몸이 하는 일은 그대로다 */
+export const dice = (seed: number) => {
   let state = Math.floor(seed * 1e4) | 1;
   return () => {
     state = (Math.imul(state ^ (state >>> 15), state | 1) + 0x6d2b79f5) | 0;

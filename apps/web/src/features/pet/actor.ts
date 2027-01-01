@@ -7,6 +7,7 @@ import { careRoutineOf, type ICareBody, type TCareRoutine } from "./careRoutines
 import type { IPoint } from "./ink";
 import { clamp, ease, easeBack, easeIn, easeOut, pulse, springTo, track, type ISpring } from "./timing";
 import { footShift } from "./turn";
+import { faceOfAct } from "./actFaces";
 import { createExpression, type TFace } from "./expression";
 
 export { springTo, type ISpring };
@@ -262,7 +263,7 @@ const FIVE_APART = 94;
 /** 안거나 입술이 닿는 때(초) */
 export const HUG_AT = 0.52;
 /** 안은 팔을 푸는 때(초) */
-const HUG_END = 2.5;
+export const HUG_END = 2.5;
 export const KISS_AT = 0.5;
 const HUG_LIFT = 20;
 /** 들어 올린 상대를 내려놓는 때(초) */
@@ -2829,7 +2830,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       headTo: { x: left("yaw") + 0.6 * left("turn", "headTurn"), y: left("pitch") },
       look: { x: target.yaw, y: target.pitch },
       chase: finger && { x: (finger.x - CENTER.x) / CHASE, y: (finger.y - M.ecy) / CHASE },
-      isIdle: mode === "free" && !act && !goal && !drive && !jump,
+      isIdle: mode === "free" && !act && !goal && !drive && !jump && !onlook?.isOn,
       isTired: mind.energy < 30,
       isShut: shut,
       canSpeak: act?.name !== "eat" && act?.name !== "sleep" && !MOUTH_BUSY.has(act?.show?.shown.face ?? "happy"),
@@ -2994,16 +2995,9 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       if (mode === "pinched" && pose.pulls[0] && Math.hypot(pose.pulls[0].dx, pose.pulls[0].dy) > 7) return grab && grab.rubs >= 2 ? "happy" : "pinched";
       if (mode === "held") return mind.isDown ? "crying" : grab!.heldFor < 2.6 ? "surprised" : undefined;
       if (mode === "air") return mind.isDown ? "crying" : "surprised";
-      if (act?.name === "hop" || (act?.name === "wave" && act.t > 0.25) || act?.name === "land" || act?.name === "cheer" || act?.name === "dance" || act?.name === "show") return "happy";
-      if (act?.name === "embrace") return act.duet?.variant === 2 && !act.duet.isLead && act.t > HUG_AT - 0.1 && act.t < HUG_AT + 0.4 ? "surprised" : "happy";
-      if (act?.name === "five" || act?.name === "caress") return "happy";
-      if (act?.name === "petted") return act.duet?.variant === 2 && act.t > 0.5 && act.t < 2.12 ? "pinched" : "happy";
-      if (act?.name === "blush" && act.duet && act.duet.variant % DUET_VARIANTS.kiss === 0 && act.t > KISS_AT) return act.t < KISS_AT + 0.9 ? "surprised" : "happy";
-      if ((act?.name === "kiss" || act?.name === "blush") && act.t > 1.25) return "happy";
-      if (act?.name === "yawn") return "sleepy";
-      if (act?.name === "love" && !act.show) return "happy";
       if (act?.show) return act.show.shown.face;
-      return onlook?.face;
+      const acted = act && act.t >= 0 ? faceOfAct({ ...act, duet: act.duet && { isLead: act.duet.isLead, variant: act.duet.variant } }) : undefined;
+      return acted ?? onlook?.face;
     },
     setMind(next: IMindset) {
       mind = next;

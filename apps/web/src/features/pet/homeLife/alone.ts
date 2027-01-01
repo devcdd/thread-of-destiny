@@ -52,7 +52,7 @@ export const dustWall = (): IRoutine =>
     if (size > 0) m.carry("near", DUSTER, { scale: size, angle: 0.5, follow: 0.9, grip: "wrap" });
     if (on > 0.8 && m.every(0.48)) m.emit("dust", m.body(66, 30 + 62 * row), { vx: 10, vy: 12, size: 0.5 });
     m.look(m.floor(60, 150 - 80 * row), 0);
-    m.face(dusty > 0.3 ? "wince" : on > 0.5 ? "focus" : t > 5.7 && t < seconds - 0.2 ? "munch" : undefined);
+    m.face(dusty > 0.3 ? "wince" : on > 0.5 ? "focus" : t > 5.7 && t < seconds - 0.2 ? "proud" : undefined);
   });
 
 /** 옷매무새를 만지고 자락을 턴다 */
@@ -66,7 +66,7 @@ export const tidyUp = (): IRoutine =>
       const out = hand === "near" ? 1 : -1;
       m.hand(hand, m.path([[0, m.hang(hand)], [0.5, m.body(out * 13, 84)], [0.9, m.body(out * 12, 92)], [1.5, m.body(out * 13, 112), easeOut], [2, m.body(out * (17 + 5 * pat), 120)], [2.9, m.body(out * (17 + 5 * pat), 122)], [3.5, m.hang(hand)]]), { elbow: 0.42, layer: 1, hz: 11 });
     }
-    m.face(t > 2.9 && t < seconds - 0.2 ? "happy" : undefined);
+    m.face(t > 2.9 && t < seconds - 0.2 ? "proud" : undefined);
   });
 
 /** 가슴 앞에서 두 손으로 책을 받친다 */
@@ -179,7 +179,7 @@ export const restSeated = (seconds: number): IRoutine =>
       m.pose({ yaw: 0.34 * glance * on, turn: 0.2 * track((t - 0.15) % 9, [[1.4, 0], [1.9, 1], [3.6, 1], [4.1, 0], [5.6, 0], [6.1, -0.8], [7.6, -0.8], [8.2, 0]]) * on, tilt: 0.05 * Math.sin(t * 0.8) * on, bend: 1.3 * Math.sin(t * 1.1) * on, pitch: -0.05 * on });
       m.hand("far", lap(m, "far"), { elbow: 0.16 });
       m.hand("near", { x: lap(m, "near").x, y: lap(m, "near").y - 4 * pat }, { elbow: 0.16 });
-      m.face(glance > 0.8 ? "munch" : undefined);
+      m.face(glance > 0.8 ? "smile" : undefined);
     },
     { calm: [0.8, seconds - 0.8] },
   );
@@ -225,7 +225,7 @@ export const gaze = (at: { x: number; y: number }, seconds: number, isPointing =
         m.hand("far", raise(m, "far", [0.8, 1.5, total - 1.1, total - 0.3], m.body(8, M.yw + 4)), { elbow: 0.3, layer: 1 });
       }
       if (m.passed(total * 0.5)) m.emit("sparkle", m.body(22, 12), { vx: 8, vy: -16, size: 0.7 });
-      m.face(wonder > 0.5 ? "munch" : undefined);
+      m.face(wonder > 0.5 ? "smile" : undefined);
     },
     { calm: [1.9, seconds - 1.3] },
   );
