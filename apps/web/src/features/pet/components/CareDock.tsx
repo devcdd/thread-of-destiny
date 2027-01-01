@@ -35,7 +35,7 @@ interface ICarePlay {
  * 방 아래의 돌보기 줄. 채울 게이지마다 칸 하나고, 칸의 고리가 그 게이지다. 누르면 그 게이지를 채우는 돌보기가 위에 펼쳐지고,
  * 이어서 누를 수 있게 돌본 뒤에도 펼쳐 둔다
  */
-export const CareDock = ({ stats, playing, waitOf, onCare, tray, onDrain }: ICarePlay & { tray: THudTray<TCareTray>; /** 개발 서버에서만 준다 */ onDrain?: (gauge: TGaugeKey) => void }) => {
+export const CareDock = ({ stats, playing, waitOf, onCare, wanted, tray, onDrain }: ICarePlay & { tray: THudTray<TCareTray>; /** 오늘의 할 일에서 하러 온 돌보기. 펼친 판에서 짚어 준다 */ wanted?: TPetAction; /** 개발 서버에서만 준다 */ onDrain?: (gauge: TGaugeKey) => void }) => {
   const shown = CARE_TYPES.find(({ gauge, actions }) => actions.length > 1 && gauge === tray.open);
   const suggested = playing || shown ? undefined : suggestCare(stats, waitOf);
   const isBlocked = (action: TPetAction) => !!playing && playing.action !== action;
@@ -93,6 +93,7 @@ export const CareDock = ({ stats, playing, waitOf, onCare, tray, onDrain }: ICar
                 icon={info.icon}
                 isDim={wait > 0}
                 disabled={isBlocked(action)}
+                className={cx(action === wanted && "bg-(--game-accent)/45")}
                 onClick={() => onCare(info)}
                 note={wait > 0 ? waitShortOf(wait) : gain > 0 ? `+${gain}` : "가득"}
                 badge={

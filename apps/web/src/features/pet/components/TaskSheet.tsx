@@ -2,7 +2,6 @@ import type { ComponentType } from "react";
 import { navigate } from "@/app/router";
 import type { TPetAction } from "@/features/pet/api";
 import { CARE_RULES } from "@/features/pet/careRules";
-import type { TGaugeKey } from "@/features/pet/gauges";
 import type { TVenueId } from "@/features/pet/meet/venueIds";
 import { venueLabelOf } from "@/features/pet/meet/venues";
 import { usePetTasks } from "@/features/pet/queries";
@@ -35,8 +34,8 @@ interface ITaskSheetProps {
   mateAt?: string | null;
   /** 저장하지 않은 꾸미기가 있을 때 먼저 물을 수 있게, 바로 옮기지 않고 옮기는 일을 넘긴다 */
   onGo: (go: () => void) => void;
-  /** 돌보기 화면에서 하는 할 일이면 그 돌보기가 든 묶음을 펼친다 */
-  onCare: (gauge: TGaugeKey) => void;
+  /** 돌보기 화면에서 하는 할 일이면 그 돌보기가 든 묶음을 펼치고 그 칸을 짚어 준다 */
+  onCare: (action: TPetAction) => void;
   onOpenGuide: () => void;
   onClose: () => void;
 }
@@ -80,9 +79,9 @@ export const TaskSheet = ({ partnerName, mateAt, onGo, onCare, onOpenGuide, onCl
                       close();
                       onGo(() => navigate(`/gifts/pet/meet?at=${venue}`));
                     }}
-                    onCare={gauge => {
+                    onCare={action => {
                       close();
-                      onCare(gauge);
+                      onCare(action);
                     }}
                   />
                 ))}
@@ -102,14 +101,13 @@ export const TaskSheet = ({ partnerName, mateAt, onGo, onCare, onOpenGuide, onCl
 
 const GO = "game-key h-11 shrink-0 rounded-full px-4 text-[0.92rem] font-bold [--key:#ffb65c]";
 
-/** 돌보기 할 일이 채우는 게이지. 아래 줄에서 그 게이지의 묶음에 들어 있다 */
-const careGaugeOf = ({ kind }: ITaskProgress) => (kind in CARE_RULES ? CARE_RULES[kind as TPetAction].gauge : undefined);
+const careActionOf = ({ kind }: ITaskProgress) => (kind in CARE_RULES ? (kind as TPetAction) : undefined);
 
-const TaskRow = ({ task, reward, partnerName, venue, onGo, onCare }: { task: ITaskProgress; reward: number; partnerName: string; venue: TVenueId | undefined; onGo: (venue: TVenueId) => void; onCare: (gauge: TGaugeKey) => void }) => {
+const TaskRow = ({ task, reward, partnerName, venue, onGo, onCare }: { task: ITaskProgress; reward: number; partnerName: string; venue: TVenueId | undefined; onGo: (venue: TVenueId) => void; onCare: (action: TPetAction) => void }) => {
   const Icon = ICONS[task.kind] ?? TaskIcon;
   const isDone = isTaskDone(task);
   const hint = taskHintOf(task);
-  const gauge = careGaugeOf(task);
+  const action = careActionOf(task);
   return (
     <li className="game-tile flex items-center gap-3 rounded-2xl px-3 py-2.5">
       <Icon className={cx("size-10 shrink-0", isDone && "opacity-50")} />
@@ -141,8 +139,8 @@ const TaskRow = ({ task, reward, partnerName, venue, onGo, onCare }: { task: ITa
               <span className="sr-only">{josaRo(venueLabelOf(venue, partnerName))} </span>가기
             </button>
           )}
-          {gauge && (
-            <button type="button" onClick={() => onCare(gauge)} className={GO}>
+          {action && (
+            <button type="button" onClick={() => onCare(action)} className={GO}>
               <span className="sr-only">{taskLabelOf(task, partnerName)} </span>하기
             </button>
           )}

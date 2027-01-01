@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import { ApiError } from "@/shared/api/client";
-import type { IPet, TPetMood, TPetMoodReply } from "@/features/pet/api";
+import type { IPet, TPetAction, TPetMood, TPetMoodReply } from "@/features/pet/api";
 import { haptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
 import { usePetCheckoutMutation, usePutPartnerCharacterMutation, usePutPartnerHomeMutation, useRenamePetMutation, useReplyPetMoodMutation, useSwapPetGenderMutation } from "@/features/pet/mutations";
@@ -9,7 +9,7 @@ import { useToast } from "@/shared/ui/Toast";
 import { agoOf } from "@/features/pet/ago";
 import { sanitizeCharacter, withGender } from "./Character";
 import { ACTIONS } from "@/features/pet/careActions";
-import { isAllFilled } from "@/features/pet/careRules";
+import { CARE_RULES, isAllFilled } from "@/features/pet/careRules";
 import type { TGaugeKey } from "@/features/pet/gauges";
 import { CharacterEditor } from "./CharacterEditor";
 import { BackIcon, DoodleButton } from "./PetIcons";
@@ -129,13 +129,14 @@ export const PetGame = ({
   const [picks, setPicks] = useState<string[]>([]);
   const [shopStart, setShopStart] = useState<IShopStart>();
   const [isTasksOpen, setIsTasksOpen] = useState(false);
+  const [wanted, setWanted] = useState<TPetAction>();
   const [isReplying, setIsReplying] = useState(false);
   const [isRenaming, setIsRenaming] = useState(false);
   const [acquired, setAcquired] = useState<IAcquired>();
   const [isLookBuying, setIsLookBuying] = useState(false);
   const look = useDraftHistory(saved, isSameLook);
-  const savedHome = furnishedOf(sanitizeHome(pet.home), pet.homeItems);
   const [showsHair, setShowsHair] = useState(false);
+  const savedHome = furnishedOf(sanitizeHome(pet.home), pet.homeItems);
   const knowsSpots = pet.homeItems !== undefined;
   const room = useDraftHistory(savedHome, isSameFurnished);
   const { reaction, gain, stats, busyLine, waitOf, say, react, care, clear: clearCare } = useCare({ pet, loadedAt, onLevelUp });
@@ -173,6 +174,12 @@ export const PetGame = ({
   }, [startTab]);
 
   const tray = useHudTray<TCareTray>();
+  if (wanted && tray.open !== CARE_RULES[wanted].gauge) setWanted(undefined);
+  const wantCare = (action: TPetAction) => {
+    const { gauge } = CARE_RULES[action];
+    if (tray.open !== gauge) tray.toggle(gauge);
+    setWanted(action);
+  };
   const changeMode = (value: TMode) => {
     setMode(value);
     tray.close();
@@ -180,6 +187,7 @@ export const PetGame = ({
     room.reset(savedHome);
     setPicks([]);
     setShopStart(undefined);
+    setShowsHair(false);
     clearCare();
     fullView.close();
   };
@@ -187,13 +195,14 @@ export const PetGame = ({
   /** 꾸미다가 상점의 같은 분류로 바로 간다 */
   const openShop = (start: IShopStart) =>
     onAskDiscard(() => {
-    setShowsHair(false);
       changeMode("shop");
       setShopStart(start);
     });
 
   const isFilled = isAllFilled(pet.stats);
   const wasFilledRef = useRef(isFilled);
+  // 이름을 짓는 창이 덮고 있으면 알려 준 손짓을 못 보고 지나간다.
+  const isNaming = isRenaming || (asksName && !pet.name);
   // 배가 고프거나 상태를 고른 때에는 그 말이 먼저다.
   const canHint = !isNaming && !partnerMood && !bottomedGaugeOf(pet.stats) && pet.history?.length !== 0;
   const hasHintedRef = useRef(false);
@@ -201,8 +210,6 @@ export const PetGame = ({
   useEffect(() => {
     if (reaction || mode !== "care") return;
     const isJustFilled = isFilled && !wasFilledRef.current;
-  // 이름을 짓는 창이 덮고 있으면 알려 준 손짓을 못 보고 지나간다.
-  const isNaming = isRenaming || (asksName && !pet.name);
     wasFilledRef.current = isFilled;
     if (isJustFilled) return say("오늘은 이만하면 충분해, 고마워!", AMBIENT_BUBBLE_MS);
     if (!canHint || hasHintedRef.current) return;
@@ -467,7 +474,20 @@ export const PetGame = ({
               onOpenRecord={onOpenRecord}
             />
           }
-          dock={<CareDock stats={stats} playing={playing} waitOf={waitOf} onCare={info => void care(info)} tray={tray} onDrain={onDrain} />}
+          dock={
+            <CareDock
+              stats={stats}
+              playing={playing}
+              waitOf={waitOf}
+              wanted={wanted}
+              onCare={info => {
+                setWanted(undefined);
+                void care(info);
+              }}
+              tray={tray}
+              onDrain={onDrain}
+            />
+          }
           spec={shown}
           walkMate={walkMate}
           badge={
@@ -531,6 +551,7 @@ export const PetGame = ({
                 key={gifted.join()}
                 spec={look.draft}
                 onChange={look.change}
+                onHair={setShowsHair}
                 canWear={canWear}
                 priceOf={id => prices.get(id)}
                 gifted={gifted}
@@ -553,7 +574,6 @@ export const PetGame = ({
           phase={homePhase}
           key={gifted.join()}
           history={room}
-                onHair={setShowsHair}
           knowsSpots={knowsSpots}
           canUse={canWear}
           gifted={gifted}
@@ -604,7 +624,7 @@ export const PetGame = ({
           onClose={() => setIsReplying(false)}
         />
       )}
-      {isTasksOpen && <TaskSheet partnerName={partnerName} mateAt={pet.meet?.partnerAt} onGo={onAskDiscard} onCare={gauge => tray.open !== gauge && tray.toggle(gauge)} onOpenGuide={onOpenGuide} onClose={() => setIsTasksOpen(false)} />}
+      {isTasksOpen && <TaskSheet partnerName={partnerName} mateAt={pet.meet?.partnerAt} onGo={onAskDiscard} onCare={wantCare} onOpenGuide={onOpenGuide} onClose={() => setIsTasksOpen(false)} />}
     </div>
   );
 };
