@@ -1,3 +1,4 @@
+import { discard } from "@/features/pet/discard";
 import { PROP_SHADE } from "@/features/pet/gpu/propLook";
 import { boxOf, type IBox, type IInk } from "@/features/pet/ink";
 import type { ISheet } from "./landPainter";
@@ -32,11 +33,6 @@ export interface IStampFollower {
   stamp: (ctx: CanvasRenderingContext2D, sheet: ISheet, isFlat: boolean) => void;
   ground: (ctx: CanvasRenderingContext2D, top: number, soil: readonly [string, string]) => void;
 }
-
-const discard = (sheet: ISheet | undefined) => {
-  // 크기를 0으로 줄여야 iOS가 canvas 메모리를 바로 돌려준다.
-  if (sheet) sheet.image.width = sheet.image.height = 0;
-};
 
 const stamp = (ctx: CanvasRenderingContext2D, { box, image }: ISheet) => ctx.drawImage(image, box.left, box.top, box.right - box.left, box.bottom - box.top);
 
@@ -91,7 +87,7 @@ export const createStillKiln = ({ isSnowy = false }: { /** 눈이 내리는 장�
 
   const drop = () => {
     slow = undefined;
-    for (const sheet of [...sheets.values(), ...shadows.values(), ...dims.values()]) discard(sheet);
+    discard(...sheets.values(), ...shadows.values(), ...dims.values());
     sheets.clear();
     shadows.clear();
     dims.clear();

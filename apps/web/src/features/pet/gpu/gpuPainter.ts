@@ -1,6 +1,7 @@
 import type { TActor } from "@/features/pet/actor";
 import { PAT_HAND } from "@/features/pet/careFood";
 import { GLASS } from "@/features/pet/components/Scenery";
+import { emptyCanvas } from "@/features/pet/discard";
 import { CURTAINS, FLOORS, WALLS, type TFloorMaterial } from "@/features/pet/home";
 import { curledInks } from "@/features/pet/heldProp";
 import type { IInk } from "@/features/pet/ink";
@@ -164,7 +165,9 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
     ctx.scale(4, 4);
     ctx.translate(-left, -top);
     ctx.fill(new Path2D(GLASS));
-    return gpu.picture(image);
+    const picture = gpu.picture(image);
+    emptyCanvas(image);
+    return picture;
   })();
 
   const markPictures = new Map<HTMLCanvasElement, ITexture>();

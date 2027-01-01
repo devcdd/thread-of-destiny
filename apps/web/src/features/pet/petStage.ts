@@ -799,6 +799,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
       cancelAnimationFrame(frameId);
       canvasPainter.destroy();
       houseCover?.destroy();
+      house.release();
       kiln.release();
     },
     /** 좌표는 canvas 왼쪽 위에서 잰다. 돌려주는 값이 true면 손가락을 끝까지 따라간다 */

@@ -2,6 +2,7 @@ import { createElement } from "react";
 import type { IWeather } from "@/features/map/api";
 import { Floor, furnitureArtOf, ROOM_LIFT, Wall } from "./components/Scenery";
 import { springTo, type ISpring, type IWorld, type TMark } from "./actor";
+import { discard } from "./discard";
 import { CURTAINS, FLOORS, FURNITURE_ZONES, WALLS, type TFurnitureZone } from "./home";
 import { FROM_WINDOW } from "./gpu/light";
 import { faded, fadeInks, PROP_INK } from "./gpu/propLook";
@@ -494,7 +495,20 @@ export const createRoom = ({ floorEnd = FLOOR_END }: IRoomOptions = {}) => {
     ctx.fillRect(left, y, right - left, height);
   };
 
+  const dropFading = () => {
+    discard(fading?.wall, fading?.floor);
+    fading = undefined;
+  };
+
+  const dropWalls = () => {
+    dropFading();
+    discard(wall, floor);
+    wall = floor = undefined;
+  };
+
   const paintWalls = ({ box, ratio }: IBackdrop) => {
+    // 흐려지는 동안에는 앞 그림을 겹쳐 그린다.
+    if (wall !== fading?.wall) discard(wall, floor);
     panes = windowArtOf(curtainColor, ratio);
     wall = bake({ ...box, bottom: WALL_END }, ratio, ctx => {
       // 벽 그림은 정해 둔 높이까지만 있어서, 세로로 긴 화면에서는 그 위를 벽 색으로 채운다.
@@ -526,7 +540,8 @@ export const createRoom = ({ floorEnd = FLOOR_END }: IRoomOptions = {}) => {
     setBaked(next: boolean) {
       if (isBaked === next) return;
       isBaked = next;
-      wall = floor = fading = panes = undefined;
+      dropWalls();
+      panes = undefined;
       if (next && look && backdrop) {
         readWalls(look);
         paintWalls(backdrop);
@@ -540,6 +555,7 @@ export const createRoom = ({ floorEnd = FLOOR_END }: IRoomOptions = {}) => {
       const hasNewWalls = !before || (["wall", "pattern", "floor", "curtain"] as const).some(slot => before[slot] !== nextLook[slot]);
       if (isSameView && isSameWeather && !hasNewWalls) return;
       if (isAnimated && before && isSameView && hasNewWalls) {
+        dropFading();
         fading = { wall, floor, left: 1 };
         if (before.curtain !== nextLook.curtain) curtainSway.v += 5;
       }
@@ -555,12 +571,13 @@ export const createRoom = ({ floorEnd = FLOOR_END }: IRoomOptions = {}) => {
       time += dt;
       if (fading) {
         fading.left -= dt / 0.32;
-        if (fading.left <= 0) fading = undefined;
+        if (fading.left <= 0) dropFading();
       }
       springTo(curtainSway, 0, 0.9, 0.16, dt);
     },
     /** windows는 창문을 낼 자리다. 넓은 방은 같은 창을 여럿 낸다 */
     drawBack(ctx: CanvasRenderingContext2D, isLove: boolean, windows = ONE_WINDOW) {
+      if (isBaked && !wall && backdrop) paintWalls(backdrop);
       if (!wall || !floor || !panes) return;
       stamp(ctx, wall);
       if (fading?.wall) {
@@ -590,6 +607,8 @@ export const createRoom = ({ floorEnd = FLOOR_END }: IRoomOptions = {}) => {
           ctx.restore();
         }
     },
+    /** 구워 둔 그림을 버린다. 다시 그리면 그때 새로 굽는다 */
+    release: dropWalls,
     pokeWindow(world: IWorld) {
       curtainSway.v += 6;
       world.haptic("light");

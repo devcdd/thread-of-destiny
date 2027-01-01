@@ -1,4 +1,5 @@
 import type { IWorld } from "@/features/pet/actor";
+import { discard } from "@/features/pet/discard";
 import type { IBox } from "@/features/pet/ink";
 import type { IDrawable, IGlow } from "@/features/pet/meet/venuePieces";
 import type { IStagePlaced } from "@/features/pet/painter";
@@ -44,6 +45,7 @@ export const createRoomPainter = (plan: IRoomPlan, { cordsTo, ...options }: IPai
   let time = 0;
   let heldId: string | undefined;
   let isHeldFaint = false;
+  let isReleased = false;
 
   /** 가구마다 구울 배율. 자리마다 크기가 조금씩 달라도 정해 둔 배율의 그림을 같이 쓴다 */
   const bakeOf = ({ k }: IPlacedItem) => finish.bakes.find(each => k <= each + 0.05) ?? finish.bakes.at(-1)!;
@@ -65,6 +67,18 @@ export const createRoomPainter = (plan: IRoomPlan, { cordsTo, ...options }: IPai
     return sprites.get(key);
   };
 
+  const dropSprites = () => {
+    discard(...sprites.values());
+    sprites.clear();
+    rough.clear();
+    for (const { item } of figures) item.sprite = undefined;
+  };
+
+  const bakeSprites = () => {
+    isReleased = false;
+    for (const { at, item } of figures) item.sprite = spriteOf(at);
+  };
+
   /** 입체로 굽는 데는 오래 걸려서 한 프레임에 한 가지씩만 굽는다 */
   const sculptNext = () => {
     const [next] = rough;
@@ -75,6 +89,7 @@ export const createRoomPainter = (plan: IRoomPlan, { cordsTo, ...options }: IPai
     const art = artOf(name);
     if (!art || shown.length === 0) return;
     const sprite = sculptItem(stillOf(art), ratio * k);
+    discard(sprites.get(key));
     sprites.set(key, sprite);
     for (const { item } of shown) item.sprite = sprite;
   };
@@ -204,18 +219,22 @@ export const createRoomPainter = (plan: IRoomPlan, { cordsTo, ...options }: IPai
       area = box;
       refreshShell(false);
       if (isSameRatio) return;
-      sprites.clear();
-      rough.clear();
-      for (const { at, item } of figures) item.sprite = spriteOf(at);
+      dropSprites();
+      bakeSprites();
     },
     /** 방을 GPU로 그리는 동안에는 canvas 2D용 그림을 굽지 않는다 */
     setBaked(next: boolean) {
       if (isBaked === next) return;
       isBaked = next;
       shell.setBaked(next);
-      sprites.clear();
-      rough.clear();
-      for (const { at, item } of figures) item.sprite = spriteOf(at);
+      dropSprites();
+      bakeSprites();
+    },
+    /** 구워 둔 그림을 버린다. 다시 그리면 그때 새로 굽는다 */
+    release() {
+      shell.release();
+      dropSprites();
+      isReleased = true;
     },
     /** 끌고 있는 가구는 살짝 들어 올려 그린다. 놓으면 내려앉는다. 놓으면 치워질 때는 흐리게 그린다 */
     hold(id: string | undefined, isFaint = false) {
@@ -236,6 +255,7 @@ export const createRoomPainter = (plan: IRoomPlan, { cordsTo, ...options }: IPai
       }
     },
     drawBack(ctx: CanvasRenderingContext2D, isLove = false) {
+      if (isReleased) bakeSprites();
       shell.drawBack(ctx, isLove, plan.windows);
       for (const layer of ["wall", "rug", "back"] as const) for (const figure of inLayer(layer)) drawFigure(ctx, figure);
     },

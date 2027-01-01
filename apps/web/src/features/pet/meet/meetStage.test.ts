@@ -16,8 +16,11 @@ const run = (seconds: number) => {
   }
 };
 
+const create = (canvas = stubCanvas()) =>
+  createMeetStage(canvas, { onHud() {}, onSend() {}, onFlush() {}, onCare() {}, onHaptic() {}, onUse() {}, onMateFind() {}, onWrite() {} }, "market", false, false);
+
 const enter = () => {
-  const stage = createMeetStage(stubCanvas(), { onHud() {}, onSend() {}, onFlush() {}, onCare() {}, onHaptic() {}, onUse() {}, onMateFind() {}, onWrite() {} }, "market", false, false);
+  const stage = create();
   const weather = { kind: "clear", night: false } as const;
   stage.set({
     me: sanitizeCharacter(undefined),
@@ -123,5 +126,17 @@ describe("createMeetStage의 사진 찍기", () => {
     const snapped = stage.snap(1280);
     stage.setFinder(undefined);
     expect(await snapped).toBeUndefined();
+  });
+});
+
+describe("createMeetStage의 메모리", () => {
+  it("만나기에서 나가면 화면 canvas를 비운다", () => {
+    vi.stubGlobal("window", { devicePixelRatio: 1 });
+    const canvas = stubCanvas();
+    const stage = create(canvas);
+    stage.resize(390, 844);
+    expect(canvas.width * canvas.height).toBe(390 * 844);
+    stage.destroy();
+    expect(canvas.width * canvas.height).toBe(0);
   });
 });

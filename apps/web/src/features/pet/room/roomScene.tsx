@@ -55,7 +55,10 @@ export const createRoomScene = (plan: IRoomPlan, { bottom, hasLights, seatsOf, h
       painter.resize(baked);
       shell.resize(baked);
     },
-    release: () => shell.release(),
+    release() {
+      shell.release();
+      painter.release();
+    },
     setRoom(next) {
       if (next === shown) return;
       const hasNewRoof = next.look.curtain !== shown.look.curtain;

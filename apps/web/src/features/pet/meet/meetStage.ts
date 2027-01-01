@@ -2068,6 +2068,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       dropSnap();
       dropPast();
       for (const kept of scenes.values()) kept.scene.release();
+      painter.resize(0, 0);
     },
     /** 조이스틱이 미는 방향. 크기는 0부터 1이다 */
     steer(dx: number, dy: number) {

@@ -1,4 +1,5 @@
 import { useEffect, useRef, useState, type RefObject } from "react";
+import { emptyCanvas } from "./discard";
 import { isForced2d } from "./forced2d";
 import { keepGpu } from "./keepGpu";
 import type { TPetStage } from "./petStage";
@@ -28,6 +29,7 @@ export const useGpuPainter = (stageRef: RefObject<TPetStage | undefined>) => {
           stageRef.current?.restorePainter();
           painter.destroy();
           canvas.remove();
+          emptyCanvas(canvas);
         };
       },
       () => setIsSettled(true),

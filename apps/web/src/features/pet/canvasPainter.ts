@@ -1,6 +1,7 @@
 import type { TActor } from "./actor";
 import { PAT_HAND } from "./careFood";
 import { BED_BACK, BED_FOOT, BED_FRONT, CHAIR, HALL, PARK_SKY } from "./components/stageArt";
+import { emptyCanvas } from "./discard";
 import { parkLight, skyColors } from "./gpu/light";
 import { fadeInks } from "./gpu/propLook";
 import { tintPicture } from "./gpu/tint";
@@ -55,6 +56,15 @@ export const createCanvasPainter = (canvas: HTMLCanvasElement): IPainter => {
 
   const tiles = new Map<string, HTMLCanvasElement>();
   const parkSheets: TParkSheets = new Map();
+  const dropTiles = () => {
+    emptyCanvas(...tiles.values());
+    tiles.clear();
+    releaseSheets(parkSheets);
+  };
+  const dropKept = () => {
+    emptyCanvas(kept);
+    kept = undefined;
+  };
   /** 매 프레임 색을 곱하지 않게 날씨와 시각에 맞춘 색으로 구워 둔다 */
   const tileOf = (layer: TParkLayer) => {
     const { when, state } = frame.room;
@@ -62,8 +72,7 @@ export const createCanvasPainter = (canvas: HTMLCanvasElement): IPainter => {
     const cached = tiles.get(key);
     if (cached) return cached;
     if ([...tiles.keys()].some(each => each.startsWith(`${layer} `))) {
-      tiles.clear();
-      releaseSheets(parkSheets);
+      dropTiles();
     }
     const bake = bakePark(layer, view.ratio, parkSheets, settledOf(state.kind));
     let step = bake.next();
@@ -244,9 +253,10 @@ export const createCanvasPainter = (canvas: HTMLCanvasElement): IPainter => {
       canvas.width = width;
       canvas.height = height;
       // 떠 둔 앞 장면은 옛 크기라서 새 크기에 맞추면 늘어나 보인다.
-      kept = undefined;
+      dropKept();
     },
     keepScene() {
+      dropKept();
       kept = document.createElement("canvas");
       kept.width = canvas.width;
       kept.height = canvas.height;
@@ -273,11 +283,13 @@ export const createCanvasPainter = (canvas: HTMLCanvasElement): IPainter => {
         ctx.clip(hole, "evenodd");
         ctx.drawImage(kept, -originX, -originY, view.width, view.height);
         ctx.restore();
-      } else kept = undefined;
+      } else dropKept();
       return true;
     },
     destroy() {
-      kept = undefined;
+      dropKept();
+      dropTiles();
+      emptyCanvas(canvas);
     },
   };
 };

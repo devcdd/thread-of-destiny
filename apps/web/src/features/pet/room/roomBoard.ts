@@ -474,6 +474,7 @@ export const createRoomBoard = (plan: IRoomPlan, canvas: HTMLCanvasElement, tray
       cancelAnimationFrame(frameId);
       clearTimeout(bakeTimer);
       shell?.release();
+      painter.release();
       canvas.removeEventListener("pointerdown", onDown);
       canvas.removeEventListener("pointermove", onMove);
       canvas.removeEventListener("pointerup", onUp);

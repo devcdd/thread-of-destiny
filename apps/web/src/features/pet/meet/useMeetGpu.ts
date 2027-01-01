@@ -1,4 +1,5 @@
 import { useEffect, useRef, type RefObject } from "react";
+import { emptyCanvas } from "@/features/pet/discard";
 import { isForced2d } from "@/features/pet/forced2d";
 import { keepGpu } from "@/features/pet/keepGpu";
 import type { TMeetStage } from "./meetStage";
@@ -26,8 +27,7 @@ export const useMeetGpu = (stageRef: RefObject<TMeetStage | undefined>, stageKey
           gpu.destroy();
           canvas.remove();
           top.remove();
-          // 크기를 0으로 줄여야 iOS가 canvas 메모리를 바로 돌려준다.
-          top.width = top.height = 0;
+          emptyCanvas(canvas, top);
         };
       },
       () => stageRef.current?.giveUpGpu(),
