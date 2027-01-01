@@ -1,14 +1,16 @@
 import type { TActor } from "./actor";
-import { BED_BACK, BED_FOOT, BED_FRONT, CHAIR, HALL, PARK_SKY, PAT_HAND } from "./components/stageArt";
+import { PAT_HAND } from "./careFood";
+import { BED_BACK, BED_FOOT, BED_FRONT, CHAIR, HALL, PARK_SKY } from "./components/stageArt";
 import { parkLight, skyColors } from "./gpu/light";
 import { fadeInks } from "./gpu/propLook";
 import { tintPicture } from "./gpu/tint";
+import { curledInks } from "./heldProp";
 import { FLOORS } from "./home";
 import { drawInks, inkOfNode } from "./ink";
 import { settledOf } from "./meet/groundPainter";
 import { seeded } from "./meet/random";
 import { drawWeather } from "./meet/weatherPainter";
-import { castsShadow, eachMark, type IPainter, type IStageFrame, type IView } from "./painter";
+import { BLANKET_GRIP, blanketDropOf, blanketTopOf, castsShadow, DEFAULT_SKIN, eachMark, GRIP_SCALE, type IPainter, type IStageFrame, type IView } from "./painter";
 import { bakePark, PARK_AREAS, PARK_TILE, releaseSheets, type TParkLayer, type TParkSheets } from "./parkPainter";
 import type { ICharacterSpec } from "./parts.js";
 import { drawFigure, figureOf, toStage } from "./rig";
@@ -28,8 +30,7 @@ export const createCanvasPainter = (canvas: HTMLCanvasElement): IPainter => {
     bedBack: inkOfNode(BED_BACK, { width: 3.4, wobble: 1.4 }),
     bedFront: inkOfNode(BED_FRONT, { width: 3.4, wobble: 1.4 }),
     bedFoot: inkOfNode(BED_FOOT, { width: 3.4, wobble: 1.4 }),
-    chair: inkOfNode(CHAIR, { width: 4, wobble: 1.4 }),
-    hand: inkOfNode(PAT_HAND, { width: 2.6, wobble: 0.6 }),
+    chair: inkOfNode(CHAIR, { width: 3, wobble: 1.4 }),
     hall: inkOfNode(HALL, { width: 3, wobble: 1.2 }),
     parkSky: inkOfNode(PARK_SKY, { width: 3, wobble: 1 }),  };
 
@@ -166,24 +167,34 @@ export const createCanvasPainter = (canvas: HTMLCanvasElement): IPainter => {
   };
 
   const drawBed = (spec: ICharacterSpec) => {
-    const { actor, time } = frame;
+    const { actor, time, tucked = { isIn: true, blanket: 1, grip: 0 } } = frame;
     const sink = (1 - frame.bed) * (view.height - view.originY - 100);
     ctx.save();
     ctx.translate(0, sink);
     drawInks(ctx, fadeInks(art.bedBack), { shade: "rgba(48, 38, 82, 0.14)" });
     ctx.restore();
-    drawActor(actor, spec);
+    if (tucked.isIn) drawActor(actor, spec);
     const breath = Math.sin(time * 2.1);
     ctx.save();
-    ctx.translate(CENTER_X, 336 + sink);
+    ctx.translate(CENTER_X, 336 + sink + blanketDropOf(tucked.blanket));
     ctx.scale(1, 1 + breath * 0.014);
     ctx.translate(-CENTER_X, -336);
     drawInks(ctx, fadeInks(art.bedFront), { shade: "rgba(48, 38, 82, 0.12)" });
     ctx.restore();
+    if (tucked.isIn && tucked.grip > 0.01)
+      for (const side of [-1, 1]) {
+        ctx.save();
+        ctx.translate(CENTER_X + side * BLANKET_GRIP * actor.stature, blanketTopOf(tucked.blanket) + sink);
+        ctx.scale(-side * GRIP_SCALE * actor.stature, GRIP_SCALE * actor.stature);
+        drawInks(ctx, curledInks("wrap", spec.skin ?? DEFAULT_SKIN)!, { alpha: tucked.grip });
+        ctx.restore();
+      }
     ctx.save();
     ctx.translate(0, sink);
     drawInks(ctx, fadeInks(art.bedFoot), { shade: "rgba(48, 38, 82, 0.14)" });
     ctx.restore();
+    // 침대로 뛰어오르기 전과 뛰어내린 뒤에는 침대 앞에 서 있다.
+    if (!tucked.isIn) drawActor(actor, spec);
   };
 
   const drawRoom = () => {
@@ -217,16 +228,13 @@ export const createCanvasPainter = (canvas: HTMLCanvasElement): IPainter => {
   };
 
   const drawHand = () => {
-    const { actor } = frame;
-    if (actor.act !== "pat" || actor.mode !== "free") return;
-    const t = actor.actTime;
-    const alpha = Math.min(1, t / 0.12) * Math.min(1, Math.max(0, actor.actLeft - 0.2) / 0.25);
-    if (alpha <= 0) return;
-    const at = toStage(actor.place, 100 + Math.sin(t * 9.5) * 12, 12);
+    const { hand } = frame;
+    if (!hand || hand.alpha <= 0) return;
     ctx.save();
-    ctx.translate(at.x, at.y + 2 - Math.abs(Math.cos(t * 9.5)) * 3);
-    ctx.rotate(Math.sin(t * 9.5) * 0.22);
-    drawInks(ctx, art.hand, { alpha });
+    ctx.translate(hand.x, hand.y);
+    ctx.rotate(hand.angle);
+    ctx.scale(hand.scale, hand.scale);
+    drawInks(ctx, PAT_HAND.inks, { alpha: hand.alpha });
     ctx.restore();
   };
 

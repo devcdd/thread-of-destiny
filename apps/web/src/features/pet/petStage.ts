@@ -1,22 +1,25 @@
 import type { IWeather } from "@/features/map/api";
 import type { TPetAction } from "./api";
-import { CHEER_VARIANTS, BODY_HALF, createActor, springTo, STROLL_PACE, type ISpring, type IWorld, type TAct, type TFace, type THolding } from "./actor";
-import { GROUND, M } from "./body.js";
+import { BODY_HALF, createActor, springTo, STROLL_PACE, type ISpring, type IWorld, type TAct, type TFace, type THolding } from "./actor";
+import { CROWN, GROUND, M } from "./body.js";
+import { blanketAt, gripAlphaAt, patHandAt, SLEEP, type TCareRoutine } from "./careRoutines";
 import { createCanvasPainter } from "./canvasPainter";
 import type { ILamp } from "./gpu/light";
 import { createHomeDoor } from "./meet/homeDoor";
 import { createStillKiln } from "./meet/stillKiln";
 import { BAKE_RATIO, glow } from "./meet/venuePieces";
-import type { IPainter, IStageFrame, IStageInterior, IView, TScene } from "./painter";
+import { BLANKET_GRIP, blanketTopOf, type IPainter, type IStageFrame, type IStageInterior, type IView, type TScene } from "./painter";
 import type { ICharacterSpec } from "./parts.js";
 import { toStage } from "./rig";
 import { HOME_ROOM, HOME_WALK, itemsIn, type IFurnishedHome } from "./room/homePlan";
 import { homeSpotsOf } from "./room/homeSpots";
 import { createHouseCover, type ICoverSpot } from "./room/houseCover";
 import { createRoomPainter } from "./room/roomPainter";
+import type { TSound } from "./sound/recipes";
 import { createMarks } from "./stageMarks";
 import { statureOf } from "./stature";
 import { isLampTime, type IBackdrop, type TSky } from "./stageRoom";
+import { ease, track } from "./timing";
 import { ART_HEIGHT, canvasRatioOf, CENTER_X, followPan, glideAt, isTallFraming, mixShot, panLimitsOf, STAGE_FLOOR_END, WALL_REACH, type IShot, type TFraming } from "./stageView";
 import { FULL_VIEW_MS } from "./useFullView";
 
@@ -24,13 +27,19 @@ import { FULL_VIEW_MS } from "./useFullView";
 
 const HOME_GROUND = 296;
 /** 의자에 앉았을 때 바닥에서 뜨는 높이 */
-const CHAIR_SEAT = 25;
+const CHAIR_SEAT = 34;
+/** 앉은 캐릭터의 엉덩이가 발 디딘 자리에서 떠 있는 높이. 키에 따라 커지니 앉는 면에 맞춰 내려야 한다 */
+const SIT_HIP = 40;
 /** 침대에 누울 자리. 몸을 이불 뒤로 내려서 턱이 이불 끝에 온다 */
 const BED = { x: CENTER_X, ground: 288, lift: -47 };
 /** 침대에 서면 발바닥부터 턱까지의 높이. 키가 다르면 그만큼 더 내리거나 덜 내려야 턱이 이불 끝에 온다 */
 const BED_CHIN = (GROUND - M.chin) * 0.79;
-/** 일어나기 이만큼(초) 전에 침대를 내리고 몸을 세운다 */
-const WAKE_SECONDS = 0.4;
+/** 침대에 앉아서 이불이 허리까지 오는 높이 */
+const BED_SIT = -34;
+const BED_WAIST = 72;
+/** 침대로 뛰어오를 때와 바닥으로 뛰어내릴 때 떠오르는 높이 */
+const BED_LEAP = 58;
+const BED_DOWN = 34;
 /** 바닥에 앉았을 때의 높이. 러그에 앉을 때처럼 엉덩이가 바닥에 닿게 내린다 */
 const FLOOR_SEAT = -9;
 /** 기다리면서 한 번에 앉아 있는 시간(초). 다 앉으면 일어나 두리번거리다 다시 앉는다 */
@@ -57,6 +66,11 @@ export const FACES: Record<TFace, Partial<ICharacterSpec>> = {
   munch: { eyes: "smile", mouth: "smile" },
   focus: { eyes: "dot", mouth: "flat" },
   wince: { eyes: "squeeze", mouth: "smile" },
+  // 돌보기의 안무(careRoutines.ts)가 고르는 얼굴이다.
+  eager: { eyes: "big", mouth: "smile" },
+  yum: { eyes: "smile", mouth: "cat" },
+  drowsy: { eyes: "sleepy", mouth: "flat" },
+  asleep: { eyes: "asleep", mouth: "cat" },
 };
 
 const ACT_OF: Record<TPetAction, TAct> = {
@@ -69,6 +83,9 @@ const ACT_OF: Record<TPetAction, TAct> = {
   sing: "listen",
   love: "love",
 };
+
+/** 돌보기가 끝나면 이어서 하는 짧은 여운. 돌보기마다 달라야 무엇을 해 줬는지 남는다 */
+const AFTER: Partial<Record<TPetAction, TCareRoutine | "yawn" | "wave" | "dance">> = { feed: "full", snack: "savor", sleep: "yawn", walk: "wave", sing: "dance", love: "shy" };
 
 export interface IStageInput {
   /** 아직 성별을 고르지 않아 캐릭터가 없으면 비운다 */
@@ -102,12 +119,17 @@ export interface IStageEvents {
   onRub: () => void;
   onSay: (line: string) => void;
   onHaptic: IWorld["haptic"];
+  /** 씹거나 이불을 끄는 것처럼 동작이 닿는 때에 나는 소리 */
+  onSound?: (sound: TSound, options?: { loudness?: number; step?: number }) => void;
   /** 이름표와 말풍선을 띄울 자리. canvas 왼쪽 위에서 잰 화면 좌표다 */
   onAnchor: (anchor: IStageAnchor) => void;
   /** 구경하는 동안 캐릭터가 아닌 데를 두 번 쳤을 때 */
   onDoubleTap?: () => void;
 }
 
+/** 쓰다듬는 손의 크기와, 높은 모자에서도 손이 이보다 위로 올라가지 않는 높이 */
+const HAND_SCALE = 1.25;
+const HAND_TOP = -8;
 /** 모자를 안 쓴 머리의 맨 위. 이름표가 정수리에 붙지 않게 조금 띄운 값이다 */
 const BARE_CROWN = 6;
 
@@ -240,6 +262,8 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
   let lastAt = 0;
   let isRunning = false;
   let snore = 0;
+  /** 돌보기 전에 입고 있던 차림. 잠옷은 침대로 뛰어오르는 사이에 갈아입고, 뛰어내리면서 도로 입는다 */
+  let worn: ICharacterSpec | undefined;
   let pulledAt = -10;
   let reactedAt = 0;
 
@@ -410,6 +434,30 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     }
   };
 
+  /** 침대에 앉았을 때(0)부터 누웠을 때(1)까지 몸이 뜬 높이. 키가 달라도 앉으면 허리가, 누우면 턱이 이불 끝에 온다 */
+  const bedLift = (lying: number) => {
+    const [sitting, laid] = [BED_SIT + BED_WAIST * (1 - actor.stature), BED.lift + BED_CHIN * (1 - actor.stature)];
+    return sitting + (laid - sitting) * lying;
+  };
+  const blanketNow = () => (isStill ? 1 : blanketAt(actor.actTime, actor.actLeft));
+  /** 재우는 동안 몸을 옮긴다. 침대로 뛰어올라 앉았다가 눕고, 깨면 일어나 앉았다가 뛰어내린다 */
+  const stepSleep = (dt: number) => {
+    if (actor.act !== "sleep" || isStill) return;
+    const [t, left] = [actor.actTime, actor.actLeft];
+    if (t >= SLEEP.jump && t - dt < SLEEP.jump) actor.jumpTo({ ...BED, lift: bedLift(0) }, BED_LEAP, SLEEP.land - SLEEP.jump);
+    else if (left <= SLEEP.hop && left + dt > SLEEP.hop) actor.jumpTo({ x: BED.x, ground: HOME_GROUND, lift: 0 }, BED_DOWN, SLEEP.hop - 0.06);
+    else if (t > SLEEP.land + 0.04 && left > SLEEP.hop) actor.moveTo(BED.x, BED.ground, bedLift(track(t, [[SLEEP.lay, 0], [SLEEP.laid, 1]]) * ease((left - SLEEP.hop - 0.08) / 0.36)));
+  };
+  /** 뛰는 몸이 가장 높이 뜬 때를 지나 이불 뒤로 들어가 있는지 */
+  const isInBed = () => isStill || (actor.actTime > (SLEEP.jump + SLEEP.land) / 2 && actor.actLeft > SLEEP.hop * 0.62);
+
+  /** 산책하는 동안 둘이 손을 잡는다 */
+  const holdHands = () => {
+    const scale = world.scaleAt(HOME_GROUND);
+    actor.setLink(1, false, (STROLL_HALF * 2) / (scale * actor.stature), mate.stature / actor.stature);
+    mate.setLink(-1, false, (STROLL_HALF * 2) / (scale * mate.stature), actor.stature / mate.stature);
+  };
+
   const react = (reaction: NonNullable<IStageInput["reaction"]>, isRepeat: boolean) => {
     const seconds = reaction.ms / 1000;
     const act = ACT_OF[reaction.action];
@@ -422,20 +470,21 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
       return;
     }
     actor.settle(world);
+    actor.setLink(0);
     if (act === "stroll") {
       const hasMate = !!input?.mate;
+      if (hasMate) holdHands();
       actor.moveTo(CENTER_X - (hasMate ? STROLL_HALF : 0), HOME_GROUND);
       mate.settle(world);
       mate.moveTo(CENTER_X + STROLL_HALF, HOME_GROUND - 6);
       mate.begin("stroll", seconds + 1);
       strolled = 0;
-    } else if (act === "listen") actor.moveTo(CENTER_X, HOME_GROUND, CHAIR_SEAT);
-    actor.begin(act, seconds);
+    } else if (act === "listen") actor.moveTo(CENTER_X, HOME_GROUND, CHAIR_SEAT - SIT_HIP * actor.stature);
+    if (act === "stroll") actor.begin(act, seconds);
+    else actor.care(act as TCareRoutine, seconds, { food: input?.spec?.right?.[0], isSnack: reaction.action === "snack", edge: () => ({ x: CENTER_X, y: blanketTopOf(blanketNow()), half: BLANKET_GRIP * actor.stature }), isStill, sound: events.onSound });
     if (act === "sleep") {
-      snore = 0;
-      // 침대는 늘 창 앞에서 올라온다. 문 앞처럼 먼 데서는 그만큼 오래 뛰어야 순간이동처럼 보이지 않는다.
-      const far = Math.max(0, Math.abs(actor.place.x - CENTER_X) - 120);
-      actor.jumpTo({ ...BED, lift: BED.lift + BED_CHIN * (1 - actor.stature) }, isStill ? 0 : 52 + far * 0.1, isStill ? 0.01 : 0.56 + far * 0.0014);
+      snore = 0.5;
+      if (isStill) actor.moveTo(BED.x, BED.ground, bedLift(1));
     }
     // 딴 데를 보고 있었어도 돌보는 모습은 보여야 한다.
     stay = undefined;
@@ -445,8 +494,11 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
   const set = (next: IStageInput) => {
     const previous = input;
     input = next;
+    if (!next.reaction) worn = next.spec;
     actor.setMind({ ...next.stats, staysPut: next.staysPut, isDown: !!next.spec?.collapsed && !next.reaction });
-    actor.setHolding(next.spec ? holdingOf(next.spec) : "none");
+    // 음식은 안무가 쥐여 줘서 두 손이 비어 있는 것으로 본다.
+    const isFed = next.reaction?.action === "feed" || next.reaction?.action === "snack";
+    actor.setHolding(next.spec && !isFed ? holdingOf(next.spec) : "none");
     actor.setStature(statureOf(next.spec?.height));
     mate.setStature(statureOf(next.mate?.height));
     enter(next.reaction || !previous ? next.scene : "room");
@@ -463,9 +515,13 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
       const isDone = time - reactedAt > ms / 1000 - 0.4;
       if (!actor.isGrabbed && actor.mode === "free") {
         actor.settle(world);
-        if (action === "sleep") actor.popItem();
-        if (isDone && action === "sleep") actor.begin("yawn");
-        else if (isDone && (action === "walk" || action === "feed" || action === "snack")) actor.begin("cheer", undefined, 1, undefined, undefined, Math.floor(Math.random() * CHEER_VARIANTS));
+        actor.setLink(0);
+        if (action !== "pat") actor.popItem();
+        const after = isDone ? AFTER[action] : undefined;
+        if (after === "yawn" || after === "wave") actor.begin(after);
+        // 노래가 끝난 뒤에도 흥이 남아 잠깐 흔든다.
+        else if (after === "dance") actor.begin(after, 1.9);
+        else if (after) actor.care(after);
       } else if (actor.mode === "pinched") actor.dropAct();
     } else if (!next.reaction && next.spec && next.staysPut && !next.spec.collapsed && actor.mode === "free") {
       // 구석에 서 있으면 입혀 본 옷이 모서리 버튼에 가려서, 꾸미기 시작하면 다음 한가한 때를 기다리지 않고 가운데로 온다.
@@ -496,15 +552,16 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     houseCover.show({ look: input.home, sky: input.weather, whole: wholeSpot ?? now, now, width: css.width, height: css.height, ratio: css.ratio, alpha, hole, dt });
   };
 
-  /** 화면에 보일 차림. 돌보는 음식은 두 손으로 들어 입에 대고, 몸에 일어난 일은 얼굴에 드러낸다 */
+  /** 화면에 보일 차림. 돌보는 음식은 안무가 쥐여 주니 손을 비우고, 몸에 일어난 일은 얼굴에 드러낸다 */
   const dressed = (spec: ICharacterSpec): ICharacterSpec => {
     const action = input?.reaction?.action;
     const isPlaying = actor.mode !== "free" || !!actor.face;
     let shown: ICharacterSpec = spec.collapsed && (isPlaying ? actor.mode !== "pinched" : false) ? { ...spec, collapsed: false } : spec;
-    if ((action === "feed" || action === "snack") && spec.right) shown = { ...shown, ...EMPTY_HANDS, nibble: spec.right[0] };
+    if (action === "feed" || action === "snack") shown = { ...shown, ...EMPTY_HANDS };
     // 이불 속에서까지 물건을 들고 있지 않는다.
-    if (action === "sleep") shown = { ...shown, ...EMPTY_HANDS };
-    if (!input?.reaction && actor.face) shown = { ...shown, ...FACES[actor.face] };
+    if (action === "sleep") shown = { ...(worn && actor.act === "sleep" && !isInBed() ? { ...worn, collapsed: false } : shown), ...EMPTY_HANDS };
+    const face = input?.reaction ? (actor.mode === "free" ? actor.show?.shown.face : undefined) : actor.face;
+    if (face) shown = { ...shown, ...FACES[face] };
     return shown;
   };
 
@@ -525,10 +582,18 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     return [{ x, y, r: DOOR_LAMP.r, color: [...DOOR_LAMP.color], strength: 0.3 + Math.min(darkness.p, 0.34) * 2.4 }];
   };
 
+  /** 쓰다듬는 손을 정수리나 쓰고 있는 모자 위에 얹는다 */
+  const handOf = (): IStageFrame["hand"] => {
+    const { out, y, angle, alpha } = patHandAt(actor.actTime, actor.actLeft);
+    const { place, pose } = actor;
+    const at = toStage(place, 100 + out + pose.headX, Math.max(HAND_TOP, Math.min(CROWN - 3, crown + 3)) + y + pose.headY);
+    return { ...at, angle: angle + place.angle, alpha, scale: place.scale * HAND_SCALE };
+  };
+
   const draw = () => {
     if (!input || view.width === 0) return;
     const spec = input.spec && { ...dressed(input.spec), name: "" };
-    if (spec?.nibble && IN_BOWL.has(spec.nibble)) actor.pose.bites = 0;
+    const isPatted = actor.act === "pat" && actor.mode === "free";
     const next: IStageFrame = {
       view,
       scene,
@@ -542,8 +607,10 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
       time,
       strolled,
       bed: bed.p,
+      tucked: actor.act === "sleep" ? { isIn: isInBed(), blanket: blanketNow(), grip: isStill ? 0 : gripAlphaAt(actor.actTime) } : { isIn: false, blanket: 0, grip: 0 },
+      hand: isPatted ? handOf() : undefined,
       darkness: darkness.p,
-      snore,
+      snore: sleepLeftOf() > SLEEP.wake ? snore : 0,
       isGliding: !!glide,
       isStill,
       isRoaming: true,
@@ -568,8 +635,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     const low = Math.max(...edges.map(p => p.y));
     const isLying = !!spec?.collapsed;
     // 쓰다듬는 손이 머리 위에 얹혀 있는 동안에는 말풍선이 손을 가리지 않게 올린다.
-    const isPatted = actor.act === "pat" && actor.mode === "free";
-    const handRise = isPatted ? 34 * Math.min(1, actor.actTime / 0.16) * Math.min(1, Math.max(0, actor.actLeft) / 0.25) : 0;
+    const handRise = isPatted ? 30 * Math.min(1, actor.actTime / 0.16) * Math.min(1, Math.max(0, actor.actLeft) / 0.25) : 0;
     const middle = toStage(actor.place, 100, 110).x;
     events.onAnchor({
       x: (middle + (high.x - middle) * 0.5 + view.originX) * shot.zoom,
@@ -592,7 +658,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
   const isSittingToWait = () => !!input?.isWaiting && actor.act === "sit";
 
   const sleepLeftOf = () => (actor.act === "sleep" && input?.reaction ? input.reaction.ms / 1000 - actor.actTime : 0);
-  const darknessGoal = () => (sleepLeftOf() > 0.3 ? 1 : room.isNight ? 0.34 : 0);
+  const darknessGoal = () => (sleepLeftOf() > SLEEP.wake - 0.1 && (isStill || actor.actTime > SLEEP.bed - 0.2) ? 1 : room.isNight ? 0.34 : 0);
 
   const advance = (dt: number) => {
     time += dt;
@@ -600,26 +666,30 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     world.hasMusic = house.hasMusic;
     const isSleeping = actor.act === "sleep";
     const sleepLeft = sleepLeftOf();
-    springTo(bed, sleepLeft > WAKE_SECONDS ? 1 : 0, 2.2, 0.82, dt);
-    if (isSleeping && sleepLeft <= WAKE_SECONDS && sleepLeft + dt > WAKE_SECONDS) actor.jumpTo({ ...BED, lift: 0 }, 0, WAKE_SECONDS);
+    // 하품하는 사이에 침대가 올라오고, 뛰어내리는 사이에 내려간다.
+    springTo(bed, isSleeping && (isStill || actor.actTime > SLEEP.bed) && sleepLeft > SLEEP.hop - 0.1 ? 1 : 0, 2.6, 0.86, dt);
     springTo(darkness, darknessGoal(), 1.1, 1, dt);
     waitOnFloor();
     actor.update(dt, world);
+    stepSleep(dt);
     if (scene === "park") {
       mate.update(dt, world);
       strolled += dt * STROLL_PACE;
       if (Math.floor(time / 0.7) !== Math.floor((time - dt) / 0.7)) marks.emit("flower", 60 + Math.random() * 240, 120 + Math.random() * 60, { vx: -50, vy: -8, size: 0.7 });
     }
-    if (scene === "stage" && input?.reaction && Math.floor(time / 0.2) !== Math.floor((time - dt) / 0.2)) {
+    if (scene === "stage" && input?.reaction && actor.actLeft > 0.7 && Math.floor(time / 0.2) !== Math.floor((time - dt) / 0.2)) {
       // 노래는 화면 앞의 내가 불러서 음표가 아래에서 올라온다.
       const side = Math.random() < 0.5 ? 0.06 + Math.random() * 0.22 : 0.72 + Math.random() * 0.22;
-      marks.emit("note", side * view.width - view.originX, view.height - view.originY, { vy: -170 - Math.random() * 60, size: 0.9 + Math.random() * 0.6, life: 2.2 });
+      const from = { x: side * view.width - view.originX, y: view.height - view.originY };
+      // 뜬 표시는 곧 느려져서, 듣는 캐릭터의 가슴 높이까지 갈 만큼 거리에 맞춰 세게 띄운다.
+      const rise = Math.max(170, (from.y - toStage(actor.place, 100, 90).y) * 1.8);
+      marks.emit("note", from.x, from.y, { vx: (actor.place.x - from.x) * 0.5, vy: -rise * (0.85 + Math.random() * 0.3), size: 0.9 + Math.random() * 0.6, life: 2.2 });
     }
-    if (isSleeping && bed.p > 0.8 && sleepLeft > 0.6) {
+    if (isSleeping && (isStill || actor.actTime > SLEEP.drift + 0.1) && sleepLeft > SLEEP.wake + 0.3) {
       snore += dt;
       if (Math.floor(snore / 0.62) !== Math.floor((snore - dt) / 0.62)) {
         const at = toStage(actor.place, 120, 22);
-        marks.emit("sleep", at.x, at.y, { vx: 16, vy: -26, size: 0.9 });
+        marks.emit("sleep", at.x, at.y, { vx: 16, vy: -30, size: 0.9, life: 1 });
       }
     }
     house.update(dt, world);

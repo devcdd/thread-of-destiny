@@ -1,4 +1,4 @@
-import { BED_BACK, BED_FOOT, BED_FRONT, CHAIR, PAT_HAND } from "@/features/pet/components/stageArt";
+import { BED_BACK, BED_FOOT, BED_FRONT, CHAIR } from "@/features/pet/components/stageArt";
 import { furnitureArtOf } from "@/features/pet/components/Scenery";
 import { INK } from "@/features/pet/parts.js";
 import { inkOfNode, inkOfSvg, isSameShape, type IInk } from "@/features/pet/ink";
@@ -19,8 +19,7 @@ export const BED = {
   front: inkOfNode(BED_FRONT, STILL),
   foot: inkOfNode(BED_FOOT, STILL).filter(ink => ink.stroke || ink.fillOpacity > 0.5),
 };
-export const CHAIR_INKS = inkOfNode(CHAIR, { width: 4, wobble: 0 });
-export const HAND_INKS = inkOfNode(PAT_HAND, { width: 2.6, wobble: 0 });
+export const CHAIR_INKS = inkOfNode(CHAIR, { width: 3, wobble: 0 });
 
 /** (0, 0)에서 위로 뻗은 시곗바늘 */
 export const handInks = (length: number, width: number) => read(`<path d="M0 1.4 V${-length}" fill="none" stroke="#5b4644" stroke-width="${width}"/>`);

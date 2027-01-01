@@ -184,6 +184,8 @@ export interface IMoves {
   shut: () => void;
   /** 놀 것 쪽 볼을 바깥으로 민다. 음식을 물고 있는 볼이다 */
   cheek: (amount: number, hand?: THand) => void;
+  /** 그림판의 한 점을 둘레와 함께 누른다. 쓰다듬는 손에 눌린 머리카락이다 */
+  press: (at: IPoint, by: { dx: number; dy: number }, reach: number) => void;
   /** 이번 프레임에 손에 쥔 물건. 부르지 않으면 손이 빈다 */
   carry: (hand: THand, art: IHeldArt, how?: ICarry) => void;
   /** 손에 쥔 것을 장소의 바닥으로 던진다. 안무의 effect가 landing이면 떨어질 때 놀 것의 효과가 나니, 껍질처럼 그냥 흘리는 것은 isEffect를 끈다 */
@@ -408,6 +410,9 @@ export const createPerformance = (routine: IRoutine, scenery: IScenery, side: -1
       const out = isRight(hand) ? 1 : -1;
       // CHEEK은 왼쪽 볼이다.
       shown.dent = { x: CX - out * (CHEEK[0] - CX) * 1.1 + now("headX"), y: CHEEK[1] + 3 + now("bow") + now("headY"), dx: out * amount, dy: amount * 0.2, reach: CHEEK_REACH };
+    },
+    press: (at, { dx, dy }, reach) => {
+      shown.dent = { ...at, dx, dy, reach };
     },
     carry: (hand, art, { angle = 0, follow = 1, scale = 1, grip = "pinch", x = 0, y = 0 } = {}) => {
       shown.held.push({ art, isRight: isRight(hand), angle: side * angle, follow, scale, grip, x, y });

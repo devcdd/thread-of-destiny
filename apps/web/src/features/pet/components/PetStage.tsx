@@ -7,6 +7,7 @@ import { floatSpotOf, pinFloat, type IFloatPin } from "@/features/pet/floatSpot"
 import { ART_HEIGHT, closeShot, fittingShot, homeShot, MIN_ZOOM, STANDING_HEIGHT, wholeShot, type TFraming } from "@/features/pet/stageView";
 import { HOME_ROOM } from "@/features/pet/room/homePlan";
 import { HOUSE_AREA } from "@/features/pet/room/houseCover";
+import { petSound } from "@/features/pet/sound/player";
 import { OWN_SOUND } from "@/features/pet/sound/usePetSound";
 import { useGpuPainter } from "@/features/pet/useGpuPainter";
 import { CharacterPlaceholder } from "./Character";
@@ -129,6 +130,7 @@ export const PetStage = ({
         onRub: () => handlers.current.onRub?.(),
         onSay: text => setPlayLine({ text }),
         onHaptic: haptic,
+        onSound: (sound, { step = 0, ...options } = {}) => petSound.play(sound, step, options),
         onAnchor: place,
         onDoubleTap: () => handlers.current.onDoubleTap?.(),
       },

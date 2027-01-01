@@ -92,6 +92,10 @@ export interface IStageFrame {
   strolled: number;
   /** 침대가 아래에서 올라온 정도 */
   bed: number;
+  /** 캐릭터가 이불 뒤에 들어가 있는지와, 이불이 허리에서 턱까지 올라온 정도(0~1). 비우면 턱까지 덮고 누워 있다 */
+  tucked?: { isIn: boolean; blanket: number; grip: number };
+  /** 머리를 쓰다듬는 손이 놓인 화면 자리 */
+  hand?: { x: number; y: number; angle: number; scale: number; alpha: number };
   darkness: number;
   snore: number;
   /** 구도를 옮기는 중이다 */
@@ -112,6 +116,16 @@ export interface IPainter {
   figureOf: (spec: ICharacterSpec) => IFigure;
   destroy: () => void;
 }
+
+/** 이불 끝의 가운데 높이(방 그림 좌표)와, 허리까지 내렸을 때 더 내려가는 거리 */
+const BLANKET = { top: 224, drop: 34 };
+export const blanketDropOf = (blanket: number) => BLANKET.drop * (1 - blanket);
+export const blanketTopOf = (blanket: number) => BLANKET.top + blanketDropOf(blanket);
+/** 이불 끝을 쥔 두 손이 가운데에서 떨어진 거리 */
+export const BLANKET_GRIP = 17;
+export const GRIP_SCALE = 1.05;
+/** 피부색을 고르지 않은 캐릭터의 색 */
+export const DEFAULT_SKIN = "#ffe3cf";
 
 /** 의자나 이불 속처럼 바닥에 발이 닿지 않아 그림자를 그리지 않는지 */
 export const castsShadow = ({ scene, bed }: IStageFrame) => scene !== "stage" && bed < 0.4;

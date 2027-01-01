@@ -1,8 +1,10 @@
 import type { TActor } from "@/features/pet/actor";
+import { PAT_HAND } from "@/features/pet/careFood";
 import { GLASS } from "@/features/pet/components/Scenery";
 import { CURTAINS, FLOORS, WALLS, type TFloorMaterial } from "@/features/pet/home";
+import { curledInks } from "@/features/pet/heldProp";
 import type { IInk } from "@/features/pet/ink";
-import { castsShadow, eachMark, type IPainter, type IStageExtra, type IStageFrame, type IStagePlaced, type IView } from "@/features/pet/painter";
+import { BLANKET_GRIP, blanketDropOf, blanketTopOf, castsShadow, DEFAULT_SKIN, eachMark, GRIP_SCALE, type IPainter, type IStageExtra, type IStageFrame, type IStagePlaced, type IView } from "@/features/pet/painter";
 import { settledOf, type TSettled } from "@/features/pet/meet/groundPainter";
 import { bakePark, PARK_AREAS, PARK_LAMPS, PARK_TILE, releaseSheets, type TParkLayer, type TParkSheets } from "@/features/pet/parkPainter";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
@@ -20,7 +22,7 @@ import { BEHIND_FRAGMENT, BRIGHT_FRAGMENT, CAST_FRAGMENT, CAST_SLANT, LAYER_FRAG
 import { Pen } from "./pen";
 import { createPace, QUALITIES } from "./pace";
 import { HALL_FRAGMENT, PARK_FALL_FRAGMENT, PARK_SKY_FRAGMENT } from "./placeShaders";
-import { BED, CHAIR_INKS, furnitureInks, HAND_INKS, handInks, lookOf, type ILook } from "./props";
+import { BED, CHAIR_INKS, furnitureInks, handInks, lookOf, type ILook } from "./props";
 import { CURTAIN_ROD, curtainInks, WINDOW_FRAME } from "./windowInks";
 import { AIR_FRAGMENT, PATCH_VERTEX, PLACE_VERTEX, ROOM_FRAGMENT, SKY_FRAGMENT } from "./roomShaders";
 import { fadeInks, faded } from "./propLook";
@@ -70,6 +72,8 @@ interface IDrawOptions {
   puff?: number;
   /** 아래 그림에 드리우는 그늘. 옮길 거리와 진하기다 */
   cast?: readonly [dx: number, dy: number, strength: number];
+  /** 사람의 손. 밤에 캐릭터의 얼굴과 같은 밝기로 비춘다 */
+  isSkin?: boolean;
 }
 
 /** 맑은 밤 산책길에 떠다니는 반딧불이 */
@@ -255,7 +259,7 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
     props.get(key, () => createSprite(gpu, bakeInks(fadeInks(inks()), { ratio: bakeRatio, roundness: look.roundness, hasSeams: true }), Infinity));
 
   /** 지금 pen이 놓인 자리에 구운 그림을 그린다. 아직 못 구웠으면 건너뛴다 */
-  const stamp = (sprite: ISprite | undefined, { alpha = 1, glow = 0, puff, cast }: IDrawOptions = {}, warp = pen.warp) => {
+  const stamp = (sprite: ISprite | undefined, { alpha = 1, glow = 0, puff, cast, isSkin }: IDrawOptions = {}, warp = pen.warp) => {
     if (!sprite) return;
     bendSprite(sprite, warp);
     if (cast) {
@@ -265,6 +269,7 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
     drawSprite(gpu, puff === undefined ? programs.sprite : programs.puff, canvasTarget, sprite, {
       ...place,
       ...light,
+      ...(isSkin ? { u_sunColor: roomLight(frame).figure.u_sunColor } : {}),
       u_alpha: alpha * pen.globalAlpha,
       u_glow: glow,
       ...(puff === undefined ? {} : { u_gloss: puff }),
@@ -404,26 +409,38 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
   };
 
   const drawBed = () => {
-    const { actor, bed, time } = frame;
+    const { actor, bed, time, spec, tucked = { isIn: true, blanket: 1, grip: 0 } } = frame;
     const sink = (1 - bed) * (view.height - view.originY - 100);
     const wood: ILook = { roundness: 13 };
     const breath = Math.sin(time * 2.1);
     pen.within(() => {
       pen.translate(0, sink);
-      groundShadow(CENTER_X, 372, 122, 13, 0.7);
+      groundShadow(CENTER_X, 372 + sink, 122, 13, 0.7);
       stamp(spriteOf("bed/back", () => BED.back, wood), { cast: [6, 5, 0.45] });
     });
-    placeFigure(0, actor);
+    if (tucked.isIn) placeFigure(0, actor);
+    const drop = blanketDropOf(tucked.blanket);
     pen.within(() => {
-      pen.translate(CENTER_X, 336 + sink);
+      pen.translate(CENTER_X, 336 + sink + drop);
       pen.scale(1, 1 + breath * 0.014);
       pen.translate(-CENTER_X, -336);
       stamp(spriteOf("bed/front", () => BED.front, { roundness: 24 }), { cast: [0, -3, 0.55] });
     });
+    if (tucked.isIn && tucked.grip > 0.01) {
+      const skin = spec?.skin ?? DEFAULT_SKIN;
+      for (const side of [-1, 1])
+        pen.within(() => {
+          pen.translate(CENTER_X + side * BLANKET_GRIP * actor.stature, blanketTopOf(tucked.blanket) + sink);
+          pen.scale(-side * GRIP_SCALE * actor.stature, GRIP_SCALE * actor.stature);
+          stamp(spriteOf(`bed/grip${skin}`, () => curledInks("wrap", skin)!, { roundness: 4 }), { alpha: tucked.grip, isSkin: true });
+        });
+    }
     pen.within(() => {
       pen.translate(0, sink);
       stamp(spriteOf("bed/foot", () => BED.foot, wood), { cast: [0, -2, 0.5] });
     });
+    // 침대로 뛰어오르기 전과 뛰어내린 뒤에는 침대 앞에 서 있다.
+    if (!tucked.isIn) placeFigure(0, actor);
   };
 
   /** 벽과 바닥, 창문, 캐릭터보다 뒤에 있는 가구 */
@@ -613,17 +630,13 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
   };
 
   const drawHand = () => {
-    const { actor } = frame;
-    // 쓰다듬는 손은 화면 밖의 사람이 내민 것이라, 캐릭터끼리 쓰다듬는 방에서는 그리지 않는다.
-    if (frame.isShared || actor.act !== "pat" || actor.mode !== "free") return;
-    const t = actor.actTime;
-    const alpha = Math.min(1, t / 0.12) * Math.min(1, Math.max(0, actor.actLeft - 0.2) / 0.25);
-    if (alpha <= 0) return;
-    const at = toStage(actor.place, 100 + Math.sin(t * 9.5) * 12, 12);
+    const { hand } = frame;
+    if (!hand || hand.alpha <= 0) return;
     pen.within(() => {
-      pen.translate(at.x, at.y + 2 - Math.abs(Math.cos(t * 9.5)) * 3);
-      pen.rotate(Math.sin(t * 9.5) * 0.22);
-      stamp(spriteOf("pat", () => HAND_INKS, { roundness: 7 }), { alpha, cast: [2, 6, 0.6] });
+      pen.translate(hand.x, hand.y);
+      pen.rotate(hand.angle);
+      pen.scale(hand.scale, hand.scale);
+      stamp(spriteOf("pat", () => PAT_HAND.inks, { roundness: 7 }), { alpha: hand.alpha, cast: [1, 4, 0.5], isSkin: true });
     });
   };
 

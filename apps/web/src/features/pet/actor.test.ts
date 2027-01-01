@@ -526,13 +526,11 @@ describe("혼자 하는 동작", () => {
     return { ...seen, marks };
   };
 
-  it("돌보기를 받는 동안 몸을 0.95배에서 1.05배 사이로만 누르고 늘인다", () => {
-    for (const name of ["eat", "pat", "hug", "love"] as const) {
-      const { low, high, reach } = rangeOf(name, "both");
-      expect(low, name).toBeGreaterThan(0.95);
-      expect(high, name).toBeLessThan(1.05);
-      expect(reach, name).toBe(1);
-    }
+  it("먹는 동안 몸을 0.95배에서 1.05배 사이로만 누르고 늘인다", () => {
+    const { low, high, reach } = rangeOf("eat", "both");
+    expect(low).toBeGreaterThan(0.95);
+    expect(high).toBeLessThan(1.05);
+    expect(reach).toBe(1);
   });
 
   it("뛰어오르는 동작과 착지는 몸을 0.88배 아래로 누르지 않는다", () => {
@@ -646,7 +644,7 @@ describe("혼자 하는 동작", () => {
   });
 
   it("혼자 하는 동작은 팔을 1.12배 넘게 늘이지 않는다", () => {
-    const acts: TAct[] = ["wave", "hop", "dance", "yawn", "look", "sit", "hungry", "sulk", "admire", "show", "land", "eat", "pat", "hug", "love", "listen", "stroll", "sleep", "cheer", "stroke"];
+    const acts: TAct[] = ["wave", "hop", "dance", "yawn", "look", "sit", "hungry", "sulk", "admire", "show", "land", "eat", "love", "stroll", "cheer", "stroke"];
     for (const holding of ["none", "right", "each"] as const) {
       for (const name of acts) {
         const { reach } = rangeOf(name, holding);
@@ -690,20 +688,6 @@ describe("혼자 하는 동작", () => {
       }
       expect(seen.reach, `${side}, ${toward}`).toBeLessThanOrEqual(1.12);
       expect(seen.off, `${side}, ${toward}`).toBeLessThan(9);
-    }
-  });
-
-  it("안고 있던 하트는 끝나기 직전에 작은 하트로 흩어진다", () => {
-    for (const name of ["hug", "love"] as const) {
-      const { world, marks } = createWorld();
-      const actor = createActor(START);
-      actor.setHolding("both");
-      actor.update(1 / 60, world);
-      actor.begin(name, 2);
-      run(actor, world, 1.9);
-      const before = marks.filter(mark => mark === "heart").length;
-      run(actor, world, 0.08);
-      expect(marks.filter(mark => mark === "heart").length - before, name).toBeGreaterThanOrEqual(6);
     }
   });
 
@@ -805,21 +789,11 @@ describe("기분 동작", () => {
     expect(nearest).toBeLessThan(9);
   });
 
-  it("춤과 노래 듣기는 몸이 먼저 흔들리고 머리, 팔 순서로 늦게 따라간다", () => {
-    for (const name of ["dance", "listen"] as const) {
-      const { sway, tilt, arm } = record(name, ["sway", "tilt", "arm"]);
-      const [head, arms] = [lagOf(sway, tilt), lagOf(sway, arm)];
-      expect(head, name).toBeGreaterThan(0.06);
-      expect(arms, name).toBeGreaterThan(head + 0.03);
-    }
-  });
-
-  it("노래 듣기는 천천히 흔들기 시작해서 끝나기 전에 잦아든다", () => {
-    const { tilt, arm } = record("listen", ["tilt", "arm"]);
-    const strong = Math.max(...tilt.map(Math.abs));
-    expect(Math.max(...arm.slice(0, 8).map(Math.abs))).toBeLessThan(0.05);
-    expect(Math.max(...tilt.slice(0, 12).map(Math.abs))).toBeLessThan(strong * 0.25);
-    expect(Math.abs(tilt.at(-1)!)).toBeLessThan(strong * 0.4);
+  it("춤은 몸이 먼저 흔들리고 머리, 팔 순서로 늦게 따라간다", () => {
+    const { sway, tilt, arm } = record("dance", ["sway", "tilt", "arm"]);
+    const [head, arms] = [lagOf(sway, tilt), lagOf(sway, arm)];
+    expect(head).toBeGreaterThan(0.06);
+    expect(arms).toBeGreaterThan(head + 0.03);
   });
 });
 
