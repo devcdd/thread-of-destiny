@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { HOME_ROOM } from "./room/homePlan";
 import { HOUSE_AREA } from "./room/houseCover";
-import { ART_HEIGHT, canvasRatioOf, CENTER_X, closeShot, fittingShot, followPan, glideAt, HOME_SPAN, homeShot, mixShot, panLimitsOf, restShot, STAGE_FLOOR_END, STANDING_HEIGHT, WALL_REACH, wholeShot } from "./stageView";
+import { ART_HEIGHT, canvasRatioOf, CENTER_X, closeShot, fittingShot, followPan, glideAt, HOME_SPAN, homeShot, mixShot, panLimitsOf, restShot, seenSpanOf, STAGE_FLOOR_END, STANDING_HEIGHT, WALL_REACH, wholeShot } from "./stageView";
 
 const seenOf = (height: number, { zoom, top }: { zoom: number; top: number }) => ({ above: top / zoom, below: (height - top) / zoom - ART_HEIGHT });
 
@@ -186,6 +186,15 @@ describe("카메라", () => {
   it("방이 화면에 다 들어오면 방 한가운데에 두고 밀지 않는다", () => {
     const middle = (HOME_ROOM.left + HOME_ROOM.right) / 2 - CENTER_X;
     expect(panLimitsOf(1400, 1, HOME_ROOM)).toEqual({ left: middle, right: middle });
+  });
+
+  it("세운 화면에서는 방만큼, 눕힌 화면에서는 방 한가운데에서 화면 폭만큼 벽과 바닥이 보인다", () => {
+    const tall = seenSpanOf(390, 1.1, HOME_ROOM);
+    expect(tall.left).toBeCloseTo(HOME_ROOM.left);
+    expect(tall.right).toBeCloseTo(HOME_ROOM.right);
+    const lying = seenSpanOf(812, 0.63, HOME_ROOM);
+    expect((lying.left + lying.right) / 2).toBeCloseTo((HOME_ROOM.left + HOME_ROOM.right) / 2);
+    expect(lying.right - lying.left).toBeCloseTo(812 / 0.63);
   });
 
   it("캐릭터가 버튼에 가리지 않는 데에 있으면 그대로 두고, 멀리 가면 버튼에 가리지 않을 만큼 따라간다", () => {

@@ -98,6 +98,13 @@ export const panLimitsOf = (width: number, zoom: number, { left, right }: { left
   return { left: Math.min(middle, left + half - CENTER_X), right: Math.max(middle, right - half - CENTER_X) };
 };
 
+/** 카메라를 양 끝까지 밀었을 때 화면에 드는 벽과 바닥의 양옆 끝 */
+export const seenSpanOf = (width: number, zoom: number, room: { left: number; right: number }) => {
+  const half = width / zoom / 2;
+  const limits = panLimitsOf(width, zoom, room);
+  return { left: CENTER_X + limits.left - half, right: CENTER_X + limits.right + half };
+};
+
 /** 캐릭터가 가운데에서 dx만큼 벗어났을 때 카메라를 밀 거리. reach는 캐릭터가 버튼에 가리지 않고 설 수 있는 거리다 */
 export const followPan = (dx: number, reach: number) => Math.sign(dx) * Math.max(0, Math.abs(dx) - reach);
 

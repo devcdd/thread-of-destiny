@@ -9,6 +9,12 @@ export const BLEED_Y = 160;
 export const LEFT = -BLEED_X;
 export const RIGHT = 360 + BLEED_X;
 
+/** 벽과 바닥을 그리는 양옆 끝 */
+interface ISpan {
+  left?: number;
+  right?: number;
+}
+
 /** 가로줄이 놓이는 깊이. 앞으로 올수록 간격이 넓어진다. 방 그림판은 다섯째 줄 언저리에서 끝나고 그 뒤는 방이 화면 높이를 다 쓸 때만 보인다 */
 const FLOOR_ROWS: Record<TFloorMaterial, number[]> = {
   carpet: [14, 34, 58, 86, 116, 150, 188, 230, 276],
@@ -18,47 +24,48 @@ const FLOOR_ROWS: Record<TFloorMaterial, number[]> = {
 };
 
 /** 바닥 재질마다 다른 선. 방 안쪽으로 갈수록 좁아지게 그어서 바닥이 누워 보인다 */
-const floorLinesOf = (material: TFloorMaterial, y: number, depth: number) => {
+const floorLinesOf = (material: TFloorMaterial, y: number, depth: number, left: number, right: number) => {
   const last = FLOOR_ROWS[material].findIndex(dy => dy >= depth);
   const ends = last < 0 ? FLOOR_ROWS[material] : FLOOR_ROWS[material].slice(0, last + 1);
   const at = (x: number, dy: number) => `${(180 + (x - 180) * (1 + dy / 250)).toFixed(1)} ${y + dy}`;
-  const across = (dy: number) => `M${LEFT} ${y + dy} L${RIGHT} ${y + dy}`;
+  const across = (dy: number) => `M${left} ${y + dy} L${right} ${y + dy}`;
   if (material === "carpet")
     return ends
-      .flatMap((dy, row) => range(Math.floor(LEFT / 34), Math.ceil(RIGHT / 34)).map(col => `M${at(col * 34 + (row % 2) * 17 + (Math.abs(col * 7 + row * 5) % 9), dy)} l3 -5 l3 5`))
+      .flatMap((dy, row) => range(Math.floor(left / 34), Math.ceil(right / 34)).map(col => `M${at(col * 34 + (row % 2) * 17 + (Math.abs(col * 7 + row * 5) % 9), dy)} l3 -5 l3 5`))
       .join(" ");
   if (material === "tile" || material === "sheet") {
     const gap = material === "tile" ? 46 : 124;
-    const seams = range(Math.floor((LEFT - 180) / gap), Math.ceil((RIGHT - 180) / gap)).map(col => `M${at(180 + col * gap, 2)} L${at(180 + col * gap, depth)}`);
+    const seams = range(Math.floor((left - 180) / gap), Math.ceil((right - 180) / gap)).map(col => `M${at(180 + col * gap, 2)} L${at(180 + col * gap, depth)}`);
     return [...ends.map(across), ...seams].join(" ");
   }
   return ends
-    .flatMap((dy, row) => [across(dy), ...range(Math.floor(LEFT / 104) - 1, Math.ceil(RIGHT / 104)).map(col => `M${at(col * 104 + (row % 2) * 52, (ends[row - 1] ?? 0) + 1)} L${at(col * 104 + (row % 2) * 52, dy)}`)])
+    .flatMap((dy, row) => [across(dy), ...range(Math.floor(left / 104) - 1, Math.ceil(right / 104)).map(col => `M${at(col * 104 + (row % 2) * 52, (ends[row - 1] ?? 0) + 1)} L${at(col * 104 + (row % 2) * 52, dy)}`)])
     .join(" ");
 };
 
-export const Floor = ({ y = 224, bottom = 340, color, line, material }: { y?: number; bottom?: number; color: string; line: string; material: TFloorMaterial }) => (
+export const Floor = ({ y = 224, bottom = 340, left = LEFT, right = RIGHT, color, line, material }: ISpan & { y?: number; bottom?: number; color: string; line: string; material: TFloorMaterial }) => (
   <>
-    <path d={`M${LEFT} ${y} L-10 ${y} C80 ${y - 3} 280 ${y + 3} 370 ${y - 1} L${RIGHT} ${y - 1} L${RIGHT} ${bottom} L${LEFT} ${bottom} Z`} fill={color} />
-    <path d={floorLinesOf(material, y, bottom - y)} stroke={line} strokeWidth={2} />
+    <path d={`M${left} ${y} L-10 ${y} C80 ${y - 3} 280 ${y + 3} 370 ${y - 1} L${right} ${y - 1} L${right} ${bottom} L${left} ${bottom} Z`} fill={color} />
+    <path d={floorLinesOf(material, y, bottom - y, left, right)} stroke={line} strokeWidth={2} />
   </>
 );
 
 /** 벽지 무늬 칸 번호. 그림 안쪽 칸 자리는 그대로 두고 bleed 영역까지 칸을 늘린다 */
 const range = (from: number, to: number) => Array.from({ length: to - from + 1 }, (_, i) => from + i);
-const cols = (dx: number) => range(Math.floor(LEFT / dx) - 1, Math.ceil(RIGHT / dx));
+const cols = (dx: number, { left, right }: Required<ISpan>) => range(Math.floor(left / dx) - 1, Math.ceil(right / dx));
 const rows = (dy: number, last: number, top: number) => range(Math.floor(top / dy) - 1, last);
-const cells = (dx: number, dy: number, lastRow: number, top: number) => rows(dy, lastRow, top).flatMap(row => cols(dx).map(col => ({ col, row })));
+const cells = (dx: number, dy: number, lastRow: number, area: Required<ISpan> & { top: number }) => rows(dy, lastRow, area.top).flatMap(row => cols(dx, area).map(col => ({ col, row })));
 const isOddRow = (row: number) => Math.abs(row) % 2 === 1;
 
 export const GLASS = "M34 66 C60 62 104 63 128 67 C131 92 130 124 127 150 C100 153 62 152 36 149 C32 120 32 92 34 66 Z";
 
 /** 벽지 무늬. 벽 전체에 옅게 깐다 */
-const WallPattern = ({ pattern, top }: { pattern: IHome["pattern"]; top: number }) => {
+const WallPattern = ({ pattern, ...area }: Required<ISpan> & { pattern: IHome["pattern"]; top: number }) => {
+  const { left, right, top } = area;
   if (pattern === "dots")
     return (
       <g fill="#ffffff" stroke="none" opacity={0.8}>
-        {cells(48, 46, 4, top).map(({ col, row }) => (
+        {cells(48, 46, 4, area).map(({ col, row }) => (
           <circle key={`${col}-${row}`} cx={col * 48 + (isOddRow(row) ? 24 : 0) + 6} cy={row * 46 + 14} r={5} />
         ))}
       </g>
@@ -66,7 +73,7 @@ const WallPattern = ({ pattern, top }: { pattern: IHome["pattern"]; top: number 
   if (pattern === "hearts")
     return (
       <g fill="#ffffff" stroke="none" opacity={0.85}>
-        {cells(48, 56, 3, top).map(({ col, row }) => {
+        {cells(48, 56, 3, area).map(({ col, row }) => {
           const x = col * 48 + (isOddRow(row) ? 24 : 0) + 8;
           const y = row * 56 + 18;
           return <path key={`${col}-${row}`} d={`M${x} ${y + 7} c-6-4-9-7-9-11 0-3 2-5 4.5-5 2 0 3.5 1.2 4.5 3 1-1.8 2.5-3 4.5-3 2.5 0 4.5 2 4.5 5 0 4-3 7-9 11Z`} />;
@@ -76,18 +83,18 @@ const WallPattern = ({ pattern, top }: { pattern: IHome["pattern"]; top: number 
   if (pattern === "check")
     return (
       <g fill="#ffffff" stroke="none" opacity={0.45}>
-        {cols(40).map(col => (
+        {cols(40, area).map(col => (
           <rect key={`v${col}`} x={col * 40} y={top} width={20} height={240 - top} />
         ))}
         {rows(40, 5, top).map(row => (
-          <rect key={`h${row}`} x={LEFT} y={row * 40} width={RIGHT - LEFT} height={20} />
+          <rect key={`h${row}`} x={left} y={row * 40} width={right - left} height={20} />
         ))}
       </g>
     );
   if (pattern === "stripes")
     return (
       <g fill="#ffffff" stroke="none" opacity={0.55}>
-        {cols(40).map(col => (
+        {cols(40, area).map(col => (
           <rect key={col} x={col * 40} y={top} width={16} height={240 - top} />
         ))}
       </g>
@@ -172,11 +179,11 @@ export const furnitureArtOf = (name: string): ReactNode | undefined =>
   FURNITURE[name] ? <g transform={`translate(0 ${-ROOM_LIFT})`}>{FURNITURE[name]}</g> : (ZONE_FURNITURE_ART[name] ?? OBJET_ART[name]);
 
 /** 벽지와 걸레받이. 창문과 가구는 이 위에 그린다. top은 벽지가 닿는 위쪽 끝이다 */
-export const Wall = ({ home, top = -BLEED_Y }: { home: Pick<IHome, "wall" | "pattern">; top?: number }) => (
+export const Wall = ({ home, left = LEFT, right = RIGHT, top = -BLEED_Y }: ISpan & { home: Pick<IHome, "wall" | "pattern">; top?: number }) => (
   <>
-    <rect x={LEFT} y={top} width={RIGHT - LEFT} height={230 - top} fill={WALLS[home.wall].color} stroke="none" />
-    <WallPattern pattern={home.pattern} top={top} />
-    <path d={`M${LEFT} 196 L-10 196 C80 194 280 198 370 195 L${RIGHT} 195 L${RIGHT} 210 L${LEFT} 210 Z`} fill="#ffffff" strokeWidth={2.2} strokeOpacity={0.55} />
+    <rect x={left} y={top} width={right - left} height={230 - top} fill={WALLS[home.wall].color} stroke="none" />
+    <WallPattern pattern={home.pattern} left={left} right={right} top={top} />
+    <path d={`M${left} 196 L-10 196 C80 194 280 198 370 195 L${right} 195 L${right} 210 L${left} 210 Z`} fill="#ffffff" strokeWidth={2.2} strokeOpacity={0.55} />
   </>
 );
 

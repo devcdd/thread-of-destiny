@@ -1,6 +1,6 @@
 import { createElement } from "react";
 import type { IWeather } from "@/features/map/api";
-import { BLEED_Y, Floor, furnitureArtOf, ROOM_LIFT, Wall } from "./components/Scenery";
+import { BLEED_Y, Floor, furnitureArtOf, LEFT, RIGHT, ROOM_LIFT, Wall } from "./components/Scenery";
 import { springTo, type ISpring, type IWorld, type TMark } from "./actor";
 import { discard } from "./discard";
 import { CURTAINS, FLOORS, FURNITURE_ZONES, WALLS, type TFurnitureZone } from "./home";
@@ -472,8 +472,8 @@ export const createRoom = ({ floorEnd = FLOOR_END }: IRoomOptions = {}) => {
   let wall: ISprite | undefined;
   let floor: ISprite | undefined;
   let back: IInk[] = [];
-  /** 읽어 둔 벽지가 닿는 위쪽 끝. 세로로 긴 화면에서는 여기서 더 올라간다 */
-  let backTop = -BLEED_Y;
+  /** 읽어 둔 벽과 바닥이 닿는 끝. 세로로 길거나 눕힌 화면에서는 여기서 더 넓힌다 */
+  let reach = { left: LEFT, right: RIGHT, top: -BLEED_Y };
   let ground: IInk[] = [];
   let panes: IWindowArt | undefined;
   let wallColor = "";
@@ -484,12 +484,13 @@ export const createRoom = ({ floorEnd = FLOOR_END }: IRoomOptions = {}) => {
   let fading: { wall?: ISprite; floor?: ISprite; left: number } | undefined;
   /** canvas 2D로 그릴 그림을 구워 두는지 */
   let isBaked = true;
-  const readWalls = (next: IRoomLook, { top }: IBox) => {
-    backTop = Math.min(backTop, top);
+  const isBeyond = ({ left, right, top }: IBox) => left < reach.left || right > reach.right || top < reach.top;
+  const readWalls = (next: IRoomLook, box: IBox) => {
+    if (isBeyond(box)) reach = { left: Math.min(reach.left, box.left - 4), right: Math.max(reach.right, box.right + 4), top: Math.min(reach.top, box.top) };
     wallColor = faded(WALLS[next.wall].color);
-    back = fadeInks(inkOfNode(createElement(Wall, { home: next, top: backTop }), { width: ROOM_WIDTH, wobble: 0.6 }));
+    back = fadeInks(inkOfNode(createElement(Wall, { home: next, ...reach }), { width: ROOM_WIDTH, wobble: 0.6 }));
     curtainColor = CURTAINS[next.curtain].color;
-    ground = fadeInks(inkOfNode(createElement(Floor, { y: 224 - ROOM_LIFT, bottom: floorEnd, ...FLOORS[next.floor] }), { width: ROOM_WIDTH, wobble: 0.8 }));
+    ground = fadeInks(inkOfNode(createElement(Floor, { y: 224 - ROOM_LIFT, bottom: floorEnd, left: reach.left, right: reach.right, ...FLOORS[next.floor] }), { width: ROOM_WIDTH, wobble: 0.8 }));
   };
 
   /** 벽과 바닥이 만나는 자리 아래에 지는 그늘 한 줄 */
@@ -514,7 +515,7 @@ export const createRoom = ({ floorEnd = FLOOR_END }: IRoomOptions = {}) => {
     if (wall !== fading?.wall) discard(wall, floor);
     panes = windowArtOf(curtainColor, ratio);
     wall = bake({ ...box, bottom: WALL_END }, ratio, ctx => {
-      // 벽 그림의 폭은 정해져 있어서, 그보다 넓은 화면의 양옆은 벽 색으로 채운다.
+      // 벽 그림의 가장자리는 손으로 그은 것처럼 흔들려서, 그 틈이 비지 않게 벽 색을 먼저 깐다.
       ctx.fillStyle = wallColor;
       ctx.fillRect(box.left - 4, box.top - 4, box.right - box.left + 8, WALL_END - box.top);
       drawInks(ctx, back);
@@ -565,7 +566,7 @@ export const createRoom = ({ floorEnd = FLOOR_END }: IRoomOptions = {}) => {
       weather = nextWeather;
       isNight = !!nextWeather?.night;
       when = whenOf(nextWeather);
-      if (isBaked && (!isSameWeather || hasNewWalls || next.box.top < backTop)) readWalls(nextLook, next.box);
+      if (isBaked && (!isSameWeather || hasNewWalls || isBeyond(next.box))) readWalls(nextLook, next.box);
       if (isBaked && (!isSameView || !isSameWeather || hasNewWalls)) paintWalls(next);
       backdrop = next;
       look = nextLook;
