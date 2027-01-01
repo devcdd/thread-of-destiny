@@ -1,4 +1,5 @@
-import { LINK_GAP, strideSeconds, type IWorld, type TAct, type TActor } from "@/features/pet/actor";
+import { DUO_GAP, LINK_GAP, strideSeconds, type IWorld, type TAct, type TActor } from "@/features/pet/actor";
+import { CHEEK, CX, hy } from "@/features/pet/body.js";
 import type { TPetAction } from "@/features/pet/api";
 import type { IPoint } from "@/features/pet/ink";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
@@ -218,7 +219,7 @@ const fingerOn = (path: (time: number) => IPoint | undefined) => (): TDuring => 
 };
 
 const touchClips = () => {
-  const [cheek, crown] = [onFigure(148, 100), onFigure(100, 58)];
+  const [cheek, crown] = [onFigure(CX * 2 - CHEEK[0], CHEEK[1]), onFigure(CX, hy(0.2))];
   const rows: ISoloRow[] = [
     { id: "tap", label: "콕 누르기", start: () => {}, span: () => evenly(1.4), touch: fingerOn(t => (t > 0.2 && t < 0.28 ? cheek : undefined)) },
     {
@@ -226,7 +227,7 @@ const touchClips = () => {
       label: "볼 당기기",
       start: () => {},
       span: () => evenly(2.6),
-      touch: fingerOn(t => (t > 0.3 && t < 1.5 ? { x: cheek.x + 36 * eased((t - 0.3) / 0.45), y: cheek.y - 6 * eased((t - 0.3) / 0.45) } : undefined)),
+      touch: fingerOn(t => (t > 0.3 && t < 1.5 ? { x: cheek.x + 20 * eased((t - 0.3) / 0.45), y: cheek.y - 4 * eased((t - 0.3) / 0.45) } : undefined)),
     },
     {
       id: "lift",
@@ -260,10 +261,10 @@ const touchClips = () => {
 
 /** 만나기에서 둘이 할 때 떨어져 서는 거리는 meetStage의 DUO_GAP이고, 손을 잡고 걸을 때는 actor의 LINK_GAP이다 */
 export const DUETS: { id: string; label: string; acts: readonly [TDuetAct, TDuetAct]; gap: number }[] = [
-  { id: "embrace", label: "안아주기", acts: ["embrace", "embrace"], gap: 122 },
-  { id: "kiss", label: "뽀뽀", acts: ["kiss", "blush"], gap: 126 },
-  { id: "caress", label: "쓰다듬기", acts: ["caress", "petted"], gap: 126 },
-  { id: "five", label: "하이파이브", acts: ["five", "five"], gap: 162 },
+  { id: "embrace", label: "안아주기", acts: ["embrace", "embrace"], gap: DUO_GAP.embrace },
+  { id: "kiss", label: "뽀뽀", acts: ["kiss", "blush"], gap: DUO_GAP.kiss },
+  { id: "caress", label: "쓰다듬기", acts: ["caress", "petted"], gap: DUO_GAP.stroke },
+  { id: "five", label: "하이파이브", acts: ["five", "five"], gap: DUO_GAP.five },
 ];
 const DUET_CROP: ICrop = { left: 90, top: 32, width: 320, height: 280 };
 
@@ -347,9 +348,9 @@ const duetClips = (pet: TPet) => [
   pairClip({
     id: "approach",
     label: "걸어가서 안아주기",
-    gap: 122 + 90,
+    gap: DUO_GAP.embrace + 90,
     span: () => evenly(5),
-    start: (lead, mate) => lead.walkTo({ x: mate.x - 122 * WORLD.scaleAt(GROUND), ground: GROUND }, () => playDuo(["embrace", "embrace"], lead, mate, 0)),
+    start: (lead, mate) => lead.walkTo({ x: mate.x - DUO_GAP.embrace * WORLD.scaleAt(GROUND), ground: GROUND }, () => playDuo(["embrace", "embrace"], lead, mate, 0)),
   }),
 ];
 

@@ -2,10 +2,10 @@ import { strideSeconds, type TActor } from "@/features/pet/actor";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { DUETS, paintDuets, paintSolo, soloRow, strideOf, type IRow } from "./acts";
 import { cellWidth, type IBoard } from "./board";
-import { passTime, reseed, rest } from "./clock";
+import { reseed, rest } from "./clock";
 import { frameBeside, standAt } from "./furniture";
 import { FIRST, WHO_LABELS, type TWho } from "./looks";
-import { houseOf, roomOf, type ICrop, type TStudio } from "./studio";
+import { houseOf, roomOf, withFrames, type ICrop, type TStudio } from "./studio";
 import { WORLD } from "./world";
 
 /** 몸의 비율이나 동작을 바꾼 시안을 지금 그림과 견주는 판. 옷과 머리는 몇 가지만 입혀서 같은 차림끼리 나란히 본다 */
@@ -74,8 +74,6 @@ export const paintDraftLooks = async (board: IBoard) => {
 
 const PAIR_CROP: ICrop = { left: 112, top: 108, width: 276, height: 204 };
 const PAIR_COLUMNS = 4;
-/** 나란히 선 두 사람의 가운데 사이. 머리 너비보다 조금 넓다 */
-const PAIR_APART = 118;
 
 /** 지금 것과 시안을 한 줄에 놓는다. 고를 때 보는 그림이다 */
 export const paintDraftLineup = async (board: IBoard) => {
@@ -89,7 +87,9 @@ export const paintDraftLineup = async (board: IBoard) => {
     board.section(label);
     for (const studio of board.studios) {
       reseed();
-      const [actor, mate] = [-1, 1].map((side, i) => stand(studio, 250 + (side * PAIR_APART) / 2, looks[WHOS[i]!])) as [TActor, TActor];
+      // 손잡고 걸을 때의 거리로 세운다.
+      const apart = studio.pet.LINK_GAP * WORLD.scaleAt(GROUND);
+      const [actor, mate] = [-1, 1].map((side, i) => stand(studio, 250 + (side * apart) / 2, looks[WHOS[i]!])) as [TActor, TActor];
       const parts = { actor, mate, spec: { ...looks.male, name: "" }, mateSpec: { ...looks.female, name: "" }, isShared: true };
       board.add(studio, id, "", studio.shoot(PAIR_CROP, ratio, { ...parts, room: roomOf(studio, PAIR_CROP, ratio), marks: studio.pet.createMarks() }));
       await rest();
@@ -97,25 +97,12 @@ export const paintDraftLineup = async (board: IBoard) => {
   }
 };
 
-/** 팔과 다리의 길이를 잴 자리. 몸의 자리를 옮긴 시안은 rig.ts에서 MEASURE로 내보내고, 없으면 지금 rig.ts의 값을 쓴다 */
-interface IMeasure {
-  shoulder: readonly [number, number];
-  hand: readonly [number, number];
-  hipY: number;
-  foot: readonly [number, number];
-  ground: number;
-  top: number;
-  chin: number;
-}
-const NOW: IMeasure = { shoulder: [78, 135], hand: [57.5, 163.5], hipY: 164, foot: [88.5, 204], ground: 211, top: 14, chin: 138 };
-const measureOf = ({ pet }: TStudio) => (pet as { MEASURE?: IMeasure }).MEASURE ?? NOW;
-
 const TICK = 1 / 60;
 
 /** 동작을 처음부터 끝까지 돌리면서 손과 발이 몸에서 움직인 폭을 잰다. 값은 방 그림의 칸이고, 390px 화면에서 1칸이 1px이다 */
 const rangesOf = (studio: TStudio, start: (actor: TActor) => void, from: number, to: number) => {
   const { pet } = studio;
-  const measure = measureOf(studio);
+  const measure = pet.MEASURE;
   reseed();
   const actor = pet.createActor({ x: 150, ground: GROUND });
   actor.setDriven(true);
@@ -147,7 +134,7 @@ const rangesOf = (studio: TStudio, start: (actor: TActor) => void, from: number,
 /** 서 있을 때의 팔과 다리 길이, 걸을 때와 손을 흔들 때 손발이 움직인 폭을 잰다 */
 const measure = (board: IBoard) => {
   for (const studio of board.studios) {
-    const { shoulder, hand, hipY, ground, top, chin } = measureOf(studio);
+    const { shoulder, hand, hipY, ground, top, chin } = studio.pet.MEASURE;
     const actor = stand(studio, 250, FIRST.female);
     const { scale } = actor.place;
     const round = (v: number) => Math.round(v * 10) / 10;
@@ -207,41 +194,28 @@ export const paintDraftRooms = async (board: IBoard) => {
   }
 };
 
-/** 온몸을 담는 자리. 그림판 위아래 여백은 Character.tsx의 WHOLE과 같다 */
-const wholeOf = (studio: TStudio) => [-10, -44, 220, measureOf(studio).ground + 9 + 44] as const;
-const HEAD_VIEW = [12, -18, 176, 176] as const;
-/** 지금 그림이 화면에 놓이는 높이(CSS px). 지도 핀은 mapMarkers의 PIN_SIZE + 8을 폭으로, 위젯은 widgetAssets의 FULL과 HEAD를 3으로 나눈 폭으로 그린다 */
-const SMALL = [
-  { id: "pin", label: "지도 핀, 높이 67px", height: 67, isHead: false },
-  { id: "widget", label: "위젯의 온몸, 높이 96px", height: 96, isHead: false },
-  { id: "widget-head", label: "위젯의 얼굴, 56px", height: 56, isHead: true },
-  { id: "tiny", label: "더 줄인 온몸, 높이 44px", height: 44, isHead: false },
+/** 지금 그림이 화면에 놓이는 높이(CSS px). 지도 핀은 mapMarkers의 PIN_SIZE + 8을 폭으로, 연인 키우기 위젯은 PetWidget.swift의 64 x 77로 그린다 */
+const SMALL: { id: string; label: string; height: number; view: "BUST_VIEW" | "COLLAPSED_VIEW" | "FACE_VIEW" | "WHOLE_VIEW"; look?: Partial<ICharacterSpec>; zoom?: number }[] = [
+  { id: "pin", label: "지도 핀, 높이 67px", height: 67, view: "BUST_VIEW" },
+  { id: "widget", label: "연인 키우기 위젯, 높이 77px", height: 77, view: "BUST_VIEW" },
+  { id: "widget-collapsed", label: "연인 키우기 위젯의 엎어진 몸, 높이 77px", height: 77, view: "COLLAPSED_VIEW", look: { collapsed: true } },
+  { id: "widget-head", label: "위젯의 얼굴, 26px", height: 26, view: "FACE_VIEW" },
+  { id: "card", label: "연인 키우기 카드의 온몸, 높이 178px", height: 178, view: "WHOLE_VIEW", zoom: 1 },
 ];
-
-const pump = async <T>(work: Promise<T>) => {
-  let isDone = false;
-  void work.finally(() => (isDone = true));
-  while (!isDone) {
-    passTime(16);
-    await rest();
-  }
-  return work;
-};
 
 /** 지도와 위젯처럼 작게 쓰는 자리. 쓰는 크기 그대로 그리고, 옆에 세 배로 키운 것을 붙인다 */
 export const paintDraftSmall = async (board: IBoard) => {
   board.title("시안: 작은 크기");
-  for (const { id, label, height, isHead } of SMALL) {
+  for (const { id, label, height, view: name, look, zoom = 3 } of SMALL) {
     board.section(label);
     for (const who of WHOS)
       for (const studio of board.studios) {
-        const view = isHead ? HEAD_VIEW : wholeOf(studio);
+        const view = studio.pet[name];
         const width = Math.round((height * view[2]) / view[3]);
-        const spec = { ...WORN[who], name: "" };
+        const spec = { ...WORN[who], ...look, name: "" };
         // 앱은 화면 배율의 세 배까지 구워 두고 줄여 그린다.
-        const baked = await pump(studio.pet.bakePortrait(spec, view, width * 3, isHead));
+        const baked = await withFrames(studio.pet.bakePortrait(spec, view, width * 3));
         const cell = document.createElement("canvas");
-        const zoom = 3;
         cell.width = Math.round((width * (1 + zoom) + 24) * devicePixelRatio);
         cell.height = Math.round(height * zoom * devicePixelRatio);
         const ctx = cell.getContext("2d")!;

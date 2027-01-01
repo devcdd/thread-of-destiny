@@ -33,13 +33,14 @@ pnpm gallery film motion --clips act-duet/embrace1   # 동작 하나를 실제 �
 | 이름 | 내용 |
 | --- | --- |
 | `character-*` | 남녀 캐릭터의 기본 모습과 표정, 그리고 머리, 모자, 안경, 상의, 하의, 소품을 하나씩 입힌 모습 |
+| `crops` | 꾸미기 칸, 기분 고르기, 동그란 얼굴, 콕 찌르기처럼 캐릭터를 잘라 쓰는 칸. 머리나 옷을 고친 뒤 부위가 칸 밖으로 나가지 않는지 본다. 자르는 자리는 `features/pet/crops.ts`에 있다 |
 | `furniture-home`, `furniture-home-objet` | 각자의 집에 놓이는 크기의 가구와 오브제. 모든 칸의 배율이 같고 옆에 캐릭터가 선다 |
 | `furniture-home-room` | 각자의 집에 가구를 놓은 배치를 방째로 본 것. 원래 자리에 놓은 집과 끌어서 놓은 집, 앞으로 끌어올수록 커지는 정도가 나온다 |
 | `furniture-ours`, `furniture-ours-objet` | 우리 방에 놓이는 크기의 가구와 오브제 |
 | `act-*` | 동작마다 8장을 시간 순서로 늘어놓은 것. 돌보기는 앱의 `petStage`를 그대로 돌린다. `act-touch`는 손가락으로 누르고 당기고 들어 던지는 것을 흉내 낸다 |
 | `draft-lineup`, `draft-look` | 남녀가 나란히 선 모습과, 눈과 입과 옷 몇 가지를 지금 것과 시안으로 번갈아 놓은 것 |
 | `draft-acts` | 손 흔들기, 걷는 한 걸음, 만나기의 안아주기를 지금 것과 시안으로 줄마다 놓은 것. 팔과 다리의 길이, 걸을 때 손발이 움직인 폭을 재서 JSON의 `notes`에 남긴다 |
-| `draft-room`, `draft-small` | 가구를 놓은 방과 가구 옆에 세운 모습, 지도 핀과 위젯 크기로 줄인 모습 |
+| `draft-room`, `draft-small` | 가구를 놓은 방과 가구 옆에 세운 모습, 지도 핀과 위젯, 연인 키우기 카드의 크기로 줄인 모습 |
 
 옷과 가구는 `options.ts`와 `home.ts`의 목록에서 읽어서 새로 더한 것도 저절로 나온다. 동작(`TAct`)을 더하면 `page/acts.ts`에 넣을 때까지 타입 검사가 막는다.
 
@@ -61,7 +62,7 @@ pnpm gallery film motion --clips act-duet/embrace1   # 동작 하나를 실제 �
 - `pulse(t, from, seconds)`(`timing.ts`): 한 번 올라왔다 내려가는 힘이다. `Math.sin`으로 되풀이하던 것을 대신한다.
 - `tempo`(`actor.ts`): 동작이 그 프레임에 쓸 용수철 값을 채널마다 바꾼다. 적지 않으면 `CHANNELS`를 쓴다.
 - 머리, 몸, 팔은 같은 흐름을 0.1초쯤씩 늦춰 읽어서 차례로 움직이게 한다. 한꺼번에 움직이면 판자처럼 보인다.
-- `ARM_REACH`(`rig.ts`): 팔을 늘이는 기본 한도 1.12배다. 손을 머리 옆으로 올리거나 상대에게 얹는 동작만 `RAISED_REACH`로 1.5배까지 늘인다. 더 멀리 닿아야 하면 팔을 늘이지 않고 다가서거나 몸을 기울인다.
+- `ARM_REACH`(`rig.ts`): 팔을 늘이는 기본 한도 1.12배다. 더 멀리 닿아야 하면 팔을 늘이지 않고 다가서거나 몸을 기울이고, 가까운 데 닿을 때는 `bendTo`로 팔꿈치를 굽힌다.
 - `foldL`, `foldR`(`IPose`): 팔꿈치를 굽힌다. `ARM_FOLD`보다 크게 굽힌 팔은 얼굴 뒤에 그려서, 머리 옆으로 든 손이 자기 얼굴을 가로지르지 않는다.
 - `IPose.tuck`(`rig.ts`): 상대에게 기댄 쪽의 뒷머리를 머리 뒤로 숨긴다.
 - `ACT_BEAT`(`actor.ts`): 걷다가 시작한 동작과 둘이 하는 동작이 시작하기 전에 서 있는 시간이다.
@@ -83,4 +84,4 @@ pnpm gallery shoot round --draft round --only character-top
 - 시안은 타입 검사를 받지 않는다. 고른 것은 제자리로 옮기고 시안 폴더는 지운다.
 - 시안 폴더에 `draft.json`을 두면 `label`이 칸의 이름표로 쓰이고, `extends`에 적은 다른 시안 위에 얹힌다. 치수 파일 하나만 다른 시안을 여럿 만들 때 쓴다.
 - 손잡고 걷는 줄은 두 사람을 `actor.ts`의 `LINK_GAP`만큼 띄워 세운다. 그 거리를 바꾼 시안은 시안의 값으로 선다.
-- `draft-acts`가 재는 값은 390px 화면의 px다. 어깨나 손의 자리를 옮긴 시안은 `rig.ts`에서 `MEASURE`(`page/drafts.ts`의 `IMeasure`)를 내보내야 옮긴 자리로 잰다.
+- `draft-acts`가 재는 값은 390px 화면의 px다. 어깨나 손의 자리는 `rig.ts`의 `MEASURE`에서 읽고, `MEASURE`는 `body.js`를 따라간다.

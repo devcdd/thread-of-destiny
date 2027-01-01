@@ -10,8 +10,8 @@ import { WORLD } from "./world";
 
 /** 그림 한 칸의 CSS px. 두 판이 같아야 판끼리도 크기를 견줄 수 있다 */
 const SCALE = 0.72;
-/** 캐릭터의 가운데에서 가구까지의 거리. 머리의 반 폭보다 조금 넓다 */
-const BESIDE = 66;
+/** 캐릭터의 가운데에서 가구까지의 거리. 내린 손이 가구에 닿지 않게 띄운다 */
+const BESIDE = 40;
 const MARGIN = 8;
 /** 천장에 매단 끈은 이보다 위를 자른다 */
 const HIGHEST = -36;

@@ -2,6 +2,7 @@ import "./clock";
 import { ACT_SHEETS, paintActs, PER_ROW, type TActSheet } from "./acts";
 import { cellsOnPage, createBoard, styleGallery, type IBoard } from "./board";
 import { paintBasics, paintBottoms, paintGlasses, paintHair, paintHats, paintHeld, paintMoods, paintTops } from "./characters";
+import { paintCrops } from "./crops";
 import { paintDraftActs, paintDraftLineup, paintDraftLooks, paintDraftRooms, paintDraftSmall } from "./drafts";
 import { paintFurniture, paintObjets, paintOurFurniture, paintOurObjets } from "./furniture";
 import { paintHomes } from "./homes";
@@ -19,6 +20,7 @@ const SHEETS: Record<string, (board: IBoard) => Promise<void>> = {
   "character-top": paintTops,
   "character-bottom": paintBottoms,
   "character-held": paintHeld,
+  crops: paintCrops,
   "furniture-home": paintFurniture,
   "furniture-home-objet": paintObjets,
   "furniture-home-room": paintHomes,
