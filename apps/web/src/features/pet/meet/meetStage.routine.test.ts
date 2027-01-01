@@ -268,3 +268,63 @@ describe("이어지는 안무", () => {
     expect(screen.mate.act).toBeUndefined();
   });
 });
+
+describe("쓰다듬기", () => {
+  const CAT = OUTDOORS.village.toys.find(({ id }) => id === "cat")!;
+  const ROUTINE = routineOf("village", "cat")!;
+  const LEFT = { x: CAT.x - 90, ground: CAT.ground + 6 };
+
+  it("쓰다듬는 동안 다시 누르면 일어나지 않고 이어서 쓰다듬고, 누른 만큼 센다", () => {
+    const screen = open("village", LEFT);
+    startUse(screen, "cat");
+    run(ROUTINE.hit + 0.5);
+    const low = screen.me.pose.bow;
+    expect(low).toBeGreaterThan(10);
+    // 여러 번 눌러도 한 번만 더 쓰다듬는다.
+    for (let i = 0; i < 3; i += 1) screen.stage.act();
+    expect(screen.toys()).toHaveLength(2);
+    for (let i = 0; i < 20; i += 1) {
+      run(0.1);
+      expect(screen.me.pose.bow).toBeGreaterThan(low - 3);
+    }
+    run(0.5);
+    expect(screen.onUse).toHaveBeenCalledTimes(2);
+    run(4);
+    expect(screen.me.act).toBeUndefined();
+    expect(screen.onUse).toHaveBeenCalledTimes(2);
+    expect(sounds).toEqual([{ id: "cat", by: "me" }, { id: "cat", by: "me" }]);
+  });
+
+  it("손이 닿기 전에 연타해도 다시 시작하지 않는다", () => {
+    const screen = open("village", LEFT);
+    startUse(screen, "cat");
+    run(0.4);
+    screen.stage.act();
+    expect(screen.toys()).toHaveLength(1);
+  });
+
+  it("상대가 이어서 쓰다듬으면 상대 캐릭터도 일어나지 않고 이어서 한다", () => {
+    const screen = open("village", { x: LEFT.x - 120, ground: LEFT.ground + 40 });
+    const seat = { v: "village", x: CAT.x - 40, g: CAT.ground + 6 } as const;
+    const pat: TMeetEvent = { k: "toy", id: "cat", v: 2.4 };
+    screen.stage.remote(seat);
+    run(1.5);
+    screen.stage.remote(seat, [pat]);
+    run(ROUTINE.hit + 0.6);
+    const { show } = screen.mate;
+    expect(show).toBeDefined();
+    screen.stage.remote(seat, [pat]);
+    run(2.4);
+    expect(screen.mate.show).toBe(show);
+    expect(screen.mate.pose.bow).toBeGreaterThan(10);
+    expect(sounds).toEqual([{ id: "cat", by: "mate" }, { id: "cat", by: "mate" }]);
+  });
+
+  it("상대가 이미 옆에 있으면 반대쪽에 앉는다", () => {
+    const screen = open("village", { x: LEFT.x - 40, ground: LEFT.ground + 40 });
+    screen.stage.remote({ v: "village", x: CAT.x - 38, g: CAT.ground + 6 });
+    run(2);
+    startUse(screen, "cat");
+    expect(screen.me.x).toBeGreaterThan(CAT.x + 20);
+  });
+});

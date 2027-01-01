@@ -2,6 +2,7 @@ import { heldArt } from "@/features/pet/heldProp";
 import type { IHeldProp } from "@/features/pet/rig";
 import { easeOut, track } from "@/features/pet/timing";
 import { fitTo, scaleAt, type IVenue } from "@/features/pet/meet/venues";
+import { sheepA, sheepB } from "./petting";
 import type { TRoutines } from "./types";
 
 // 물뿌리개의 손잡이 꼭대기가 (0, 0)이고 물은 놀 것 쪽(x가 음수)으로 나온다. 밭에 놓인 WateringCan과 같은 그림이고 크기도 장소의 좌표 그대로다.
@@ -76,6 +77,8 @@ export const besideCan = (venue: IVenue, toy: { x: number; ground: number }, sta
 export const WATERING_SECONDS = 3.95;
 
 export const farm: TRoutines = {
+  sheepA,
+  sheepB,
   /**
    * 텃밭에 물 주기. 쪼그려 물뿌리개를 들고 일어나, 기울인 채 이랑을 따라 앞뒤로 옮기며 물을 뿌리고 제자리에 내려놓는다.
    * 물이 흙을 적신 뒤에 자란다

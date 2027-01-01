@@ -1,5 +1,6 @@
 import { heldArt } from "@/features/pet/heldProp";
 import { easeIn, easeOut, track } from "@/features/pet/timing";
+import { capybara } from "./petting";
 import type { TRoutines } from "./types";
 
 // 달걀의 가운데가 (0, 0)이다. 갈색으로 익은 온천 달걀이라 껍질과 속살의 색이 뚜렷이 갈린다.
@@ -60,6 +61,7 @@ const eggAt = (t: number) =>
   t < KNOCKS[0]! ? EGG : t < KNOCKS[1]! ? EGG_TAPPED : t < PEELS[0]! ? EGG_CRACKED : t < PEELS[1]! ? EGG_OPEN : t < PEELS[2]! ? EGG_CUP : t < BITE ? EGG_BARE : t < BITE_AGAIN ? EGG_BITTEN : EGG_LAST;
 
 export const spa: TRoutines = {
+  capybara,
   /**
    * 온천 달걀 먹기. 바구니에서 하나 집어 제 이마에 톡톡 두드려 금을 내고, 두 손으로 껍질을 벗겨 세 입에 먹는다.
    * 찜질방에서 머리에 달걀을 깨는 손짓이라, 작은 화면에서도 무엇을 하는지 바로 보인다
