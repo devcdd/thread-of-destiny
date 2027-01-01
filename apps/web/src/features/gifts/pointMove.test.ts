@@ -11,6 +11,7 @@ describe("pointMoveLabel", () => {
     expect(pointMoveLabel(move("trip", 150, "토끼 완주"))).toBe("찾아가기 토끼 완주");
     expect(pointMoveLabel(move("find", 100, "pearlShell"))).toBe("줍도감 진주 조개");
     expect(pointMoveLabel(move("find", 10, "not-yet"))).toBe("줍도감");
+    expect(pointMoveLabel(move("task", 45, "all", 2))).toBe("오늘의 할 일");
     expect(pointMoveLabel(move("admin", 500, "이벤트 보상"))).toBe("운영자가 보냄: 이벤트 보상");
   });
 

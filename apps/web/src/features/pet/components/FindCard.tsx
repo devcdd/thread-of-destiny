@@ -74,7 +74,7 @@ export const FindCard = ({ find: { item, mine }, partnerName, className, onClose
   );
 };
 
-const YarnReward = ({ amount }: { amount: number }) => (
+export const YarnReward = ({ amount }: { amount: number }) => (
   <span className="flex items-center text-[0.95rem] leading-snug font-bold">
     <YarnCount value={amount} iconClassName="size-5" />
     <span className="ml-0.5">개 받았어요</span>

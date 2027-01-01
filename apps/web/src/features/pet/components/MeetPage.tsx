@@ -11,6 +11,7 @@ import { bubbleTextOf } from "@/features/pet/meet/talk";
 import { useFinding } from "@/features/pet/meet/useFinding";
 import { useMeetGpu } from "@/features/pet/meet/useMeetGpu";
 import { useMeetTalk } from "@/features/pet/meet/useMeetTalk";
+import { useMeetTasks } from "@/features/pet/meet/useMeetTasks";
 import { useMinigame } from "@/features/pet/meet/useMinigame";
 import { venueLabelOf, type TVenueId } from "@/features/pet/meet/venues";
 import { useCallMeetMutation, useCarePetMutation } from "@/features/pet/mutations";
@@ -38,6 +39,7 @@ import { FindSheet } from "./FindSheet";
 import { LevelUpSplash, type ILevelUp } from "./LevelUpSplash";
 import { MeetDock } from "./MeetDock";
 import { BellIcon, MapIcon } from "./MeetIcons";
+import { MeetTaskOverlay } from "./MeetTaskOverlay";
 import { MinigameChip, MinigameInvite, MinigameSheet } from "./MinigameInvite";
 import { MinigamePanel } from "./MinigamePanel";
 import { DoodleButton, DoorIcon, RoomIcon } from "./PetIcons";
@@ -123,6 +125,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
   const minigame = useMinigame({ stageRef, partnerName, onStale: () => linkRef.current?.flush() });
   const { board, invite } = minigame;
   const finding = useFinding({ onShare: id => linkRef.current?.push({ k: "find", id }) });
+  const tasks = useMeetTasks({ hud, finding, isCovered: !!levelUp });
   // 미니게임을 하는 동안에는 판이 그 자리를 쓰고, 접으면 열어 두었던 대화로 돌아온다.
   const isTalkOpen = isTalking && !minigame.isOpen;
   const isKeyboardOpen = useKeyboardOpen();
@@ -163,9 +166,9 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
     [JSON.stringify([mine?.character, mine?.gender, mine?.name, mine?.home, mine?.homeItems, pet.character, pet.gender, pet.name, pet.home, pet.homeItems, weather]), room, !!ours.query.data, me.user.id, me.user.nickname, me.partner?.id, partnerName],
   );
 
-  const handlers = useRef({ care: care.mutate, onGame: minigame.receive, onUse: finding.use, onMateFind: finding.showMate });
+  const handlers = useRef({ care: care.mutate, onGame: minigame.receive, onSent: tasks.onSent, onUse: tasks.onUse, onMateFind: finding.showMate });
   useLayoutEffect(() => {
-    handlers.current = { care: care.mutate, onGame: minigame.receive, onUse: finding.use, onMateFind: finding.showMate };
+    handlers.current = { care: care.mutate, onGame: minigame.receive, onSent: tasks.onSent, onUse: tasks.onUse, onMateFind: finding.showMate };
   });
 
   useLayoutEffect(() => {
@@ -174,7 +177,10 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
       canvas,
       {
         onHud: setHud,
-        onSend: event => linkRef.current?.push(event),
+        onSend: event => {
+          linkRef.current?.push(event);
+          handlers.current.onSent(event);
+        },
         onFlush: () => linkRef.current?.flush(),
         onCare: action => handlers.current.care({ action }),
         onHaptic: haptic,
@@ -382,7 +388,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
           board && !minigame.isOpen && <MinigameChip game={board} onOpen={minigame.unfold} />
         )}
 
-        {finding.shown && (
+        {finding.shown && !tasks.card && (
           <FindCard
             key={finding.shown.key}
             find={finding.shown}
@@ -393,7 +399,9 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
           />
         )}
 
-        {hasHint && !isTalking && !invite && !board && !finding.shown && (
+        <MeetTaskOverlay tasks={tasks} partnerName={partnerName} isLow={!!invite || !!board} isHigh={isTalkOpen && isKeyboardOpen} isBusy={isTalking || !!invite || !!board || !!finding.shown} />
+
+        {hasHint && !isTalking && !invite && !board && !finding.shown && !tasks.card && !tasks.notice && (
           <p className="pointer-events-none absolute inset-x-0 top-[calc(max(0.75rem,env(safe-area-inset-top))+4rem)] z-10 mx-auto w-fit max-w-[calc(100%-1.5rem)] rounded-full bg-[#4a2f28]/80 px-4 py-2 text-center text-[0.82rem] text-white">
             조이스틱으로 걷거나, 가고 싶은 곳을 눌러요
           </p>

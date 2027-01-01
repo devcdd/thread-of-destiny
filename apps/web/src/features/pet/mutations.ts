@@ -1,9 +1,11 @@
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { askPet, callMeet, carePet, checkoutPetItems, claimPetLevelReward, drainPetGauge, editSharedRoom, pickPetGender, postMeetFind, postMinigame, putPartnerCharacter, putPartnerHome, renamePet, replyPetMood, sendMeetTalk, setPetMood, swapPetGender, thankPetMakeover, type IMeetTalk, type IPet, type TPetAction, type TPetGender, type TPetMood, type TPetMoodReply } from "./api";
+import { askPet, callMeet, carePet, checkoutPetItems, claimPetLevelReward, drainPetGauge, editSharedRoom, pickPetGender, postMeetFind, postMinigame, putPartnerCharacter, putPartnerHome, renamePet, replyPetMood, sendMeetTalk, setPetMood, swapPetGender, tellPetTask, thankPetMakeover, type IMeetTalk, type IPet, type TPetAction, type TPetGender, type TPetMood, type TPetMoodReply } from "./api";
 import { type IGifts } from "@/features/gifts/api";
 import { withFound, type IFind } from "@/features/pet/meet/finds";
 import { withTalk, type TTalkPages } from "@/features/pet/meet/talk";
 import { sanitizeRoom, type IRoom, type IRoomEdit } from "@/features/pet/room/roomPlan";
+import { emitTaskDone } from "@/features/pet/taskBus";
+import type { ITaskNews, ITasks } from "@/features/pet/tasks";
 import { queryKeys } from "@/shared/api/queryClient";
 
 /**
@@ -21,6 +23,19 @@ const syncGifts = (client: QueryClient, points: number) => {
   void client.invalidateQueries({ queryKey: queryKeys.gifts });
 };
 
+/** 방금 한 일로 센 오늘의 할 일을 캐시에 넣고, 해낸 것이 있으면 카드를 띄우는 화면에 알린다 */
+const applyTask = async (client: QueryClient, news: (ITasks & Partial<ITaskNews>) | undefined) => {
+  if (!news) return;
+  const { done, earned = 0, points, ...tasks } = news;
+  // 세기 전에 시작된 다시 받기가 예전 횟수로 덮지 않게 버린다. 답에 지금 상태가 다 들어 있어서 새로 받지 않는다.
+  await client.cancelQueries({ queryKey: queryKeys.petTasks });
+  client.setQueryData<ITasks>(queryKeys.petTasks, tasks);
+  if (!done || points === undefined) return;
+  patchPet(client, prev => ({ ...prev, points }));
+  syncGifts(client, points);
+  emitTaskDone({ ...tasks, done, earned, points });
+};
+
 /**
  * 돌봐서 애정 레벨이 오르면 onLevelUp을, 경험치가 쌓이면 onXp를 부른다. 화면을 떠난 뒤 보낸 연타 묶음에도 불려야 해서 mutate가 아니라 훅에 받는다.
  * 막 시작한 캐릭터나 기념일에는 오른 게이지와 경험치가 달라서 화면이 셈하지 않고 답에서 읽는다
@@ -29,7 +44,7 @@ export const useCarePetMutation = ({ onLevelUp, onXp }: { onLevelUp?: (level: nu
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ action, count = 1 }: { action: TPetAction; count?: number }) => carePet(action, count),
-    onSuccess: async (next, { action }) => {
+    onSuccess: async ({ task, ...next }, { action }) => {
       // 돌보는 사이에 시작된 다시 받기는 돌보기 전 값을 들고 와서 방금 돌본 결과를 덮을 수 있다. 버리고 아래에서 새로 받는다.
       const wasFetching = client.isFetching({ queryKey: queryKeys.pet }) > 0;
       if (wasFetching) await client.cancelQueries({ queryKey: queryKeys.pet });
@@ -37,6 +52,7 @@ export const useCarePetMutation = ({ onLevelUp, onXp }: { onLevelUp?: (level: nu
       client.setQueryData<IPet>(queryKeys.pet, prev => (prev ? { ...prev, ...next } : prev));
       if (before && next.affection && next.affection.xp > before.xp) onXp?.(action, next.affection.xp - before.xp);
       if (before && next.affection && next.affection.level > before.level) onLevelUp?.(next.affection.level);
+      await applyTask(client, task);
       if (wasFetching) void refetchPet(client);
     },
   });
@@ -164,13 +180,14 @@ export const useSendMeetTalkMutation = ({ onSaid, onFailed }: { onSaid: (talk: I
     mutationKey: SEND_TALK_KEY,
     mutationFn: (input: ITalkInput) => sendMeetTalk(input),
     scope: { id: "meet-talk" },
-    onSuccess: async talk => {
+    onSuccess: async ({ task, ...talk }) => {
       // 보내기 전에 시작된 다시 받기는 방금 한 말을 빼고 와서 덮을 수 있다. 버리고 아래에서 새로 받는다.
       const wasFetching = client.isFetching({ queryKey: queryKeys.meetTalks }) > 0;
       if (wasFetching) await client.cancelQueries({ queryKey: queryKeys.meetTalks });
       client.setQueryData<TTalkPages>(queryKeys.meetTalks, data => data && withTalk(data, talk));
       if (wasFetching) void client.invalidateQueries({ queryKey: queryKeys.meetTalks });
       onSaid(talk);
+      await applyTask(client, task);
     },
     onError: (error, { body }) => onFailed(error, body),
   });
@@ -182,7 +199,7 @@ export const useMeetFindMutation = () => {
   return useMutation({
     mutationFn: postMeetFind,
     scope: { id: "meet-find" },
-    onSuccess: async found => {
+    onSuccess: async ({ task, ...found }) => {
       // 찾기 전에 시작된 다시 받기는 방금 찾은 것을 빼고 와서 덮을 수 있다. 버리고 아래에서 새로 받는다.
       const wasFetching = client.isFetching({ queryKey: queryKeys.meetFinds }) > 0;
       if (wasFetching) await client.cancelQueries({ queryKey: queryKeys.meetFinds });
@@ -192,7 +209,18 @@ export const useMeetFindMutation = () => {
         patchPet(client, prev => ({ ...prev, points: found.points }));
         syncGifts(client, found.points);
       }
+      await applyTask(client, task);
     },
+  });
+};
+
+/** 놀 것을 썼거나 손을 잡은 것처럼 서버가 모르는 일을 알려서 오늘의 할 일로 센다. 놀이는 화면에서 이미 끝나서 실패해도 알리지 않는다 */
+export const useTellPetTaskMutation = () => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: tellPetTask,
+    scope: { id: "pet-task" },
+    onSuccess: news => applyTask(client, news),
   });
 };
 

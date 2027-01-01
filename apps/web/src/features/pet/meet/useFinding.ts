@@ -19,6 +19,7 @@ export interface IShownFind {
 /** 만나기에서 놀 것을 쓸 때마다 무엇을 찾았는지 서버에 묻고, 찾은 것을 카드로 띄운다. onShare는 같은 장소의 상대에게도 알릴 만한 것을 찾았을 때 부른다 */
 export const useFinding = ({ onShare }: { onShare: (id: TFindId) => void }) => {
   const [shown, setShown] = useState<IShownFind>();
+  const [isLooking, setIsLooking] = useState(false);
   const askedAtRef = useRef(-Infinity);
   const timersRef = useRef(new Set<ReturnType<typeof setTimeout>>());
   const isGoneRef = useRef(false);
@@ -35,6 +36,7 @@ export const useFinding = ({ onShare }: { onShare: (id: TFindId) => void }) => {
 
   const reveal = (item: IFindItem, kind: IFindKind, found: IFound) => {
     const isRare = item.tier === "rare";
+    setIsLooking(false);
     setShown({ key: Date.now(), item, mine: { found, kind } });
     haptic(found.isNew || isRare ? "success" : "light");
     petSound.play(found.isSetDone ? "levelUp" : isRare ? "gift" : found.isNew ? "acquire" : "cuddle");
@@ -44,6 +46,8 @@ export const useFinding = ({ onShare }: { onShare: (id: TFindId) => void }) => {
 
   return {
     shown,
+    /** 놀 것을 써서 무엇이 나올지 기다리는 중이다. 곧 카드가 뜬다 */
+    isLooking,
     dismiss: () => setShown(undefined),
     /** 놀 것을 쓸 때마다 부른다. 찾을 수 있는 것이 아니면 아무 일도 없다 */
     use: (venue: string, toy: string, value: number) => {
@@ -51,17 +55,19 @@ export const useFinding = ({ onShare }: { onShare: (id: TFindId) => void }) => {
       const at = performance.now();
       if (!kind || at - askedAtRef.current < FIND_GAP_MS) return;
       askedAtRef.current = at;
+      setIsLooking(true);
       mutateAsync({ venue, toy }).then(
         found => {
           const item = findItemOf(found.item);
-          if (!item || isGoneRef.current) return;
+          if (isGoneRef.current) return;
+          if (!item) return setIsLooking(false);
           const timer = setTimeout(() => {
             timersRef.current.delete(timer);
             reveal(item, kind, found);
           }, Math.max(0, at + kind.revealMs - performance.now()));
           timersRef.current.add(timer);
         },
-        () => undefined,
+        () => setIsLooking(false),
       );
     },
     /** 같은 장소의 상대가 찾은 것. 내 카드가 떠 있으면 그대로 둔다 */

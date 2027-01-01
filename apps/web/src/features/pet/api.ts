@@ -2,6 +2,7 @@ import type { IFind, IFound } from "@/features/pet/meet/finds";
 import type { TMinigame } from "@/features/pet/meet/minigame";
 import type { THomeItem } from "@/features/pet/room/homePlan";
 import type { IRoomEdit } from "@/features/pet/room/roomPlan";
+import type { ITaskNews, ITasks, TToldTask } from "@/features/pet/tasks";
 import { request } from "@/shared/api/client";
 
 /** 상대의 캐릭터를 바꾼다. 내 캐릭터는 상대가 꾸며 준다 */
@@ -153,13 +154,24 @@ export interface IMeetTalkPage {
 export const getMeetTalks = (before?: number) => request<IMeetTalkPage>(`/api/pet/meet/talks${before === undefined ? "" : `?before=${before}`}`);
 
 /** 만나기에서 한 말을 남긴다. 상대에게 푸시는 가지 않는다 */
-export const sendMeetTalk = ({ id, body }: { id: string; body: string }) => request<IMeetTalk>("/api/pet/meet/talks", { method: "POST", body: JSON.stringify({ id, body }) });
+export const sendMeetTalk = ({ id, body }: { id: string; body: string }) => request<IMeetTalk & IWithTask>("/api/pet/meet/talks", { method: "POST", body: JSON.stringify({ id, body }) });
 
 /** 둘이 만나기에서 찾은 것. 처음 찾은 차례다 */
 export const getMeetFinds = () => request<{ finds: IFind[] }>("/api/pet/meet/finds");
 
 /** 찾을 수 있는 놀 것을 썼다. 무엇을 찾았는지는 서버가 뽑고, 너무 자주 보내면 429가 온다 */
-export const postMeetFind = (used: { venue: string; toy: string }) => request<IFound>("/api/pet/meet/finds", { method: "POST", body: JSON.stringify(used) });
+export const postMeetFind = (used: { venue: string; toy: string }) => request<IFound & IWithTask>("/api/pet/meet/finds", { method: "POST", body: JSON.stringify(used) });
+
+/** 방금 한 일로 센 오늘의 할 일. 오늘의 할 일이 아니거나 이미 끝난 일이면 없다 */
+interface IWithTask {
+  task?: ITaskNews;
+}
+
+/** 오늘의 할 일 세 가지와 몇 번 했는지 */
+export const getPetTasks = () => request<ITasks>("/api/pet/tasks");
+
+/** 서버가 다른 요청으로는 모르는 일을 했다고 알린다. 오늘의 할 일이 아니면 지금 상태만 온다 */
+export const tellPetTask = (told: TToldTask) => request<ITasks & Partial<ITaskNews>>("/api/pet/tasks", { method: "POST", body: JSON.stringify(told) });
 
 /** 둘이 함께 꾸미는 우리 방. 그리기 전에 sanitizeRoom으로 거른다 */
 export const getSharedRoom = () => request<unknown>("/api/pet/room");
@@ -203,7 +215,7 @@ export const checkoutPetItems = (order: { ids: string[]; gift?: boolean; charact
 
 /** 상대 캐릭터를 돌본다. count는 기다림 없는 돌보기(안아주기, 쓰다듬기, 사랑해)를 연타한 수이고 서버가 30까지 센다. 아직 할 수 없으면 409와 함께 이유가 온다 */
 export const carePet = (action: TPetAction, count = 1) =>
-  request<IPetState>("/api/pet/care", { method: "POST", body: JSON.stringify({ action, count }) });
+  request<IPetState & IWithTask>("/api/pet/care", { method: "POST", body: JSON.stringify({ action, count }) });
 
 /** 상대 캐릭터의 성별을 처음 한 번 고른다. 꾸민 적이 없으면 그 성별의 기본 모습을 입혀서 돌려준다. 게이지는 하루 동안 40 밑으로 내려가지 않는다 */
 export const pickPetGender = (gender: TPetGender) =>

@@ -23,11 +23,13 @@ import { GenderSetup } from "./GenderSetup";
 import { LevelUpSplash, type ILevelUp } from "./LevelUpSplash";
 import { petSound } from "@/features/pet/sound/player";
 import { usePetSound } from "@/features/pet/sound/usePetSound";
+import { useTaskCards } from "@/features/pet/useTaskCards";
 import { useFullView } from "@/features/pet/useFullView";
 import { AffectionModal } from "./AffectionModal";
 import { MyPetStatus } from "./MyPetStatus";
 import { PetGame, type TDraftKind } from "./PetGame";
 import { StatusCard } from "./StatusCard";
+import { TaskCard } from "./TaskCard";
 
 const goBack = goBackOr("/gifts");
 
@@ -75,6 +77,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
 
   const [isLevelOpen, setIsLevelOpen] = useState(false);
   const [levelUp, setLevelUp] = useState<ILevelUp>();
+  const taskCards = useTaskCards({ isCovered: !!levelUp || isLevelOpen });
   const [isGuideOpen, setIsGuideOpen] = useState(false);
   const [isWalletOpen, setIsWalletOpen] = useState(false);
   // 성별을 막 골랐으면 처음 한 번 무료인 이름 짓기를 바로 연다. 그러지 않으면 상점의 기타 칸에 숨어 있다.
@@ -249,6 +252,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
           onClose={() => setLevelUp(undefined)}
         />
       )}
+      {taskCards.card && <TaskCard key={taskCards.card.key} card={taskCards.card} partnerName={partnerName} className="top-[calc(max(0.75rem,env(safe-area-inset-top))+6.25rem)]" onClose={taskCards.dismiss} />}
       {isLevelOpen && affection && (
         <AffectionModal
           affection={affection}

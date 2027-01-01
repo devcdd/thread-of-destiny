@@ -42,6 +42,8 @@ import { Room } from "./Room";
 import { DraftBar } from "./DraftBar";
 import { RenameModal } from "./RenameModal";
 import { ShopPanel, type IShopStart } from "./ShopPanel";
+import { TaskButton } from "./TaskButton";
+import { TaskSheet } from "./TaskSheet";
 import { applyItem, isHomeSlot, isSameLook, splitItem, wornColorsOf, wornItemsOf } from "@/features/pet/wardrobe";
 import { pick, useCare } from "@/features/pet/useCare";
 import { AMBIENT_BUBBLE_MS, useCareTalk } from "@/features/pet/useIdleTalk";
@@ -128,6 +130,7 @@ export const PetGame = ({
   const [picks, setPicks] = useState<string[]>([]);
   const [shopStart, setShopStart] = useState<IShopStart>();
   const [isStatsOpen, setIsStatsOpen] = useState(false);
+  const [isTasksOpen, setIsTasksOpen] = useState(false);
   const [isReplying, setIsReplying] = useState(false);
   const [isRenaming, setIsRenaming] = useState(false);
   const [acquired, setAcquired] = useState<IAcquired>();
@@ -452,6 +455,9 @@ export const PetGame = ({
             <RailKey label="만나기">
               <MeetButton startAt="partnerHome" partnerAt={pet.meet?.partnerAt} onGo={onAskDiscard} />
             </RailKey>
+            <RailKey label="할 일">
+              <TaskButton onOpen={() => setIsTasksOpen(true)} />
+            </RailKey>
             <RailKey label="통계">
               <DoodleButton label="돌보기 통계" onClick={() => setIsStatsOpen(true)}>
                 <ChartIcon className="size-8" />
@@ -593,6 +599,7 @@ export const PetGame = ({
           onClose={() => setIsReplying(false)}
         />
       )}
+      {isTasksOpen && <TaskSheet partnerName={partnerName} mateAt={pet.meet?.partnerAt} onGo={onAskDiscard} onClose={() => setIsTasksOpen(false)} />}
       {isStatsOpen && (
         <Modal label="돌보기 통계" title={`${partnerName}에게 해 준 돌보기`} onClose={() => setIsStatsOpen(false)}>
           <HistoryList history={pet.history} />

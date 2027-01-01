@@ -106,8 +106,8 @@ export interface IMeetEvents {
   /** 상대 캐릭터를 안거나 쓰다듬어서 돌보기로 셀 때 */
   onCare: (action: "hug" | "pat" | "love") => void;
   onHaptic: IWorld["haptic"];
-  /** 내가 놀 것을 썼을 때. 줍도감에 넣을 것을 찾은 것인지는 받는 쪽이 가린다 */
-  onUse: (venue: TVenueId, toyId: string, value: number) => void;
+  /** 내가 놀 것을 썼을 때. 줍도감에 넣을 것을 찾은 것인지는 받는 쪽이 가린다. 켜 둔 불을 끄거나 다 쌓은 것을 무너뜨린 것처럼 앞서 한 일을 되돌렸으면 isUndo다 */
+  onUse: (venue: TVenueId, toyId: string, value: number, isUndo: boolean) => void;
   /** 같은 장소에 있는 상대가 줍도감에 넣을 것을 찾았을 때 */
   onMateFind: (id: TFindId) => void;
 }
@@ -551,7 +551,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     if (thing.kind === "portal") return travel(thing.portal.to, thing.portal.at);
     if (thing.kind === "seat") return sit(thing.seat);
     const { toy } = thing;
-    if (!scene.verbOf(toy)) return;
+    const verb = scene.verbOf(toy);
+    if (!verb) return;
     const at = scene.toyAt(toy);
     me.lookAt(at.x, at.ground - 40, 2);
     if (toy.kind === "ball") return kick(560, me, true);
@@ -559,7 +560,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     const value = scene.use(toy, myWorld);
     events.onHaptic("soft");
     events.onSend({ k: "toy", id: toy.id, v: value });
-    events.onUse(venueId, toy.id, value);
+    events.onUse(venueId, toy.id, value, verb !== toy.verb);
   };
 
   /** 앉아 있는 동안 우리 방의 가구가 옮겨지거나 치워지면 일어난다. 상대는 제 화면에서 일어난 자리를 곧 보내온다 */

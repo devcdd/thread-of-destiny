@@ -45,6 +45,7 @@ export const queryKeys = {
   pet: ["pet"] as const,
   meetTalks: ["meet-talks"] as const,
   meetFinds: ["meet-finds"] as const,
+  petTasks: ["pet-tasks"] as const,
   sharedRoom: ["shared-room"] as const,
   receivedPoke: ["received-poke"] as const,
   superPoke: ["super-poke"] as const,

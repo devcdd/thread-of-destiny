@@ -38,6 +38,7 @@ const AREA_KEYS: Record<string, QueryKey[]> = {
   booth: [queryKeys.boothSheets, queryKeys.boothJams, queryKeys.boothPresets],
   meetTalk: [queryKeys.meetTalks],
   meetFind: [queryKeys.meetFinds],
+  petTask: [queryKeys.petTasks],
   room: [queryKeys.sharedRoom],
 };
 

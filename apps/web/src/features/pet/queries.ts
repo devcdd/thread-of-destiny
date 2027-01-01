@@ -1,7 +1,8 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { queryKeys } from "@/shared/api/queryClient";
-import { getMeetFinds, getMeetTalks, getPet, getSharedRoom } from "./api";
+import { getMeetFinds, getMeetTalks, getPet, getPetTasks, getSharedRoom } from "./api";
 import { sanitizeRoom } from "./room/roomPlan";
+import { taskRefreshMs } from "./tasks";
 
 /** 게이지는 시간이 지나면 줄어서, 연인 키우기 화면은 refetchInterval로 가끔 다시 받는다 */
 export const usePet = (options: { refetchInterval?: number; enabled?: boolean } = {}) => useQuery({ queryKey: queryKeys.pet, queryFn: getPet, ...options });
@@ -11,6 +12,9 @@ export const useSharedRoomQuery = () => useQuery({ queryKey: queryKeys.sharedRoo
 
 /** 둘이 모은 줍도감 */
 export const useMeetFinds = () => useQuery({ queryKey: queryKeys.meetFinds, queryFn: async () => (await getMeetFinds()).finds });
+
+/** 오늘의 할 일. 화면을 켜 둔 채 한국 시간으로 자정이 지나면 새로 나온 것을 받는다 */
+export const usePetTasks = () => useQuery({ queryKey: queryKeys.petTasks, queryFn: getPetTasks, refetchInterval: ({ state }) => taskRefreshMs(state.data?.day) });
 
 /** 만나기의 대화. 첫 쪽이 가장 최근이고 다음 쪽일수록 오래됐다 */
 export const useMeetTalks = () =>

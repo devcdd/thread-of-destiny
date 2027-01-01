@@ -408,6 +408,17 @@ export const ClaimedIcon = ({ className }: { className?: string }) => (
   </Doodle>
 );
 
+/** 오늘의 할 일. 두 줄에 체크하고 별 도장을 찍은 쪽지 */
+export const TaskIcon = ({ className }: { className?: string }) => (
+  <Doodle className={className}>
+    <path d="M11.4 7.4c8.4-.8 16.8-.8 25.2 0 1 .1 1.6.8 1.6 1.8.5 9.8.5 19.6 0 29.4 0 1-.7 1.7-1.7 1.8-8.3.7-16.6.7-25 0-1-.1-1.6-.8-1.7-1.8-.4-9.8-.4-19.6 0-29.4 0-1 .7-1.7 1.6-1.8Z" fill="#fff6ec" />
+    <path d="M17.6 4.8c4.2-.5 8.6-.5 12.8 0 .8.1 1.2.6 1.2 1.4v3.6c0 .8-.4 1.3-1.2 1.4-4.2.4-8.6.4-12.8 0-.8-.1-1.2-.6-1.2-1.4V6.2c0-.8.4-1.3 1.2-1.4Z" fill="#8fb4e3" />
+    <path d="M14.8 18.6l2.4 2.4 4.2-4.6M14.8 28.6l2.4 2.4 4.2-4.6" stroke="#5fae63" strokeWidth={3} />
+    <path d="M26 19.4h7" strokeWidth={2} opacity={0.45} />
+    <path d="M33.4 25.2l2.5 5 5.6.8-4 3.9.9 5.5-5-2.6-5 2.6 1-5.5-4.1-3.9 5.6-.8Z" fill="#ffd45c" />
+  </Doodle>
+);
+
 /** 끄적끄적. 줄을 그은 공책 위의 연필 */
 export const DiaryIcon = ({ className }: { className?: string }) => (
   <Doodle className={className}>

@@ -8,6 +8,7 @@ const LABELS: Record<string, (move: TLabelSource) => string> = {
   entry: ({ count }) => (count > 1 ? `끄적끄적 ${count}번` : "끄적끄적"),
   attendance: () => "출석",
   find: ({ detail }) => `줍도감 ${findItemOf(detail)?.name ?? ""}`.trim(),
+  task: () => "오늘의 할 일",
   level: ({ detail, count }) => (count > 1 || !detail ? `애정 레벨 보상 ${count}개` : detail),
   trip: ({ detail }) => `찾아가기 ${detail}`,
   meet: () => "찾아가기에서 만남",

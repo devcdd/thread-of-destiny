@@ -124,7 +124,7 @@ const PlaceRow = ({ icon: Icon, plate, title, caption, onClick }: IPlaceRowProps
 
 const PetRow = ({ onClick }: { onClick: () => void }) => {
   const reward = claimableRewardOf(usePet().data?.affection);
-  const caption = reward > 0 ? `애정 레벨 보상으로 ${formatNumber(reward)}개를 받을 수 있어요` : "애정 레벨이 오를 때마다 보상을 받아요";
+  const caption = reward > 0 ? `애정 레벨 보상으로 ${formatNumber(reward)}개를 받을 수 있어요` : "애정 레벨이 오르거나 오늘의 할 일을 해내면 받아요";
   return <PlaceRow icon={CareIcon} plate="#f3a6b8" title="연인 키우기" caption={caption} onClick={onClick} />;
 };
 
