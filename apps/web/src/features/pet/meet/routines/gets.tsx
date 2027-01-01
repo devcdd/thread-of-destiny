@@ -101,7 +101,10 @@ export const claw: IRoutine = {
       m.emit("heart", m.body(0, -20), { vy: -44 });
     }
     if (!isWon && m.passed(JUDGED + 0.5)) m.emit("dust", m.body(22, 62), { vx: 24, vy: -4, size: 0.5 });
-    if (!isWon && m.passed(JUDGED + 0.3)) m.haptic("light");
+    if (!isWon && m.passed(JUDGED + 0.3)) {
+      m.sound("miss", { loudness: 0.5 });
+      m.haptic("light");
+    }
 
     const inside = { x: m.toy.x + 8 * push, y: m.toy.ground - 84 };
     if (t < JUDGED + 0.12) m.look(t < grip ? { x: m.toy.x, y: m.toy.ground - 60 } : t > press - 0.2 && t < press + 0.1 ? { x: m.toy.x, y: m.toy.ground - 50 } : inside);

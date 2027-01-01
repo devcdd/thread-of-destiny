@@ -506,7 +506,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
         if (after === "yawn" || after === "wave") actor.begin(after);
         // 노래가 끝난 뒤에도 흥이 남아 잠깐 흔든다.
         else if (after === "dance") actor.begin(after, 1.9);
-        else if (after) actor.care(after);
+        else if (after) actor.care(after, undefined, { sound: events.onSound });
       } else if (actor.mode === "pinched") actor.dropAct();
     } else if (!next.reaction && next.spec && next.staysPut && !next.spec.collapsed && actor.mode === "free") {
       // 구석에 서 있으면 입혀 본 옷이 모서리 버튼에 가려서, 꾸미기 시작하면 다음 한가한 때를 기다리지 않고 가운데로 온다.

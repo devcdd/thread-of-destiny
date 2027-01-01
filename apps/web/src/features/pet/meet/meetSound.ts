@@ -112,6 +112,7 @@ export const TOY_SOUNDS: Readonly<Record<string, TSound>> = {
   photo: "twinkle",
   wish: "twinkle",
   lock: "twinkle",
+  mailbox: "flip",
   tree: "rustle",
   petals: "rustle",
   windmill: "rustle",

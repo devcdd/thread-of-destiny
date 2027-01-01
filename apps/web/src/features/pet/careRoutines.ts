@@ -202,7 +202,11 @@ const full = (body: ICareBody): IRoutine => ({
       const belly = isNear ? m.body(7 + 6 * rub * Math.cos(t * 9) + 7 * lift, 104 + 5 * rub * Math.sin(t * 9) - 3 * lift) : m.body(-7, 112);
       m.hand(hand, { x: hang.x + (belly.x - hang.x) * on, y: hang.y + (belly.y - hang.y) * on }, { elbow: 0.1 + 0.42 * on, layer: isNear ? 2 : 1, hz: settling(t) });
     }
-    for (const at of pats) if (m.passed(at)) m.haptic("soft");
+    for (const at of pats)
+      if (m.passed(at)) {
+        m.sound("tap", { loudness: 0.45 });
+        m.haptic("soft");
+      }
     if (m.passed(0.5)) m.emit("note", m.body(30, 22), { vx: 18, vy: -34, size: 0.8 });
   },
 });
@@ -372,6 +376,7 @@ const hug = (body: ICareBody): IRoutine => ({
       const going = 1 - ease((left - 0.02) / 0.36);
       m.hand(hand, { x: coming.x + (hang.x - coming.x) * going, y: coming.y + (hang.y - coming.y) * going }, { elbow: going > 0.1 ? undefined : track(t, [[0, 0.1], [HUG_OPEN, 0.95], [HUG_WRAP, 0.5]]), layer: t > HUG_OPEN + 0.1 && going < 0.9 ? (isNear ? 2 : 1) : 0, hz: settling(t) });
     }
+    if (m.passed(HUG_WRAP)) m.sound("rustle", { loudness: 0.35 });
     if (t > HUG_WRAP && left > 0.4 && Math.floor((t - HUG_WRAP - 0.14) / SQUEEZE_EVERY) !== Math.floor((t - m.dt - HUG_WRAP - 0.14) / SQUEEZE_EVERY)) {
       m.haptic("soft");
       for (const out of [-1, 1]) m.emit("heart", m.body(out * 27, 44), { vx: out * 34, vy: -62, size: 0.95 });
@@ -430,18 +435,21 @@ const love = (body: ICareBody): IRoutine => ({
     }
     if (scale > 0.02) carryBetween(m, LOVE_HEART, scale, 5);
 
+    if (m.passed(LOVE_OUT)) m.sound("pop", { loudness: 0.6 });
     if (m.passed(LOVE_OUT - 0.1)) for (const out of [-1, 1]) m.emit("sparkle", m.body(out * 24, 72), { vx: out * 30, vy: -26, size: 0.75 });
     if (t > LOVE_GIVE && left > 0.4 && m.every(0.2)) {
       const out = Math.floor(t / 0.2) % 2 === 0 ? 1 : -1;
       // 얼굴을 가리지 않게 양옆으로 퍼진다.
       m.emit("heart", m.body(out * 26, 74), { vx: out * (46 + 18 * (Math.floor(t / 0.4) % 3)), vy: -92, size: 0.7 + 0.15 * (Math.floor(t / 0.2) % 4) });
     }
-    if (burst && left + m.dt >= LOVE_BURST)
+    if (burst && left + m.dt >= LOVE_BURST) {
+      m.sound("twinkle", { loudness: 0.5 });
       for (let n = 0; n < 8; n++) {
         const out = n < 4 ? -1 : 1;
         const up = 0.1 + (n % 4) * 0.3;
         m.emit("heart", { x: center.x + out * 8, y: center.y }, { vx: out * Math.cos(up) * 150, vy: -Math.sin(up) * 150, size: 0.6 + (n % 2) * 0.25 });
       }
+    }
   },
 });
 
@@ -532,7 +540,10 @@ const sleep = (body: ICareBody): IRoutine => ({
       const tuck = pulse(t, SLEEP.jump + 0.04, SLEEP.land - SLEEP.jump - 0.06) + pulse(left, 0.04, SLEEP.hop - 0.06);
       m.step(hand, { y: (isNear ? 14 : 9) * tuck });
     }
-    if (m.passed(SLEEP.land)) m.haptic("soft");
+    if (m.passed(SLEEP.land)) {
+      m.sound("thud", { loudness: 0.3 });
+      m.haptic("soft");
+    }
     if (m.passed(SLEEP.pull)) m.sound("rustle", { loudness: 0.5 });
   },
 });

@@ -66,7 +66,6 @@ export const wish: IRoutine = {
     m.hand("far", m.path([[0.4, m.hang("far")], [0.9, m.body(2, 104)], [1.9, m.body(2, 104)], [PRAY.from, far], [PRAY.to, far], [PRAY.to + 0.3, m.body(3, 82)], [4.24, m.body(3, 86)], [4.56, m.hang("far")]]), { hz: 11, layer: t > 0.6 && t < 4.3 ? 1 : 0 });
     if (t > 0.3 && t < TIED) m.carry("near", NOTES[hungAt(m.value).color % NOTES.length]!, { follow: 0, grip: "pinch", angle: -0.1 * Math.sin(t * 7) * m.span(0.4, 0.9), scale: track(t, [[0.3, 0.5], [0.6, 1]]) / m.scale });
     if (m.passed(0.3)) m.sound("tap", { loudness: 0.4 });
-    if (m.passed(1.74)) m.haptic("light");
     if (m.passed(PRAY.to)) m.emit("heart", m.body(0, 20), { vy: -50, size: 0.9 });
     if (t > PRAY.from && t < PRAY.to && m.every(0.7)) m.emit("sparkle", m.body(-26 + 52 * ((t * 1.7) % 1), 46), { vy: -26, size: 0.45 });
     if (pray > 0.5) m.shut();
@@ -116,7 +115,10 @@ export const lock: IRoutine = {
     const under = { x: hook.x - m.side * 9, y: hook.y + 11 - 3 * press };
     m.hand("far", m.path([[0.5, m.hang("far")], [0.84, m.body(14, 106)], [1.24, under, easeOut], [1.66, under], [2.2, m.body(14, 120)], [2.7, m.body(14, 120)], [3.3, m.hang("far")]]), { hz: 11, layer: t > 0.8 && t < 2.9 ? 1 : 0 });
     if (t > 0.3 && t < CLICK) m.carry("near", LOCKS[hungAt(m.value).color % LOCKS.length]!, { follow: 0, grip: "pinch", scale: track(t, [[0.3, 0.5], [0.6, 1]]) / m.scale });
-    if (m.passed(CLICK)) m.sound("clack", { loudness: 0.8 });
+    if (m.passed(CLICK)) {
+      m.sound("clack", { loudness: 0.8 });
+      m.haptic("rigid");
+    }
     for (const at of TUGS) if (m.passed(at)) m.sound("tap", { loudness: 0.35 });
     if (m.passed(3.2)) m.emit("heart", m.body(20, 26), { vx: 14, vy: -46, size: 0.9 });
     m.look(t < 0.84 ? { x: m.stood.x + m.side * 24 * m.scale, y: m.stood.ground - 110 * m.scale } : { x: m.target.x, y: m.toy.ground + up }, m.hold(0.1, 3.9, 0.3, 0.3));
@@ -166,7 +168,12 @@ export const mailbox: IRoutine = {
     m.hand("far", m.path([[0.34, m.hang("far")], [0.76, m.body(3, 100)], [1, m.body(3, 100)], [1.5, m.body(-12, 120)], [2.7, m.body(-12, 120)], [3.5, m.body(-10, 118)], [4, m.hang("far")]]), { hz: 9, layer: t > 0.5 && t < 3.6 ? 1 : 0 });
     if (t > 0.3 && t < PUSH) m.carry("near", ENVELOPE, { follow: 0, grip: "pinch", scale: track(t, [[0.3, 0.6], [0.64, 1]]) / m.scale });
     m.tell({ flag: k });
-    if (m.passed(0.94)) m.emit("heart", { x: lips.x + m.side * 4, y: lips.y - 10 }, { vx: 20, vy: -44, size: 0.8 });
+    if (m.passed(0.94)) {
+      m.sound("smooch", { loudness: 0.45 });
+      m.emit("heart", { x: lips.x + m.side * 4, y: lips.y - 10 }, { vx: 20, vy: -44, size: 0.8 });
+    }
+    // 밀어 넣은 편지가 통 바닥에 떨어진다.
+    if (m.passed(PUSH + 0.2)) m.sound("thud", { loudness: 0.25 });
     if (m.passed(FLAG.up - 0.06)) {
       m.sound("tap", { loudness: 0.7 });
       m.haptic("light");
