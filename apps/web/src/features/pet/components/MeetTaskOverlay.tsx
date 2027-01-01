@@ -33,7 +33,7 @@ export const MeetTaskOverlay = ({ tasks: { card, notice, noticeHint, goToNotice,
     return () => clearTimeout(timer);
   }, [isNoticeShown, notice, dropRef]);
   if (card) {
-    const top = isLow ? "top-[calc(max(0.75rem,env(safe-area-inset-top))+8rem)]" : isHigh ? "top-[max(0.75rem,env(safe-area-inset-top))]" : "top-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)]";
+    const top = isLow ? "top-[calc(max(0.75rem,env(safe-area-inset-top))+8rem)] lying:top-[calc(max(0.75rem,env(safe-area-inset-top))+4.25rem)]" : isHigh ? "top-[max(0.75rem,env(safe-area-inset-top))]" : "top-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)]";
     return <TaskCard key={card.key} card={card} partnerName={partnerName} className={top} onClose={dismiss} />;
   }
   if (!notice || isBusy) return null;

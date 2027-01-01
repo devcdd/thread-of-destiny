@@ -160,8 +160,8 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
   const garden = useGarden({ myId: me.user.id, stageRef, startAt });
   // 미니게임을 하거나 사진을 찍는 동안에는 그 화면이 자리를 쓰고, 접으면 열어 두었던 대화로 돌아온다.
   const isTalkOpen = isTalking && !minigame.isOpen && !isShooting;
-  // 대화를 여는 동안에는 장면이 낮아서 카드가 캐릭터와 말풍선을 덮는다.
-  const tasks = useMeetTasks({ stageRef, hud, finding, isCovered: !!levelUp || isTalkOpen || keepsakes.isOpen || garden.isOpen || garden.isShowing || minigame.isEnding });
+  // 대화를 여는 동안에는 장면이 낮아서 카드가 캐릭터와 말풍선을 덮고, 찍는 동안에는 사진을 덮는다.
+  const tasks = useMeetTasks({ stageRef, hud, finding, isCovered: !!levelUp || isTalkOpen || isShooting || keepsakes.isOpen || garden.isOpen || garden.isShowing || minigame.isEnding });
   const openToy = (toyId: string) => {
     if (toyId !== GARDEN.toy) return keepsakes.open(toyId);
     garden.open();
@@ -351,7 +351,8 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
   };
 
   // 미니게임의 초대나 접어 둔 판이 있으면 그 아래에 띄워서 답하는 버튼을 가리지 않는다.
-  const cardClass = invite || board ? "top-[calc(max(0.75rem,env(safe-area-inset-top))+8rem)]" : "top-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)]";
+  const gameSpot = isShooting ? "camera" : isTalkOpen ? "low" : "scene";
+  const cardClass = invite || board ? cx("top-[calc(max(0.75rem,env(safe-area-inset-top))+8rem)]", !isTalkOpen && "lying:top-[calc(max(0.75rem,env(safe-area-inset-top))+4.25rem)]") : "top-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)]";
 
   const dock = {
     hud,
@@ -450,12 +451,12 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
           </div>
         )}
 
-        {isShooting && <MeetCamera stageRef={stageRef} hud={hud} shooting={shooting} partnerName={partnerName} onClose={closeCamera} />}
+        {isShooting && <MeetCamera stageRef={stageRef} hud={hud} shooting={shooting} partnerName={partnerName} isTitleCovered={!!board && !invite} onClose={closeCamera} />}
 
         {invite && !minigame.isOpen ? (
-          !isDecorating && <MinigameInvite ref={coverRef} game={invite} partnerName={partnerName} isPending={minigame.isPending} onAccept={() => void minigame.accept()} onQuit={() => void minigame.quit()} />
+          !isDecorating && <MinigameInvite ref={coverRef} spot={gameSpot} game={invite} partnerName={partnerName} isPending={minigame.isPending} onAccept={() => void minigame.accept()} onQuit={() => void minigame.quit()} />
         ) : (
-          board && !minigame.isOpen && <MinigameChip ref={coverRef} game={board} onOpen={minigame.unfold} />
+          board && !minigame.isOpen && <MinigameChip ref={coverRef} spot={gameSpot} game={board} onOpen={minigame.unfold} />
         )}
 
         {finding.shown && !tasks.card && (
@@ -468,10 +469,10 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
           />
         )}
 
-        <MeetTaskOverlay tasks={tasks} noticeRef={coverRef} partnerName={partnerName} isLow={!minigame.isOpen && (!!invite || !!board)} isHigh={minigame.isOpen} isBusy={isTalking || stickHint.isShown || !!invite || !!board || !!finding.shown || !!garden.harvested} />
+        <MeetTaskOverlay tasks={tasks} noticeRef={coverRef} partnerName={partnerName} isLow={!minigame.isOpen && (!!invite || !!board)} isHigh={minigame.isOpen} isBusy={isTalking || isShooting || stickHint.isShown || !!invite || !!board || !!finding.shown || !!garden.harvested} />
 
         {stickHint.isShown && (
-          <p className="pointer-events-none absolute inset-x-0 top-[calc(max(0.75rem,env(safe-area-inset-top))+4rem)] z-10 mx-auto w-fit max-w-[calc(100%-1.5rem)] rounded-full bg-[#4a3a34]/80 px-4 py-2 text-center text-[0.82rem] text-white">
+          <p className="pointer-events-none absolute inset-x-0 top-[calc(max(0.75rem,env(safe-area-inset-top))+4rem)] z-10 mx-auto w-fit lying:top-[calc(max(0.75rem,env(safe-area-inset-top))+0.25rem)] max-w-[calc(100%-1.5rem)] rounded-full bg-[#4a3a34]/80 px-4 py-2 text-center text-[0.82rem] text-white">
             화면을 누른 채 끌면 걸어요. 가고 싶은 곳을 톡 눌러도 돼요
           </p>
         )}
@@ -555,7 +556,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
       {isDecorating && invite && (
         // 꾸미기 화면이 장면의 초대 카드를 덮어서, 꾸미는 동안에는 그 위에 띄운다.
         <div className="pointer-events-none absolute inset-0 z-40 *:pointer-events-auto lying:right-72">
-          <MinigameInvite game={invite} partnerName={partnerName} isPending={minigame.isPending} onAccept={() => void minigame.accept()} onQuit={() => void minigame.quit()} />
+          <MinigameInvite spot="low" game={invite} partnerName={partnerName} isPending={minigame.isPending} onAccept={() => void minigame.accept()} onQuit={() => void minigame.quit()} />
         </div>
       )}
 

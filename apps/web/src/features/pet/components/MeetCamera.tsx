@@ -9,6 +9,7 @@ import { errorText } from "@/shared/lib/errorText";
 import { haptic } from "@/shared/lib/haptics";
 import { IS_FINE_POINTER } from "@/shared/lib/shell";
 import { useToast } from "@/shared/ui/Toast";
+import { cx } from "@/shared/ui/ui";
 import { AlbumIcon } from "./MeetIcons";
 import { DUO_POSES, EMOTE_POSES } from "./meetPoses";
 import { BackIcon, CameraIcon, DoodleButton, NearIcon, WholeIcon } from "./PetIcons";
@@ -22,7 +23,7 @@ type TIcon = ComponentType<{ className?: string }>;
  * 네모 안을 누르면 평소처럼 걸어간다. 찍으면 같은 자리에 미리 보여 주고, 남기기를 눌러야 사진첩에 올라간다.
  * 찍은 사진은 만나기 화면이 들고 있어서, 미니게임에 가렸다가 다시 열려도 미리 보던 사진부터 보여 준다
  */
-export const MeetCamera = ({ stageRef, hud, shooting: { shot, isKeeping, take, drop, keep }, partnerName, onClose }: { stageRef: RefObject<TMeetStage | undefined>; hud: IMeetHud; shooting: TShot; partnerName: string; onClose: () => void }) => {
+export const MeetCamera = ({ stageRef, hud, shooting: { shot, isKeeping, take, drop, keep }, partnerName, isTitleCovered, onClose }: { stageRef: RefObject<TMeetStage | undefined>; hud: IMeetHud; shooting: TShot; partnerName: string; /** 접어 둔 미니게임 버튼이 제목 자리에 떠 있다 */ isTitleCovered: boolean; onClose: () => void }) => {
   const slotRef = useRef<HTMLDivElement>(null);
   const [frame, setFrame] = useState<TFrame>();
   const [isNear, setIsNear] = useState(true);
@@ -101,7 +102,7 @@ export const MeetCamera = ({ stageRef, hud, shooting: { shot, isKeeping, take, d
           <DoodleButton label="사진 그만 찍기" disabled={isKeeping} className="disabled:opacity-45" onClick={onClose}>
             <BackIcon className="size-8" />
           </DoodleButton>
-          <p className="min-w-0 truncate text-[1rem] font-bold lying:sr-only">{shot ? "이 사진을 남길까요?" : "사진 찍기"}</p>
+          <p className={cx("min-w-0 truncate text-[1rem] font-bold lying:sr-only", isTitleCovered && "sr-only")}>{shot ? "이 사진을 남길까요?" : "사진 찍기"}</p>
           <DoodleButton label={isNear ? "멀리서 담기" : "가까이 담기"} className={shot && "invisible"} onClick={() => setIsNear(prev => !prev)}>
             {isNear ? <WholeIcon className="size-8" /> : <NearIcon className="size-8" />}
           </DoodleButton>

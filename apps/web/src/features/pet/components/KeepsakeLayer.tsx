@@ -14,7 +14,7 @@ export const KeepsakeLayer = ({ keepsakes, partnerName, canNotify }: { keepsakes
   return (
     <>
       {canNotify && keepsakes.hasMail && (
-        <div role="status" className="pointer-events-none absolute inset-x-3 top-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)] z-10 flex justify-center">
+        <div role="status" className="pointer-events-none absolute inset-x-3 top-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)] z-10 flex justify-center lying:top-[max(0.75rem,env(safe-area-inset-top))]">
           <button
             type="button"
             {...goToMail}
