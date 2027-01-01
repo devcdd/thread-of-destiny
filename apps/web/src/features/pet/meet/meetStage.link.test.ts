@@ -569,6 +569,12 @@ describe("나란히 앉기", () => {
     expect(screen.mate.isSeated).toBe(true);
     expect(Math.abs(screen.me.x - screen.mate.x)).toBeCloseTo(Math.abs(sofa.slots[0]! - sofa.slots[1]!), 0);
     expect(screen.me.front).toBeGreaterThan(0);
+    // 나란히 앉은 채로 판을 펴면 옆에 와서 서려고 일어나지 않는다.
+    screen.stage.setPlaymate(true);
+    run(4);
+    expect(screen.mate.isSeated).toBe(true);
+    screen.stage.setPlaymate(false);
+    run(1);
     screen.stage.act();
     run(1.5);
     expect([screen.me.isSeated, screen.mate.isSeated]).toEqual([false, false]);

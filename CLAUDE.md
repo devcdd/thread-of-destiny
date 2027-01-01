@@ -62,6 +62,8 @@
   손짓의 소리와 진동은 안무에서 그 동작의 상수로 `m.sound`, `m.haptic`을 불러서 낸다. 둘이 하는 동작은 `actor.ts`가 몸이 닿는 프레임에 내고(`world.sound`, `world.haptic`), 미리 예약하거나 시각을 따로 적지 않는다. 상대가 혼자 한 일로는 진동을 울리지 않는다.
   곁에 가만히 있는 사람의 반응은 안무의 `onlook`에, 이어지는 안무에 끼어들어 둘이 같이 하는 동작은 `join`에, 비 오는 날 우산을 두는 데는 `umbrella`에 적는다. 끼어든 것(`JOINED`)은 할 일과 줍도감에 세지 않는다.
   상대가 내 안무의 설 자리에 서 있으면 상대가 비키고, 그 자리에서 놀 것을 쓰고 있으면 내가 다른 쪽이나 그 뒤에 선다(`routines/stand.ts`). 낚싯대는 마주 보게 둘을 세워서 둘이 같이 낚는다. 놀 것은 하나(`fish`)고 선 쪽으로 낚싯대를 가른다(`rod.ts`의 `ROD_APART`).
+  둘이 한 자리에 나란히 앉으면 저절로 다가앉아서 기대거나, 손을 포개거나, 같은 데를 바라본다. 무엇을 할지는 그림을 모르는 `meet/seatLife.ts`가 정하고 `actor.ts`의 `setSeatPose`가 앉은 동작 위에 얹는다. 상대 화면에 보내지 않고 두 화면이 저마다 셈하니, 난수를 쓰지 않고 자리와 칸과 키와 나란히 앉은 시간처럼 둘 다 아는 값으로만 정한다.
+  앉아서 바라보는 것(별, 물, 꽃잎, 입김, 모닥불)은 `sightOf`가 장소와 날씨로 고른다. 물가나 불가에 앉는 자리를 더하면 여기에도 넣는다. 두 칸이 멀거나(`SCOOT_MAX`) 저마다 흔들리는 자리(`LOOSE`)에서는 다가앉지 않는다. 기대는 동안에는 작은 쪽의 이름표가 큰 쪽의 얼굴을 가려서 이름표를 거둔다. 고친 뒤에는 갤러리의 `meet-seat` 판에서 키를 바꿔 가며 본다.
   동물은 `features/pet/meet/critters`에 한 종류가 한 파일로 있고 코드에서는 critter라고 한다. 부위마다 따로 구운 조각을 `puppet.ts`의 펜으로 관절을 움직여 찍는다. 숨쉬기, 깜빡임, 쳐다보기, 딴짓, 쓰다듬을 때의 기분은 그림을 모르는 `mind.ts`가 정하고, 장소에는 `critters/props.ts`의 `pet`, `chick`, `crab`, `ducks`, `butterflies`로 놓는다.
   쓰다듬을 자리는 놀 것의 `touch`(머리와 등)에 적고 `petSpotOf`로 읽는다. 그림의 `touch`와 어긋나면 `critters.test.ts`가 실패한다. 크기는 선 캐릭터의 키와 견줘 정하고, 고친 뒤에는 갤러리의 `critter` 판으로 본다.
   장소를 더하면 웹의 `venueIds.ts`에 id를, `venuePlans.ts`에 바닥과 길목을, `venueLayouts.ts`에 배치를 넣고, 이름(`venues.ts`의 `OUTDOOR_LABELS`)과 표지판 그림(`venueArt.tsx`의 `SIGN_ICONS`), 갈 곳을 고르는 지도의 자리와 길(`venueMap.ts`), 상징물(`mapArt.tsx`의 `landmarks`), 서버 `meet.go`의 `meetVenues`, `meetCallBodies`를 같이 고친다.
