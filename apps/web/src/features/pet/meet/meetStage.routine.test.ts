@@ -103,6 +103,24 @@ describe("내가 놀 것을 쓸 때", () => {
     expect(sounds).toHaveLength(1);
   });
 
+  it("가운데에서 한 칸 옆으로 던져도 같이 하는 것으로 보지 않고 센다", () => {
+    for (const [venue, id] of [["park", "pond"], ["village", "fountain"]] as const) {
+      const toy = OUTDOORS[venue].toys.find(each => each.id === id)!;
+      let next = 0.5;
+      const random = vi.spyOn(Math, "random").mockImplementation(() => next);
+      const screen = open(venue, { x: toy.x - 230, ground: toy.ground + 18 });
+      const { x, ground } = screen.me;
+      const rollOf = (random: number) => (id === "pond" ? POND.roll!({ x, ground, scale: 1 }, toy, () => random) : Math.round((random - 0.5) * 80));
+      next = Array.from({ length: 4000 }, (_, i) => i / 4000).find(each => rollOf(each) === JOINED)!;
+      startUse(screen, id);
+      run(4);
+      random.mockRestore();
+      expect(screen.toys()).toEqual([{ k: "toy", id, v: 0 }]);
+      expect(screen.onUse).toHaveBeenCalledTimes(1);
+      expect(sounds.at(-1)).toEqual({ id, by: "me" });
+    }
+  });
+
   it("낚싯대를 내려놓기 전에는 다시 눌러도 처음부터 하지 않고, 상대가 낚는 동안에는 건너편 낚싯대로 낚는다", () => {
     const fish = OUTDOORS.lake.toys.find(({ id }) => id === "fish")!;
     const screen = open("lake", { x: fish.x + 140, ground: fish.ground + 40 });

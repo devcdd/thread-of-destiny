@@ -1064,7 +1064,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       if (!isMoved && mate.show && isMateHere() && distanceOf(spotOf(me), left) > STAND_SLACK) return walkMe(left, () => start(true));
       const from = spotOf(me);
       const value = routine.roll?.({ ...from, scale: me.place.scale }, scene.toyAt(toy), Math.random) ?? scene.roll(toy, myWorld);
-      startMine(toy, routine, value);
+      // 옆으로 떨어진 거리를 값으로 쓰는 놀 것에서는 JOINED와 같은 수도 나온다. 그대로 두면 효과도 없고 세지도 않는다.
+      startMine(toy, routine, value === JOINED ? 0 : value);
     };
     const to = standOf(toy, routine);
     if (distanceOf(spotOf(me), to) <= STAND_SLACK && !me.isWalking) start();
