@@ -309,6 +309,22 @@ export const cheerArm = (k: number, bounce = 0) => ({
   fold: track(k, [[0, 0], [0.45, 2.65], [1, 0.3]]) - 0.15 * bounce * k,
 });
 
+/** 길목마다 멎지 않고 지나가게 한다 */
+const glide: TEase = k => k;
+
+/**
+ * 손을 from에서 머리의 to로 올리는 길과 그때의 팔꿈치. 곧게 올리면 손과 아래팔이 얼굴 앞을 지나니, 손을 바깥으로 먼저 접어 올리고 팔꿈치를 들면서 머리 옆에서 들어온다.
+ * 손이 팔꿈치보다 안쪽으로 올라가면 팔꿈치가 손 위로 밀려 올라갔다가 한 번에 뒤집힌다.
+ * out은 그 손이 화면에서 있는 쪽이고 k는 0(from)에서 1(to)까지다
+ */
+export const towardHead = (from: IPoint, to: IPoint, k: number, out: number): { at: IPoint; elbow: number } => {
+  const keys = [[0, from], [0.24, { x: CX + out * 43, y: 98 }], [0.46, { x: CX + out * 43, y: 72 }], [0.72, { x: CX + out * (M.a + 15), y: 38 }], [1, to]] as const;
+  return {
+    at: { x: track(k, keys.map(([at, { x }]) => [at, x, glide] as const)), y: track(k, keys.map(([at, { y }]) => [at, y, glide] as const)) },
+    elbow: track(k, [[0, 0.06], [0.24, 0.12], [0.46, 0.5], [0.72, 1], [1, 1.35]]),
+  };
+};
+
 const nothing = (): IShown => ({ held: [], overL: 0, overR: 0, footL: { x: 0, y: 0 }, footR: { x: 0, y: 0 }, isShut: false });
 
 /** 안무 하나를 도는 중인 상태. actor.ts가 프레임마다 step을 부른다 */

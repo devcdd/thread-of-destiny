@@ -364,15 +364,15 @@ export const fishcake: IRoutine = {
     const top = m.spot(m.toy.x - 36, m.toy.ground - 104);
     const art = t < bites[0] + 0.2 ? FISHCAKES[0] : t < bites[1] + 0.2 ? FISHCAKES[1] : FISHCAKES[3];
     const long = t < bites[0] + 0.2 ? 42 : 34;
-    const chest = m.body(32, 80);
+    const chest = m.body(40, 88);
     // 끝이 입술에 닿게 꼬치를 눕혀 든다.
     const lying = track(t, [[set, 0.05], [bites[0] - 0.14, -1.05], [bites[0] + 0.3, -1.3], [bites[0] + 0.46, -0.1], [bites[1] - 0.3, -0.1], [bites[1] - 0.1, -1.1], [bites[1] + 0.3, -1.35], [gulp, -0.1], [gulp + 0.3, 0.05]]);
     const fist = { x: m.mouth().x + side * (2 - Math.sin(lying) * long + 16 * rip), y: m.mouth().y + 4 + Math.cos(lying) * long * 0.94 };
     const raised = m.body(42, 52);
     m.hand(
       "near",
-      m.path([[0, m.hang("near")], [0.24, m.body(42, 84)], [grab - 0.02, top, easeOut], [grab + 0.06, top], [pulled, { x: top.x - side * 14, y: top.y - 12 + 7 * drip }], [pulled + 0.3, { x: top.x - side * 16, y: top.y - 4 + 7 * drip }], [set, chest], [bites[0] - 0.3, m.body(34, 80)], [bites[0] - 0.02, fist], [bites[0] + 0.3, fist], [bites[0] + 0.5, m.body(34, 82)], [bites[1] - 0.24, m.body(34, 82)], [bites[1] - 0.02, fist], [bites[1] + 0.3, fist], [bites[1] + 0.54, chest], [gulp + 0.1, chest], [gulp + 0.34, raised, easeOut], [4.62, raised], [5.04, m.hang("near")]]),
-      { elbow: t > set - 0.1 && t < gulp + 0.3 ? 0.08 : undefined, layer: t > pulled && t < 4.8 ? 1 : 0, hz: 9 },
+      m.path([[0, m.hang("near")], [0.24, m.body(42, 84)], [grab - 0.02, top, easeOut], [grab + 0.06, top], [pulled, { x: top.x - side * 14, y: top.y - 12 + 7 * drip }], [pulled + 0.3, { x: top.x - side * 16, y: top.y - 4 + 7 * drip }], [set + 0.06, m.body(58, 62)], [set + 0.34, chest], [bites[0] - 0.3, chest], [bites[0] - 0.02, fist], [bites[0] + 0.3, fist], [bites[0] + 0.5, chest], [bites[1] - 0.24, chest], [bites[1] - 0.02, fist], [bites[1] + 0.3, fist], [bites[1] + 0.54, chest], [gulp + 0.1, chest], [gulp + 0.34, raised, easeOut], [4.62, raised], [5.04, m.hang("near")]]),
+      { elbow: t > pulled + 0.3 ? (t < gulp + 0.2 ? 0.08 : 0.4) : t < 0.26 ? 0.08 : undefined, layer: t > pulled && t < 4.8 ? 1 : 0, hz: 9 },
     );
     const under = m.body(2, 108);
     const fanning = { x: m.mouth().x - side * (19 - 7 * wave), y: m.mouth().y + 8 - 3 * wave };

@@ -279,7 +279,8 @@ const snowStages: readonly TStage[] = [
       const settled = { x: brim.x + nudge, y: brim.y };
       m.hand("near", m.path([[0.02, m.hang("near")], [0.26, behind], [0.36, behind], [0.66, m.body(36, 78)], [0.98, { x: brim.x, y: brim.y - 20 }], [1.22, settled, easeIn], [1.46, settled], [1.66, mixPoints(m.body(30, 60), nose, 0.55)], [1.78, nose, easeIn], [1.86, nose], [2.06, m.body(30, 74)], [2.5, m.body(35, 60 - 5 * hop)], [3.05, m.body(35, 63 - 5 * hop)], [3.76, m.hang("near")]]), { hz: 11, layer: t > 0.5 && t < 2 ? 1 : 0 });
       const farBrim = on(m, -27, HAT_UP - 1);
-      m.hand("far", m.path([[0.3, m.hang("far")], [0.7, m.body(10, 84)], [0.98, { x: farBrim.x, y: farBrim.y - 20 }], [1.24, farBrim, easeIn], [1.4, farBrim], [1.62, m.body(0, -2)], [1.8, m.body(-31, 14)], [2.06, m.body(-38, 78)], [2.56, m.body(-32, 74 - 4 * hop)], [3.02, m.body(-32, 77 - 4 * hop)], [3.76, m.hang("far")]]), { hz: 11, layer: t > 0.6 && t < 1.5 ? 1 : 0 });
+      // 먼 팔은 머리 뒤로 지나간다. 앞에 그리면 모자를 씌우는 동안 얼굴을 가린다.
+      m.hand("far", m.path([[0.3, m.hang("far")], [0.7, m.body(10, 84)], [0.98, { x: farBrim.x, y: farBrim.y - 20 }], [1.24, farBrim, easeIn], [1.4, farBrim], [1.62, m.body(0, -2)], [1.8, m.body(-31, 14)], [2.06, m.body(-38, 78)], [2.56, m.body(-32, 74 - 4 * hop)], [3.02, m.body(-32, 77 - 4 * hop)], [3.76, m.hang("far")]]), { hz: 11, layer: t > 0.6 && t < 2.05 ? -1 : 0 });
       if (t > 0.34 && t < 1.24) m.carry("near", HAT, { follow: 0, angle: 0.35 * m.hold(0.3, 0.7, 0.1, 0.4), x: 0, scale: track(t, [[0.34, 0.35], [0.66, 1]]) / m.scale });
       if (m.passed(1.78)) {
         m.sound("pop", { loudness: 0.5 });

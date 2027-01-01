@@ -6,7 +6,7 @@ import { forearmOf } from "./armPose";
 import { ARM_REACH, armTo, bendTo, CENTER, GROUND_Y, handTo, palmOf, restPose, toRest, toStage, trailOf, type IArmTrail, type IPlace, type IPose, type IPull, type TArmLayer } from "./rig";
 import { careRoutineOf, type ICareBody, type TCareRoutine } from "./careRoutines";
 import type { IPoint } from "./ink";
-import { clamp, ease, easeBack, easeIn, easeOut, pulse, springTo, track, type ISpring } from "./timing";
+import { clamp, ease, easeBack, easeIn, easeOut, pulse, springTo, track, type ISpring, type TEase } from "./timing";
 import { faceOfAct } from "./actFaces";
 import { createExpression, type TFace } from "./expression";
 import { armHang, footShift } from "./turn";
@@ -375,10 +375,12 @@ const FLOOR_LIFT = -12;
 /** 내린 손의 자리 */
 const hangOf = (isRight: boolean): IPoint => ({ x: isRight ? 200 - HANDS.down[0] : HANDS.down[0], y: HANDS.down[1] });
 /** [때(초), 손이 있을 자리]를 차례로 지나는 길. 사이는 천천히 떠나서 천천히 멎는다 */
-const alongHand = (t: number, keys: readonly (readonly [at: number, point: IPoint])[]): IPoint => ({
-  x: track(t, keys.map(([when, { x }]) => [when, x] as const)),
-  y: track(t, keys.map(([when, { y }]) => [when, y] as const)),
+const alongHand = (t: number, keys: readonly (readonly [at: number, point: IPoint, easing?: TEase])[]): IPoint => ({
+  x: track(t, keys.map(([when, { x }, easing]) => [when, x, easing] as const)),
+  y: track(t, keys.map(([when, { y }, easing]) => [when, y, easing] as const)),
 });
+/** 몸을 돌려 들여다볼 때 등 쪽으로 뺀 팔꿈치의 각(rad) */
+const ADMIRE_ELBOW = 0.7;
 /** 볼을 받치러 가는 손의 빠르기 */
 const CUP_HZ = 8;
 /** 두 손으로 볼을 받칠 때 손이 가는 길. 가슴 앞으로 모았다가 올리고, 내릴 때도 그 길로 돌아와서 팔이 옆으로 벌어지지 않는다 */
@@ -1021,6 +1023,14 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     if (isRight) layerR = layer;
     else layerL = layer;
   };
+  /** 빈손을 그림판의 point로 옮기되, 각도가 아니라 자리를 옮긴다. 얼굴 옆을 지나거나 박자에 맞춰 흔드는 손처럼 지나는 길이 보이는 동작에 쓴다 */
+  const moveHand = (isRight: boolean, point: IPoint, dt: number, { elbow = 0.4, layer = 0, hz = 9 }: IHandWay & { hz?: number } = {}) => {
+    if (isBusy(isRight)) return;
+    guideHand(isRight, point, elbow, hz, dt);
+    if (layer === 0) return;
+    if (isRight) layerR = layer;
+    else layerL = layer;
+  };
   /** 가슴 앞으로 접은 팔을 머리 쪽으로 올릴 때 아래팔이 아래로 크게 돌아가지 않고 어깨를 스쳐 가까운 쪽으로 돈다 */
   const foldNear = (spring: ISpring, key: "foldL" | "foldR") => {
     const was = spring.p;
@@ -1363,10 +1373,14 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         tempo.turn = [2.2, 0.9];
         target.turn = side * 0.55 * clamp(Math.sin(beat / 2 - 0.2) * 1.8, -1, 1) * groove;
         target.twist = -Math.sin(beat - 0.8) * 0.14 * groove;
+        // 노래하거나 단추를 누르던 손이 높이 있을 수 있어서 처음에는 천천히 따라붙는다.
+        const fromLast = 3 + 6 * ease(t / 0.4);
         // 굽힌 두 팔을 번갈아 들었다 내린다. 든 손은 어깨 밖으로 나가고 내린 손은 허리께로 온다.
         for (const isRight of [false, true]) {
           const up = (isRight ? -1 : 1) * Math.sin(beat - 1.6);
-          putHand(isRight, { x: 100 + (isRight ? 1 : -1) * (33 + 7 * up), y: 86 - 27 * up }, groove, { elbow: 0.5 + 0.35 * up });
+          const hang = hangOf(isRight);
+          const swung: IPoint = { x: 100 + (isRight ? 1 : -1) * (37 + 5 * up), y: 86 - 27 * up };
+          moveHand(isRight, { x: hang.x + (swung.x - hang.x) * Math.min(1, groove * 2), y: hang.y + (swung.y - hang.y) * groove }, dt, { elbow: (0.34 + 0.46 * up) * groove, hz: fromLast });
         }
         for (const isRight of [false, true]) {
           const free = Math.max(0, (isRight ? -1 : 1) * Math.sin(beat + 0.3)) * groove;
@@ -1437,10 +1451,11 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         // 왼쪽을 볼 때는 오른손이 화면 쪽에 있다.
         const visorHang = hangOf(side > 0);
         // 팔꿈치를 굽힌 채 올리고 내린다. 곧게 들면 옆으로 팔을 벌린 것처럼 보인다.
+        const curled: IPoint = { x: 100 + side * 43, y: 92 };
         const beside: IPoint = { x: 100 + side * 41, y: 58 };
-        const brow: IPoint = { x: 100 - side * 9, y: M.ecy - 8 + pose.headY };
-        const visor = alongHand(t, [[cross + 0.04, visorHang], [cross + 0.22, beside], [cross + 0.44, brow], [end - 0.06, brow], [end + 0.12, beside], [seconds - 0.02, visorHang]]);
-        putHand(side > 0, visor, ease((t - cross) / 0.08), { elbow: 1.1 * peer + 0.3, layer: peer > 0.5 ? 1 : 0 });
+        const brow: IPoint = { x: 100 - side * 5, y: M.ecy - 14 + pose.headY };
+        const visor = alongHand(t, [[cross - 0.12, visorHang], [cross + 0.06, curled, easeOut], [cross + 0.22, beside], [cross + 0.44, brow], [end - 0.06, brow], [end + 0.12, beside], [end + 0.24, curled], [seconds - 0.02, visorHang]]);
+        if (t > cross - 0.12) moveHand(side > 0, visor, dt, { elbow: 1.3 * peer + 0.1, layer: peer > 0.5 ? 1 : 0, hz: 11 });
         break;
       }
       case "hungry": {
@@ -1523,8 +1538,9 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         // 이쪽저쪽으로 고개를 갸웃한다.
         target.tilt = side * (0.05 * lean + Math.sin((t - 0.5) * 3.4) * 0.07 * body);
         stepToward(side, 7, t, 0.2, Math.max(0.7, seconds - 0.1));
-        putHand(side < 0, { x: 100 + side * 19, y: 87 - 2.5 * bob }, arms);
-        putHand(side > 0, { x: 100 + side * 21, y: 84 - 2.5 * bob }, arms);
+        // 팔꿈치를 뒤로 높이 빼면 아래팔이 위팔에 겹쳐 짧은 막대처럼 보인다.
+        putHand(side < 0, { x: 100 + side * 19, y: 87 - 2.5 * bob }, arms, { elbow: side * ADMIRE_ELBOW });
+        putHand(side > 0, { x: 100 + side * 21, y: 84 - 2.5 * bob }, arms, { elbow: -side * ADMIRE_ELBOW });
         if (passed(Math.min(0.9, seconds * 0.6), dt)) world.emit(world.random() < 0.5 ? "heart" : "sparkle", at.x + side * (M.a + 12) * place.scale, at.y + 10 * place.scale);
         break;
       }

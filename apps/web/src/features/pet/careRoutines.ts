@@ -4,7 +4,7 @@ import { CROWN, M } from "./body.js";
 import { CARE_FOODS, LIGHT_STICK, LOVE_HEART } from "./careFood";
 import type { IHeldArt } from "./heldProp";
 import type { IPoint } from "./ink";
-import type { IMoves, IRoutine, THand, TPathKey } from "./routine";
+import { towardHead, type IMoves, type IRoutine, type THand, type TPathKey } from "./routine";
 import { clamp, ease, easeBack, easeIn, easeOut, pulse, track } from "./timing";
 
 /**
@@ -301,7 +301,7 @@ const bask = (body: ICareBody): IRoutine => ({
     const end = body.seconds();
     const on = m.span(0, 0.3) * (1 - m.span(end - 0.46, end - 0.04));
     const look = m.hold(0.02, 0.4, 0.16, 0.3);
-    const touch = m.hold(0.5, end - 0.62, 0.34, 0.46);
+    const touch = m.hold(0.34, end - 0.66, 0.5, 0.52);
     const rub = Math.sin((t - 0.5) * 8) * touch;
     const sway = Math.sin(t * 2.6) * on;
     m.pose({ pitch: -0.2 * look + 0.12 * touch, tilt: m.side * (0.05 * look + 0.1 * touch + 0.015 * rub), bend: 1.5 * sway, lean: 0.01 * sway, headY: 1.1 * touch, crouch: 1.4 * on, stretch: 0.01 * look });
@@ -310,7 +310,8 @@ const bask = (body: ICareBody): IRoutine => ({
     if (HANDS.every(body.isFree)) {
       const hang = m.hang("near");
       const crown = m.body(12 + 2.4 * rub, CROWN + 9);
-      m.hand("near", arc(hang, crown, touch, -20 * m.side), { elbow: 0.1 + 0.3 * touch, layer: touch > 0.3 ? 1 : 0, hz: settling(t) });
+      const { at, elbow } = towardHead(hang, crown, touch, m.side);
+      m.hand("near", at, { elbow, layer: touch > 0.3 ? 1 : 0, hz: settling(t) });
     }
     if (m.passed(0.78)) m.emit("heart", m.body(30, 30), { vx: m.side * 18, vy: -34, size: 0.8 });
   },

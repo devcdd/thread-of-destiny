@@ -164,7 +164,7 @@ export const mailbox: IRoutine = {
     const tip = flagTipAt(k);
     const flag = m.spot(m.toy.x + tip.x, m.toy.ground + tip.y);
     const side = m.spot(m.toy.x + 15 + 4 * (1 - pat), m.toy.ground - 60);
-    m.hand("near", m.path([[0, m.hang("near")], [0.22, behind], [0.34, behind], [0.7, lips], [0.92, lips], [1.36, { x: slot.x, y: slot.y - 9 }, easeOut], [PUSH, dropped, easeIn], [PUSH + 0.14, dropped], [FLAG.grab - 0.02, flag], [FLAG.up + 0.04, flag], [PATS[0] - 0.1, side], [PATS[1] + 0.1, side], [3.66, m.body(32, 96)], [4.06, m.hang("near")]]), { hz: 11, layer: t > 0.36 && t < 3.6 ? 1 : 0 });
+    m.hand("near", m.path([[0, m.hang("near")], [0.22, behind], [0.34, behind], [0.5, m.body(33, 90)], [0.7, lips], [0.92, lips], [1.36, { x: slot.x, y: slot.y - 9 }, easeOut], [PUSH, dropped, easeIn], [PUSH + 0.14, dropped], [FLAG.grab - 0.02, flag], [FLAG.up + 0.04, flag], [PATS[0] - 0.1, side], [PATS[1] + 0.1, side], [3.66, m.body(32, 96)], [4.06, m.hang("near")]]), { hz: 11, layer: t > 0.36 && t < 3.6 ? 1 : 0 });
     m.hand("far", m.path([[0.34, m.hang("far")], [0.76, m.body(3, 100)], [1, m.body(3, 100)], [1.5, m.body(-12, 120)], [2.7, m.body(-12, 120)], [3.5, m.body(-10, 118)], [4, m.hang("far")]]), { hz: 9, layer: t > 0.5 && t < 3.6 ? 1 : 0 });
     if (t > 0.3 && t < PUSH) m.carry("near", ENVELOPE, { follow: 0, grip: "pinch", scale: track(t, [[0.3, 0.6], [0.64, 1]]) / m.scale });
     m.tell({ flag: k });

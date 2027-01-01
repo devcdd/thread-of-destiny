@@ -58,8 +58,9 @@ export const browse: TChore = grip => {
       const aside = Math.max(m.hold(0.1, 1.2, 0.4, 0.5), m.hold(13.1, 14.3, 0.4, 0.5));
       m.pose({ ...levelAt(m, grip.at, low), turn: TOWARD * aside + 0.12 * on, bend: 3 * aside + 0.8 * Math.sin(t * 1.1) * on, lean: 0.012 * Math.sin(t * 0.8) * on, tilt: 0.05 * Math.sin(t * 0.45) * on, yaw: on > 0.2 ? book.yaw * on : undefined, pitch: on > 0.2 ? 0.48 * on : undefined });
       const shelf = spot(m, grip);
-      const keys: TPathKey[] = [[0.1, m.hang("near")], [0.5, m.body(36, 100)], [0.95, shelf, easeOut], [1.15, shelf], [1.6, m.body(30, 96)], [open, book.near], [close, book.near], [12.9, m.body(30, 98)], [13.5, shelf, easeOut], [13.75, shelf], [14.3, m.body(34, 112)], [14.9, m.hang("near")]];
-      m.hand("near", m.path(keys), { elbow: on > 0.4 ? 0.34 : undefined, layer: on > 0.2 ? 1 : 0 });
+      const keys: TPathKey[] = [[0.1, m.hang("near")], [0.5, m.body(36, 100)], [0.95, shelf, easeOut], [1.15, shelf], [1.6, m.body(30, 96)], [open, book.near], [close, book.near], [12.9, m.body(36, 112)], [13.5, shelf, easeOut], [13.75, shelf], [14.3, m.body(34, 112)], [14.9, m.hang("near")]];
+      // 책을 꽂으러 갈 때 팔꿈치를 옆구리에 붙여 둬야 손이 팔꿈치 밖으로 나가 그 위로 올라간다.
+      m.hand("near", m.path(keys), { elbow: on > 0.4 && t < close ? 0.34 : t > close ? 0.12 : undefined, layer: on > 0.2 ? 1 : 0 });
       m.hand("far", raise(m, "far", [1.1, 1.9, close + 0.1, 13.2], book.far), { elbow: 0.34, layer: 1 });
       if (t > 1.9 && t < 12.7) holdBook(m, 0.9, y, book.flip);
       else if (t >= 1.05 && t < 13.65) m.carry("near", CLOSED_BOOK, { scale: 0.85, follow: 0.5 });
@@ -86,8 +87,8 @@ export const mirror: TChore = grip =>
       m.look({ x: grip.at.x, y: grip.at.y - 20 }, on);
       const down = ease(stroke / 0.7) * (1 - ease((stroke - 0.78) / 0.2));
       const hair = m.body(M.a + 2, 30 + 24 * down);
-      m.hand("near", m.path([[0.1, m.hang("near")], [0.6, m.body(36, 92)], [1, hair], [2.9, hair], [3.5, m.body(18, 88)], [5.5, m.body(18, 88)], [6.2, m.hang("near")]]), { elbow: 0.9, layer: 1, hz: 10 });
-      m.hand("far", m.path([[0.5, m.hang("far")], [0.9, m.body(-32, 92)], [1.3, m.body(-M.a - 2, 42 + 3 * down)], [2.9, m.body(-M.a - 2, 42)], [3.5, m.body(-15, 108)], [5.5, m.body(-15, 108)], [6.2, m.hang("far")]]), { elbow: 0.7, layer: 1 });
+      m.hand("near", m.path([[0.1, m.hang("near")], [0.6, m.body(36, 92)], [1, hair], [2.9, hair], [3.5, m.body(18, 88)], [5.5, m.body(18, 88)], [6.2, m.hang("near")]]), { elbow: 0.4 + 0.5 * Math.max(comb, pose), layer: 1, hz: 10 });
+      m.hand("far", m.path([[0.5, m.hang("far")], [0.9, m.body(-32, 92)], [1.3, m.body(-M.a - 2, 42 + 3 * down)], [2.9, m.body(-M.a - 2, 42)], [3.5, m.body(-15, 108)], [5.5, m.body(-15, 108)], [6.2, m.hang("far")]]), { elbow: 0.35 + 0.35 * Math.max(comb, pose), layer: 1 });
       if (m.passed(4.1)) m.emit("sparkle", m.body(24, 16), { vx: 10, vy: -22, size: 0.8 });
       m.face(pose > 0.5 ? "proud" : comb > 0.5 ? "focus" : undefined);
     },
@@ -656,7 +657,10 @@ export const copyPaw: TChore = grip =>
       const on = m.hold(0.3, 4, 0.4, 0.5);
       const paw = Math.sin(t * 8) * m.hold(1.2, 3.8, 0.15, 0.15);
       m.pose({ turn: TOWARD * on, tilt: (0.06 + 0.07 * paw) * on, bend: 2 * on + 1.5 * paw, rise: 1.5 * Math.abs(paw), headY: 0.6 * Math.abs(paw) });
-      m.hand("near", raise(m, "near", [0.3, 1, 4, 4.9], m.body(29, 47 + 6 * paw)), { elbow: 0.75, hz: 13 });
+      // 손을 바깥으로 접어 올려야 팔꿈치가 손 아래에 남는다.
+      const curled = m.body(45, 98);
+      const raised = m.body(38, 45 + 6 * paw);
+      m.hand("near", m.path([[0.3, m.hang("near")], [0.62, curled], [1, raised], [4, raised], [4.4, curled], [4.9, m.hang("near")]]), { elbow: 0.08 + 0.5 * m.hold(0.6, 4, 0.4, 0.4), hz: 13, layer: on > 0.3 ? 1 : 0 });
       m.hand("far", raise(m, "far", [0.4, 1.1, 4, 4.9], m.body(-8, 92)), { elbow: 0.4, layer: 1 });
       if (m.passed(1.1)) grip.poke();
       m.look(grip.at, on);
