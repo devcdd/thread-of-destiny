@@ -73,7 +73,7 @@ const lifeClip = (id: string, label: string, furniture: string[], key: string): 
       },
       step,
       shoot: into =>
-        studio.shoot({ left, ...view }, ratio, { ...parts, placed: house.placedOnGpu(true), actor, marks, spec: { ...looks[who], name: "", ...(actor.show ? pet.EMPTY_HANDS : {}), ...(actor.face ? pet.FACES[actor.face] : {}) }, time, darkness: isNight ? 0.34 : 0, isStill: false, windows: [0] }, into),
+        studio.shoot({ left, ...view }, ratio, { ...parts, placed: house.placedOnGpu(true), actor, marks, spec: actor.wear({ ...looks[who], name: "", ...(actor.show ? pet.EMPTY_HANDS : {}), ...(actor.face ? pet.FACES[actor.face] : {}) }, actor.face), time, darkness: isNight ? 0.34 : 0, isStill: false, windows: [0] }, into),
       close() {},
     };
   },

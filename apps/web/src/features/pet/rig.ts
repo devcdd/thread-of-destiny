@@ -3,7 +3,7 @@ import { armAt, foreShapeOf, isOverlapped, limbOf, pullOf, rootOf, strokesOf, wi
 import { ARM_POSES, CX, EYE, FRONT_CENTER as FRONT_AT, GROUND, HANDS as HANDS_AT, HEAD_CENTER as HEAD_AT, hy, M, MOUTH_Y, NECK as NECK_AT, NIBBLE_AT, SEAT_FROM, SHOULDER as SHOULDER_AT, type TArmPose } from "./body.js";
 import { boxOf, createClipper, FAR, fillInk, inkOfSvg, pathOf, strokeInk, type IBox, type IInk, type IPoint, type TWarp } from "./ink";
 import { curledInks, type IHeldArt, type TGrip } from "./heldProp";
-import { character, COVERING_HATS, FIRE_BASE, lids, type ICharacterSpec } from "./parts.js";
+import { character, COVERING_HATS, faces, FIRE_BASE, lids, type ICharacterSpec } from "./parts.js";
 import { seatedOf, seatedY, type ISeated, type TSeatKind } from "./seated";
 import { armHang, armTurnOf, aroundBody, aroundHead, behindHead, footShift, girthOf, halfAt, headAhead, legIn, shoeOf, shoulderIn, TURN_SWAP, turnedOf, type IGirth } from "./turn";
 
@@ -118,8 +118,22 @@ export interface IPose {
   itemScale: number;
   /** 1이면 눈을 뜬 것, 0이면 감은 것 */
   blink: number;
+  /** 웃거나 질끈 감은 눈의 선을 위아래로 편 정도. 0에 가까우면 납작해져서 뜬 눈과 이어진다 */
+  lidLine: number;
+  /** 눈동자가 쏠린 쪽. -1은 왼쪽과 위, 1은 오른쪽과 아래다 */
+  gazeX: number;
+  gazeY: number;
+  /** 웃어서 아래 눈꺼풀과 볼이 올라온 정도 */
+  squint: number;
+  /** 눈썹을 올린 정도와, 안쪽 끝만 더 올린 정도. 음수면 내린다 */
+  browUp: number;
+  browIn: number;
   /** 입을 위아래로 벌린 정도. 1이 그려 둔 그대로다 */
   mouthOpen: number;
+  /** 입의 너비. 1이 그려 둔 그대로다 */
+  mouthWide: number;
+  /** 입꼬리를 올린 정도 */
+  grin: number;
   /** 음식을 베어 문 횟수 */
   bites: number;
   pulls: IPull[];
@@ -173,7 +187,15 @@ export const restPose = (): IPose => ({
   itemR: 0,
   itemScale: 1,
   blink: 1,
+  lidLine: 1,
+  gazeX: 0,
+  gazeY: 0,
+  squint: 0,
+  browUp: 0,
+  browIn: 0,
   mouthOpen: 1,
+  mouthWide: 1,
+  grin: 0,
   bites: 0,
   pulls: [],
   time: 0,
@@ -344,7 +366,7 @@ const buildFigure = (spec: ICharacterSpec, wobble = WOBBLE): IFigure => {
   return {
     groups,
     head: inks.find(ink => ink.part === "head"),
-    lids: inkOfSvg(lids(eyes.some(ink => ink.points[0]! < 100), eyes.some(ink => ink.points[0]! > 100), !!spec.lashes), { wobble }),
+    lids: lidsOf(eyes, spec, wobble),
     arms: spec.nibble ? ["nibble", "nibble"] : spec.both ? ["front", "front"] : [one(spec.left), one(spec.right)],
     skin: spec.skin ?? "#ffe3cf",
     live,
@@ -366,6 +388,15 @@ const buildFigure = (spec: ICharacterSpec, wobble = WOBBLE): IFigure => {
 /** 뒤에서 본 차림. 오른손에 든 것은 뒤에서 보면 화면 왼쪽에 있다. 보이지 않는 얼굴은 빼서 표정이 바뀌어도 같은 그림을 쓴다 */
 export const rearOf = (spec: ICharacterSpec): ICharacterSpec => ({ ...spec, isBack: true, left: spec.right, right: spec.left, eyes: undefined, mouth: undefined, lashes: undefined, lash: undefined, flushed: undefined, nibble: undefined });
 
+const FACE_PARTS = ["cheek", "eye", "eye-line", "mouth", "brow"];
+const lidsOf = (eyes: IInk[], spec: ICharacterSpec, wobble?: number) => inkOfSvg(lids(eyes.some(ink => ink.points[0]! < CX), eyes.some(ink => ink.points[0]! > CX), !!spec.lashes), { wobble });
+/** 몸은 그대로 두고 표정만 바꾼 인형. 온몸을 다시 읽으면 표정이 바뀌는 프레임이 끊긴다. plain은 얼굴을 적지 않은 같은 차림이라 얼굴 부위가 다 있다 */
+const refaced = (plain: IFigure, spec: ICharacterSpec, wobble = WOBBLE): IFigure => {
+  const own = inkOfSvg(faces(spec), { wobble });
+  const put = (groups: IFigure["groups"]) => groups.map(group => (FACE_PARTS.includes(group.part) ? { part: group.part, inks: own.filter(({ part }) => part === group.part) } : group)).filter(({ inks }) => inks.length > 0);
+  return { ...plain, groups: put(plain.groups), live: put(plain.live), lids: lidsOf(own.filter(({ part }) => part === "eye"), spec, wobble) };
+};
+
 const figures = new Map<string, IFigure>();
 const FIGURE_LIMIT = 40;
 
@@ -379,7 +410,8 @@ export const figureOf = (spec: ICharacterSpec, wobble?: number): IFigure => {
     figures.set(key, cached);
     return cached;
   }
-  const figure = buildFigure(spec, wobble);
+  const isFaced = !spec.collapsed && !spec.isBack && (spec.eyes || spec.mouth || spec.flushed);
+  const figure = isFaced ? refaced(figureOf({ ...spec, eyes: undefined, mouth: undefined, flushed: undefined }, wobble), spec, wobble) : buildFigure(spec, wobble);
   figures.set(key, figure);
   if (figures.size > FIGURE_LIMIT) figures.delete(figures.keys().next().value!);
   return figure;
@@ -412,7 +444,7 @@ const ARM_RETURN = 3.25;
 /** 팔을 들 때 손에 든 물건이 따라 기우는 비율. 팔과 똑같이 돌리면 물건이 누워서 얼굴을 덮는다 */
 const ITEM_FOLLOW = 0.15;
 /** 눈을 이보다 감으면 눈알을 지우고 감은 선을 긋는다 */
-export const LID_AT = 0.35;
+export const LID_AT = 0.42;
 const pointOf = ([x, y]: readonly [number, number]): IPoint => ({ x, y });
 /** 두 손으로 든 것을 키우고 줄일 때의 가운데와 범위 */
 const FRONT_CENTER = pointOf(FRONT_AT);
@@ -966,6 +998,22 @@ export const armPlacer = (pose: IPose, place: IPlace, isRight: boolean) => {
   return ({ x, y }: IPoint, out: IPoint) => settle(isRight ? 200 - x : x, y, isRight ? 200 - x : x, y, out);
 };
 
+/** 눈동자가 가장 멀리 쏠리는 거리. 눈 너비와 눈 높이를 1로 잡는다 */
+const GAZE_REACH = [0.19, 0.16] as const;
+/** 눈동자는 모양을 지킨 채 옮기고, 눈의 테두리에 가까울수록 덜 옮겨서 눈매는 그대로 남긴다 */
+const within = (full: number, edge: number, v: number) => clamp((edge - Math.abs(v)) / (edge - full), 0, 1);
+/** 눈 한 점을 눈길과 눈웃음에 맞춰 옮긴다 */
+const gazedAt = ({ gazeX, gazeY, squint }: IPose, x: number, y: number): IPoint => {
+  const u = (x - CX - (x < CX ? -M.ecx : M.ecx)) / M.ew;
+  const v = (y - EYE_Y) / M.eh;
+  const k = within(0.29, 0.54, u) * within(0.32, 0.6, v);
+  return { x: x + gazeX * GAZE_REACH[0] * M.ew * k, y: y + (gazeY * GAZE_REACH[1] * k - Math.max(0, v) * 0.5 * squint) * M.eh };
+};
+/** 눈썹 안쪽 끝은 바깥쪽보다 더 오르내린다 */
+const browedAt = ({ browUp, browIn }: IPose, x: number, y: number) => y - (browUp + browIn * clamp(0.5 - (Math.abs(x - CX) - M.ecx) / M.ew, 0, 1)) * M.eh;
+/** 미소는 입꼬리로 갈수록 더 올라간다 */
+const GRIN = { half: M.a * 0.085, up: 0.95, wide: 0.22 };
+
 /** 부위의 제어점을 자세에 맞춰 옮긴 뒤 화면에 놓는다 */
 export const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace): TWarp => {
   const isHead = HEAD_PARTS.has(part) && !figure.isCollapsed;
@@ -1123,6 +1171,13 @@ export const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace
         x += (NECK.x + hx * tiltCos - hy * tiltSin + pose.headX + headAhead(heading) - x) * up;
         y += (NECK.y + hx * tiltSin + hy * tiltCos + pose.headY - y) * up;
       }
+      if (part === "eye") ({ x, y } = gazedAt(pose, x, y));
+      else if (part === "brow") y = browedAt(pose, x, y);
+      else if (part === "cheek") y -= pose.squint;
+      else if (part === "mouth") {
+        y -= pose.grin * GRIN.up * Math.min(2, ((x - CX) / GRIN.half) ** 2);
+        x = CX + (x - CX) * (1 + GRIN.wide * pose.grin) * pose.mouthWide;
+      }
       if (isHead) {
         if (isTurned) x = figure.isBack ? behindHead(part, x, y, heading, figure.showsEars) : aroundHead(part, x, y, heading);
         if (isEar && figure.isBack) x -= pose.yaw * 1.5;
@@ -1132,6 +1187,7 @@ export const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace
           const under = isBackHair && figure.isCovered ? ramp(HAT_BRIM + 12, HAT_BRIM, y) : 0;
           const front = bulge(x, y) * (depth + (DEPTH.hat! - depth) * under);
           if (part === "eye") y = EYE_Y + (y - EYE_Y) * pose.blink;
+          else if (part === "eye-line") y = EYE_Y + (y - EYE_Y) * (1 + (pose.lidLine - 1) * within(0.7, 1, (y - EYE_Y) / M.eh));
           else if (part === "mouth") {
             y = MOUTH_Y + (y - MOUTH_Y) * pose.mouthOpen;
             x = 100 + (x - 100) * (1 + Math.max(0, pose.mouthOpen - 1) * 0.9);

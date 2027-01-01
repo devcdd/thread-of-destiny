@@ -7,6 +7,7 @@ import { careRoutineOf, type ICareBody, type TCareRoutine } from "./careRoutines
 import type { IPoint } from "./ink";
 import { clamp, ease, easeBack, easeIn, easeOut, pulse, springTo, track, type ISpring } from "./timing";
 import { footShift } from "./turn";
+import { createExpression, type TFace } from "./expression";
 
 export { springTo, type ISpring };
 export { strideSeconds } from "./gait";
@@ -47,8 +48,6 @@ const wrap = (angle: number) => {
 };
 
 export type TMark = "heart" | "note" | "sparkle" | "star" | "flower" | "sleep" | "crumb" | "dust" | "sweat" | "bubble" | "question" | "surprise" | "leaf" | "pop";
-
-export type TFace = "surprised" | "dizzy" | "ouch" | "pinched" | "happy" | "sleepy" | "crying" | "bite" | "munch" | "focus" | "wince" | "eager" | "yum" | "drowsy" | "asleep";
 
 export interface IWorld {
   /** 캐릭터가 설 수 있는 바닥 범위. back이 벽 쪽, front가 화면 쪽이다 */
@@ -516,6 +515,11 @@ const REST: Record<TChannel, number> = {
   rise: 0,
 };
 
+/** 손가락이 얼굴에서 이만큼(캐릭터 좌표) 떨어져 있으면 눈동자가 끝까지 쏠린다 */
+const CHASE = 34;
+/** 입에 무언가를 물고 있는 얼굴. 말풍선이 떠도 입을 움직이지 않는다 */
+const MOUTH_BUSY = new Set<TFace>(["bite", "munch", "sleepy", "asleep"]);
+
 /** 안무를 시작할 때 걷던 발을 선 자리로 모으는 시간(초) */
 const PLANT_SECONDS = 0.14;
 
@@ -626,9 +630,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
   let fidget: { kind: TFidget; t: number; side: -1 | 1 } | undefined;
   let lastFidget: TFidget | undefined;
   let fidgetIn = FIDGET_AFTER;
-  let blinkAt = 2;
-  /** 1이면 눈을 뜬 것, 0이면 감은 것 */
-  let lid = 1;
+  const expression = createExpression();
   let dizzy = 0;
   let shaken = 0;
   let ouchFor = 0;
@@ -2821,11 +2823,18 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     if (shown?.isShut) shut = true;
     if (shown?.dent) dent = shown.dent;
 
-    // 가끔 두 번 잇달아 깜빡인다.
-    if (time > blinkAt) blinkAt = time + (world.random() < 0.18 ? 0.3 : 2.2 + world.random() * 3.6);
-    const isTurning = Math.abs(channels.yaw.v) > 7;
-    const isShut = (blinkAt - time < 0.08 && !isStill) || isTurning || shut;
-    lid = clamp(lid + (isShut ? -dt / 0.05 : dt / 0.1), 0, 1);
+    const left = (...keys: TChannel[]) => keys.reduce((sum, key) => sum + target[key] - channels[key].p, 0);
+    const finger = grab && (mode === "held" || mode === "pinched") ? toRest(place, grab.pointer.x, grab.pointer.y) : undefined;
+    const { mouthOpen, ...looks } = expression.step(dt, {
+      headTo: { x: left("yaw") + 0.6 * left("turn", "headTurn"), y: left("pitch") },
+      look: { x: target.yaw, y: target.pitch },
+      chase: finger && { x: (finger.x - CENTER.x) / CHASE, y: (finger.y - M.ecy) / CHASE },
+      isIdle: mode === "free" && !act && !goal && !drive && !jump,
+      isTired: mind.energy < 30,
+      isShut: shut,
+      canSpeak: act?.name !== "eat" && act?.name !== "sleep" && !MOUTH_BUSY.has(act?.show?.shown.face ?? "happy"),
+      isStill,
+    });
     pose.breath = isStill ? 0 : (Math.sin(time * (mind.energy < 30 ? 1.7 : 2.5)) + 1) / 2;
     // 몸을 조금 늘여 세울 때는 발을 바닥에 남긴다. 그대로 두면 온몸이 살짝 떠 보인다.
     const planted = act?.duet ? 0 : clamp(channels.rise.p, 0, 4);
@@ -2859,8 +2868,8 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       itemL: channels.itemL.p,
       itemR: channels.itemR.p,
       itemScale: Math.max(0, channels.itemScale.p),
-      blink: lid,
-      mouthOpen: clamp(channels.mouth.p, 0.1, 1.5),
+      ...looks,
+      mouthOpen: clamp(channels.mouth.p, 0.1, 1.5) * mouthOpen,
       foreL: channels.foreL.p,
       foreR: channels.foreR.p,
       gripL: clamp(channels.gripL.p, 0, 1),
@@ -3145,6 +3154,14 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       lift = nextLift;
       jump = undefined;
     },
+    /** 지을 얼굴을 받아 지금 보일 얼굴로 바꿔 준다. 그리는 쪽이 프레임마다 부른다 */
+    wear: expression.wear,
+    /** 동작도 기분도 얼굴을 정하지 않은 동안 잠깐 짓는 얼굴 */
+    flash: expression.flash,
+    /** 고개는 두고 눈만 돌려 본다 */
+    glance: expression.glance,
+    /** 말에 맞춰 입을 움직인다. 몸짓은 talk가 한다 */
+    speak: expression.speak,
     lookAt(px: number, py: number, seconds = 1.6) {
       gaze = { x: px, y: py, until: time + seconds };
       if (!act && !goal && mode === "free") idleFor = Math.min(idleFor, nextIdle - seconds);

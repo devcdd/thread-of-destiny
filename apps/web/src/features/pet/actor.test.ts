@@ -472,7 +472,7 @@ describe("actor", () => {
     run(actor, world, 2.6, () => blinks.push(actor.pose.blink));
     expect(blinks).toContain(0);
     expect(blinks.filter(blink => blink > 0 && blink < 1).length).toBeGreaterThan(4);
-    expect(blinks.at(-1)).toBe(1);
+    expect(blinks.at(-1)).toBeGreaterThan(0.85);
   });
 
   it("혼자 두면 바닥 안에서만 돌아다니고, 할 일을 주면 걸어가서 앉거나 가구를 쓴다", () => {

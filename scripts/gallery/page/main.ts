@@ -6,6 +6,7 @@ import { paintBasics, paintBottoms, paintGlasses, paintHair, paintHats, paintHel
 import { paintCritters } from "./critters";
 import { paintCrops } from "./crops";
 import { paintDraftActs, paintDraftLineup, paintDraftLooks, paintDraftRooms, paintDraftSmall } from "./drafts";
+import { paintFaces } from "./faces";
 import { paintFurniture, paintObjets, paintOurFurniture, paintOurObjets } from "./furniture";
 import { paintHomes } from "./homes";
 import { wornLooks } from "./looks";
@@ -27,6 +28,7 @@ const SHEETS: Record<string, (board: IBoard) => Promise<void>> = {
   "character-top": paintTops,
   "character-bottom": paintBottoms,
   "character-held": paintHeld,
+  face: paintFaces,
   "arm-joints": paintArmJoints,
   "arm-tops": paintArmTops,
   crops: paintCrops,

@@ -1,6 +1,7 @@
 import type { IWeather } from "@/features/map/api";
 import type { TPetAction } from "./api";
-import { BODY_HALF, createActor, springTo, STROLL_PACE, type ISpring, type IWorld, type TAct, type TFace, type THolding } from "./actor";
+import { BODY_HALF, createActor, springTo, STROLL_PACE, type ISpring, type IWorld, type TAct, type THolding } from "./actor";
+import { FACES } from "./expression";
 import { CROWN, GROUND, M } from "./body.js";
 import { blanketAt, gripAlphaAt, patHandAt, SLEEP, type TCareRoutine } from "./careRoutines";
 import { createCanvasPainter } from "./canvasPainter";
@@ -53,25 +54,6 @@ const HOLD_SECONDS = 1.6;
 
 /** 화면이 가만히 있을 때는 배터리를 아끼려고 초당 30번만 그린다 */
 const IDLE_FRAME_MS = 31;
-export const FACES: Record<TFace, Partial<ICharacterSpec>> = {
-  surprised: { eyes: "big", mouth: "open" },
-  dizzy: { eyes: "swirl", mouth: "wavy" },
-  ouch: { eyes: "squeeze", mouth: "frown" },
-  pinched: { eyes: "squeeze", mouth: "wavy" },
-  happy: { eyes: "smile", mouth: "open" },
-  sleepy: { eyes: "sleepy", mouth: "yawn" },
-  crying: { eyes: "sob", mouth: "yawn" },
-  // 안무(routine.ts)가 고르는 얼굴이다.
-  bite: { eyes: "smile", mouth: "shout" },
-  munch: { eyes: "smile", mouth: "smile" },
-  focus: { eyes: "dot", mouth: "flat" },
-  wince: { eyes: "squeeze", mouth: "smile" },
-  // 돌보기의 안무(careRoutines.ts)가 고르는 얼굴이다.
-  eager: { eyes: "big", mouth: "smile" },
-  yum: { eyes: "smile", mouth: "cat" },
-  drowsy: { eyes: "sleepy", mouth: "flat" },
-  asleep: { eyes: "asleep", mouth: "cat" },
-};
 
 const ACT_OF: Record<TPetAction, TAct> = {
   feed: "eat",
@@ -566,8 +548,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     // 이불 속에서까지 물건을 들고 있지 않는다.
     if (action === "sleep") shown = { ...(worn && actor.act === "sleep" && !isInBed() ? { ...worn, collapsed: false } : shown), ...EMPTY_HANDS };
     const face = input?.reaction ? (actor.mode === "free" ? actor.show?.shown.face : undefined) : actor.face;
-    if (face) shown = { ...shown, ...FACES[face] };
-    return shown;
+    return actor.wear(face ? { ...shown, ...FACES[face] } : shown, face);
   };
 
   const takeOver = ({ painter: next, onReady }: NonNullable<typeof coming>) => {

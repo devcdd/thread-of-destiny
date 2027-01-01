@@ -127,6 +127,16 @@ const turnedAway = (s) => {
   ].join("");
 };
 
+/** 표정에 따라 바뀌는 부위. skin은 얼굴에 바로 그리는 것이고 brow는 앞머리 위로 비치는 눈썹이다 */
+const faceOf = (s) => {
+  // 눈썹은 머리 색에 잉크를 섞은 색이다.
+  const eyes = FACE.eyes[s.eyes ?? "dot"]({ color: mix(s.hair[1], PEN, 0.6), isLashed: !!s.lashes });
+  return {
+    skin: (PALE_EYES.has(s.eyes) ? "" : part("cheek", cheeks(s.flushed))) + part("eye", eyes.ball) + part("eye-line", eyes.line + nose()) + part("mouth", FACE.mouth[s.mouth ?? "smile"]()),
+    brow: part("brow", `<g opacity="${BROW_THROUGH}">${eyes.brow}</g>`),
+  };
+};
+
 const standing = (s) => {
   const skin = s.skin ?? "#ffe3cf";
   // 곰돌이 후드를 쓰면 상의 후드의 모자는 그 밑에 가린 셈 치고 그리지 않는다. 다른 모자는 상의 후드의 모자 위에 쓴다.
@@ -138,8 +148,7 @@ const standing = (s) => {
   const isBeret = s.hat?.[0] === "beret";
   const hair = hairOf({ front: style, back: s.back?.[0] ?? "none", color, tieColor: s.back?.[1] ?? "#e8695a", cover: hood ? "hood" : covered ? "hat" : isBeret ? "beret" : undefined });
   const onHead = isBeret ? underBeret : (svg) => svg;
-  // 눈썹은 머리 색에 잉크를 섞은 색이다.
-  const eyes = FACE.eyes[s.eyes ?? "dot"]({ color: mix(color, PEN, 0.6), isLashed: !!s.lashes });
+  const face = faceOf(s);
   const isDress = TOPS_AS_DRESS.has(s.top[0]);
   return [
     s.effect && BACK_EFFECT[s.effect] ? part("back-effect", BACK_EFFECT[s.effect]()) : "",
@@ -151,14 +160,11 @@ const standing = (s) => {
     part("torso", dressed(s.top, skin, poseOf(s), s.bottom?.[0] === "overall" && !isDress ? overallBib(s.bottom[1] ?? DENIM_BLUE) : "")),
     hair.hidesEars ? "" : part("ear", flip(ear(skin)) + ear(skin)),
     part("head", head(skin)),
-    PALE_EYES.has(s.eyes) ? "" : part("cheek", cheeks(s.flushed)),
-    part("eye", eyes.ball),
-    part("eye-line", eyes.line + nose()),
-    part("mouth", FACE.mouth[s.mouth ?? "smile"]()),
+    face.skin,
     s.glasses ? part("glasses", GLASSES[s.glasses[0]](s.glasses[1] ?? BLACK_RIM)) : "",
     part("hair-front", onHead(hair.front)),
     hood ? part("hood-front", hoodFront(hoodColor, hair.window, bear, s.top[0] === "hoodie" ? s.top[2] : undefined)) : "",
-    part("brow", `<g opacity="${BROW_THROUGH}">${eyes.brow}</g>`),
+    face.brow,
     part("hair-tie", hair.tie),
     bear ? "" : part("hat", seated((HAT[s.hat?.[0] ?? "none"] ?? BATH_HAT[s.hat[0]])(s.hat?.[1], s.hat?.[2]), hair.sitsLow && !covered ? (LOW_SEAT[s.hat?.[0]] ?? 0) : 0)),
     s.left ? part("held-l", heldOf(s.left, skin, false)) : "",
@@ -172,6 +178,11 @@ const standing = (s) => {
 const inked = (svg) => `<g stroke="${PEN}" stroke-width="${LINE}" stroke-linecap="round" stroke-linejoin="round">${svg}</g>`;
 /** 캐릭터 설정을 받아 겹친 순서대로 그린 SVG 조각을 돌려준다. 갈색 잉크 선을 스스로 두르고 색도 여기서 바래게 해서, 밖에서 선 색을 정하지 않아도 된다 */
 export const character = (s) => fade(inked(s.collapsed ? collapsed(s) : s.isBack ? turnedAway(s) : standing(s)));
+/** character에서 표정에 따라 바뀌는 부위만 그린 조각 */
+export const faces = (s) => {
+  const { skin, brow } = faceOf(s);
+  return fade(inked(skin + brow));
+};
 /** armShape.ts가 휘어 쓸 팔. arm-l은 소매가 몸통에 붙은 자리를 재는 내린 팔이고, arm-r은 겨드랑이에 가리던 데까지 그린 온전한 팔이다 */
 export const limbs = (s) => fade(inked(part("torso", dressed(s.top, s.skin ?? "#ffe3cf", ["down", WIDE], ""))));
 /** 깜빡일 때 눈알 대신 긋는 감은 눈. character와 같은 선과 색으로 낸다 */

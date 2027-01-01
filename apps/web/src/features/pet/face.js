@@ -117,7 +117,7 @@ const browOf = (side, { color, isLashed }, [inner, middle, outer] = [0, 0, 0]) =
   const [arch, tail, width] = isLashed ? [-1.44, -1.16, FINE * 1.05] : [-1.38, -1.24, LINE * 0.95];
   return stroke(`M${p(-0.42, -1.2 + inner)} Q${p(0.06, arch + middle)} ${p(0.54, tail + outer)}`, width, color);
 };
-const BROWS = { calm: [0, 0, 0], up: [-0.06, -0.1, -0.04], sad: [-0.24, -0.02, 0.2], worried: [-0.32, -0.04, 0.16], angry: [0.42, 0.3, -0.08], droop: [-0.1, 0.06, 0.24] };
+const BROWS = { calm: [0, 0, 0], up: [-0.06, -0.1, -0.04], sad: [-0.24, -0.02, 0.2], worried: [-0.32, -0.04, 0.16], angry: [0.42, 0.3, -0.08], sulky: [0.22, 0.12, 0.02], shy: [-0.2, -0.06, 0.1], droop: [-0.1, 0.06, 0.24] };
 
 /** 눈물 한 방울. 그림판의 (x, y)에서 아래로 맺힌다 */
 const drop = (x, y, scale = 1, rotate = 0) =>
@@ -197,6 +197,11 @@ export const FACE = {
     swirl: eyes({ eye: (side) => ({ line: spiral(side) }), brow: "worried" }),
     // angry는 삐짐: 미간 쪽으로 내려온 눈썹과 위가 비스듬히 깎인 눈으로 흘겨본다.
     angry: eyes({ eye: open({ lid: [0.16, 0.7, 1], gaze: 0.02 }), brow: "angry" }),
+    // 아래는 잠깐 짓는 얼굴(expression.ts)에만 쓴다.
+    // shy는 수줍음: 눈을 조금 내리깔고 볼이 발그레하다.
+    shy: eyes({ eye: open({ lid: [0.96, 0.84, 0.66], gaze: 0.05 }), brow: "shy", extra: () => fever("#ff8fa3", 0.4) }),
+    // sulky는 뾰로통함: 반쯤 내린 눈으로 미간을 살짝 좁힌다. 화난 눈보다 순하다.
+    sulky: eyes({ eye: open({ lid: [0.42, 0.66, 0.84], gaze: 0.02 }), brow: "sulky" }),
   },
   mouth: {},
 };
@@ -230,6 +235,13 @@ Object.assign(FACE.mouth, {
   shout: () => agape(`M${m(-1.15, -0.5)} Q${m(0, -1.1)} ${m(1.15, -0.5)} Q${m(1.4, 3)} ${m(0, 3)} Q${m(-1.4, 3)} ${m(-1.15, -0.5)} Z`, 3),
   // pout은 기분 "보고 싶음": 작게 오므려 삐죽 내민 입이다.
   pout: () => lip(`M${m(-0.62, 0.8)} Q${m(0, -0.5)} ${m(0.62, 0.8)}`),
+  // 아래 입은 잠깐 짓는 얼굴(expression.ts)에만 쓴다.
+  // beam은 뿌듯함: 입을 다물고 양 끝까지 길게 올린 미소다.
+  beam: () => lip(`M${m(-1.7, -0.7)} Q${m(0, 2.1)} ${m(1.7, -0.7)} M${m(-1.95, -0.5)} L${m(-1.5, -0.95)} M${m(1.95, -0.5)} L${m(1.5, -0.95)}`),
+  // bashful은 수줍음: 입술을 살짝 문 작은 미소다.
+  bashful: () => lip(`M${m(-0.85, -0.25)} Q${m(-0.45, 0.75)} ${m(0, 0.35)} Q${m(0.45, 0.75)} ${m(0.85, -0.25)}`),
+  // say는 말하는 입이다. rig.ts가 소리에 맞춰 벌리고 오므려서 가운데 높이에 그린다.
+  say: () => agape(`M${m(-0.95, 0.1)} Q${m(-0.8, -0.65)} ${m(0, -0.65)} Q${m(0.8, -0.65)} ${m(0.95, 0.1)} Q${m(0.8, 1.9)} ${m(0, 1.9)} Q${m(-0.8, 1.9)} ${m(-0.95, 0.1)} Z`, 1.9, 0.6),
 });
 
 export const nose = () => fine(`M${q(a * 0.012, hy(0.75))} L${q(a * 0.03, hy(0.762))}`, 0.5);

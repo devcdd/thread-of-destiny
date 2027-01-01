@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { armTo, figureOf, frontArmsOf, handTo, palmOf, rearOf, restPose, seatedPartsOf, stackOf, toRest, toStage, warpOf, type IPlace, type IPose } from "./rig";
 import { ARM_POSES, CX, EYE, GROUND, HANDS, KNEEL_DROP, M, SEAT_DROP, SHOULDER } from "./body.js";
-import { boxOf, type IInk } from "./ink";
+import { boxOf, inkOfSvg, type IInk } from "./ink";
 import * as parts from "./parts.js";
 import type { ICharacterSpec } from "./parts.js";
 
@@ -428,5 +428,36 @@ describe("손을 한 점에 대는 팔", () => {
     const { arm } = palmAt(false, -80, 130, { max: 1.1 });
     expect(arm.reach).toBe(1.1);
     expect(arm.fold).toBe(0);
+  });
+});
+
+describe("표정만 바꾼 인형", () => {
+  it("온몸을 다시 읽은 것과 같은 그림이다", () => {
+    const base: ICharacterSpec = { hair: ["fringe", "#7a5238"], back: ["bob"], top: ["hoodie", "#8fb4e3"], bottom: ["skirt", "#7f9ccb"], glasses: ["round"], lashes: true };
+    for (const [eyes, mouth] of [["smile", "open"], ["wink", "cat"], ["gloomy", "frown"], ["teary", "drool"], ["shy", "bashful"]]) {
+      const spec = { ...base, eyes, mouth };
+      const whole = inkOfSvg(parts.character(spec), { wobble: 0 });
+      const drawn = figureOf(spec, 0).groups.flatMap(({ inks }) => inks);
+      expect(drawn.map(({ part }) => part)).toEqual(whole.map(({ part }) => part));
+      for (const [i, ink] of drawn.entries()) expect([...ink.points]).toEqual([...whole[i]!.points]);
+    }
+  });
+});
+
+describe("얼굴의 관절", () => {
+  const eye = { x: 100 + M.ecx, y: EYE[1] };
+  it("눈동자만 옮기고 눈의 양 끝은 그대로 둔다", () => {
+    const shiftAt = (x: number) => moved("eye", SPEC, { gazeX: 1 }, x, eye.y).x - moved("eye", SPEC, {}, x, eye.y).x;
+    expect(shiftAt(eye.x)).toBeGreaterThan(M.ew * 0.15);
+    expect(shiftAt(eye.x - M.ew * 0.25)).toBeCloseTo(shiftAt(eye.x), 1);
+    expect(shiftAt(eye.x + M.ew * 0.56)).toBeCloseTo(0);
+    // 눈동자가 테두리에 닿아도 그림이 뒤집히지 않는다.
+    const row = Array.from({ length: 40 }, (_, i) => moved("eye", SPEC, { gazeX: 1 }, eye.x + (i / 39 - 0.5) * M.ew * 1.3, eye.y).x);
+    for (const [i, x] of row.entries()) if (i > 0) expect(x).toBeGreaterThan(row[i - 1]!);
+  });
+
+  it("웃는 눈을 눌러 펼 때 코는 움직이지 않는다", () => {
+    expect(moved("eye-line", SPEC, { lidLine: 0.5 }, 100, 47.5)).toEqual(moved("eye-line", SPEC, {}, 100, 47.5));
+    expect(moved("eye-line", SPEC, { lidLine: 0.5 }, eye.x, eye.y - 3).y).toBeCloseTo(eye.y - 1.5);
   });
 });

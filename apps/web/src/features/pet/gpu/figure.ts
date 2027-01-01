@@ -58,6 +58,8 @@ const FOREHEAD = [100, 30] as const;
 /** 휘는 그림의 격자 간격. 몸이 가늘어서 가구보다 촘촘해야 하고, 관절에서 크게 꺾이는 팔다리는 더 촘촘하게 넘긴다 */
 const GRID = 6;
 const LIMB_GRID = 3.5;
+/** 눈동자만 옮기고 입꼬리만 올리려면 눈과 입 하나가 여러 칸으로 나뉘어야 한다 */
+const FACE_GRID: Record<string, number> = { eye: 1.3, "eye-line": 2, brow: 2, mouth: 0.9 };
 /** 몸판은 팔을 들면 겨드랑이 둘레만 당겨져서, 성기면 소매와 만나는 선이 어긋난다 */
 const TORSO_GRID = 2.5;
 const TORSO_DENSE = { bottom: 94, rest: GRID };
@@ -115,7 +117,7 @@ export const createFigurePainter = (gpu: Gpu, programs: { figure: IProgram; figu
       const isTrousers = /^(sat-)?bottom$/.test(part) && !look.figure.isSkirt;
       const isLimb = isTrousers || /^(leg|sat|knelt|bottom-)/.test(part);
       const isArm = part.startsWith("arm-");
-      const sprite = sprites.get(key, () => (isArm ? createLimb(gpu, bake(), look.figure.limb!) : createSprite(gpu, bake(), part === "torso" ? TORSO_GRID : isLimb ? LIMB_GRID : GRID, isTrousers ? 100 : undefined, part === "torso" ? TORSO_DENSE : undefined)));
+      const sprite = sprites.get(key, () => (isArm ? createLimb(gpu, bake(), look.figure.limb!) : createSprite(gpu, bake(), part === "torso" ? TORSO_GRID : isLimb ? LIMB_GRID : (FACE_GRID[part] ?? GRID), isTrousers ? 100 : undefined, part === "torso" ? TORSO_DENSE : undefined)));
       if (sprite) pieces.push({ part, at, sprite });
     }
     return pieces.length === parts.length ? pieces : undefined;

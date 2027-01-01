@@ -1,4 +1,5 @@
-import type { IWorld, TFace, TMark } from "./actor";
+import type { IWorld, TMark } from "./actor";
+import type { TFace } from "./expression";
 import { CHEEK, CX, GROUND, HANDS, HEAD_CENTER, M, MOUTH_Y } from "./body.js";
 import type { IHeldArt, TGrip } from "./heldProp";
 import type { IPoint } from "./ink";

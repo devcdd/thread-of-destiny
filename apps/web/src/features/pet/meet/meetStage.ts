@@ -1,7 +1,8 @@
 import { CHEER_VARIANTS, createActor, DUET_VARIANTS, DUO_GAP, LINK_GAP, springTo, type ISpring, type IWorld, type TActor } from "@/features/pet/actor";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { GROUND, HEAD_CENTER, M } from "@/features/pet/body.js";
-import { EMPTY_HANDS, FACES, holdingOf, IN_BOWL } from "@/features/pet/petStage";
+import { FACES } from "@/features/pet/expression";
+import { EMPTY_HANDS, holdingOf, IN_BOWL } from "@/features/pet/petStage";
 import { figureOf, rearOf } from "@/features/pet/rig";
 import { onlookOf } from "@/features/pet/onlook";
 import { JOINED, routineFor, type IRoutine, type TPerformance } from "@/features/pet/routine";
@@ -1208,6 +1209,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     lines[who] = { text, from: time, until: time + SAY_SECONDS };
     const [speaker, listener] = who === "me" ? [me, mate] : [mate, me];
     speaker.talk(facing(speaker, listener), text.length);
+    speaker.speak(text);
     wake();
   };
 
@@ -1502,18 +1504,19 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
 
   /** isSoaking이면 몸을 담그고 앉아 눈을 지그시 감고 볼이 달아오른다 */
   const dressed = (spec: ICharacterSpec, actor: TActor, isSoaking = false): ICharacterSpec => {
+    const face = actor.face ?? (actor.act === "sulk" ? "sulky" : isSoaking ? "tender" : undefined);
     const look: ICharacterSpec = {
       ...spec,
       collapsed: false,
       name: "",
-      ...(isSoaking ? { eyes: "smile", flushed: true } : {}),
-      ...(actor.face ? FACES[actor.face] : {}),
-      ...(actor.act === "sulk" ? { eyes: "angry", mouth: "frown" } : {}),
+      ...(isSoaking ? { flushed: true } : {}),
+      ...(face ? FACES[face] : {}),
       ...(isEating(actor) ? { ...EMPTY_HANDS, nibble: eaten } : {}),
       // 안무와 둘이 하는 동작은 두 손을 다 써서 차림으로 들고 있던 것을 잠깐 넣어 둔다.
       ...(actor.show || actor.isDuet ? EMPTY_HANDS : {}),
     };
-    return actor.isBack ? rearOf(look) : look;
+    const shown = actor.wear(look, face);
+    return actor.isBack ? rearOf(shown) : shown;
   };
   const isSoaking = (held: typeof mySeat) => !!held?.isDown && held.seat.kind === "bath";
 

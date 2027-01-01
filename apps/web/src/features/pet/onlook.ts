@@ -1,4 +1,4 @@
-import type { TFace } from "./actor";
+import type { TFace } from "./expression";
 import type { IPoint } from "./ink";
 import type { TArmLayer } from "./rig";
 import { ease, easeOut, pulse, track } from "./timing";

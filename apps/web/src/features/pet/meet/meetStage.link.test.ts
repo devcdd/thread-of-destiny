@@ -294,6 +294,11 @@ describe("들어와 있는 상대와 손잡고 걷기", () => {
     run(3);
     const centerOf = (screen: IScreen) => (screen.views.at(-1)!.left + screen.views.at(-1)!.right) / 2;
     for (const screen of [a, b]) expect(Math.abs(centerOf(screen) - (screen.me.x + screen.mate.x) / 2)).toBeLessThan(2);
+    // 어느 쪽에 서게 되든 걸어 나갈 자리가 있게 상대 쪽으로 먼저 옮겨 간다.
+    a.stage.steer(Math.sign(a.mate.x - a.me.x), 0);
+    run(1.4);
+    a.stage.steer(0, 0);
+    run(2);
     const away = Math.sign(a.me.x - a.mate.x);
     const head = M.a * a.me.place.scale;
     /** 앞선 사람의 머리 끝이 화면 끝에서 떨어진 거리 가운데 가장 작은 것 */
