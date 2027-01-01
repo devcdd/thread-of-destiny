@@ -21,6 +21,14 @@ describe("readMinigame", () => {
     expect(readMinigame({ rev: 5, game: { id: 3, kind: "omok", status: "invited", me: 1, turn: 0, cells: [] } })?.game).toMatchObject({ kind: "omok", status: "invited" });
   });
 
+  it("동시에 고르는 게임은 1번과 2번의 것을 나와 상대의 것으로 나눠 읽는다", () => {
+    const raw = { id: 3, kind: "same", status: "playing", me: 1, turn: 1, cells: [], last: -1, winner: 0, wins: [0, 0], picks: { ready: [true, false], mine: 1, rounds: [{ picks: [0, 1], winner: 0 }], questions: [["바다", "산"], ["봄", "가을"]] } };
+    expect(readMinigame({ rev: 5, game: raw })?.game?.picks).toEqual({ mine: 1, isMateReady: false, rounds: [{ mine: 0, theirs: 1, winner: 0 }], questions: raw.picks.questions });
+    expect(readMinigame({ rev: 5, game: { ...raw, me: 2, picks: { ...raw.picks, mine: -1 } } })?.game?.picks).toMatchObject({ mine: -1, isMateReady: true, rounds: [{ mine: 1, theirs: 0 }] });
+    expect(readMinigame({ rev: 5, game: { ...raw, picks: undefined } })?.game).toBeNull();
+    expect(readMinigame({ rev: 5, game: { ...raw, status: "invited", turn: 0, picks: undefined } })?.game).toMatchObject({ kind: "same", status: "invited" });
+  });
+
   it("까닭은 아는 것만 읽고, 예전 서버의 답은 무시한다", () => {
     expect(readMinigame({ rev: 6, game: null, why: "quit" })).toEqual({ rev: 6, game: null, why: "quit" });
     expect(readMinigame({ rev: 6, game: null, why: "bored" })).toEqual({ rev: 6, game: null });

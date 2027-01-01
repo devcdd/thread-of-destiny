@@ -132,7 +132,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
   const { board, invite } = minigame;
   const finding = useFinding({ onShare: id => linkRef.current?.push({ k: "find", id }) });
   const keepsakes = useKeepsakes({ stageRef, venue: hud.venue, startAt });
-  const tasks = useMeetTasks({ hud, finding, isCovered: !!levelUp || keepsakes.isOpen });
+  const tasks = useMeetTasks({ hud, finding, isCovered: !!levelUp || keepsakes.isOpen || minigame.isEnding });
   // 미니게임을 하는 동안에는 판이 그 자리를 쓰고, 접으면 열어 두었던 대화로 돌아온다.
   const isTalkOpen = isTalking && !minigame.isOpen;
   const isKeyboardOpen = useKeyboardOpen();

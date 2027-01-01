@@ -4,6 +4,7 @@ interface IIconProps {
   className?: string;
 }
 
+const SKIN = "#ffe3cf";
 const HAND =
   "M17.2 43 14.6 33c-1.6-2.8-4.6-6-6.6-8.6-1.6-2.2.8-4.6 3-3.2 1.6 1 3 2.6 4 4L14.4 14c0-3.6 5.6-3.6 5.6 0l.2 8 .2-11c0-3.6 5.8-3.6 5.8 0v11l.4-9c.2-3.4 5.6-3.2 5.4.2l-.2 9.8.6-5.4c.2-3.2 5-3 4.8.2L36.4 31c-.4 5-1.6 8.8-3.4 12Z";
 
@@ -12,8 +13,8 @@ export const MeetIcon = ({ className }: IIconProps) => (
   <Doodle className={className}>
     <path d="M6.4 41.2c.6-5.4 3.8-8.6 8.4-8.6s7.8 3.2 8.4 8.6" fill="#8fb4e3" />
     <path d="M24.8 41.2c.6-5.4 3.8-8.6 8.4-8.6s7.8 3.2 8.4 8.6" fill="#f7b2c4" />
-    <circle cx="14.8" cy="23.4" r="7.2" fill="#ffe3cf" />
-    <circle cx="33.2" cy="23.4" r="7.2" fill="#ffe3cf" />
+    <circle cx="14.8" cy="23.4" r="7.2" fill={SKIN} />
+    <circle cx="33.2" cy="23.4" r="7.2" fill={SKIN} />
     <path d="M24 13c-2.4-1.7-4.2-3.3-4.2-5.3 0-1.3 1-2.3 2.2-2.3.9 0 1.6.5 2 1.5.4-1 1.1-1.5 2-1.5 1.2 0 2.2 1 2.2 2.3 0 2-1.8 3.6-4.2 5.3Z" fill="#e8695a" strokeWidth={2} />
   </Doodle>
 );
@@ -40,7 +41,7 @@ export const EmoteIcon = ({ className }: IIconProps) => (
 /** 인사. 흔드는 손 */
 export const WaveIcon = ({ className }: IIconProps) => (
   <Doodle className={className}>
-    <path d={HAND} fill="#ffe3cf" />
+    <path d={HAND} fill={SKIN} />
     <path d="M5.6 14.6c.4-2.6 1.6-4.8 3.6-6.4M42.6 15c-.2-2.4-1.2-4.6-3-6.4" strokeWidth={2} />
   </Doodle>
 );
@@ -94,8 +95,8 @@ export const FiveIcon = ({ className }: IIconProps) => {
   const palm = "M6.6 42 9 30.2c.6-3-.4-7.2 0-10.6.3-2.6 3.8-2.4 4 .2l.4 5.4 1.4-12.6c.3-2.8 4.2-2.4 4 .4l-.6 12.2 3.2 1.2c1.8.7 2.4 2.4 1.9 4.4L20.8 42Z";
   return (
     <Doodle className={className}>
-      <path d={palm} fill="#ffe3cf" />
-      <path d={palm} fill="#ffe3cf" transform="translate(48 0) scale(-1 1)" />
+      <path d={palm} fill={SKIN} />
+      <path d={palm} fill={SKIN} transform="translate(48 0) scale(-1 1)" />
       <path d="M24 5.6v4.8M18.2 7.2l1.4 3.6M29.8 7.2l-1.4 3.6" strokeWidth={2} />
     </Doodle>
   );
@@ -104,8 +105,8 @@ export const FiveIcon = ({ className }: IIconProps) => {
 /** 손잡기. 맞잡은 두 손과 하트 */
 export const HoldIcon = ({ className }: IIconProps) => (
   <Doodle className={className}>
-    <path d="M4.8 34.8c5.2-.8 9.6-3.4 13-7.4 1.6-1.9 4.2-2.1 6.1-.6l6.4 5.1c1.5 1.2 1.5 3.3 0 4.5-1.2 1-3 1-4.2 0l-3.4-2.8" fill="#ffe3cf" />
-    <path d="M43.2 34.8c-5.2-.8-9.6-3.4-13-7.4-1.6-1.9-4.2-2.1-6.1-.6l-4.9 4.1c-1.5 1.2-1.3 3.2.2 4.2 1.2.8 2.8.6 3.8-.4l3-2.8" fill="#ffe3cf" />
+    <path d="M4.8 34.8c5.2-.8 9.6-3.4 13-7.4 1.6-1.9 4.2-2.1 6.1-.6l6.4 5.1c1.5 1.2 1.5 3.3 0 4.5-1.2 1-3 1-4.2 0l-3.4-2.8" fill={SKIN} />
+    <path d="M43.2 34.8c-5.2-.8-9.6-3.4-13-7.4-1.6-1.9-4.2-2.1-6.1-.6l-4.9 4.1c-1.5 1.2-1.3 3.2.2 4.2 1.2.8 2.8.6 3.8-.4l3-2.8" fill={SKIN} />
     <path d="M24 18.2c-2.8-1.9-4.8-3.8-4.8-6.1 0-1.5 1.1-2.6 2.5-2.6 1 0 1.9.6 2.3 1.7.4-1.1 1.3-1.7 2.3-1.7 1.4 0 2.5 1.1 2.5 2.6 0 2.3-2 4.2-4.8 6.1Z" fill="#e8695a" strokeWidth={2} />
   </Doodle>
 );
@@ -170,5 +171,44 @@ export const FourIcon = ({ className }: IIconProps) => (
     <circle cx="14.6" cy="31.2" r="4" fill="#e8695a" strokeWidth={2} />
     <circle cx="24" cy="31.2" r="4" fill="#e8695a" strokeWidth={2} />
     <circle cx="33.4" cy="31.2" r="4" fill="#f6cf5f" strokeWidth={2} />
+  </Doodle>
+);
+
+const FIST = "M12.2 27.4c-1.8-6.2-.8-12.4 3-13.8 1.8-.6 3.4 0 4.3 1.4.8-1.8 2.4-2.7 4.3-2.4 1.6.2 2.8 1.1 3.4 2.5 1-1.2 2.5-1.6 4-1.1 1.7.5 2.7 1.8 2.9 3.5 3.3.3 4.7 3.6 4.1 8.6-.6 5.2-2.8 9-5.6 11.2v5.7H17.6v-5.5c-2.6-2.2-4.3-5.8-5.4-10.1Z";
+const SCISSORS = "M15.6 26.4 11.4 9.8c-.9-3.7 4.3-5.2 5.5-1.6l5.2 14 2.3-15c.6-3.8 6.2-3 5.8.9l-1.4 14.7c3.7-.5 6.5 1.3 6.8 4.6.5 5.3-1.4 9.4-4.2 11.9V43H17.6v-4.1c-3-2.6-4.4-8.2-2-12.5Z";
+
+/** 가위바위보에서 낸 손. 번호는 pickGame.ts의 HANDS와 같다 */
+const HANDS = [
+  <>
+    <path d={SCISSORS} fill={SKIN} />
+    <path d="M28.8 22.8c-2.4.4-3.5 1.9-3.2 4M15.4 27.4c3.2-1.5 7.4-1.9 10.6-.7 2.6 1 2.2 4.4-.6 4.7-2.5.3-4.3 1-5.3 3" strokeWidth={2.2} />
+  </>,
+  <>
+    <path d={FIST} fill={SKIN} />
+    <path d="M19.5 15c.7 2.7.7 5.3.1 7.9M27.2 15.1c.6 2.6.6 5.2.1 7.7M34.1 17.5c.3 1.9.2 3.7-.2 5.4M12.5 27.6c4.2-3 9.4-4.1 14.2-3.2 2.9.6 2.9 4.5 0 5-2.9.5-5.5.9-7 2.9" strokeWidth={2.2} />
+  </>,
+  <path d={HAND} fill={SKIN} />,
+];
+
+export const HandIcon = ({ hand, className }: IIconProps & { hand: number }) => <Doodle className={className}>{HANDS[hand]}</Doodle>;
+
+/** 가위바위보. 가위를 낸 손과 주먹 */
+export const RpsIcon = ({ className }: IIconProps) => (
+  <Doodle className={className}>
+    <g transform="translate(-3.4 1.4) rotate(-10 24 24) scale(.74)" strokeWidth={3.4}>
+      {HANDS[0]}
+    </g>
+    <g transform="translate(18.6 11.2) rotate(8 24 24) scale(.68)" strokeWidth={3.6}>
+      {HANDS[1]}
+    </g>
+  </Doodle>
+);
+
+/** 이심전심. 반쪽씩 색이 다른 하트 */
+export const SameIcon = ({ className }: IIconProps) => (
+  <Doodle className={className}>
+    <path d="M24 41C14.6 34.6 7.4 28.4 7.4 20.4c0-5 3.5-8.6 8-8.6 3.7 0 6.8 2.4 8.6 6.4Z" fill="#f7b2c4" />
+    <path d="M24 41c9.4-6.4 16.6-12.6 16.6-20.6 0-5-3.5-8.6-8-8.6-3.7 0-6.8 2.4-8.6 6.4Z" fill="#8fb4e3" />
+    <path d="M24 4.6v3.6M15.6 5.8l1.4 2.8M32.4 5.8 31 8.6" strokeWidth={2} />
   </Doodle>
 );

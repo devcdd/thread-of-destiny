@@ -1,16 +1,19 @@
 import type { ComponentType } from "react";
 import { isMyTurn, MINIGAME_LABELS, outcomeOf, type IMinigame, type TMinigame } from "@/features/pet/meet/minigame";
+import { isPickGame } from "@/features/pet/meet/pickGame";
 import { usePress } from "@/features/pet/meet/usePress";
 import { OWN_SOUND } from "@/features/pet/sound/usePetSound";
 import { josa } from "@/shared/lib/josa";
 import { BottomSheet } from "@/shared/ui/BottomSheet";
 import { cx } from "@/shared/ui/ui";
-import { CardsIcon, FourIcon, OmokIcon } from "./MeetIcons";
+import { CardsIcon, FourIcon, OmokIcon, RpsIcon, SameIcon } from "./MeetIcons";
 
 const GAMES: readonly { kind: TMinigame; Icon: ComponentType<{ className?: string }>; rule: string }[] = [
-  { kind: "cards", Icon: CardsIcon, rule: "같은 그림 두 장을 찾아요. 많이 찾으면 이겨요" },
-  { kind: "omok", Icon: OmokIcon, rule: "번갈아 두고, 다섯 개를 먼저 이으면 이겨요" },
-  { kind: "four", Icon: FourIcon, rule: "위에서 떨어뜨려서 네 개를 먼저 이으면 이겨요" },
+  { kind: "rps", Icon: RpsIcon, rule: "세 번 먼저 이기면 끝나요" },
+  { kind: "same", Icon: SameIcon, rule: "같은 것을 고르면 통해요" },
+  { kind: "cards", Icon: CardsIcon, rule: "같은 그림을 많이 찾아요" },
+  { kind: "omok", Icon: OmokIcon, rule: "다섯 개를 먼저 이어요" },
+  { kind: "four", Icon: FourIcon, rule: "떨어뜨려 네 개를 이어요" },
 ];
 
 const labelWithObject = (kind: TMinigame) => josa(MINIGAME_LABELS[kind], "을", "를");
@@ -33,9 +36,27 @@ export const MinigameSheet = ({
 }) => (
   <BottomSheet label="미니게임" onClose={onClose}>
     {close => (
-      <div className="flex flex-col gap-2.5 px-1 pt-1 pb-1">
+      <div className="flex flex-col gap-2 px-1 pt-1 pb-1">
         <h2 className="px-1 text-[1.05rem] font-bold">무슨 게임을 할까요</h2>
-        {!isMateIn && <p className="px-1 pb-1 text-[0.85rem] break-keep text-muted">지금은 {josa(partnerName, "이", "가")} 만나기에 없어서 {partnerName} 캐릭터와 해요.</p>}
+        {!isMateIn && (
+          // 게임 목록 아래에 두면 작은 화면에서 부르기 버튼이 가려진다.
+          <div className="flex items-center gap-3 px-1 pb-0.5">
+            <p className="min-w-0 flex-1 text-[0.85rem] leading-snug break-keep text-muted">지금은 {josa(partnerName, "이", "가")} 만나기에 없어서 {partnerName} 캐릭터와 해요.</p>
+            <button
+              type="button"
+              {...OWN_SOUND}
+              aria-label={`${partnerName} 부르기`}
+              disabled={isCalling}
+              onClick={() => {
+                onCall();
+                close();
+              }}
+              className="game-key h-11 shrink-0 rounded-full px-4.5 text-[0.95rem] font-bold [--key:#ffb65c] disabled:opacity-45"
+            >
+              부르기
+            </button>
+          </div>
+        )}
         {GAMES.map(({ kind, Icon, rule }) => (
           <button
             key={kind}
@@ -45,29 +66,15 @@ export const MinigameSheet = ({
               onPick(kind);
               close();
             }}
-            className="game-tile flex items-center gap-3 game-corner px-3 py-2.5 text-left transition-transform active:translate-y-0.5"
+            className="game-tile flex items-center gap-3 game-corner px-3 py-1.5 text-left transition-transform active:translate-y-0.5"
           >
-            <Icon className="size-14 shrink-0" />
+            <Icon className="size-12 shrink-0" />
             <span className="min-w-0">
               <span className="block text-[1rem] font-bold">{MINIGAME_LABELS[kind]}</span>
               <span className="block text-[0.82rem] leading-snug break-keep text-muted">{rule}</span>
             </span>
           </button>
         ))}
-        {!isMateIn && (
-          <button
-            type="button"
-            {...OWN_SOUND}
-            disabled={isCalling}
-            onClick={() => {
-              onCall();
-              close();
-            }}
-            className="game-key mt-1 h-12 rounded-full text-[1rem] font-bold [--key:#ffb65c] disabled:opacity-45"
-          >
-            {partnerName} 부르기
-          </button>
-        )}
       </div>
     )}
   </BottomSheet>
@@ -108,6 +115,7 @@ export const MinigameInvite = ({ game, partnerName, isPending, onAccept, onQuit 
 /** 접어 둔 판으로 돌아가는 버튼 */
 export const MinigameChip = ({ game, onOpen }: { game: IMinigame; onOpen: () => void }) => {
   const isMine = isMyTurn(game);
+  const turn = isPickGame(game.kind) ? (isMine ? "고를 차례" : "기다리는 중") : isMine ? "내 차례" : "상대 차례";
   return (
     <button
       type="button"
@@ -117,7 +125,7 @@ export const MinigameChip = ({ game, onOpen }: { game: IMinigame; onOpen: () => 
       )}
       {...usePress(onOpen)}
     >
-      {MINIGAME_LABELS[game.kind]} {outcomeOf(game) ? "결과 보기" : isMine ? "내 차례" : "상대 차례"}
+      {MINIGAME_LABELS[game.kind]} {outcomeOf(game) ? "결과 보기" : turn}
     </button>
   );
 };

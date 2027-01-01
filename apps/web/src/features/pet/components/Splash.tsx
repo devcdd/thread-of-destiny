@@ -44,19 +44,20 @@ const RESULT_COLORS: Record<TOutcome, string> = {
   win: "",
   lose: "[--letter-line:#33456f] [--letter:#b4d3f6]",
   draw: "[--letter-line:#7a2f4e] [--letter:#ffb9cd]",
+  together: "[--letter-line:#7a2f4e] [--letter:#ffb9cd]",
 };
 
-/** 미니게임이 끝난 판 위에 잠깐 뜨는 결과. 이긴 돌을 먼저 볼 수 있게 조금 늦게 나오고, 저절로 사라진다. 결과는 판 위의 글자가 읽어 준다 */
-export const ResultSplash = ({ outcome, text }: { outcome: TOutcome; text: string }) => (
-  <div aria-hidden className={cx("splash-result pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-2xl", RESULT_COLORS[outcome])}>
+/** 미니게임이 끝난 판 위에 잠깐 뜨는 결과. 이긴 돌을 먼저 볼 수 있게 조금 늦게 나오고, 저절로 사라진다. 결과는 판 위의 글자가 읽어 준다. hasConfetti면 빛줄기와 색종이를 같이 터뜨린다 */
+export const ResultSplash = ({ outcome, text, hasConfetti }: { outcome: TOutcome; text: string; hasConfetti: boolean }) => (
+  <div aria-hidden className={cx("splash-result pointer-events-none absolute inset-0 z-10 flex items-center justify-center rounded-2xl", !hasConfetti && RESULT_COLORS[outcome])}>
     <span className="relative isolate">
-      {outcome === "win" && (
+      {hasConfetti && (
         <>
           <span className="gift-rays [--rays:23rem]" />
           <Confetti delay={700} />
         </>
       )}
-      <SplashWord text={text} delay={620} className="text-[2.9rem]" />
+      <SplashWord text={text} delay={620} className={text.length > 6 ? "text-[2.4rem]" : "text-[2.9rem]"} />
     </span>
   </div>
 );

@@ -327,6 +327,35 @@ body {
     transform: translateY(0);
   }
 }
+/* 가위바위보에서 펼치기 전에 주먹을 흔든다. 말이 바뀌는 beat-word와 함께 세 번 하는 시간이 pickGame.ts의 COUNT_MS다 */
+@keyframes fist-shake {
+  0%,
+  100% {
+    transform: translateY(6%);
+  }
+  50% {
+    transform: translateY(-16%) rotate(-6deg);
+  }
+}
+@keyframes beat-word {
+  0% {
+    opacity: 0;
+    transform: scale(0.7);
+  }
+  1% {
+    opacity: 1;
+  }
+  40% {
+    transform: scale(1.12);
+  }
+  99% {
+    opacity: 1;
+    transform: scale(1);
+  }
+  100% {
+    opacity: 0;
+  }
+}
 /* 연인 키우기에서 방 아래 시트가 화면 밑에서 올라오고 내려간다 */
 @keyframes sheet-up {
   from {

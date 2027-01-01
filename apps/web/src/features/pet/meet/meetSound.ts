@@ -2,6 +2,7 @@ import { petSound } from "@/features/pet/sound/player";
 import type { TSound } from "@/features/pet/sound/recipes";
 import type { TDuo } from "./meetStage";
 import { missedCardsOf, outcomeOf, pairsOf, type IMinigame } from "./minigame";
+import { COUNT_MS, endDelayOf, freshRoundOf, isMatched, matchesOf, SAME_ROUNDS } from "./pickGame";
 import type { IToy, TToyKind } from "./venues";
 
 /**
@@ -28,9 +29,12 @@ export type TMeetCue =
   | "flip"
   | "match"
   | "miss"
+  | "ready"
+  | "beat"
   | "win"
   | "lose"
-  | "draw";
+  | "draw"
+  | "together";
 
 type TActorSide = "me" | "mate";
 
@@ -72,10 +76,14 @@ export const MEET_CUES: Record<TMeetCue, ICue> = {
   flip: { sound: "flip", mate: 0.6, gapMs: 60 },
   match: { sound: "match", mate: 0.5, delay: 0.25 },
   miss: { sound: "miss", delay: 0.3 },
+  // 내가 고른 것은 버튼이 소리를 내서 상대가 골랐을 때만 쓴다.
+  ready: { sound: "tap", mate: 0.6 },
+  beat: { sound: "clack" },
   // 결과 글자(Splash.tsx의 ResultSplash)가 튀어나오는 때다.
   win: { sound: "win", delay: 0.62 },
   lose: { sound: "lose", delay: 0.62 },
   draw: { sound: "save", delay: 0.62 },
+  together: { sound: "save", delay: 0.62 },
 };
 
 export const playMeetSound = (cue: TMeetCue, by: TActorSide = "me") => {
@@ -119,11 +127,29 @@ export const toySoundOf = ({ id, kind }: Pick<IToy, "id" | "kind">): TSound => T
 /** 내가 놀 것을 썼을 때 낸다. 불을 끄거나 쌓은 것을 무너뜨린 것처럼 되돌렸으면 누르는 소리만 낸다 */
 export const playToySound = (toy: Pick<IToy, "id" | "kind">, isUndo: boolean) => petSound.play(isUndo ? "tap" : toySoundOf(toy), 0, { gapMs: GAP_MS });
 
+/** afterMs는 화면이 고른 것을 펼치는 때에 맞춰 미루는 시간(ms)이다 */
+type TMinigameCue = readonly [cue: TMeetCue, by: TActorSide, afterMs?: number];
+
+/** 동시에 고르는 게임. 하나, 둘, 셋을 세고 펼친다 */
+const pickCuesOf = (prev: IMinigame, next: IMinigame): TMinigameCue[] => {
+  const round = freshRoundOf(prev, next);
+  if (!round) return next.picks?.isMateReady && !prev.picks?.isMateReady ? [["ready", "mate"]] : [];
+  const beats = [0, 1, 2].map(each => ["beat", "me", (each * COUNT_MS) / 3] as const);
+  const outcome = outcomeOf(next);
+  const isGood = next.kind === "same" ? isMatched(round) : round.winner === next.me;
+  const isBad = next.kind === "rps" && round.winner !== 0 && !isGood;
+  // 가위바위보의 마지막 것은 곧 결과의 소리가 이어진다.
+  const found = next.kind === "rps" && outcome ? [] : isGood ? [["match", "me", COUNT_MS] as const] : isBad ? [["miss", "me", COUNT_MS] as const] : [];
+  const end = outcome ? [[matchesOf(next) === SAME_ROUNDS ? "win" : outcome, "me", endDelayOf(next.kind)] as const] : [];
+  return [...beats, ["flip", "me", COUNT_MS], ...found, ...end];
+};
+
 /** 미니게임의 판이 prev에서 next로 바뀌었을 때 낼 소리 */
-export const minigameCuesOf = (prev: IMinigame | null, next: IMinigame | null): (readonly [cue: TMeetCue, by: TActorSide])[] => {
+export const minigameCuesOf = (prev: IMinigame | null, next: IMinigame | null): TMinigameCue[] => {
   if (!next) return [];
   if (next.status === "invited") return next.me === 2 && prev?.id !== next.id ? [["invite", "mate"]] : [];
   if (prev?.status !== "playing" || prev.id !== next.id) return next.status === "playing" ? [["start", "me"]] : [];
+  if (next.picks) return pickCuesOf(prev, next);
   const by = prev.turn === next.me ? "me" : "mate";
   const outcome = outcomeOf(next);
   const end = outcome ? [[outcome, "me"] as const] : [];

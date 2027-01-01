@@ -5,6 +5,7 @@ import { useToast } from "@/shared/ui/Toast";
 import { minigameCuesOf, playMeetSound } from "./meetSound";
 import type { TMeetStage } from "./meetStage";
 import { botDelayOf, EMPTY_TABLE, isMyTurn, outcomeOf, reactionsOf, readMinigame, tableAfter, type TMinigame, type TMinigameEnd } from "./minigame";
+import { COUNT_MS, endDelayOf, freshRoundOf } from "./pickGame";
 
 const END_LINES: Record<TMinigameEnd, (partnerName: string) => string> = {
   declined: name => `${name}님이 다음에 하재요`,
@@ -21,10 +22,19 @@ export const useMinigame = ({ stageRef, partnerName, isOn, onStale }: { stageRef
   const [table, setTable] = useState(EMPTY_TABLE);
   const tableRef = useRef(EMPTY_TABLE);
   const [isFolded, setIsFolded] = useState(false);
+  const [isEnding, setIsEnding] = useState(false);
   const flightRef = useRef<number[]>([]);
   const askedRevRef = useRef<number>(undefined);
   const [failedBot, setFailedBot] = useState<{ rev: number }>();
   const toast = useToast();
+
+  const timersRef = useRef<ReturnType<typeof setTimeout>[]>([]);
+  useEffect(() => () => timersRef.current.forEach(clearTimeout), []);
+  /** 고른 것을 펼치는 때에 맞춰 한다. 그사이 판이 없어지거나 새 판이 시작되면 하지 않는다 */
+  const later = (run: () => void, ms = 0) => {
+    if (ms > 0) timersRef.current.push(setTimeout(run, ms));
+    else run();
+  };
 
   const receive = (raw: unknown) => {
     const prev = tableRef.current;
@@ -34,20 +44,35 @@ export const useMinigame = ({ stageRef, partnerName, isOn, onStale }: { stageRef
     setTable(next);
     const before = prev.view.game;
     const { game, why } = next.view;
+    if (before?.id !== game?.id) {
+      timersRef.current.forEach(clearTimeout);
+      timersRef.current = [];
+      setIsEnding(false);
+    }
     if (before && !game && why) toast(END_LINES[why](partnerName));
     if (game?.status === "invited" && game.me === 2 && before?.id !== game.id) haptic("medium");
     if (game?.status === "playing" && before?.status !== "playing") {
       setIsFolded(false);
       haptic("success");
       if (before && game.me === 2 && !game.solo) stageRef.current?.gather();
-    } else if (game && isMyTurn(game) && before && !isMyTurn(before)) haptic("light");
-    for (const [cue, by] of minigameCuesOf(before, game)) playMeetSound(cue, by);
-    for (const { who, act } of reactionsOf(before, game)) {
-      // 혼자 하는 사이에 들어온 진짜 상대는 이 판을 모른다.
-      if (who === "me" || !game?.solo || !stageRef.current?.isMateLive) stageRef.current?.react(who, act);
+    } else if (freshRoundOf(before, game)) later(() => haptic("light"), COUNT_MS);
+    else if (game && isMyTurn(game) && before && !isMyTurn(before)) haptic("light");
+    for (const [cue, by, afterMs] of minigameCuesOf(before, game)) later(() => playMeetSound(cue, by), afterMs);
+    for (const { who, act, afterMs } of reactionsOf(before, game)) {
+      later(() => {
+        // 혼자 하는 사이에 들어온 진짜 상대는 이 판을 모른다.
+        if (who === "me" || !game?.solo || !stageRef.current?.isMateLive) stageRef.current?.react(who, act);
+      }, afterMs);
     }
     const outcome = game && before?.status === "playing" && before.id === game.id ? outcomeOf(game) : undefined;
-    if (outcome) haptic(outcome === "win" ? "success" : "medium");
+    if (game && outcome) {
+      const delay = endDelayOf(game.kind);
+      setIsEnding(delay > 0);
+      later(() => {
+        setIsEnding(false);
+        haptic(outcome === "win" ? "success" : "medium");
+      }, delay);
+    }
   };
 
   const { mutateAsync, isPending } = useMinigameMutation({ onTable: receive });
@@ -107,6 +132,8 @@ export const useMinigame = ({ stageRef, partnerName, isOn, onStale }: { stageRef
     /** 아직 답하지 않은 초대. 내가 하자고 했으면 me가 1이다 */
     invite: game?.status === "invited" ? game : undefined,
     isOpen,
+    /** 마지막에 고른 것을 아직 펼치는 중인지. 판이 끝난 것을 미리 알리면 펼치기 전에 결과를 알게 된다 */
+    isEnding,
     isPending,
     receive,
     ask,

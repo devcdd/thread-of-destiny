@@ -1,12 +1,14 @@
+import { COUNT_MS, isPickGame, pickReactionsOf, readPicks, SHOW_MS, type IPicks } from "./pickGame";
+
 /**
- * 미니게임. 만나기에서 같은 장소에 있는 둘이 번갈아 하는 놀이다.
+ * 미니게임. 만나기에서 같은 장소에 있는 둘이 번갈아 두거나 동시에 고르는 놀이다.
  * 판과 차례와 승패는 서버(pet/minigame.go)가 정하고, 화면은 받은 판을 그리고 둘 자리만 보낸다.
  * 상대가 만나기에 없으면 상대 캐릭터와 혼자 한다. 상대 캐릭터의 수도 서버가 고르고, 화면은 언제 둘지만 정한다
  */
 
 /** 서버 pet/minigame_rules.go의 이름과 같다 */
-export type TMinigame = "cards" | "omok" | "four";
-type TPlayer = 1 | 2;
+export type TMinigame = "cards" | "omok" | "four" | "rps" | "same";
+export type TPlayer = 1 | 2;
 /** 판이 없어진 까닭. 내가 없앴으면 오지 않는다 */
 export type TMinigameEnd = "declined" | "quit" | "expired" | "left";
 
@@ -19,6 +21,7 @@ export interface IMinigame {
   solo: boolean;
   /** 내 번호. 1이 먼저 한다. invited일 때는 1이면 내가 하자고 한 것이다 */
   me: TPlayer;
+  /** 지금 둘 사람. 동시에 고르는 게임에서는 내가 아직 고르지 않았으면 나고, 골랐으면 상대다 */
   turn: TPlayer;
   /** 칸마다 둔 사람. 카드는 가져간 사람이고, 비어 있거나 아직 가져가지 않았으면 0이다 */
   cells: number[];
@@ -33,6 +36,8 @@ export interface IMinigame {
   winner: number;
   /** 이번에 만나서 내가 이긴 수와 상대가 이긴 수 */
   wins: readonly [mine: number, theirs: number];
+  /** 동시에 고르는 게임에만 있다 */
+  picks?: IPicks;
 }
 
 export interface IMinigameView {
@@ -42,7 +47,7 @@ export interface IMinigameView {
   why?: TMinigameEnd;
 }
 
-export const MINIGAME_LABELS: Record<TMinigame, string> = { cards: "카드 뒤집기", omok: "오목", four: "사목" };
+export const MINIGAME_LABELS: Record<TMinigame, string> = { cards: "카드 뒤집기", omok: "오목", four: "사목", rps: "가위바위보", same: "이심전심" };
 
 export const OMOK_SIZE = 15;
 export const FOUR_COLS = 7;
@@ -52,7 +57,7 @@ export const FOUR_ROWS = 6;
 export const CARD_FACES = ["onigiri", "donut", "lollipop", "icecream", "fishbread", "gimbap", "ricebowl", "burger", "pizza", "drumstick", "strawberry", "candy", "cupcake", "pudding", "icepop", "dumpling"] as const;
 
 const ENDS: readonly TMinigameEnd[] = ["declined", "quit", "expired", "left"];
-const CELL_COUNTS: Record<TMinigame, number> = { cards: 20, omok: OMOK_SIZE * OMOK_SIZE, four: FOUR_COLS * FOUR_ROWS };
+const CELL_COUNTS: Record<TMinigame, number> = { cards: 20, omok: OMOK_SIZE * OMOK_SIZE, four: FOUR_COLS * FOUR_ROWS, rps: 0, same: 0 };
 
 const isNumber = (value: unknown): value is number => typeof value === "number" && Number.isFinite(value);
 const isRecord = (value: unknown): value is Record<string, unknown> => typeof value === "object" && value !== null && !Array.isArray(value);
@@ -66,6 +71,8 @@ const readGame = (raw: unknown): IMinigame | null => {
   if (status !== "invited" && status !== "playing" && status !== "over") return null;
   const cells = numbersOf(raw.cells);
   if (status !== "invited" && (cells.length !== CELL_COUNTS[kind as TMinigame] || !isPlayer(raw.turn))) return null;
+  const picks = readPicks(raw.picks, raw.me);
+  if (status !== "invited" && isPickGame(kind as TMinigame) && !picks) return null;
   const [mine = 0, theirs = 0] = numbersOf(raw.wins);
   return {
     id: raw.id,
@@ -81,6 +88,7 @@ const readGame = (raw: unknown): IMinigame | null => {
     line: numbersOf(raw.line),
     winner: isNumber(raw.winner) ? raw.winner : 0,
     wins: [mine, theirs],
+    ...(picks && { picks }),
   };
 };
 
@@ -131,22 +139,34 @@ const COVERED_MS = 200;
 
 /** 혼자 하는 판에서 상대 캐릭터가 둘 차례면 얼마 뒤에 둘지(ms)다. askedRev는 이미 두라고 보낸 판의 번호고, roll은 0부터 1까지의 난수다 */
 export const botDelayOf = ({ rev, game }: IMinigameView, askedRev: number | undefined, roll: number) => {
-  if (!game?.solo || game.status !== "playing" || isMyTurn(game) || rev === askedRev) return undefined;
-  const soonest = missedCardsOf(game).length > 0 ? MISS_MS + COVERED_MS : THINK_MS.min;
+  if (!game?.solo || game.status !== "playing" || rev === askedRev) return undefined;
+  const { picks } = game;
+  // 동시에 고르는 게임에서는 내가 고르기를 기다리지 않는다.
+  if (picks ? picks.isMateReady : isMyTurn(game)) return undefined;
+  const isOpening = picks && picks.rounds.length > 0 && picks.mine < 0;
+  const soonest = missedCardsOf(game).length > 0 ? MISS_MS + COVERED_MS : THINK_MS.min + (isOpening ? COUNT_MS + SHOW_MS : 0);
   return soonest + (THINK_MS.max - THINK_MS.min) * roll;
 };
 
-export type TOutcome = "win" | "lose" | "draw";
-export const outcomeOf = (game: IMinigame): TOutcome | undefined => (game.status !== "over" ? undefined : game.winner === 0 ? "draw" : game.winner === game.me ? "win" : "lose");
+/** together는 겨루지 않는 게임이 끝난 것이다. 비긴 것과 달리 몇 개가 통했는지가 결과다 */
+export type TOutcome = "win" | "lose" | "draw" | "together";
+export const outcomeOf = (game: IMinigame): TOutcome | undefined => {
+  if (game.status !== "over") return undefined;
+  if (game.kind === "same") return "together";
+  return game.winner === 0 ? "draw" : game.winner === game.me ? "win" : "lose";
+};
 
 export interface IMinigameReaction {
   who: "me" | "mate";
   act: "hop" | "cheer" | "sulk";
+  /** 화면이 고른 것을 펼칠 때까지 기다리는 시간(ms) */
+  afterMs?: number;
 }
 
 /** 판이 prev에서 next로 바뀌었을 때 두 캐릭터가 보일 반응 */
 export const reactionsOf = (prev: IMinigame | null, next: IMinigame | null): IMinigameReaction[] => {
   if (!next || !prev || prev.id !== next.id || prev.status !== "playing") return [];
+  if (next.picks) return pickReactionsOf(prev, next);
   const outcome = outcomeOf(next);
   if (outcome === "draw") return [{ who: "me", act: "hop" }, { who: "mate", act: "hop" }];
   if (outcome) return [{ who: "me", act: outcome === "win" ? "cheer" : "sulk" }, { who: "mate", act: outcome === "win" ? "sulk" : "cheer" }];
