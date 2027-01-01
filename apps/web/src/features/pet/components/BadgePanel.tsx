@@ -59,13 +59,13 @@ export const BadgePanel = ({ data, partnerName, isClaiming, onClaim }: IBadgePan
             받은 별 <span className="text-[1.15rem] text-ink">{stars}</span> / {total}
           </p>
         </div>
-      {isMine && ready > 1 ? (
+      {isMine && ready > 0 ? (
         <div className="flex items-center gap-3">
           <p className="min-w-0 flex-1 text-[0.95rem] leading-snug font-bold break-keep">
             받을 배지가 {ready}개 있어요 <YarnCount value={data.badges.reduce((sum, badge) => sum + readyRewardOf(badge, data.rewards), 0)} iconClassName="size-4.5" className="align-bottom" />
           </p>
           <Button variant="primary" onClick={() => onClaim()} disabled={isClaiming} className="h-11 px-5">
-            모두 받기
+            {ready > 1 ? "모두 받기" : "받기"}
           </Button>
         </div>
       ) : (
