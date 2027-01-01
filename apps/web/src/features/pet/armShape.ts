@@ -562,6 +562,8 @@ export const seamOf = ({ limb, root }: IArm): IStroke[] => {
 
 /** 아래팔의 안쪽 선은 위팔과 겹친 데에서 바로 나타나지 않고, 겹친 길이의 이 사이에서 굵어진다 */
 const NOTCH = [0.3, 0.75] as const;
+/** 직각쯤 굽힌 팔은 두 안쪽 선이 한 점에서 만나서, 그 점을 지나 더 긋지 않는다 */
+const NOTCH_OPEN = [0.72, 1.02] as const;
 
 /** 위팔과 아래팔의 선을 나눠 그을 때 아래팔의 선이 위팔 쪽으로 겹치는 길이. 아래팔의 면이 위팔의 선 끝을 덮어도 틈이 남지 않는다 */
 const FORE_LAP = 2.5;
@@ -603,6 +605,8 @@ export const strokesOf = (arm: IArm): { side: IStroke[]; seam: IStroke[]; upper:
   const round = Math.abs(roundOf(bones) ?? Infinity) - creaseOf(bones, bones.from);
   const half = Math.tan(Math.abs(bones.fold) / 2);
   const stretch = bones.fore / (bones.wrist - bones.to);
+  const folded = ramp(1.6, 2.2, Math.abs(bones.fold));
+  const [from, until] = [mix(NOTCH_OPEN[0], NOTCH[0], folded), mix(NOTCH_OPEN[1], NOTCH[1], folded)];
   const [upper, fore]: [IStroke[], IStroke[]] = [[], []];
   for (const edge of limb.edges) {
     const { points, width } = edge;
@@ -621,10 +625,10 @@ export const strokesOf = (arm: IArm): { side: IStroke[]; seam: IStroke[]; upper:
       if (over > 0) {
         // 위팔과 아래팔의 안쪽 선은 접힌 자리보다 notch만큼 앞에서 만난다. 그 안쪽은 살이 맞닿은 데라 선을 가늘게 빼서 고리를 남기지 않는다.
         const notch = Math.min(over * half, bones.fore * 0.6);
-        const open = 1 - ramp(0.5, 2.5, notch);
+        const open = 1 - ramp(0.3, 1.5, notch);
         if (along <= bones.from) [onUpper, onFore] = [w * (1 - ramp(bones.from - Math.min(4, notch), bones.from, along)), w * open];
         else if (along <= bones.to) [onUpper, onFore] = [w * open, w * open];
-        else onUpper = onFore = w * Math.max(open, ramp(notch * NOTCH[0], notch * NOTCH[1], (along - bones.to) * stretch));
+        else onUpper = onFore = w * Math.max(open, ramp(notch * from, notch * until, (along - bones.to) * stretch));
       }
       spots.push({ point: armAt(arm, along, across), along, upper: onUpper, fore: onFore, isCut });
     }

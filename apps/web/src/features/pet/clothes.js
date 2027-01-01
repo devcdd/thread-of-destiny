@@ -68,8 +68,15 @@ export const neckBand = ({ neck }, c, width = torso * 0.035, dip = DIP_Y) =>
 /** 몸통에 붙는 팔 조각에 다는 표시. rig.ts가 이 조각의 첫 점을 솔기 위쪽, 끝 점을 겨드랑이로 읽는다 */
 export const SLEEVE = 'data-mat="sleeve"';
 const mid = ([outer, inner], k) => [outer[0] + (inner[0] - outer[0]) * k, outer[1] + (inner[1] - outer[1]) * k];
+/** 팔꿈치 둘레에서 그늘이 좁아지는 길이. 접은 아래팔이 위팔을 덮을 때 그늘의 끝이 네모나게 끊겨 보이지 않는다 */
+const SHADE_PINCH = 0.42;
+const shadeEdge = (u) => 0.62 + 0.38 * Math.max(0, 1 - Math.abs(u - 1) / SHADE_PINCH) ** 0.8;
 /** 소매의 몸 쪽에 from부터 to까지 지는 그늘 */
-export const sleeveShade = (ring, from, to) => shadow(`M${q(...ring(from)[1])} L${q(...ring(to)[1])} L${q(...mid(ring(to), 0.62))} L${q(...mid(ring(from), 0.62))} Z`);
+export const sleeveShade = (ring, from, to) => {
+  const stops = [from, ...[0.58, 0.7, 0.8, 0.9, 1, 1.1, 1.2, 1.3, 1.42].filter((u) => u > from && u < to), to];
+  const line = (points) => points.map((point) => q(...point)).join(" L");
+  return shadow(`M${line(stops.map((u) => ring(u)[1]))} L${line(stops.map((u) => mid(ring(u), shadeEdge(u))).reverse())} Z`);
+};
 const across = ([outer, inner]) => `M${q(...outer)} L${q(...inner)}`;
 
 /**
