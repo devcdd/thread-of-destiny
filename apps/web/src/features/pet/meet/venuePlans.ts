@@ -316,7 +316,7 @@ const LAKE: IVenue = {
     { id: "toCamp", x: 2126, ground: 724, to: "camp", at: "toLake", verb: "캠핑장 가기", label: { x: 2088, y: 500 } },
   ],
   seats: [
-    { id: "swan", kind: "float", x: 620, ground: 600, lift: 22, slots: [-24, 24] },
+    { id: "swan", kind: "float", x: 620, ground: 600, lift: 8, slots: [-24, 24] },
     { id: "pier", kind: "floor", x: 1100, ground: 548, lift: -8, slots: [-30, 30] },
     { id: "bench", kind: "bench", x: 1420, ground: 646, lift: 25, slots: [-30, 30] },
     { id: "mat", kind: "floor", x: 300, ground: 750, lift: -8, slots: [-48, 48] },
