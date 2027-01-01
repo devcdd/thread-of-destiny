@@ -80,18 +80,19 @@ export const MinigameSheet = ({
   </BottomSheet>
 );
 
-/** 초대 카드와 접어 둔 판의 버튼이 놓일 자리. camera는 사진을 찍는 동안이고, low는 눕힌 화면에서도 위쪽 버튼 줄 아래에 둔다 */
-type TGameSpot = "scene" | "low" | "camera";
+/** 초대 카드가 놓일 자리. camera는 사진을 찍는 동안, room은 우리 방을 꾸미는 동안이고, talk는 장면이 아니라 대화 안이다 */
+type TInviteSpot = "scene" | "camera" | "room" | "talk";
 
-const INVITE_SPOTS: Record<TGameSpot, string> = {
+const INVITE_SPOTS: Record<TInviteSpot, string> = {
   // 눕힌 화면에서는 버튼 줄 아래가 바로 캐릭터의 얼굴이라 줄의 빈 가운데에 둔다.
-  scene: "inset-x-3 mx-auto max-w-md top-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)] lying:max-w-xs lying:top-[max(0.75rem,env(safe-area-inset-top))]",
-  low: "inset-x-3 mx-auto max-w-md top-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)]",
-  camera: "inset-x-3 mx-auto max-w-md top-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)] lying:left-auto lying:mx-0 lying:w-73 lying:top-[max(0.75rem,env(safe-area-inset-top))]",
+  scene: "absolute z-10 inset-x-3 mx-auto max-w-md top-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)] lying:max-w-xs lying:top-[max(0.75rem,env(safe-area-inset-top))]",
+  talk: "mx-3 mt-1 mb-2 shrink-0",
+  room: "absolute z-10 inset-x-3 mx-auto max-w-md top-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)]",
+  camera: "absolute z-10 inset-x-3 mx-auto max-w-md top-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)] lying:left-auto lying:mx-0 lying:w-73 lying:top-[max(0.75rem,env(safe-area-inset-top))]",
 };
 
 /** 하자고 하고 기다리는 동안이나 상대가 하자고 했을 때 위쪽에 뜨는 카드. 걷던 중에도 답할 수 있게 조이스틱을 쥔 채로 눌린다 */
-export const MinigameInvite = ({ ref, spot, game, partnerName, isPending, onAccept, onQuit }: { ref?: Ref<HTMLDivElement>; spot: TGameSpot; game: IMinigame; partnerName: string; isPending: boolean; onAccept: () => void; onQuit: () => void }) => {
+export const MinigameInvite = ({ ref, spot, game, partnerName, isPending, onAccept, onQuit }: { ref?: Ref<HTMLDivElement>; spot: TInviteSpot; game: IMinigame; partnerName: string; isPending: boolean; onAccept: () => void; onQuit: () => void }) => {
   const isMine = game.me === 1;
   const accept = usePress(onAccept);
   const quit = usePress(onQuit);
@@ -99,7 +100,7 @@ export const MinigameInvite = ({ ref, spot, game, partnerName, isPending, onAcce
     <div
       ref={ref}
       role="status"
-      className={cx("absolute z-10 flex items-center gap-2 game-float game-tile game-lift rounded-3xl py-2 pr-2 pl-4 text-ink motion-safe:animate-[gift-open_200ms_ease-out]", INVITE_SPOTS[spot])}
+      className={cx("flex items-center gap-2 game-float game-tile game-lift rounded-3xl py-2 pr-2 pl-4 text-ink motion-safe:animate-[gift-open_200ms_ease-out]", INVITE_SPOTS[spot])}
     >
       <p className="min-w-0 flex-1 text-[0.9rem] leading-snug font-bold break-keep">
         {isMine ? (
@@ -124,7 +125,7 @@ export const MinigameInvite = ({ ref, spot, game, partnerName, isPending, onAcce
 };
 
 /** 접어 둔 판으로 돌아가는 버튼 */
-export const MinigameChip = ({ ref, spot, game, onOpen }: { ref: Ref<HTMLButtonElement>; spot: TGameSpot; game: IMinigame; onOpen: () => void }) => {
+export const MinigameChip = ({ ref, isShooting, game, onOpen }: { ref: Ref<HTMLButtonElement>; isShooting: boolean; game: IMinigame; onOpen: () => void }) => {
   const isMine = isMyTurn(game);
   const turn = isPickGame(game.kind) ? (isMine ? "고를 차례" : "기다리는 중") : isMine ? "내 차례" : "상대 차례";
   return (
@@ -134,7 +135,7 @@ export const MinigameChip = ({ ref, spot, game, onOpen }: { ref: Ref<HTMLButtonE
       className={cx(
         "game-key absolute z-10 h-11 rounded-full px-4 text-[0.92rem] font-bold",
         // 찍는 동안에는 사진을 가리지 않게 찍는 화면의 제목 자리에 둔다. 눕힌 화면에서는 사진 오른쪽이 비어 있다.
-        spot === "camera"
+        isShooting
           ? "inset-x-0 top-[max(0.75rem,env(safe-area-inset-top))] mx-auto w-fit lying:right-3 lying:left-auto lying:mx-0"
           : "top-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)] left-3",
         isMine && "[--key:#ffb65c]",

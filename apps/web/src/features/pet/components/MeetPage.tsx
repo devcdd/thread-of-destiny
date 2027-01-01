@@ -351,8 +351,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
   };
 
   // 미니게임의 초대나 접어 둔 판이 있으면 그 아래에 띄워서 답하는 버튼을 가리지 않는다.
-  const gameSpot = isShooting ? "camera" : isTalkOpen ? "low" : "scene";
-  const cardClass = invite || board ? cx("top-[calc(max(0.75rem,env(safe-area-inset-top))+8rem)]", !isTalkOpen && "lying:top-[calc(max(0.75rem,env(safe-area-inset-top))+4.25rem)]") : "top-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)]";
+  const cardClass = (invite && !isTalkOpen) || board ? cx("top-[calc(max(0.75rem,env(safe-area-inset-top))+8rem)]", !isTalkOpen && "lying:top-[calc(max(0.75rem,env(safe-area-inset-top))+4.25rem)]") : "top-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)]";
 
   const dock = {
     hud,
@@ -454,9 +453,9 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
         {isShooting && <MeetCamera stageRef={stageRef} hud={hud} shooting={shooting} partnerName={partnerName} isTitleCovered={!!board && !invite} onClose={closeCamera} />}
 
         {invite && !minigame.isOpen ? (
-          !isDecorating && <MinigameInvite ref={coverRef} spot={gameSpot} game={invite} partnerName={partnerName} isPending={minigame.isPending} onAccept={() => void minigame.accept()} onQuit={() => void minigame.quit()} />
+          !isDecorating && !isTalkOpen && <MinigameInvite ref={coverRef} spot={isShooting ? "camera" : "scene"} game={invite} partnerName={partnerName} isPending={minigame.isPending} onAccept={() => void minigame.accept()} onQuit={() => void minigame.quit()} />
         ) : (
-          board && !minigame.isOpen && <MinigameChip ref={coverRef} spot={gameSpot} game={board} onOpen={minigame.unfold} />
+          board && !minigame.isOpen && <MinigameChip ref={coverRef} isShooting={isShooting} game={board} onOpen={minigame.unfold} />
         )}
 
         {finding.shown && !tasks.card && (
@@ -510,6 +509,8 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
           partnerName={partnerName}
           mate={{ name: input.names.mate, spec: input.mate }}
           isMateIn={hud.mateAt !== undefined}
+          // 대화를 여는 동안에는 장면이 낮아서 초대 카드가 캐릭터의 얼굴을 가린다.
+          notice={invite && !minigame.isOpen && <MinigameInvite spot="talk" game={invite} partnerName={partnerName} isPending={minigame.isPending} onAccept={() => void minigame.accept()} onQuit={() => void minigame.quit()} />}
           line={line}
           onLine={setLine}
           onClose={() => setIsTalking(false)}
@@ -556,7 +557,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
       {isDecorating && invite && (
         // 꾸미기 화면이 장면의 초대 카드를 덮어서, 꾸미는 동안에는 그 위에 띄운다.
         <div className="pointer-events-none absolute inset-0 z-40 *:pointer-events-auto lying:right-72">
-          <MinigameInvite spot="low" game={invite} partnerName={partnerName} isPending={minigame.isPending} onAccept={() => void minigame.accept()} onQuit={() => void minigame.quit()} />
+          <MinigameInvite spot="room" game={invite} partnerName={partnerName} isPending={minigame.isPending} onAccept={() => void minigame.accept()} onQuit={() => void minigame.quit()} />
         </div>
       )}
 

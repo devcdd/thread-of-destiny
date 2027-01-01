@@ -1,4 +1,4 @@
-import { Fragment, memo, useRef, type CSSProperties } from "react";
+import { Fragment, memo, useRef, type CSSProperties, type ReactNode } from "react";
 import type { IMeetTalk } from "@/features/pet/api";
 import { MEET_TALK_MAX } from "@/features/pet/meet/talk";
 import type { TMeetTalk } from "@/features/pet/meet/useMeetTalk";
@@ -73,6 +73,7 @@ export const TalkPanel = ({
   partnerName,
   mate,
   isMateIn,
+  notice,
   line,
   onLine,
   onClose,
@@ -84,6 +85,8 @@ export const TalkPanel = ({
   mate: { name: string; spec?: ICharacterSpec };
   /** 상대가 만나기에 들어와 있는지 */
   isMateIn: boolean;
+  /** 목록 위에 놓을 미니게임 초대 */
+  notice: ReactNode;
   /** 쓰던 말. 창을 닫았다 열어도 남게 만나기 화면이 들고 있다 */
   line: string;
   onLine: (line: string) => void;
@@ -109,13 +112,15 @@ export const TalkPanel = ({
         "lying:mt-0 lying:h-full lying:max-h-none lying:min-h-0 lying:w-76 lying:rounded-none",
       )}
     >
-      <div className="flex h-12 shrink-0 items-center gap-2 pr-1.5 pl-5">
+      {/* 눕힌 화면에 키보드까지 올라오면 제목, 초대, 입력칸이 함께 들어갈 높이가 없다. */}
+      <div className={cx("flex h-12 shrink-0 items-center gap-2 pr-1.5 pl-5", isTyping && !!notice && "lying:hidden")}>
         <h2 className="shrink-0 text-[1rem] font-bold">대화</h2>
         {!isMateIn && <p className="min-w-0 truncate text-[0.8rem] text-muted">{partnerName}님이 들어오면 볼 수 있어요</p>}
         <button type="button" aria-label="대화 닫기" onClick={onClose} className="ml-auto flex size-11 shrink-0 items-center justify-center rounded-full text-muted active:bg-ink/5">
           <CloseIcon />
         </button>
       </div>
+      {notice}
 
       {/* 뒤집힌 칸은 맨 아래가 스크롤의 시작이라, 열 때와 새 말이 올 때 끝에 머물고 지난 말을 위에 붙여도 보던 자리가 밀리지 않는다. */}
       <div ref={listRef} className="flex min-h-0 flex-1 flex-col-reverse overflow-x-hidden overflow-y-auto overscroll-contain px-4">
