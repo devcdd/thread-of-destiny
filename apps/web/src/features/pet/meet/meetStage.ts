@@ -2012,8 +2012,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         events.onSend({ k: "poke", id: poked });
         return;
       }
-      const { floor } = venue;
-      if (y < floor.back - 150) return;
+      // 하늘이나 나무 윗부분을 누른 것이면 그 아래의 가장 먼 바닥으로 걷는다.
       leaveSeat();
       const to = fitTo(venue, x, y);
       marks.emit("sparkle", to.x, to.ground - 4, { vx: 0, vy: -14, size: 0.7 });

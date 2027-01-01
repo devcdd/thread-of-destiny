@@ -883,6 +883,11 @@ body {
 }
 
 /* 지금 있는 자리의 바닥에서 번지는 고리 */
+@keyframes map-more {
+  50% {
+    translate: 0 3px;
+  }
+}
 @keyframes map-ring {
   from {
     opacity: 0.95;

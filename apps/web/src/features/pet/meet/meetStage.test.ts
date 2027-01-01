@@ -69,15 +69,33 @@ describe("createMeetStage의 조이스틱", () => {
   });
 });
 
+/** 무대의 크기를 정할 때 쓰는 것 */
+const stubScreen = () => {
+  vi.stubGlobal("window", { devicePixelRatio: 1 });
+  for (const name of ["Path2D", "DOMMatrix"])
+    vi.stubGlobal(name, function () {
+      return stubCanvas().getContext("2d");
+    });
+};
+
+describe("createMeetStage의 누르기", () => {
+  beforeEach(stubScreen);
+
+  it("하늘을 누르면 그 아래의 가장 먼 바닥으로 걷는다", () => {
+    const stage = enter();
+    stage.resize(390, 844);
+    run(0.1);
+    const from = stage.state();
+    stage.tap(40, 2);
+    run(1.5);
+    expect(stage.state().x).toBeLessThan(from.x - 20);
+    expect(stage.state().g).toBeLessThan(from.g - 40);
+  });
+});
+
 describe("createMeetStage의 사진 찍기", () => {
   const finder = { left: 12, top: 120, width: 366, height: 488, isNear: true };
-  beforeEach(() => {
-    vi.stubGlobal("window", { devicePixelRatio: 1 });
-    for (const name of ["Path2D", "DOMMatrix"])
-      vi.stubGlobal(name, function () {
-        return stubCanvas().getContext("2d");
-      });
-  });
+  beforeEach(stubScreen);
 
   it("네모 안만 비율을 지켜 담고, 긴 변을 줄인다", async () => {
     const stage = enter();

@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, type CSSProperties } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import type { IHome } from "@/features/pet/home";
 import nightMap from "@/features/pet/meet/map/night.webp";
@@ -18,6 +18,9 @@ import { MailBadge } from "./KeepsakeIcons";
 
 const percent = (value: number, whole: number) => `${(value / whole) * 100}%`;
 const spotStyle = (id: TVenueId): CSSProperties => ({ left: percent(MAP_SPOTS[id][0], MAP.width), top: percent(MAP_SPOTS[id][1], MAP.height) });
+
+/** 지도 끝에 이만큼 가까우면 다 민 것으로 본다 */
+const MORE_PX = 12;
 
 /** 이름표의 오른쪽 위 귀퉁이 */
 const BADGE = "absolute bottom-3.5 left-[calc(50%+0.9rem)]";
@@ -55,10 +58,18 @@ export const VenueSheet = ({
 }) => {
   const frameRef = useRef<HTMLDivElement>(null);
   const here = me.at;
+  const [more, setMore] = useState({ up: false, down: false });
+  const updateMore = () => {
+    const { scrollTop, clientHeight, scrollHeight } = frameRef.current!;
+    const up = scrollTop > MORE_PX;
+    const down = scrollHeight - clientHeight - scrollTop > MORE_PX;
+    setMore(prev => (prev.up === up && prev.down === down ? prev : { up, down }));
+  };
   // 지도가 화면보다 길어서 지금 있는 곳이 가운데에 오게 연다.
   useLayoutEffect(() => {
     const frame = frameRef.current!;
     frame.scrollTop = (frame.scrollHeight * MAP_SPOTS[here][1]) / MAP.height - frame.clientHeight / 2;
+    updateMore();
   }, [here]);
   const looks: readonly (readonly [TVenueId, IHome])[] = [
     ["myHome", homes.mine],
@@ -70,9 +81,11 @@ export const VenueSheet = ({
       {close => (
         <div className="-mx-1 pb-1">
           <h2 className="px-2 pb-2.5 text-[1.05rem] font-bold">어디로 갈까요</h2>
-          <div className="map-frame mx-auto max-w-120">
+          <div className="map-frame relative mx-auto max-w-120">
+            {more.up && <MapMore direction="up" />}
+            {more.down && <MapMore direction="down" />}
             {/* 시트에서 제목과 손잡이, 아래 여백을 뺀 높이다. 더 크면 지도와 시트가 따로 밀린다. */}
-            <div ref={frameRef} className="max-h-[min(80dvh-7.5rem-env(safe-area-inset-bottom),44rem)] lying:max-h-[calc(92dvh-7.5rem-env(safe-area-inset-bottom))] overflow-y-auto overscroll-none rounded-[1.1rem]">
+            <div ref={frameRef} onScroll={updateMore} className="max-h-[min(80dvh-7.5rem-env(safe-area-inset-bottom),44rem)] lying:max-h-[calc(92dvh-7.5rem-env(safe-area-inset-bottom))] overflow-y-auto overscroll-none rounded-[1.1rem]">
               <div className="relative [container-type:inline-size]" style={{ aspectRatio: `${MAP.width} / ${MAP.height}` }}>
                 <img src={isNight ? nightMap : dayMap} alt="" draggable={false} className="absolute inset-0 size-full" />
                 {looks.map(([id, home], index) => (
@@ -116,6 +129,15 @@ export const VenueSheet = ({
     </BottomSheet>
   );
 };
+
+/** 그쪽으로 지도가 더 있다는 표시. 이름표를 덮지 않게 액자 테두리에 걸치고, 밑에 있는 장소를 누를 수 있게 터치는 받지 않는다 */
+const MapMore = ({ direction }: { direction: "up" | "down" }) => (
+  <span aria-hidden className={cx("game-key pointer-events-none absolute left-1/2 z-10 flex size-8 -translate-x-1/2 items-center justify-center rounded-full", direction === "up" ? "top-0 -translate-y-1/3" : "bottom-0 translate-y-1/3")}>
+    <svg viewBox="0 0 24 24" className={cx("size-5 motion-safe:animate-[map-more_1.4s_ease-in-out_infinite]", direction === "up" && "-scale-y-100")} fill="none" stroke="currentColor" strokeWidth="2.6" strokeLinecap="round" strokeLinejoin="round">
+      <path d="M6 9.5l6 6 6-6" />
+    </svg>
+  </span>
+);
 
 /** 꾸민 색으로 칠한 집. 시트가 올라오는 동안 굽느라 끊기지 않게 다 올라온 뒤에 한 채씩 솟는다 */
 const MapHouse = ({ id, home, isNight, order }: { id: TVenueId; home: IHome; isNight: boolean; order: number }) => {
