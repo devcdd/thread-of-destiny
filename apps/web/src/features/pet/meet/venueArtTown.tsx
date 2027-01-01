@@ -5,6 +5,7 @@
 
 import { BloomHead } from "./venueArt";
 import { Blush, Eye, Eyes } from "./venueArtCritters";
+import { sized } from "./sized";
 
 const WOOD = "#c9966b";
 const WOOD_LIGHT = "#dcae86";
@@ -163,7 +164,7 @@ export const PhotoBooth = ({ isLit }: { isLit: boolean }) => (
 );
 
 /** 인형 뽑기 기계의 몸통. 집게는 따로 움직여서 prop이 그린다. 유리창은 -160부터 -70까지다 */
-export const ClawMachine = ({ isLit }: { isLit: boolean }) => (
+export const ClawMachine = sized(0.75, ({ isLit }: { isLit: boolean }) => (
   <>
     <path d="M-50 2 L-47 -8 L47 -8 L50 2 Z" fill="#7d68b4" />
     <path d="M-45 -6 L-46 -166 C-46 -176 46 -176 46 -166 L45 -6 Z" fill={LAVENDER} />
@@ -198,7 +199,7 @@ export const ClawMachine = ({ isLit }: { isLit: boolean }) => (
       <path key={x} d={`M${x} -186 l2.6 4.8 5.4 .8 -3.9 3.8 .9 5.3 -5 -2.5 -5 2.5 .9 -5.3 -3.9 -3.8 5.4 -.8 Z`} fill={isLit ? "#fffbe2" : "#fff2dd"} strokeWidth={1.4} />
     ))}
   </>
-);
+));
 
 /** 둥근 탁자와 의자 둘. 의자는 가운데에서 56씩 떨어져 있다 */
 export const StallTable = ({ cloth = CORAL }: { cloth?: string }) => (
@@ -212,15 +213,17 @@ export const StallTable = ({ cloth = CORAL }: { cloth?: string }) => (
         <path d="M-12 -28 C-7 -30.6 0 -31 5 -30.4" stroke="#ffffff" strokeOpacity={0.6} strokeWidth={2.2} />
       </g>
     ))}
-    <path d="M-15 2 C-14 -4 -6 -6 -5 -12 L-4 -46 L4 -46 L5 -12 C6 -6 14 -4 15 2 C6 5 -6 5 -15 2 Z" fill={TRUNK} />
-    <path d="M-42 -52 C-42 -38 42 -38 42 -52 L43 -40 q-7 8 -14.3 3.4 q-7 7 -14.3 2.4 q-7 6 -14.4 .6 q-7 5 -14.4 -.6 q-7 3 -14.3 -2.4 q-7 2 -14.3 -3.4 Z" fill={cloth} />
-    <ellipse cx="0" cy="-53" rx="42" ry="12.6" fill="#fff2dd" />
-    <ellipse cx="0" cy="-53" rx="34" ry="9.4" stroke={cloth} strokeOpacity={0.6} strokeWidth={2} />
-    <ellipse cx="15" cy="-52" rx="13" ry="4.4" fill="#ffffff" strokeWidth={1.6} />
-    <Bun x={13} y={-57} k={0.62} />
-    <path d="M-10 -72 L-5 -84 L0 -86" stroke={CORAL} strokeWidth={2.6} />
-    <path d="M-21 -72 L-18.4 -52 C-15 -50 -9 -50 -5.6 -52 L-3 -72 Z" fill="#fdf3e2" fillOpacity={0.9} strokeWidth={1.9} />
-    <path d="M-19.8 -64 L-18.4 -52 C-15 -50 -9 -50 -5.6 -52 L-4.2 -64 C-9 -61.6 -15 -61.6 -19.8 -64 Z" fill="#f7b98a" strokeWidth={1.2} />
+    <g transform="scale(0.82)">
+      <path d="M-15 2 C-14 -4 -6 -6 -5 -12 L-4 -46 L4 -46 L5 -12 C6 -6 14 -4 15 2 C6 5 -6 5 -15 2 Z" fill={TRUNK} />
+      <path d="M-42 -52 C-42 -38 42 -38 42 -52 L43 -40 q-7 8 -14.3 3.4 q-7 7 -14.3 2.4 q-7 6 -14.4 .6 q-7 5 -14.4 -.6 q-7 3 -14.3 -2.4 q-7 2 -14.3 -3.4 Z" fill={cloth} />
+      <ellipse cx="0" cy="-53" rx="42" ry="12.6" fill="#fff2dd" />
+      <ellipse cx="0" cy="-53" rx="34" ry="9.4" stroke={cloth} strokeOpacity={0.6} strokeWidth={2} />
+      <ellipse cx="15" cy="-52" rx="13" ry="4.4" fill="#ffffff" strokeWidth={1.6} />
+      <Bun x={13} y={-57} k={0.62} />
+      <path d="M-10 -72 L-5 -84 L0 -86" stroke={CORAL} strokeWidth={2.6} />
+      <path d="M-21 -72 L-18.4 -52 C-15 -50 -9 -50 -5.6 -52 L-3 -72 Z" fill="#fdf3e2" fillOpacity={0.9} strokeWidth={1.9} />
+      <path d="M-19.8 -64 L-18.4 -52 C-15 -50 -9 -50 -5.6 -52 L-4.2 -64 C-9 -61.6 -15 -61.6 -19.8 -64 Z" fill="#f7b98a" strokeWidth={1.2} />
+    </g>
   </>
 );
 
@@ -271,7 +274,7 @@ const Crate = ({ x, y, w, h }: { x: number; y: number; w: number; h: number }) =
   </g>
 );
 
-export const Crates = () => (
+export const Crates = sized(0.6, () => (
   <>
     <Crate x={-46} y={0} w={50} h={38} />
     <Crate x={8} y={0} w={44} h={32} />
@@ -289,7 +292,7 @@ export const Crates = () => (
     <path d="M-8 -87 v.1 M-16 -79 v.1 M28 -45 v.1 M17.6 -40 v.1" stroke="#ffffff" strokeOpacity={0.8} strokeWidth={2.6} />
     <Crate x={-28} y={-38} w={46} h={32} />
   </>
-);
+));
 
 /** 꽃을 심은 나무 화분 */
 export const Planter = ({ k = 1, leaf = LEAF_DARK }: { k?: number; leaf?: string }) => (
@@ -611,7 +614,7 @@ const CART_STRIPES = Array.from({ length: 7 }, (_, index) => {
   return `M0 -200 C${40 * from} -199 ${70 * from} -182 ${76 * from} -158 L${76 * to} -158 C${70 * to} -182 ${40 * to} -199 0 -200 Z`;
 });
 
-export const CandyCart = () => (
+export const CandyCart = sized(0.8, () => (
   <>
     {[-38, 38].map(x => (
       <g key={x}>
@@ -646,7 +649,7 @@ export const CandyCart = () => (
     <path d="M-78 -159 q11.1 13 22.3 0 q11.1 13 22.3 0 q11.1 13 22.3 0 q11.1 13 22.2 0 q11.1 13 22.3 0 q11.1 13 22.3 0 q11.1 13 22.3 0 Z" fill={BLUE} strokeWidth={2} />
     <circle cx="0" cy="-202" r="6" fill={GOLD} strokeWidth={2} />
   </>
-);
+));
 
 /** 풍선 한 개. 매듭이 (0, 0)이다 */
 export const Balloon = ({ color }: { color: string }) => (

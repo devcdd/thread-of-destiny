@@ -36,7 +36,7 @@ export const bouncer =
 
 /** 나무 두 그루 사이에 건 해먹. half는 가운데에서 매단 곳까지의 거리, tie는 매단 높이, sag는 가운데가 바닥에서 뜬 높이다 */
 export const hammock =
-  (seatId: string, half: number, tie = 104, sag = 34): TPropMaker =>
+  (seatId: string, half: number, tie = 90, sag = 14): TPropMaker =>
   kit => {
     const seat = kit.seat(seatId);
     const left = seat.x - half;
@@ -105,7 +105,7 @@ export const strummer =
           apply(value, world) {
             isPlaying = value > 0;
             noteIn = 0.4;
-            world.emit(isPlaying ? "note" : "dust", toy.x, toy.ground - 110);
+            world.emit(isPlaying ? "note" : "dust", toy.x, toy.ground - 80);
           },
           state: () => (isPlaying ? 1 : 0),
         },
@@ -115,7 +115,7 @@ export const strummer =
         noteIn -= dt;
         if (noteIn > 0) return;
         noteIn = 0.7;
-        world.emit("note", toy.x + (world.random() - 0.5) * 50, toy.ground - 100, { vy: -70, size: 0.8 });
+        world.emit("note", toy.x + (world.random() - 0.5) * 36, toy.ground - 74, { vy: -70, size: 0.8 });
       },
       hasMusic: () => isPlaying,
     };
@@ -137,7 +137,7 @@ export const hangingLantern =
           roll: () => (isLit ? 0 : 1),
           apply(value, world) {
             isLit = value > 0;
-            world.emit(isLit ? "sparkle" : "dust", x, y + 20);
+            world.emit(isLit ? "sparkle" : "dust", x, y + 14);
           },
           state: () => (isLit ? 1 : 0),
         },
@@ -154,7 +154,7 @@ export const hangingLantern =
           },
         },
       ],
-      glows: darkness => (isLit ? [{ x, y: y + 24, r: 170, tint: "255, 226, 150", strength: 0.25 + darkness * 0.7 }] : []),
+      glows: darkness => (isLit ? [{ x, y: y + 16, r: 170, tint: "255, 226, 150", strength: 0.25 + darkness * 0.7 }] : []),
     };
   };
 

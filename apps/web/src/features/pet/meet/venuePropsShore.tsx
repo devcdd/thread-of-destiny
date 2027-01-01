@@ -211,7 +211,7 @@ export const bubbles =
           wait -= dt;
           if (wait <= 0) {
             wait = 0.1;
-            live.push({ x: toy.x + 24, y: toy.ground - 72, vx: 26 + random() * 90, vy: -30 - random() * 80, r: 5 + random() * 11, age: 0, life: 2.2 + random() * 2 });
+            live.push({ x: toy.x + 17, y: toy.ground - 44, vx: 26 + random() * 90, vy: -30 - random() * 80, r: 4 + random() * 8, age: 0, life: 2.2 + random() * 2 });
           }
         }
         for (const bubble of live) {

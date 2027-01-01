@@ -67,7 +67,7 @@ export const spa: TRoutines = {
   egg: {
     seconds: 4.9,
     hit: BITE,
-    stand: { out: 74, front: 7 },
+    stand: { out: 69, front: 7 },
     play(m) {
       const { t } = m;
       const pick = m.hold(0, GRAB + 0.04, 0.34, 0.32);
@@ -98,7 +98,7 @@ export const spa: TRoutines = {
       });
 
       // 바구니 위로 보이는 달걀 가운데 내 쪽의 것을 집는다.
-      const egg = m.spot(m.toy.x - m.side * 15, m.toy.ground - 42);
+      const egg = m.spot(m.toy.x - m.side * 12, m.toy.ground - 34);
       const brow = m.body(21, 27);
       const front = m.body(4, 91);
       const lipsAt = (up: number) => ({ x: m.mouth().x + m.side * 2.5, y: m.mouth().y + 6 - up });

@@ -1,4 +1,5 @@
 import { Blush, Eye, Eyes } from "./venueArtCritters";
+import { sized } from "./sized";
 
 /** 항구, 강변, 폭포에서 쓰는 그림 조각. 서 있는 것은 발밑 가운데가 (0, 0)이다 */
 
@@ -137,7 +138,7 @@ export const FishingBoat = ({ isLit }: { isLit: boolean }) => (
   </>
 );
 
-export const Bollard = () => (
+export const Bollard = sized(0.75, () => (
   <>
     {outlined("M8 -6 C28 2 42 -10 62 -3", ROPE, 3.6)}
     <path d="M-15 1 C-15 -7 15 -7 15 1 C10 5 -10 5 -15 1 Z" fill="#7f92ba" strokeWidth={2.4} />
@@ -148,7 +149,7 @@ export const Bollard = () => (
       <g key={d}>{outlined(d, ROPE, 3)}</g>
     ))}
   </>
-);
+));
 
 /** 얼음에 재운 생선 상자 */
 /** 널을 댄 나무 상자. 왼쪽 아래가 (x, y)다 */
@@ -177,7 +178,7 @@ const Fish = ({ x, y, k = 1, turn = 0, color, belly }: { x: number; y: number; k
   </g>
 );
 
-export const FishCrates = () => (
+export const FishCrates = sized(0.65, () => (
   <>
     <SlatBox x={-50} y={0} w={49} h={30} color="#6f9fd0" slat={SKY} />
     <SlatBox x={2} y={0} w={49} h={30} color={WOOD} slat={WOOD_LIGHT} />
@@ -188,7 +189,7 @@ export const FishCrates = () => (
     <SlatBox x={-25} y={-30} w={50} h={29} color="#6f9fd0" slat={SKY} />
     <path d="M-41 -30 l5 -7 l7 4 l4 -4 M31 -30 l4 -5 l6 3 l5 2" fill="#e6f4fc" strokeWidth={1.6} />
   </>
-);
+));
 
 const SQUIDS = [-76, -38, 0, 38, 76] as const;
 
@@ -288,7 +289,7 @@ export const FishStall = ({ isLit }: { isLit: boolean }) => (
   </>
 );
 
-export const Anchor = () => (
+export const Anchor = sized(0.8, () => (
   <g transform="rotate(-14 0 0)">
     <circle cx="0" cy="-82" r="8" fill="none" strokeWidth={8.4} />
     <circle cx="0" cy="-82" r="8" fill="none" stroke="#8ea2cb" strokeWidth={4.8} />
@@ -300,9 +301,9 @@ export const Anchor = () => (
     {outlined("M-5 -48 L6 -43 M-5.6 -41 L6.4 -36 M-6 -34 L7 -29", ROPE, 3)}
     {outlined("M7 -30 C22 -26 12 -10 24 -6 C34 -3 40 4 54 6", ROPE, 3)}
   </g>
-);
+));
 
-export const Buoy = ({ color = CORAL }: { color?: string }) => (
+export const Buoy = sized(0.7, ({ color = CORAL }: { color?: string }) => (
   <>
     <circle cx="0" cy="-37" r="4.4" fill="none" strokeWidth={5.4} />
     <circle cx="0" cy="-37" r="4.4" fill="none" stroke={ROPE} strokeWidth={2.4} />
@@ -311,9 +312,9 @@ export const Buoy = ({ color = CORAL }: { color?: string }) => (
     <path d="M-14.6 -18 C-6 -12 6 -12 14.6 -18 L14.4 -10 C6 -4 -6 -4 -14.4 -10 Z" fill="#fff8ee" strokeWidth={1.8} />
     <path d="M-8 -24 C-5 -27 -1 -28 2 -27.6" stroke="#ffffff" strokeWidth={3} strokeOpacity={0.8} />
   </>
-);
+));
 
-export const NetPile = () => (
+export const NetPile = sized(0.8, () => (
   <>
     <path d="M-48 0 C-50 -12 -40 -18 -34 -20 C-32 -32 -14 -38 -2 -31 C10 -42 32 -34 33 -20 C44 -18 50 -10 47 0 C30 5 -30 5 -48 0 Z" fill="#7fc4ab" />
     <path
@@ -330,12 +331,12 @@ export const NetPile = () => (
       </g>
     ))}
   </>
-);
+));
 
 const ROPE = "#e6cfa0";
 
 /** 갑판에 둥글게 사려 둔 밧줄 */
-export const RopeCoil = () => (
+export const RopeCoil = sized(0.6, () => (
   <>
     {outlined("M36 0 C60 8 74 -4 96 4", ROPE, 6)}
     <path d="M96 -1 c6 0 8 4 6 9 c-4 1 -8 0 -9 -2 Z" fill="#f2c14e" strokeWidth={2} />
@@ -357,10 +358,10 @@ export const RopeCoil = () => (
     <ellipse cx="0" cy="-25.4" rx="25" ry="7" fill={ROPE} strokeWidth={2} />
     <ellipse cx="0" cy="-24.6" rx="16" ry="4.4" fill="#8a6540" strokeWidth={2} />
   </>
-);
+));
 
 /** 테를 두른 나무통 */
-export const Barrel = () => (
+export const Barrel = sized(0.8, () => (
   <>
     <path d="M-24 -2 C-34 -22 -34 -46 -24 -66 H24 C34 -46 34 -22 24 -2 C10 5 -10 5 -24 -2 Z" fill={WOOD} />
     <path d="M-17 1 C-23 -20 -23 -44 -17 -64 M-6 3 C-8 -20 -8 -44 -6 -60 M6 3 C8 -20 8 -44 6 -60 M17 1 C23 -20 23 -44 17 -64" strokeWidth={1.7} strokeOpacity={0.45} />
@@ -378,7 +379,7 @@ export const Barrel = () => (
     <circle cx="4" cy="-32" r="5.4" fill="#8a6a55" strokeWidth={2} />
     <circle cx="4" cy="-32" r="2.2" fill="#d9a878" strokeWidth={1.4} />
   </>
-);
+));
 
 /** 바다와 맞닿은 부두 턱 */
 export const QUAY = (
@@ -614,7 +615,7 @@ export const KiteStand = () => (
 );
 
 /** 비눗방울 놀이. 작은 걸상에 올려 둔 통과 막대다 */
-export const BubbleKit = () => (
+export const BubbleKit = sized(0.62, () => (
   <>
     {outlined("M-15 0 l4 -22 M15 0 l-4 -22 M-13 -9 H13", WOOD, 2.6)}
     <path d="M-24 -30 C-24 -34 24 -34 24 -30 V-25 C24 -21 -24 -21 -24 -25 Z" fill={WOOD_LIGHT} strokeWidth={2.4} />
@@ -636,7 +637,7 @@ export const BubbleKit = () => (
       </g>
     ))}
   </>
-);
+));
 
 const ROCK = "#b9c2b0";
 const ROCK_DARK = "#a3ae9c";

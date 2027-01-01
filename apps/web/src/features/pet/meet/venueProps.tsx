@@ -5,7 +5,7 @@ import { springTo, type ISpring, type IWorld } from "@/features/pet/actor";
 import type { IGarden } from "./garden";
 import type { IKeepsakeCounts } from "./keepsakes";
 import type { TStillKiln } from "./stillKiln";
-import { Campfire, POND, SWING_ROPE, SwingFrame, SwingSeat } from "./venueArt";
+import { Campfire, POND, SWING_HANG, SWING_ROPE, SwingFrame, SwingSeat } from "./venueArt";
 import { Butterfly, Crab, Duck } from "./venueArtCritters";
 import { seeded } from "./random";
 import { drawPiece, flat, glow, runsOf, stand, type IDrawable, type IGlow, type ILook, type IPiece, type ISceneView } from "./venuePieces";
@@ -87,7 +87,7 @@ export const burst =
 
 /** 만질 때마다 한 단계씩 자라고, 다 자란 뒤에 만지면 처음으로 돌아가는 것. 모래성과 눈사람이다 */
 export const staged =
-  (id: string, stages: readonly ReactNode[], doneVerb: string, shadows: readonly [first: number, rest: number] = [20, 40]): TPropMaker =>
+  (id: string, stages: readonly ReactNode[], doneVerb: string, shadows: readonly [first: number, rest: number] = [13, 26]): TPropMaker =>
   kit => {
     const toy = kit.toy(id);
     const pieces = stages.map((node, index) => stand(node, toy.x, toy.ground, shadows[index ? 1 : 0]));
@@ -116,7 +116,7 @@ export const campfire =
   (id: string): TPropMaker =>
   kit => {
     const toy = kit.toy(id);
-    const piece = stand(<Campfire />, toy.x, toy.ground, 30);
+    const piece = stand(<Campfire />, toy.x, toy.ground, 21);
     let isLit = false;
     let sparkIn = 0;
     return {
@@ -126,7 +126,7 @@ export const campfire =
           roll: () => (isLit ? 0 : 1),
           apply(value, world) {
             isLit = value > 0;
-            world.emit(isLit ? "sparkle" : "dust", toy.x, toy.ground - 60);
+            world.emit(isLit ? "sparkle" : "dust", toy.x, toy.ground - 44);
           },
           state: () => (isLit ? 1 : 0),
         },
@@ -136,10 +136,10 @@ export const campfire =
         sparkIn -= dt;
         if (sparkIn > 0) return;
         sparkIn = 0.5;
-        world.emit("sparkle", toy.x + (world.random() - 0.5) * 30, toy.ground - 48, { vy: -90, size: 0.5 });
+        world.emit("sparkle", toy.x + (world.random() - 0.5) * 22, toy.ground - 36, { vy: -90, size: 0.5 });
       },
       drawables: () => [{ ground: piece.ground, draw: ctx => drawPiece(ctx, kit.kiln, piece, kit.now(), isLit ? undefined : UNLIT) }],
-      glows: darkness => (isLit ? [{ x: toy.x, y: toy.ground - 38, ground: toy.ground, r: 190 + Math.sin(kit.now() * 9) * 10, tint: "255, 170, 90", strength: 0.3 + darkness * 0.6 }] : []),
+      glows: darkness => (isLit ? [{ x: toy.x, y: toy.ground - 27, ground: toy.ground, r: 190 + Math.sin(kit.now() * 9) * 10, tint: "255, 170, 90", strength: 0.3 + darkness * 0.6 }] : []),
     };
   };
 
@@ -362,7 +362,7 @@ export const swing =
             drawPiece(ctx, kit.kiln, frame, kit.now());
             for (const [slot, offset] of seat.slots.entries()) {
               ctx.save();
-              ctx.translate(seat.x + offset, foot - 248);
+              ctx.translate(seat.x + offset, foot - SWING_HANG);
               ctx.rotate(-angleOf(slot));
               kit.kiln.draw(ctx, board);
               ctx.restore();

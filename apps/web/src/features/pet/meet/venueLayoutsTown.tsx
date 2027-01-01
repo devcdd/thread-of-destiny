@@ -44,8 +44,8 @@ export const VILLAGE: ILayout = {
     stand(<Gate isLit={isLampTime(sky)} />, 750, 580),
     stand(<Lamp isLit={isLampTime(sky)} />, 236, 600, 16),
     stand(<Lamp isLit={isLampTime(sky)} />, 1776, 600, 16),
-    stand(<Mailbox />, 276, 596, 14),
-    stand(<Bench />, 1250, 604, 66),
+    stand(<Mailbox />, 276, 596, 10),
+    stand(<Bench />, 1250, 604, 42),
     stand(<Cat />, 1360, 640, 20, "cat"),
     pieceOf(<Fountain />, 1000, 668, { y: 692, id: "fountain" }),
     stand(<Sign icon="park" isLeft />, 112, 640, 10),
@@ -180,12 +180,12 @@ export const MARKET: ILayout = {
     stand(<BunStall />, 380, 590, 96),
     stand(<FlowerStall />, 700, 590, 100),
     stand(<Gate isLit={isLampTime(sky)} />, 1000, 590),
-    stand(<Planter />, 884, 596, 44),
-    stand(<Planter leaf="#9ccf9a" />, 1116, 596, 44),
+    stand(<Planter k={0.6} />, 884, 596, 27),
+    stand(<Planter k={0.6} leaf="#9ccf9a" />, 1116, 596, 27),
     stand(<PhotoBooth isLit={isLampTime(sky)} />, 1330, 602, 66),
-    stand(<ClawMachine isLit={isLampTime(sky)} />, 1650, 606, 48),
-    stand(<Crates />, 1846, 600, 50),
-    stand(<Crates />, 176, 606, 50),
+    stand(<ClawMachine isLit={isLampTime(sky)} />, 1650, 606, 36),
+    stand(<Crates />, 1846, 600, 31),
+    stand(<Crates />, 176, 606, 31),
     stand(<StallTable />, 620, 736, 60),
     stand(<StallTable cloth="#8fb4e3" />, 1380, 744, 60),
     stand(<Sign icon="fair" isLeft />, 110, 640, 10),
@@ -204,7 +204,7 @@ export const MARKET: ILayout = {
     [966, 506, 40],
     [1034, 506, 40],
     [1330, 437, 64],
-    [1650, 492, 60],
+    [1650, 520, 48],
   ],
   props: [
     lanterns(MARKET_LINES.flatMap(x => [-100, 0, 100].map(dx => [x + dx, 586 - 250 + Math.abs(dx) * 0.13, 74] as const))),
@@ -217,7 +217,7 @@ export const MARKET: ILayout = {
       world.emit("heart", toy.x, toy.ground - 170, { size: 1.1 });
     }),
     photoFlash("photo"),
-    clawGame("claw", 606 - 158),
+    clawGame("claw", 606 - 118, 0.75),
   ],
 };
 
@@ -237,8 +237,8 @@ export const FAIR: ILayout = {
     stand(<Lamp isLit={isLampTime(sky)} />, 780, 596, 16),
     stand(<Lamp isLit={isLampTime(sky)} />, 1440, 596, 16),
     stand(<Striker />, 870, 606, 44),
-    stand(<Bench />, 1330, 610, 66),
-    stand(<CandyCart />, 1540, 612, 70),
+    stand(<Bench />, 1330, 610, 42),
+    stand(<CandyCart />, 1540, 612, 56),
     stand(<BalloonCart />, 1790, 640, 30),
     stand(<TicketBooth isLit={isLampTime(sky)} />, 1990, 596, 60),
     stand(<Sign icon="beach" isLeft />, 112, 640, 10),
@@ -262,9 +262,9 @@ export const FAIR: ILayout = {
     carousel("carousel"),
     striker("striker"),
     burst("snack", (toy, _, world) => {
-      world.emit("sparkle", toy.x - 20, toy.ground - 150);
-      world.emit("heart", toy.x + 26, toy.ground - 140);
-      for (const side of [-1, 1]) world.emit("crumb", toy.x + side * 12, toy.ground - 110, { vx: side * 30, color: "#f7b2c4" });
+      world.emit("sparkle", toy.x - 16, toy.ground - 120);
+      world.emit("heart", toy.x + 21, toy.ground - 112);
+      for (const side of [-1, 1]) world.emit("crumb", toy.x + side * 10, toy.ground - 88, { vx: side * 30, color: "#f7b2c4" });
     }),
     balloons("balloon"),
     fireworks(),

@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { frondPath } from "./frond";
 import type { TOutdoorId } from "./venueIds";
+import { sized } from "./sized";
 
 /**
  * 만나기 바깥 장소에 놓는 그림 조각. 방 가구처럼 손그림 선으로 읽어 canvas에 그린다(ink.ts).
@@ -50,9 +51,9 @@ export const Lamp = ({ isLit }: { isLit: boolean }) => (
 );
 
 /** 땅에 내려놓은 손잡이 등불의 불꽃 높이 */
-export const LANTERN_FLAME_Y = -24;
+export const LANTERN_FLAME_Y = -12;
 
-export const GroundLantern = ({ isLit }: { isLit: boolean }) => (
+export const GroundLantern = sized(0.5, ({ isLit }: { isLit: boolean }) => (
   <>
     <path d="M-14 -47 C-17 -76 17 -76 14 -47" stroke="#6b4c3c" strokeWidth={3.4} />
     <path d="M-12 -8 C-18 -18 -18 -32 -11 -41 L11 -41 C18 -32 18 -18 12 -8 Z" fill={isLit ? "#ffe39a" : "#dcecf4"} strokeWidth={2} />
@@ -67,9 +68,9 @@ export const GroundLantern = ({ isLit }: { isLit: boolean }) => (
     <path d="M-16 -39 C-15 -46 -8 -50 -4 -51 C-4 -54 4 -54 4 -51 C8 -50 15 -46 16 -39 C8 -37 -8 -37 -16 -39 Z" fill="#8a6654" strokeWidth={2} />
     <path d="M-10 -44 C-7 -46 -4 -47.5 -1 -48" stroke="#b18a72" strokeWidth={2} />
   </>
-);
+));
 
-export const Bench = () => (
+export const Bench = sized(0.64, () => (
   <>
     {[-62, 62].map(x => {
       const side = Math.sign(x);
@@ -88,7 +89,7 @@ export const Bench = () => (
     <path d="M-79 -46 C-40 -49 40 -49 79 -46 L82 -38 C40 -41 -40 -41 -82 -38 Z" fill={WOOD_LIGHT} strokeWidth={2.2} />
     <path d="M-82 -38 C-40 -41 40 -41 82 -38 C84 -35 84 -32 81 -29 C40 -26 -40 -26 -81 -29 C-84 -32 -84 -35 -82 -38 Z" fill={WOOD} strokeWidth={2.2} />
   </>
-);
+));
 
 /** 표지판과 샛길 문에 그리는 가는 곳의 그림. 장소 이름과 같다 */
 export type TSignIcon = TOutdoorId;
@@ -461,7 +462,7 @@ export const Fountain = () => (
 );
 
 /** 우체통. 깃발과 편지는 안 읽은 편지가 있는지에 따라 움직여서 venuePropsKeepsake의 postbox가 그린다 */
-export const Mailbox = () => (
+export const Mailbox = sized(0.68, () => (
   <>
     <path d="M-5.6 -1 L-4.4 -62 L4.4 -62 L5.6 -1 Z" fill={TRUNK} />
     <path d="M-20 2 C-18 -8 -8 -8 -5 -2 C0 -9 10 -8 12 -2 C16 -5 20 -3 20 2 Z" fill={LEAF_DARK} strokeWidth={1.8} />
@@ -471,25 +472,25 @@ export const Mailbox = () => (
     <path d="M0 -66 c-8 -5.6 -12 -9 -12 -14 c0 -4 2.8 -6 5.6 -6 c3 0 5.2 1.6 6.4 4 c1.2 -2.4 3.4 -4 6.4 -4 c2.8 0 5.6 2 5.6 6 c0 5 -4 8.4 -12 14 Z" fill={CREAM} strokeWidth={1.8} />
     <path d="M-26 -98 C-24 -106 -18 -111 -10 -113" stroke="#ffb9ac" strokeWidth={3} />
   </>
-);
+));
 
 /** 우체통 옆의 깃발. 우체통에 단 자리가 (0, 0)이다 */
-export const MailFlag = () => (
+export const MailFlag = sized(0.68, () => (
   <>
     <path d="M-5 0 H0 V-22" strokeWidth={6} />
     <path d="M-5 0 H0 V-22" stroke={YELLOW} strokeWidth={3.2} />
     <path d="M-1 -22 L-1 -34 L13 -28 L-1 -21 Z" fill={YELLOW} strokeWidth={2} />
   </>
-);
+));
 
 /** 우체통 투입구로 나온 편지. 투입구에 걸친 자리가 (0, 0)이고 아래쪽은 통에 들어가 있다 */
-export const MailEnvelope = () => (
+export const MailEnvelope = sized(0.68, () => (
   <>
     <path d="M-15 4 L-12 -16 L14 -14 L12 5 Z" fill="#fffaf2" strokeWidth={1.8} />
     <path d="M-12 -15 L0 -5 L14 -13" strokeWidth={1.5} />
     <path d="M0 -1.6 c-2.6 -1.9 -3.9 -3 -3.9 -4.7 c0 -1.4 1 -2.1 1.9 -2.1 c1 0 1.7 .6 2 1.4 c.3 -.8 1 -1.4 2 -1.4 c.9 0 1.9 .7 1.9 2.1 c0 1.7 -1.3 2.8 -3.9 4.7 Z" fill={CORAL} strokeWidth={1.1} />
   </>
-);
+));
 
 export const POND = { rx: 216, ry: 58 };
 const PEBBLE_TONES = ["#c5cad6", "#d9dde6", "#b9c2b0", "#cfc8bd"];
@@ -531,8 +532,10 @@ export const PoolBank = ({ rx, ry, count = 34, soil = "#b79a6a" }: IPoolBank) =>
   );
 };
 
+const SWING_SIZE = 0.72;
+
 /** 그네 틀. 줄과 발판은 SwingSeat을 틀 위쪽 가로대에 달아 따로 흔든다 */
-export const SwingFrame = () => (
+export const SwingFrame = sized(SWING_SIZE, () => (
   <>
     {[1, -1].map(side => (
       <g key={side} transform={`scale(${side} 1)`}>
@@ -559,24 +562,29 @@ export const SwingFrame = () => (
       </g>
     ))}
   </>
-);
+));
 
-export const SWING_ROPE = 196;
+/** 줄이기 전 그림에서 줄의 길이 */
+const ROPE = 210;
+/** 매단 곳에서 발판까지의 길이 */
+export const SWING_ROPE = ROPE * SWING_SIZE;
+/** 매단 곳이 바닥에서 떨어진 높이 */
+export const SWING_HANG = 248 * SWING_SIZE;
 
 /** 그네 한 자리. 가로대에 매단 곳이 (0, 0)이다 */
-export const SwingSeat = () => (
+export const SwingSeat = sized(SWING_SIZE, () => (
   <>
-    <path d={`M-17 0 L-20 ${SWING_ROPE + 3} M17 0 L20 ${SWING_ROPE + 3}`} strokeWidth={5.4} />
-    <path d={`M-17 0 L-20 ${SWING_ROPE + 3} M17 0 L20 ${SWING_ROPE + 3}`} stroke="#ecd2a2" strokeWidth={3} />
-    <path d={Array.from({ length: 15 }, (_, index) => 8 + index * 12.6).map(y => `M${-18 - (y / SWING_ROPE) * 3} ${y} l2.4 3 M${16 + (y / SWING_ROPE) * 3} ${y} l2.4 3`).join(" ")} stroke="#b98a55" strokeWidth={1.3} />
-    <path d={`M-29 ${SWING_ROPE} C-10 ${SWING_ROPE - 1.6} 10 ${SWING_ROPE - 1.6} 29 ${SWING_ROPE} C31 ${SWING_ROPE + 4} 31 ${SWING_ROPE + 8} 29 ${SWING_ROPE + 11} C10 ${SWING_ROPE + 12.6} -10 ${SWING_ROPE + 12.6} -29 ${SWING_ROPE + 11} C-31 ${SWING_ROPE + 8} -31 ${SWING_ROPE + 4} -29 ${SWING_ROPE} Z`} fill={CORAL} />
-    <path d={`M-24 ${SWING_ROPE + 3.4} H10`} stroke="#ffb7a8" strokeWidth={2.4} />
-    <circle cx="-20" cy={SWING_ROPE + 5} r="3" fill="#ecd2a2" strokeWidth={1.6} />
-    <circle cx="20" cy={SWING_ROPE + 5} r="3" fill="#ecd2a2" strokeWidth={1.6} />
+    <path d={`M-17 0 L-20 ${ROPE + 3} M17 0 L20 ${ROPE + 3}`} strokeWidth={5.4} />
+    <path d={`M-17 0 L-20 ${ROPE + 3} M17 0 L20 ${ROPE + 3}`} stroke="#ecd2a2" strokeWidth={3} />
+    <path d={Array.from({ length: 16 }, (_, index) => 8 + index * 12.6).map(y => `M${-18 - (y / ROPE) * 3} ${y} l2.4 3 M${16 + (y / ROPE) * 3} ${y} l2.4 3`).join(" ")} stroke="#b98a55" strokeWidth={1.3} />
+    <path d={`M-29 ${ROPE} C-10 ${ROPE - 1.6} 10 ${ROPE - 1.6} 29 ${ROPE} C31 ${ROPE + 4} 31 ${ROPE + 8} 29 ${ROPE + 11} C10 ${ROPE + 12.6} -10 ${ROPE + 12.6} -29 ${ROPE + 11} C-31 ${ROPE + 8} -31 ${ROPE + 4} -29 ${ROPE} Z`} fill={CORAL} />
+    <path d={`M-24 ${ROPE + 3.4} H10`} stroke="#ffb7a8" strokeWidth={2.4} />
+    <circle cx="-20" cy={ROPE + 5} r="3" fill="#ecd2a2" strokeWidth={1.6} />
+    <circle cx="20" cy={ROPE + 5} r="3" fill="#ecd2a2" strokeWidth={1.6} />
   </>
-);
+));
 
-export const PicnicMat = ({ color = PINK }: { color?: string }) => (
+export const PicnicMat = sized(0.7, ({ color = PINK }: { color?: string }) => (
   <>
     <path d={Array.from({ length: 11 }, (_, i) => `M${-119 + i * 1.5} ${-24 + i * 5.2} l-7 1 M${106 + i * 2.2} ${-28 + i * 5.2} l7 -1`).join(" ")} strokeWidth={4} strokeOpacity={0.7} />
     <path d={Array.from({ length: 11 }, (_, i) => `M${-119 + i * 1.5} ${-24 + i * 5.2} l-7 1 M${106 + i * 2.2} ${-28 + i * 5.2} l7 -1`).join(" ")} stroke="#fff8ee" strokeWidth={2.2} />
@@ -599,7 +607,7 @@ export const PicnicMat = ({ color = PINK }: { color?: string }) => (
       <path d="M4 -6 C5 -8 7 -8.6 9 -8" stroke="#ffffff" strokeWidth={1.8} />
     </g>
   </>
-);
+));
 
 /** 버들로 엮은 바구니 몸통. 폭은 위가 54, 아래가 42다 */
 export const Wicker = () => (
@@ -610,7 +618,7 @@ export const Wicker = () => (
   </>
 );
 
-export const Basket = () => (
+export const Basket = sized(0.62, () => (
   <>
     <path d="M-20 -28 C-18 -55 18 -55 20 -28" stroke="#8a5a3c" strokeWidth={5.4} />
     <path d="M-20 -28 C-18 -55 18 -55 20 -28" stroke="#d79f66" strokeWidth={2.8} />
@@ -618,9 +626,9 @@ export const Basket = () => (
     <path d="M-30 -29 C-16 -39 16 -39 30 -29 C28 -21 22 -17 18 -22 C14 -15 8 -17 5 -22 C2 -16 -4 -16 -7 -22 C-11 -16 -17 -17 -19 -22 C-23 -18 -28 -22 -30 -29 Z" fill={CORAL} strokeWidth={2} />
     <path d="M-20 -29 h0.01 M-10 -32 h0.01 M0 -33 h0.01 M10 -32 h0.01 M20 -29 h0.01 M-14 -25 h0.01 M-2 -26 h0.01 M10 -26 h0.01" stroke={CREAM} strokeWidth={3} />
   </>
-);
+));
 
-export const Ball = () => (
+export const Ball = sized(0.625, () => (
   <>
     <circle cx="0" cy="-16" r="16" fill="#ffffff" strokeWidth={2.2} />
     <g fill={CORAL} strokeWidth={1.4}>
@@ -631,7 +639,7 @@ export const Ball = () => (
     </g>
     <path d="M0 -23.4 V-28 M6.8 -18.4 L11 -21 M4.2 -10.4 L8 -8 M-4.2 -10.4 L-8 -8 M-6.8 -18.4 L-11 -21" strokeWidth={1.3} strokeOpacity={0.4} />
   </>
-);
+));
 
 export const BeachBall = () => (
   <>
@@ -643,7 +651,7 @@ export const BeachBall = () => (
 );
 
 /** 파라솔. 기둥 밑이 (0, 0)이다 */
-export const Parasol = () => (
+export const Parasol = sized(0.7, () => (
   <>
     <path d="M-5 0 L-3.6 -226 L3.6 -226 L5 0 Z" fill="#fff4e4" />
     <path d="M-4 -30 L4.4 -38 M-4 -62 L4.2 -70 M-4 -94 L4 -102 M-4 -126 L4 -134 M-3.6 -158 L4 -166 M-3.6 -190 L3.8 -198" stroke={CORAL} strokeWidth={5} />
@@ -658,10 +666,10 @@ export const Parasol = () => (
     <path d="M-26 3 C-22 -9 -8 -14 2 -12 C14 -13 24 -6 27 3 C12 6 -12 6 -26 3 Z" fill="#ecd09a" strokeWidth={2.2} />
     <path d="M-12 -4 v.1 M4 -6 v.1 M14 -2 v.1" stroke="#c9a35f" strokeWidth={2.4} />
   </>
-);
+));
 
 /** 모래성. stage가 오를수록 커진다. 0이면 양동이와 삽만 있다 */
-export const Castle = ({ stage }: { stage: number }) => (
+export const Castle = sized(0.62, ({ stage }: { stage: number }) => (
   <>
     {stage === 0 && (
       <>
@@ -715,7 +723,7 @@ export const Castle = ({ stage }: { stage: number }) => (
       </>
     )}
   </>
-);
+));
 
 /** 뒤에 있는 잎부터 적는다. 굽는 점, 끝, 작은 잎의 길이, 색이다 */
 const PALM_FRONDS = [
@@ -773,7 +781,7 @@ const FIRE_STONES = [
 ] as const;
 
 /** 모닥불. 불꽃(flame, flame-b)은 켰을 때만 그린다 */
-export const Campfire = () => (
+export const Campfire = sized(0.7, () => (
   <>
     <ellipse cx="0" cy="0" rx="36" ry="9" fill="#7d6a5e" strokeWidth={2.2} />
     {[
@@ -788,8 +796,8 @@ export const Campfire = () => (
         </g>
       </g>
     ))}
-    <path data-part="flame" d="M-2 -6 C-26 -10 -30 -32 -18 -48 C-17 -40 -14 -37 -10 -36 C-14 -56 -4 -72 6 -82 C4 -68 14 -60 17 -48 C20 -51 21 -55 21 -59 C32 -40 26 -10 -2 -6 Z" fill="#f28a4a" />
-    <path data-part="flame-b" d="M-1 -8 C-16 -12 -16 -27 -8 -37 C-7 -31 -4 -30 -2 -30 C-4 -42 2 -50 6 -56 C6 -46 14 -40 14 -28 C14 -16 8 -10 -1 -8 Z" fill={YELLOW} strokeWidth={2} />
+    <path data-part="flame@0,-7" d="M-2 -6 C-26 -10 -30 -32 -18 -48 C-17 -40 -14 -37 -10 -36 C-14 -56 -4 -72 6 -82 C4 -68 14 -60 17 -48 C20 -51 21 -55 21 -59 C32 -40 26 -10 -2 -6 Z" fill="#f28a4a" />
+    <path data-part="flame-b@0,-8.4" d="M-1 -8 C-16 -12 -16 -27 -8 -37 C-7 -31 -4 -30 -2 -30 C-4 -42 2 -50 6 -56 C6 -46 14 -40 14 -28 C14 -16 8 -10 -1 -8 Z" fill={YELLOW} strokeWidth={2} />
     {FIRE_STONES.map(([x, y, rx, ry, tone]) => (
       <g key={`${x}${y}`}>
         <path d={`M${x - rx} ${y + 1} C${x - rx} ${y - ry} ${x - rx * 0.3} ${y - ry * 1.1} ${x + rx * 0.2} ${y - ry} C${x + rx} ${y - ry * 0.8} ${x + rx * 1.1} ${y + ry * 0.6} ${x + rx * 0.7} ${y + ry * 0.7} C${x} ${y + ry} ${x - rx} ${y + ry * 0.8} ${x - rx} ${y + 1} Z`} fill={tone ? STONE_LIGHT : STONE} strokeWidth={2.2} />
@@ -797,7 +805,7 @@ export const Campfire = () => (
       </g>
     ))}
   </>
-);
+));
 
 export const Log = () => (
   <>
@@ -825,14 +833,14 @@ export const Boat = () => (
   </>
 );
 
-export const Shell = ({ color = "#f7c6d3" }: { color?: string }) => (
+export const Shell = sized(0.8, ({ color = "#f7c6d3" }: { color?: string }) => (
   <>
     <path d="M-4 -1 C-11 -2 -17 -8 -16 -13 C-15 -17 -10 -17 -8.5 -19 C-6 -22 -2 -20.5 0 -22 C2 -20.5 6 -22 8.5 -19 C10 -17 15 -17 16 -13 C17 -8 11 -2 4 -1 Z" fill={color} strokeWidth={2} />
     <path d="M0 -3 V-19 M-2.6 -3 L-7.6 -16 M2.6 -3 L7.6 -16 M-4.6 -3 L-13 -11 M4.6 -3 L13 -11" strokeWidth={1.4} strokeOpacity={0.4} />
     <path d="M-7 0 C-8 -4 8 -4 7 0 C5 2.4 -5 2.4 -7 0 Z" fill={color} strokeWidth={1.8} />
     <path d="M-11 -12.5 C-10 -15 -8 -15.6 -6 -16.6" stroke="#ffffff" strokeWidth={2} strokeOpacity={0.7} />
   </>
-);
+));
 
 
 /** 멀리 떠 있는 돛단배. 물에 닿는 가운데가 (0, 0)이다 */

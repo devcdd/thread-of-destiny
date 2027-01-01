@@ -98,11 +98,11 @@ export const locks = (spots: IHangerLook["spots"]) =>
     },
   });
 
-/** 우체통 투입구의 높이와 편지가 드나드는 길이. 우체통 그림(Mailbox)의 좌표다 */
-const SLOT_Y = -95;
-const SLIDE = 18;
+/** 우체통 투입구의 높이와 편지가 드나드는 길이. 우체통의 밑에서 잰다 */
+const SLOT_Y = -65;
+const SLIDE = 12;
 /** 깃발을 단 자리와 내렸을 때의 각도 */
-const [FLAG_X, FLAG_Y] = [37, -76];
+const [FLAG_X, FLAG_Y] = [25, -52];
 const FLAG_DOWN = 2.6;
 /** 새 편지가 투입구 위에서 내려오기 시작하는 높이를 편지가 나온 정도로 적은 것 */
 const ABOVE = 2.8;
@@ -129,8 +129,8 @@ export const postbox = (): TPropMaker => kit => {
         Object.assign(raised, { p: goal(), v: 0 });
       } else if (hasNew) {
         Object.assign(out, { p: ABOVE, v: 0 });
-        world.emit("heart", toy.x, toy.ground - 124, { size: 1.1 });
-        world.emit("sparkle", toy.x + 18, toy.ground - 100);
+        world.emit("heart", toy.x, toy.ground - 96, { size: 1.1 });
+        world.emit("sparkle", toy.x + 14, toy.ground - 74);
       }
     },
     update(dt) {

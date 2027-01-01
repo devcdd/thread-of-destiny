@@ -166,7 +166,7 @@ const createOutdoor = (venue: IVenue, look: ILook, isStill: boolean): IScene => 
   const flats = layout.flats(look);
   const lanterns = layout.lanterns ?? [];
   const isLampOn = isLampTime(look.sky);
-  const stands = [...layout.stands(look), ...lanterns.map(({ x, ground }) => stand(<GroundLantern isLit={isLampOn} />, x, ground, 20))];
+  const stands = [...layout.stands(look), ...lanterns.map(({ x, ground }) => stand(<GroundLantern isLit={isLampOn} />, x, ground, 11))];
   const fronts = layout.fronts();
   const hangs = layout.hangs?.() ?? [];
   const boats = layout.boats?.(look) ?? [];
@@ -206,7 +206,7 @@ const createOutdoor = (venue: IVenue, look: ILook, isStill: boolean): IScene => 
   const ballToy = venue.toys.find(toy => toy.kind === "ball");
   const ball: IBall | undefined = ballToy && { x: ballToy.x, ground: ballToy.ground, vx: 0, vg: 0, lift: 0, vz: 0, angle: 0 };
   const ballArt = ballToy && runsOf(layout.ball?.node ?? <Ball />).inks;
-  const ballRadius = layout.ball?.radius ?? 16;
+  const ballRadius = layout.ball?.radius ?? 10;
 
   /** 해와 달이 떠 있는 자리 */
   const orbXOf = (view: ISceneView) => view.left + (view.right - view.left) * 0.78;
@@ -348,7 +348,7 @@ const createOutdoor = (venue: IVenue, look: ILook, isStill: boolean): IScene => 
     const near = 1 / (1 + ball.lift / 90);
     ctx.fillStyle = `rgba(48, 38, 60, ${0.16 * near})`;
     ctx.beginPath();
-    ctx.ellipse(ball.x, ball.ground + 1, ballRadius * (0.7 + near * 0.3), 5, 0, 0, Math.PI * 2);
+    ctx.ellipse(ball.x, ball.ground + 1, ballRadius * (0.7 + near * 0.3), ballRadius * 0.28, 0, 0, Math.PI * 2);
     ctx.fill();
     ctx.save();
     ctx.translate(ball.x, ball.ground - ball.lift - ballRadius);
@@ -367,7 +367,7 @@ const createOutdoor = (venue: IVenue, look: ILook, isStill: boolean): IScene => 
       for (const [x, y, r] of layout.windows) glows.push({ x, y, r, tint: "255, 214, 126", strength: strength * 0.8 });
       for (const { x, ground } of lanterns) {
         const flicker = strength * (0.94 + Math.sin(air * 5.3 + x) * 0.04 + Math.sin(air * 8.9 + x * 2) * 0.03);
-        glows.push({ x, y: ground + LANTERN_FLAME_Y, ground, r: 78, tint: "255, 176, 92", strength: flicker * 0.8 }, { x, y: ground + LANTERN_FLAME_Y, ground, r: 30, tint: "255, 214, 140", strength: flicker * 2 });
+        glows.push({ x, y: ground + LANTERN_FLAME_Y, ground, r: 78, tint: "255, 176, 92", strength: flicker * 0.8 }, { x, y: ground + LANTERN_FLAME_Y, ground, r: 20, tint: "255, 214, 140", strength: flicker * 2 });
       }
     }
     for (const prop of props) if (prop.glows) glows.push(...prop.glows(dim));

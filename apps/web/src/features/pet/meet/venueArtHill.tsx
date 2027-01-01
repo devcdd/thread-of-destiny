@@ -1,5 +1,6 @@
 import { frondPath } from "./frond";
 import { Blush, Eyes } from "./venueArtCritters";
+import { sized } from "./sized";
 
 /**
  * 숲속, 캠핑장, 전망대, 눈밭, 온천에 놓는 그림 조각. venueArt.tsx와 같은 손그림 선으로 읽는다.
@@ -131,7 +132,7 @@ export const MossLog = () => (
   </>
 );
 
-export const Acorn = () => (
+export const Acorn = sized(0.75, () => (
   <>
     <path d="M-8 -10 C-9 -2 -4 2 0 4.4 C4 2 9 -2 8 -10 Z" fill="#d9a066" strokeWidth={2} />
     <path d="M-4 -7 C-4.6 -4 -3.6 -1.6 -2 0" stroke="#ffe2b4" strokeWidth={2.2} />
@@ -139,7 +140,7 @@ export const Acorn = () => (
     <path d="M-7 -12 l3 -3 M-2 -10 l3 -3 M4 -11 l3 -3 M-3 -16 l2.4 -2.4 M3 -16 l2 -2" strokeWidth={1.4} strokeOpacity={0.45} />
     <path d="M0 -20 C0 -24 2 -25 4 -26" strokeWidth={3.4} />
   </>
-);
+));
 
 const FERN_LEAVES = [
   [[-6, -34], [-10, -56], "#5f9f62"],
@@ -195,7 +196,7 @@ export const Tent = ({ isLit }: { isLit: boolean }) => (
 );
 
 /** 접이식 의자 */
-export const CampChair = ({ color = BLUE }: { color?: string }) => (
+export const CampChair = sized(0.8, ({ color = BLUE }: { color?: string }) => (
   <>
     <path d="M-20 0 L18 -34 M20 0 L-18 -34 M-20 -34 L-24 -76 M20 -34 L24 -76" stroke={STEEL} strokeWidth={4} />
     <path d="M-21 -36 C-22 -50 -23 -64 -24 -73 C-10 -68 10 -68 24 -73 C23 -64 22 -50 21 -36 Z" fill={color} strokeWidth={2.2} />
@@ -204,10 +205,10 @@ export const CampChair = ({ color = BLUE }: { color?: string }) => (
     <path d="M-30 -50 h10 M20 -50 h10" stroke={WOOD_LIGHT} strokeWidth={5.4} />
     <path d="M-27 -48 L-24 -30 M27 -48 L24 -30" stroke={STEEL} strokeWidth={3} />
   </>
-);
+));
 
 /** 받침대에 세워 둔 기타 */
-export const Guitar = () => (
+export const Guitar = sized(0.58, () => (
   <>
     <path d="M-18 1 L0 -34 L18 1 M0 -34 L4 2" strokeWidth={6} />
     <path d="M-18 1 L0 -34 L18 1 M0 -34 L4 2" stroke="#8a8f9c" strokeWidth={3} />
@@ -226,10 +227,10 @@ export const Guitar = () => (
       <path d="M12 -22 C13 -17 11 -13 7 -11" stroke="#ffffff" strokeOpacity={0.6} strokeWidth={2.4} />
     </g>
   </>
-);
+));
 
-/** 랜턴을 거는 갈고리 장대. 갈고리 끝은 (26, -132)다 */
-export const LanternPole = () => (
+/** 랜턴을 거는 갈고리 장대. 갈고리 끝은 줄인 뒤의 좌표로 (22, -112)다 */
+export const LanternPole = sized(0.85, () => (
   <>
     <path d="M0 0 V-130 C0 -152 26 -152 26 -132" strokeWidth={8.4} />
     <path d="M0 0 V-130 C0 -152 26 -152 26 -132" stroke="#8b96b4" strokeWidth={4.4} />
@@ -238,10 +239,10 @@ export const LanternPole = () => (
     <path d="M0 -112 C12 -112 16 -120 14 -128" stroke="#8b96b4" strokeWidth={2.2} />
     <path d="M-14 2 C-15 -7 -5 -9 -2 -5 C2 -11 15 -8 14 2 C6 5 -6 5 -14 2 Z" fill={STONE} strokeWidth={2.2} />
   </>
-);
+));
 
 /** 캠핑 랜턴. 매단 곳이 (0, 0)이다 */
-export const CampLantern = ({ isLit }: { isLit: boolean }) => (
+export const CampLantern = sized(0.62, ({ isLit }: { isLit: boolean }) => (
   <>
     <path d="M-9 14 C-12 -2 12 -2 9 14" strokeWidth={2.2} />
     <path d="M-6 8 C-5 4 5 4 6 8 L11 15 L-11 15 Z" fill={CORAL} strokeWidth={2} />
@@ -251,7 +252,7 @@ export const CampLantern = ({ isLit }: { isLit: boolean }) => (
     <path d="M-11 35 L11 35 L13 43 C5 45 -5 45 -13 43 Z" fill={CORAL} strokeWidth={2} />
     <path d="M-10.6 38.6 C-4 40 4 40 10.6 38.6" stroke={YELLOW} strokeWidth={1.9} />
   </>
-);
+));
 
 /** 캠핑카. 밤에는 창에 불이 켜진다 */
 export const Camper = ({ isLit }: { isLit: boolean }) => (
@@ -297,7 +298,7 @@ export const Camper = ({ isLit }: { isLit: boolean }) => (
 );
 
 /** 쌓아 둔 장작 */
-export const Firewood = () => (
+export const Firewood = sized(0.7, () => (
   <>
     {[
       [0, -52],
@@ -314,9 +315,9 @@ export const Firewood = () => (
       </g>
     ))}
   </>
-);
+));
 
-export const Cooler = () => (
+export const Cooler = sized(0.6, () => (
   <>
     <path d="M-27 0 L-28 -30 L28 -30 L27 0 C14 3 -14 3 -27 0 Z" fill={BLUE} />
     <path d="M-27 -8 C-14 -5 14 -5 27 -8" stroke="#fff7ea" strokeWidth={4} />
@@ -327,17 +328,17 @@ export const Cooler = () => (
     <path d="M-5 -32 h10 v9 c0 3 -10 3 -10 0 Z" fill={YELLOW} strokeWidth={1.8} />
     <path d="M-16 -19 v8 M-20 -15 h8 M-19 -18 l6 6 M-13 -18 l-6 6" stroke="#eaf4ff" strokeWidth={1.8} />
   </>
-);
+));
 
 /** 누워서 별을 보는 베개 */
-export const Pillow = ({ color = LAVENDER }: { color?: string }) => (
+export const Pillow = sized(0.72, ({ color = LAVENDER }: { color?: string }) => (
   <>
     <path d="M-27 -1 C-30 -5 -27 -8 -24 -8 C-22 -15 -12 -16 0 -16 C12 -16 22 -15 24 -8 C27 -8 30 -5 27 -1 C28 3 24 5 21 3 C10 6 -10 6 -21 3 C-24 5 -28 3 -27 -1 Z" fill={color} strokeWidth={2.4} />
     <path d="M-19 -9 C-12 -12.4 -4 -13 4 -12.8" stroke="#ffffff" strokeWidth={2.4} strokeOpacity={0.8} />
     <path d="M-20 -1 C-10 2 10 2 20 -1" stroke="#ffffff" strokeWidth={1.8} strokeDasharray="3 4" />
     <path d="M0 -3.4 c-3.6 -2.6 -5 -4 -5 -6 c0 -1.8 1.2 -2.6 2.4 -2.6 c1.4 0 2.2 0.8 2.6 1.8 c0.4 -1 1.2 -1.8 2.6 -1.8 c1.2 0 2.4 0.8 2.4 2.6 c0 2 -1.4 3.4 -5 6 Z" fill="#ffffff" stroke="none" />
   </>
-);
+));
 
 /** 멀리 겹쳐 보이는 산줄기 한 줄. line은 M으로 시작하는 윗선이고, 이어 붙는 자리에 세로 선이 생기지 않게 채움과 선을 따로 그린다 */
 const ridge = (line: string, fill: string) => <path d={`${line} L1700 600 L-40 600 Z`} fill={fill} stroke="none" />;
@@ -866,7 +867,7 @@ export const FootBath = () => (
 );
 
 /** 나무 바가지와 물통 */
-export const Bucket = () => (
+export const Bucket = sized(0.62, () => (
   <>
     <path d="M-23 0 L-27 -34 C-14 -28 14 -28 27 -34 L23 0 C10 4 -10 4 -23 0 Z" fill={WOOD_LIGHT} />
     <path d="M-14 1 L-16 -30 M-4.6 2 L-5 -29 M5 2 L5.4 -29 M14 1 L16 -30" strokeWidth={1.5} strokeOpacity={0.4} />
@@ -880,10 +881,10 @@ export const Bucket = () => (
     <path d="M34 -68 C34 -53 58 -53 58 -68 Z" fill={WOOD} strokeWidth={2.2} />
     <ellipse cx="46" cy="-68" rx="12" ry="3.6" fill="#8d5f3f" strokeWidth={1.8} />
   </>
-);
+));
 
 /** 온천 달걀 바구니. 김(bob)이 오른다 */
-export const EggBasket = () => (
+export const EggBasket = sized(0.8, () => (
   <>
     <path d="M-21 0 L-16 -20 M21 0 L16 -20" strokeWidth={7} />
     <path d="M-21 0 L-16 -20 M21 0 L16 -20" stroke="#a9714b" strokeWidth={4} />
@@ -906,7 +907,7 @@ export const EggBasket = () => (
       <path d="M-8 -64 c-5 -7 5 -11 0 -18 M8 -64 c-5 -7 5 -11 0 -18" />
     </g>
   </>
-);
+));
 
 /** 수건을 널어 둔 걸이 */
 export const TowelRack = () => (

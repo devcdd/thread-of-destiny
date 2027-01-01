@@ -1,5 +1,6 @@
 import { Wicker } from "./venueArt";
 import { Blush, Eye, Eyes } from "./venueArtCritters";
+import { sized } from "./sized";
 
 /**
  * 벚꽃길, 목장, 호숫가에 놓는 그림 조각. venueArt.tsx와 같은 손그림 선으로 읽는다.
@@ -129,7 +130,7 @@ export const StoneLantern = ({ isLit }: { isLit: boolean }) => (
   </>
 );
 
-export const PetalBasket = () => (
+export const PetalBasket = sized(0.6, () => (
   <>
     <path d="M-25 -28 C-26 -66 26 -66 25 -28" stroke="#8a5a3c" strokeWidth={5.4} />
     <path d="M-25 -28 C-26 -66 26 -66 25 -28" stroke="#d79f66" strokeWidth={2.8} />
@@ -141,7 +142,7 @@ export const PetalBasket = () => (
     <path d="M38 -5 C41 -10 50 -8 48 -3 C45 1 38 0 38 -5 Z" fill={PETAL} strokeWidth={1.6} />
     <path d="M-50 -3 C-48 -8 -39 -7 -40 -2 C-42 2 -50 1 -50 -3 Z" fill={PETAL_LIGHT} strokeWidth={1.6} />
   </>
-);
+));
 
 /** 빨간 헛간. 다락 창은 바닥에서 192만큼 위다 */
 export const Barn = ({ isLit }: { isLit: boolean }) => (
@@ -209,7 +210,7 @@ export const WindmillBlades = () => (
 );
 
 /** 나란히 놓은 건초 두 덩이. 위에 앉는다 */
-export const HayBales = () => (
+export const HayBales = sized(0.68, () => (
   <>
     <path d="M-84 0 l-10 -3 M-82 -8 l-12 -6 M-80 -22 l-10 -6 M80 0 l12 -4 M82 -10 l11 -4 M80 -24 l10 -5 M-20 -47 l-4 -8 M30 -47 l5 -8 M-50 -47 l-6 -7 M58 -47 l3 -8" stroke="#e2b84c" strokeWidth={2.8} />
     {[-40, 40].map((x, index) => (
@@ -227,7 +228,7 @@ export const HayBales = () => (
       </g>
     ))}
   </>
-);
+));
 
 const STRAWS = Array.from({ length: 64 }, (_, index) => {
   const down = ((index * 0.7549 + 0.2) % 1) ** 0.7;
@@ -572,12 +573,14 @@ export const RodStand = () => (
     <circle cx="18" cy="-17" r="4" fill={CORAL} strokeWidth={1.8} />
     <path d="M18 -17 L9 -9" strokeWidth={4.4} />
     <circle cx="8" cy="-8" r="3" fill="#f2c14e" strokeWidth={1.6} />
-    <path d="M41 -28 C41 -50 71 -50 71 -28" strokeWidth={5} />
-    <path d="M41 -28 C41 -50 71 -50 71 -28" stroke={STONE_LIGHT} strokeWidth={2.4} />
-    <path d="M50 -28 C48 -38 54 -44 60 -40 C62 -46 68 -44 67 -38 C64 -36 62 -32 62 -28 Z" fill="#f08a7c" strokeWidth={2} />
-    <path d="M43 1 L38 -26 H74 L69 1 C60 4 52 4 43 1 Z" fill={BLUE} />
-    <path d="M36 -29 H76 V-23 H36 Z" fill="#b9d2f2" strokeWidth={2.2} />
-    <path d="M41 -12 C50 -9 62 -9 71 -12" stroke="#fff8ee" strokeWidth={4} />
-    <path d="M44 -18 V-15" stroke="#ffffff" strokeWidth={3} />
+    <g transform="translate(17 0) scale(0.7)">
+      <path d="M41 -28 C41 -50 71 -50 71 -28" strokeWidth={5} />
+      <path d="M41 -28 C41 -50 71 -50 71 -28" stroke={STONE_LIGHT} strokeWidth={2.4} />
+      <path d="M50 -28 C48 -38 54 -44 60 -40 C62 -46 68 -44 67 -38 C64 -36 62 -32 62 -28 Z" fill="#f08a7c" strokeWidth={2} />
+      <path d="M43 1 L38 -26 H74 L69 1 C60 4 52 4 43 1 Z" fill={BLUE} />
+      <path d="M36 -29 H76 V-23 H36 Z" fill="#b9d2f2" strokeWidth={2.2} />
+      <path d="M41 -12 C50 -9 62 -9 71 -12" stroke="#fff8ee" strokeWidth={4} />
+      <path d="M44 -18 V-15" stroke="#ffffff" strokeWidth={3} />
+    </g>
   </>
 );

@@ -135,8 +135,8 @@ const stretch = (ctx: CanvasRenderingContext2D, y: number, sx: number, sy: numbe
 const SWAYS: Record<string, (ctx: CanvasRenderingContext2D, t: number, x: number, y: number) => void> = {
   wag: (ctx, t) => turn(ctx, 16, -6, Math.sin(t * 2.6) * 0.22),
   frond: (ctx, t) => turn(ctx, 50, -262, Math.sin(t * 1.1) * 0.035),
-  flame: (ctx, t) => stretch(ctx, -10, 1 + Math.sin(t * 13) * 0.08, 1 + Math.sin(t * 9) * 0.14),
-  "flame-b": (ctx, t) => stretch(ctx, -12, 1 + Math.sin(t * 15 + 1) * 0.1, 1 + Math.sin(t * 11 + 2) * 0.18),
+  flame: (ctx, t, _, y) => stretch(ctx, y, 1 + Math.sin(t * 13) * 0.08, 1 + Math.sin(t * 9) * 0.14),
+  "flame-b": (ctx, t, _, y) => stretch(ctx, y, 1 + Math.sin(t * 15 + 1) * 0.1, 1 + Math.sin(t * 11 + 2) * 0.18),
   flap: (ctx, t) => ctx.scale(0.25 + Math.abs(Math.sin(t * 13)) * 0.75, 1),
   legs: (ctx, t) => ctx.translate(Math.sin(t * 16) * 1.6, 0),
   hang: (ctx, t, x, y) => turn(ctx, x, y, Math.sin(t * 1.5 + x * 0.05) * 0.09),

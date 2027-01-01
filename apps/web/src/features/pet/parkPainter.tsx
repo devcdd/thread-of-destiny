@@ -76,7 +76,7 @@ const stain = (pen: TPen, x: number, y: number, r: number, color: string) => {
 const LAMP_SIZE = 0.6;
 
 /** 나무와 덤불은 줄여서만 쓴다. 쓰는 것 가운데 가장 큰 크기로 굽는다 */
-const SHEET_SCALES = new Map<unknown, number>([[BigTree, 0.5], [Bush, 0.8], [Bench, 0.52], [Fence, 0.5], [Lamp, LAMP_SIZE], [Rock, 0.5], [Overhang, 0.72]]);
+const SHEET_SCALES = new Map<unknown, number>([[BigTree, 0.5], [Bush, 0.8], [Bench, 0.8125], [Fence, 0.5], [Lamp, LAMP_SIZE], [Rock, 0.5], [Overhang, 0.72]]);
 
 interface IStanding {
   node: ReactElement;
@@ -198,7 +198,7 @@ export const PARK_LAMPS = LAMPS.map(({ x, ground }) => ({ x, y: ground + LAMP_GL
 const TREES: readonly IStanding[] = [
   { node: <BigTree />, x: 64, ground: 244, k: 0.5, shadow: 44 },
   { node: <Bush k={1} />, x: 118, ground: 247, k: 0.46, shadow: 24 },
-  { node: <Bench />, x: 196, ground: 254, k: 0.52, shadow: 42 },
+  { node: <Bench />, x: 196, ground: 254, k: 0.8125, shadow: 42 },
   { node: <BigTree />, x: 300, ground: 238, k: 0.36, shadow: 30 },
   ...LAMPS.map(lamp => ({ node: <Lamp isLit={false} />, ...lamp, k: LAMP_SIZE, shadow: 13 })),
   { node: <BigTree leaf="#b5dc84" />, x: 486, ground: 243, k: 0.46, shadow: 40 },

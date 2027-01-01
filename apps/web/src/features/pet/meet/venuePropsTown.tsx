@@ -259,9 +259,9 @@ export const striker =
 
 const CLAW_SECONDS = 1.7;
 
-/** 인형 뽑기. 집게가 내려갔다 올라오고, 뽑았는지는 누른 쪽이 정한 값(1이면 뽑음)을 따른다. top은 집게를 매단 높이다 */
+/** 인형 뽑기. 집게가 내려갔다 올라오고, 뽑았는지는 누른 쪽이 정한 값(1이면 뽑음)을 따른다. top은 집게를 매단 높이, k는 기계를 줄인 배율이다 */
 export const clawGame =
-  (id: string, top: number): TPropMaker =>
+  (id: string, top: number, k: number): TPropMaker =>
   kit => {
     const toy = kit.toy(id);
     let age = 10;
@@ -301,27 +301,31 @@ export const clawGame =
           ground: toy.ground - 1,
           draw(ctx) {
             const sway = age < CLAW_SECONDS ? Math.sin(age * 9) * 3 : 0;
-            const end = top + ropeOf();
+            const end = ropeOf();
+            ctx.save();
+            ctx.translate(toy.x, top);
+            ctx.scale(k, k);
             ctx.strokeStyle = STEEL;
             ctx.lineCap = "round";
             ctx.lineJoin = "round";
             ctx.lineWidth = 2.4;
             ctx.beginPath();
-            ctx.moveTo(toy.x, top);
-            ctx.lineTo(toy.x + sway, end);
-            ctx.moveTo(toy.x + sway - 9, end + 13);
-            ctx.lineTo(toy.x + sway - 6, end + 1);
-            ctx.lineTo(toy.x + sway + 6, end + 1);
-            ctx.lineTo(toy.x + sway + 9, end + 13);
+            ctx.moveTo(0, 0);
+            ctx.lineTo(sway, end);
+            ctx.moveTo(sway - 9, end + 13);
+            ctx.lineTo(sway - 6, end + 1);
+            ctx.lineTo(sway + 6, end + 1);
+            ctx.lineTo(sway + 9, end + 13);
             ctx.stroke();
             if (isWin && age > CLAW_SECONDS * 0.5 && age < CLAW_SECONDS) {
               ctx.beginPath();
-              ctx.arc(toy.x + sway, end + 16, 9, 0, TURN);
+              ctx.arc(sway, end + 16, 9, 0, TURN);
               ctx.fillStyle = "#f7b2c4";
               ctx.fill();
               ctx.lineWidth = 2.2;
               ctx.stroke();
             }
+            ctx.restore();
           },
         },
       ],
