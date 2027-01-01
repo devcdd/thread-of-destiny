@@ -489,7 +489,7 @@ func (a *Service) HandleAdminUnlink(w http.ResponseWriter, r *http.Request) erro
 		return err
 	}
 	defer tx.Rollback(ctx)
-	rows, err := tx.Query(ctx, `select id::text from users where couple_id::text = $1 for update`, coupleID)
+	rows, err := tx.Query(ctx, `select id::text from users where couple_id::text = $1 order by id for update`, coupleID)
 	if err != nil {
 		return err
 	}

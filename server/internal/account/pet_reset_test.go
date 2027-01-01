@@ -8,6 +8,7 @@ import (
 
 	"thread-of-destiny/server/internal/core"
 	"thread-of-destiny/server/internal/httpx"
+	"thread-of-destiny/server/internal/testutil"
 )
 
 const testWornCharacter = `{"hair":["bowl","#3a312b"],"hat":["cap","#e8695a"],"top":["tee","#ffffff"],"bottom":["shorts","#7f9ccb"]}`
@@ -124,6 +125,24 @@ func TestPurgeUserResetsPartnerPet(t *testing.T) {
 	var leftOn *string
 	if err := a.DB.QueryRow(ctx, `select partner_left_on::text from users where id = $1`, stay.ID).Scan(&leftOn); err != nil || leftOn == nil {
 		t.Fatalf("남은 사람에게 연결이 끊긴 날을 적어야 해요: %v %v", leftOn, err)
+	}
+}
+
+// 텃밭이나 줍도감처럼 두 사람을 id 순서로 잠그는 요청과 겹쳐도 어느 쪽도 실패하지 않아야 한다.
+func TestPurgeUserLocksCoupleInOrder(t *testing.T) {
+	a := newDBApp(t)
+	stay, leaver := newTestCouple(t, a)
+	if leaver.ID < stay.ID {
+		stay, leaver = leaver, stay
+	}
+	mustExec(t, a, `update users set deletion_requested_at = now() where id = $1`, leaver.ID)
+	testutil.WhileLockingCouple(t, a.App, stay, leaver, func() {
+		if purged, err := a.PurgeUser(context.Background(), leaver.ID, true); err != nil || !purged {
+			t.Errorf("PurgeUser = %v %v", purged, err)
+		}
+	})
+	if left := countRows(t, a, `select count(*) from users where id = any($1)`, []string{stay.ID, leaver.ID}); left != 1 {
+		t.Errorf("탈퇴한 사람만 지워야 합니다: %d명 남음", left)
 	}
 }
 

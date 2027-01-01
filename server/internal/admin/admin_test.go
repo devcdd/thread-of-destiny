@@ -13,6 +13,7 @@ import (
 	"thread-of-destiny/server/internal/core"
 	"thread-of-destiny/server/internal/gifts"
 	"thread-of-destiny/server/internal/httpx"
+	"thread-of-destiny/server/internal/testutil"
 )
 
 func TestIsAdmin(t *testing.T) {
@@ -239,4 +240,26 @@ func TestAdminUnlinkResetsPets(t *testing.T) {
 			t.Fatalf("받은 레벨 보상은 남고 쓴 옷값은 되살아나지 않아야 합니다: %d", points)
 		}
 	}
+}
+
+func TestAdminUnlinkLocksCoupleInOrder(t *testing.T) {
+	a := newDBApp(t)
+	admin := newTestUser(t, a)
+	first, second := newTestCouple(t, a)
+	if second.ID < first.ID {
+		first, second = second, first
+	}
+	// 고친 행은 표의 뒤로 가서, 차례를 정하지 않고 읽으면 id가 큰 사람부터 나온다.
+	if _, err := a.DB.Exec(context.Background(), `update users set nickname = nickname where id = $1`, first.ID); err != nil {
+		t.Fatal(err)
+	}
+	testutil.WhileLockingCouple(t, a.App, first, second, func() {
+		req := httptest.NewRequest(http.MethodPost, "/", nil)
+		req.SetPathValue("id", *first.CoupleID)
+		rec := httptest.NewRecorder()
+		httpx.Handler(a.HandleAdminUnlink).ServeHTTP(rec, req.WithContext(context.WithValue(req.Context(), core.CtxKey{}, admin)))
+		if rec.Code != http.StatusNoContent {
+			t.Errorf("%d %s", rec.Code, rec.Body)
+		}
+	})
 }

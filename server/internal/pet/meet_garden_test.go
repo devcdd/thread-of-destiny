@@ -12,6 +12,7 @@ import (
 
 	"thread-of-destiny/server/internal/core"
 	"thread-of-destiny/server/internal/httpx"
+	"thread-of-destiny/server/internal/testutil"
 )
 
 type gardenAnswer struct {
@@ -390,7 +391,7 @@ func TestGardenWaitsForPeopleBeforeLocking(t *testing.T) {
 			}
 			done := make(chan *httptest.ResponseRecorder, 1)
 			go func() { done <- c.run(a, me) }()
-			waitForLock(t, a)
+			testutil.WaitForLock(t, a.App)
 			_, err = unlink.Exec(ctx, `select 1 from meet_gardens where couple_id = $1 for update nowait`, me.CoupleID)
 			unlink.Rollback(ctx)
 			rec := <-done
@@ -402,22 +403,6 @@ func TestGardenWaitsForPeopleBeforeLocking(t *testing.T) {
 			}
 		})
 	}
-}
-
-// waitForLock은 a의 DB에서 누군가 잠금을 기다리기 시작할 때까지 기다린다.
-func waitForLock(t *testing.T, a *Service) {
-	t.Helper()
-	for range 200 {
-		var isWaiting bool
-		if err := a.DB.QueryRow(context.Background(), `select exists (select 1 from pg_stat_activity where datname = current_database() and wait_event_type = 'Lock')`).Scan(&isWaiting); err != nil {
-			t.Fatal(err)
-		}
-		if isWaiting {
-			return
-		}
-		time.Sleep(10 * time.Millisecond)
-	}
-	t.Fatal("잠금을 기다리는 요청이 없습니다")
 }
 
 // 탈퇴도 연결을 끊는 것처럼 couples부터 지운다(account/users.go).

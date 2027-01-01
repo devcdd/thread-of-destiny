@@ -243,6 +243,10 @@ func (a *Service) PurgeUser(ctx context.Context, id string, immediately bool) (b
 	}
 	defer tx.Rollback(ctx)
 
+	// 만나기에서 쓰는 요청은 두 사람을 id 순서로 잠근다. 탈퇴하는 사람부터 잠그면 서로 기다리다 한쪽이 실패한다.
+	if _, err := tx.Exec(ctx, `select 1 from users where id::text = $1 or couple_id = (select couple_id from users where id::text = $1) order by id for update`, id); err != nil {
+		return false, err
+	}
 	// 대상을 고른 뒤 지우기 전에 되돌렸을 수 있어서, 행을 잠그고 아직 지울 때인지 다시 본다.
 	var (
 		coupleID    *string
