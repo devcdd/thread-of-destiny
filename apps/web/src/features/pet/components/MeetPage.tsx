@@ -7,7 +7,7 @@ import { isForced2d } from "@/features/pet/forced2d";
 import { sanitizeHome } from "@/features/pet/home";
 import { openMeetLink, type TMeetLink } from "@/features/pet/meet/meetLink";
 import { playMeetSound } from "@/features/pet/meet/meetSound";
-import { createMeetStage, type IMeetHud, type IMeetInput, type TMeetStage } from "@/features/pet/meet/meetStage";
+import { createMeetStage, type IMeetHud, type IMeetInput, type TDuo, type TEmote, type TMeetStage } from "@/features/pet/meet/meetStage";
 import { bubbleTextOf } from "@/features/pet/meet/talk";
 import { useFinding } from "@/features/pet/meet/useFinding";
 import { useKeepsakes } from "@/features/pet/meet/useKeepsakes";
@@ -18,6 +18,8 @@ import { useMinigame } from "@/features/pet/meet/useMinigame";
 import { venueLabelOf, type TVenueId } from "@/features/pet/meet/venues";
 import { useCallMeetMutation, useCarePetMutation } from "@/features/pet/mutations";
 import { usePet } from "@/features/pet/queries";
+import { MeetDockDraft } from "@/features/pet/hudDraft/MeetHud";
+import { hudDraftOf } from "@/features/pet/hudDraft/hudDraft";
 import { furnishedOf } from "@/features/pet/room/homePlan";
 import { OUR_ROOM } from "@/features/pet/room/roomPlan";
 import { useSharedRoom } from "@/features/pet/room/useSharedRoom";
@@ -111,6 +113,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
   const [isBookOpen, setIsBookOpen] = useState(false);
   const [line, setLine] = useState("");
   const [hasHint, setHasHint] = useState(true);
+  const [hudDraft] = useState(hudDraftOf);
   const isActive = useIsScreenActive();
   const isVisible = usePageVisible();
   const isOn = isActive && isVisible;
@@ -310,6 +313,28 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
   const isNoticeFree = !isTalking && !invite && !board && !finding.shown && !tasks.card && !tasks.notice;
   const isMateElsewhere = hud.mateAt !== undefined && hud.mateAt !== hud.venue;
 
+  const dock = {
+    hud,
+    partnerName,
+    onSteer: (dx: number, dy: number) => stageRef.current?.steer(dx, dy),
+    onAct: () => {
+      haptic("light");
+      stageRef.current?.act();
+    },
+    onLink: () => stageRef.current?.link(),
+    onDuo: (name: TDuo) => stageRef.current?.duo(name),
+    onEmote: (name: TEmote) => stageRef.current?.emote(name),
+    unread: talk.unread,
+    onTalk: () => {
+      haptic("selection");
+      setIsTalking(true);
+    },
+    onMinigame: () => {
+      haptic("selection");
+      setIsChoosing(true);
+    },
+  };
+
   return (
     <div className="flex h-full flex-col lying:flex-row">
       <div className="relative min-h-0 min-w-0 flex-1 overflow-hidden">
@@ -426,29 +451,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
 
         <KeepsakeLayer keepsakes={keepsakes} partnerName={partnerName} canNotify={isNoticeFree} />
 
-        {hasDock && (
-          <MeetDock
-            hud={hud}
-            partnerName={partnerName}
-            onSteer={(dx, dy) => stageRef.current?.steer(dx, dy)}
-            onAct={() => {
-              haptic("light");
-              stageRef.current?.act();
-            }}
-            onLink={() => stageRef.current?.link()}
-            onDuo={name => stageRef.current?.duo(name)}
-            onEmote={name => stageRef.current?.emote(name)}
-            unread={talk.unread}
-            onTalk={() => {
-              haptic("selection");
-              setIsTalking(true);
-            }}
-            onMinigame={() => {
-              haptic("selection");
-              setIsChoosing(true);
-            }}
-          />
-        )}
+        {hasDock && (hudDraft ? <MeetDockDraft draft={hudDraft} {...dock} /> : <MeetDock {...dock} />)}
       </div>
 
       {board && minigame.isOpen && (

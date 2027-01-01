@@ -44,6 +44,7 @@ import { ShopPanel, type IShopStart } from "./ShopPanel";
 import { TaskButton } from "./TaskButton";
 import { TaskSheet } from "./TaskSheet";
 import { applyItem, isHomeSlot, isSameLook, splitItem, wornColorsOf, wornItemsOf } from "@/features/pet/wardrobe";
+import { useCareHudDraft } from "@/features/pet/hudDraft/CareHud";
 import { pick, useCare } from "@/features/pet/useCare";
 import { AMBIENT_BUBBLE_MS, useCareTalk } from "@/features/pet/useIdleTalk";
 
@@ -424,6 +425,19 @@ export const PetGame = ({
   });
   const bubble = reaction?.line ?? busyLine ?? ambientLine;
   const roomHeight = panel?.room;
+  const playing = reaction && { action: reaction.info.action, count: reaction.count };
+  const hudDraft = useCareHudDraft({
+    pet,
+    play: { stats: pet.stats, playing, waitOf, onCare: info => void care(info) },
+    onDecorate: goTo,
+    onOpenTasks: () => setIsTasksOpen(true),
+    onOpenRecord,
+    onTour: () => {
+      haptic("light");
+      fullView.open();
+    },
+    onGo: onAskDiscard,
+  });
 
   return (
     <div className="contents" style={roomHeight ? ({ "--room": roomHeight } as CSSProperties) : undefined}>
@@ -465,7 +479,8 @@ export const PetGame = ({
             </RailKey>
           </>
         }
-        dock={<CareDock stats={pet.stats} playing={reaction && { action: reaction.info.action, count: reaction.count }} waitOf={waitOf} onCare={info => void care(info)} />}
+        dock={<CareDock stats={pet.stats} playing={playing} waitOf={waitOf} onCare={info => void care(info)} />}
+        {...hudDraft}
         spec={shown}
         walkMate={walkMate}
         badge={

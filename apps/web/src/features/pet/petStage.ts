@@ -327,6 +327,8 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     if (isSameCanvas && nextShot.zoom === target.zoom && nextShot.top === target.top && framing === nextFraming && isSameCover) return;
     // 패널이 붙은 방끼리는 canvas 높이가 바로 바뀌어서, 구도만 미끄러지면 캐릭터가 패널 밑으로 꺼졌다 올라온다.
     const isToggled = framing !== nextFraming && (isTall() || isTallFraming(nextFraming));
+    // 아래 버튼 묶음을 펼치거나 접으면 방이 그만큼 비켜선다. 한 번에 옮기면 캐릭터가 튄다.
+    const isRaised = isSameCanvas && framing === "home" && nextFraming === "home" && cover.bottom > 0 && cover.bottom !== nextCover.bottom;
     if (framing !== nextFraming) stay = undefined;
     Object.assign(css, { width, height, ratio });
     nextShot = target;
@@ -336,7 +338,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     // 양옆에 뜬 버튼에 몸이 가리지 않는 데까지만 걷는다. 패널이 붙은 방은 카메라가 따라가지 않아서 가운데에서 양옆으로 같은 만큼만 간다.
     standReach = Math.min(seen - Math.max(60, cover.side / target.zoom + BODY_HALF), isTall() ? 300 : CENTER_X - HOME_WALK.left);
     panLimits = panLimitsOf(width, target.zoom, HOME_ROOM);
-    if (isToggled && input && !isStill) glide = { from: shot, fromPan: pan.p, fromCovered: houseShown };
+    if ((isToggled || isRaised) && input && !isStill) glide = { from: shot, fromPan: pan.p, fromCovered: houseShown };
     else if (!glide) {
       shot = target;
       pan.p = stay === undefined ? panGoal() : clampPan(pan.p);

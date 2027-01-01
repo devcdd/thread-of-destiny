@@ -43,6 +43,7 @@ export const Room = ({
   isDockHidden = false,
   isCovered = false,
   fullView,
+  hidesCamera = false,
   spec,
   walkMate,
   home,
@@ -81,6 +82,8 @@ export const Room = ({
   isCovered?: boolean;
   /** 없으면 구경하기 버튼을 두지 않는다 */
   fullView?: IFullView;
+  /** 구경하기를 다른 묶음에서 열어서, 구경하는 동안에만 되돌리는 버튼을 둔다 */
+  hidesCamera?: boolean;
   spec: ICharacterSpec;
   /** 산책할 때 옆에서 같이 걷는 캐릭터 */
   walkMate?: ICharacterSpec;
@@ -198,7 +201,7 @@ export const Room = ({
             <div inert={isBare} className={cx(RAIL, "*:pointer-events-auto", floats)}>
               {rightRail}
             </div>
-            {fullView && (
+            {fullView && (isTouring || !hidesCamera) && (
               <>
                 <RailKey label={isTouring ? "원래대로" : "구경하기"} className={cx("pointer-events-auto transition-opacity duration-200", (!isWide || isCovered) && "opacity-0")}>
                   <DoodleButton
