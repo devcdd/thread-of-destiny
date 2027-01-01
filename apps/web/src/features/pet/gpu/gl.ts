@@ -214,6 +214,9 @@ export class Gpu {
     gl.pixelStorei(gl.UNPACK_PREMULTIPLY_ALPHA_WEBGL, false);
     gl.generateMipmap(gl.TEXTURE_2D);
     this.filter(gl.LINEAR_MIPMAP_LINEAR);
+    // 접은 아래팔처럼 한쪽으로만 눌린 그림은 이것이 없으면 다른 쪽까지 흐린 단계에서 읽어 잉크 선이 번진다.
+    const squeezed = gl.getExtension("EXT_texture_filter_anisotropic");
+    if (squeezed) gl.texParameterf(gl.TEXTURE_2D, squeezed.TEXTURE_MAX_ANISOTROPY_EXT, 4);
     return { texture };
   }
 

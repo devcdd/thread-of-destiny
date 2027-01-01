@@ -169,7 +169,7 @@ export interface IFigure {
   lids: IInk[];
   arms: readonly [TArm, TArm];
   /** 높이 든 팔. 소매의 잘린 끝에 둥근 어깨를 달아서 통째로 돌려도 단면이 보이지 않는다. 두 손을 모은 팔에는 없다 */
-  lifted: { part: "lift-l" | "lift-r"; inks: IInk[] }[];
+  lifted: { part: "lift-l" | "lift-r"; inks: IInk[]; isBare: boolean }[];
   /** 앉거나 꿇으면 바꿔 그리는 하체. 구운 그림을 격자로 접으면 눌린 선이 끊기고 무릎이 납작해져서, 선을 접어 새로 긋는다 */
   seated: ISeated["seated"];
   /** 앉을 때 접히는 부위마다 접는 법 */
@@ -215,7 +215,8 @@ const liftedArmOf = (inks: IInk[], side: "l" | "r"): IFigure["lifted"] => {
   const turn = side === "l" ? 1 : -1;
   const [outX, outY] = [(y2 - y1) * SHOULDER_BULGE * turn, (x1 - x2) * SHOULDER_BULGE * turn];
   const closed = { ...sleeve, points: Float32Array.of(...sleeve.points, x2 + outX, y2 + outY, x1 + outX, y1 + outY, x1, y1), ops: [...sleeve.ops, 1, 2] };
-  return [{ part: `lift-${side}`, inks: own.map(ink => (ink === sleeve ? closed : ink)) }];
+  const isBare = own.every(({ fill }) => !fill || fill === sleeve.fill);
+  return [{ part: `lift-${side}`, inks: own.map(ink => (ink === sleeve ? closed : ink)), isBare }];
 };
 
 /** 선을 흔드는 폭의 기본값. 가는 선이라 이보다 흔들면 눈과 입이 뭉개진다 */
@@ -281,6 +282,8 @@ const SHOULDER: IPoint = { x: SHOULDER_AT[0], y: SHOULDER_AT[1] };
 const ARM_FRONT = 2.3;
 /** 팔을 이보다 들면 휘지 않고 통째로 돌린다. 어깨를 붙들어 둔 채 휘면 소매가 접혀서 찢어진 것처럼 보인다 */
 const ARM_LIFT = 0.8;
+/** 맨팔은 어깨를 가려 줄 소매가 없어서, 팔꿈치를 굽혀 솔기에 붙인 채로 이보다 들면 어깨 모서리가 가시처럼 솟는다 */
+const BARE_LIFT = 0.3;
 /** 팔꿈치를 이보다 굽힌 팔은 손이 머리 옆으로 나와서 얼굴 뒤에 그린다 */
 const ARM_FOLD = 0.12;
 /** 굽힌 아래팔이 한 바퀴의 반을 넘게 돌아 손이 얼굴 쪽으로 오면 다시 얼굴 앞에 그린다 */
@@ -475,7 +478,7 @@ export const liftsOf = (figure: IFigure, pose: IPose) => {
     const [angle, fold] = arm.part === "lift-r" ? [pose.armR, pose.foldR] : [pose.armL, pose.foldL];
     const isBent = Math.abs(fold) > ARM_FOLD;
     // 팔꿈치만 굽힌 팔까지 통째로 돌리면 소매가 솔기에서 떨어져 어깨가 빠져 보인다.
-    if (angle > ARM_LIFT || angle + fold > ARM_RETURN) lifts.set(arm.part === "lift-r" ? "arm-r" : "arm-l", { arm, isInFront: isBent ? angle + fold > ARM_RETURN : angle > ARM_FRONT });
+    if (angle > (isBent && arm.isBare ? BARE_LIFT : ARM_LIFT) || angle + fold > ARM_RETURN) lifts.set(arm.part === "lift-r" ? "arm-r" : "arm-l", { arm, isInFront: isBent ? angle + fold > ARM_RETURN : angle > ARM_FRONT });
   }
   return lifts;
 };
