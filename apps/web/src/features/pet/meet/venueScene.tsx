@@ -17,7 +17,7 @@ import { FRONT_EDGE } from "./venueLayout";
 import { LAYOUTS } from "./venueLayouts";
 import { BAKE_RATIO, drawCast, drawNear, drawPiece, glow, isSeen, peekIn, runsOf, stand, type IDrawable, type IGlow, type ILook, type ISceneView } from "./venuePieces";
 import type { IProp, IToyPlay } from "./venueProps";
-import { DEPTH, fitTo, type ISpotAt, type IToy, type IVenue, type TOutdoorId, type TTouchPart } from "./venues";
+import { DEPTH, fitTo, type ISpotAt, type IToy, type IVenue, type TOutdoorId, type THeldPart } from "./venues";
 
 /**
  * 만나기 장소 한 곳의 그림과 그 안에서 움직이는 것. 집과 우리 방은 roomScene이 도면대로 그린다.
@@ -88,7 +88,7 @@ export interface IScene {
   use: (toy: IToy, world: IWorld) => number;
   apply: (toyId: string, value: number, world: IWorld) => void;
   tell?: (toyId: string, ...told: Parameters<NonNullable<IToyPlay["tell"]>>) => void;
-  touchOf?: (toyId: string, part: TTouchPart) => IPoint | undefined;
+  touchOf?: (toyId: string, part: THeldPart) => IPoint | undefined;
   /** 뒤늦게 온 상대에게 넘겨줄 지금 상태 */
   states: () => Record<string, number>;
   ball?: IBall;

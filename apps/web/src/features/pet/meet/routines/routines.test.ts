@@ -3,7 +3,7 @@ import { createActor, type IWorld } from "@/features/pet/actor";
 import { CX, GROUND } from "@/features/pet/body.js";
 import type { IPoint } from "@/features/pet/ink";
 import { figureOf, palmOf, toStage, warpOf } from "@/features/pet/rig";
-import { FOOT, routineFor, type IRoutine, type TTold } from "@/features/pet/routine";
+import { JOINED, FOOT, routineFor, type IRoutine, type TTold } from "@/features/pet/routine";
 import { HEIGHT_RANGE, statureOf } from "@/features/pet/stature";
 import { clamp } from "@/features/pet/timing";
 import { OUTDOORS } from "@/features/pet/meet/venuePlans";
@@ -33,7 +33,7 @@ const apart = (at: IPoint, a: IPoint, b: IPoint) => {
 
 /** 놀 것의 값마다 동작이나 손이 갈 데가 다른 안무는 값을 모두 돌려 본다 */
 const VALUES: Record<string, readonly number[]> = { apple: APPLE_SPOTS.map((_, index) => index), flowers: FLOWER_PICKS.map((_, index) => index), sunflowers: SUNFLOWER_PICKS.map((_, index) => index), bouquet: [0, 1], skip: [2, 3, 4, 5, 6] };
-const valuesOf = ({ id, routine }: (typeof CASES)[number]) => VALUES[id] ?? (routine.by ? [0, 1, 2, 3] : [undefined]);
+const valuesOf = ({ id, routine }: (typeof CASES)[number]) => VALUES[id] ?? (routine.join?.value === JOINED ? [1, JOINED] : routine.by ? [0, 1, 2, 3] : [undefined]);
 
 /** 무대 없이 캐릭터 하나만 세워 안무를 처음부터 끝까지 돌린다 */
 const perform = ({ venue: venueId, id, routine: whole }: (typeof CASES)[number], side: -1 | 1, height: number, each: (actor: ReturnType<typeof createActor>, t: number, routine: IRoutine) => void, { value: fixed, touch, tell }: { value?: number; touch?: (part: TTouchPart) => IPoint; tell?: (told: TTold) => void } = {}) => {
@@ -49,11 +49,13 @@ const perform = ({ venue: venueId, id, routine: whole }: (typeof CASES)[number],
   const routine = routineFor(whole, value);
   const target = routine.target?.(value, toy) ?? toy;
   let hits = 0;
-  actor.perform(routine, { toy, target, value, onHit: () => (hits += 1), sound() {}, toss: () => () => undefined, lens() {}, tell, touch: touch ?? (part => toy.touch && petSpotOf(toy.touch, toy, part)) }, target.x >= at.x ? 1 : -1);
+  actor.perform(routine, { toy, target, value, onHit: () => (hits += 1), sound() {}, toss: () => () => undefined, lens() {}, tell, touch: part => (part === "reel" ? { x: at.x + side * 44 * actor.place.scale, y: at.ground - 107 * actor.place.scale } : (touch?.(part) ?? (toy.touch && petSpotOf(toy.touch, toy, part)))) }, target.x >= at.x ? 1 : -1);
   let t = 0;
   for (; actor.show && t < 40; t += DT) {
     actor.update(DT, world);
     if (actor.show) each(actor, t, routine);
+    // 끼어든 안무는 상대가 마칠 때까지 이어진다.
+    if (value === JOINED && t > 8) actor.show?.finish();
   }
   return { hits, seconds: t };
 };

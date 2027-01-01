@@ -11,7 +11,7 @@ import { Campfire, POND, SWING_HANG, SWING_ROPE, SwingFrame, SwingSeat } from ".
 import { seeded } from "./random";
 import { contactShadow, drawPiece, glow, runsOf, stand, type IDrawable, type IGlow, type ILook, type IPiece, type ISceneView } from "./venuePieces";
 import { createSplashes } from "./venueSplash";
-import type { ISeat, ISpotAt, IToy, IVenue, TTouchPart } from "./venues";
+import type { ISeat, ISpotAt, IToy, IVenue, THeldPart } from "./venues";
 import type { IGardenPlay } from "./venuePropsGarden";
 import { paintPool } from "./waterPainter";
 
@@ -35,10 +35,13 @@ export interface IToyPlay {
   /** 안무가 프레임마다 넘기는 값(IMoves.tell)을 받는다 */
   tell?: (told: TTold, who: "me" | "mate") => void;
   /** 동물의 머리나 등이 지금 있는 자리(장소 좌표) */
-  touch?: (part: TTouchPart) => IPoint;
+  touch?: (part: THeldPart) => IPoint | undefined;
   /** 뒤늦게 온 상대에게 넘겨줄 지금 상태 */
   state?: () => number;
 }
+
+/** 타는 불을 켜지도 끄지도 않고 쬐기만 하는 모닥불의 값 */
+export const WARMING = 2;
 
 export interface IProp {
   toys?: Record<string, IToyPlay>;
@@ -220,9 +223,10 @@ export const campfire =
       toys: {
         [id]: {
           tell: hold.tell,
-          verb: () => (isLit ? "불 끄기" : toy.verb),
-          roll: () => (isLit ? 0 : 1),
+          verb: () => (isLit ? "모닥불 쬐기" : toy.verb),
+          roll: () => (isLit ? WARMING : 1),
           apply(value, world) {
+            if (value === WARMING) return;
             isLit = value > 0;
             if (isLit) world.emit("sparkle", toy.x, toy.ground - 30, { size: 0.7 });
             else for (const side of [-1, 0, 1]) world.emit("dust", toy.x + side * 12, toy.ground - 24, { vx: side * 16, vy: -60, size: 0.8 });

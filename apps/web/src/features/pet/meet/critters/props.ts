@@ -76,6 +76,7 @@ export const pet =
         [id]: {
           tell: () => mind.greet(),
           touch(part) {
+            if (part === "reel") return undefined;
             const [x, y] = carriedBy(critter.limbs?.(mind)[part] ?? [], critter.touch?.[part] ?? [0, 0]);
             return { x: toy.x + x * critter.k * side, y: toy.ground + y * critter.k };
           },

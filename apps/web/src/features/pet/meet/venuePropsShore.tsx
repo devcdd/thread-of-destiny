@@ -161,6 +161,7 @@ export const kite =
       toys: {
         [id]: {
           tell: hold.tell,
+          touch: () => hold.point("reel"),
           verb: () => (hold.isMates ? undefined : toy.verb),
           roll: () => 1,
           apply(value, world) {

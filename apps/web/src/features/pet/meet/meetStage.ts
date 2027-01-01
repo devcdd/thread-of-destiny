@@ -4,7 +4,7 @@ import { GROUND, HEAD_CENTER, M } from "@/features/pet/body.js";
 import { EMPTY_HANDS, FACES, holdingOf, IN_BOWL } from "@/features/pet/petStage";
 import { figureOf, rearOf } from "@/features/pet/rig";
 import { onlookOf } from "@/features/pet/onlook";
-import { routineFor, type IRoutine, type TPerformance } from "@/features/pet/routine";
+import { JOINED, routineFor, type IRoutine, type TPerformance } from "@/features/pet/routine";
 import { createMarks } from "@/features/pet/stageMarks";
 import { statureOf } from "@/features/pet/stature";
 import { bathLookOf } from "./bathLook";
@@ -187,6 +187,8 @@ const BALL_TOUCH = 26;
 const LATE_STOP = 0.25;
 /** 놀 것을 쓰는 사람이나 그 놀 것에서 이 안에 가만히 있으면 거기에 반응한다 */
 const ONLOOK_REACH = 250;
+/** 내가 이어 하는 놀 것에 상대 캐릭터가 끼어들기까지 걸리는 시간(초) */
+const JOIN_AFTER = 1.4;
 /** 본 것에 반응하기까지 걸리는 시간(초) */
 const ONLOOK_LAG = 0.12;
 
@@ -203,6 +205,10 @@ interface IShowing {
   show?: TPerformance;
   /** 놀 것의 효과를 냈거나, 던진 것이 날아가는 중이다 */
   isDone: boolean;
+  /** 내가 하는 것에 끼어든 상대 캐릭터의 것이다 */
+  isGuest?: boolean;
+  /** 상대 캐릭터가 끼어들었다. 한 번만 온다 */
+  isAsked?: boolean;
   effect: (isSilent: boolean) => void;
 }
 
@@ -593,7 +599,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   };
 
   const hud = () => {
-    const verb = mySeat ? "일어나기" : me.show?.isLooping ? "그만하기" : nearby?.kind === "portal" ? nearby.portal.verb : nearby?.kind === "seat" ? "앉기" : nearby?.kind === "toy" ? scene.verbOf(nearby.toy) : canSoak() ? "몸 담그기" : undefined;
+    const verb = mySeat ? "일어나기" : me.show?.isLooping ? (myShowing?.routine.next?.verb ?? "그만하기") : nearby?.kind === "portal" ? nearby.portal.verb : nearby?.kind === "seat" ? "앉기" : nearby?.kind === "toy" ? verbFor(nearby.toy) : canSoak() ? "몸 담그기" : undefined;
     const next: IMeetHud = {
       venue: venueId,
       verb,
@@ -783,7 +789,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     const [actor, world, other] = isMine ? [me, myWorld, mate] : [mate, mateWorld, me];
     const { toy, routine } = showing;
     const at = scene.toyAt(toy);
-    const target = routine.target?.(value, at) ?? at;
+    // 끼어든 사람은 놀 것이 아니라 먼저 하던 사람을 보고 선다.
+    const target = value === JOINED ? spotOf(other) : (routine.target?.(value, at) ?? at);
     actor.perform(
       routine,
       {
@@ -796,13 +803,14 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
           if (isMine) {
             events.onHaptic("soft");
             // 텃밭은 물을 준 요청에서 서버가 이미 셌다.
-            if (toy.kind !== "garden") events.onUse(venueId, toy.id, value, scene.verbOf(toy) !== toy.verb);
+            if (toy.kind !== "garden" && value !== JOINED) events.onUse(venueId, toy.id, value, scene.verbOf(toy) !== toy.verb);
           }
           if (routine.effect !== "landing") showing.effect(false);
         },
         sound: (sound, options) => playRoutineSound(sound, options, who),
         tell: told => scene.tell?.(toy.id, told, who),
         touch: part => scene.touchOf?.(toy.id, part),
+        lead: () => ((isMine ? mateShowing : myShowing)?.toy.id === toy.id && other.show ? other.actTime : undefined),
         toss: toss => {
           const from = time;
           let isLanded = false;
@@ -838,6 +846,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       at,
       isDone: false,
       effect: isSilent => {
+        if (value === JOINED) return;
         // 날씨가 바뀌어 장면을 새로 만들었으면 지금 장면에 낸다.
         const place = own.venue.id === venueId ? scene : own;
         // 텃밭의 소리는 안무가 낸다.
@@ -859,9 +868,55 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     return stand ? standBy(venue, scene.toyAt(toy), stand, { x: me.x, stature: me.stature, value: stand.at ? scene.roll(toy, myWorld) : 0, taken: isMateHere() && (toy.kind === "pet" || !stand.from || mate.show) ? spotOf(mate) : undefined }) : me.ground < toy.ground - behind ? fitTo(venue, me.x, toy.ground - behind) : spotOf(me);
   };
 
+  const startMine = (toy: IToy, routine: IRoutine, value: number) => {
+    myShowing = showingOf("me", toy, routine, value, spotOf(me));
+    perform("me", myShowing, value);
+    events.onSend({ k: "toy", id: toy.id, v: value });
+    events.onFlush();
+  };
+
+  /** showing이 놀 것을 이어 쓰고 있어서 곁에서 같이 할 수 있는지 */
+  const isHosting = (actor: TActor, showing: IShowing | undefined): showing is IShowing => !!showing?.show && showing.show === actor.show && showing.value !== JOINED && actor.show.isLooping;
+  const joinOf = (toy: IToy) => (isMateHere() && isHosting(mate, mateShowing) && mateShowing.toy.id === toy.id ? mateShowing.routine.join : undefined);
+  const verbFor = (toy: IToy) => joinOf(toy)?.verb ?? scene.verbOf(toy);
+
+  /** 놀 것을 쓰는 host의 뒤쪽 곁. 손이 얼레에 닿고 몸은 겹치지 않는 만큼 떨어져서, 가리지 않게 조금 앞에 선다 */
+  const joinStandOf = (host: TActor, guest: TActor, toy: IToy, back: (side: -1 | 1) => number): ISpotAt => {
+    const side = toy.x >= host.x ? 1 : -1;
+    return fitTo(venue, host.x - side * back(side) * scaleAt(venue, host.ground) * ((host.stature + guest.stature) / 2), host.ground + 5);
+  };
+
+  const joinMate = (toy: IToy, routine: IRoutine, back: (side: -1 | 1) => number) =>
+    walkMe(joinStandOf(mate, me, toy, back), () => {
+      if (!iris && joinOf(toy)) startMine(toy, routine, JOINED);
+    });
+
+  /** 혼자 노는 상대 캐릭터는 내가 이어 하는 것에 곧 끼어들고, 내가 마치면 같이 마친다 */
+  const joinMe = () => {
+    if (isMateLive || !isMateHere() || isLinked || hasPlaymate || mateSeat || mateShowing || !isHosting(me, myShowing) || myShowing.isAsked) return;
+    const { toy, routine, from } = myShowing;
+    if (!routine.join || time - from < routine.hit + JOIN_AFTER || mate.mode !== "free" || mate.act || mate.isWalking || distanceOf(spotOf(me), spotOf(mate)) > ONLOOK_REACH) return;
+    myShowing.isAsked = true;
+    const { value, back } = routine.join;
+    const at = back ? joinStandOf(me, mate, toy, back) : standBy(venue, scene.toyAt(toy), routine.stand!, { x: mate.x, stature: mate.stature, value: 0, taken: spotOf(me) });
+    const showing = { ...showingOf("mate", toy, routineOf(venueId, toy.id)!, value, at), isGuest: true };
+    mateShowing = showing;
+    mate.walkTo(at, () => (isHosting(me, myShowing) ? perform("mate", showing, value) : undefined), true, venue.pace * 0.7, detourOf(venue, spotOf(mate), at));
+  };
+
+  /** 같이 하던 사람이 마쳤거나 쬐던 불이 꺼졌으면 이어지던 것을 마친다. 두 화면이 저마다 알아서 상대에게 따로 알리지 않는다 */
+  const checkLoops = () => {
+    for (const [actor, showing, host, hosted] of [[me, myShowing, mate, mateShowing], [mate, mateShowing, me, myShowing]] as const) {
+      if (!showing?.show?.isLooping || showing.show !== actor.show) continue;
+      const { toy, routine } = showing;
+      const isLeft = (showing.value === JOINED || showing.isGuest) && !(isHosting(host, hosted) && hosted.toy.id === toy.id);
+      if (isLeft || routine.isOver?.(scene.states()[toy.id] ?? 0)) showing.show.finish();
+    }
+  };
+
   const playRoutine = (toy: IToy, routine: IRoutine) => {
     if (me.show && myShowing?.toy.id === toy.id) {
-      if (me.show.isLooping) return finishRoutine();
+      if (me.show.isLooping) return leaveLoop();
       if (me.show.canRepeat) {
         if (me.show.repeat()) {
           events.onSend({ k: "toy", id: toy.id, v: myShowing.value });
@@ -875,7 +930,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     const besideOf = () => routine.stand?.at?.(scene.roll(toy, myWorld));
     const beside = besideOf();
     const start = (isMoved = false) => {
-      if (iris || !scene.verbOf(toy)) return;
+      if (iris || !verbFor(toy)) return;
       // 걸어가는 사이에 상대가 사과를 먼저 따서 딸 것이 바뀌었으면 그 밑으로 다시 간다.
       if (besideOf() !== beside) return playRoutine(toy, routine);
       // 같은 자리로 걸어오던 상대가 먼저 시작했으면 남은 쪽으로 옮겨 선다.
@@ -883,14 +938,18 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       if (!isMoved && mate.show && isMateHere() && distanceOf(spotOf(me), left) > STAND_SLACK) return walkMe(left, () => start(true));
       const from = spotOf(me);
       const value = routine.roll?.({ ...from, scale: me.place.scale }, scene.toyAt(toy), Math.random) ?? scene.roll(toy, myWorld);
-      myShowing = showingOf("me", toy, routine, value, from);
-      perform("me", myShowing, value);
-      events.onSend({ k: "toy", id: toy.id, v: value });
-      events.onFlush();
+      startMine(toy, routine, value);
     };
     const to = standOf(toy, routine);
     if (distanceOf(spotOf(me), to) <= STAND_SLACK && !me.isWalking) start();
     else walkMe(to, () => start());
+  };
+
+  /** 이어지는 동안 누른 버튼. 불을 쬐다가는 일어서지 않고 바로 끈다 */
+  const leaveLoop = () => {
+    const routine = myShowing && routineOf(venueId, myShowing.toy.id);
+    if (!myShowing?.routine.next || !routine) return finishRoutine();
+    startMine(myShowing.toy, routine, myShowing.routine.next.value);
   };
 
   /** 이어지는 안무를 마치고 일어선다 */
@@ -910,7 +969,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       if (!mateShowing.isDone) mateShowing.effect(false);
       mateShowing = undefined;
     }
-    if (!toy || !routine || mateSeat || iris || mate.mode !== "free") return scene.apply(id, value, mateWorld);
+    if (!toy || !routine || mateSeat || iris || mate.mode !== "free") return value === JOINED ? undefined : scene.apply(id, value, mateWorld);
     const at = mateLast ? { x: mateLast.x, ground: mateLast.g } : spotOf(mate);
     const showing = showingOf("mate", toy, routine, value, at);
     mateShowing = showing;
@@ -955,7 +1014,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     if (thing.kind === "portal") return travel(thing.portal.to, thing.portal.at);
     if (thing.kind === "seat") return sit(thing.seat);
     const { toy } = thing;
-    const verb = scene.verbOf(toy);
+    const verb = verbFor(toy);
     if (!verb) return;
     const at = scene.toyAt(toy);
     me.lookAt(at.x, at.ground - 40, 2);
@@ -969,6 +1028,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     }
     const routine = routineOf(venueId, toy.id);
     if (toy.kind === "ball") return routine && playBall(toy, routine);
+    const join = joinOf(toy);
+    if (join?.back && !me.show) return joinMate(toy, routine!, join.back);
     if (routine) return playRoutine(toy, routine);
     playToySound(toy, verb !== toy.verb);
     const side = at.x >= me.place.x ? 1 : -1;
@@ -994,7 +1055,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       playMeetSound("seat");
       return standUp();
     }
-    if (me.show?.isLooping) return finishRoutine();
+    if (me.show?.isLooping) return leaveLoop();
     if (nearby) useThing(nearby);
     else if (canSoak()) soak();
   };
@@ -1011,7 +1072,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   /** 화면에서 누른 것까지 걸어가서 쓴다. 이미 손이 닿으면 바로 쓴다 */
   const goUse = (thing: TNearby) => {
     if (thing.kind === "seat" && mySeat?.seat.id === thing.seat.id) return standUp();
-    if (thing.kind === "toy" && !scene.verbOf(thing.toy)) return;
+    if (thing.kind === "toy" && !verbFor(thing.toy)) return;
     const [at, reach] = thing.kind === "portal" ? [thing.portal, PORTAL_REACH] : thing.kind === "seat" ? [thing.seat, SEAT_REACH] : [scene.toyAt(thing.toy), thing.toy.reach];
     const from = spotOf(me);
     if (!mySeat && distanceOf(from, at) <= reach) return useThing(thing);
@@ -1356,6 +1417,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     }
 
     lens = undefined;
+    checkLoops();
+    joinMe();
     followOnlook("me");
     followOnlook("mate");
     me.update(dt, myWorld);
@@ -1380,8 +1443,10 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     if (dt > 0) followFinder(dt);
     followMate(dt);
 
-    const found = mySeat || iris ? undefined : nearbyOf(venue, spotOf(me), scene.toyAt);
-    nearby = found?.kind === "toy" && !scene.verbOf(found.toy) ? undefined : found?.kind === "seat" && freeSlotOf(found.seat, me.place.x, here && mateSeat?.seat.id === found.seat.id ? mateSeat.slot : undefined) === undefined ? undefined : found;
+    // 상대가 하는 것을 같이 할 수 있으면 바로 옆 의자보다 그것을 먼저 권한다.
+    const shared = mateShowing && joinOf(mateShowing.toy) && Math.min(distanceOf(spotOf(me), mateShowing.toy), distanceOf(spotOf(me), spotOf(mate))) < mateShowing.toy.reach + 30 ? ({ kind: "toy", toy: mateShowing.toy } as const) : undefined;
+    const found = mySeat || iris ? undefined : (shared ?? nearbyOf(venue, spotOf(me), scene.toyAt));
+    nearby = found?.kind === "toy" && !verbFor(found.toy) ? undefined : found?.kind === "seat" && freeSlotOf(found.seat, me.place.x, here && mateSeat?.seat.id === found.seat.id ? mateSeat.slot : undefined) === undefined ? undefined : found;
     hud();
   };
 

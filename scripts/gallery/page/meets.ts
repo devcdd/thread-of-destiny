@@ -360,6 +360,40 @@ const actRows = ({ OUTDOORS, fitTo, routineOf, besideCan, standBy }: TMeet, who:
             stage.goTo(toy.id);
           },
         },
+        ...(routine?.join && routine.loop
+          ? [
+              // 상대가 이어 하는 데 끼어들었다가 상대가 마치는 모습과, 혼자 노는 상대 캐릭터가 나에게 끼어드는 모습.
+              {
+                ...base,
+                id: `${venue.id}-${toy.id}-join`,
+                label: `${toy.verb} (이어 하는 상대와 같이)`,
+                at: fitTo(venue, stand.x + (toy.x - stand.x) * 2, stand.ground + 20),
+                mate: { ...stand, look: looks.mate },
+                isUse: false,
+                isExtra: true,
+                seconds: routine.loop.from + 8,
+                times: timesOf(routine.loop.from + 8),
+                start: (stage: TMeetStage) => stage.remote({ v: venue.id, x: stand.x, g: stand.ground }, [{ k: "toy", id: toy.id, v: 1 }]),
+                then: { at: routine.loop.from + 0.3, act: (stage: TMeetStage) => stage.goTo(toy.id) },
+              },
+              {
+                ...base,
+                id: `${venue.id}-${toy.id}-solo`,
+                label: `${toy.verb} (혼자 노는 상대 캐릭터가 끼어들 때)`,
+                at: spots.left,
+                isExtra: true,
+                seconds: routine.hit + 8,
+                times: timesOf(routine.hit + 8),
+                start: (stage: TMeetStage) => {
+                  // 집에 있는 상대 캐릭터를 불러 온다.
+                  stage.setPlaymate(true);
+                  passTime(1500);
+                  stage.setPlaymate(false);
+                  stage.goTo(toy.id);
+                },
+              },
+            ]
+          : []),
         ...(routine?.loop ? [{ ...base, id: `${venue.id}-${toy.id}-end`, label: `${toy.verb} (그만하기를 누른 뒤)`, at: spots.left, isExtra: true, start: (stage: TMeetStage) => stage.goTo(toy.id), then: { at: routine.loop.from + 0.8, act: (stage: TMeetStage) => stage.goTo(toy.id) } }] : []),
         { ...base, id: `${venue.id}-${toy.id}-stop`, label: `${toy.verb} (도중에 걸어 나가기)`, at: spots.left, isExtra: true, start: (stage: TMeetStage) => stage.goTo(toy.id), then: { at: (routine?.hit ?? 0) + 0.3, act: (stage: TMeetStage) => stage.steer(-1, 0.3) } },
       ];

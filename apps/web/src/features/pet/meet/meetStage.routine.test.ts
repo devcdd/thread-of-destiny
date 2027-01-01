@@ -2,7 +2,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import type { TActor } from "@/features/pet/actor";
 import { sanitizeCharacter } from "@/features/pet/components/Character";
 import { DEFAULT_HOME } from "@/features/pet/home";
-import type { IRoutine } from "@/features/pet/routine";
+import { JOINED, type IRoutine } from "@/features/pet/routine";
 import { EMPTY_ROOM } from "@/features/pet/room/roomPlan";
 import { createMeetStage, type IMeetHud, type TMeetEvent } from "./meetStage";
 import { ROUTINES, routineOf } from "./routines";
@@ -467,5 +467,88 @@ describe("곁에서 노는 것을 볼 때", () => {
     run(0.1);
     expect(screen.me.onlooking).toBeUndefined();
     expect(openGuitar(600).me.onlooking).toBeUndefined();
+  });
+});
+
+describe("둘이 같이 쓸 때", () => {
+  const toyOf = (venue: TOutdoorId, id: string) => OUTDOORS[venue].toys.find(each => each.id === id)!;
+  const waitFor = (isReady: () => boolean, seconds = 12) => {
+    for (let i = 0; i < seconds * 60 && !isReady(); i += 1) run(1 / 60);
+    expect(isReady()).toBe(true);
+  };
+  /** 상대가 놀 것을 이어 쓰고 있고 나는 그 곁에 있다 */
+  const openBeside = (venue: TOutdoorId, id: string, gap: number) => {
+    const { x, ground } = toyOf(venue, id);
+    const screen = open(venue, { x: x + gap, ground: ground + 24 });
+    const at = { v: venue, x: x - 44, g: ground + 6 };
+    screen.stage.remote(at, [{ k: "toy", id, v: 1 }]);
+    waitFor(() => !!screen.mate.show?.isLooping);
+    return Object.assign(screen, { at, tell: (k: "done" | "toy", v = 1) => screen.stage.remote(at, [k === "done" ? { k, id } : { k, id, v }]) });
+  };
+
+  it.each([["camp", "guitar", "같이 노래하기"], ["river", "kite", "같이 연 날리기"]] as const)("%s의 %s를 이어 쓰는 상대 곁에서 같이 하고, 상대가 마치면 같이 마친다", (venue, id, verb) => {
+    const screen = openBeside(venue, id, 60);
+    expect(screen.hud?.verb).toBe(verb);
+    screen.stage.act();
+    waitFor(() => !!screen.me.show?.isLooping);
+    expect(screen.toys()).toEqual([{ k: "toy", id, v: JOINED }]);
+    expect(screen.hud?.verb).toBe("그만하기");
+    expect(Math.hypot(screen.me.x - screen.mate.x, screen.me.ground - screen.mate.ground)).toBeGreaterThan(24);
+    run(1);
+    screen.tell("done");
+    waitFor(() => !screen.mate.show && !screen.me.show);
+    expect(screen.sent.filter(({ k }) => k === "done")).toHaveLength(0);
+    expect(screen.onUse).not.toHaveBeenCalled();
+  });
+
+  it("내가 하는 데 상대가 끼어들었다는 소식을 받으면 상대 캐릭터도 같이 하고, 내가 걸어 나가면 마친다", () => {
+    const { x, ground } = toyOf("camp", "guitar");
+    const screen = open("camp", { x: x - 50, ground: ground + 6 });
+    screen.stage.remote({ v: "camp", x: x - 130, g: ground + 6 });
+    run(1);
+    startUse(screen, "guitar");
+    waitFor(() => !!screen.me.show?.isLooping);
+    screen.stage.remote({ v: "camp", x: x - 110, g: ground + 11 }, [{ k: "toy", id: "guitar", v: JOINED }]);
+    waitFor(() => !!screen.mate.show?.isLooping);
+    screen.stage.steer(1, 0);
+    run(0.5);
+    screen.stage.steer(0, 0);
+    waitFor(() => !screen.mate.show, 5);
+  });
+
+  it("불은 피우면 이어서 쬐고, 쬐는 동안 누르면 끄고, 타는 불은 쬐기부터 한다", () => {
+    const { x, ground } = toyOf("camp", "fire");
+    const screen = open("camp", { x: x - 70, ground: ground + 6 });
+    startUse(screen, "fire");
+    waitFor(() => !!screen.me.show?.isLooping);
+    expect(screen.hud?.verb).toBe("모닥불 끄기");
+    screen.stage.steer(1, 0.4);
+    run(0.3);
+    screen.stage.steer(0, 0);
+    run(1);
+    expect(screen.hud?.verb).toBe("모닥불 쬐기");
+    screen.stage.act();
+    waitFor(() => !!screen.me.show?.isLooping);
+    expect(screen.hud?.verb).toBe("모닥불 끄기");
+    screen.stage.act();
+    waitFor(() => !screen.me.show);
+    expect(screen.hud?.verb).toBe("모닥불 피우기");
+    expect(screen.toys().map(event => event.k === "toy" && event.v)).toEqual([1, 2, 0]);
+    // 할 일로 세는 것은 피울 때뿐이다.
+    expect(screen.onUse.mock.calls.map(([, , , isUndo]) => isUndo)).toEqual([false, true, true]);
+  });
+
+  it("같이 쬐던 불을 상대가 끄면 나도 일어선다", () => {
+    const screen = openBeside("camp", "fire", 70);
+    expect(screen.hud?.verb).toBe("같이 모닥불 쬐기");
+    screen.stage.act();
+    waitFor(() => !!screen.me.show?.isLooping);
+    expect(Math.sign(screen.me.x - toyOf("camp", "fire").x)).toBe(1);
+    screen.tell("toy", 0);
+    waitFor(() => !screen.me.show && !screen.mate.show, 8);
+  });
+
+  it("놀 것에서는 멀어도 쓰고 있는 상대의 바로 곁이면 같이 할 수 있다", () => {
+    expect(openBeside("camp", "guitar", -134).hud?.verb).toBe("같이 노래하기");
   });
 });

@@ -56,6 +56,8 @@ export interface ISeat extends ISpotAt {
 export type TToyKind = "ball" | "pet" | "build" | "pick" | "look" | "eat" | "play" | "touch" | "write" | "garden";
 
 export type TTouchPart = "head" | "back";
+/** 안무의 손이 따라가는, 움직이는 자리 */
+export type THeldPart = TTouchPart | "reel";
 
 /** 가까이 가서 만지는 것. 공은 걸어가서 부딪히기만 해도 굴러간다. 만졌을 때 벌어지는 일은 venueLayouts가 같은 id로 고른 prop이 정한다 */
 export interface IToy extends ISpotAt {

@@ -1,4 +1,4 @@
-import type { IMoves, IRoutine } from "@/features/pet/routine";
+import { cheerArm, JOINED, type IMoves, type IRoutine } from "@/features/pet/routine";
 import type { IPoint } from "@/features/pet/ink";
 import { easeIn, easeOut, track } from "@/features/pet/timing";
 import { MALLET, MALLET_X, STRIKER_PAD } from "@/features/pet/meet/venueArtTown";
@@ -151,6 +151,37 @@ const KITE_LOOP = { from: 2.3, to: 5.3, rounds: 4 };
 const WIND_END = KITE_LOOP.to + 1.7;
 const REEL_DOWN = WIND_END + 0.42;
 
+/** 떠 있는 연의 줄을 당긴 정도. 한 바퀴에 길게 한 번, 짧게 두 번 당긴다 */
+const tugAt = (beat: number) => track((beat % 2) / 2, [[0, 0], [0.16, 1, easeOut], [0.24, 0.9], [0.48, 0], [0.56, 0], [0.64, 0.62, easeOut], [0.72, 0.2], [0.8, 0.7, easeOut], [0.97, 0], [1, 0]]);
+const kiteBeat = (t: number) => ((t - KITE_LOOP.from) / (KITE_LOOP.to - KITE_LOOP.from)) * 2;
+
+const BESIDE = { from: 0.95, to: 3.95, rounds: 99 };
+
+/** 같이 연 날리기. 곁에 바짝 붙어 한 손으로 얼레를 같이 잡고, 상대가 줄을 당길 때마다 같이 버틴다. 남은 손은 흔든다 */
+const kiteTogether: Pick<IRoutine, "seconds" | "hit" | "busy" | "loop" | "onlook" | "play"> = {
+  seconds: BESIDE.to + 1,
+  hit: 0.6,
+  loop: BESIDE,
+  play(m) {
+    const { t } = m;
+    const on = m.hold(0.05, BESIDE.to + 0.3, 0.5, 0.5);
+    const beat = kiteBeat(m.lead);
+    const tug = beat > 0 && beat < 2 ? tugAt(beat) * on : 0;
+    const sway = Math.sin(beat * Math.PI) * on;
+    m.pose(sumOf([{ turn: 0.6, headY: -1.5, rise: 1, bend: 3 }, on], [{ bend: -9, lean: -0.035, shift: -5, crouch: 6, twist: -0.1 }, tug], [{ shift: 1.5, tilt: 0.03 }, sway]));
+    const reel = m.touch("reel");
+    m.hand("near", m.path([[0, m.hang("near")], [0.1, m.hang("near")], [0.5, reel, easeOut], [BESIDE.to + 0.1, reel], [BESIDE.to + 0.6, m.hang("near")]]), { hz: 14, layer: 1 });
+    const turnOf = (t - BESIDE.from) / (BESIDE.to - BESIDE.from);
+    // 남은 팔은 연이 솟을 때 번쩍 들어 흔든다.
+    const cheer = t < BESIDE.to ? track(turnOf, [[0.08, 0], [0.26, 1], [0.66, 1], [0.86, 0]]) : 0;
+    m.arm("far", cheerArm(cheer, Math.sin(t * 9) * cheer), { hz: 4 });
+    m.look({ x: m.toy.x + 6 + KITE_SKY.x, y: m.toy.ground - 30 - KITE_SKY.up }, on);
+    m.face(tug > 0.85 ? "surprised" : "happy");
+    if (t >= BESIDE.from && t < BESIDE.to && m.passed(BESIDE.from + 1.9)) m.emit("heart", m.body(-20, 20), { vx: -10, vy: -40, size: 0.8 });
+    m.lens(0, { x: m.stood.x + KITE_SKY.x * 0.45, y: m.stood.ground - 100 * m.scale - 110 }, on);
+  },
+};
+
 /**
  * 연 날리기. 얼레와 줄을 집어 들고 뒤로 물러서며 줄을 채서 연을 띄운다. 떠 있는 동안에는 줄을 당겨 솟게 했다가 바람이 받으면 풀어 준다.
  * 그만하면 얼레에 줄을 감아 내리고 제자리에 놓는다
@@ -162,14 +193,14 @@ export const kite: IRoutine = {
   busy: Infinity,
   stand: { out: 36, from: -1, at: () => REEL_AT.x },
   loop: KITE_LOOP,
+  join: { verb: "같이 연 날리기", value: JOINED, back: () => 52 },
+  by: value => (value === JOINED ? kiteTogether : {}),
   play(m) {
     const { t } = m;
     const k = 1 / m.scale;
-    const beat = ((t - KITE_LOOP.from) / (KITE_LOOP.to - KITE_LOOP.from)) * 2;
+    const beat = kiteBeat(t);
     const isFlying = t >= KITE_LOOP.from && t < KITE_LOOP.to;
-    /** 한 바퀴에 길게 한 번, 짧게 두 번 당긴다 */
-    const at = (beat % 2) / 2;
-    const tug = isFlying ? track(at, [[0, 0], [0.16, 1, easeOut], [0.24, 0.9], [0.48, 0], [0.56, 0], [0.64, 0.62, easeOut], [0.72, 0.2], [0.8, 0.7, easeOut], [0.97, 0], [1, 0]]) : 0;
+    const tug = isFlying ? tugAt(beat) : 0;
     const sway = isFlying ? Math.sin(beat * Math.PI) : 0;
     const down = Math.max(m.hold(0.02, REEL_GRAB + 0.06, 0.34, 0.36), m.hold(REEL_DOWN - 0.36, REEL_DOWN + 0.05, 0.34, 0.34));
     const coil = m.hold(REEL_UP + 0.02, YANK - 0.14, 0.2, 0.1);
@@ -260,6 +291,46 @@ const UPS = [1.5, 2.5, 5.5, 6.5];
 /** 목을 잡은 손이 코드마다 머리 쪽으로 옮겨 가는 거리(그림판 단위) */
 const CHORDS = [0, 7, -6, 3];
 
+const CHORUS = { from: 0.9, to: 0.9 + BEAT * 8, rounds: 99 };
+const BRAVO = CHORUS.to + 0.2;
+
+/** 기타에 맞춰 노래하기. 상대의 박자에 맞춰 두 박마다 손뼉을 치고 몸을 흔들며 노래하다가, 연주가 끝나면 크게 손뼉을 친다 */
+const sing: Pick<IRoutine, "seconds" | "hit" | "busy" | "loop" | "onlook" | "play"> = {
+  seconds: BRAVO + 2.2,
+  hit: 0.6,
+  loop: CHORUS,
+  play(m) {
+    const { t } = m;
+    const on = m.hold(0.05, BRAVO + 1.5, 0.5, 0.5);
+    const isSinging = t < CHORUS.to;
+    const beat = (m.lead - FIRST) / BEAT;
+    const bob = isSinging ? Math.sin(beat * Math.PI * 2) : 0;
+    const sway = isSinging ? Math.sin((beat * Math.PI) / 2) : 0;
+    // 두 박에 한 번, 뒷박에서 손이 마주친다.
+    const meet = isSinging ? Math.max(0, Math.cos((beat - 1) * Math.PI)) ** 2 : Math.abs(Math.cos(((t - BRAVO) / 0.25) * Math.PI));
+    const voice = isSinging ? Math.max(0, Math.sin(beat * Math.PI)) * on : 0;
+    m.pose(
+      sumOf(
+        [{ turn: 0.3, tilt: 0.05, headX: 1 }, on],
+        // 마주 보고 흔들리게 화면의 같은 쪽으로 기운다.
+        [{ shift: m.side * 4 * sway, lean: m.side * 0.022 * sway, tilt: m.side * 0.07 * sway, crouch: 2 + 2 * bob, headY: -1 + 1.2 * bob, mouth: 1 + 0.7 * voice }, on],
+        [{ rise: 2.5 * meet, bow: 2 }, m.hold(BRAVO, BRAVO + 1.3, 0.2, 0.3)],
+      ),
+    );
+    const open = 2 + 13 * (1 - meet);
+    const [near, far] = [m.body(9 + open, 86), m.body(9 - open, 88)];
+    for (const [hand, to] of [["near", near], ["far", far]] as const) m.hand(hand, m.path([[0, m.hang(hand)], [0.1, m.hang(hand)], [0.6, to], [BRAVO + 1.4, to], [BRAVO + 1.95, m.hang(hand)]]), { hz: 12, layer: 1 });
+    if (isSinging && t > 0.7 && m.every(BEAT * 3)) m.emit("note", m.body(-24, 22), { vx: -18, vy: -46, size: 0.75 });
+    if (isSinging && t > 0.7 && m.every(BEAT * 2)) m.sound("clap", { loudness: 0.16 });
+    if (!isSinging && t > BRAVO && t < BRAVO + 1.35 && m.every(0.25)) m.sound("clap", { loudness: 0.3 });
+    if (m.passed(BRAVO + 0.3)) m.emit("heart", m.body(20, 20), { vx: 20, vy: -44, size: 0.9 });
+    m.look({ x: m.target.x, y: m.target.ground - 150 * m.scale }, 0.7 * on);
+    if (isSinging && (((beat % 8) + 8) % 8) > 5.2) m.shut();
+    m.face("happy");
+    m.lens(0.4 * m.hold(0.1, BRAVO + 1, 0.7, 0.6), { x: m.stood.x + m.side * 34 * m.scale, y: m.stood.ground - 112 * m.scale });
+  },
+};
+
 /**
  * 기타 치기. 받침대에서 목을 잡아 들어 몸에 안고, 왼손으로 코드를 짚으며 오른손으로 줄을 친다. 발끝으로 박자를 타고 마디마다 코드를 옮긴다.
  * 그만하면 마지막 한 번을 길게 울리고 받침대에 돌려놓는다. 어느 쪽에서 와도 목이 화면 오른쪽으로 간다
@@ -271,6 +342,9 @@ export const guitar: IRoutine = {
   busy: Infinity,
   stand: { out: 46, front: 6 },
   loop: GUITAR_LOOP,
+  // 늘 화면 오른쪽에 선다. 왼쪽에는 캠핑 의자가 있어서 그 뒤에 가린다. 기타의 목이 오른쪽으로 나가서 그만큼 떨어진다.
+  join: { verb: "같이 노래하기", value: JOINED, back: side => side * -116 },
+  by: value => (value === JOINED ? sing : {}),
   play(m) {
     const { t, side } = m;
     const k = 1 / m.scale;

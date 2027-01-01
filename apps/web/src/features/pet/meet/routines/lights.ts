@@ -3,6 +3,7 @@ import type { IPoint } from "@/features/pet/ink";
 import { clamp, easeIn, easeOut, track } from "@/features/pet/timing";
 import { SCOPE } from "@/features/pet/meet/venueArtHill";
 import { SWITCH } from "@/features/pet/meet/venueArtShore";
+import { WARMING } from "@/features/pet/meet/venueProps";
 import { sumOf } from "./pick";
 import { MATCH, MATCH_BOX, MATCH_LIT, MATCH_OUT, SAND, SAND_BITS } from "./toolThings";
 
@@ -123,12 +124,9 @@ const fireOn: IRoutine = {
     const ember = emberAt(m);
     const [boxAt, matchAt] = [m.body(13, 98), m.body(20, 97)];
     const cup = { x: ember.x - m.side * 13, y: ember.y - 9 };
-    // 손을 쬐는 동안 가까운 손과 먼 손이 앞뒤로 엇갈리고, 반 바퀴마다 손을 모아 비빈다.
     const rub = isWarm ? track((cycle / (Math.PI * 2)) % 1, [[0, 0], [0.5, 0], [0.6, 1], [0.84, 1], [0.97, 0], [1, 0]]) : 0;
     const chafe = Math.sin((t - WARM.from) * 17) * rub;
-    const toward = { x: 42 + 3.5 * Math.sin(cycle * 2), y: 96 - 2.5 * Math.cos(cycle * 2) + 2.5 };
-    const warmNear = m.body(toward.x + (28 - toward.x) * rub + 3.5 * chafe, toward.y + (92 - toward.y) * rub - 2 * chafe);
-    const warmFar = m.body(31 - 3.5 * Math.sin(cycle * 2) + (26 - 31) * rub - 3.5 * chafe, 102 + (95 - 102) * rub + 2 * chafe);
+    const { near: warmNear, far: warmFar } = warmHands(m, cycle, rub, chafe);
     const shake = Math.sin((t - KINDLED) * 46) * 5 * m.hold(KINDLED + 0.24, KINDLED + 0.38, 0.05, 0.06);
     const shape: IHandShape = { hz: 12, layer: 1 };
     m.hand(
@@ -274,8 +272,50 @@ const fireOff: IRoutine = {
   },
 };
 
-/** 모닥불. 켤 때와 끌 때가 다르다 */
-export const fire = switched(fireOn, fireOff);
+const HEAT = { from: 0.72, to: 3.52, rounds: 5 };
+const HEATED = HEAT.to + 0.15;
+
+/** 이미 타는 불 쬐기. 쪼그려 앉아 두 손을 번갈아 뒤집고 비빈다. 둘이 마주 앉으면 손이 엇갈려 움직인다 */
+const warm: Pick<IRoutine, "seconds" | "hit" | "busy" | "loop" | "onlook" | "play"> = {
+  seconds: HEATED + 0.75,
+  hit: 0.56,
+  loop: HEAT,
+  play(m) {
+    const { t } = m;
+    const squat = m.hold(0.04, HEATED, 0.5, 0.5);
+    const isIn = t >= HEAT.from && t < HEAT.to;
+    const cycle = isIn ? ((t - HEAT.from) / (HEAT.to - HEAT.from)) * Math.PI * 2 : 0;
+    const sway = Math.sin(cycle) * m.side;
+    m.pose(sumOf([SQUAT, squat], [{ crouch: -1.5 * (1 - Math.cos(cycle * 2)), tilt: 0.05 * sway, shift: 1.6 * sway, headY: 0.7 * Math.sin(cycle * 2) }, squat]));
+    const rub = isIn ? track(cycle / (Math.PI * 2), [[0, 0], [0.5, 0], [0.6, 1], [0.84, 1], [0.97, 0], [1, 0]]) : 0;
+    const { near, far } = warmHands(m, cycle, rub, Math.sin((t - HEAT.from) * 17) * rub);
+    const shape: IHandShape = { hz: 12, layer: 1 };
+    m.hand("near", m.path([[0, m.hang("near")], [0.1, m.hang("near")], [0.4, m.body(24, 116)], [HEAT.from, near], [HEAT.to, near], [HEATED + 0.2, m.body(26, 118)], [HEATED + 0.66, m.hang("near")]]), shape);
+    m.hand("far", m.path([[0, m.hang("far")], [0.12, m.hang("far")], [0.42, m.body(12, 116)], [HEAT.from, far], [HEAT.to, far], [HEATED + 0.2, m.body(12, 118)], [HEATED + 0.66, m.hang("far")]]), shape);
+    m.look({ x: m.toy.x, y: m.toy.ground - 18 }, m.hold(0, HEATED, 0.2, 0.3) * (1 - 0.35 * rub));
+    m.face(t > 0.4 && t < HEATED + 0.4 ? "happy" : undefined);
+    if (isIn && m.every(2.8)) m.emit("heart", m.body(-16, 26), { vx: -8, size: 0.7 });
+    m.lens(0.4 * m.hold(0.1, HEATED, 0.7, 0.6), { x: m.toy.x - m.side * 22, y: m.toy.ground - 42 });
+  },
+};
+
+/** 불을 쬐는 두 손. 가까운 손과 먼 손이 앞뒤로 엇갈리고, 반 바퀴마다(rub) 손을 모아 비빈다(chafe) */
+const warmHands = (m: IMoves, cycle: number, rub: number, chafe: number) => {
+  const toward = { x: 42 + 3.5 * Math.sin(cycle * 2), y: 96 - 2.5 * Math.cos(cycle * 2) + 2.5 };
+  return {
+    near: m.body(toward.x + (28 - toward.x) * rub + 3.5 * chafe, toward.y + (92 - toward.y) * rub - 2 * chafe),
+    far: m.body(31 - 3.5 * Math.sin(cycle * 2) + (26 - 31) * rub - 3.5 * chafe, 102 + (95 - 102) * rub + 2 * chafe),
+  };
+};
+
+/** 모닥불. 꺼져 있으면 피워서 쬐고, 타고 있으면 쬐기만 한다. 쬐는 동안 누르면 그 자리에서 끈다 */
+export const fire: IRoutine = {
+  ...switched(fireOn, fireOff),
+  by: value => (value === WARMING ? warm : value ? {} : { seconds: fireOff.seconds, hit: fireOff.hit, play: fireOff.play, loop: undefined }),
+  next: { verb: "모닥불 끄기", value: 0 },
+  isOver: state => state === 0,
+  join: { verb: "같이 모닥불 쬐기", value: WARMING },
+};
 
 /** 등불걸이에 걸린 랜턴의 고리에서 바닥판까지, 유리 가운데까지의 길이. 장소 좌표다 */
 const LANTERN = { x: 22, up: 112, base: 26, glass: 15.5, wide: 7.5 } as const;

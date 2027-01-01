@@ -4,7 +4,7 @@ import type { IHeldArt, TGrip } from "./heldProp";
 import type { IPoint } from "./ink";
 import type { IOnlookCue } from "./onlook";
 import { aboveWaist, handTo, palmOf, toRest, toStage, type IHeldProp, type IPlace, type IPose, type IPull, type TArmLayer } from "./rig";
-import type { TTouchPart } from "./meet/venues";
+import type { THeldPart } from "./meet/venues";
 import type { TSound } from "./sound/recipes";
 import { clamp, ease, springTo, track, type ISpring, type TEase } from "./timing";
 
@@ -129,8 +129,10 @@ export interface IScenery {
   lens: (close: number, at: IPoint, pan: number) => void;
   /** 놀 것의 그림을 움직일 값을 놀 것에 넘긴다 */
   tell?: (told: TTold) => void;
-  /** 동물의 머리나 등이 지금 있는 자리(장소 좌표). 쓰다듬는 동안 움직인 만큼이 들어 있다 */
-  touch?: (part: TTouchPart) => IPoint | undefined;
+  /** 동물의 머리나 등, 상대가 쥔 얼레가 지금 있는 자리(장소 좌표). 쓰다듬는 동안 움직인 만큼이 들어 있다 */
+  touch?: (part: THeldPart) => IPoint | undefined;
+  /** 같은 놀 것을 먼저 쓰고 있는 사람의 안무가 지난 시간(초) */
+  lead?: () => number | undefined;
 }
 
 /** 안무가 프레임마다 쓰는 도구. 몸과 손은 부른 프레임에만 먹어서, 부르지 않으면 선 자세로 돌아간다 */
@@ -168,7 +170,9 @@ export interface IMoves {
   /** 장소의 한 점 */
   spot: (x: number, y: number) => IPoint;
   /** 동물의 머리나 등이 지금 있는 자리. 손이 이것을 따라가야 비비는 머리에서 떨어지지 않는다 */
-  touch: (part: TTouchPart) => IPoint;
+  touch: (part: THeldPart) => IPoint;
+  /** 끼어든 안무에서, 먼저 하던 사람의 안무가 지난 시간(초). 둘이 같은 박자로 움직일 때 쓴다 */
+  readonly lead: number;
   /** 상대의 그림판에서 가운데에서 내 쪽으로 inward만큼, y 높이인 점 */
   mate: (inward: number, y: number) => IPoint | undefined;
   /** 때마다 지날 점을 차례로 이은 길에서 지금의 점 */
@@ -226,6 +230,12 @@ export interface IRoutine {
   target?: (value: number, toy: { x: number; ground: number }) => { x: number; ground: number };
   /** 낚시나 연날리기처럼 이어지는 동작에서 되풀이할 사이. 다시 누르거나 rounds번을 돌면 to부터 이어서 마친다 */
   loop?: { from: number; to: number; rounds: number };
+  /** 이어지는 동안 버튼이 "그만하기" 대신 하는 일. 일어서지 않고 이 값의 안무로 넘어간다 */
+  next?: { verb: string; value: number };
+  /** 놀 것의 상태(venueProps의 state)가 이러면 이어지던 것을 마친다. 쬐던 불을 상대가 껐을 때다 */
+  isOver?: (state: number) => boolean;
+  /** 상대가 이것을 이어 하는 동안 곁에서 같이 하는 것. 상대 뒤로 back만큼(음수면 앞으로) 떨어져 서고, 비우면 설 자리는 stand를 따른다 */
+  join?: { verb: string; value: number; back?: (side: -1 | 1) => number };
   /** 손이 닿은 뒤 to에 이르기 전에 다시 누르면 from으로 돌아가 이어서 한다. 효과도 다시 낸다 */
   again?: { from: number; to: number };
   /** 거의 움직이지 않고 이어지는 사이(초). 배터리를 아끼려고 이때는 덜 그린다 */
@@ -234,8 +244,11 @@ export interface IRoutine {
   onlook?: readonly IOnlookCue[];
   play: (moves: IMoves) => void;
   /** 모래성을 쌓는 단계나 불을 켜고 끄는 것처럼 놀 것의 값마다 하는 동작이 다르면, 그 값에서 달라지는 것 */
-  by?: (value: number) => Partial<Pick<IRoutine, "seconds" | "hit" | "loop" | "onlook" | "play">>;
+  by?: (value: number) => Partial<Pick<IRoutine, "seconds" | "hit" | "busy" | "loop" | "onlook" | "play">>;
 }
+
+/** 상대가 하는 데 끼어든 안무의 값. 놀 것에는 아무 효과도 내지 않고, 상대가 마치면 같이 마친다 */
+export const JOINED = -1;
 
 export const routineFor = (routine: IRoutine, value: number): IRoutine => (routine.by ? { ...routine, ...routine.by(value) } : routine);
 
@@ -332,6 +345,9 @@ export const createPerformance = (routine: IRoutine, scenery: IScenery, side: -1
     },
     get round() {
       return round;
+    },
+    get lead() {
+      return scenery.lead?.() ?? t;
     },
     get scale() {
       return place.scale;
