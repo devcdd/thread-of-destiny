@@ -1,7 +1,8 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
+import { useState, type CSSProperties } from "react";
 import type { IPetAffection } from "@/features/pet/api";
+import { haptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
-import { Button, cx, Modal } from "@/shared/ui/ui";
+import { Button, ChevronIcon, cx, Modal } from "@/shared/ui/ui";
 import { AffectionIcon, ClaimedIcon, PadlockIcon, YarnBallIcon } from "./PetIcons";
 import { XP_GREEN, XpTrack } from "./XpTrack";
 import { YarnReceived } from "./YarnReceived";
@@ -26,16 +27,11 @@ export const AffectionModal = ({
   onClose: () => void;
 }) => {
   const [received, setReceived] = useState<{ points: number; levels: number[] }>();
-  const listRef = useRef<HTMLDivElement>(null);
-  // 받은 보상이 쌓이면 목록이 길어져서, 열 때 아직 받지 않은 첫 보상이 위에 오게 내려 둔다.
-  useLayoutEffect(() => {
-    const list = listRef.current;
-    const first = list?.querySelector<HTMLElement>("[data-first-open]");
-    if (list && first) list.scrollTop = first.offsetTop - 10;
-  }, []);
   const rewards = affection.rewards ?? [];
+  // 받은 보상이 쌓이면 받을 것이 밀려 내려가서, 열 때 이미 받은 것은 접어 둔다. 연 뒤에 받은 것은 그 자리에 남긴다.
+  const [folded, setFolded] = useState<ReadonlySet<number>>(() => new Set(rewards.filter(({ claimed }) => claimed).map(({ level }) => level)));
+  const shown = rewards.filter(({ level }) => !folded.has(level));
   const claimable = rewards.filter(reward => !reward.claimed && reward.level <= affection.level);
-  const firstOpenLevel = rewards.find(reward => !reward.claimed)?.level;
   const claim = async (level?: number) => {
     const levels = level ? [level] : claimable.map(reward => reward.level);
     const points = await onClaim(level);
@@ -56,11 +52,16 @@ export const AffectionModal = ({
             <XpTrack affection={affection} className="mt-1.5 h-4.5" />
           </div>
         </div>
-        <p className="mt-3 text-[0.85rem] break-keep text-muted">
-          {canClaim
-            ? "배부름, 기운, 기분을 채워 준 만큼 경험치가 쌓여요. 70 위로 채운 만큼은 두 배로 쌓이고, 가득 찬 게이지는 더 채워도 쌓이지 않아요."
-            : `${josa(partnerName, "이", "가")} 내 캐릭터를 채워 준 만큼 경험치가 쌓여요. 레벨 보상은 ${josa(partnerName, "이", "가")} 받아요.`}
-        </p>
+        <div className="mt-3 flex items-center gap-3">
+          <p className="min-w-0 flex-1 text-[0.85rem] leading-snug break-keep text-muted">
+            {canClaim
+              ? "배부름, 기운, 기분을 채워 준 만큼 경험치가 쌓이고, 70 위로 채운 만큼은 두 배로 쌓여요."
+              : `${josa(partnerName, "이", "가")} 내 캐릭터를 채워 준 만큼 경험치가 쌓여요. 레벨 보상은 ${josa(partnerName, "이", "가")} 받아요.`}
+          </p>
+          <Button size="sm" onClick={onOpenGuide} className="shrink-0">
+            놀이 방법
+          </Button>
+        </div>
         {affection.fever && (
           <p className="mt-2 rounded-xl px-3 py-2 text-[0.85rem] font-bold break-keep" style={{ background: `${XP_GREEN}26` }}>
             오늘은 {josa(affection.fever, "이라", "라")} 경험치가 두 배로 쌓여요
@@ -76,20 +77,30 @@ export const AffectionModal = ({
                 </Button>
               )}
             </div>
-            <div ref={listRef} className="relative mt-1 max-h-[min(22rem,45dvh)] overflow-y-auto overscroll-contain">
-              <ul className="grid grid-cols-4 gap-x-2 gap-y-3 px-1 pt-1.5 pb-3">
-                {rewards.map(reward => (
-                  <li key={reward.level} data-first-open={reward.level === firstOpenLevel || undefined}>
-                    <RewardTile {...reward} isReached={reward.level <= affection.level} disabled={isClaiming} onClaim={() => void claim(reward.level)} />
-                  </li>
-                ))}
-              </ul>
-            </div>
+            {folded.size > 0 && (
+              <button
+                type="button"
+                onClick={() => {
+                  haptic("selection");
+                  setFolded(new Set());
+                }}
+                className="-mx-1 flex min-h-11 items-center gap-0.5 px-1 text-[0.85rem] text-muted active:opacity-60"
+              >
+                받은 보상 {folded.size}개 보기
+                <span aria-hidden className="flex rotate-90 *:size-4">
+                  <ChevronIcon direction="right" />
+                </span>
+              </button>
+            )}
+            <ul className="grid grid-cols-4 gap-x-2 gap-y-3 px-1 pt-2">
+              {shown.map(reward => (
+                <li key={reward.level}>
+                  <RewardTile {...reward} isReached={reward.level <= affection.level} disabled={isClaiming} onClaim={() => void claim(reward.level)} />
+                </li>
+              ))}
+            </ul>
           </section>
         )}
-        <Button onClick={onOpenGuide} className="mt-4 h-11 w-full">
-          놀이 방법
-        </Button>
       </Modal>
       {/* Modal은 포털 없이 그 자리에 그려서, 레벨 팝업 안이 아니라 옆에 둬야 화면 전체를 덮는다. */}
       {received && <YarnReceived points={received.points} note={levelNoteOf(received.levels)} onClose={() => setReceived(undefined)} />}

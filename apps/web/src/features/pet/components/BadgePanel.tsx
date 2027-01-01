@@ -32,7 +32,6 @@ export const BadgePanel = ({ data, partnerName, isClaiming, onClaim }: IBadgePan
   };
   return (
     <div className="flex flex-col gap-3 pb-1">
-      <div>
         <div className="flex items-center justify-between gap-3">
           <div role="group" aria-label="누구의 배지를 볼지" className="game-key flex min-w-0 gap-0.5 rounded-full p-1">
             {(
@@ -50,7 +49,7 @@ export const BadgePanel = ({ data, partnerName, isClaiming, onClaim }: IBadgePan
                   setPickedId(undefined);
                   setWho(value);
                 }}
-                className={cx("min-w-14 rounded-full px-3 py-1.5 text-[0.85rem]", TAP_AREA_Y, who === value ? "bg-[#ffb65c] font-bold text-[#4a3a34]" : "text-[#4a3a34]/75")}
+                className={cx("min-w-14 rounded-full px-3 py-1.5 text-[0.85rem]", value === "me" && "shrink-0", TAP_AREA_Y, who === value ? "bg-[#ffb65c] font-bold text-[#4a3a34]" : "text-[#4a3a34]/75")}
               >
                 <span className="block max-w-24 truncate">{label}</span>
               </button>
@@ -60,10 +59,6 @@ export const BadgePanel = ({ data, partnerName, isClaiming, onClaim }: IBadgePan
             받은 별 <span className="text-[1.15rem] text-ink">{stars}</span> / {total}
           </p>
         </div>
-        <div aria-hidden className="game-track mt-2 h-3 overflow-hidden p-0.5">
-          <div className="game-fill h-full min-w-2" style={{ "--fill": "#f6cf5f", width: `${(stars / total) * 100}%` } as CSSProperties} hidden={stars === 0} />
-        </div>
-      </div>
       {isMine && ready > 1 ? (
         <div className="flex items-center gap-3">
           <p className="min-w-0 flex-1 text-[0.95rem] leading-snug font-bold break-keep">
@@ -74,9 +69,9 @@ export const BadgePanel = ({ data, partnerName, isClaiming, onClaim }: IBadgePan
           </Button>
         </div>
       ) : (
-        <p className="px-1 text-[0.82rem] leading-snug break-keep text-muted">
-          {isMine ? "조건을 채우면 단계마다 별과 실타래를 받아요." : stars === 0 ? `${josa(partnerName, "이", "가")} 아직 받은 배지가 없어요.` : `${josa(partnerName, "이", "가")} 받은 배지예요.`}
-        </p>
+        stars === 0 && (
+          <p className="px-1 text-[0.82rem] leading-snug break-keep text-muted">{isMine ? "조건을 채우면 단계마다 별과 실타래를 받아요." : `${josa(partnerName, "이", "가")} 아직 받은 배지가 없어요.`}</p>
+        )
       )}
       {BADGE_SHELVES.map(({ label, badges }) => {
         const picked = badges.find(({ id }) => id === pickedId);
