@@ -5,9 +5,9 @@ import type { TGaugeKey } from "@/features/pet/gauges";
 import { bottomedGaugeOf, MOOD_CROP, MOOD_REPLIES, moodFaceOf, MOODS, moodInfoOf } from "@/features/pet/mood";
 import { useAskPetMutation, useSetPetMoodMutation, useThankPetMakeoverMutation } from "@/features/pet/mutations";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
-import { idleLineOf, useBriefly } from "@/features/pet/petLines";
 import type { IFurnishedHome } from "@/features/pet/room/homePlan";
 import type { IFullView } from "@/features/pet/useFullView";
+import { useMineTalk } from "@/features/pet/useIdleTalk";
 import { haptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
 import { useToast } from "@/shared/ui/Toast";
@@ -140,16 +140,20 @@ export const MyPetStatus = ({
   const isLow = !!bottomedGaugeOf(stats);
   const isWaiting = isLow && !moodInfo && !isDelighted;
   const partnerIs = josa(partnerName, "이", "가");
-  const [line] = useBriefly(
-    makeover
-      ? `${partnerIs} ${makeover.text.replace(/어요$/, "다!")}`
-      : hasThanked
-        ? "히히, 마음에 쏙 들어!"
-        : isWaiting
-          ? `${partnerIs} 언제 오려나~`
-          : history.length === 0 && !moodInfo
-            ? `${partnerIs} 나를 키우기 시작했어!`
-            : idleLineOf(stats, moodInfo),
+  const line = useMineTalk(
+    { stats, mood: moodInfo, history, partnerName, isDelighted },
+    {
+      cue: makeover
+        ? `${partnerIs} ${makeover.text.replace(/어요$/, "다!")}`
+        : hasThanked
+          ? "히히, 마음에 쏙 들어!"
+          : isWaiting
+            ? `${partnerIs} 언제 오려나~`
+            : history.length === 0 && !moodInfo
+              ? `${partnerIs} 나를 키우기 시작했어!`
+              : moodInfo?.line,
+      canChat: !isEmpty,
+    },
   );
   const pickMood = async (next: TPetMood | null) => {
     try {

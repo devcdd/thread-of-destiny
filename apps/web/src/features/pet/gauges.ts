@@ -7,7 +7,6 @@ export const GAUGES = [
     label: "배부름",
     color: "#f5a55a",
     bottom: "배고픔",
-    line: "배고파서 힘이 없어…",
     face: { eyes: "teary", mouth: "drool" },
   },
   {
@@ -15,7 +14,6 @@ export const GAUGES = [
     label: "기운",
     color: "#8fb4e3",
     bottom: "수면부족",
-    line: "잠이 부족해… 재워 줘",
     face: { eyes: "tired", mouth: "yawn" },
   },
   {
@@ -23,7 +21,6 @@ export const GAUGES = [
     label: "기분",
     color: "#f3a6b8",
     bottom: "삐짐",
-    line: "흥, 나 삐졌어!",
     face: { eyes: "angry", mouth: "frown" },
   },
 ] as const;

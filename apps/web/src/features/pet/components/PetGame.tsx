@@ -30,7 +30,6 @@ import { bottomedGaugeOf, isCollapsed, MOOD_REPLIES, moodFaceOf, moodInfoOf } fr
 import { useDraftHistory } from "@/features/pet/draftHistory";
 import { savableLookOf, triedClothesOf, triedColorsOf } from "@/features/pet/lookTabs";
 import { takePetHint } from "@/features/pet/petHints";
-import { AMBIENT_BUBBLE_MS, idleLineOf, useBriefly } from "@/features/pet/petLines";
 import { homeItemsOf, sanitizeHome } from "@/features/pet/home";
 import type { IFullView } from "@/features/pet/useFullView";
 import type { TScene } from "@/features/pet/painter";
@@ -45,6 +44,7 @@ import { RenameModal } from "./RenameModal";
 import { ShopPanel, type IShopStart } from "./ShopPanel";
 import { applyItem, isHomeSlot, isSameLook, splitItem, wornColorsOf, wornItemsOf } from "@/features/pet/wardrobe";
 import { pick, useCare } from "@/features/pet/useCare";
+import { AMBIENT_BUBBLE_MS, useCareTalk } from "@/features/pet/useIdleTalk";
 
 /** care는 방이 화면을 다 채우는 평소 화면이고, home은 그 위를 꾸미기 화면이 덮는다. 나머지는 방 아래에 고르개가 붙는 모드다 */
 type TMode = "care" | "dress" | "home" | "shop";
@@ -412,19 +412,11 @@ export const PetGame = ({
     : mode === "care"
       ? { ...base, ...(!partnerMood && isCollapsed(pet.stats) ? { collapsed: true } : moodFaceOf(pet.stats, partnerMood)) }
       : { ...base, ...bottomedGaugeOf(pet.stats)?.face };
-  const [ambientLine] = useBriefly(
-    pickedHome.length > 0
-      ? "우와, 방이 예뻐졌다!"
-      : mode === "dress" || pickedClothes.length > 0
-        ? "어때, 잘 어울려?"
-        : mode === "shop"
-          ? "뭐 사 줄 거야?"
-          : !partnerMood && isCollapsed(pet.stats)
-            ? "흑흑… 아무도 안 돌봐 줘"
-            : pet.history?.length === 0 && !partnerMood
-              ? "반가워! 배고픈데 밥 줄래?"
-              : idleLineOf(pet.stats, partnerMood),
-  );
+  const ambientLine = useCareTalk(pet, {
+    override: pickedHome.length > 0 ? "우와, 방이 예뻐졌다!" : mode === "dress" || pickedClothes.length > 0 ? "어때, 잘 어울려?" : mode === "shop" ? "뭐 사 줄 거야?" : undefined,
+    isBusy: !!(reaction || busyLine),
+    canChat: isCare,
+  });
   const bubble = reaction?.line ?? busyLine ?? ambientLine;
   const roomHeight = panel?.room;
 
