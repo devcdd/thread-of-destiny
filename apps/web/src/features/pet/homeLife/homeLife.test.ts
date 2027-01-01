@@ -10,6 +10,8 @@ import { USES } from "./furniture";
 import { createHomeLife } from "./homeLife";
 
 const DT = 1 / 30;
+/** 손이 앞뒤 프레임보다 혼자 더 가도 되는 거리. 팔꿈치가 다 접혀 지나가는 프레임은 이만큼까지 벌어진다 */
+const HAND_POP = 8;
 const NAMES = Object.keys(FURNITURE_LABELS);
 const START = { x: 180, ground: 296 };
 
@@ -20,7 +22,7 @@ const seeded = (seed: number) => () => {
   return (seed - 1) / 2147483646;
 };
 
-const live = (furniture: string[], { hour = 14, weather = "clear", mind = {}, height = 173, seed = 7 }: { hour?: number; weather?: string; mind?: Partial<IMindset>; height?: number; seed?: number } = {}) => {
+const live = (furniture: string[], { hour = 14, weather = "clear", mind = {}, height = 173, seed = 7, dt = DT }: { hour?: number; weather?: string; mind?: Partial<IMindset>; height?: number; seed?: number; dt?: number } = {}) => {
   const painter = createRoomPainter(HOME_ROOM);
   const home = { ...DEFAULT_HOME, furniture };
   const place = (names: string[]) => painter.set({ look: home, items: homeItemsFrom({ ...home, furniture: names }, null) }, { kind: weather as "clear", night: hour > 18 || hour < 6, golden: false }, false);
@@ -33,10 +35,10 @@ const live = (furniture: string[], { hour = 14, weather = "clear", mind = {}, he
   actor.setStature(statureOf(height));
   actor.setMind({ ...MIND, ...mind });
   const run = (seconds: number, each: (t: number) => unknown = () => {}) => {
-    for (let t = 0; t < seconds; t += DT) {
+    for (let t = 0; t < seconds; t += dt) {
       world.hasMusic = painter.hasMusic;
-      actor.update(DT, world);
-      painter.update(DT, world);
+      actor.update(dt, world);
+      painter.update(dt, world);
       if (each(t) === "stop") return;
     }
   };
@@ -98,6 +100,30 @@ describe("homeLife", () => {
       }
     }
     expect(far).toEqual([]);
+  }, 30_000);
+
+  it("가구를 쓰는 동안 손이 한 프레임만 혼자 튀지 않는다", () => {
+    const popped: string[] = [];
+    for (const name of Object.keys(USES)) {
+      const count = live([name]).options().filter(({ item }) => item?.name === name).length;
+      for (let i = 0; i < count; i++) {
+        const cast = live([name], { dt: 1 / 60 });
+        const option = cast.options().filter(({ item }) => item?.name === name)[i]!;
+        const was = [false, true].map(() => ({ x: 0, y: 0, moves: [] as number[] }));
+        perform(cast, option.errand(), t => {
+          const { act, pose, place } = cast.actor;
+          for (const [hand, own] of was.entries()) {
+            const palm = palmOf(pose, hand === 1);
+            const spot = toStage(place, palm.x, palm.y);
+            own.moves = act ? [...own.moves.slice(-2), Math.hypot(spot.x - own.x, spot.y - own.y)] : [];
+            Object.assign(own, spot);
+            const [before, moved, after] = own.moves;
+            if (after !== undefined && moved! - Math.max(before!, after) > HAND_POP) popped.push(`${option.key} ${hand ? "오른손" : "왼손"} ${t.toFixed(2)}초 ${(moved! - Math.max(before!, after)).toFixed(1)}`);
+          }
+        });
+      }
+    }
+    expect(popped).toEqual([]);
   }, 30_000);
 
   it("5분 동안 같은 일을 잇달아 하지 않고, 쉬는 때가 더 길고, 소리와 진동을 내지 않는다", () => {
