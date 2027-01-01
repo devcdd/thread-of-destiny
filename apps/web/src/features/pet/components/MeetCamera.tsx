@@ -39,9 +39,19 @@ export const MeetCamera = ({ stageRef, hud, partnerName, onClose }: { stageRef: 
   const [shot, setShot] = useState<IShot>();
   const [isAlbumOpen, setIsAlbumOpen] = useState(false);
   const isGoneRef = useRef(false);
-  const keep = useKeepMeetPhotoMutation();
-  const latest = useMeetPhotos().data?.pages[0]?.items[0];
   const toast = useToast();
+  const keep = useKeepMeetPhotoMutation({
+    onKept: () => {
+      haptic("success");
+      toast("사진첩에 남겼어요");
+      setShot(undefined);
+    },
+    onFailed: error => {
+      haptic("error");
+      toast(errorText(error), "error");
+    },
+  });
+  const latest = useMeetPhotos().data?.pages[0]?.items[0];
 
   useLayoutEffect(() => {
     const slot = slotRef.current!;
@@ -90,21 +100,7 @@ export const MeetCamera = ({ stageRef, hud, partnerName, onClose }: { stageRef: 
     }
   };
 
-  const keepShot = ({ id, venue, blob }: IShot) =>
-    keep.mutate(
-      { id, venue, blob },
-      {
-        onSuccess: () => {
-          haptic("success");
-          toast("사진첩에 남겼어요");
-          setShot(undefined);
-        },
-        onError: error => {
-          haptic("error");
-          toast(errorText(error), "error");
-        },
-      },
-    );
+  const keepShot = ({ id, venue, blob }: IShot) => keep.mutate({ id, venue, blob });
 
   return (
     <>

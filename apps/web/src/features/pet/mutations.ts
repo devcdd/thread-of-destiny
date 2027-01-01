@@ -353,10 +353,17 @@ const syncPhotos = async (client: QueryClient, change: (data: TMeetPhotoPages) =
   void client.invalidateQueries({ queryKey: queryKeys.meetPhotos });
 };
 
-/** 만나기에서 찍은 사진을 사진첩에 남긴다 */
-export const useKeepMeetPhotoMutation = () => {
+/** 만나기에서 찍은 사진을 사진첩에 남긴다. 남기는 사이에 미니게임이 열리면 찍는 화면이 닫혀서, 결과를 그 뒤에도 알리게 훅에 받는다 */
+export const useKeepMeetPhotoMutation = ({ onKept, onFailed }: { onKept: () => void; onFailed: (error: Error) => void }) => {
   const client = useQueryClient();
-  return useMutation({ mutationFn: keepMeetPhoto, onSuccess: photo => syncPhotos(client, data => withPhoto(data, photo)) });
+  return useMutation({
+    mutationFn: keepMeetPhoto,
+    onSuccess: async photo => {
+      await syncPhotos(client, data => withPhoto(data, photo));
+      onKept();
+    },
+    onError: onFailed,
+  });
 };
 
 /** 내가 찍은 사진을 사진첩에서 지운다 */

@@ -5,7 +5,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { queryKeys } from "@/shared/api/queryClient";
 import * as api from "./api";
 import type { IPet } from "./api";
-import { useCarePetMutation, useClaimPetLevelRewardMutation, usePutPartnerCharacterMutation } from "./mutations";
+import { useCarePetMutation, useClaimPetLevelRewardMutation, useKeepMeetPhotoMutation, usePutPartnerCharacterMutation } from "./mutations";
 
 vi.mock("./api");
 
@@ -66,6 +66,18 @@ describe("pet을 다시 받는 중에 쓰기의 답이 왔을 때", () => {
     await settle();
     expect(readPet().character).toEqual({ hair: ["new"] });
   });
+});
+
+// 화면 없이 꺼낸 훅이라, mutate에 넘긴 콜백은 화면이 닫힌 뒤처럼 불리지 않는다.
+it("사진을 남기는 사이에 찍는 화면이 닫혀도 남기지 못한 것을 알린다", async () => {
+  vi.mocked(api.keepMeetPhoto).mockRejectedValue(new Error("사진첩이 가득 찼어요"));
+  const [onKept, onFailed] = [vi.fn(), vi.fn()];
+  const { got } = setUp(() => useKeepMeetPhotoMutation({ onKept, onFailed }));
+  const onError = vi.fn();
+  got.mutate({} as never, { onError });
+  await settle();
+  expect(onError).not.toHaveBeenCalled();
+  expect(onFailed.mock.calls[0]?.[0]).toMatchObject({ message: "사진첩이 가득 찼어요" });
 });
 
 describe("useCarePetMutation", () => {
