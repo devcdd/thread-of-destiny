@@ -266,8 +266,8 @@ const camo = (c) =>
     return { over: spots(CAMO[side].deep, isDeep(c) ? mix(c, "#ffffff", 0.2) : mix(c, "#33402f", 0.42)) + spots(CAMO[side].light, mix(c, "#ffffff", 0.42)), onTop: hemStitch(leg, c) };
   });
 
-/** 멜빵의 바지. 가슴판과 골반 앞은 overallBib이 상의 위에 그린다 */
-const overall = (c) => trousers(c, CUT.roomy, (leg) => ({ over: stitch(leg.column(0.86, yc + L * 0.05), c, 0.8), onTop: rolledCuff(leg, c, L * 0.08) }));
+/** 멜빵의 바지. 가슴판은 overallBib이 상의 위에 그린다 */
+const overall = (c) => trousers(c, CUT.roomy, (leg) => ({ over: stitch(leg.column(0.86, yc + L * 0.05), c, 0.8), onTop: rolledCuff(leg, c, L * 0.08) })) + overallHips(c);
 
 const checkskirt = (c) => {
   const [bold, pale] = [toneOf(c, 0.64), paleOn(c)];
@@ -329,23 +329,39 @@ export const tucked = (body) => {
   return clipped(`M${q(-60, ys - 40)} L${q(60, ys - 40)} L${q(60, y)} L${q(-60, y)} Z`, body) + (outline ? clipped(outline, fine(`M${q(-60, y)} L${q(60, y)}`, 1, LINE)) : "");
 };
 
-/** 멜빵의 가슴판과 골반 앞. 상의 위에 그려서 밑단을 덮으면 상의를 바지에 넣어 입은 모습이 된다. 아래쪽은 선을 긋지 않고 골반 주름처럼 가운데를 내려서 바지와 이어 보이게 한다 */
+const BIB_TOP = ys + torso * 0.27;
+/** 가슴판에서 골반까지 한 번에 이어지는 그늘. 두 조각이 저마다 잘라 써서 허리에서 끊기지 않는다 */
+const BIB_SHADE = `M${q(hw * 0.36, BIB_TOP)} L${q(hw * 1.4, BIB_TOP)} L${q(hw * 1.4, SEAT_Y)} L${q(hw * 0.84, SEAT_Y)} Q${q(hw * 0.6, yw)} ${q(hw * 0.36, BIB_TOP)} Z`;
+const beltAt = (y) => `M${q(-hw * 1.02, y)} Q${q(0, y + 2)} ${q(hw * 1.02, y)}`;
+const BELT = 4.6;
+
+/**
+ * 멜빵의 골반 앞. 상의가 아니라 하의에 그려야 걸을 때 다리와 같이 휘고, 상의가 하의에 드리우는 그늘이 허벅지를 가로지르는 선으로 보이지 않는다.
+ * 아래쪽은 선을 긋지 않고 가운데를 내려서 바지와 이어 보이게 한다
+ */
+const overallHips = (c) => {
+  const endY = yc + 1;
+  const side = (s) => `C${q(s * hw * 1.15, yh)} ${q(s * hw * 1.1, yh - torso * 0.1)} ${q(s * hw * 0.98, BIB_WAIST)}`;
+  const d = `M${q(-hw * 1.13, endY)} ${side(-1)} L${q(hw * 0.98, BIB_WAIST)} C${q(hw * 1.1, yh - torso * 0.1)} ${q(hw * 1.15, yh)} ${q(hw * 1.13, endY)} Q${q(hw * 0.5, endY + 1)} ${q(0, SEAT_Y)} Q${q(-hw * 0.5, endY + 1)} ${q(-hw * 1.13, endY)} Z`;
+  const pocket = (s) => `M${q(s * hw * 0.5, BIB_WAIST + 5)} Q${q(s * hw * 0.56, yh - 1)} ${q(s * hw * 1.1, yh - 1)}`;
+  return (
+    flat(d, c) + clipped(d, shadow(BIB_SHADE)) + fine(`M${q(0, BIB_WAIST + 5.6)} L${q(0, SEAT_Y)}`, 0.85, FINE, seamOf(c)) + stitch(`${pocket(-1)} ${pocket(1)}`, c) + P([-1, 1].map((s) => `M${q(s * hw * 1.13, endY)} ${side(s)}`).join(" ")) +
+    [-1, 1].map((s) => rivet([s * hw * 0.98, BIB_WAIST + 8]) + rivet([s * hw * 1.03, BIB_WAIST + 12])).join("")
+  );
+};
+
+/** 멜빵의 가슴판과 허리띠. 상의 위에 그리고, 그 아래는 overallHips가 잇는다 */
 export const overallBib = (c = DENIM) => {
-  const [top, waistY, endY] = [ys + torso * 0.27, BIB_WAIST, yc + 1];
-  const bottom = `Q${q(hw * 0.5, endY + 1)} ${q(0, SEAT_Y)} Q${q(-hw * 0.5, endY + 1)} ${q(-hw * 1.13, endY)} Z`;
-  const outline =
-    `M${q(-hw * 1.13, endY)} C${q(-hw * 1.15, yh)} ${q(-hw * 1.1, yh - torso * 0.1)} ${q(-hw * 0.98, waistY)} C${q(-hw * 0.72, waistY - torso * 0.05)} ${q(-hw * 0.62, yw - torso * 0.06)} ${q(-hw * 0.58, top)} ` +
-    `L${q(hw * 0.58, top)} C${q(hw * 0.62, yw - torso * 0.06)} ${q(hw * 0.72, waistY - torso * 0.05)} ${q(hw * 0.98, waistY)} C${q(hw * 1.1, yh - torso * 0.1)} ${q(hw * 1.15, yh)} ${q(hw * 1.13, endY)}`;
-  const side = `M${q(hw * 0.36, top)} L${q(hw * 1.4, top)} L${q(hw * 1.4, SEAT_Y)} L${q(hw * 0.84, SEAT_Y)} Q${q(hw * 0.6, yw)} ${q(hw * 0.36, top)} Z`;
+  const [top, waistY] = [BIB_TOP, BIB_WAIST];
+  const edge = (s) => `M${q(s * hw * 1.02, waistY + BELT)} L${q(s * hw * 0.98, waistY)} C${q(s * hw * 0.72, waistY - torso * 0.05)} ${q(s * hw * 0.62, yw - torso * 0.06)} ${q(s * hw * 0.58, top)}`;
+  const d = `${edge(-1)} L${q(hw * 0.58, top)} C${q(hw * 0.62, yw - torso * 0.06)} ${q(hw * 0.72, waistY - torso * 0.05)} ${q(hw * 0.98, waistY)} L${q(hw * 1.02, waistY + BELT)} Q${q(0, waistY + BELT + 2)} ${q(-hw * 1.02, waistY + BELT)} Z`;
   const strap = (s) => P(`M${q(s * hw * 0.34, top + 2.4)} L${q(s * hw * 0.68, ys - 0.2)} L${q(s * hw * 0.9, ys + 0.2)} L${q(s * hw * 0.56, top + 2.4)} Z`, c);
-  const belt = (y) => `M${q(-hw * 1.02, y)} Q${q(0, y + 2)} ${q(hw * 1.02, y)}`;
-  const hip = (s) => `M${q(s * hw * 0.5, waistY + 5)} Q${q(s * hw * 0.56, yh - 1)} ${q(s * hw * 1.1, yh - 1)}`;
   const pouch = `M${q(-hw * 0.32, top + 5.4)} L${q(hw * 0.32, top + 5.4)} L${q(hw * 0.32, top + 13)} L${q(0, top + 15.4)} L${q(-hw * 0.32, top + 13)} Z`;
   return (
-    strap(-1) + strap(1) + flat(`${outline} ${bottom}`, c) + clipped(`${outline} ${bottom}`, shadow(side)) +
-    fine(`${belt(waistY)} ${belt(waistY + 4.6)} M${q(0, waistY + 5.6)} L${q(0, SEAT_Y)}`, 0.85, FINE, seamOf(c)) + stitch(`M${q(-hw * 0.5, top + 1.9)} L${q(hw * 0.5, top + 1.9)} ${hip(-1)} ${hip(1)}`, c) +
-    P(outline) + P(pouch, mix(c, "#ffffff", 0.16), `stroke-width="${FINE * 1.2}"`) + stitch(`M${q(-hw * 0.28, top + 7.2)} L${q(hw * 0.28, top + 7.2)}`, c, 0.8) +
-    [-1, 1].map((s) => rivet([s * hw * 0.45, top + 1.9], 1.5) + rivet([s * hw * 0.98, waistY + 8]) + rivet([s * hw * 1.03, waistY + 12])).join("")
+    strap(-1) + strap(1) + flat(d, c) + clipped(d, shadow(BIB_SHADE)) +
+    fine(`${beltAt(waistY)} ${beltAt(waistY + BELT)}`, 0.85, FINE, seamOf(c)) + stitch(`M${q(-hw * 0.5, top + 1.9)} L${q(hw * 0.5, top + 1.9)}`, c) +
+    P(`${edge(-1)} L${q(hw * 0.58, top)} ${edge(1)}`) + P(pouch, mix(c, "#ffffff", 0.16), `stroke-width="${FINE * 1.2}"`) + stitch(`M${q(-hw * 0.28, top + 7.2)} L${q(hw * 0.28, top + 7.2)}`, c, 0.8) +
+    [-1, 1].map((s) => rivet([s * hw * 0.45, top + 1.9], 1.5)).join("")
   );
 };
 

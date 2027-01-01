@@ -1,5 +1,6 @@
 // 후드와 앞을 여미는 겉옷. 함수의 꼴은 tops.js와 같다. 머리에 쓴 후드(hoodBack, hoodFront)도 여기서 그린다.
 import { CX, hy, M, q } from "./body.js";
+import { tucked } from "./bottoms.js";
 import { arms, bodice, FIT, neckBand, shadow, shirt, SLEEVE, sleeve, sleeveShade } from "./clothes.js";
 import { C, clipped, dark, fine, FINE, flat, isDeep, light, LINE, mirror, mix, P, PEN, shadeOf, star } from "./draw.js";
 import { tube } from "./skin.js";
@@ -165,7 +166,8 @@ const openFront = (fit, c, inner, [midX, endX], { over = "", onTop = "", bib = "
   const panel = (s, wider = 0) =>
     `M${q(s * neck, ys - 0.6)} L${q(s * top[0], top[1])} L${q(s * pit[0], pit[1])} C${q(s * side, yw)} ${q(s * hemX, yw + torso * 0.1)} ${q(s * hemX, hemY)} Q${q((s * (hemX + endX)) / 2, hemY + 1.2)} ${q(s * (endX - wider), hemY + 1)} C${q(s * (midX - wider), yw)} ${q(s * (midX - wider), down(0.24))} ${q(s * neck, ys - 0.6)} Z`;
   const d = `${panel(-1)} ${panel(1)}`;
-  return shirt(INSIDE, inner) + bib + neckBand(INSIDE, inner) + clipped(panel(-1, 2), flat(panel(-1, 2), shadeOf(inner))) + flat(d, c) + clipped(d, over + sideShade(fit.hem)) + P(d) + onTop;
+  const tee = shirt(INSIDE, inner);
+  return (bib ? tucked(tee) : tee) + bib + neckBand(INSIDE, inner) + clipped(panel(-1, 2), flat(panel(-1, 2), shadeOf(inner))) + flat(d, c) + clipped(d, over + sideShade(fit.hem)) + P(d) + onTop;
 };
 
 const CROP = { ...FIT.loose, side: sw, hem: [hw * 1.1, down(0.7)], loose: ua * 0.5 };
