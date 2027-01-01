@@ -33,6 +33,14 @@ const wearing = (slot: string, labels: (pet: TPet) => Record<string, string>, tu
 const ROWS: IRow[] = [
   { id: "angles", label: "서서 돌아선 정도", cells: (_, who) => ANGLES.map(turn => [`${turn}`, `turn ${turn}`, DRESSED[who], { turn }]) },
   { id: "stride", label: "내디딘 채 돌아선 정도", cells: (_, who) => ANGLES.map(turn => [`${turn}`, `turn ${turn}`, PLAIN[who], strideOf(turn)]) },
+  {
+    id: "seated",
+    label: "앉고 꿇은 채 돌아선 정도",
+    cells: (_, who) =>
+      (["sit", "kneel"] as const).flatMap(down =>
+        [PLAIN[who], { ...PLAIN[who], bottom: who === "male" ? ["jeans", "#8fa3c4"] : PLAIN.male.bottom }].flatMap((spec, i) => [-1, 0, 0.5, 1].map((turn): ReturnType<IRow["cells"]>[number] => [`${down}${i}:${turn}`, `${down} / turn ${turn}`, spec as typeof PLAIN.male, { turn, [down]: 1 }])),
+      ),
+  },
   { id: "hair", label: "앞머리", cells: (pet, who) => Object.entries(who === "male" ? pet.HAIR_FRONT_LABELS_MALE : pet.HAIR_FRONT_LABELS).map(([part, label]) => [`hair:${part}`, label, { ...PLAIN[who], hair: [part, PLAIN[who].hair[1]] }, strideOf(1)]) },
   { id: "back", label: "뒷머리", whos: ["female"], cells: (pet, who) => Object.entries(pet.HAIR_BACK_LABELS).map(([part, label]) => [`back:${part}`, label, { ...PLAIN[who], back: [part, "#e8695a"] }, strideOf(1)]) },
   { id: "hat", label: "모자", cells: wearing("hat", pet => pet.HAT_LABELS, -1) },
