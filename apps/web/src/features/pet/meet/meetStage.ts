@@ -1317,11 +1317,10 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     name: "",
     ...(isSoaking ? { eyes: "smile", flushed: true } : {}),
     ...(actor.face ? FACES[actor.face] : {}),
-    ...(actor.act === "kiss" ? { eyes: "smile", mouth: "open" } : {}),
     ...(actor.act === "sulk" ? { eyes: "angry", mouth: "frown" } : {}),
     ...(isEating(actor) ? { ...EMPTY_HANDS, nibble: eaten } : {}),
-    // 안무는 두 손을 다 써서 차림으로 들고 있던 것을 잠깐 넣어 둔다.
-    ...(actor.show ? EMPTY_HANDS : {}),
+    // 안무와 둘이 하는 동작은 두 손을 다 써서 차림으로 들고 있던 것을 잠깐 넣어 둔다.
+    ...(actor.show || actor.isDuet ? EMPTY_HANDS : {}),
   });
   const isSoaking = (held: typeof mySeat) => !!held?.isDown && held.seat.kind === "bath";
 

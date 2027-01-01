@@ -1037,7 +1037,7 @@ describe("둘이 하는 동작", () => {
     for (let variant = 0; variant < DUET_VARIANTS.five; variant += 1) {
       const { lead, mate, marks, step } = pair("five", "five", variant);
       let closest = Infinity;
-      step(1.7, () => {
+      step(2, () => {
         const mine = fistOf(lead, 1);
         const theirs = fistOf(mate, -1);
         closest = Math.min(closest, Math.hypot(mine.x - theirs.x, mine.y - theirs.y));
@@ -1140,7 +1140,7 @@ describe("둘이 하는 동작", () => {
         for (let variant = 0; variant < DUET_VARIANTS.five; variant += 1) {
           const { lead, mate, step } = pair("five", "five", variant, heights);
           let closest = Infinity;
-          step(1.7, () => {
+          step(2, () => {
             const [mine, theirs] = [fistOf(lead, 1), fistOf(mate, -1)];
             closest = Math.min(closest, Math.hypot(mine.x - theirs.x, mine.y - theirs.y));
           });
@@ -1155,8 +1155,8 @@ describe("둘이 하는 동작", () => {
           step(0.9);
           step(1, () => {
             const fist = fistOf(lead, 1);
-            const want = variant === 2 ? partAt(mate, "head", CHEEK[0], CHEEK[1]) : toStage(mate.place, 90, 14);
-            expect(Math.hypot(fist.x - want.x, fist.y - want.y), `${heights.join(" ")} 변주 ${variant}`).toBeLessThan(11 * SCALE);
+            const want = variant === 2 ? partAt(mate, "head", CHEEK[0], CHEEK[1]) : partAt(mate, "head", 94, 14);
+            expect(Math.hypot(fist.x - want.x, fist.y - want.y), `${heights.join(" ")} 변주 ${variant}`).toBeLessThan((variant === 2 ? 11 : 15) * SCALE);
           });
         }
     });
@@ -1182,7 +1182,8 @@ describe("둘이 하는 동작", () => {
         [[min, max], true],
         [[max, min], false],
         [[161, 173], true],
-        [[173, 161], true],
+        [[173, 161], false],
+        [[161, 161], true],
       ] as const) {
         const { lead, mate, step } = pair("embrace", "embrace", 0, heights);
         step(1);
@@ -1277,15 +1278,18 @@ describe("둘이 하는 동작", () => {
     expect(mate.lift).toBeCloseTo(0, 0);
   });
 
-  it("뽀뽀를 받으면 놀랐다가 웃고, 입술이 볼 뒤로 가게 받는 쪽을 앞에 그린다", () => {
+  it("볼에 뽀뽀를 받으면 볼을 내준 채 놀랐다가 웃고, 뽀뽀하는 얼굴이 다 보이게 청한 쪽을 앞에 그린다", () => {
     const { lead, mate, step } = pair("kiss", "blush", 0);
     step(0.6);
     expect(mate.face).toBe("surprised");
-    expect(mate.front).toBeGreaterThan(lead.front);
-    // 앞에 그리는 쪽의 뒷머리가 뽀뽀하는 얼굴을 덮지 않는다.
+    expect(lead.front).toBeGreaterThan(mate.front);
+    // 상대 쪽 뒷머리가 두 얼굴 사이를 막지 않는다.
     expect(mate.pose.tuck).toBeLessThan(-0.9);
-    expect(lead.pose.yaw).toBeGreaterThan(0.8);
-    step(0.8);
+    expect(lead.pose.tuck).toBeGreaterThan(0.9);
+    // 청한 쪽은 옆모습에 가깝고 받는 쪽은 거의 앞을 본다.
+    expect(lead.pose.turn).toBeGreaterThan(0.8);
+    expect(Math.abs(mate.pose.turn + mate.pose.headTurn)).toBeLessThan(0.3);
+    step(1.3);
     expect(mate.face).toBe("happy");
     // 두 손으로 볼을 받친다.
     for (const side of [-1, 1] as const) {
@@ -1302,32 +1306,30 @@ describe("둘이 하는 동작", () => {
       for (let variant = 0; variant < 3; variant += 1) {
         const { lead, mate, step } = pair(mine, theirs, variant);
         let nearest = Infinity;
-        step(1.1, () => {
+        step(1, () => {
           const [left, right] = [lead, mate].map(actor => partAt(actor, "head", HEAD_CENTER[0], HEAD_CENTER[1]));
-          nearest = Math.min(nearest, right!.x - left!.x);
+          nearest = Math.min(nearest, Math.hypot(right!.x - left!.x, right!.y - left!.y));
         });
         expect(nearest, `${mine} ${variant}`).toBeLessThan(2.15 * M.a * SCALE);
-        expect(nearest, `${mine} ${variant}`).toBeGreaterThan(1.2 * M.a * SCALE);
+        expect(nearest, `${mine} ${variant}`).toBeGreaterThan(1.05 * M.a * SCALE);
       }
     }
   });
 
-  it("쓰다듬는 손은 앉아서 기대 온 상대의 머리 위쪽에 얹히고, 내 머리에 가리지 않는다", () => {
+  it("쓰다듬는 손은 무릎을 굽혀 기대 온 상대의 머리 위쪽에 얹히고, 내 머리에 가리지 않는다", () => {
     for (const variant of [0, 1]) {
       const { lead, mate, step } = pair("caress", "petted", variant);
       step(0.8);
       step(1.2, () => {
         const fist = fistOf(lead, 1);
         const head = partAt(mate, "head", HEAD_CENTER[0], HEAD_CENTER[1]);
-        expect(mate.pose.sit, `변주 ${variant}`).toBeGreaterThan(0.9);
+        expect(mate.pose.sit, `변주 ${variant}`).toBe(0);
         expect(fist.y, `변주 ${variant}`).toBeLessThan(head.y - 12 * SCALE);
         expect(Math.abs(fist.x - head.x), `변주 ${variant}`).toBeLessThan(16 * SCALE);
         expect(fist.x, `변주 ${variant}`).toBeGreaterThan(headEdgeAt(lead, fist.y) + 4 * SCALE);
       });
       expect(lead.pose.tuck).toBeGreaterThan(0.9);
       expect(mate.pose.tuck).toBeLessThan(-0.9);
-      step(1);
-      expect(mate.pose.sit).toBeLessThan(0.05);
     }
   });
 
@@ -1382,6 +1384,85 @@ describe("둘이 하는 동작", () => {
     step(1.6, () => (most = Math.min(most, mate.pose.pulls[0]?.dx ?? 0)));
     expect(most).toBeLessThan(-4);
     expect(mate.face).toBe("pinched");
+  });
+
+  it("쓰다듬기를 받는 쪽은 청한 쪽이 많이 작을 때만 무릎을 꿇는다", () => {
+    for (const [heights, isKneeling] of [
+      [[161, 173], false],
+      [[173, 161], false],
+      [[HEIGHT_RANGE.min, HEIGHT_RANGE.max], true],
+    ] as const) {
+      const { mate, step } = pair("caress", "petted", 0, heights);
+      step(1.2);
+      expect(mate.pose.kneel > 0.9, heights.join(" ")).toBe(isKneeling);
+    }
+  });
+
+  it("안은 네 손은 머무는 동안 상대의 등에서 미끄러지지 않는다", () => {
+    for (const heights of [[BASE_HEIGHT, BASE_HEIGHT], [161, 173], [185, 150]] as const)
+      for (let variant = 0; variant < DUET_VARIANTS.embrace; variant += 1) {
+        const { lead, mate, step } = pair("embrace", "embrace", variant, heights);
+        step(0.85);
+        const hands = [
+          { of: lead, side: 1, on: mate },
+          { of: lead, side: -1, on: mate },
+          { of: mate, side: 1, on: lead },
+          { of: mate, side: -1, on: lead },
+        ] as const;
+        const seen = hands.map(() => ({ left: Infinity, right: -Infinity, top: Infinity, bottom: -Infinity }));
+        step(1.6, () => {
+          for (const [i, { of, side, on }] of hands.entries()) {
+            const [fist, back] = [fistOf(of, side), partAt(on, "torso", 100, M.ys + 20)];
+            const box = seen[i]!;
+            box.left = Math.min(box.left, fist.x - back.x);
+            box.right = Math.max(box.right, fist.x - back.x);
+            box.top = Math.min(box.top, fist.y - back.y);
+            box.bottom = Math.max(box.bottom, fist.y - back.y);
+          }
+        });
+        for (const [i, box] of seen.entries()) {
+          const label = `${heights.join(" ")} 변주 ${variant} 손 ${i}`;
+          // 토닥이고 쓰는 폭만큼만 움직이고, 손이 몸 너머 허공에 뜨지 않는다.
+          expect(Math.max(box.right - box.left, box.bottom - box.top), label).toBeLessThan(16 * SCALE);
+          expect(Math.max(Math.abs(box.left), Math.abs(box.right)), label).toBeLessThan((M.sw + 8) * SCALE);
+        }
+      }
+  });
+
+  it("안고 있거나 손을 잡은 동안 말해도 손이 상대에게서 떨어지지 않는다", () => {
+    const [quiet, spoken] = [false, true].map(isTalking => {
+      const { lead, step } = pair("embrace", "embrace", 0);
+      step(1);
+      if (isTalking) lead.talk(1);
+      step(0.7);
+      return [fistOf(lead, 1), fistOf(lead, -1)];
+    });
+    for (const i of [0, 1]) expect(Math.hypot(quiet![i]!.x - spoken![i]!.x, quiet![i]!.y - spoken![i]!.y)).toBeLessThan(SCALE);
+
+    const { world } = createWorld({ left: -2000, right: 2000 });
+    const lead = createActor(START);
+    const mate = createActor({ x: START.x + LINK_GAP * SCALE, ground: START.ground });
+    for (const actor of [lead, mate]) actor.setDriven(true);
+    lead.setLink(1);
+    mate.setLink(-1);
+    for (let frame = 0; frame < 150; frame += 1) {
+      if (frame === 50) lead.talk(1);
+      for (const actor of [lead, mate]) actor.update(1 / 60, world);
+      if (frame < 45) continue;
+      const [mine, theirs] = [fistOf(lead, 1), fistOf(mate, -1)];
+      expect(Math.abs(mine.x - theirs.x), `${frame}번째 프레임`).toBeLessThan(2 * SCALE);
+      expect(Math.abs(mine.y - theirs.y), `${frame}번째 프레임`).toBeLessThan(2 * SCALE);
+    }
+  });
+
+  it("디딘 발은 안고 있는 동안 바닥에서 미끄러지지 않는다", () => {
+    const { lead, mate, step } = pair("embrace", "embrace", 0);
+    step(0.8);
+    const feetOf = (actor: TActor) => [partAt(actor, "leg-l", 92, GROUND - 2), partAt(actor, "leg-r", 108, GROUND - 2)];
+    const from = [lead, mate].flatMap(feetOf);
+    step(1.5, () => {
+      for (const [i, foot] of [lead, mate].flatMap(feetOf).entries()) expect(Math.abs(foot.x - from[i]!.x), `발 ${i}`).toBeLessThan(5 * SCALE);
+    });
   });
 
   it("상대가 가 버리면 뻗은 팔을 곧 거둔다", () => {

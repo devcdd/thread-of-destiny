@@ -70,7 +70,7 @@ type TSoloAct = Exclude<TAct, TCareAct | TDuetAct | "perform">;
 const createCast = (studio: TStudio) => {
   const marks = studio.pet.createMarks();
   const world: IWorld = { ...WORLD, emit: marks.emit };
-  const faced = (spec: ICharacterSpec, actor: TActor): ICharacterSpec => ({ ...spec, name: "", ...(actor.face ? studio.pet.FACES[actor.face] : {}), ...(actor.act === "kiss" ? { eyes: "smile", mouth: "open" } : {}) });
+  const faced = (spec: ICharacterSpec, actor: TActor): ICharacterSpec => ({ ...spec, name: "", ...(actor.face ? studio.pet.FACES[actor.face] : {}), ...(actor.isDuet ? studio.pet.EMPTY_HANDS : {}) });
   return { marks, world, faced };
 };
 
