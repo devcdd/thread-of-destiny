@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { FOOD, HELD } from "@/features/pet/parts.js";
-import { botDelayOf, CARD_FACES, EMPTY_TABLE, isMyTurn, missedCardsOf, newerMinigame, outcomeOf, reactionsOf, readMinigame, tableAfter, type IMinigame } from "./minigame";
+import { botDelayOf, CARD_FACES, EMPTY_TABLE, isMyTurn, MISS_MS, missedCardsOf, newerMinigame, outcomeOf, reactionsOf, readMinigame, tableAfter, type IMinigame } from "./minigame";
 
 const cards = (over: Partial<IMinigame> = {}): IMinigame => ({
   id: 1, kind: "cards", status: "playing", solo: false, me: 1, turn: 1, cells: Array.from({ length: 20 }, () => 0), faces: Array.from({ length: 20 }, () => -1), open: [], last: -1, line: [], winner: 0, wins: [0, 0], ...over,
@@ -105,7 +105,7 @@ describe("botDelayOf", () => {
   });
 
   it("내가 틀린 두 장이 덮일 때까지는 더 기다린다", () => {
-    expect(botDelayOf(waiting({ open: [3, 7] }), undefined, 0)).toBeGreaterThan(1300);
+    expect(botDelayOf(waiting({ open: [3, 7] }), undefined, 0)).toBeGreaterThan(MISS_MS);
   });
 });
 

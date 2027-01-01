@@ -1,12 +1,9 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
-import { CARD_FACES, FOUR_COLS, FOUR_ROWS, isMyTurn, missedCardsOf, OMOK_SIZE, type IMinigame } from "@/features/pet/meet/minigame";
+import { CARD_FACES, FOUR_COLS, FOUR_ROWS, isMyTurn, MISS_MS, missedCardsOf, OMOK_SIZE, type IMinigame } from "@/features/pet/meet/minigame";
 import { FOOD, HELD } from "@/features/pet/parts.js";
 import { OWN_SOUND } from "@/features/pet/sound/usePetSound";
 import { cx } from "@/shared/ui/ui";
 import { Doodle } from "./PetIcons";
-
-/** 틀린 카드 두 장을 덮기 전에 보여 주는 시간 */
-const MISS_MS = 1300;
 
 const LINE = "var(--game-line-day)";
 

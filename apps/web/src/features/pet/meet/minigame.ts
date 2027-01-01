@@ -122,15 +122,18 @@ export const pairsOf = (game: IMinigame, player: number) => game.cells.filter(ce
 /** 뒤집었는데 그림이 다른 두 장. 잠깐 보여 주고 화면에서 덮는다 */
 export const missedCardsOf = (game: IMinigame) => (game.open.length === 2 && game.cells[game.open[0]!] === 0 ? game.open : []);
 
+/** 틀린 카드 두 장을 덮기 전에 보여 주는 시간(ms) */
+export const MISS_MS = 1300;
 /** 상대 캐릭터가 생각하는 것처럼 보이게 두기 전에 기다리는 시간(ms) */
 const THINK_MS = { min: 700, max: 1400 };
-/** 내가 틀린 카드 두 장이 판(MinigameBoards의 MISS_MS)에서 다시 덮일 때까지 더 기다리는 시간(ms). 먼저 뒤집으면 두 장을 볼 새 없이 덮인다 */
-const MISS_WAIT_MS = 800;
+/** 내가 틀린 카드가 덮이고 상대 캐릭터가 뒤집기까지 적어도 두는 사이(ms). 덮이기 전에 뒤집으면 두 장을 볼 새가 없다 */
+const COVERED_MS = 200;
 
 /** 혼자 하는 판에서 상대 캐릭터가 둘 차례면 얼마 뒤에 둘지(ms)다. askedRev는 이미 두라고 보낸 판의 번호고, roll은 0부터 1까지의 난수다 */
 export const botDelayOf = ({ rev, game }: IMinigameView, askedRev: number | undefined, roll: number) => {
   if (!game?.solo || game.status !== "playing" || isMyTurn(game) || rev === askedRev) return undefined;
-  return THINK_MS.min + (THINK_MS.max - THINK_MS.min) * roll + (missedCardsOf(game).length > 0 ? MISS_WAIT_MS : 0);
+  const soonest = missedCardsOf(game).length > 0 ? MISS_MS + COVERED_MS : THINK_MS.min;
+  return soonest + (THINK_MS.max - THINK_MS.min) * roll;
 };
 
 export type TOutcome = "win" | "lose" | "draw";
