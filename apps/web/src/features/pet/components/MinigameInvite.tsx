@@ -36,7 +36,7 @@ export const MinigameSheet = ({
 }) => (
   <BottomSheet label="미니게임" onClose={onClose}>
     {close => (
-      <div className="flex flex-col gap-2 px-1 pt-1 pb-1">
+      <div className="flex flex-col gap-2 px-1 pt-1 pb-1 lying:grid lying:grid-cols-2 lying:[&>div]:col-span-2 lying:[&>h2]:col-span-2">
         <h2 className="px-1 text-[1.05rem] font-bold">무슨 게임을 할까요</h2>
         {!isMateIn && (
           // 게임 목록 아래에 두면 작은 화면에서 부르기 버튼이 가려진다.

@@ -61,20 +61,20 @@ export const GenderSetup = ({ partnerName, swapPrice, topBar, onPicked }: { part
     }
   };
   return (
-    <section className="cast-stage relative isolate flex min-h-0 flex-1 flex-col overflow-hidden px-5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))]">
+    <section className="cast-stage relative isolate flex min-h-0 flex-1 flex-col overflow-hidden px-5 pt-[max(0.75rem,env(safe-area-inset-top))] pb-[calc(1.5rem+env(safe-area-inset-bottom))] lying:grid lying:grid-cols-[minmax(0,1fr)_17rem] lying:grid-rows-[auto_1fr_auto_auto] lying:gap-x-6 lying:pb-4">
       <span aria-hidden className="cast-floor" />
       <span aria-hidden className="cast-drape left-0" />
       <span aria-hidden className="cast-drape right-0 -scale-x-100" />
       <span aria-hidden className="cast-valance" />
       {/* 방 위의 버튼 줄(Room)과 같은 자리, 같은 폭에 둬서 '나'로 옮겨도 버튼이 움직이거나 이름이 잘리지 않게 한다. */}
-      <div className="@container -mx-2 flex items-center justify-between">{topBar}</div>
-      <div className="mt-[clamp(0.75rem,10dvh-2rem,6rem)] px-6 text-center text-[#fff3dc] [text-shadow:0_2px_4px_rgb(40_12_36/0.6)]">
+      <div className="@container -mx-2 flex items-center justify-between lying:col-span-2">{topBar}</div>
+      <div className="mt-[clamp(0.75rem,10dvh-2rem,6rem)] px-6 text-center text-[#fff3dc] lying:col-start-2 lying:row-start-2 lying:mt-0 lying:self-center lying:px-0 [text-shadow:0_2px_4px_rgb(40_12_36/0.6)]">
         <h2 className="text-[1.35rem] font-bold break-keep">{josa(partnerName, "이", "")} 캐릭터를 키워 보세요</h2>
         <p className="mt-1.5 text-[0.9rem] text-balance break-keep opacity-90">
           나는 {josa(partnerName, "을", "를")} 키우고, {josa(partnerName, "은", "는")} 나를 키워요
         </p>
       </div>
-      <div role="radiogroup" aria-label="캐릭터 성별" className="flex min-h-64 flex-1 items-end justify-center pb-3">
+      <div role="radiogroup" aria-label="캐릭터 성별" className="flex min-h-64 flex-1 items-end justify-center pb-3 lying:col-start-1 lying:row-span-3 lying:row-start-2 lying:pb-0">
         {GENDER_CHOICES.map(choice => {
           const isPicked = gender === choice.gender;
           return (
@@ -110,11 +110,11 @@ export const GenderSetup = ({ partnerName, swapPrice, topBar, onPicked }: { part
           );
         })}
       </div>
-      <p className="mb-4 text-center text-[0.8rem] break-keep text-[#fff3dc] [text-shadow:0_1px_3px_rgb(60_24_16/0.8)]">
+      <p className="mb-4 text-center lying:col-start-2 text-[0.8rem] break-keep text-[#fff3dc] [text-shadow:0_1px_3px_rgb(60_24_16/0.8)]">
         <span className="block">나중에 상점에서 {swapPrice ? `실타래 ${swapPrice.toLocaleString("ko-KR")}개로 ` : ""}바꿀 수 있어요.</span>
         <span className="block">바꾸면 옷과 머리가 기본 모습으로 돌아가요.</span>
       </p>
-      <Button variant="primary" disabled={!gender || isSaving} onClick={() => void start()} className="h-12 w-full">
+      <Button variant="primary" disabled={!gender || isSaving} onClick={() => void start()} className="h-12 w-full lying:col-start-2">
         {isSaving ? "준비하는 중" : gender ? `${GENDER_LABELS[gender]}로 키우기` : "성별을 골라 주세요"}
       </Button>
     </section>

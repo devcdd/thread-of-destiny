@@ -38,7 +38,7 @@ export const MoodReplyModal = ({
         <p className="mt-0.5 text-[0.85rem] text-muted">{ago === "방금" ? ago : `${ago}에`} 골랐어요</p>
       </div>
     </div>
-    <div className="mt-4 flex flex-col gap-2">
+    <div className="mt-4 flex flex-col gap-2 lying:mt-3 lying:flex-row lying:*:flex-1 lying:*:px-2">
       {MOOD_REPLIES.map(({ reply, label }) => {
         const isSent = sent.includes(reply);
         return (

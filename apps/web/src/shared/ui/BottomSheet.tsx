@@ -96,7 +96,7 @@ export const BottomSheet = ({
         aria-modal
         aria-label={label}
         tabIndex={-1}
-        className="relative flex max-h-[80dvh] w-full max-w-3xl flex-col rounded-t-3xl bg-card shadow-lg outline-none game:shadow-[0_0_0_1.5px_var(--game-line)] select-none transition-transform ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform motion-reduce:transition-none"
+        className="relative flex max-h-[80dvh] game:lying:max-h-[92dvh] w-full max-w-3xl flex-col rounded-t-3xl bg-card shadow-lg outline-none game:shadow-[0_0_0_1.5px_var(--game-line)] select-none transition-transform ease-[cubic-bezier(0.32,0.72,0,1)] will-change-transform motion-reduce:transition-none"
         style={{ transform: isUp ? "translateY(0)" : "translateY(100%)", transitionDuration: `${SLIDE_MS}ms` }}
       >
         <div

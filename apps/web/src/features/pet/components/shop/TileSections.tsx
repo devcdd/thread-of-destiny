@@ -31,7 +31,7 @@ export const TileSections = ({
       {kind && hasTitles && (
         <h3 className="mb-1.5 px-0.5 text-[0.85rem] font-bold">{KIND_LABELS[kind]}</h3>
       )}
-      <ul className="grid grid-cols-4 gap-2 sm:grid-cols-6">{items.map(children)}</ul>
+      <ul className="grid grid-cols-4 gap-2 sm:grid-cols-6 lying:grid-cols-4">{items.map(children)}</ul>
     </section>
   ));
 };

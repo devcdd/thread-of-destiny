@@ -71,7 +71,8 @@ export const VenueSheet = ({
         <div className="-mx-1 pb-1">
           <h2 className="px-2 pb-2.5 text-[1.05rem] font-bold">어디로 갈까요</h2>
           <div className="map-frame mx-auto max-w-120">
-            <div ref={frameRef} className="max-h-[min(64dvh,44rem)] overflow-y-auto overscroll-none rounded-[1.1rem]">
+            {/* 시트에서 제목과 손잡이, 아래 여백을 뺀 높이다. 더 크면 지도와 시트가 따로 밀린다. */}
+            <div ref={frameRef} className="max-h-[min(80dvh-7.5rem-env(safe-area-inset-bottom),44rem)] lying:max-h-[calc(92dvh-7.5rem-env(safe-area-inset-bottom))] overflow-y-auto overscroll-none rounded-[1.1rem]">
               <div className="relative [container-type:inline-size]" style={{ aspectRatio: `${MAP.width} / ${MAP.height}` }}>
                 <img src={isNight ? nightMap : dayMap} alt="" draggable={false} className="absolute inset-0 size-full" />
                 {looks.map(([id, home], index) => (

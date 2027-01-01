@@ -34,6 +34,7 @@ import { furnishedOf, homeOrderOf, inOldSpots, isSameFurnished, withHomeItem, ty
 import { petSound } from "@/features/pet/sound/player";
 import { useSheetPhase } from "@/features/pet/sheetPhase";
 import { useEscapeKey } from "@/shared/hooks/useEscapeKey";
+import { cx } from "@/shared/ui/ui";
 import { Room } from "./Room";
 import { DraftBar } from "./DraftBar";
 import { RenameModal } from "./RenameModal";
@@ -56,7 +57,7 @@ const MODES: {
   label: string;
   room: string;
 }[] = [
-  { mode: "dress", label: "외형", room: "calc(clamp(15rem,60dvh - 7.4rem,27rem) + env(safe-area-inset-top))" },
+  { mode: "dress", label: "외형", room: "calc(clamp(13rem,60dvh - 7.4rem,27rem) + env(safe-area-inset-top))" },
   { mode: "shop", label: "상점", room: "calc(clamp(11rem,29dvh,18rem) + env(safe-area-inset-top))" },
 ];
 
@@ -425,66 +426,69 @@ export const PetGame = ({
 
   return (
     <div className="contents" style={roomHeight ? ({ "--room": roomHeight } as CSSProperties) : undefined}>
-      <Room
-        isWide={!isFitting}
-        isCovered={isDecorating}
-        isShrinking={phase === "opening"}
-        isDockHidden={AWAY_SCENES.has(reaction?.info.scene)}
-        topBar={
-          isFitting ? (
-            <>
-              {backButton}
-              {wallet}
-            </>
-          ) : (
-            topBar
-          )
-        }
-        fullView={fullView}
-        rail={
-          <CareRail
-            pet={pet}
-            tray={tray}
-            onGo={onAskDiscard}
-            onDecorate={goTo}
-            onTour={() => {
-              haptic("light");
-              fullView.open();
-            }}
-            onOpenTasks={() => {
-              haptic("selection");
-              setIsTasksOpen(true);
-            }}
-            onOpenRecord={onOpenRecord}
-          />
-        }
-        dock={<CareDock stats={pet.stats} playing={playing} waitOf={waitOf} onCare={info => void care(info)} tray={tray} onDrain={onDrain} />}
-        spec={shown}
-        walkMate={walkMate}
-        badge={
-          partnerMood &&
-          pet.mood && (
-            // 예전 서버는 답을 받지 않는다. 세 가지를 모두 보냈으면 더 누를 것이 없다.
-            <MoodBadge at={pet.mood.at} action="답하기" onClick={pet.mood.replies && sentReplies.length < MOOD_REPLIES.length ? () => setIsReplying(true) : undefined}>
-              {partnerMood.label}
-            </MoodBadge>
-          )
-        }
-        // 쓰다듬으려고 캐릭터를 누르다 이름표가 눌리지 않게, 이름은 상점의 이름 변경권으로만 바꾼다.
-        // 외형과 상점에서는 이름표가 입혀 본 모자를 덮어서 숨긴다.
-        nameTag={pet.name && !isFitting ? <NameTag name={pet.name} /> : undefined}
-        home={home}
-        weatherOf="partner"
-        label={pet.name ? `${partnerName}의 캐릭터 ${pet.name}` : `${partnerName}의 캐릭터`}
-        bubble={bubble}
-        reaction={reaction && { action: reaction.info.action, scene: reaction.info.scene, ms: reaction.info.ms, key: reaction.key }}
-        gain={gain}
-        tapLabel={`${partnerName} 쓰다듬기`}
-        onTap={pat}
-        onRub={pat}
-        stats={pet.stats}
-        staysPut={mode === "dress" || mode === "shop"}
-      />
+      {/* 눕힌 화면에서는 외형과 상점이 오른쪽에 서서(PetSheet), 방을 남은 왼쪽에 둔다. */}
+      <div className={cx("contents", isFitting && phase !== "opening" && "lying:absolute lying:inset-y-0 lying:right-80 lying:left-0 lying:block lying:[--room:100%]")}>
+        <Room
+          isWide={!isFitting}
+          isCovered={isDecorating}
+          isShrinking={phase === "opening"}
+          isDockHidden={AWAY_SCENES.has(reaction?.info.scene)}
+          topBar={
+            isFitting ? (
+              <>
+                {backButton}
+                {wallet}
+              </>
+            ) : (
+              topBar
+            )
+          }
+          fullView={fullView}
+          rail={
+            <CareRail
+              pet={pet}
+              tray={tray}
+              onGo={onAskDiscard}
+              onDecorate={goTo}
+              onTour={() => {
+                haptic("light");
+                fullView.open();
+              }}
+              onOpenTasks={() => {
+                haptic("selection");
+                setIsTasksOpen(true);
+              }}
+              onOpenRecord={onOpenRecord}
+            />
+          }
+          dock={<CareDock stats={pet.stats} playing={playing} waitOf={waitOf} onCare={info => void care(info)} tray={tray} onDrain={onDrain} />}
+          spec={shown}
+          walkMate={walkMate}
+          badge={
+            partnerMood &&
+            pet.mood && (
+              // 예전 서버는 답을 받지 않는다. 세 가지를 모두 보냈으면 더 누를 것이 없다.
+              <MoodBadge at={pet.mood.at} action="답하기" onClick={pet.mood.replies && sentReplies.length < MOOD_REPLIES.length ? () => setIsReplying(true) : undefined}>
+                {partnerMood.label}
+              </MoodBadge>
+            )
+          }
+          // 쓰다듬으려고 캐릭터를 누르다 이름표가 눌리지 않게, 이름은 상점의 이름 변경권으로만 바꾼다.
+          // 외형과 상점에서는 이름표가 입혀 본 모자를 덮어서 숨긴다.
+          nameTag={pet.name && !isFitting ? <NameTag name={pet.name} /> : undefined}
+          home={home}
+          weatherOf="partner"
+          label={pet.name ? `${partnerName}의 캐릭터 ${pet.name}` : `${partnerName}의 캐릭터`}
+          bubble={bubble}
+          reaction={reaction && { action: reaction.info.action, scene: reaction.info.scene, ms: reaction.info.ms, key: reaction.key }}
+          gain={gain}
+          tapLabel={`${partnerName} 쓰다듬기`}
+          onTap={pat}
+          onRub={pat}
+          stats={pet.stats}
+          staysPut={mode === "dress" || mode === "shop"}
+        />
+      </div>
 
       {panel && phase !== "closed" && (
         <ModeFrame label={panel.label} phase={phase}>

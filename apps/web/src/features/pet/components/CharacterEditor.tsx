@@ -31,7 +31,7 @@ const TABS_WITHOUT_ROW = new Set<string>(["얼굴", "신발"]);
 
 /** 분류를 바꾸자마자 그릴 칸 수. 넓은 화면(6열)에서 처음 보이는 네 줄이다 */
 const EAGER_TILES = 24;
-const TILE_GRID = "grid grid-cols-4 items-start gap-2 sm:grid-cols-6";
+const TILE_GRID = "grid grid-cols-4 items-start gap-2 sm:grid-cols-6 lying:grid-cols-4";
 
 /**
  * 외형 고르개. 미리 보기는 화면 위쪽 캐릭터가 맡고, 저장은 부르는 쪽이 한다.
