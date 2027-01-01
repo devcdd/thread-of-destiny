@@ -6,6 +6,7 @@ import dayMap from "@/features/pet/meet/map/day.webp";
 import { drawMapHouse } from "@/features/pet/meet/mapHouse";
 import { MAP, MAP_HOUSE, MAP_SPOTS } from "@/features/pet/meet/venueMap";
 import { VENUE_IDS, venueLabelOf, type IHomes, type TVenueId } from "@/features/pet/meet/venues";
+import { OWN_SOUND } from "@/features/pet/sound/usePetSound";
 import { haptic } from "@/shared/lib/haptics";
 import { BottomSheet } from "@/shared/ui/BottomSheet";
 import { cx } from "@/shared/ui/ui";
@@ -69,6 +70,7 @@ export const VenueSheet = ({
                     <button
                       key={id}
                       type="button"
+                      {...OWN_SOUND}
                       disabled={isHere}
                       aria-label={[venueLabelOf(id, partnerName), isHere && "지금 여기", id === mate.at && `${mate.name} 있음`].filter(Boolean).join(", ")}
                       onClick={() => {

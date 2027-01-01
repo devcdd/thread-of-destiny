@@ -1,6 +1,7 @@
 import { useState, type ComponentType, type ReactNode } from "react";
 import type { IMeetHud, TDuo, TEmote } from "@/features/pet/meet/meetStage";
 import { usePress } from "@/features/pet/meet/usePress";
+import { OWN_SOUND } from "@/features/pet/sound/usePetSound";
 import { haptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
 import { cx } from "@/shared/ui/ui";
@@ -26,8 +27,8 @@ const DUOS: readonly { name: TDuo; label: string; Icon: TIcon }[] = [
 ];
 
 /** 동그라미 버튼. 이름은 풍경 위에 바로 얹는다 */
-const DockButton = ({ label, isOn, isExpanded, onPress, className, children }: { label: string; isOn?: boolean; isExpanded?: boolean; onPress: () => void; className?: string; children: ReactNode }) => (
-  <button type="button" aria-pressed={isOn} aria-expanded={isExpanded} className={cx("group flex h-15 flex-col items-center", className)} {...usePress(onPress)}>
+const DockButton = ({ label, isOn, isExpanded, hasOwnSound, onPress, className, children }: { label: string; isOn?: boolean; isExpanded?: boolean; hasOwnSound?: boolean; onPress: () => void; className?: string; children: ReactNode }) => (
+  <button type="button" {...(hasOwnSound && OWN_SOUND)} aria-pressed={isOn} aria-expanded={isExpanded} className={cx("group flex h-15 flex-col items-center", className)} {...usePress(onPress)}>
     <span className={cx("game-key relative flex size-12 items-center justify-center rounded-full group-active:translate-y-0.5", (isOn || isExpanded) && "[--key:#ffb9c9]")}>{children}</span>
     <span className="game-label relative -mt-2 text-[0.7rem] leading-tight font-bold whitespace-nowrap max-[374px]:text-[0.64rem]">{label}</span>
   </button>
@@ -36,6 +37,7 @@ const DockButton = ({ label, isOn, isExpanded, onPress, className, children }: {
 const VerbButton = ({ verb, onPress }: { verb: string; onPress: () => void }) => (
   <button
     type="button"
+    {...OWN_SOUND}
     className="game-key max-w-full truncate rounded-full px-6 py-3 text-[1.05rem] leading-tight font-bold [--key:#ffcb4f]"
     {...usePress(onPress)}
   >
@@ -92,11 +94,11 @@ export const MeetDock = ({
               {shown === "duo" && (
                 <>
                   {DUOS.map(({ name, label, Icon }) => (
-                    <DockButton key={name} label={label} onPress={() => onDuo(name)} className="w-1/3">
+                    <DockButton key={name} label={label} hasOwnSound onPress={() => onDuo(name)} className="w-1/3">
                       <Icon className="size-8" />
                     </DockButton>
                   ))}
-                  <DockButton label={hud.isLinked ? "손 놓기" : "손잡기"} isOn={hud.isLinked} onPress={onLink} className="w-1/3">
+                  <DockButton label={hud.isLinked ? "손 놓기" : "손잡기"} isOn={hud.isLinked} hasOwnSound onPress={onLink} className="w-1/3">
                     <HoldIcon className="size-8" />
                   </DockButton>
                   <DockButton label="미니게임" onPress={onMinigame} className="w-1/3">

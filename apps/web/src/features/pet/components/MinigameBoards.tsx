@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type CSSProperties, type KeyboardEvent, type PointerEvent } from "react";
 import { CARD_FACES, FOUR_COLS, FOUR_ROWS, isMyTurn, missedCardsOf, OMOK_SIZE, type IMinigame } from "@/features/pet/meet/minigame";
 import { FOOD, HELD } from "@/features/pet/parts.js";
+import { OWN_SOUND } from "@/features/pet/sound/usePetSound";
 import { cx } from "@/shared/ui/ui";
 import { Doodle } from "./PetIcons";
 
@@ -164,6 +165,7 @@ export const FourBoard = ({ game, onPlace }: { game: IMinigame; onPlace: (col: n
           <button
             key={col}
             type="button"
+            {...OWN_SOUND}
             aria-label={`${col + 1}번째 줄에 떨어뜨리기`}
             disabled={!canPlay || game.cells[col] !== 0}
             onClick={() => onPlace(col)}
@@ -208,6 +210,7 @@ export const CardsBoard = ({ game, rev, onPlace }: { game: IMinigame; rev: numbe
           <button
             key={at}
             type="button"
+            {...OWN_SOUND}
             aria-label={`${at + 1}번 카드${isOpen ? ", 뒤집힘" : ""}`}
             disabled={!canPlay || owner !== 0 || isPicked}
             onClick={() => onPlace(at)}

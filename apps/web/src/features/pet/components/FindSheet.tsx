@@ -2,6 +2,7 @@ import { useEffect, useRef, useState, type CSSProperties } from "react";
 import { FIND_KINDS, FIND_SET_REWARD, FIND_TIERS, FIND_TOTAL, foundCountOf, type IFind, type IFindItem, type IFindKind, type TFindId } from "@/features/pet/meet/finds";
 import { venueLabelOf, type TVenueId } from "@/features/pet/meet/venues";
 import { useMeetFinds } from "@/features/pet/queries";
+import { OWN_SOUND } from "@/features/pet/sound/usePetSound";
 import { formatWrittenDay } from "@/shared/lib/dates";
 import { haptic } from "@/shared/lib/haptics";
 import { josa, josaRo } from "@/shared/lib/josa";
@@ -80,7 +81,7 @@ export const FindSheet = ({ onClose, onGo, ...place }: IGoProps & { onClose: () 
 
 const GoButton = ({ venue, here, partnerName, onGo }: IGoProps & { venue: TVenueId }) =>
   venue === here ? null : (
-    <button type="button" onClick={() => onGo(venue)} className="game-key h-11 shrink-0 rounded-full px-4 text-[0.88rem] font-bold [--key:#ffb65c]">
+    <button type="button" {...OWN_SOUND} onClick={() => onGo(venue)} className="game-key h-11 shrink-0 rounded-full px-4 text-[0.88rem] font-bold [--key:#ffb65c]">
       {josaRo(venueLabelOf(venue, partnerName))} 가기
     </button>
   );

@@ -6,6 +6,7 @@ import type { IPet } from "@/features/pet/api";
 import { isForced2d } from "@/features/pet/forced2d";
 import { sanitizeHome } from "@/features/pet/home";
 import { openMeetLink, type TMeetLink } from "@/features/pet/meet/meetLink";
+import { playMeetSound } from "@/features/pet/meet/meetSound";
 import { createMeetStage, type IMeetHud, type IMeetInput, type TMeetStage } from "@/features/pet/meet/meetStage";
 import { bubbleTextOf } from "@/features/pet/meet/talk";
 import { useFinding } from "@/features/pet/meet/useFinding";
@@ -19,7 +20,8 @@ import { usePet } from "@/features/pet/queries";
 import { furnishedOf } from "@/features/pet/room/homePlan";
 import { OUR_ROOM } from "@/features/pet/room/roomPlan";
 import { useSharedRoom } from "@/features/pet/room/useSharedRoom";
-import { usePetSound } from "@/features/pet/sound/usePetSound";
+import { petSound } from "@/features/pet/sound/player";
+import { OWN_SOUND, usePetSound } from "@/features/pet/sound/usePetSound";
 import type { IMe } from "@/shared/api/types";
 import { usePageVisible } from "@/shared/hooks/usePageVisible";
 import { colorsOf } from "@/shared/lib/colors";
@@ -72,10 +74,10 @@ export const MeetPage = ({ me, startAt }: { me: IMe; startAt?: TVenueId }) => {
   const petQuery = usePet();
   const pet = petQuery.data;
   const leave = goBackOr("/gifts/pet");
-  const { onPointerDownCapture } = usePetSound(me.quietMode ?? false);
+  const soundProps = usePetSound(me.quietMode ?? false);
   return (
     // 대화의 키보드가 올라오면 --kb만큼 줄여서 입력칸이 키보드 바로 위에 오고 두 캐릭터도 그 위에 남는다.
-    <main onPointerDownCapture={onPointerDownCapture} className="game-page relative mx-auto h-[calc(100dvh-var(--kb,0px))] max-w-3xl overflow-hidden bg-[#bfe0f6]">
+    <main {...soundProps} className="game-page relative mx-auto h-[calc(100dvh-var(--kb,0px))] max-w-3xl overflow-hidden bg-[#bfe0f6]">
       <h1 className="sr-only">만나기</h1>
       {pet ? (
         <MeetGame pet={pet} me={me} startAt={startAt ?? "myHome"} onLeave={leave} />
@@ -116,6 +118,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
   const care = useCarePetMutation({
     onLevelUp: level => {
       haptic("success");
+      petSound.play("levelUp");
       setLevelUp({ level, key: Date.now() });
     },
   });
@@ -292,6 +295,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
     try {
       await call.mutateAsync(hud.venue);
       haptic("success");
+      playMeetSound("call");
       toast(`${partnerName}님을 불렀어요`);
     } catch (error) {
       toast(error instanceof Error ? error.message : "부르지 못했어요", "error");
@@ -363,6 +367,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
               {isMateElsewhere ? (
                 <button
                   type="button"
+                  {...OWN_SOUND}
                   onClick={() => {
                     haptic("light");
                     stageRef.current?.travel(hud.mateAt!);
@@ -373,7 +378,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
                 </button>
               ) : (
                 hud.mateAt === undefined && (
-                  <DoodleButton label={`${partnerName} 부르기`} disabled={call.isPending} onClick={() => void callPartner()}>
+                  <DoodleButton {...OWN_SOUND} label={`${partnerName} 부르기`} disabled={call.isPending} onClick={() => void callPartner()}>
                     <BellIcon className="size-8" />
                   </DoodleButton>
                 )

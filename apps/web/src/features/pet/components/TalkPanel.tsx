@@ -4,6 +4,7 @@ import { MEET_TALK_MAX } from "@/features/pet/meet/talk";
 import type { TMeetTalk } from "@/features/pet/meet/useMeetTalk";
 import type { ITalkInput } from "@/features/pet/mutations";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
+import { OWN_SOUND } from "@/features/pet/sound/usePetSound";
 import { PaperPlaneIcon } from "@/features/chat/components/ChatIcons";
 import { chatLayoutOf } from "@/features/questions/chatLayout";
 import { useEscapeKey } from "@/shared/hooks/useEscapeKey";
@@ -145,7 +146,7 @@ export const TalkPanel = ({
       {!isTyping && (
         <div role="group" aria-label="자주 하는 말" className="flex shrink-0 gap-2 overflow-x-auto overscroll-contain px-4 pt-2 pb-2 [scrollbar-width:none]">
           {QUICK_LINES.map(text => (
-            <button key={text} type="button" onClick={() => say(text)} className="game-key h-11 shrink-0 rounded-full px-3.5 text-[0.88rem] font-bold">
+            <button key={text} type="button" {...OWN_SOUND} onClick={() => say(text)} className="game-key h-11 shrink-0 rounded-full px-3.5 text-[0.88rem] font-bold">
               {text}
             </button>
           ))}
@@ -174,6 +175,7 @@ export const TalkPanel = ({
         />
         <button
           type="submit"
+          {...OWN_SOUND}
           aria-label="말하기"
           disabled={!line.trim()}
           // 버튼으로 초점이 옮겨 가면 이어서 쓰는 중에 키보드가 내려간다.

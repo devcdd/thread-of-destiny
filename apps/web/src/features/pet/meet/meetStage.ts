@@ -8,6 +8,7 @@ import type { TFindId } from "./finds";
 import { createFootsteps } from "./footsteps";
 import type { TSky } from "@/features/pet/stageRoom";
 import { createMeetPainter, TITLE_DELAY, type IMeetFrame, type IMeetGpu, type IShownActor } from "./meetPainter";
+import { playMeetSound, playToySound } from "./meetSound";
 import { createUmbrellas, type ISheltered } from "./umbrellas";
 import { createScene, type IScene } from "./venueScene";
 import {
@@ -539,6 +540,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     me.steer(0, 0, venue.pace);
     iris = { t: isStill ? 0.5 : 0, to: { venue: to, portal }, x: me.place.x, y: me.place.y - 60 };
     events.onHaptic("light");
+    playMeetSound("travel");
     wake();
   };
 
@@ -547,6 +549,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     if (slot === undefined) return;
     mySeat = { seat, slot, isDown: false };
     me.sitAt({ x: seat.x + seat.slots[slot]!, ground: seat.ground, lift: seat.lift }, SIT_SECONDS);
+    playMeetSound("seat");
     events.onFlush();
   };
 
@@ -559,6 +562,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     mySeat = { seat, slot: 0, isDown: false };
     me.sitAt({ x: seat.x, ground: seat.ground, lift: seat.lift }, SIT_SECONDS);
     events.onHaptic("soft");
+    playMeetSound("soak");
     events.onFlush();
   };
 
@@ -588,6 +592,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     if (!verb) return;
     const at = scene.toyAt(toy);
     me.lookAt(at.x, at.ground - 40, 2);
+    playToySound(toy, verb !== toy.verb);
     if (toy.kind === "ball") return kick(560, me, true);
     me.begin(TOY_ACTS[toy.kind], 1.2, at.x >= me.place.x ? 1 : -1);
     const value = scene.use(toy, myWorld);
@@ -606,7 +611,10 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   /** 가까이 있는 것에 할 일을 한다. 화면의 큰 버튼과 스페이스가 부른다 */
   const act = () => {
     if (iris || !input?.me) return;
-    if (mySeat) return standUp();
+    if (mySeat) {
+      playMeetSound("seat");
+      return standUp();
+    }
     if (nearby) useThing(nearby);
     else if (canSoak()) soak();
   };
@@ -668,6 +676,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         const variant = nextVariant(name);
         playDuo(name, me, mate, variant);
         events.onHaptic("soft");
+        playMeetSound(name);
         events.onSend({ k: "duo", a: name, n: variant });
         events.onFlush();
         const care = DUO_CARE[name];
@@ -709,6 +718,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         const start = () => {
           playDuo(event.a, mate, me, event.n ?? 0);
           events.onHaptic("soft");
+          playMeetSound(event.a, "mate");
         };
         // 상대 캐릭터는 받은 자리를 조금 늦게 따라와서, 다 온 뒤에 시작해야 떨어진 채로 안지 않는다.
         const to = mateLast && { x: mateLast.x, ground: mateLast.g };
@@ -719,6 +729,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       }
       case "say":
         say("mate", event.t);
+        playMeetSound("say", "mate");
         break;
       case "toy":
         scene.apply(event.id, event.v, mateWorld);
@@ -739,6 +750,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         break;
       }
       case "link":
+        if (event.on === 1 && !isLinked) playMeetSound("hold", "mate");
         setLinked(event.on === 1);
         break;
     }
@@ -997,7 +1009,10 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       amBathing = next;
       holdMine();
       if (!iris) puff(me);
-      if (next) events.onHaptic("light");
+      if (next) {
+        events.onHaptic("light");
+        playMeetSound("soak");
+      }
     }
     const mateNext = isMateHere() && bathingOf(mate, isMateBathing);
     if (mateNext !== isMateBathing) {
@@ -1249,6 +1264,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       if (next && distanceOf(spotOf(me), spotOf(mate)) > NEAR * 1.4) return;
       setLinked(next);
       events.onHaptic("soft");
+      playMeetSound(next ? "hold" : "letGo");
       if (next) {
         const at = spotOf(mate);
         marks.emit("heart", (me.place.x + at.x) / 2, me.place.y - 80 * scaleAt(venue, me.ground), { size: 0.9 });
@@ -1262,6 +1278,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     },
     say(text: string) {
       say("me", text);
+      playMeetSound("say");
       events.onSend({ k: "say", t: text });
     },
     /** 장소 목록에서 골라 바로 간다 */
@@ -1281,7 +1298,10 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       wake();
       if (!state) {
         if (isMateLive) {
-          if (isMateHere()) marks.emit("dust", mate.place.x, mate.ground - 30);
+          if (isMateHere()) {
+            marks.emit("dust", mate.place.x, mate.ground - 30);
+            playMeetSound("leave", "mate");
+          }
           restMate();
         }
         return;
@@ -1298,6 +1318,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       if (!isMateHere()) {
         mateSeat = undefined;
         if (wasHere) marks.emit("dust", mate.place.x, mate.ground - 30);
+        // 혼자 놀던 캐릭터가 사라진 것은 상대가 나간 것이 아니라 다른 장소로 들어온 것이다.
+        if (wasHere && wasLive) playMeetSound("leave", "mate");
         // 혼자 놀던 캐릭터와 잡은 손을 두면, 다른 장소로 들어온 상대는 잡은 줄 모르는데 나만 그 장소로 끌려간다.
         if (!wasLive) setLinked(false);
         return;
@@ -1308,6 +1330,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         mate.settle(mateWorld);
         mate.moveTo(to.x, to.ground);
         marks.emit("sparkle", to.x, to.ground - 60);
+        // 화면이 닫혀 있으면 상대가 온 것이 아니라 내가 상대 곁으로 가는 중이다.
+        if (!iris) playMeetSound("arrive", "mate");
         events.onSend({ k: "sync", s: scene.states() });
         if (isLinked) events.onSend({ k: "link", on: 1 });
       }

@@ -1,6 +1,7 @@
 import { useState, type CSSProperties } from "react";
 import { isMyTurn, MINIGAME_LABELS, outcomeOf, pairsOf, type IMinigame, type TOutcome } from "@/features/pet/meet/minigame";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
+import { OWN_SOUND } from "@/features/pet/sound/usePetSound";
 import { useEscapeKey } from "@/shared/hooks/useEscapeKey";
 import { haptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
@@ -142,7 +143,7 @@ export const MinigamePanel = ({
             ) : (
               <span className="flex min-w-0 items-center gap-2">
                 <span className="text-right text-[0.85rem] leading-tight font-bold break-keep">{josa(MINIGAME_LABELS[invite.kind], "을", "를")} {game.solo ? "하재요" : "또 하재요"}</span>
-                <button type="button" className={STRONG} disabled={isPending} onClick={onAccept}>
+                <button type="button" {...OWN_SOUND} className={STRONG} disabled={isPending} onClick={onAccept}>
                   좋아요
                 </button>
               </span>
@@ -153,7 +154,7 @@ export const MinigamePanel = ({
             <button type="button" className={PLAIN} onClick={onClose}>
               닫기
             </button>
-            <button type="button" className={STRONG} disabled={isPending} onClick={onAgain}>
+            <button type="button" {...(game.solo && OWN_SOUND)} className={STRONG} disabled={isPending} onClick={onAgain}>
               한 판 더
             </button>
           </>
@@ -168,7 +169,7 @@ export const MinigamePanel = ({
               </button>
             </span>
             {game.kind === "omok" ? (
-              <button type="button" className={STRONG} disabled={aim === undefined || isPending} onClick={() => aim !== undefined && onPlace(aim)}>
+              <button type="button" {...OWN_SOUND} className={STRONG} disabled={aim === undefined || isPending} onClick={() => aim !== undefined && onPlace(aim)}>
                 두기
               </button>
             ) : (

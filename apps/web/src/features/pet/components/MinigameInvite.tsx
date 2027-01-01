@@ -1,6 +1,7 @@
 import type { ComponentType } from "react";
 import { isMyTurn, MINIGAME_LABELS, outcomeOf, type IMinigame, type TMinigame } from "@/features/pet/meet/minigame";
 import { usePress } from "@/features/pet/meet/usePress";
+import { OWN_SOUND } from "@/features/pet/sound/usePetSound";
 import { josa } from "@/shared/lib/josa";
 import { BottomSheet } from "@/shared/ui/BottomSheet";
 import { cx } from "@/shared/ui/ui";
@@ -39,6 +40,7 @@ export const MinigameSheet = ({
           <button
             key={kind}
             type="button"
+            {...(!isMateIn && OWN_SOUND)}
             onClick={() => {
               onPick(kind);
               close();
@@ -55,6 +57,7 @@ export const MinigameSheet = ({
         {!isMateIn && (
           <button
             type="button"
+            {...OWN_SOUND}
             disabled={isCalling}
             onClick={() => {
               onCall();
@@ -94,7 +97,7 @@ export const MinigameInvite = ({ game, partnerName, isPending, onAccept, onQuit 
         {isMine ? "그만두기" : "다음에"}
       </button>
       {!isMine && (
-        <button type="button" disabled={isPending} className="game-key h-11 shrink-0 rounded-full px-4 text-[0.95rem] font-bold [--key:#ffb65c]" {...accept}>
+        <button type="button" {...OWN_SOUND} disabled={isPending} className="game-key h-11 shrink-0 rounded-full px-4 text-[0.95rem] font-bold [--key:#ffb65c]" {...accept}>
           좋아요
         </button>
       )}

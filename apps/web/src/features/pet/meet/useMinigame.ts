@@ -2,6 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "re
 import { useMinigameMutation } from "@/features/pet/mutations";
 import { haptic } from "@/shared/lib/haptics";
 import { useToast } from "@/shared/ui/Toast";
+import { minigameCuesOf, playMeetSound } from "./meetSound";
 import type { TMeetStage } from "./meetStage";
 import { botDelayOf, EMPTY_TABLE, isMyTurn, outcomeOf, reactionsOf, readMinigame, tableAfter, type TMinigame, type TMinigameEnd } from "./minigame";
 
@@ -40,6 +41,7 @@ export const useMinigame = ({ stageRef, partnerName, isOn, onStale }: { stageRef
       haptic("success");
       if (before && game.me === 2 && !game.solo) stageRef.current?.gather();
     } else if (game && isMyTurn(game) && before && !isMyTurn(before)) haptic("light");
+    for (const [cue, by] of minigameCuesOf(before, game)) playMeetSound(cue, by);
     for (const { who, act } of reactionsOf(before, game)) {
       // 혼자 하는 사이에 들어온 진짜 상대는 이 판을 모른다.
       if (who === "me" || !game?.solo || !stageRef.current?.isMateLive) stageRef.current?.react(who, act);
