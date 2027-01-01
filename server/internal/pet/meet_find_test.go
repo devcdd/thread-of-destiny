@@ -55,6 +55,9 @@ func TestFindTableIsSound(t *testing.T) {
 				t.Errorf("%s에 %s 등급이 없습니다", kind.venue, tier)
 			}
 		}
+		if rare := len(kind.pool("rare")); rare != 1 {
+			t.Errorf("%s의 드문 것이 %d개입니다. 한 종류에 하나만 둡니다", kind.venue, rare)
+		}
 		for _, id := range kind.ids() {
 			if slices.Contains(seen, id) {
 				t.Errorf("%s가 두 번 있습니다", id)
@@ -74,6 +77,60 @@ func TestFindPickFollowsTiers(t *testing.T) {
 	second := kind.pick(func(n int) int { return min(n-1, 1) })
 	if second.id != "pinkShell" {
 		t.Errorf("같은 등급의 두 번째가 나오지 않았습니다: %s", second.id)
+	}
+}
+
+func TestEveryFindKindFollowsTiers(t *testing.T) {
+	for _, kind := range findKinds {
+		counts := map[string]int{}
+		// 등급 안의 차례를 모두 돌려 봐야 해서, 어느 등급의 수로도 나누어떨어지는 만큼 되풀이한다.
+		const laps = 12
+		for lap := range laps {
+			for roll := range 100 {
+				got := kind.pick(func(n int) int {
+					if n == 100 {
+						return roll
+					}
+					return lap % n
+				})
+				counts[got.id]++
+			}
+		}
+		for _, item := range kind.items {
+			if want := findTiers[item.tier].percent * laps / len(kind.pool(item.tier)); counts[item.id] != want {
+				t.Errorf("%s의 %s가 %d번 나왔습니다. %d번이어야 합니다", kind.venue, item.id, counts[item.id], want)
+			}
+		}
+	}
+}
+
+func TestEveryFindKindPaysOnce(t *testing.T) {
+	a := newDBApp(t)
+	me, _ := newTestCouple(t, a)
+	firstRoll := map[string]int{"common": 0, "uncommon": findTiers["common"].percent, "rare": 99}
+	points := 0
+	for _, kind := range findKinds {
+		for i, item := range kind.items {
+			a.findIntN = func(n int) int {
+				if n == 100 {
+					return firstRoll[item.tier]
+				}
+				return slices.Index(kind.pool(item.tier), item)
+			}
+			want := meetFound{Item: item.id, Count: 1, IsNew: true, Reward: findTiers[item.tier].points}
+			if i == len(kind.items)-1 {
+				want.IsSetDone = true
+				want.Reward += findSetPoints
+			}
+			points += want.Reward
+			want.Points = points
+			if got := find(t, a, me, kind.venue, kind.toys[0]); got != want {
+				t.Fatalf("%s: %+v, %+v여야 합니다", item.id, got, want)
+			}
+			if got := find(t, a, me, kind.venue, kind.toys[0]); got != (meetFound{Item: item.id, Count: 2, Points: points}) {
+				t.Fatalf("다시 찾은 %s에 보상이 붙었습니다: %+v", item.id, got)
+			}
+		}
 	}
 }
 

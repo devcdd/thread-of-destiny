@@ -1,5 +1,5 @@
 import { useEffect } from "react";
-import { FIND_TIERS, type TFindTier } from "@/features/pet/meet/finds";
+import { FIND_TIERS, findWordsOf, type TFindTier } from "@/features/pet/meet/finds";
 import type { IShownFind } from "@/features/pet/meet/useFinding";
 import { usePress } from "@/features/pet/meet/usePress";
 import { useLatestRef } from "@/shared/hooks/useLatestRef";
@@ -27,6 +27,7 @@ export const TierTag = ({ tier, className }: { tier: TFindTier; className?: stri
 /** 만나기에서 방금 찾은 것을 잠깐 보여 주는 카드. 누르면 바로 닫힌다. className은 놓일 자리다 */
 export const FindCard = ({ find: { item, mine }, partnerName, className, onClose }: { find: IShownFind; partnerName: string; className: string; onClose: () => void }) => {
   const isRare = item.tier === "rare";
+  const words = findWordsOf(item.id);
   const isNew = mine?.found.isNew ?? false;
   const isSetDone = mine?.found.isSetDone ?? false;
   const showMs = isNew || isRare ? SHOW_LONG_MS : SHOW_MS;
@@ -53,7 +54,7 @@ export const FindCard = ({ find: { item, mine }, partnerName, className, onClose
           <span className="min-w-0">
             {mine ? (
               <>
-                {isNew && <span className="block text-[0.82rem] leading-tight font-bold text-[#b2481c]">새로 찾았어요!</span>}
+                {isNew && <span className="block text-[0.82rem] leading-tight font-bold text-[#b2481c]">{words.fresh}</span>}
                 <span className="flex items-center gap-1.5">
                   <span className="text-[1.15rem] leading-snug font-bold break-keep">{item.name}</span>
                   {!isNew && <span className="text-[1.05rem] font-bold text-muted tabular-nums">×{mine.found.count}</span>}
@@ -64,7 +65,7 @@ export const FindCard = ({ find: { item, mine }, partnerName, className, onClose
               </>
             ) : (
               <span className="block text-[0.9rem] leading-snug font-bold break-keep">
-                {partnerName}님이 {josa(item.name, "을", "를")} 찾았어요
+                {partnerName}님이 {josa(item.name, "을", "를")} {words.done}
               </span>
             )}
           </span>

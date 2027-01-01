@@ -78,13 +78,6 @@ func TestTaskTableIsSound(t *testing.T) {
 			t.Errorf("%s가 두 번 있습니다", spot.venue)
 		}
 		venues = append(venues, spot.venue)
-		for _, toys := range spot.toys {
-			for _, toy := range toys {
-				if _, isFind := findKindOf(spot.venue, toy); isFind {
-					t.Errorf("%s의 %s는 줍도감에 넣을 것이 나옵니다", spot.venue, toy)
-				}
-			}
-		}
 	}
 	if len(venues) != len(meetVenues)-3 {
 		t.Errorf("바깥 장소 %d곳 가운데 %d곳만 나옵니다", len(meetVenues)-3, len(venues))
@@ -236,6 +229,33 @@ func TestTasksCountCareFindsAndTalks(t *testing.T) {
 		t.Fatalf("같은 말을 다시 보냈는데 또 셌습니다: %+v", got)
 	}
 	if rows, points := earnedOf(t, a, me.ID); rows != 4 || points != 3*taskPoints+taskBonusPoints {
+		t.Fatalf("할 일로 받은 실타래가 다릅니다: %d줄 %d개", rows, points)
+	}
+}
+
+func TestTasksCountToyThatIsAlsoFind(t *testing.T) {
+	a := newDBApp(t)
+	me, _ := newTestCouple(t, a)
+	a.findIntN = rolls(0, 0, 0)
+	fixTasks(a, petTask{Kind: taskToy, Venue: "park", Toy: "flowers", Goal: 1, toys: []string{"flowers"}}, otherTasks[0])
+	lookAtFlowers := func() (meetFound, taskNews) {
+		return find(t, a, me, "park", "flowers"), tell(t, a, me, `{"kind":"toy","venue":"park","toy":"flowers"}`)
+	}
+	found, told := lookAtFlowers()
+	if found.Task == nil || found.Task.Done != nil || !slices.Equal(countsOf(found.Task.taskState), []int{0, 1}) {
+		t.Fatalf("찾은 것을 한 번만 세지 않았습니다: %+v", found.Task)
+	}
+	if told.Done == nil || told.Done.Kind != taskToy || told.Earned != taskPoints || !slices.Equal(countsOf(told.taskState), []int{1, 1}) {
+		t.Fatalf("꽃 구경하기를 따로 세지 않았습니다: %+v", told)
+	}
+	found, told = lookAtFlowers()
+	if found.Task == nil || found.Task.Done == nil || found.Task.Done.Kind != taskFind || found.Task.Earned != taskPoints+taskBonusPoints {
+		t.Fatalf("두 번째 찾기로 다 끝나지 않았습니다: %+v", found.Task)
+	}
+	if told.Done != nil || told.Earned != 0 {
+		t.Fatalf("끝난 꽃 구경하기에 실타래를 또 줬습니다: %+v", told)
+	}
+	if rows, points := earnedOf(t, a, me.ID); rows != 3 || points != 2*taskPoints+taskBonusPoints {
 		t.Fatalf("할 일로 받은 실타래가 다릅니다: %d줄 %d개", rows, points)
 	}
 }

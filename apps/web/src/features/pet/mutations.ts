@@ -228,7 +228,8 @@ export const useMeetFindMutation = () => {
   const client = useQueryClient();
   return useMutation({
     mutationFn: postMeetFind,
-    scope: { id: "meet-find" },
+    // 꽃 구경하기처럼 오늘의 할 일이기도 한 놀 것은 아래의 알리기와 잇달아 보낸다. 두 답이 뒤바뀌어 오면 예전 횟수와 실타래가 남아서 한 줄로 세운다.
+    scope: { id: "pet-task" },
     onSuccess: async ({ task, ...found }) => {
       // 찾기 전에 시작된 다시 받기는 방금 찾은 것을 빼고 와서 덮을 수 있다. 버리고 아래에서 새로 받는다.
       const wasFetching = client.isFetching({ queryKey: queryKeys.meetFinds }) > 0;

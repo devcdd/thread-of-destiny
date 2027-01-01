@@ -43,6 +43,11 @@ describe("서버가 내는 할 일", () => {
   });
 });
 
+it("하는 일이 찾기와 같은 놀 것은 할 일로 내지 않는다", () => {
+  const isOnlyFinding = (venue: string, id: string) => id === "fish" || id === "claw" || OUTDOORS[venue as keyof typeof OUTDOORS].toys.find(toy => toy.id === id)?.kind === "pick";
+  expect(toyTasks.flatMap(({ venue, groups }) => groups.flat().filter(id => isOnlyFinding(venue, id)))).toEqual([]);
+});
+
 describe("taskLabelOf", () => {
   const bell = { kind: "toy", venue: "lookout", toy: "bell", goal: 1 };
 
@@ -80,6 +85,7 @@ describe("taskVenueOf와 isTaskAt", () => {
 
   it("줍도감에 넣을 것이 있는 곳에서만 찾기를 알린다", () => {
     expect(at("find", "beach")).toBe(true);
+    expect(at("find", "camp")).toBe(true);
     expect(at("find", "village")).toBe(false);
   });
 

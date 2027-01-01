@@ -13,7 +13,7 @@ import (
 	"thread-of-destiny/server/internal/httpx"
 )
 
-// 줍도감. 만나기에서 줍고, 따고, 낚고, 뽑아서 찾은 것을 커플이 같이 모은다.
+// 줍도감. 만나기에서 줍고, 낚고, 뽑고, 구경하다가 찾은 것을 커플이 같이 모은다.
 // 화면은 어느 장소의 무엇을 썼는지만 보내고 무엇이 나올지는 서버가 뽑는다. 화면이 정하면 보상을 마음대로 받아 갈 수 있다.
 
 const (
@@ -46,15 +46,22 @@ type findKind struct {
 	items []findItem
 }
 
-// 이름과 그림은 화면에 있다. apps/web의 features/pet/meet/finds.ts와 같아야 하고, finds.test.ts가 이 표를 읽어 견준다.
+// 이름과 그림은 화면에 있다. apps/web의 features/pet/meet/finds.ts와 차례까지 같아야 하고, finds.test.ts가 이 표를 읽어 견준다.
 var findKinds = []findKind{
+	{"park", []string{"flowers"}, []findItem{{"daisy", "common"}, {"dandelion", "common"}, {"tulip", "uncommon"}, {"lilyOfValley", "uncommon"}, {"blueRose", "rare"}}},
 	{"beach", []string{"shellA", "shellB", "shellC"}, []findItem{{"whiteShell", "common"}, {"pinkShell", "common"}, {"conch", "uncommon"}, {"starfish", "uncommon"}, {"pearlShell", "rare"}}},
-	{"forest", []string{"acornA", "acornB", "acornC"}, []findItem{{"acorn", "common"}, {"pinecone", "common"}, {"chestnut", "uncommon"}, {"clover", "rare"}}},
-	{"farm", []string{"apple"}, []findItem{{"redApple", "common"}, {"greenApple", "uncommon"}, {"goldenApple", "rare"}}},
-	{"falls", []string{"berryA", "berryB"}, []findItem{{"raspberry", "common"}, {"blueberry", "uncommon"}, {"whiteRaspberry", "rare"}}},
-	{"lake", []string{"fish"}, []findItem{{"crucian", "common"}, {"oldBoot", "common"}, {"carp", "uncommon"}, {"catfish", "uncommon"}, {"goldenCarp", "rare"}}},
-	{"harbor", []string{"fish"}, []findItem{{"mackerel", "common"}, {"emptyCan", "common"}, {"squid", "uncommon"}, {"octopus", "uncommon"}, {"pufferfish", "rare"}}},
 	{"market", []string{"claw"}, []findItem{{"bearDoll", "common"}, {"rabbitDoll", "common"}, {"duckDoll", "uncommon"}, {"crownBearDoll", "rare"}}},
+	{"fair", []string{"striker"}, []findItem{{"lollipop", "common"}, {"pinwheel", "common"}, {"toyHammer", "uncommon"}, {"trophy", "rare"}}},
+	{"blossom", []string{"tree"}, []findItem{{"cherryBlossom", "common"}, {"cherry", "common"}, {"caterpillar", "uncommon"}, {"bluebirdFeather", "rare"}}},
+	{"farm", []string{"apple"}, []findItem{{"redApple", "common"}, {"greenApple", "uncommon"}, {"goldenApple", "rare"}}},
+	{"forest", []string{"acornA", "acornB", "acornC"}, []findItem{{"acorn", "common"}, {"pinecone", "common"}, {"chestnut", "uncommon"}, {"clover", "rare"}}},
+	{"camp", []string{"lantern"}, []findItem{{"moth", "common"}, {"ladybug", "common"}, {"rhinoBeetle", "uncommon"}, {"firefly", "rare"}}},
+	{"lake", []string{"fish"}, []findItem{{"crucian", "common"}, {"oldBoot", "common"}, {"carp", "uncommon"}, {"catfish", "uncommon"}, {"goldenCarp", "rare"}}},
+	{"lookout", []string{"scope"}, []findItem{{"airplane", "common"}, {"hotAirBalloon", "common"}, {"crescentMoon", "uncommon"}, {"saturn", "uncommon"}, {"ufo", "rare"}}},
+	{"snow", []string{"angel"}, []findItem{{"snowflake", "common"}, {"redMitten", "common"}, {"carrot", "uncommon"}, {"iceGem", "rare"}}},
+	{"spa", []string{"egg"}, []findItem{{"boiledEgg", "common"}, {"roastedEgg", "common"}, {"softEgg", "uncommon"}, {"heartEgg", "rare"}}},
+	{"harbor", []string{"fish"}, []findItem{{"mackerel", "common"}, {"emptyCan", "common"}, {"squid", "uncommon"}, {"octopus", "uncommon"}, {"pufferfish", "rare"}}},
+	{"falls", []string{"berryA", "berryB"}, []findItem{{"raspberry", "common"}, {"blueberry", "uncommon"}, {"whiteRaspberry", "rare"}}},
 }
 
 func findKindOf(venue, toy string) (findKind, bool) {
@@ -73,6 +80,10 @@ func (k findKind) ids() []string {
 	return ids
 }
 
+func (k findKind) pool(tier string) []findItem {
+	return slices.DeleteFunc(slices.Clone(k.items), func(item findItem) bool { return item.tier != tier })
+}
+
 // pick은 등급을 먼저 뽑고 그 등급 안에서 고르게 하나를 뽑는다. intN은 rand.IntN과 같은 모양이다.
 func (k findKind) pick(intN func(n int) int) findItem {
 	roll := intN(100)
@@ -80,7 +91,7 @@ func (k findKind) pick(intN func(n int) int) findItem {
 		if roll -= findTiers[tier].percent; roll >= 0 {
 			continue
 		}
-		pool := slices.DeleteFunc(slices.Clone(k.items), func(item findItem) bool { return item.tier != tier })
+		pool := k.pool(tier)
 		return pool[intN(len(pool))]
 	}
 	return k.items[0]

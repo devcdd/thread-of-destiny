@@ -1,6 +1,7 @@
 import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
-import { FIND_KINDS, FIND_SET_REWARD, FIND_TIERS, FIND_TOTAL, findKindOf, foundCountOf, isFindId, withFound, type IFind } from "./finds";
+import { FIND_KINDS, FIND_SET_REWARD, FIND_TIERS, FIND_TOTAL, findKindAt, findKindOf, findWordsOf, foundCountOf, isFindId, withFound, type IFind } from "./finds";
+import { routineOf } from "./routines";
 import { OUTDOORS } from "./venuePlans";
 
 const wordsOf = (text = "") => [...text.matchAll(/"(\w+)"/g)].map(([, word]) => word);
@@ -45,6 +46,38 @@ describe("findKindOf", () => {
     expect(findKindOf("market", "claw", 1)?.label).toBe("시장 인형");
     expect(findKindOf("market", "claw", 0)).toBeUndefined();
   });
+
+  it("켜고 끄는 것은 켰을 때만 센다", () => {
+    expect(findKindOf("camp", "lantern", 1)?.label).toBe("캠핑장 곤충");
+    expect(findKindOf("camp", "lantern", 0)).toBeUndefined();
+    expect(findKindOf("snow", "angel", 1)?.label).toBe("눈밭 보물");
+    expect(findKindOf("snow", "angel", 0)).toBeUndefined();
+  });
+
+  it("힘자랑은 종을 못 쳐도 센다", () => {
+    expect(findKindOf("fair", "striker", 52)?.label).toBe("놀이공원 경품");
+  });
+});
+
+it("한 장소에서는 한 종류만 나온다", () => {
+  expect(new Set(FIND_KINDS.map(({ venue }) => venue)).size).toBe(FIND_KINDS.length);
+  expect(findKindAt("spa")?.label).toBe("온천 달걀");
+  expect(findKindAt("village")).toBeUndefined();
+});
+
+it("안무가 있는 놀 것은 안무가 끝나기 전에 찾은 것을 보여 준다", () => {
+  const late = FIND_KINDS.flatMap(({ venue, toys, revealMs }) =>
+    toys.filter(toy => {
+      const routine = routineOf(venue, toy);
+      return routine && routine.hit + revealMs / 1000 > routine.seconds;
+    }),
+  );
+  expect(late).toEqual([]);
+});
+
+it("망원경으로 본 것은 찾았다고 하지 않는다", () => {
+  expect(findWordsOf("saturn").done).toBe("봤어요");
+  expect(findWordsOf("conch").done).toBe("찾았어요");
 });
 
 describe("withFound", () => {
