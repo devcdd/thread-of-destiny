@@ -418,6 +418,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   let isMateTrailing = false;
   /** 손을 잡은 채 제 뜻으로 걷는 중이라고 상대가 알려 왔는지와 내가 그렇게 알렸는지. 서로 상대를 따라 걷는 것을 끄는 것으로 알면 둘이 끝없이 끌려다닌다 */
   let isMateLeading = false;
+  /** 손을 잡은 채 너무 붙어서 비켜서는 걸음의 목적지. 내가 모는 걸음으로 세면 그 뒤 LEAD_SECONDS 동안 상대를 따라가지 않는다 */
+  let asideTo: ISpotAt | undefined;
   let hasToldLead = false;
   /** 조이스틱이 지금 미는 방향. 장소를 옮기는 동안에는 걷지 않다가, 도착하면 쥐고 있던 대로 이어서 걷는다 */
   let push = { dx: 0, dy: 0 };
@@ -1599,7 +1601,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       mateKick = undefined;
     }
     // 손을 잡고 바닥을 눌러 걷는 동안에도 내가 모는 중이다. 상대를 따라가는 걸음은 빼야 서로 끌려다니지 않는다.
-    if (!iris && isLinked && me.isWalking && !isTrailing) steerAt = time;
+    if (asideTo && (!me.heading || distanceOf(me.heading, asideTo) >= 1)) asideTo = undefined;
+    if (!iris && isLinked && me.isWalking && !isTrailing && !asideTo) steerAt = time;
     // 조이스틱은 방향이 바뀔 때만 steer를 부른다. 한 방향으로 밀고 있는 동안에도 내가 모는 중이다.
     if (!iris && (push.dx || push.dy)) {
       steerAt = time;
@@ -1657,6 +1660,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       // 혼자 노는 상대는 상대가 비킨다. 들어와 있는 상대와는 한 사람만 비켜야 둘이 같은 쪽으로 흘러가지 않는다. 놀 것을 쓰는 사람은 자리를 지켜야 해서 다른 쪽이 비킨다.
       const [mover, other] = isMateLive ? [me, mate] : [mate, me];
       if (isFree(mover)) mover.walkTo(besideOf(venue, spotOf(mover), spotOf(other), gapOf(isLinked ? LINK_GAP : ASIDE_GAP), Math.random() < 0.5 ? -1 : 1), undefined, true, venue.pace * 0.6);
+      if (isLinked && mover === me) asideTo = me.heading && { ...me.heading };
     }
     if (here && !iris) clearSpread();
     if (isLinked) {
@@ -1675,7 +1679,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     myWas = spotOf(me);
     mateWas = spotOf(mate);
     const told = mateLast && mateLast.s === undefined ? { x: mateLast.x, ground: mateLast.g } : undefined;
-    const amLeading = me.isWalking && !isTrailing;
+    const amLeading = me.isWalking && !isTrailing && !asideTo;
     const toldApart = told ? distanceOf(spotOf(me), told) : Infinity;
     if (amLeading) {
       hasMateCome = false;

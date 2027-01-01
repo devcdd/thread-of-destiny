@@ -234,6 +234,25 @@ describe("들어와 있는 상대와 손잡고 걷기", () => {
     expect(Math.sign(b.me.x - b.mate.x)).toBe(toward);
   });
 
+  it("너무 붙어서 한 걸음 비켜선 뒤에도 상대가 다시 끌면 바로 따라간다", () => {
+    for (const dir of [1, -1]) {
+      actors.length = 0;
+      const { a, b, run } = pair();
+      const gap = gapOn(a);
+      const toward = Math.sign(a.me.x - a.mate.x);
+      let steps = 0;
+      // 상대가 내 쪽으로 반걸음 다가와 서면 내가 비켜선다.
+      b.me.walkTo({ x: b.me.x + toward * gap * 0.5, ground: b.me.ground }, undefined, false, 60);
+      run(1.5, () => (steps += a.me.isWalking ? 1 : 0));
+      expect(steps).toBeGreaterThan(0);
+      let off = 0;
+      b.stage.steer(dir, 0);
+      run(1.8, () => (off = Math.max(off, distanceOf(a.me, b.me))));
+      b.stage.steer(0, 0);
+      expect(off, `${dir}`).toBeLessThan(gap * 2.5);
+    }
+  });
+
   it("벽에 막혀 반대쪽으로 넘어가는 쪽은 상대의 앞으로 돌아서 가서, 두 화면 모두에서 한자리에 포개지지 않는다", () => {
     const { a, b, run } = pair();
     const gap = gapOn(a);
