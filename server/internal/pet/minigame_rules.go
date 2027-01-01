@@ -174,10 +174,13 @@ func (b *minigameBoard) shownFaces() []int {
 	return shown
 }
 
+// 줄이 이어지는 네 방향. 가로, 세로, 내리막, 오르막이다.
+var lineSteps = [][2]int{{1, 0}, {0, 1}, {1, 1}, {1, -1}}
+
 // lineThrough는 at을 지나 같은 사람 것이 need개 이상 이어진 줄을 찾는다. 오목도 여섯 개 이상을 이긴 것으로 본다.
 func lineThrough(cells []int, cols, at, need int) []int {
 	rows, who := len(cells)/cols, cells[at]
-	for _, step := range [][2]int{{1, 0}, {0, 1}, {1, 1}, {1, -1}} {
+	for _, step := range lineSteps {
 		line := []int{at}
 		for _, sign := range []int{1, -1} {
 			dx, dy := step[0]*sign, step[1]*sign

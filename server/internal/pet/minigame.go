@@ -15,6 +15,7 @@ import (
 // 미니게임은 만나기에서 같은 장소에 있는 두 사람이 번갈아 하는 놀이다. 한 사람이 하자고 하고 상대가 받으면 시작한다.
 // 캐릭터의 자리와 달리 한 번이라도 어긋나면 두 화면의 판이 달라져서, 판은 서버에 하나만 두고 차례와 승패도 여기서 정한다.
 // 만나기처럼 메모리에만 둔다. 서버를 다시 켜면 하던 판은 없어진다.
+// 상대가 만나기에 없을 때는 상대 캐릭터와 혼자 할 수 있다. 상대 캐릭터의 수는 minigame_bot.go가 고르고, 언제 둘지는 화면이 정한다.
 
 const (
 	// 하자고 한 뒤 이만큼 대답이 없으면 거둔다.
@@ -39,21 +40,28 @@ const (
 
 var errMinigameOver = httpx.Error(http.StatusConflict, "이미 끝난 게임이에요")
 
+// 혼자 하는 판에서 상대 캐릭터를 부르는 이름. 사용자 id와 겹치지 않는다.
+const minigameBot = "bot"
+
+var errMinigameBusy = httpx.Error(http.StatusConflict, "하던 게임을 먼저 끝내 주세요")
+
 type minigame struct {
+	// 처음 놓일 때의 rev
 	id   int64
 	kind string
 	// 아직 받지 않았으면 nil이다.
 	board *minigameBoard
 	// 1번과 2번. 받기 전에는 하자고 한 사람이 1번이다.
 	players [2]string
+	// 상대 캐릭터가 외워 둔 카드. 혼자 하는 판에만 있다.
+	seen map[int]bool
 }
 
-// minigameTable은 커플 하나의 게임 자리다.
+// minigameTable은 게임 자리 하나다. 커플마다 하나, 상대 캐릭터와 혼자 하는 사람마다 하나 있다.
 type minigameTable struct {
 	game *minigame
-	// 바뀔 때마다 커진다. 스트림과 요청의 답이 뒤섞여 와도 화면이 새것을 고른다.
-	rev int64
-	at  time.Time
+	rev  int64
+	at   time.Time
 	// 지난 판에서 먼저 한 사람. 다음 판은 다른 사람이 먼저 한다.
 	first string
 	wins  map[string]int
@@ -64,6 +72,11 @@ type minigameTable struct {
 type minigameRoom struct {
 	mu      sync.Mutex
 	couples map[string]*minigameTable
+	// 상대 캐릭터와 혼자 하는 자리. 상대 화면에는 보내지 않아서 사람마다 따로 둔다.
+	solos map[string]*minigameTable
+	// 자리가 바뀔 때마다 커진다. 스트림과 요청의 답이 뒤섞여 와도 화면이 새것을 고른다.
+	// 한 사람이 보는 판이 커플의 자리와 혼자 하는 자리를 오가도 번호가 거꾸로 가지 않게 모든 자리가 같이 쓴다.
+	rev int64
 }
 
 // minigameView는 한 사람이 보는 게임 자리다.
@@ -77,6 +90,8 @@ type minigameState struct {
 	ID     int64  `json:"id"`
 	Kind   string `json:"kind"`
 	Status string `json:"status"`
+	// 상대 캐릭터와 혼자 하는 판인지
+	Solo bool `json:"solo"`
 	// 보는 사람의 번호. 받기 전에는 1이면 내가 하자고 한 것이다.
 	Me     int   `json:"me"`
 	Turn   int   `json:"turn"`
@@ -90,15 +105,23 @@ type minigameState struct {
 	Wins [2]int `json:"wins"`
 }
 
-func (t *minigameTable) touch(now time.Time) {
+func newMinigameTable() *minigameTable {
+	return &minigameTable{wins: map[string]int{}}
+}
+
+// touch는 t가 바뀌었다고 적는다. m.mu를 잡고 부른다.
+func (m *minigameRoom) touch(t *minigameTable, now time.Time) {
 	// 서버를 다시 켜도 전에 보낸 번호보다 커지게 시각에서 시작한다.
-	t.rev = max(t.rev+1, now.UnixMilli())
-	t.at = now
+	m.rev = max(m.rev+1, now.UnixMilli())
+	t.rev, t.at = m.rev, now
+	if t.game != nil && t.game.id == 0 {
+		t.game.id = t.rev
+	}
 }
 
 func (t *minigameTable) status() string {
 	switch {
-	case t.game == nil:
+	case t == nil || t.game == nil:
 		return ""
 	case t.game.board == nil:
 		return minigameInvited
@@ -108,9 +131,18 @@ func (t *minigameTable) status() string {
 	return minigamePlaying
 }
 
-func (t *minigameTable) clear(now time.Time, why, by string) {
+// isLive는 하자고 했거나 하는 중인 판이 있는지다.
+func (t *minigameTable) isLive() bool {
+	status := t.status()
+	return status == minigameInvited || status == minigamePlaying
+}
+
+func (t *minigameTable) isBotTurn() bool {
+	return t.status() == minigamePlaying && t.game.players[t.game.board.turn-1] == minigameBot
+}
+
+func (t *minigameTable) clear(why, by string) {
 	t.game, t.why, t.whyBy = nil, why, by
-	t.touch(now)
 }
 
 func (t *minigameTable) partnerOf(userID string) string {
@@ -133,7 +165,7 @@ func (t *minigameTable) viewOf(userID string) minigameView {
 	}
 	g := t.game
 	partner := t.partnerOf(userID)
-	state := &minigameState{ID: g.id, Kind: g.kind, Status: t.status(), Me: 1, Cells: []int{}, Last: -1, Wins: [2]int{t.wins[userID], t.wins[partner]}}
+	state := &minigameState{ID: g.id, Kind: g.kind, Status: t.status(), Solo: partner == minigameBot, Me: 1, Cells: []int{}, Last: -1, Wins: [2]int{t.wins[userID], t.wins[partner]}}
 	if g.players[1] == userID {
 		state.Me = 2
 	}
@@ -144,31 +176,50 @@ func (t *minigameTable) viewOf(userID string) minigameView {
 	return view
 }
 
-// tableOf는 coupleID의 자리를 돌려준다. 오래 둔 것은 여기서 치운다. m.mu를 잡고 부른다.
-func (m *minigameRoom) tableOf(coupleID string, now time.Time) *minigameTable {
-	t := m.couples[coupleID]
+// tableOf는 tables에서 key의 자리를 돌려준다. 오래 둔 것은 여기서 치운다. m.mu를 잡고 부른다.
+func (m *minigameRoom) tableOf(tables map[string]*minigameTable, key string, now time.Time) *minigameTable {
+	t := tables[key]
 	if t == nil {
 		return nil
 	}
 	if now.Sub(t.at) > minigameLife {
-		delete(m.couples, coupleID)
+		delete(tables, key)
 		return nil
 	}
 	if t.status() == minigameInvited && now.Sub(t.at) > minigameInviteLife {
 		// 하자는 말을 받고도 대답하지 않은 사람에게는 까닭을 알리지 않는다.
-		t.clear(now, minigameExpired, t.game.players[1])
+		t.clear(minigameExpired, t.game.players[1])
+		m.touch(t, now)
 	}
 	return t
 }
 
-// viewOf는 userID가 지금 보는 게임 자리다. 자리가 없으면 화면이 가진 옛 판을 치우게 지금보다 조금 앞선 번호를 준다.
+// viewOf는 userID가 지금 보는 게임 자리다.
 func (m *minigameRoom) viewOf(coupleID, userID string, now time.Time) minigameView {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	if t := m.tableOf(coupleID, now); t != nil {
-		return t.viewOf(userID)
+	return m.viewFor(coupleID, userID, now)
+}
+
+// viewFor는 userID의 두 자리 가운데 보여 줄 하나를 고른다. 진짜 상대와 하는 판이 있으면 그것이 먼저고, 없으면 혼자 하는 판이다.
+// 자리가 없으면 화면이 가진 옛 판을 치우게 지금보다 조금 앞선 번호를 준다. m.mu를 잡고 부른다.
+func (m *minigameRoom) viewFor(coupleID, userID string, now time.Time) minigameView {
+	shared, solo := m.tableOf(m.couples, coupleID, now), m.tableOf(m.solos, userID, now)
+	switch {
+	case shared == nil && solo == nil:
+		return minigameView{Rev: now.UnixMilli() - 1}
+	case solo == nil:
+		return shared.viewOf(userID)
+	case shared == nil:
+		return solo.viewOf(userID)
 	}
-	return minigameView{Rev: now.UnixMilli() - 1}
+	picked := shared
+	if !shared.isLive() && (solo.game != nil || solo.rev > shared.rev) {
+		picked = solo
+	}
+	view := picked.viewOf(userID)
+	view.Rev = max(shared.rev, solo.rev)
+	return view
 }
 
 // minigameMove는 화면이 보낸 일 하나다. At은 둘 자리다.
@@ -179,28 +230,78 @@ type minigameMove struct {
 }
 
 // do는 userID가 한 일을 판에 적고, 두 사람이 볼 것을 돌려준다. together는 두 사람이 같은 장소에 있는지다.
-func (m *minigameRoom) do(coupleID, userID, partnerID string, together bool, move minigameMove, now time.Time) (mine, theirs minigameView, err error) {
+// 상대가 볼 것이 바뀌지 않았으면 theirs는 nil이다. 혼자 하는 판은 늘 그렇다.
+func (m *minigameRoom) do(coupleID, userID, partnerID string, together bool, move minigameMove, now time.Time) (mine minigameView, theirs *minigameView, err error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	t := m.tableOf(coupleID, now)
-	if t == nil {
-		t = &minigameTable{wins: map[string]int{}}
+	shared, solo := m.tableOf(m.couples, coupleID, now), m.tableOf(m.solos, userID, now)
+	isSolo := move.Do == "solo" || move.Do == "bot" || solo.status() != "" && (move.Do == "move" || move.Do == "quit")
+	switch {
+	case move.Do == "solo" && shared.isLive():
+		return minigameView{}, nil, errMinigameBusy
+	case isSolo && !shared.isLive():
+		if err := m.doSolo(userID, solo, move, now); err != nil {
+			return minigameView{}, nil, err
+		}
+		return m.viewFor(coupleID, userID, now), nil, nil
+	case move.Do == "bot" || move.Do == "quit" && shared.status() == "":
+		return m.viewFor(coupleID, userID, now), nil, nil
 	}
-	if t.game != nil {
-		partnerID = t.partnerOf(userID)
+	if shared == nil {
+		shared = newMinigameTable()
 	}
-	if err := t.do(userID, partnerID, together, move, now); err != nil {
-		return minigameView{}, minigameView{}, err
+	if shared.game != nil {
+		partnerID = shared.partnerOf(userID)
 	}
-	t.touch(now)
+	if err := shared.do(userID, partnerID, together, move); err != nil {
+		return minigameView{}, nil, err
+	}
+	if move.Do == "invite" {
+		// 진짜 상대가 늘 먼저라서, 둘 가운데 누가 혼자 하던 판이든 치우고 하자고 한 것을 보여 준다.
+		for _, id := range []string{userID, partnerID} {
+			if alone := m.solos[id]; alone.status() != "" {
+				alone.clear("", "")
+				m.touch(alone, now)
+			}
+		}
+	}
+	m.touch(shared, now)
 	if m.couples == nil {
 		m.couples = map[string]*minigameTable{}
 	}
-	m.couples[coupleID] = t
-	return t.viewOf(userID), t.viewOf(partnerID), nil
+	m.couples[coupleID] = shared
+	seen := m.viewFor(coupleID, partnerID, now)
+	return m.viewFor(coupleID, userID, now), &seen, nil
 }
 
-func (t *minigameTable) do(userID, partnerID string, together bool, move minigameMove, now time.Time) error {
+// doSolo는 userID가 혼자 하는 판 t에서 한 일이다. 아직 자리가 없으면 t는 nil이다. m.mu를 잡고 부른다.
+func (m *minigameRoom) doSolo(userID string, t *minigameTable, move minigameMove, now time.Time) error {
+	if move.Do == "bot" {
+		// 화면을 둘 열었거나 답이 늦어서 겹쳐 온 것이다.
+		if !t.isBotTurn() {
+			return nil
+		}
+		if err := t.play(minigameBot, botMove(t.game.board, t.game.seen, rand.Float64)); err != nil {
+			return err
+		}
+		m.touch(t, now)
+		return nil
+	}
+	if t == nil {
+		t = newMinigameTable()
+	}
+	if err := t.do(userID, minigameBot, false, move); err != nil {
+		return err
+	}
+	m.touch(t, now)
+	if m.solos == nil {
+		m.solos = map[string]*minigameTable{}
+	}
+	m.solos[userID] = t
+	return nil
+}
+
+func (t *minigameTable) do(userID, partnerID string, together bool, move minigameMove) error {
 	status := t.status()
 	switch move.Do {
 	case "invite":
@@ -212,13 +313,22 @@ func (t *minigameTable) do(userID, partnerID string, together bool, move minigam
 			return t.start()
 		}
 		if status == minigameInvited || status == minigamePlaying {
-			return httpx.Error(http.StatusConflict, "하던 게임을 먼저 끝내 주세요")
+			return errMinigameBusy
 		}
 		if !together {
 			return httpx.Error(http.StatusConflict, "둘이 같은 곳에 있을 때 할 수 있어요")
 		}
-		t.game = &minigame{id: max(t.rev+1, now.UnixMilli()), kind: move.Kind, players: [2]string{userID, partnerID}}
+		t.game = &minigame{kind: move.Kind, players: [2]string{userID, partnerID}}
 		return nil
+	case "solo":
+		if !isMinigame(move.Kind) {
+			return httpx.Error(http.StatusBadRequest, "모르는 게임이에요")
+		}
+		if status == minigamePlaying {
+			return errMinigameBusy
+		}
+		t.game = &minigame{kind: move.Kind, players: [2]string{userID, minigameBot}, seen: map[int]bool{}}
+		return t.start()
 	case "accept":
 		if status != minigameInvited || t.game.players[0] == userID {
 			return httpx.Error(http.StatusConflict, "하자고 한 게임이 없어요")
@@ -228,31 +338,40 @@ func (t *minigameTable) do(userID, partnerID string, together bool, move minigam
 		if status != minigamePlaying {
 			return errMinigameOver
 		}
-		who := 1
-		if t.game.players[1] == userID {
-			who = 2
-		}
-		if err := t.game.board.play(who, move.At); err != nil {
-			return err
-		}
-		if winner := t.game.board.winner; winner != 0 {
-			t.wins[t.game.players[winner-1]]++
-		}
-		return nil
+		return t.play(userID, move.At)
 	case "quit":
 		switch {
 		case status == "":
 			return nil
 		case status == minigamePlaying:
-			t.clear(now, minigameQuit, userID)
+			t.clear(minigameQuit, userID)
 		case status == minigameInvited && t.game.players[0] != userID:
-			t.clear(now, minigameDeclined, userID)
+			t.clear(minigameDeclined, userID)
 		default:
-			t.clear(now, "", userID)
+			t.clear("", userID)
 		}
 		return nil
 	}
 	return httpx.Error(http.StatusBadRequest, "모르는 동작이에요")
+}
+
+// play는 하는 중인 판에서 player가 at에 둔다.
+func (t *minigameTable) play(player string, at int) error {
+	g := t.game
+	who := 1
+	if g.players[1] == player {
+		who = 2
+	}
+	if err := g.board.play(who, at); err != nil {
+		return err
+	}
+	if g.kind == gameCards && g.seen != nil {
+		botGlance(g.seen, at, rand.Float64)
+	}
+	if winner := g.board.winner; winner != 0 {
+		t.wins[g.players[winner-1]]++
+	}
+	return nil
 }
 
 func (t *minigameTable) start() error {
@@ -269,27 +388,31 @@ func (t *minigameTable) start() error {
 func (m *minigameRoom) leave(coupleID, userID string, now time.Time) (minigameView, bool) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	t := m.tableOf(coupleID, now)
-	if t == nil || t.status() != minigameInvited {
+	t := m.tableOf(m.couples, coupleID, now)
+	if t.status() != minigameInvited {
 		return minigameView{}, false
 	}
 	partner := t.partnerOf(userID)
-	t.clear(now, minigameLeft, userID)
-	return t.viewOf(partner), true
+	t.clear(minigameLeft, userID)
+	m.touch(t, now)
+	return m.viewFor(coupleID, partner, now), true
 }
 
 // sweep은 오래 손대지 않은 자리를 치운다.
 func (m *minigameRoom) sweep(now time.Time) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
-	for coupleID, t := range m.couples {
-		if now.Sub(t.at) > minigameLife {
-			delete(m.couples, coupleID)
+	for _, tables := range []map[string]*minigameTable{m.couples, m.solos} {
+		for key, t := range tables {
+			if now.Sub(t.at) > minigameLife {
+				delete(tables, key)
+			}
 		}
 	}
 }
 
 // POST /api/pet/meet/game — 미니게임을 하자고 하거나 받고, 둘 자리를 정하고, 그만한다. 바뀐 판을 돌려주고 상대 화면에는 스트림의 meet 줄로 보낸다.
+// solo로 상대 캐릭터와 혼자 하는 판을 시작하고, 상대 캐릭터의 차례에 bot을 보내면 한 수를 둔다.
 func (a *Service) HandleMinigame(w http.ResponseWriter, r *http.Request) error {
 	var move minigameMove
 	if err := httpx.ReadJSON(r, &move, 1<<10); err != nil {
@@ -302,7 +425,9 @@ func (a *Service) HandleMinigame(w http.ResponseWriter, r *http.Request) error {
 	if err != nil {
 		return err
 	}
-	a.sendMinigame(*u.CoupleID, u.ID, theirs)
+	if theirs != nil {
+		a.sendMinigame(*u.CoupleID, u.ID, *theirs)
+	}
 	return httpx.WriteJSON(w, http.StatusOK, mine)
 }
 
