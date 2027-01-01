@@ -80,6 +80,7 @@ const toyRows = ({ OUTDOORS, fitTo }: TMeet): IMeetRow[] =>
 
 const USES = [0.25, 0.5, 0.8, 1.1, 1.9];
 const SHOTS = [0.4, 0.8, 1.2, 1.6, 2.2];
+const DUOS = [0.5, 0.8, 1.1, 1.6, 2.2];
 const still = () => {};
 const plain = (extra: Partial<ICharacterSpec>, who: keyof typeof PLAIN = "female"): ICharacterSpec => ({ ...PLAIN[who], ...extra });
 
@@ -123,6 +124,12 @@ const BODY_ROWS: IMeetRow[] = [
   { id: "door-near", label: "집의 문에 다가서기", venue: "myHome", at: { x: 520, ground: 262 }, start: stage => stage.steer(0.3, -1), times: SHOTS },
   { id: "home-behind", label: "집의 소파 뒤로 지나가기", venue: "myHome", at: { x: 520, ground: 262 }, start: stage => stage.steer(-1, -0.25), times: [0.3, 0.6, 0.9, 1.2, 1.5] },
   { id: "home-front", label: "집의 소파 앞으로 지나가기", venue: "myHome", at: { x: 520, ground: 262 }, start: stage => stage.steer(-1, 0.5), times: [0.3, 0.6, 0.9, 1.2, 1.5] },
+  { id: "duo-five", label: "걸어가서 하이파이브", venue: "park", at: { x: 740, ground: 740 }, mate: { x: 900, ground: 740 }, start: stage => stage.duo("five"), times: DUOS },
+  { id: "duo-stroke", label: "왼쪽에 있는 상대 쓰다듬기", venue: "park", at: { x: 820, ground: 740 }, mate: { x: 740, ground: 740 }, start: stage => stage.duo("stroke"), times: DUOS },
+  { id: "duo-kiss", label: "물건을 든 채 뽀뽀", venue: "park", at: { x: 740, ground: 740 }, me: plain({ right: ["icecream"] }), mate: { x: 820, ground: 740 }, start: stage => stage.duo("kiss"), times: DUOS },
+  { id: "duo-rain", label: "물건을 들고 우산을 쓴 채 안아주기", venue: "park", at: { x: 740, ground: 740 }, sky: RAIN, me: plain({ right: ["icecream"] }), mate: { x: 820, ground: 740 }, start: stage => stage.duo("embrace"), times: DUOS },
+  { id: "duo-lifted", label: "왼쪽에서 온 상대가 안아 올리기", venue: "park", at: { x: 820, ground: 740 }, mate: { x: 740, ground: 740 }, start: stage => stage.remote({ v: "park", x: 740, g: 740 }, [{ k: "duo", a: "embrace", n: 1 }]), times: DUOS },
+  { id: "duo-walk", label: "안고 있다가 걸어 나가기", venue: "park", at: { x: 740, ground: 740 }, mate: { x: 820, ground: 740 }, start: stage => stage.remote({ v: "park", x: 820, g: 740 }, [{ k: "duo", a: "embrace", n: 0 }]), then: { at: 1.4, act: stage => stage.steer(-1, 0) }, times: [1, 1.38, 1.48, 1.6, 1.8] },
   { id: "door-ours", label: "우리 방의 문 앞", venue: "ourRoom", at: { x: 720, ground: 256 }, start: still, times: SHOTS },
   { id: "door-village", label: "동네의 내 집 문 앞", venue: "village", at: { x: 500, ground: 600 }, start: still, times: SHOTS },
 ];
