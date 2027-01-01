@@ -35,6 +35,19 @@ const shorts = (c) => {
   return flat(d, c) + clipped(d, shadow(side)) + fine(`M${q(0, yh - torso * 0.1)} L${q(0, yc + L * 0.04)} ${cuff(-1)} ${cuff(1)} ${hipFold(-1)} ${hipFold(1)}`, 0.7) + P(d);
 };
 
+const TRUNKS = "#d9dbe2";
+// 하의를 고르지 않았을 때 입는 속바지. 몸에 붙고 밑단이 바깥으로 비스듬히 올라가서, 통이 넓고 밑단이 평평한 반바지와 구별된다.
+const trunks = () => {
+  const [outX, inX] = [hipX + th * 1.04, 0.7];
+  const [outY, inY] = [yc + L * 0.1, yc + L * 0.145];
+  const d =
+    `M${q(-WAIST_X, WAIST_Y)} L${q(WAIST_X, WAIST_Y)} C${q(hw * 1.06, yh)} ${q(outX + 0.2, yc)} ${q(outX, outY)} Q${q(hipX, inY + 0.9)} ${q(inX, inY)} L${q(0, yc + L * 0.055)} ` +
+    `L${q(-inX, inY)} Q${q(-hipX, inY + 0.9)} ${q(-outX, outY)} C${q(-outX - 0.2, yc)} ${q(-hw * 1.06, yh)} ${q(-WAIST_X, WAIST_Y)} Z`;
+  const band = (s) => `M${q(s * outX, outY - 2.2)} Q${q(s * hipX, inY - 1.3)} ${q(s * inX, inY - 2.2)}`;
+  const side = `M${q(hw * 0.6, WAIST_Y)} L${q(hw * 1.3, WAIST_Y)} L${q(hw * 1.3, inY + 3)} L${q(hipX + th * 0.35, inY + 3)} Q${q(hw * 0.84, yh)} ${q(hw * 0.6, WAIST_Y)} Z`;
+  return flat(d, TRUNKS) + clipped(d, shadow(side, 0.16)) + fine(`${band(-1)} ${band(1)}`, 0.75) + P(d);
+};
+
 /** 치마 윗단 너비의 반 */
 const skirtTop = ww * 1.06;
 /** 주름치마. hemY까지 내려오고 밑단 너비의 반이 hemX다. over는 주름의 번호와 y로 자리를 잡는 at을 받아 무늬를 그린다 */
@@ -316,7 +329,7 @@ const denimskirt = (c) => {
   return flared(c, hemY, hemX, { over });
 };
 
-export const BOTTOM = { none: () => "", shorts, skirt: (c) => pleated(c), pants, jeans, joggers, leatherpants, slacks, cargo, widedenim, doubleknee, corduroy, bootcut, checkpants, camo, overall, checkskirt, leatherskirt, midiskirt, denimskirt };
+export const BOTTOM = { none: trunks, shorts, skirt: (c) => pleated(c), pants, jeans, joggers, leatherpants, slacks, cargo, widedenim, doubleknee, corduroy, bootcut, checkpants, camo, overall, checkskirt, leatherskirt, midiskirt, denimskirt };
 
 const BIB_WAIST = yw + torso * 0.11;
 /**

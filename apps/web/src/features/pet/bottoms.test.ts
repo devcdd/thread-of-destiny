@@ -40,3 +40,20 @@ describe("양말", () => {
     expect(skin.near - cloth.near).toBeLessThan(0.8);
   });
 });
+
+describe("하의 없음", () => {
+  it("상의 밑단 위에서 가랑이 아래까지 불투명한 속바지를 입고, 반바지보다 짧다", () => {
+    const [trunks] = facesOf(inksOf("bottom", {})) as [IInk];
+    const box = boxOf([trunks]);
+    expect(trunks.fillOpacity).toBe(1);
+    expect(box.top).toBeLessThan(M.yh);
+    expect(box.bottom).toBeGreaterThan(M.yc + M.L * 0.1);
+    expect(box.bottom).toBeLessThan(boxOf(facesOf(inksOf("bottom", { bottom: ["shorts", "#7f9ccb"] }))).bottom - 5);
+    expect(box.left).toBeLessThan(boxOf(facesOf(inksOf("leg-l", {})).slice(0, 1)).left);
+    expect(box.right).toBeGreaterThan(boxOf(facesOf(inksOf("leg-r", {})).slice(0, 1)).right);
+  });
+
+  it("하의를 덮는 상의와 수건 차림에서는 속바지를 그리지 않는다", () => {
+    for (const top of ["dress", "raincoat", "towelwrap"]) expect(inksOf("bottom", { top: [top, "#ffffff", "#e8695a"] }), top).toEqual([]);
+  });
+});
