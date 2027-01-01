@@ -374,9 +374,14 @@ const alongHand = (t: number, keys: readonly (readonly [at: number, point: IPoin
   x: track(t, keys.map(([when, { x }]) => [when, x] as const)),
   y: track(t, keys.map(([when, { y }]) => [when, y] as const)),
 });
-/** 팔꿈치를 모으고 두 손으로 볼을 받친 팔의 각도와 굽힘 */
-const CUP_ARM = 0.35;
-const CUP_FOLD = 3.15;
+/** 볼을 받치러 가는 손의 빠르기 */
+const CUP_HZ = 8;
+/** 두 손으로 볼을 받칠 때 손이 가는 길. 가슴 앞으로 모았다가 올리고, 내릴 때도 그 길로 돌아와서 팔이 옆으로 벌어지지 않는다 */
+const cupHand = (isRight: boolean, k: number): IPoint => {
+  const out = isRight ? 1 : -1;
+  const hang = hangOf(isRight);
+  return alongHand(k, [[0, hang], [0.45, { x: 100 + out * 17, y: 84 }], [1, { x: 100 + out * 14, y: 56 }]]);
+};
 /** 이보다 높은 자리에는 뛰어 올라가 앉는다 */
 const SEAT_HIGH = 40;
 /** 바로 앞의 자리에 내려앉고 일어나는 시간(초) */
@@ -572,6 +577,16 @@ const SIDED: readonly (readonly [left: TChannel, right: TChannel, sign: 1 | -1])
   ["kneeL", "kneeR", 1],
   ["itemL", "itemR", 1],
 ];
+
+/** 자리로 옮기는 손 하나 */
+interface IGuided {
+  x: ISpring;
+  y: ISpring;
+  elbow: ISpring;
+  trail: IArmTrail;
+  /** 이번 프레임에 불렀는지 */
+  isFresh: boolean;
+}
 
 const ARM_CHANNELS: ReadonlySet<TChannel> = new Set(["armL", "foldL", "foreL", "reachL"]);
 
@@ -918,21 +933,22 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     }
   };
 
-  /** 우산을 받친 손의 자리와 팔. 몸을 돌리면 손이 반대쪽으로 넘어가서, 자리를 옮기고 팔은 이어서 풀어야 아래로 내려갔다 오지 않는다 */
-  let sheltering: { side: -1 | 1; x: ISpring; y: ISpring; trail: IArmTrail } | undefined;
-  const holdShelter = (side: -1 | 1, dt: number) => {
-    const isRight = side > 0;
+  /** 각도 대신 자리로 옮기는 손. 왼손과 오른손 차례고, 프레임마다 부르지 않으면 지운다 */
+  const guided: [IGuided | undefined, IGuided | undefined] = [undefined, undefined];
+  /**
+   * 손을 그림판의 at으로 곧게 옮기고 팔은 지난 프레임에서 이어 푼다. 팔의 각도를 용수철로 옮기면 팔꿈치가 반대로 접히는 동작에서
+   * 손이 아래로 내려갔다 오거나 옆으로 벌어진다
+   */
+  const guideHand = (isRight: boolean, at: IPoint, elbow: number, hz: number, dt: number) => {
     const [arm, reach, fold, fore] = isRight ? (["armR", "reachR", "foldR", "foreR"] as const) : (["armL", "reachL", "foldL", "foreL"] as const);
     const turn = channels.turn.p + channels.twist.p;
-    const at = gripAt(side, channels.turn.p);
-    if (sheltering?.side !== side) {
-      const from = palmOf(pose, isRight);
-      sheltering = { side, x: spring(from.x), y: spring(from.y), trail: trailOf(channels[arm].p - armHang(turn), channels[fold].p, channels[reach].p, channels[fore].p, turn) };
-    }
-    const { x: handX, y: handY, trail } = sheltering;
-    springTo(handX, at.x, SHELTER_HZ, 1, dt);
-    springTo(handY, at.y, SHELTER_HZ, 1, dt);
-    const held = handTo(isRight, handX.p, handY.p, { elbow: SHELTER_ELBOW, trail, dt, max: ARM_REACH, bend: channels.bend.p, bow: channels.bow.p, turn });
+    const from = palmOf(pose, isRight);
+    const own = (guided[isRight ? 1 : 0] ??= { x: spring(from.x), y: spring(from.y), elbow: spring(channels[arm].p - armHang(turn)), trail: trailOf(channels[arm].p - armHang(turn), channels[fold].p, channels[reach].p, channels[fore].p, turn), isFresh: true });
+    own.isFresh = true;
+    springTo(own.x, at.x, hz, 1, dt);
+    springTo(own.y, at.y, hz, 1, dt);
+    springTo(own.elbow, elbow, hz, 1, dt);
+    const held = handTo(isRight, own.x.p, own.y.p, { elbow: own.elbow.p, trail: own.trail, dt, max: ARM_REACH, bend: channels.bend.p, bow: channels.bow.p, turn });
     for (const [key, value] of [[arm, held.angle], [reach, held.reach], [fold, held.fold], [fore, held.fore]] as const) {
       target[key] = value;
       Object.assign(channels[key], { p: value, v: 0 });
@@ -1627,12 +1643,12 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         const close = held * clamp(1 - Math.abs(Math.log(taller)) / CHEST_APART, 0, 1);
         target.headTurn = -side * (isFront ? 0.5 * held : 0.35 * held + 0.4 * close);
         target.tilt = side * (isFront ? 0.13 * held : 0.15 * held - 0.1 * close);
-        target.headX = isFront ? 0 : -side * 8 * close;
-        target.headY = (isFront ? 2.5 : 0) * held + 0.8 * squeeze;
+        target.headX = isFront ? -side * 2 * close : -side * 11 * close;
+        target.headY = (isFront ? 2.5 + 2.5 * close : -2 * close) * held + 0.8 * squeeze;
         target.pitch = (isFront ? 0.2 : 0.4) * held;
         if (isFront) {
-          target.crouch += 5 * close;
-          target.bow += 5 * close;
+          target.crouch += 10 * close;
+          target.bow += 8 * close;
         }
         target.bend = side * (-2 * pulse(u, 0, 0.3) + 1 * near + squeeze);
         target.stretch = 0.02 * open * (1 - held) - 0.035 * squeeze;
@@ -1768,7 +1784,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         }
         if (kind === 0) {
           // 볼을 내주다가 깜짝 놀라 움찔하고, 두 손으로 볼을 받치고 좋아한다.
-          const glad = hold(last + 0.42, seconds - 0.3, 0.22, 0.22);
+          const glad = hold(last + 0.42, seconds - 0.42, 0.24, 0.4);
           target.turn = side * 0.34 * facing * (1 - glad);
           target.headTurn = -side * 0.5 * near * (1 - glad);
           if (press > 0.02) dent = { x: 100 + side * CHEEK_GRIP, y: CHEEK[1], dx: -side * 2.6 * press, dy: 0, reach: CHEEK_SOFT };
@@ -1777,8 +1793,8 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
           target.rise += 4 * pulse(t, KISS_AT, 0.3);
           if (passed(KISS_AT, dt)) channels.stretch.v += 1.2;
           // 볼에 닿는 순간 어깨가 움찔한다.
-          target.armL = target.armR = Math.max(CUP_ARM * glad, 0.12 * press);
-          target.foldL = target.foldR = CUP_FOLD * glad;
+          target.armL = target.armR = 0.12 * press;
+          if (glad > 0) for (const isRight of [false, true]) if (!isBusy(isRight)) guideHand(isRight, cupHand(isRight, glad), 0.12 + 0.24 * glad, CUP_HZ, dt);
           target.stretch = -0.03 * glad;
           if (glad > 0.4 && every(0.3, dt)) world.emit("heart", floatAt().x, aboveHead, { size: 0.7 + world.random() * 0.5 });
           break;
@@ -1999,8 +2015,9 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
           world.haptic(size > 1.2 ? "medium" : "light");
           if (!isLead) return;
           const hit = toStage(place, 100 + (side * between) / 2, level(y));
-          world.emit("pop", hit.x, hit.y, { vx: 0, vy: 0, size });
-          for (const out of [-1, 0, 1]) world.emit("star", hit.x + out * 8 * place.scale, hit.y - 6 * place.scale, { vx: out * 150, vy: out === 0 ? -290 : -210, size: 0.6 * size });
+          world.emit("pop", hit.x, hit.y, { vx: 0, vy: 0, size: size * 1.2 });
+          // 맞닿은 손바닥 위에서 튀어 나가야 손을 가리지 않는다.
+          for (const out of [-1, 0, 1]) world.emit("star", hit.x + out * 20 * place.scale, hit.y - (out === 0 ? 30 : 20) * place.scale, { vx: out * 150, vy: out === 0 ? -260 : -190, size: 0.5 * size });
         };
         const facing = track(t, [[0, 0], [0.16, 1, easeOut], [seconds - 0.3, 1], [seconds - 0.06, 0]]);
         tempo.turn = [3.6, 0.95];
@@ -2016,9 +2033,9 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
           const wind = track(t, [[from, 0], [hit - 0.16, 1, easeOut], [hit - 0.02, 0, easeIn]]);
           const away = track(t, [[hit + FIVE_STICK, 0], [hit + FIVE_STICK + 0.12, 1, easeOut], [hit + FIVE_STICK + 0.3, 0.6]]);
           // 들 때도 내릴 때도 손을 가슴 앞으로 접어야 팔이 상대 얼굴을 휘젓지 않는다.
-          const unfold = ease((t - from - 0.02) / 0.14);
+          const unfold = ease((t - from - 0.02) / 0.18);
           const refold = ease((t - hit - rest) / 0.2);
-          const on = track(t, [[from, 0], [from + 0.12, 1, easeOut], [hit + rest + 0.14, 1], [hit + rest + 0.4, 0]]);
+          const on = track(t, [[from, 0], [from + 0.16, 1], [hit + rest + 0.14, 1], [hit + rest + 0.4, 0]]);
           const point = [back, chest, then.at, chest].reduce(
             (now, next, i) => {
               const k = [wind, 1 - unfold, then.k, refold][i]!;
@@ -2102,7 +2119,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     isBack = !isBack;
     for (const [left, right, sign] of SIDED) {
       // 우산은 돌아서도 화면의 같은 쪽에 있어서, 받친 손과 빈손을 바꾸지 않는다.
-      if (sheltering && ARM_CHANNELS.has(left)) continue;
+      if (shelter && guided.some(Boolean) && ARM_CHANNELS.has(left)) continue;
       const [l, r] = [{ ...channels[left] }, { ...channels[right] }];
       Object.assign(channels[left], { p: r.p * sign, v: r.v * sign });
       Object.assign(channels[right], { p: l.p * sign, v: l.v * sign });
@@ -2853,8 +2870,12 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         target.twist *= 0.2;
         target.bend *= 0.4;
       }
-      holdShelter(shelter, dt);
-    } else sheltering = undefined;
+      guideHand(shelter > 0, gripAt(shelter, channels.turn.p), SHELTER_ELBOW, SHELTER_HZ, dt);
+    }
+    for (const [i, each] of guided.entries()) {
+      if (each && !each.isFresh) guided[i] = undefined;
+      else if (each) each.isFresh = false;
+    }
 
     for (const key of Object.keys(CHANNELS) as TChannel[]) {
       if (key === "sway") continue;

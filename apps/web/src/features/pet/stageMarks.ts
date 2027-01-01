@@ -49,7 +49,8 @@ const ART: Record<TMark, IArt> = {
   question: { body: [{ d: "M-4-3.8c0-5 8.4-5 8.2.2-.2 3-4.1 3-4.1 6.2M.1 7.6v.2", isStroke: true, width: 2.9 }] },
   surprise: { body: [{ d: "M0-8.2v8.8M0 7.6v.2", isStroke: true, width: 3.3 }] },
   leaf: { body: [{ d: "M-8 6C-7-4 0-8 8-8c0 9-6 15-16 14Z" }], over: [{ d: "M-6.6 5.2C-3 1-.2-1.8 3.6-4.2", isStroke: true, width: 1.2, color: LINE.color }] },
-  pop: { body: [{ d: "M0-10.5 2-5.1 6.7-8.4 5.1-2.9 10.8-2.5 6.2.9 9.8 5.3 4.1 4.4 4.3 10.2 0 6.3-4.3 10.2-4.1 4.4-9.8 5.3-6.2.9-10.8-2.5-5.1-2.9-6.7-8.4-2-5.1Z" }], over: [{ d: circle(0, 0, 3.4), color: "#ffffff" }] },
+// 맞닿은 손바닥과 팔이 보이게 위쪽으로만 번쩍인다.
+  pop: { body: [{ d: "M-7.2 -2.3L-11.0 -3.6M-4.5 -6.1L-6.0 -8.3M0.0 -7.6L0.0 -11.6M4.5 -6.1L6.0 -8.3M7.2 -2.3L11.0 -3.6", isStroke: true, width: 1.8 }] },
 };
 
 const COLORS: Record<TMark, readonly string[]> = {
