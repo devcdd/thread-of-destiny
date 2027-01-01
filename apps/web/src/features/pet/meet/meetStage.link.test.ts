@@ -1,4 +1,4 @@
-import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { afterEach, beforeAll, beforeEach, describe, expect, it, vi } from "vitest";
 import { LINK_GAP, type TActor } from "@/features/pet/actor";
 import { HEAD_CENTER, M, MOUTH_Y } from "@/features/pet/body.js";
 import { sanitizeCharacter } from "@/features/pet/components/Character";
@@ -145,7 +145,7 @@ const pair = (delay = 100, looks: [ICharacterSpec, ICharacterSpec] = [SLIM, SLIM
 const apartOn = (screen: IScreen) => Math.abs(screen.me.x - screen.mate.x);
 const gapOn = ({ me, mate }: IScreen) => (LINK_GAP * ((me.place.scale ?? 1) + (mate.place.scale ?? 1))) / 2;
 
-beforeEach(() => {
+const stubWorld = () => {
   frames = [];
   now = 0;
   movingMs = 220;
@@ -159,11 +159,20 @@ beforeEach(() => {
   // 집 안의 창문 그림을 구울 때 쓴다.
   vi.stubGlobal("Path2D", class { moveTo() {} lineTo() {} bezierCurveTo() {} quadraticCurveTo() {} closePath() {} addPath() {} arc() {} ellipse() {} rect() {} roundRect() {} });
   vi.stubGlobal("ImageData", class { data: Uint8ClampedArray; constructor(public width: number, public height: number) { this.data = new Uint8ClampedArray(width * height * 4); } });
-});
-afterEach(() => {
+};
+const clearWorld = () => {
   vi.restoreAllMocks();
   vi.unstubAllGlobals();
+};
+
+// 처음 도는 무대는 그림을 읽고 코드를 데우느라 오래 걸린다. 맨 앞의 테스트가 떠안으면 바쁠 때 시간 제한을 넘는다.
+beforeAll(() => {
+  stubWorld();
+  join(100, [SLIM, SLIM], "market").run(6);
+  clearWorld();
 });
+beforeEach(stubWorld);
+afterEach(clearWorld);
 
 describe("들어와 있는 상대와 손잡고 걷기", () => {
   it("한 사람이 끌면 소식이 늦게 와도 두 화면 모두에서 손이 닿는 거리로 걷는다", () => {
@@ -579,14 +588,17 @@ describe("나란히 앉기", () => {
     run(3);
     expect(me.isSeated).toBe(true);
   };
-  const sitTogether = (looks = LOOKS, seat = bench) => {
-    const pair = join(100, looks, "park");
+  /** 둘이 차례로 벤치에 앉고, rest초를 더 보낸다 */
+  const sitTogether = (looks = LOOKS, rest = 7, delay = 100) => {
+    const pair = join(delay, looks, "park");
     pair.run(6);
-    goSit(pair.a, pair.run, seat);
-    goSit(pair.b, pair.run, seat);
-    pair.run(7);
+    goSit(pair.a, pair.run);
+    goSit(pair.b, pair.run);
+    pair.run(rest);
     return pair;
   };
+  /** 나란히 앉은 채로 seconds초를 건너뛴다. 앉아서 하는 것은 앉은 지 지난 시간만 보고 정해서, 그 뒤는 내내 돌린 것과 같다 */
+  const skip = (seconds: number) => void (now += seconds * 1000);
   const headPoint = (actor: TActor, x: number, y: number) => {
     const out = { x: 0, y: 0 };
     warpOf("mouth", figureOf(SLIM), actor.pose, actor.place)(x, y, out);
@@ -810,31 +822,23 @@ describe("나란히 앉기", () => {
 
   const POSED = ["turn", "yaw", "pitch", "tilt", "headX", "headY", "bend", "bow"] as const;
 
-  it("소식이 늦게 와도 두 화면에서 같은 모습으로 다가앉아 기댄다", () => {
-    const { a, b, run } = join(160, LOOKS, "park");
-    run(6);
-    goSit(a, run);
-    goSit(b, run);
+  it.each([0, 1, 2, 3, 4, 5])("소식이 늦게 와도 두 화면에서 같은 모습으로 다가앉아 기댄다: %i번째 모습", i => {
+    const { a, b, run } = sitTogether(LOOKS, 0, 160);
     expect(Math.abs(a.me.x - a.mate.x)).toBeCloseTo(48, 0);
     run(8);
-    for (let i = 0; i < 6; i += 1) {
-      run(9);
-      // 바뀌는 동안에는 소식이 늦은 만큼 어긋나서, 머문 모습끼리 견준다.
-      for (const [own, seen] of [[a.me, b.mate], [b.me, a.mate]] as const) {
-        for (const key of POSED) expect(Math.abs(own.pose[key] - seen.pose[key]), `${key}, ${i}`).toBeLessThan(key === "bow" || key === "headX" || key === "headY" ? 2.5 : 0.25);
-      }
-      expect([a.me.front > 0, a.mate.front > 0]).toEqual([b.mate.front > 0, b.me.front > 0]);
-      expect(a.me.front).toBeGreaterThan(0);
+    skip(9 * i);
+    run(9);
+    // 바뀌는 동안에는 소식이 늦은 만큼 어긋나서, 머문 모습끼리 견준다.
+    for (const [own, seen] of [[a.me, b.mate], [b.me, a.mate]] as const) {
+      for (const key of POSED) expect(Math.abs(own.pose[key] - seen.pose[key]), key).toBeLessThan(key === "bow" || key === "headX" || key === "headY" ? 2.5 : 0.25);
     }
+    expect([a.me.front > 0, a.mate.front > 0]).toEqual([b.mate.front > 0, b.me.front > 0]);
+    expect(a.me.front).toBeGreaterThan(0);
     for (const { me, mate } of [a, b]) expect(Math.abs(me.place.x - mate.place.x)).toBeLessThan(36);
   });
 
   it("일어나는 사람은 다가앉은 자리에서 옆으로 튀지 않고 일어나고, 남은 사람은 그대로 앉아 있다", () => {
-    const { a, b, run } = join(100, LOOKS, "park");
-    run(6);
-    goSit(a, run);
-    goSit(b, run);
-    run(12);
+    const { a, b, run } = sitTogether(LOOKS, 12);
     let was = [a.me.place.x, b.mate.place.x];
     let jolt = 0;
     a.stage.act();
@@ -851,16 +855,14 @@ describe("나란히 앉기", () => {
     expect(Math.abs(b.me.place.x - stay)).toBeLessThan(1.5);
   });
 
-  it("가만히 기대앉은 동안에는 그리는 횟수를 줄인다", () => {
-    const { a, b, run } = join(100, LOOKS, "park");
-    run(6);
-    goSit(a, run);
-    goSit(b, run);
-    run(8);
+  it.each([0, 20, 40])("가만히 기대앉은 동안에는 그리는 횟수를 줄인다: %i초 뒤부터", from => {
+    const { a, run } = sitTogether(LOOKS, 8);
+    skip(from);
+    run(0.5);
     // 무대는 그릴 때마다 캐릭터를 한 번씩 움직인다.
     const drawn = vi.spyOn(a.me, "update");
-    run(60);
-    expect(drawn.mock.calls.length / 60).toBeLessThan(40);
+    run(20);
+    expect(drawn.mock.calls.length / 20).toBeLessThan(40);
   });
 
   it("혼자 노는 상대는 내 옆자리에 와서 앉고, 내가 일어나면 같이 일어난다", () => {
@@ -888,18 +890,18 @@ describe("나란히 앉기", () => {
     expect([screen.me.isSeated, screen.mate.isSeated]).toEqual([false, false]);
   });
 
-  it.each<[string, [ICharacterSpec, ICharacterSpec]]>([
-    ["처음 키", LOOKS],
-    ["키를 맞바꿨을 때", [LOOKS[1], LOOKS[0]]],
-  ])("모습을 바꾸는 동안 손이 한 프레임에 튀지 않는다: %s", (_, looks) => {
-    const { a, b, run } = join(100, looks, "park");
-    run(6);
-    goSit(a, run);
-    goSit(b, run);
+  const ORDERS: [string, [ICharacterSpec, ICharacterSpec]][] = [["처음 키", LOOKS], ["키를 맞바꿨을 때", [LOOKS[1], LOOKS[0]]]];
+  it.each(ORDERS.flatMap(([name, looks]) => [0, 22, 44, 66, 88].map(from => [name, from, looks] as const)))("모습을 바꾸는 동안 손이 한 프레임에 튀지 않는다: %s, %i초 뒤부터", (_, from, looks) => {
+    const { a, run } = sitTogether(looks, 0);
+    if (from > 0) {
+      // 건너뛴 모습으로 옮겨 가는 동안은 재지 않고, 그만큼 앞에서부터 돌린다.
+      skip(from - 2);
+      run(2);
+    }
     const handsOf = ({ me, mate }: IScreen) => [me, mate].flatMap(actor => [palmOf(actor.pose, false), palmOf(actor.pose, true)]);
     let was = handsOf(a);
     let fastest = 0;
-    run(110, () => {
+    run(22, () => {
       const at = handsOf(a);
       // 30번 그리는 동안의 한 프레임이라 60번 그릴 때보다 두 배를 간다.
       fastest = Math.max(fastest, ...at.map((hand, i) => Math.hypot(hand.x - was[i]!.x, hand.y - was[i]!.y)));
