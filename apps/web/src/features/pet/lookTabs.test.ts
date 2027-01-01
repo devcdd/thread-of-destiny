@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_CHARACTER } from "@/features/pet/components/Character";
-import { lookViewOf, pressTile, rememberWorn, savableLookOf, triedClothesOf, triedColorsOf, type ILookGroup, type TLookTab } from "./lookTabs";
+import { hidesHair, lookViewOf, pressTile, rememberWorn, savableLookOf, triedClothesOf, triedColorsOf, withHairShown, type ILookGroup, type TLookTab } from "./lookTabs";
 import { CLOTH_COLOR_HEX, HAIR_COLOR_HEX } from "./options";
 import type { ICharacterSpec } from "./parts.js";
 import { applyItem } from "./wardrobe";
@@ -173,5 +173,18 @@ describe("열기 전에 입혀 본 색", () => {
   it("보이는 색은 그대로 두고 저장한다", () => {
     const spec = dressed("top:hoodie", "topcolor:sky");
     expect(savableLookOf(spec, GIRL, canWear)).toEqual(spec);
+  });
+});
+
+describe("머리를 고르는 동안의 미리 보기", () => {
+  it.each(["hat:cap", "hat:beret", "top:hoodie"])("%s를 걸치고 있으면 벗은 모습을 보여 준다", id => {
+    expect(hidesHair(dressed(id))).toBe(true);
+    expect(hidesHair(withHairShown(dressed(id)))).toBe(false);
+  });
+
+  it("머리를 가리지 않는 것은 그대로 둔다", () => {
+    const spec = dressed("hat:ribbon", "glasses:round");
+    expect(hidesHair(spec)).toBe(false);
+    expect(withHairShown(spec)).toEqual(spec);
   });
 });

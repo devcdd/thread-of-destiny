@@ -25,7 +25,7 @@ import { LookCheckoutModal } from "./LookCheckoutModal";
 import { ModeFrame } from "./ModeFrame";
 import { bottomedGaugeOf, isCollapsed, MOOD_REPLIES, moodFaceOf, moodInfoOf } from "@/features/pet/mood";
 import { useDraftHistory } from "@/features/pet/draftHistory";
-import { savableLookOf, triedClothesOf, triedColorsOf } from "@/features/pet/lookTabs";
+import { hidesHair, savableLookOf, triedClothesOf, triedColorsOf, withHairShown } from "@/features/pet/lookTabs";
 import { takePetHint } from "@/features/pet/petHints";
 import { homeItemsOf, sanitizeHome } from "@/features/pet/home";
 import type { IFullView } from "@/features/pet/useFullView";
@@ -135,6 +135,7 @@ export const PetGame = ({
   const [isLookBuying, setIsLookBuying] = useState(false);
   const look = useDraftHistory(saved, isSameLook);
   const savedHome = furnishedOf(sanitizeHome(pet.home), pet.homeItems);
+  const [showsHair, setShowsHair] = useState(false);
   const knowsSpots = pet.homeItems !== undefined;
   const room = useDraftHistory(savedHome, isSameFurnished);
   const { reaction, gain, stats, busyLine, waitOf, say, react, care, clear: clearCare } = useCare({ pet, loadedAt, onLevelUp });
@@ -186,6 +187,7 @@ export const PetGame = ({
   /** 꾸미다가 상점의 같은 분류로 바로 간다 */
   const openShop = (start: IShopStart) =>
     onAskDiscard(() => {
+    setShowsHair(false);
       changeMode("shop");
       setShopStart(start);
     });
@@ -407,7 +409,9 @@ export const PetGame = ({
   const shopPicks = mode === "shop" ? picks : [];
   const pickedClothes = shopPicks.filter(id => !isHomeSlot(splitItem(id).slot));
   const pickedHome = shopPicks.filter(id => isHomeSlot(splitItem(id).slot));
-  const base = mode === "dress" ? look.draft : pickedClothes.reduce(applyItem, saved);
+  // 머리를 고르는 동안에는 덮고 있는 모자를 벗은 모습으로 보여 준다. 고른 외형에서 벗기는 것은 아니다.
+  const isHatOff = mode === "dress" && showsHair && hidesHair(look.draft);
+  const base = isHatOff ? withHairShown(look.draft) : mode === "dress" ? look.draft : pickedClothes.reduce(applyItem, saved);
   const home = isDecorating ? room.draft : withPicks(pickedHome);
   // 돌보기 화면에서는 기분에 따라 표정을 짓는다. 외형이나 집 꾸미기로 옮겨도 배고픔, 수면부족, 삐짐 표정은 그대로 둬서 갑자기 웃지 않게 한다.
   const shown = reaction
@@ -416,7 +420,7 @@ export const PetGame = ({
       ? { ...base, ...(!partnerMood && isCollapsed(pet.stats) ? { collapsed: true } : moodFaceOf(pet.stats, partnerMood)) }
       : { ...base, ...bottomedGaugeOf(pet.stats)?.face };
   const ambientLine = useCareTalk(pet, {
-    override: pickedHome.length > 0 ? "우와, 방이 예뻐졌다!" : mode === "dress" || pickedClothes.length > 0 ? "어때, 잘 어울려?" : mode === "shop" ? "뭐 사 줄 거야?" : undefined,
+    override: pickedHome.length > 0 ? "우와, 방이 예뻐졌다!" : isHatOff ? "모자는 잠깐 벗어 볼게!" : mode === "dress" || pickedClothes.length > 0 ? "어때, 잘 어울려?" : mode === "shop" ? "뭐 사 줄 거야?" : undefined,
     isBusy: !!(reaction || busyLine),
     canChat: isCare,
   });
@@ -547,6 +551,7 @@ export const PetGame = ({
           phase={homePhase}
           key={gifted.join()}
           history={room}
+                onHair={setShowsHair}
           knowsSpots={knowsSpots}
           canUse={canWear}
           gifted={gifted}

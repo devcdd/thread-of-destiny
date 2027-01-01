@@ -23,7 +23,7 @@ import {
   TOPS_WITHOUT_ACCENT,
   TOPS_WITHOUT_BOTTOM,
 } from "./options";
-import type { ICharacterSpec } from "./parts.js";
+import { COVERING_HATS, type ICharacterSpec } from "./parts.js";
 import { applyItem, itemId, splitItem, wornColorsOf, wornItemsOf, type TColorSlot, type TSlot } from "./wardrobe";
 
 /** 외형 고르개의 분류 */
@@ -103,13 +103,23 @@ const clothColor = (spec: ICharacterSpec, slot: TColorSlot, label: string, value
   wear: name => applyItem(spec, itemId(slot, name)),
 });
 
+const hoodless = ({ top }: ICharacterSpec): ICharacterSpec["top"] => (TOPS_COVERING_HAIR.has(top[0]) ? ["long", top[1], top[2]] : top);
+
+const isHairHat = (hat: ICharacterSpec["hat"]) => !!hat && (COVERING_HATS.has(hat[0]) || hat[0] === "beret" || hat[0] === "bearhood");
+
+/** 모자나 모자 달린 옷이 머리를 덮어서, 머리를 바꿔도 미리 보기에서 잘 보이지 않는지 */
+export const hidesHair = (spec: ICharacterSpec) => isHairHat(spec.hat) || TOPS_COVERING_HAIR.has(spec.top[0]);
+
+/** 머리를 덮는 것만 뺀 모습. 리본이나 머리띠는 머리와 같이 보게 남긴다 */
+export const withHairShown = (spec: ICharacterSpec): ICharacterSpec => ({ ...spec, hat: isHairHat(spec.hat) ? undefined : spec.hat, top: hoodless(spec) });
+
 /** 분류 하나에서 보여 줄 이름, 색, 칸. hasBackHair가 false면 뒷머리를 뺀다. 남자 캐릭터는 뒷머리가 없다 */
 export const lookViewOf = (tab: TLookTab, spec: ICharacterSpec, { hasBackHair, last = {} }: { hasBackHair: boolean; last?: TLastWorn }): ILookView => {
   switch (tab) {
     case "머리": {
       const fronts = hasBackHair ? HAIR_FRONT_LABELS : HAIR_FRONT_LABELS_MALE;
       const back = (hasBackHair && spec.back?.[0]) || "none";
-      const hides: Partial<ICharacterSpec> = { hat: undefined, ...(TOPS_COVERING_HAIR.has(spec.top[0]) && { top: ["long", spec.top[1], spec.top[2]] }) };
+      const hides: Partial<ICharacterSpec> = { hat: undefined, top: hoodless(spec) };
       return {
         name: [fronts[spec.hair[0]], back !== "none" && HAIR_BACK_LABELS[back]].filter(Boolean).join(", "),
         colors: [

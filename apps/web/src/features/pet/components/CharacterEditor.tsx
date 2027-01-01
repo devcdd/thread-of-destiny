@@ -40,6 +40,7 @@ const TILE_GRID = "grid grid-cols-4 items-start gap-2 sm:grid-cols-6 lying:grid-
 export const CharacterEditor = ({
   spec,
   onChange,
+  onHair,
   canWear,
   priceOf,
   gifted,
@@ -48,6 +49,8 @@ export const CharacterEditor = ({
 }: {
   spec: ICharacterSpec;
   onChange: (spec: ICharacterSpec, isSliding?: boolean) => void;
+  /** 머리를 고르면 true, 다른 분류로 옮기면 false로 부른다. 미리 보기에서 머리를 덮은 모자를 잠깐 벗긴다 */
+  onHair: (isPicking: boolean) => void;
   canWear: (id: string) => boolean;
   /** 상점에서 파는 값. 팔지 않는 것이면 undefined다 */
   priceOf: (id: string) => number | undefined;
@@ -66,12 +69,16 @@ export const CharacterEditor = ({
   const wear = (next: ICharacterSpec) => {
     setLast(prev => rememberWorn(prev, spec));
     onChange(next);
+    if (tab.label === "머리") onHair(true);
   };
   const isLocked = ({ slot }: ILookColor, name: string) => slot !== undefined && !canWear(itemId(slot, name));
 
   return (
     <>
-      <CategoryBar label="외형 분류" items={TABS} value={tab.label} onChange={label => setTab(tabOf(label))}>
+      <CategoryBar label="외형 분류" items={TABS} value={tab.label} onChange={label => {
+        setTab(tabOf(label));
+        onHair(false);
+      }}>
         {view && !view.blocked && !TABS_WITHOUT_ROW.has(tab.label) && (
           <WornRow name={view.name} colors={view.colors} isLocked={isLocked} onPick={(color, name) => wear(color.wear(name))} />
         )}
