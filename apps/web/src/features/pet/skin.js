@@ -19,7 +19,8 @@ const EAR = `M${q(a * 0.97, hy(0.5))} C${q(a * 1.14, hy(0.46))} ${q(a * 1.17, hy
 /** 오른쪽 귀 */
 export const ear = (skin) => P(EAR, skin) + fine(`M${q(a * 1.03, hy(0.55))} Q${q(a * 1.09, hy(0.58))} ${q(a * 1.04, hy(0.65))}`, 0.6);
 
-const NECK = `M${q(-nw, hy(0.84))} L${q(-nw, ys - nl * 0.25)} C${q(-nw, ys)} ${q(-nw * 1.7, ys + 0.6)} ${q(-nw * 2.5, ys + 1.2)} L${q(nw * 2.5, ys + 1.2)} C${q(nw * 1.7, ys + 0.6)} ${q(nw, ys)} ${q(nw, ys - nl * 0.25)} L${q(nw, hy(0.84))} Z`;
+/** 목. 아래쪽은 옷깃이 파인 데보다 깊게 내려서 옷깃 안으로 배경이 비치지 않는다 */
+const NECK = `M${q(-nw, hy(0.84))} L${q(-nw, ys - nl * 0.25)} C${q(-nw, ys)} ${q(-nw * 1.7, ys + 0.6)} ${q(-nw * 2.5, ys + 1.2)} Q${q(0, ys + torso * 0.15)} ${q(nw * 2.5, ys + 1.2)} C${q(nw * 1.7, ys + 0.6)} ${q(nw, ys)} ${q(nw, ys - nl * 0.25)} L${q(nw, hy(0.84))} Z`;
 /** 턱이 목에 드리우는 그늘. 머리 그늘을 따로 얹지 않는 그림에서도 목이 밋밋하지 않게 그려 넣는다 */
 const CHIN_SHADE = `M${q(-nw * 3, chin - 6)} L${q(nw * 3, chin - 6)} L${q(nw * 3, chin + nl * 0.5)} Q${q(nw * 0.3, chin + nl * 0.95)} ${q(-nw * 3, chin + nl * 0.42)} Z`;
 export const neck = (skin) => flat(NECK, skin) + clipped(NECK, flat(CHIN_SHADE, skinShadeOf(skin))) + P(NECK);
@@ -27,10 +28,11 @@ export const neck = (skin) => flat(NECK, skin) + clipped(NECK, flat(CHIN_SHADE, 
 /** 옷 밖으로 드러나는 어깨와 가슴. 민소매나 수건 차림의 밑에 깐다 */
 export const chest = (skin) => {
   const d =
-    `M${q(-nw * 1.6, ys - 0.4)} C${q(-sw * 0.7, ys - 0.2)} ${q(-sw * 0.98, ys + 0.6)} ${q(-sw + ua * 0.1, ys + ua * 1.5)} L${q(-sw + ua * 1.9, ys + armL * 0.16)} C${q(-sw * 0.8, yw - torso * 0.12)} ${q(-ww, yw - torso * 0.06)} ${q(-ww, yw)} ` +
+    `M${q(-nw * 1.12, ys - 0.5)} C${q(-sw * 0.7, ys - 0.2)} ${q(-sw * 0.98, ys + 0.6)} ${q(-sw + ua * 0.1, ys + ua * 1.5)} L${q(-sw + ua * 1.9, ys + armL * 0.16)} C${q(-sw * 0.8, yw - torso * 0.12)} ${q(-ww, yw - torso * 0.06)} ${q(-ww, yw)} ` +
     `C${q(-ww, yw + torso * 0.14)} ${q(-hw, yh - torso * 0.1)} ${q(-hw, yh)} L${q(hw, yh)} C${q(hw, yh - torso * 0.1)} ${q(ww, yw + torso * 0.14)} ${q(ww, yw)} ` +
-    `C${q(ww, yw - torso * 0.06)} ${q(sw * 0.8, yw - torso * 0.12)} ${q(sw - ua * 1.9, ys + armL * 0.16)} L${q(sw - ua * 0.1, ys + ua * 1.5)} C${q(sw * 0.98, ys + 0.6)} ${q(sw * 0.7, ys - 0.2)} ${q(nw * 1.6, ys - 0.4)} Z`;
-  return P(d, skin) + fine(`M${q(-nw * 0.9, ys + 2.2)} Q${q(-nw * 0.3, ys + 3.2)} ${q(-0.6, ys + 2.4)} M${q(nw * 0.9, ys + 2.2)} Q${q(nw * 0.3, ys + 3.2)} ${q(0.6, ys + 2.4)}`, 0.45);
+    `C${q(ww, yw - torso * 0.06)} ${q(sw * 0.8, yw - torso * 0.12)} ${q(sw - ua * 1.9, ys + armL * 0.16)} L${q(sw - ua * 0.1, ys + ua * 1.5)} C${q(sw * 0.98, ys + 0.6)} ${q(sw * 0.7, ys - 0.2)} ${q(nw * 1.12, ys - 0.5)}`;
+  // 위쪽을 닫지 않고 그어야 목을 가로지르는 선이 생기지 않는다
+  return flat(d, skin) + P(d) + fine(`M${q(-nw * 0.9, ys + 2.2)} Q${q(-nw * 0.3, ys + 3.2)} ${q(-0.6, ys + 2.4)} M${q(nw * 0.9, ys + 2.2)} Q${q(nw * 0.3, ys + 3.2)} ${q(0.6, ys + 2.4)}`, 0.45);
 };
 
 const lerp = (p, r, t) => [p[0] + (r[0] - p[0]) * t, p[1] + (r[1] - p[1]) * t];
