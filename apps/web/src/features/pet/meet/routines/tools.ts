@@ -154,8 +154,10 @@ const KITE_LOOP = { from: 2.3, to: 5.3, rounds: 4 };
 const WIND_END = KITE_LOOP.to + 1.7;
 const REEL_DOWN = WIND_END + 0.42;
 
+/** 한 바퀴에서 줄을 당기기 시작하는 때(0에서 1) */
+const TUGS = [0, 0.56, 0.72] as const;
 /** 떠 있는 연의 줄을 당긴 정도. 한 바퀴에 길게 한 번, 짧게 두 번 당긴다 */
-const tugAt = (beat: number) => track((beat % 2) / 2, [[0, 0], [0.16, 1, easeOut], [0.24, 0.9], [0.48, 0], [0.56, 0], [0.64, 0.62, easeOut], [0.72, 0.2], [0.8, 0.7, easeOut], [0.97, 0], [1, 0]]);
+const tugAt = (beat: number) => track((beat % 2) / 2, [[TUGS[0], 0], [0.16, 1, easeOut], [0.24, 0.9], [0.48, 0], [TUGS[1], 0], [0.64, 0.62, easeOut], [TUGS[2], 0.2], [0.8, 0.7, easeOut], [0.97, 0], [1, 0]]);
 const kiteBeat = (t: number) => ((t - KITE_LOOP.from) / (KITE_LOOP.to - KITE_LOOP.from)) * 2;
 
 const BESIDE = { from: 0.95, to: 3.95, rounds: 99 };
@@ -268,7 +270,7 @@ export const kite: IRoutine = {
 
     if (m.passed(REEL_GRAB) || m.passed(REEL_DOWN)) m.sound("tap", { loudness: 0.6 });
     if (m.passed(YANK - 0.1)) m.sound("whisk");
-    if (isFlying && tug > 0.9 && m.every(1.5)) m.sound("whisk", { loudness: 0.3 });
+    for (const [i, at] of TUGS.entries()) if (isFlying && m.passed(KITE_LOOP.from + at * (KITE_LOOP.to - KITE_LOOP.from))) m.sound("whisk", { loudness: i ? 0.16 : 0.3, step: i });
     if (winding > 0.5 && m.every(0.21)) m.sound("tap", { loudness: 0.25 });
     if (m.passed(YANK + 0.9)) m.emit("note", m.body(-24, 14), { vx: -12, vy: -40, size: 0.8 });
     const sky = { x: m.toy.x + 6 + KITE_SKY.x, y: m.toy.ground - KITE_SKY.up };
@@ -297,6 +299,8 @@ const CHORDS = [0, 7, -6, 3];
 
 const CHORUS = { from: 0.9, to: 0.9 + BEAT * 8, rounds: 99 };
 const BRAVO = CHORUS.to + 0.2;
+/** 연주가 끝나고 크게 치는 손뼉의 간격(초) */
+const BRAVO_GAP = 0.25;
 
 /** 기타에 맞춰 노래하기. 상대의 박자에 맞춰 두 박마다 손뼉을 치고 몸을 흔들며 노래하다가, 연주가 끝나면 크게 손뼉을 친다 */
 const sing: Pick<IRoutine, "seconds" | "hit" | "busy" | "loop" | "onlook" | "play"> = {
@@ -311,7 +315,7 @@ const sing: Pick<IRoutine, "seconds" | "hit" | "busy" | "loop" | "onlook" | "pla
     const bob = isSinging ? Math.sin(beat * Math.PI * 2) : 0;
     const sway = isSinging ? Math.sin((beat * Math.PI) / 2) : 0;
     // 두 박에 한 번, 뒷박에서 손이 마주친다.
-    const meet = isSinging ? Math.max(0, Math.cos((beat - 1) * Math.PI)) ** 2 : Math.abs(Math.cos(((t - BRAVO) / 0.25) * Math.PI));
+    const meet = isSinging ? Math.max(0, Math.cos((beat - 1) * Math.PI)) ** 2 : Math.abs(Math.cos(((t - BRAVO) / BRAVO_GAP) * Math.PI));
     const voice = isSinging ? Math.max(0, Math.sin(beat * Math.PI)) * on : 0;
     m.pose(
       sumOf(
@@ -325,8 +329,8 @@ const sing: Pick<IRoutine, "seconds" | "hit" | "busy" | "loop" | "onlook" | "pla
     const [near, far] = [m.body(9 + open, 86), m.body(9 - open, 88)];
     for (const [hand, to] of [["near", near], ["far", far]] as const) m.hand(hand, m.path([[0, m.hang(hand)], [0.1, m.hang(hand)], [0.6, to], [BRAVO + 1.4, to], [BRAVO + 1.95, m.hang(hand)]]), { hz: 12, layer: 1 });
     if (isSinging && t > 0.7 && m.every(BEAT * 3)) m.emit("note", m.body(-24, 22), { vx: -18, vy: -46, size: 0.75 });
-    if (isSinging && t > 0.7 && m.every(BEAT * 2)) m.sound("clap", { loudness: 0.16 });
-    if (!isSinging && t > BRAVO && t < BRAVO + 1.35 && m.every(0.25)) m.sound("clap", { loudness: 0.3 });
+    if (isSinging && t > 0.7 && m.leadEvery(BEAT * 2, FIRST + BEAT)) m.sound("clap", { loudness: 0.16 });
+    for (let each = 1; each < 6; each += 1) if (m.passed(BRAVO + each * BRAVO_GAP)) m.sound("clap", { loudness: each % 2 ? 0.3 : 0.24 });
     if (m.passed(BRAVO + 0.3)) m.emit("heart", m.body(20, 20), { vx: 20, vy: -44, size: 0.9 });
     m.look({ x: m.target.x, y: m.target.ground - 150 * m.scale }, 0.7 * on);
     if (isSinging && (((beat % 8) + 8) % 8) > 5.2) m.shut();

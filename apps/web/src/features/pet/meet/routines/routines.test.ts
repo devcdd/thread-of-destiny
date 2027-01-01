@@ -10,6 +10,7 @@ import { OUTDOORS } from "@/features/pet/meet/venuePlans";
 import { fitTo, petSpotOf, scaleAt, type TOutdoorId, type TTouchPart } from "@/features/pet/meet/venues";
 import { footShift } from "@/features/pet/turn";
 import { RACK, ROD_APART } from "@/features/pet/meet/rod";
+import type { TSound } from "@/features/pet/sound/recipes";
 import { flagTipAt, SLOT_Y } from "@/features/pet/meet/venuePropsKeepsake";
 import { APPLE_SPOTS, WINDMILL_HUB, WISH_SPOTS } from "@/features/pet/meet/venueArtField";
 import { BELL_CORD, GUITAR, LOCK_SPOTS, SCOPE } from "@/features/pet/meet/venueArtHill";
@@ -37,7 +38,7 @@ const VALUES: Record<string, readonly number[]> = { apple: APPLE_SPOTS.map((_, i
 const valuesOf = ({ id, routine }: (typeof CASES)[number]) => VALUES[id] ?? (routine.join?.value === JOINED ? [1, JOINED] : routine.by ? [0, 1, 2, 3] : [undefined]);
 
 /** 무대 없이 캐릭터 하나만 세워 안무를 처음부터 끝까지 돌린다 */
-const perform = ({ venue: venueId, id, routine: whole }: (typeof CASES)[number], side: -1 | 1, height: number, each: (actor: ReturnType<typeof createActor>, t: number, routine: IRoutine) => void, { value: fixed, touch, tell }: { value?: number; touch?: (part: TTouchPart) => IPoint; tell?: (told: TTold) => void } = {}) => {
+const perform = ({ venue: venueId, id, routine: whole }: (typeof CASES)[number], side: -1 | 1, height: number, each: (actor: ReturnType<typeof createActor>, t: number, routine: IRoutine) => void, { value: fixed, touch, tell, sound, lead }: { value?: number; touch?: (part: TTouchPart) => IPoint; tell?: (told: TTold) => void; sound?: (sound: TSound, at: number) => void; lead?: (t: number) => number } = {}) => {
   const venue = OUTDOORS[venueId];
   const toy = venue.toys.find(each => each.id === id)!;
   const stature = statureOf(height);
@@ -50,8 +51,11 @@ const perform = ({ venue: venueId, id, routine: whole }: (typeof CASES)[number],
   const routine = routineFor(whole, value);
   const target = routine.target?.(value, toy) ?? toy;
   let hits = 0;
-  actor.perform(routine, { toy, target, value, onHit: () => (hits += 1), sound: (_, options) => expect(options?.step ?? 0).toBeGreaterThanOrEqual(0), toss: () => () => undefined, lens() {}, tell, touch: part => (part === "reel" ? { x: at.x + side * 44 * actor.place.scale, y: at.ground - 107 * actor.place.scale } : (touch?.(part) ?? (toy.touch && petSpotOf(toy.touch, toy, part)))) }, target.x >= at.x ? 1 : -1);
   let t = 0;
+  actor.perform(routine, { toy, target, value, onHit: () => (hits += 1), sound: (name, options) => {
+      expect(options?.step ?? 0).toBeGreaterThanOrEqual(0);
+      sound?.(name, t);
+    }, ...(lead ? { lead: () => lead(t) } : {}), toss: () => () => undefined, lens() {}, tell, touch: part => (part === "reel" ? { x: at.x + side * 44 * actor.place.scale, y: at.ground - 107 * actor.place.scale } : (touch?.(part) ?? (toy.touch && petSpotOf(toy.touch, toy, part)))) }, target.x >= at.x ? 1 : -1);
   for (; actor.show && t < 40; t += DT) {
     actor.update(DT, world);
     if (actor.show) each(actor, t, routine);
@@ -247,6 +251,45 @@ describe("움직이는 장치에서 손이 떨어지지 않는다", () => {
       }
     expect(count).toBeGreaterThan(0);
     expect(away).toEqual([]);
+  });
+});
+
+describe("소리가 손짓을 따라간다", () => {
+  const LEAD = 2.37;
+  const spread = ([a, b]: readonly [IPoint, IPoint]) => Math.abs(a.x - b.x);
+  const stagger = ([a, b]: readonly [IPoint, IPoint]) => Math.abs(a.y - b.y);
+  it.each([
+    ["눈덩이를 굴리고 터는 손", { venue: "snow", id: "ball", sound: "tap", from: 1.2, within: 0.1, count: 2, apart: spread }],
+    ["모래성을 무너뜨리고 터는 손", { venue: "beach", id: "castle", value: 0, sound: "tap", from: 1.2, within: 0.08, count: 2, apart: stagger }],
+    ["모래를 모으고 터는 손", { venue: "beach", id: "castle", value: 1, sound: "tap", from: 1.9, within: 0.08, count: 2, apart: stagger }],
+    ["노래하며 상대의 박자에 치는 손뼉", { venue: "camp", id: "guitar", value: JOINED, sound: "clap", from: 0.8, to: 7.9, within: 0.3, count: 6, apart: spread }],
+    ["연주가 끝나고 치는 손뼉", { venue: "camp", id: "guitar", value: JOINED, sound: "clap", from: 8, within: 0.12, count: 5, apart: spread }],
+  ] as const)("%s", (_, each) => {
+    const { venue, id, sound, from, within, count, apart: apartOf } = each;
+    const heard: number[] = [];
+    const gaps: { t: number; gap: number }[] = [];
+    perform(caseOf(venue, id), 1, 173, (actor, t) => void gaps.push({ t, gap: apartOf([palmOf(actor.pose, false), palmOf(actor.pose, true)]) }), {
+      value: "value" in each ? each.value : undefined,
+      lead: t => t + LEAD,
+      sound: (name, at) => void (name === sound && at > from && at < ("to" in each ? each.to : 99) && heard.push(at)),
+    });
+    expect(heard).toHaveLength(count);
+    for (const at of heard) {
+      const closest = gaps.filter(({ t }) => Math.abs(t - at) < within).reduce((best, next) => (next.gap < best.gap ? next : best));
+      expect(Math.abs(closest.t - at)).toBeLessThan(0.05);
+    }
+  });
+
+  it("연줄은 당기기 시작할 때마다 소리가 난다", () => {
+    let pull = 0;
+    const pulls: number[] = [];
+    const heard: number[] = [];
+    perform(caseOf("river", "kite"), 1, 173, () => void pulls.push(pull), { value: 1, tell: told => (pull = told.pull as number), sound: (name, at) => void (name === "whisk" && at > 2 && heard.push(Math.round(at / DT))) });
+    expect(heard).toHaveLength(12);
+    for (const at of heard) {
+      expect(pulls[at + 7]! - pulls[at]!).toBeGreaterThan(0.25);
+      expect(pulls[at]! - pulls[at - 3]!).toBeLessThan(0.1);
+    }
   });
 });
 

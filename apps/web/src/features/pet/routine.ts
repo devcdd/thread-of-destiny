@@ -122,8 +122,8 @@ export interface IScenery {
   value: number;
   /** 같이 있는 상대가 그려지는 자리 */
   mate?: () => IPlace | undefined;
-  /** 안무가 hit에 닿았다 */
-  onHit: () => void;
+  /** 안무가 hit에 닿았다. isBuzzed는 안무가 같은 때에 진동을 울렸는지다. Android는 나중 진동이 앞의 것을 끊어서 겹쳐 울리면 안 된다 */
+  onHit: (isBuzzed: boolean) => void;
   sound: (sound: TSound, options?: { loudness?: number; step?: number }) => void;
   /** 물건을 날리고, 떠 있는 동안 그 자리(장소 좌표)를 알려 주는 함수를 돌려준다 */
   toss: (toss: IToss) => () => IPoint | undefined;
@@ -175,6 +175,8 @@ export interface IMoves {
   touch: (part: THeldPart) => IPoint;
   /** 끼어든 안무에서, 먼저 하던 사람의 안무가 지난 시간(초). 둘이 같은 박자로 움직일 때 쓴다 */
   readonly lead: number;
+  /** lead가 from부터 gap마다 돌아오는 때를 이번 프레임에 지났는지 */
+  leadEvery: (gap: number, from: number) => boolean;
   /** 상대의 그림판에서 가운데에서 내 쪽으로 inward만큼, y 높이인 점 */
   mate: (inward: number, y: number) => IPoint | undefined;
   /** 때마다 지날 점을 차례로 이은 길에서 지금의 점 */
@@ -314,9 +316,14 @@ export const createPerformance = (routine: IRoutine, scenery: IScenery, side: -1
   let t = 0;
   let last = -1;
   let dt = 0;
+  /** scenery.lead가 마지막으로 알려 준 값과, 그것으로 센 지금과 바로 앞의 시간 */
+  let heard: number | undefined;
+  let lead = 0;
+  let leadLast = 0;
   let round = 0;
   let isEnding = false;
   let isHit = false;
+  let isBuzzed = false;
   let isAgain = false;
   let shown = nothing();
   let world!: IWorld;
@@ -356,7 +363,7 @@ export const createPerformance = (routine: IRoutine, scenery: IScenery, side: -1
       return round;
     },
     get lead() {
-      return scenery.lead?.() ?? t;
+      return lead;
     },
     get scale() {
       return place.scale;
@@ -364,6 +371,7 @@ export const createPerformance = (routine: IRoutine, scenery: IScenery, side: -1
     span,
     hold: (from, to, rise = 0.2, fall = 0.25) => ease((t - from) / rise) * (1 - ease((t - to) / fall)),
     passed,
+    leadEvery: (gap, from) => Math.floor((lead - from) / gap) > Math.floor((leadLast - from) / gap),
     every: gap => t >= 0 && Math.floor(t / gap) !== Math.floor(last / gap),
     body,
     mouth: () => {
@@ -470,7 +478,10 @@ export const createPerformance = (routine: IRoutine, scenery: IScenery, side: -1
       world.emit(mark, point.x, point.y, { vx: side * vx, ...rest });
     },
     sound: (sound, options) => scenery.sound(sound, options),
-    haptic: kind => world.haptic(kind),
+    haptic: kind => {
+      isBuzzed = true;
+      world.haptic(kind);
+    },
     lens: (close, at = face(), pan = close) => scenery.lens(close, at, pan),
   };
 
@@ -520,11 +531,17 @@ export const createPerformance = (routine: IRoutine, scenery: IScenery, side: -1
         isAgain = isHit = false;
         round += 1;
       }
+      const told = scenery.lead?.();
+      // 상대의 시간은 한 프레임에 한 번만 바뀌는데 이 안무는 한 프레임을 여러 번에 나눠 그린다.
+      leadLast = heard === undefined && told !== undefined ? told : lead;
+      lead = told === undefined ? t : told === heard ? lead + seconds : told;
+      heard = told;
       shown = nothing();
+      isBuzzed = false;
       routine.play(moves);
       if (!isHit && t >= routine.hit) {
         isHit = true;
-        scenery.onHit();
+        scenery.onHit(isBuzzed);
       }
       last = t;
       return t;

@@ -7,7 +7,7 @@ import { EMPTY_ROOM } from "@/features/pet/room/roomPlan";
 import { petSound } from "@/features/pet/sound/player";
 import { daysOf, GARDEN, gardenNewsOf, gardenTodoOf, isGrown, justOpenedOf, PLANT_IDS, plantLabelOf, plantScaleOf, stageOf, type IGarden } from "./garden";
 import { createMeetStage, type TMeetEvent } from "./meetStage";
-import { besideCan } from "./routines/farm";
+import { besideCan, SPLASHES } from "./routines/farm";
 import { stubCanvas, stubPage } from "./stubCanvas";
 import { OUTDOORS } from "./venuePlans";
 import type { IPropKit } from "./venueProps";
@@ -210,13 +210,13 @@ describe("만나기 장면", () => {
     const next = gardenOf({ growth: 1, watered: { mine: true, partner: false } });
     stage.setGarden(next, gardenNewsOf(gardenOf(), next));
     run(5);
-    expect(soundsOf().filter(sound => sound === "splash")).toHaveLength(1);
+    expect(soundsOf().filter(sound => sound === "splash")).toHaveLength(SPLASHES.length);
     // 물을 준 것은 서버가 세어서 놀 것을 썼다고 알리지 않고, 상대 화면에서 같이 돌 안무만 보낸다.
     expect(seen.used).toBe(0);
     expect(seen.sent.filter(({ k }) => k === "toy")).toHaveLength(1);
   });
 
-  it("옆에 있는 상대가 물을 주면 상대 캐릭터가 물을 뿌리고, 소리는 한 번만 난다", () => {
+  it("옆에 있는 상대가 물을 주면 상대 캐릭터가 물을 뿌리고, 안무가 내는 물소리만 난다", () => {
     const { stage } = open();
     const { x, ground: g } = besideCan(OUTDOORS.farm, OUTDOORS.farm.toys.find(({ id }) => id === GARDEN.toy)!, 1);
     stage.setGarden(gardenOf());
@@ -227,7 +227,7 @@ describe("만나기 장면", () => {
     expect(soundsOf()).not.toContain("splash");
     stage.remote({ v: "farm", x, g }, [{ k: "toy", id: GARDEN.toy, v: 0 }]);
     run(5);
-    expect(soundsOf().filter(sound => sound === "splash")).toHaveLength(1);
+    expect(soundsOf().filter(sound => sound === "splash")).toHaveLength(SPLASHES.length);
   });
 
   it("버튼이 지금 할 수 있는 일을 말한다", () => {

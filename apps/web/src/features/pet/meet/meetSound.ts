@@ -51,8 +51,10 @@ interface ICue {
 const MATE_ACT = 0.5;
 /** 상대가 청해서 둘이 하는 동작의 음량 */
 const MATE_DUO = 0.6;
-/** 버튼이나 놀 것을 연타해도 같은 소리는 이 간격으로만 낸다(ms) */
+/** 버튼을 연타해도 같은 소리는 이 간격으로만 낸다(ms) */
 const GAP_MS = 250;
+/** 안무가 낸 손짓 소리 바로 뒤에 놀 것의 같은 소리가 겹치면 이 안에서는 하나만 낸다(ms) */
+const TOY_GAP_MS = 120;
 
 export const MEET_CUES: Record<TMeetCue, ICue> = {
   travel: { sound: "depart" },
@@ -125,7 +127,7 @@ export const TOY_SOUNDS: Readonly<Record<string, TSound>> = {
 export const toySoundOf = ({ id, kind }: Pick<IToy, "id" | "kind">): TSound => TOY_SOUNDS[id] ?? KIND_SOUNDS[kind] ?? "pop";
 
 /** 내가 놀 것을 썼을 때 낸다. 불을 끄거나 쌓은 것을 무너뜨린 것처럼 되돌렸으면 누르는 소리만 낸다 */
-export const playToySound = (toy: Pick<IToy, "id" | "kind">, isUndo: boolean, by: TActorSide = "me") => petSound.play(isUndo ? "tap" : toySoundOf(toy), 0, { gapMs: GAP_MS, loudness: by === "me" ? 1 : MATE_ACT });
+export const playToySound = (toy: Pick<IToy, "id" | "kind">, isUndo: boolean, by: TActorSide = "me") => petSound.play(isUndo ? "tap" : toySoundOf(toy), 0, { gapMs: TOY_GAP_MS, loudness: by === "me" ? 1 : MATE_ACT });
 
 /** 안무가 손짓에 맞춰 내는 소리. 달걀을 두 번 두드리는 것처럼 잇달아 나는 것은 그대로 둔다 */
 export const playRoutineSound = (sound: TSound, { loudness = 1, step = 0 }: { loudness?: number; step?: number } = {}, by: TActorSide = "me", mate = MATE_ACT) =>

@@ -37,11 +37,17 @@ const stepBack = (m: IMoves, from: number, until: number, far = 13): IStance => 
   return { shift: (-far * (first + second)) / 2, lean: -0.03 * m.hold(from + 0.2, until, 0.3, 0.3) };
 };
 
+const RUB_PACE = 19;
 /** 손바닥을 부딪쳐 터는 두 손. 가슴 앞에서 위아래로 엇갈린다 */
 const dustOff = (m: IMoves, at: number): { near: IPoint; far: IPoint } => {
-  const rub = Math.sin((m.t - at) * 19);
+  const rub = Math.sin((m.t - at) * RUB_PACE);
   return { near: m.body(7, 98 - 5 * rub), far: m.body(-1, 99 + 5 * rub) };
 };
+/** dustOff(m, at)에서 두 손바닥이 스쳐 지나는 때 */
+export const dustBeats = (at: number) => [1, 2].map(beat => at + (beat * Math.PI) / RUB_PACE);
+
+/** 마치고 손을 터는 때 */
+const WIPES = { flatten: 1.45, heap: 2.1, topple: 1.4 } as const;
 
 const CASTLE_STAND = { out: 40, front: 8 };
 const castleStages: readonly TStage[] = [
@@ -54,11 +60,11 @@ const castleStages: readonly TStage[] = [
       const up = m.hold(0.06, 0.34, 0.28, 0.2);
       const down = m.hold(0.44, 0.98, 0.3, 0.42);
       m.pose(sumOf([{ rise: 4, stretch: 0.02, headY: -2, lean: -0.03 }, up], [{ crouch: 38, bow: 22, knees: 0.5, bend: 9, shift: 5, tilt: 0.05 }, down], [{ turn: 0.6 }, m.hold(0, 1.92, 0.24, 0.24)]), 9);
-      const wipe = dustOff(m, 1.45);
+      const wipe = dustOff(m, WIPES.flatten);
       m.hand("near", m.path([[0.02, m.hang("near")], [0.34, on(m, 6, 70)], [0.6, on(m, 5, 42), easeIn], [0.86, on(m, 2, 10), easeOut], [1, on(m, 2, 9)], [1.42, wipe.near], [1.86, wipe.near], [2.16, m.hang("near")]]), { hz: 12 });
       m.hand("far", m.path([[0.02, m.hang("far")], [0.4, on(m, -15, 72)], [0.62, on(m, -14, 40), easeIn], [0.9, on(m, -16, 9), easeOut], [1.04, on(m, -16, 8)], [1.46, wipe.far], [1.86, wipe.far], [2.16, m.hang("far")]]), { hz: 12, layer: t > 1.2 && t < 2 ? 1 : 0 });
       for (const [at, dx] of [[0.66, -10], [0.76, 8], [0.88, -2]] as const) if (m.passed(at)) m.emit("dust", on(m, dx, 12), { vx: dx * 4, vy: -20, size: 0.8 });
-      for (const at of [1.52, 1.68]) if (m.passed(at)) {
+      for (const at of dustBeats(WIPES.flatten)) if (m.passed(at)) {
         m.sound("tap", { loudness: 0.35 });
         m.emit("crumb", m.body(4, 104), { vy: 10, color: "#e9cf9c", size: 0.4 });
       }
@@ -76,12 +82,14 @@ const castleStages: readonly TStage[] = [
       const push = m.hold(0.52, 0.66, 0.14, 0.14) + m.hold(0.98, 1.16, 0.16, 0.2);
       const pats = [1.42, 1.62, 1.82].map(at => m.hold(at - 0.02, at + 0.03, 0.07, 0.09));
       const nearPat = pats[0]! + pats[2]!;
-      const wipe = dustOff(m, 2.1);
+      const wipe = dustOff(m, WIPES.heap);
       m.pose(sumOf([{ rise: 2, shift: -3, headY: -1 }, m.hold(0, 0.08, 0.08, 0.16)], [{ crouch: 42, bow: 20, knees: 0.55, bend: 6, shift: 2, tilt: 0.04 }, low], [{ turn: 0.6 }, m.hold(0, 2.48, 0.24, 0.24)], [{ bend: 5, shift: 4, bow: 4, headX: 2 }, push], [{ bow: 2.5, tilt: 0.04 }, nearPat], [{ bow: 2.5, tilt: -0.05 }, pats[1]!]), 9);
       m.hand("near", m.path([[0.04, m.hang("near")], [0.44, on(m, -16, 5)], [0.68, on(m, 1, 9), easeIn], [0.92, on(m, -14, 4)], [1.14, on(m, 1, 16), easeIn], [1.3, on(m, 3, 25)], [1.42, on(m, 3, 17), easeIn], [1.48, on(m, 3, 17)], [1.66, on(m, 5, 27)], [1.82, on(m, 4, 17), easeIn], [1.9, on(m, 4, 17)], [2.2, wipe.near], [2.45, wipe.near], [2.72, m.hang("near")]]), { hz: 11 });
       m.hand("far", m.path([[0.06, m.hang("far")], [0.46, on(m, -28, 4)], [0.72, on(m, -13, 7), easeIn], [0.94, on(m, -28, 4)], [1.16, on(m, -13, 13), easeIn], [1.48, on(m, -14, 12)], [1.55, on(m, -11, 24)], [1.62, on(m, -11, 15), easeIn], [1.7, on(m, -12, 14)], [1.92, on(m, -14, 12)], [2.22, wipe.far], [2.45, wipe.far], [2.72, m.hang("far")]]), { hz: 11, layer: t > 2.06 && t < 2.6 ? 1 : 0 });
+      // 두 번째로 밀 때의 소리는 hit가 낸다.
+      if (m.passed(0.6)) m.sound("rustle", { loudness: 0.5 });
+      for (const at of dustBeats(WIPES.heap)) if (m.passed(at)) m.sound("tap", { loudness: 0.3 });
       for (const at of [0.6, 1.08]) if (m.passed(at)) {
-        m.sound("rustle", { loudness: 0.5 });
         m.emit("dust", on(m, -2, 8), { vx: 16, vy: -14, size: 0.6 });
       }
       if (m.passed(1.16)) for (const dx of [-16, 2, 20]) m.emit("dust", on(m, dx, 8), { vx: dx * 2, vy: -14, size: 0.8 });
@@ -161,12 +169,12 @@ const snowStages: readonly TStage[] = [
       const back = m.hold(0.08, 0.36, 0.26, 0.18);
       const push = m.hold(0.48, 0.86, 0.18, 0.4);
       m.pose(sumOf([{ shift: -5, lean: -0.05, bend: -3, crouch: 5 }, back], [{ shift: 9, lean: 0.08, bend: 9, crouch: 9, bow: 6, headX: 2 }, push], [{ turn: 0.7 }, m.hold(0, 1.9, 0.24, 0.24)]), 10);
-      const wipe = dustOff(m, 1.4);
+      const wipe = dustOff(m, WIPES.topple);
       m.hand("near", m.path([[0.02, m.hang("near")], [0.4, m.body(24, 66)], [0.64, on(m, -17, 72), easeIn], [0.84, on(m, -10, 46), easeOut], [1.36, wipe.near], [1.8, wipe.near], [2.14, m.hang("near")]]), { hz: 12 });
       m.hand("far", m.path([[0.02, m.hang("far")], [0.44, m.body(12, 78)], [0.68, on(m, -24, 58), easeIn], [0.88, on(m, -20, 36), easeOut], [1.4, wipe.far], [1.8, wipe.far], [2.14, m.hang("far")]]), { hz: 12, layer: t > 1.16 && t < 2 ? 1 : 0 });
       for (const [at, dx, up] of [[0.68, 14, 74], [0.74, 24, 50], [0.84, 4, 24]] as const) if (m.passed(at)) m.emit("dust", on(m, dx, up), { vx: 24 + dx * 2, vy: -10, size: 1 });
       if (m.passed(0.66)) m.sound("thud", { loudness: 0.5 });
-      for (const at of [1.48, 1.66]) if (m.passed(at)) m.sound("tap", { loudness: 0.35 });
+      for (const at of dustBeats(WIPES.topple)) if (m.passed(at)) m.sound("tap", { loudness: 0.35 });
       m.look({ x: m.toy.x, y: m.toy.ground - 50 }, m.hold(0, 1.1, 0.2, 0.4));
       m.face(t > 0.1 && t < 0.7 ? "focus" : t > 1 ? "happy" : undefined);
     },

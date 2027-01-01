@@ -808,10 +808,10 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         target,
         value,
         mate: () => (isMateHere() ? other.place : undefined),
-        onHit: () => {
+        onHit: isBuzzed => {
           showing.isDone = true;
           if (isMine) {
-            events.onHaptic("soft");
+            if (!isBuzzed) events.onHaptic("soft");
             // 텃밭에 물을 주고 글을 남긴 것은 그 요청에서 서버가 이미 셌다.
             if (toy.kind !== "garden" && toy.kind !== "write" && value !== JOINED) events.onUse(venueId, toy.id, value, scene.verbOf(toy) !== toy.verb);
           }

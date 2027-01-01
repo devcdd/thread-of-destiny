@@ -7,7 +7,8 @@ const LYING = 1.5;
 const LIE = { open: 0.34, fall: 0.62, down: 1.08, sweep: 1.3, stroke: 0.62, up: 3.3, stand: 4.02, joy: 4.3 } as const;
 /** 두 발이 몸의 가운데에서 떨어진 거리(그림판 단위) */
 const APART = 8;
-const SWEEPS = [0.7, 1.3, 1.9] as const;
+/** 팔다리를 젓는 손이 가장 빨리 지나는 때. 한 번 젓는 시간(stroke)으로 센다 */
+const SWEEPS = [0.5, 1.5, 2.5] as const;
 
 /**
  * 눈 천사 만들기. 두 팔을 벌리고 눈 위로 벌렁 누워, 팔은 위아래로 다리는 좌우로 세 번 젓는다. 몸을 웅크려 조심조심 일어나 눈을 털고는
@@ -67,7 +68,7 @@ const make: Pick<IRoutine, "seconds" | "hit" | "onlook" | "play"> = {
       m.haptic("soft");
       for (const out of [30, 70, 120, 160]) m.emit("dust", m.floor(out, 6), { vx: out - 90, vy: -46, size: 0.8 });
     }
-    for (const at of SWEEPS) if (m.passed(sweep + at - 0.3)) m.sound("rustle", { loudness: 0.35 });
+    for (const at of SWEEPS) if (m.passed(sweep + at * stroke)) m.sound("rustle", { loudness: 0.35 });
     if (t > sweep && t < up - 0.2 && m.every(0.3)) for (const aside of [-1, 1]) m.emit("dust", m.floor(112, -46 * aside), { vx: 10, vy: -aside * 14, size: 0.5 });
     if (m.passed(sweep + 0.9)) m.emit("heart", m.floor(170, 40), { vx: 10, vy: -40, size: 0.9 });
     if (t > stand && t < joy && m.every(0.12)) m.emit("dust", m.body((m.t * 97) % 2 > 1 ? 16 : -16, 112), { vx: 20, vy: 10, size: 0.4 });

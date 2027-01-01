@@ -50,6 +50,8 @@ const POUR = 1.22;
 /** 되풀이하는 물방울의 첫 장에서 그쳐야 이어져 보인다 */
 const STOP = POUR + 18 * FRAME;
 const DROP = 3.3;
+/** 물이 흙에 닿는 동안 소리를 내는 때. 첫 방울이 닿을 때부터 마지막 방울이 닿을 때까지다 */
+export const SPLASHES = [0, 0.36, 0.72, 1.08].map(after => POUR + FALL * FRAME + after);
 
 const canAt = (t: number) => {
   const step = Math.floor((t - POUR) / FRAME + 1e-6);
@@ -122,7 +124,7 @@ export const farm: TRoutines = {
 
       if (t >= GRAB && t < DROP) m.carry("near", canAt(t), { follow: 0, angle: TIP * tip, scale: CAN_SCALE / m.scale, grip: "wrap" });
       if (m.passed(GRAB) || m.passed(DROP)) m.sound("tap", { loudness: 0.6 });
-      if (m.passed(POUR + 0.2)) m.sound("splash");
+      for (const [i, at] of SPLASHES.entries()) if (m.passed(at)) m.sound("splash", i ? { loudness: 0.42 - i * 0.04, step: i % 2 ? 2 : 1 } : { loudness: 0.8 });
       if (m.passed(STOP + 0.25)) m.emit("note", m.body(-26, 14), { vx: -12, vy: -40, size: 0.8 });
 
       m.look(t < LIFTED - 0.2 || t > STOP + 0.4 ? { x: m.stood.x + m.side * BESIDE * m.scale, y: m.stood.ground } : { x: m.stood.x + m.side * 80 * m.scale, y: m.stood.ground - 40 }, m.hold(0, DROP, 0.25, 0.3));

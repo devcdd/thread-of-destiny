@@ -423,6 +423,8 @@ export const lantern = switched(lanternOn, lanternOff);
 const leverAt = (m: IMoves, turn: number, arm: number = SWITCH.arm): IPoint => m.spot(m.toy.x + SWITCH.x - arm * Math.sin(turn), m.toy.ground - 1 - SWITCH.pivot - arm * Math.cos(turn));
 
 const LEVER_STAND = { out: 82, front: 5, from: -1, at: () => SWITCH.x } as const;
+/** 한 번 당겨 본 손잡이가 걸려서 멈추는 때 */
+const TESTED = 0.66;
 const PULLED = 1.25;
 
 /** 등대 켜기. 위로 선 손잡이를 두 손으로 잡아 한 번 당겨 보고, 뒤로 체중을 실어 끌어내린다. 불이 켜지면 손차양을 하고 올려다본다 */
@@ -438,7 +440,7 @@ const lightOn: IRoutine = {
     const coil = m.hold(0.82, 0.92, 0.14, 0.12);
     const pull = track(t, [[0.95, 0], [PULLED, 1, easeIn], [1.5, 0.9], [1.9, 0]]);
     const gaze = m.hold(1.8, 2.5, 0.28, 0.28);
-    const turn = track(t, [[0.5, SWITCH.off], [0.66, SWITCH.off + 0.14], [0.8, SWITCH.off + 0.04], [0.95, SWITCH.off + 0.06], [PULLED, SWITCH.on + 0.08, easeIn], [PULLED + 0.1, SWITCH.on - 0.06], [PULLED + 0.2, SWITCH.on]]);
+    const turn = track(t, [[0.5, SWITCH.off], [TESTED, SWITCH.off + 0.14], [0.8, SWITCH.off + 0.04], [0.95, SWITCH.off + 0.06], [PULLED, SWITCH.on + 0.08, easeIn], [PULLED + 0.1, SWITCH.on - 0.06], [PULLED + 0.2, SWITCH.on]]);
     m.pose(
       sumOf(
         [{ turn: 0.85 }, m.hold(0, 2.5, 0.24, 0.3) - 0.25 * gaze],
@@ -457,7 +459,7 @@ const lightOn: IRoutine = {
     if (t > 0.44 && t < 1.56) m.tell({ lever: turn });
     m.step("far", { x: track(t, [[0.9, 0], [1.06, -10], [1.6, -10], [1.9, 0]]), y: 5 * m.hold(0.92, 1.02, 0.06, 0.08) + 3 * m.hold(1.66, 1.8, 0.08, 0.08) });
     if (m.passed(0.44)) m.sound("tap", { loudness: 0.5 });
-    if (m.passed(0.6)) m.sound("clack", { loudness: 0.3 });
+    if (m.passed(TESTED)) m.sound("clack", { loudness: 0.3 });
     if (m.passed(PULLED)) {
       m.sound("clack");
       m.haptic("medium");

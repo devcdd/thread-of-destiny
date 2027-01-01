@@ -48,6 +48,9 @@ export const kickBall: IRoutine = {
 };
 
 const ROLL = { touch: 0.46, heave: 0.7, hit: 0.86, rise: 1.24 } as const;
+const CLAPS = { from: ROLL.rise + 0.24, to: 1.84, pace: 15 } as const;
+/** 눈을 털며 두 손바닥이 마주치는 때 */
+export const ROLL_CLAPS = [0.5, 1.5].map(beat => CLAPS.from + (beat * Math.PI) / CLAPS.pace);
 
 /** 눈덩이 굴리기. 무릎을 굽혀 두 손을 눈덩이에 대고, 몸을 뒤로 물렸다가 체중을 실어 밀어 굴린 뒤 손에 묻은 눈을 턴다 */
 export const rollBall: IRoutine = {
@@ -60,7 +63,7 @@ export const rollBall: IRoutine = {
     const low = m.hold(0.04, rise - 0.1, 0.34, 0.3);
     const wind = m.hold(touch, heave, 0.14, 0.1);
     const push = m.hold(hit - 0.02, hit + 0.16, 0.14, 0.3);
-    const clap = m.hold(rise + 0.24, 1.84, 0.14, 0.2);
+    const clap = m.hold(CLAPS.from, CLAPS.to, 0.14, 0.2);
 
     m.pose(
       sumOf(
@@ -76,12 +79,13 @@ export const rollBall: IRoutine = {
     const ball = m.spot(m.toy.x - side * 11, m.toy.ground - 15);
     const under = { x: ball.x - side * 3, y: ball.y + 11 };
     const shoved = { x: ball.x + side * 15, y: ball.y + 2 };
-    const pat = 5 * Math.abs(Math.cos((t - rise - 0.24) * 15));
+    const pat = 5 * Math.abs(Math.cos((t - CLAPS.from) * CLAPS.pace));
     guide(m, "near", [[0.04, m.hang("near")], [touch, ball, easeOut], [heave, ball], [hit + 0.08, shoved], [hit + 0.2, shoved], [rise + 0.2, m.body(5 + pat, 98)], [1.84, m.body(5 + pat, 98)], [2.2, m.hang("near")]], { hz: 11, layer: 1, elbowHz: 11 });
     guide(m, "far", [[0.04, m.hang("far")], [touch, under, easeOut], [heave, under], [hit + 0.08, { x: shoved.x - side * 3, y: shoved.y + 9 }], [hit + 0.2, { x: shoved.x - side * 3, y: shoved.y + 9 }], [rise + 0.2, m.body(-5 - pat, 99)], [1.84, m.body(-5 - pat, 99)], [2.2, m.hang("far")]], { hz: 11, layer: 2, elbowHz: 11 });
 
     if (m.passed(touch)) m.sound("rustle", { loudness: 0.35 });
-    if (t > rise + 0.24 && t < 1.84 && m.every(0.18)) m.emit("dust", m.body(0, 104), { vx: 8, vy: 10, size: 0.35 });
+    for (const [i, at] of ROLL_CLAPS.entries()) if (m.passed(at)) m.sound("tap", { loudness: 0.35 - i * 0.08 });
+    if (t > CLAPS.from && t < CLAPS.to && m.every(0.18)) m.emit("dust", m.body(0, 104), { vx: 8, vy: 10, size: 0.35 });
     if (t < hit) m.look({ x: m.toy.x, y: m.toy.ground - 12 }, m.span(0, 0.16));
     else if (t < rise + 0.1) m.look({ x: m.stood.x + side * 120, y: m.stood.ground - 10 });
     m.face(t > touch && t < hit + 0.1 ? "wince" : t > hit + 0.2 && t < 2 ? "happy" : undefined);

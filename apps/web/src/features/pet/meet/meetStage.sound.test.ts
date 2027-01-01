@@ -143,3 +143,13 @@ it("앉는 소리는 몸이 의자에 닿은 뒤에 난다", () => {
   run(1);
   expect(heard()).toEqual(["tap"]);
 });
+
+it("안무가 세게 울린 때에 약한 진동을 겹쳐 보내지 않는다", () => {
+  const buzzes: string[] = [];
+  const stage = enter({ venue: "lookout", onHaptic: kind => buzzes.push(kind) });
+  run(14);
+  stage.goTo("bell");
+  run(12);
+  expect(heard().filter(sound => sound === "bell")).toHaveLength(3);
+  expect(buzzes).toEqual(["medium"]);
+});

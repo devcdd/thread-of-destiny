@@ -36,7 +36,7 @@ export const useGarden = ({ stageRef, startAt }: { stageRef: RefObject<TMeetStag
     if (seen !== garden.round) storage.set(SEEN_KEY, String(garden.round));
     const isMissed = seen > 0 && garden.round > seen && !garden.last?.mine;
     if (news?.did !== "harvest" && !isMissed) return;
-    haptic("success");
+    if (garden.last?.mine) haptic("success");
     playMeetSound("harvest", garden.last?.mine ? "me" : "mate");
     setHarvested(garden);
   }, [garden, isOpen, startAt, stageRef]);
