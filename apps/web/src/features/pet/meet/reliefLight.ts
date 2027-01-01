@@ -3,7 +3,7 @@ import { SPREAD_FRAGMENT } from "@/features/pet/gpu/lightShaders";
 import { PATCH_VERTEX } from "@/features/pet/gpu/roomShaders";
 import { COMMON } from "@/features/pet/gpu/shaders";
 import type { ISheet } from "./landPainter";
-import { RING_EDGE, RINGS, SKY_SPAN, type IPool, type ISceneLight } from "./nightPainter";
+import { HOOD, RING_EDGE, RINGS, SKY_SPAN, type IPool, type ISceneLight } from "./nightPainter";
 import type { IStampFollower } from "./stillKiln";
 import type { ISceneView } from "./venuePieces";
 
@@ -119,7 +119,10 @@ float lampFall(float d) {
 }
 /** 등불 하나의 밝기의 네제곱 */
 float lampShare(int i, vec2 at) {
-  float light = u_pools[i].w * lampFall(length((at - u_pools[i].xy) * vec2(1.0, u_lamps[i].w)) / u_pools[i].z);
+  vec2 away = (at - u_pools[i].xy) * vec2(1.0, u_lamps[i].w);
+  // 기둥에 달린 등은 갓이 위를 가린다. nightPainter의 ringsOf와 같은 셈이다.
+  if (u_lamps[i].y >= 0.0 && u_lamps[i].w == 1.0 && away.y < 0.0) away.y *= ${HOOD.toFixed(1)};
+  float light = u_pools[i].w * lampFall(length(away) / u_pools[i].z);
   light *= light;
   return light * light;
 }

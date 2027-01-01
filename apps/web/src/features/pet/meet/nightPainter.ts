@@ -27,6 +27,8 @@ export const RINGS = [
 ] as const;
 /** 층의 경계가 바뀌는 폭. 좁으면 등불이 오려 붙인 원처럼 보여서 경계를 조금 풀어 둔다 */
 export const RING_EDGE = 0.1;
+/** 기둥에 달린 등은 갓이 위를 가려서, 빛의 가운데보다 위는 이만큼 눌러 낮춘다. 누르지 않으면 하늘에 둥근 빛이 비친다 */
+export const HOOD = 1.8;
 
 /** 판에 더하는 불빛 하나. 가운데에서 멀어질수록 옅어져 r에서 사라진다 */
 export interface IPool {
@@ -112,18 +114,22 @@ export const createNight = () => {
     if (sums.length !== columns * rows * 4) sums = new Float32Array(columns * rows * 4);
     sums.fill(0);
     const [across, down] = [(view.right - view.left) / columns, (view.bottom - view.top) / rows];
-    for (const { x, y, r, tint, strength, flat = 1 } of pools) {
+    for (const { x, y, r, tint, strength, ground, flat = 1 } of pools) {
+      const isHooded = ground !== undefined && flat === 1;
       const color = tint.split(",").map(Number);
       const [cx, cy] = [x - view.left, y - view.top];
-      for (let row = Math.max(0, Math.floor((cy - r * flat) / down)); row < Math.min(rows, (cy + r * flat) / down); row++)
+      for (let row = Math.max(0, Math.floor((cy - r * flat) / down)); row < Math.min(rows, (cy + r * flat) / down); row++) {
+        const below = (row + 0.5) * down - cy;
+        const away = (isHooded && below < 0 ? below * HOOD : below) / flat;
         for (let column = Math.max(0, Math.floor((cx - r) / across)); column < Math.min(columns, (cx + r) / across); column++) {
-          const near = 1 - (((column + 0.5) * across - cx) ** 2 + (((row + 0.5) * down - cy) / flat) ** 2) / (r * r);
+          const near = 1 - (((column + 0.5) * across - cx) ** 2 + away ** 2) / (r * r);
           if (near <= 0) continue;
           const light = (near * near * strength) ** 4;
           const at = (row * columns + column) * 4;
           for (const c of [0, 1, 2]) sums[at + c]! += light * color[c]!;
           sums[at + 3]! += light;
         }
+      }
     }
     const pen = lamps.getContext("2d")!;
     const pixels = pen.createImageData(columns, rows);

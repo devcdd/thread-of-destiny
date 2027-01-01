@@ -248,6 +248,8 @@ export interface IGlow {
   /** 등이 선 자리의 깊이. GPU로 비출 때 등 앞에 선 것과 뒤에 선 것이 받는 빛을 가른다 */
   ground?: number;
   r: number;
+  /** 등 둘레에 얹는 원의 크기. 비우면 r과 같다 */
+  halo?: number;
   tint: string;
   strength: number;
 }

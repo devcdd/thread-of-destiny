@@ -137,6 +137,10 @@ const CLOUD_DRAG = 0.75;
 
 /** 불빛 둘레에 뿌옇게 번지는 정도. 주변을 밝히는 일은 nightPainter가 한다 */
 const BLOOM = 0.6;
+/** 가로등의 유리를 두른 원. 빛이 닿는 거리만큼 키우면 하늘 앞에 선 등 뒤로 둥근 판이 떠 보인다 */
+const LAMP_HALO = 84;
+/** 손잡이 등불이 밝히는 크기. 40 이하로 줄이면 meetGpu가 캐릭터의 그림자를 드리울 등으로 치지 않는다 */
+const LANTERN_REACH = 46;
 /** 물가를 따라 긋는 줄. 물가에서 떨어진 거리, 굵기, 색이다 */
 const SEA_FOAM = [[-9, 20, "rgba(196, 244, 236, 0.5)"], [2, 9, "rgba(255, 255, 255, 0.55)"], [0, 5.5, "#ffffff"], [-15, 3.4, "rgba(255, 255, 255, 0.72)"], [-29, 2.4, "rgba(255, 255, 255, 0.42)"]] as const;
 const LAKE_FOAM = [[-6, 12, "rgba(206, 246, 232, 0.4)"], [0, 3.4, "rgba(255, 255, 255, 0.8)"], [-10, 1.8, "rgba(255, 255, 255, 0.4)"]] as const;
@@ -369,11 +373,11 @@ const createOutdoor = (venue: IVenue, look: ILook, isStill: boolean): IScene => 
     const dim = when === "golden" ? Math.max(darkness, GOLDEN_DIM) : isLampOn ? Math.max(darkness, RAINY_DIM) : darkness;
     if (dim >= 0.05) {
       const strength = 0.2 + dim * 0.9;
-      for (const lamp of layout.lamps) glows.push({ x: lamp.x, y: lamp.ground + LAMP_GLASS_Y, ground: lamp.ground, r: 170, tint: "255, 226, 150", strength });
+      for (const lamp of layout.lamps) glows.push({ x: lamp.x, y: lamp.ground + LAMP_GLASS_Y, ground: lamp.ground, r: 170, halo: LAMP_HALO, tint: "255, 226, 150", strength });
       for (const [x, y, r] of layout.windows) glows.push({ x, y, r, tint: "255, 214, 126", strength: strength * 0.8 });
       for (const { x, ground } of lanterns) {
         const flicker = strength * (0.94 + Math.sin(air * 5.3 + x) * 0.04 + Math.sin(air * 8.9 + x * 2) * 0.03);
-        glows.push({ x, y: ground + LANTERN_FLAME_Y, ground, r: 78, tint: "255, 176, 92", strength: flicker * 0.8 }, { x, y: ground + LANTERN_FLAME_Y, ground, r: 20, tint: "255, 214, 140", strength: flicker * 2 });
+        glows.push({ x, y: ground + LANTERN_FLAME_Y, ground, r: LANTERN_REACH, tint: "255, 176, 92", strength: flicker * 0.8 }, { x, y: ground + LANTERN_FLAME_Y, ground, r: 13, tint: "255, 214, 140", strength: flicker * 2 });
       }
     }
     for (const prop of props) if (prop.glows) glows.push(...prop.glows(dim));
@@ -477,7 +481,7 @@ const createOutdoor = (venue: IVenue, look: ILook, isStill: boolean): IScene => 
     drawLights(ctx, darkness, blend = "screen") {
       ctx.save();
       ctx.globalCompositeOperation = blend;
-      for (const each of glowsAt(darkness)) glow(ctx, each.x, each.y, each.r, each.tint, each.strength * BLOOM);
+      for (const each of glowsAt(darkness)) glow(ctx, each.x, each.y, each.halo ?? each.r, each.tint, each.strength * BLOOM);
       for (const prop of props) prop.lights?.(ctx, darkness);
       ctx.restore();
     },
