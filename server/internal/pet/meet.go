@@ -47,12 +47,14 @@ func flipVenue(venue string) string {
 }
 
 // meetState는 캐릭터가 지금 있는 자리다. S는 앉아 있는 자리의 이름이고 Slot은 그 자리의 몇 번째 칸인지다.
+// H는 잡은 손을 바꾼 차례로, 두 화면이 견줘서 손을 잡고 있는지 맞춘다.
 type meetState struct {
 	V    string  `json:"v"`
 	X    float64 `json:"x"`
 	G    float64 `json:"g"`
 	S    string  `json:"s,omitempty"`
 	Slot int     `json:"slot,omitempty"`
+	H    int     `json:"h,omitempty"`
 }
 
 // meetSender는 자리를 올린 화면이다. C는 화면이 만나기에 들어올 때마다 새로 정하는 값이고 N은 올릴 때마다 늘어나는 번호다.
@@ -202,7 +204,7 @@ func (a *Service) HandleMeetBeat(w http.ResponseWriter, r *http.Request) error {
 		return err
 	}
 	inRange := func(v float64) bool { return v >= -meetMaxCoord && v <= meetMaxCoord }
-	if !slices.Contains(meetVenues, body.V) || !inRange(body.X) || !inRange(body.G) || len(body.S) > 24 || body.Slot < 0 || body.Slot > 8 || len(body.C) > meetMaxScreen || body.N < 0 || len(body.E) > meetMaxEvents {
+	if !slices.Contains(meetVenues, body.V) || !inRange(body.X) || !inRange(body.G) || len(body.S) > 24 || body.Slot < 0 || body.Slot > 8 || body.H < 0 || len(body.C) > meetMaxScreen || body.N < 0 || len(body.E) > meetMaxEvents {
 		return httpx.Error(http.StatusBadRequest, "만나기 자리가 올바르지 않아요")
 	}
 	for i, event := range body.E {

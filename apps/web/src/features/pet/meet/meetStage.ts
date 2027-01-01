@@ -93,6 +93,8 @@ export interface IMeetState {
   /** 앉은 자리와 칸 */
   s?: string;
   slot?: number;
+  /** 잡은 손을 바꾼 차례. 홀수면 잡고 있다. 둘 중 큰 쪽이 나중에 바꾼 것이라, link를 잃어도 이것을 보고 맞춘다. 바꾼 적이 없거나 예전 화면이면 없다 */
+  h?: number;
 }
 
 export interface IMeetInput {
@@ -383,6 +385,9 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   let isMateBathing = false;
   let splashAt = 0;
   let isLinked = false;
+  /** 내가 아는 가장 나중 차례와 상대가 마지막으로 알려 준 차례(IMeetState의 h) */
+  let linkTurn = 0;
+  let mateTurn = 0;
   let steerAt = -10;
   /** 들어와 있는 상대가 마지막으로 자리를 옮긴 때. 손을 잡고 있을 때 나중에 움직인 쪽을 다른 쪽이 따라간다 */
   let mateMovedAt = -10;
@@ -1304,8 +1309,15 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     wake();
   };
 
-  const setLinked = (next: boolean) => {
+  /** turn은 상대가 바꾼 것을 따를 때 그 차례다. 없으면 내가 바꾼 것이라 다음 차례로 넘어간다 */
+  const setLinked = (next: boolean, turn?: number) => {
+    const was = isLinked;
     isLinked = next && isMateHere();
+    if (turn !== undefined) linkTurn = turn;
+    else if (was !== isLinked) {
+      const after = Math.max(linkTurn, mateTurn) + 1;
+      linkTurn = after % 2 === (isLinked ? 1 : 0) ? after : after + 1;
+    }
     if (!isLinked) {
       me.setLink(0);
       mate.setLink(0);
@@ -1380,6 +1392,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         break;
       }
       case "link":
+        // 차례를 싣는 화면이면 remote가 그것으로 맞춘다.
+        if (mateLast?.h !== undefined) break;
         if (event.on === 1 && !isLinked) playMeetSound("hold", "mate");
         setLinked(event.on === 1);
         break;
@@ -1568,9 +1582,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       awayFor = here ? 0 : awayFor + dt;
       const isLost = here ? apart > LINK_BREAK : !isMateLive || awayFor > 8;
       if (isLost) {
-        isLinked = false;
-        me.setLink(0);
-        mate.setLink(0);
+        setLinked(false);
         if (isMateLive) events.onSend({ k: "link", on: 0 });
       } else if (!here && !iris && aheadAt === undefined && time - steerAt > 0.5) travel(mateAt);
     }
@@ -2133,8 +2145,11 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       for (const event of happened) {
         if (event.k === "lead") isMateLeading = event.on === 1;
         // 놓은 것을 놓치면 나만 잡은 채로 상대를 따라다닌다.
-        if (event.k === "link" && event.on === 0) setLinked(false);
+        if (event.k === "link" && event.on === 0 && state.h === undefined) setLinked(false);
       }
+      const turn = state.h ?? 0;
+      mateTurn = turn;
+      if (turn > linkTurn && turn % 2 === 0) setLinked(false, turn);
       // 상대가 뒤늦게 다른 데로 갔으면 내가 따라간다. 둘이 같은 때에 갈라졌으면 비키기로 한 쪽만 따라가야 자리를 바꿔 가며 엇갈리지 않는다.
       if (state.v !== mateAt && (state.v === venueId || input.givesWay || aheadAt === undefined || time - aheadAt > PARTED_WITHIN)) aheadAt = undefined;
       mateLast = state;
@@ -2194,6 +2209,10 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         }
       }
       for (const event of happened) applyEvent(event);
+      if (turn > linkTurn) {
+        if (!isLinked) playMeetSound("hold", "mate");
+        setLinked(true, turn);
+      }
     },
     /** 상대에게 보낼 내 자리 */
     state: (): IMeetState => ({
@@ -2201,6 +2220,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       x: Math.round(me.x),
       g: Math.round(me.ground),
       ...(mySeat ? { s: mySeat.seat.id, slot: mySeat.slot } : {}),
+      ...(linkTurn > 0 ? { h: linkTurn } : {}),
     }),
     get isMoving() {
       return me.isWalking;

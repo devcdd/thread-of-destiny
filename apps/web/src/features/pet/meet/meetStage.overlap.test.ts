@@ -270,6 +270,55 @@ describe("연결이 끊겼다 이어질 때", () => {
   });
 });
 
+describe("스트림이 다시 붙는 사이에 소식을 잃었을 때", () => {
+  /** 그동안 보낸 소식만 사라진다 */
+  const lose = ({ run, wire }: ReturnType<typeof pair>, act: () => void) => {
+    wire.isCut = true;
+    act();
+    run(0.4);
+    wire.isCut = false;
+  };
+
+  it("손을 잡았거나 놓은 것을 다음 박자에 안다", () => {
+    const both = pair("market", at(-60), at(60));
+    lose(both, () => both.a.stage.link());
+    expect(linksOf(both)).toEqual([true, false]);
+    both.run(4);
+    expect(linksOf(both)).toEqual([true, true]);
+    lose(both, () => both.b.stage.link());
+    expect(linksOf(both)).toEqual([true, false]);
+    both.run(4);
+    expect(linksOf(both)).toEqual([false, false]);
+  });
+
+  it("둘이 저마다 바꾼 것을 서로 놓쳤으면 나중까지 바꾼 쪽으로 맞춘다", () => {
+    const both = pair("market", at(-60), at(60));
+    lose(both, () => {
+      both.a.stage.link();
+      both.run(0.2);
+      both.a.stage.link();
+      both.b.stage.link();
+    });
+    expect(linksOf(both)).toEqual([false, true]);
+    both.run(4);
+    expect(linksOf(both)).toEqual([false, false]);
+  });
+
+  it("손을 잡고 있는지 싣지 않는 옛 화면과는 소식으로 맞춘다", () => {
+    const screen = open("market", at(0));
+    solo(8);
+    const spot = { v: "market", x: at(60).x, g: at(60).ground } as const;
+    screen.stage.remote(spot);
+    screen.stage.remote(spot, [{ k: "link", on: 1 }]);
+    solo(1);
+    screen.stage.remote(spot);
+    expect(screen.hud?.isLinked).toBe(true);
+    screen.stage.remote(spot, [{ k: "link", on: 0 }]);
+    solo(0.1);
+    expect(screen.hud?.isLinked).toBe(false);
+  });
+});
+
 describe("상대가 떠나거나 장면이 바뀔 때", () => {
   const SPOT = { x: 0, g: 0 };
   /** 상대가 날리는 연을 같이 잡는다 */

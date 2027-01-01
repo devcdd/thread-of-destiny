@@ -68,8 +68,9 @@ export const readMeetEvent = (raw: unknown): TMeetEvent | undefined => {
 export const readMeetBeat = (raw: unknown): { state: IMeetState; events: TMeetEvent[] } | undefined => {
   if (!isRecord(raw) || !isVenueId(raw.v) || !isNumber(raw.x) || !isNumber(raw.g)) return undefined;
   const seat = isId(raw.s) ? { s: raw.s, slot: isNumber(raw.slot) ? Math.max(0, Math.round(raw.slot)) : 0 } : {};
+  const turn = Number.isInteger(raw.h) && (raw.h as number) > 0 ? { h: raw.h as number } : {};
   const events = Array.isArray(raw.e) ? raw.e.flatMap(each => readMeetEvent(each) ?? []) : [];
-  return { state: { v: raw.v, x: raw.x, g: raw.g, ...seat }, events };
+  return { state: { v: raw.v, x: raw.x, g: raw.g, ...seat, ...turn }, events };
 };
 
 export const createMeetSync = ({

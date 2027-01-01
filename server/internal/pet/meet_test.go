@@ -290,3 +290,17 @@ func TestMeetLateBeatDoesNotBringBackWhoLeft(t *testing.T) {
 		t.Fatalf("나간 화면을 계속 들고 있습니다: %v", a.meet.closed)
 	}
 }
+
+func TestMeetBeatCarriesHeldHand(t *testing.T) {
+	now := time.Date(2027, 1, 2, 12, 0, 0, 0, time.UTC)
+	a := newMeetApp(&now)
+	me, you := meetUsers()
+	yours := a.Changes.Subscribe(*you.CoupleID, "your-phone", you.ID, false)
+	send(a.HandleMeetBeat, http.MethodPost, me, `{"v":"park","x":1,"g":700,"h":3}`)
+	if data := string(<-yours.Meet); data != `{"v":"park","x":1,"g":700,"h":3}` {
+		t.Fatalf("스트림 = %s", data)
+	}
+	if got := decodeOK[meetReply](t, send(a.HandleMeetBeat, http.MethodPost, you, `{"v":"park","x":2,"g":700}`)); got.Partner == nil || got.Partner.H != 3 {
+		t.Fatalf("partner = %+v", got.Partner)
+	}
+}
