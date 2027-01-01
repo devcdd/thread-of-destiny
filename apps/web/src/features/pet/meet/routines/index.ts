@@ -21,3 +21,4 @@ import { village } from "./village";
 export const ROUTINES: Partial<Record<TVenueId, TRoutines>> = { beach, blossom, camp, fair, falls, farm, forest, harbor, lake, lookout, market, park, river, snow, spa, village };
 
 export const routineOf = (venue: TVenueId, toyId: string) => ROUTINES[venue]?.[toyId];
+export { standBy } from "./stand";

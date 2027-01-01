@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { canvasOf } from "@/features/pet/gpu/lightOnce";
 import { faded, PROP_INK } from "@/features/pet/gpu/propLook";
 import { springTo, type ISpring, type IWorld } from "@/features/pet/actor";
+import type { TTold } from "@/features/pet/routine";
 import type { IGarden } from "./garden";
 import type { IKeepsakeCounts } from "./keepsakes";
 import type { TStillKiln } from "./stillKiln";
@@ -30,6 +31,8 @@ export interface IToyPlay {
   verb?: () => string | undefined;
   roll?: (world: IWorld) => number;
   apply: (value: number, world: IWorld) => void;
+  /** 안무가 프레임마다 넘기는 값(IMoves.tell)을 받는다 */
+  tell?: (told: TTold, who: "me" | "mate") => void;
   /** 뒤늦게 온 상대에게 넘겨줄 지금 상태 */
   state?: () => number;
 }

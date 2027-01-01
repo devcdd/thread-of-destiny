@@ -86,6 +86,7 @@ export interface IScene {
   /** 만진 결과를 정해서 적용하고, 상대 화면에 그대로 옮길 값을 돌려준다 */
   use: (toy: IToy, world: IWorld) => number;
   apply: (toyId: string, value: number, world: IWorld) => void;
+  tell?: (toyId: string, ...told: Parameters<NonNullable<IToyPlay["tell"]>>) => void;
   /** 뒤늦게 온 상대에게 넘겨줄 지금 상태 */
   states: () => Record<string, number>;
   ball?: IBall;
@@ -490,6 +491,7 @@ const createOutdoor = (venue: IVenue, look: ILook, isStill: boolean): IScene => 
       return value;
     },
     apply: (toyId, value, world) => plays.get(toyId)?.apply(value, world),
+    tell: (toyId, told, who) => plays.get(toyId)?.tell?.(told, who),
     states() {
       const states: Record<string, number> = {};
       for (const [id, play] of plays) if (play.state) states[id] = play.state();

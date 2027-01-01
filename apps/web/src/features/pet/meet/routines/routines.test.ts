@@ -6,7 +6,7 @@ import { FOOT } from "@/features/pet/routine";
 import { HEIGHT_RANGE, statureOf } from "@/features/pet/stature";
 import { OUTDOORS } from "@/features/pet/meet/venuePlans";
 import { fitTo, scaleAt, type TOutdoorId } from "@/features/pet/meet/venues";
-import { ROUTINES } from "./index";
+import { ROUTINES, standBy } from "./index";
 
 const DT = 1 / 60;
 /** 그림판에서 한 프레임에 손이 이보다 멀리 가면 팔이 튄 것이다. 가장 빠른 던지기가 이 안에 든다 */
@@ -19,8 +19,7 @@ const perform = ({ venue: venueId, id, routine }: (typeof CASES)[number], side: 
   const venue = OUTDOORS[venueId];
   const toy = venue.toys.find(each => each.id === id)!;
   const stature = statureOf(height);
-  const out = routine.stand ? routine.stand.out * scaleAt(venue, toy.ground) * stature : Math.min(toy.reach, 90);
-  const at = fitTo(venue, toy.x - side * out, toy.ground + (routine.stand?.front ?? 0));
+  const at = routine.stand ? standBy(venue, toy, routine.stand, { x: toy.x - side * 300, stature, value: 1 }) : fitTo(venue, toy.x - side * Math.min(toy.reach, 90), toy.ground);
   const world: IWorld = { ...venue.floor, top: 0, scaleAt: ground => scaleAt(venue, ground), emit() {}, say() {}, haptic() {}, spots: [], hasMusic: false, random: () => 0.5 };
   const actor = createActor(at);
   actor.setStature(stature);

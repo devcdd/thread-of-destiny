@@ -17,6 +17,7 @@ import { createMeetPainter, TITLE_DELAY, type IMeetFrame, type IMeetGpu, type IS
 import { playMeetSound, playRoutineSound, playToySound } from "./meetSound";
 import { routineOf } from "./routines";
 import { besideCan, holdsCan } from "./routines/farm";
+import { standBy } from "./routines/stand";
 import { createUmbrellas, type ISheltered } from "./umbrellas";
 import { createScene, type IScene } from "./venueScene";
 import {
@@ -757,6 +758,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
           if (routine.effect !== "landing") showing.effect(false);
         },
         sound: (sound, options) => playRoutineSound(sound, options, who),
+        tell: told => scene.tell?.(toy.id, told, who),
         toss: toss => {
           const from = time;
           let isLanded = false;
@@ -807,19 +809,9 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     if (isSilent || time - showing.from >= showing.routine.hit - LATE_STOP) showing.effect(isSilent);
   };
 
-  /** 안무에서 설 자리. 키와 배율만큼 줄이고 늘여서, 작은 캐릭터는 더 다가서고 큰 캐릭터는 조금 떨어져 선다 */
   const standOf = (toy: IToy, { stand }: IRoutine): ISpotAt => {
     if (toy.kind === "garden") return besideCan(venue, toy, me.stature);
-    const from = spotOf(me);
-    if (!stand) return from;
-    const at = scene.toyAt(toy);
-    const ground = at.ground + (stand.front ?? 0);
-    const out = stand.out * scaleAt(venue, ground) * me.stature;
-    const side = from.x <= at.x ? -1 : 1;
-    const [mine, other] = [side, -side].map(each => fitTo(venue, at.x + each * out, ground));
-    // 내가 있는 쪽이 막혀서 밀려나면 반대쪽에 선다.
-    const missOf = (spot: ISpotAt) => Math.abs(Math.abs(spot.x - at.x) - out) + Math.abs(spot.ground - ground);
-    return missOf(mine!) > out * 0.3 && missOf(other!) < missOf(mine!) ? other! : mine!;
+    return stand ? standBy(venue, scene.toyAt(toy), stand, { x: me.x, stature: me.stature, value: stand.at ? scene.roll(toy, myWorld) : 0 }) : spotOf(me);
   };
 
   const playRoutine = (toy: IToy, routine: IRoutine) => {

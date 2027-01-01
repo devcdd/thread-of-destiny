@@ -15,7 +15,7 @@ import { clamp, ease, springTo, track, type ISpring, type TEase } from "./timing
 /** 놀 것 쪽 손이 near, 반대쪽 손이 far다 */
 export type THand = "near" | "far";
 
-/** 몸에서 움직일 수 있는 데. 한 프레임에 한 번만 적고, 적지 않은 것은 선 자세로 돌아간다. bend, lean, shift, tilt, headX, yaw는 놀 것 쪽이 양수다 */
+/** 몸에서 움직일 수 있는 데. 한 프레임에 한 번만 적고, 적지 않은 것은 선 자세로 돌아간다. turn, twist, bend, lean, shift, tilt, headX, yaw는 놀 것 쪽이 양수다 */
 export interface IStance {
   /** 앞으로 숙여 어깨와 머리가 내려오는 높이. 30을 넘으면 허리가 접혀 보인다 */
   bow?: number;
@@ -23,6 +23,10 @@ export interface IStance {
   crouch?: number;
   /** 굽힌 무릎이 양옆으로 벌어지는 정도. 0이면 이쪽을 향해 들린다 */
   knees?: number;
+  /** 몸째로 돌아서는 정도. 1이면 놀 것 쪽을 보는 3/4 옆모습이다 */
+  turn?: number;
+  /** 골반을 두고 어깨만 더 돌리는 정도. 던지거나 챌 때 뒤로 뺀다 */
+  twist?: number;
   /** 허리 위를 옆으로 미는 폭 */
   bend?: number;
   /** 발을 축으로 몸 전체가 기우는 각(rad) */
@@ -83,6 +87,21 @@ export interface IToss {
   tail: number;
 }
 
+/** 안무가 놀 것의 그림에 넘기는 값. 낚싯줄처럼 손과 장소를 잇는 그림은 놀 것이 그린다. 손에 든 것의 자리는 그릴 때 읽어야 몸보다 한 프레임 늦지 않아서 함수로 넘긴다 */
+export type TTold = Readonly<Record<string, number | (() => IPoint)>>;
+
+/** 안무에서 설 자리. 놀 것의 가운데에서 잰다 */
+export interface IRoutineStand {
+  /** 다루는 것에서 떨어져 설 거리(그림판 단위) */
+  out: number;
+  /** 놀 것보다 화면 앞쪽으로 나와 설 거리(장소 좌표) */
+  front?: number;
+  /** 다루는 것이 놀 것의 가운데에서 옆으로 떨어진 거리(장소 좌표) */
+  at?: (value: number) => number;
+  /** 늘 이쪽에 선다. 1이 오른쪽이고, 비우면 다가온 쪽에 선다 */
+  from?: -1 | 1;
+}
+
 /** 안무가 노는 자리. 장면을 움직이는 쪽(meetStage)이 채운다 */
 export interface IScenery {
   /** 놀 것의 가운데. 장소의 바닥 좌표다 */
@@ -100,6 +119,7 @@ export interface IScenery {
   toss: (toss: IToss) => () => IPoint | undefined;
   /** 이번 프레임에 카메라가 다가갈 정도(0에서 1)와 비출 가운데, 그쪽으로 옮겨 갈 정도(0에서 1) */
   lens: (close: number, at: IPoint, pan: number) => void;
+  tell?: (told: TTold) => void;
 }
 
 /** 안무가 프레임마다 쓰는 도구. 몸과 손은 부른 프레임에만 먹어서, 부르지 않으면 선 자세로 돌아간다 */
@@ -158,6 +178,8 @@ export interface IMoves {
   carry: (hand: THand, art: IHeldArt, how?: ICarry) => void;
   /** 손에 쥔 것을 장소의 바닥으로 던진다. 안무의 effect가 landing이면 떨어질 때 놀 것의 효과가 나니, 껍질처럼 그냥 흘리는 것은 isEffect를 끈다 */
   toss: (hand: THand, art: IHeldArt, to: { x: number; ground: number }, flight: { arc: number; seconds: number; spin?: number; scale?: number; angle?: number; isEffect?: boolean; tail?: number }) => void;
+  /** 놀 것의 그림을 프레임마다 움직인다. 부르지 않으면 놀 것이 제 모습으로 돌아간다 */
+  tell: (told: TTold) => void;
   /** 그림판의 한 점에서 표시를 낸다. 빠르기는 놀 것 쪽과 아래가 양수다 */
   emit: (mark: TMark, at: IPoint, options?: { vx?: number; vy?: number; color?: string; size?: number }) => void;
   sound: IScenery["sound"];
@@ -175,8 +197,8 @@ export interface IRoutine {
   hit: number;
   /** 놀 것의 효과(venueProps의 apply)와 소리를 내는 때. landing이면 던진 것이 떨어질 때다 */
   effect?: "hit" | "landing";
-  /** 놀 것의 가운데에서 떨어져 설 거리(그림판 단위)와, 그보다 화면 앞쪽으로 나와 설 거리(장소 좌표). 비우면 손이 닿는 데서 바로 한다 */
-  stand?: { out: number; front?: number };
+  /** 설 자리. 비우면 손이 닿는 데서 바로 한다 */
+  stand?: IRoutineStand;
   /** 결과 값을 선 자리에 맞춰 고른다. 비우면 놀 것의 roll을 쓴다 */
   roll?: (from: { x: number; ground: number; scale: number }, toy: { x: number; ground: number }, random: () => number) => number;
   /** 놀 것의 가운데가 아닌 데를 겨누면 그 바닥. 이 자리가 있는 쪽이 near다 */
@@ -337,8 +359,8 @@ export const createPerformance = (routine: IRoutine, scenery: IScenery, side: -1
       shown[named("over", hand)] = layer;
     },
     palm: hand => palmOf(pose, isRight(hand)),
-    pose: ({ bow = 0, crouch = 0, knees = 0, bend = 0, lean = 0, shift = 0, rise = 0, stretch = 0, tilt = 0, headX = 0, headY = 0, yaw, pitch, mouth = 1 }, hz = POSE_HZ) => {
-      for (const [channel, value] of [["bow", bow], ["crouch", crouch], ["kneeL", -knees], ["kneeR", knees], ["bend", side * bend], ["sway", side * lean], ["nudge", side * shift], ["rise", rise], ["stretch", stretch], ["tilt", side * tilt], ["headX", side * headX], ["headY", headY]] as const) aim(channel, value, hz);
+    pose: ({ bow = 0, crouch = 0, knees = 0, turn = 0, twist = 0, bend = 0, lean = 0, shift = 0, rise = 0, stretch = 0, tilt = 0, headX = 0, headY = 0, yaw, pitch, mouth = 1 }, hz = POSE_HZ) => {
+      for (const [channel, value] of [["bow", bow], ["crouch", crouch], ["kneeL", -knees], ["kneeR", knees], ["turn", side * turn], ["twist", side * twist], ["bend", side * bend], ["sway", side * lean], ["nudge", side * shift], ["rise", rise], ["stretch", stretch], ["tilt", side * tilt], ["headX", side * headX], ["headY", headY]] as const) aim(channel, value, hz);
       if (yaw !== undefined) aim("yaw", side * yaw, hz);
       if (pitch !== undefined) aim("pitch", pitch, hz);
       aim("mouth", mouth);
@@ -370,6 +392,7 @@ export const createPerformance = (routine: IRoutine, scenery: IScenery, side: -1
       const palm = palmOf(pose, isRight(hand));
       flying = scenery.toss({ art, from: stagePoint(palm), ground: standing().ground, to, arc, seconds, angle: palm.angle + side * angle + place.angle, spin: side * spin, scale: scale * place.scale, isEffect, tail });
     },
+    tell: told => scenery.tell?.(told),
     emit: (mark, at, { vx = 0, ...rest } = {}) => {
       const point = stagePoint(at);
       world.emit(mark, point.x, point.y, { vx: side * vx, ...rest });
