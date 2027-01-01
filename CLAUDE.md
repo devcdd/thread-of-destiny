@@ -58,7 +58,8 @@
   자리는 저장하지 않는다. 화면이 `POST /api/pet/meet`로 자리와 한 일을 주기마다 올리면 서버는 변경 스트림의 `meet:` 줄로 상대 화면에 넘기고, 마지막 자리만 메모리에 둔다(`pet.Service.meet`). 12초 동안 오지 않으면 나간 것으로 본다. 상대가 어느 장소에 들어와 있는지는 `GET /api/pet`의 `meet.partnerAt`에 싣는다.
   상대에게 오라고 알리는 것은 부르기(`POST /api/pet/meet/call`)다. 둘이 하는 안아주기, 뽀뽀, 쓰다듬기는 돌보기 횟수로 센다. 바깥 장소는 바닥(`venuePlans.ts`), 그림 배치(`venueLayouts*.tsx`), 그림 조각(`venueArt*.tsx`), 움직이는 것과 놀 것의 동작(`venueProps*.tsx`)으로 나뉘고 장면(`venueScene.tsx`)은 장소를 가리지 않고 배치만 돌린다.
   GPU로 그린 모습이 기준이고 canvas 2D는 GPU를 못 쓰는 기기와 준비되는 동안에만 쓰는 안전망이다. 얼굴은 `face.js`에서만 그리고 GPU도 그 조각을 구워 쓴다(`gpu/figureParts.ts`). GPU로 그릴 때는 바깥 장소도 불빛과 달빛, 노을, 구름 그늘로 비춘다(`reliefLight.ts`). 장소 이름을 보지 않고 `kiln.draw`로 찍힌 그림을 받아 비춰서 장소를 더해도 따로 할 일이 없다. 대신 장소의 물건은 `ctx`에 바로 그리지 말고 `drawPiece`나 `kiln.draw`로 찍고, 불빛은 `glows`로 내면서 바닥에 선 등이면 `ground`도 적는다. 그래야 그 물건과 불빛이 조명에 들어간다.
-  놀 것을 쓰는 동작은 안무고 코드에서는 routine(`features/pet/meet/routines`)이다. 동물과 글을 남기는 놀 것처럼 따로 다루는 것 말고는 놀 것마다 하나씩 있다. 놀 것을 더하면 안무를 만들고, 손이 닿는 자리를 `routines.test.ts`의 `TOUCHES`에 넣는다.
+  놀 것을 쓰는 동작은 안무고 코드에서는 routine(`features/pet/meet/routines`)이다. 동물처럼 따로 다루는 것 말고는 놀 것마다 하나씩 있다. 놀 것을 더하면 안무를 만들고, 손이 닿는 자리를 `routines.test.ts`의 `TOUCHES`에 넣는다.
+  곁에 가만히 있는 사람의 반응은 안무의 `onlook`에, 이어지는 안무에 끼어들어 둘이 같이 하는 동작은 `join`에, 비 오는 날 우산을 두는 데는 `umbrella`에 적는다. 끼어든 것(`JOINED`)은 할 일과 줍도감에 세지 않는다.
   상대가 내 안무의 설 자리에 서 있으면 상대가 비키고, 그 자리에서 놀 것을 쓰고 있으면 내가 다른 쪽이나 그 뒤에 선다(`routines/stand.ts`). 낚싯대는 마주 보게 둘을 세워서 둘이 같이 낚는다. 놀 것은 하나(`fish`)고 선 쪽으로 낚싯대를 가른다(`rod.ts`의 `ROD_APART`).
   동물은 `features/pet/meet/critters`에 한 종류가 한 파일로 있고 코드에서는 critter라고 한다. 부위마다 따로 구운 조각을 `puppet.ts`의 펜으로 관절을 움직여 찍는다. 숨쉬기, 깜빡임, 쳐다보기, 딴짓, 쓰다듬을 때의 기분은 그림을 모르는 `mind.ts`가 정하고, 장소에는 `critters/props.ts`의 `pet`, `chick`, `crab`, `ducks`, `butterflies`로 놓는다.
   쓰다듬을 자리는 놀 것의 `touch`(머리와 등)에 적고 `petSpotOf`로 읽는다. 그림의 `touch`와 어긋나면 `critters.test.ts`가 실패한다. 크기는 선 캐릭터의 키와 견줘 정하고, 고친 뒤에는 갤러리의 `critter` 판으로 본다.
@@ -82,7 +83,7 @@
   실타래는 둘 가운데 누구든 처음 찾은 것에만 등급대로 주고, 한 종류를 다 모은 사람에게 더 준다. 같은 것을 다시 찾으면 수만 오른다. 푸시는 보내지 않는다. 처음 찾은 것과 드문 것만 같은 장소에 있는 상대의 화면에 만나기 소식의 `find`로 띄운다.
   찾을 것을 더하면 서버의 표(`findKinds`)와 웹의 `FIND_KINDS`, 그림(`components/find/` 아래 묶음 파일)을 같이 고친다. 두 표가 차례까지 같지 않거나 놀 것이 그 장소에 없으면 `finds.test.ts`가 실패한다.
 - 소원 쪽지, 자물쇠, 편지: 만나기에 둘이 글을 남기는 자리다. 벚꽃길의 소원 나무(`wish`)에는 소원 쪽지를 달고, 전망대의 철망(`lock`)에는 자물쇠를 걸고, 동네의 우체통(`mailbox`)에는 상대에게 쓴 편지를 넣는다. 코드에서는 묶어서 keepsake(`meet_keepsakes`, `pet/meet_keepsake.go`, `features/pet/meet/keepsakes.ts`)라고 하지만 화면 문구에서는 묶어 부르지 않고 각각의 이름을 쓴다.
-  놀 것을 누르면 시트(`KeepsakeSheet.tsx`)만 열리고, 글을 남긴 뒤에야 나무나 철망에 달린다. 그림의 수는 늘 서버에 남은 글을 따르고 최근 12개까지 그린다. 그래서 이 놀 것들은 `kind`가 `write`이고, 다른 놀 것처럼 만나기 소식의 `toy`로 값을 넘기지 않는다. 상대 화면은 변경 영역 `meetKeepsake`로 다시 받고, 새로 온 글이면 그 자리에서 달리는 모습을 보여 준다.
+  놀 것을 누르면 시트(`KeepsakeSheet.tsx`)만 열리고, 글을 남긴 뒤에야 나무나 철망에 달린다. 그림의 수는 늘 서버에 남은 글을 따르고 최근 12개까지 그린다. 그래서 이 놀 것들은 `kind`가 `write`이고, 만나기 소식의 `toy`로는 남긴 뒤의 안무(`routines/keepsakes.tsx`)를 상대 화면에서 돌리기만 한다. 상대 화면은 변경 영역 `meetKeepsake`로 다시 받고, 새로 온 글이면 그 자리에서 달리는 모습을 보여 준다.
   자기가 남긴 것만 지울 수 있고 고치는 기능은 없다. 글자 수와 하루에 남길 수 있는 수는 서버가 지킨다. 하루 수는 `meet_keepsake_days`에 따로 세어서 지워도 줄지 않는다.
   편지는 받은 사람이 시트에서 열 때까지 안 읽은 것이고, 서버는 그 전에 내용을 내려 주지 않는다. 안 읽은 편지가 있으면 우체통의 깃발이 올라가고, 돌보기 화면의 만나기 버튼과 지도의 동네에 표시가 난다. 푸시는 편지만 보내고 내용은 넣지 않으며, 둘이 동네에 함께 있으면 보내지 않는다. 내용은 로그에도 남기지 않는다.
   종류를 더하면 서버의 표(`keepsakeKinds`)와 `schema.sql`의 `kind` 제약, 웹의 `KEEPSAKES`, 시트의 문구(`wordsOf`)와 그림(`KeepsakeIcons.tsx`), `venuePlans.ts`의 놀 것, 풍경의 그림(`venuePropsKeepsake.tsx`)을 같이 고친다. 두 표나 그릴 자리 수가 다르면 `keepsakes.test.ts`가 실패한다.
