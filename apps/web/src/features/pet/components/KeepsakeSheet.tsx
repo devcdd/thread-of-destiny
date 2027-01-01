@@ -1,7 +1,8 @@
-import { useLayoutEffect, useRef, useState } from "react";
+import { useId, useLayoutEffect, useRef, useState } from "react";
 import { isUnreadLetter, KEEPSAKES, type IKeepsake, type TKeepsakeKind } from "@/features/pet/meet/keepsakes";
 import { useDeleteKeepsakeMutation, useLeaveKeepsakeMutation, useReadLetterMutation } from "@/features/pet/mutations";
 import { useMeetKeepsakeCounts, useMeetKeepsakes } from "@/features/pet/queries";
+import { useMediaQuery } from "@/shared/hooks/useMediaQuery";
 import { formatWrittenAt, formatWrittenDay } from "@/shared/lib/dates";
 import { errorText } from "@/shared/lib/errorText";
 import { haptic } from "@/shared/lib/haptics";
@@ -323,22 +324,31 @@ const KeepsakeForm = ({ kind, words, onLeft, onClose }: { kind: TKeepsakeKind; w
       onError: () => haptic("error"),
     });
   };
+  // 낮은 화면에서 키보드가 올라오면 아래에 붙인 버튼이 남은 높이를 다 써서 입력칸이 사라진다. 그런 화면에서는 입력칸 옆에 둔다.
+  const isShort = useMediaQuery("(max-height: 600px)");
+  const formId = useId();
+  const submitButton = (
+    <Button type="submit" form={formId} variant="primary" size="lg" disabled={!body || leave.isPending} className={isShort ? undefined : "w-full"}>
+      {leave.isPending ? words.working : words.submit}
+    </Button>
+  );
   return (
-    <Modal label={words.write} title={words.formTitle} isDirty={body !== ""} dismissible={!leave.isPending} onClose={onClose}>
+    <Modal label={words.write} title={words.formTitle} footer={isShort ? undefined : submitButton} isDirty={body !== ""} dismissible={!leave.isPending} onClose={onClose} className="lying:max-w-xl">
       <form
+        id={formId}
         onSubmit={event => {
           event.preventDefault();
           submit();
         }}
       >
         <div className="flex items-start gap-2">
-          {!isLetter && <KeepsakeIcon kind={kind} id={attempt.id} className="-ml-1.5 size-14 shrink-0" />}
+          {!isLetter && <KeepsakeIcon kind={kind} id={attempt.id} className={cx("-ml-1.5 size-14 shrink-0", isShort && "max-[359px]:hidden")} />}
           <div className="min-w-0 flex-1">
             <CountedTextarea
               aria-label={words.title}
               autoFocus
               value={text}
-              rows={{ wish: 3, lock: 2, letter: 9 }[kind]}
+              rows={{ wish: 3, lock: 2, letter: isShort ? 6 : 9 }[kind]}
               maxLength={KEEPSAKES[kind].maxLength}
               placeholder={words.placeholder}
               enterKeyHint={isLetter ? "enter" : "done"}
@@ -351,6 +361,7 @@ const KeepsakeForm = ({ kind, words, onLeft, onClose }: { kind: TKeepsakeKind; w
               className="w-full resize-none rounded-2xl border-[1.5px] border-(--game-line) bg-paper px-3.5 py-2.5 text-base leading-relaxed outline-none placeholder:text-ink/65 focus-visible:ring-2 focus-visible:ring-[#f5a55a]"
             />
           </div>
+          {isShort && submitButton}
         </div>
         {words.hint && <p className="mt-1 px-0.5 text-[0.8rem] leading-snug break-keep text-muted">{words.hint}</p>}
         {leave.error && (
@@ -358,9 +369,6 @@ const KeepsakeForm = ({ kind, words, onLeft, onClose }: { kind: TKeepsakeKind; w
             {errorText(leave.error)}
           </p>
         )}
-        <Button type="submit" variant="primary" size="lg" disabled={!body || leave.isPending} className="mt-3 w-full">
-          {leave.isPending ? words.working : words.submit}
-        </Button>
       </form>
     </Modal>
   );
