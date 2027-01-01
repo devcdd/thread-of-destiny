@@ -205,7 +205,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
                 "grid max-w-24 grid-cols-[minmax(0,1fr)] rounded-full px-3 text-[0.85rem] @max-[19.25rem]:px-2",
                 TAP_AREA_Y,
                 // 좁은 화면에서는 탭이 작아져서 바깥쪽으로 누르는 자리를 넓힌다.
-                value === "partner" ? "min-w-0 after:-left-2.5" : "shrink-0 after:-right-3.5",
+                value === "partner" ? "min-w-0 after:-left-2.5" : "min-w-7 shrink-0 after:-right-3.5",
                 view === value ? "bg-(--game-accent) font-bold text-(--game-ink-day)" : "text-(--game-ink-day)/75",
               )}
             >

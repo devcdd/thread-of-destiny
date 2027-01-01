@@ -5,7 +5,7 @@ import type { ICareGain } from "@/features/pet/careGain";
 import { WALLS } from "@/features/pet/home";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import type { TScene } from "@/features/pet/painter";
-import type { IStageCover } from "@/features/pet/petStage";
+import { NO_COVER } from "@/features/pet/petStage";
 import type { IFurnishedHome } from "@/features/pet/room/homePlan";
 import type { TFraming } from "@/features/pet/stageView";
 import type { IFullView } from "@/features/pet/useFullView";
@@ -26,7 +26,6 @@ export interface IRoomReaction {
 
 /** 위 버튼 줄 바로 아래의 오른쪽 끝. 묶음을 펼친 동안에는 말풍선(z-20)이 판을 덮지 않게 그 위로 올린다 */
 const RAIL = "absolute right-3 top-[calc(max(0.75rem,env(safe-area-inset-top))+3.25rem)] z-10 has-[[aria-expanded=true]]:z-20 flex flex-col gap-1.5";
-const NO_COVER: IStageCover = { bottom: 0, side: 0 };
 const NO_CORNERS = { left: 0, right: 0 };
 
 /**
@@ -130,8 +129,9 @@ export const Room = ({
     const [section, rail, dockBox] = [sectionRef.current, railRef.current, dockRef.current];
     if (!section || !rail || !dockBox) return;
     const measure = () => {
-      const next = { bottom: dockBox.offsetHeight, side: Math.ceil(section.getBoundingClientRect().right - rail.getBoundingClientRect().left) };
-      setCover(prev => (prev.bottom === next.bottom && prev.side === next.side ? prev : next));
+      const [area, box] = [section.getBoundingClientRect(), rail.getBoundingClientRect()];
+      const next = { bottom: dockBox.offsetHeight, side: Math.ceil(area.right - box.left), sideEnd: Math.ceil(box.bottom - area.top) };
+      setCover(prev => (prev.bottom === next.bottom && prev.side === next.side && prev.sideEnd === next.sideEnd ? prev : next));
     };
     measure();
     const observer = new ResizeObserver(measure);

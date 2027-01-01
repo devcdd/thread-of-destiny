@@ -121,8 +121,10 @@ const BARE_CROWN = 6;
 export interface IStageCover {
   bottom: number;
   side: number;
+  /** 오른쪽 줄의 아래 끝. 위에서 잰다 */
+  sideEnd: number;
 }
-const NO_COVER: IStageCover = { bottom: 0, side: 0 };
+export const NO_COVER: IStageCover = { bottom: 0, side: 0, sideEnd: 0 };
 /** 카메라가 걷는 캐릭터를 따라잡는 빠르기. 가까이 볼 때보다 빨라야 캐릭터가 화면 끝까지 앞서 가지 않는다 */
 const FOLLOW_HZ = 1.1;
 /** 걷는 쪽으로 이만큼(초) 앞을 비춘다. 용수철은 움직이는 것을 이 시간만큼 뒤처져 따라가서, 그대로 두면 걷는 동안 버튼에 가린다 */

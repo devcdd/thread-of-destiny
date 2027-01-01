@@ -96,7 +96,7 @@ const openCare = (screen: TScreen, action?: TPetAction): IPerfStage => {
   const stage = pet.createPetStage(own, { onTap: nothing, onRub: nothing, onSay: nothing, onHaptic: nothing, onAnchor: nothing }, false, outside);
   stage.replacePainter(painter, nothing);
   const { HOME_ROOM } = meet;
-  stage.resize(SCREEN.width, SCREEN.height, meet.homeShot(SCREEN.width, SCREEN.height, CLEAR, HOME_ROOM.right - HOME_ROOM.left), "home", { bottom: CLEAR.bottom, side: 0 });
+  stage.resize(SCREEN.width, SCREEN.height, meet.homeShot(SCREEN.width, SCREEN.height, CLEAR, HOME_ROOM.right - HOME_ROOM.left), "home", { bottom: CLEAR.bottom, side: 0, sideEnd: 0 });
   const input = { spec: MOVING.female, home: homeOf(screen), scene: "room" as const, weather: { kind: "clear", night: false, tempC: 18 } as const, mate: MOVING.male, stats: { fullness: 70, energy: 70, happiness: 70 }, staysPut: false, isWaiting: false };
   stage.set(input);
   const layers = [own, screen.canvas];

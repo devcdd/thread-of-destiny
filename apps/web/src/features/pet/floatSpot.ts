@@ -7,14 +7,18 @@ interface IBox {
 
 /**
  * 캐릭터 머리 위에 띄우는 것의 왼쪽 위 자리(px). hudTop은 말풍선과 이름표가 시작하는 높이고, area는 버튼에 가리지 않는 영역이다.
- * 머리 위에 자리가 모자라면 말풍선을 덮는 대신 발밑으로 내린다. 거기도 모자라면 area 맨 위에 둔다
+ * 머리 위에 자리가 모자라면 말풍선을 덮는 대신 발밑으로 내리고, 거기도 모자라면 캐릭터와 말풍선에서 half만큼 떨어진 옆에 둔다. 좁아서 옆에도 못 두면 area 맨 위에 둔다
  */
-export const floatSpotOf = ({ anchor, hudTop, area, width, height, gap }: { anchor: { x: number; bottom: number }; hudTop: number; area: IBox; width: number; height: number; gap: number }) => {
+export const floatSpotOf = ({ anchor, hudTop, area, width, height, half, gap }: { anchor: { x: number; bottom: number }; hudTop: number; area: IBox; width: number; height: number; half: number; gap: number }) => {
   const x = Math.min(Math.max(anchor.x - width / 2, area.left), Math.max(area.left, area.right - width));
   const above = hudTop - gap - height;
   if (above >= area.top) return { x, y: above };
   const below = anchor.bottom + gap;
-  return { x, y: below + height <= area.bottom ? below : area.top };
+  if (below + height <= area.bottom) return { x, y: below };
+  const right = anchor.x + half + gap;
+  if (right + width <= area.right) return { x: right, y: area.top };
+  const left = anchor.x - half - gap - width;
+  return { x: left >= area.left ? left : x, y: area.top };
 };
 
 export interface IFloatPin {

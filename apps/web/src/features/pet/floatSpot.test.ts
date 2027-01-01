@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import { floatSpotOf, pinFloat } from "./floatSpot";
 
 const area = { left: 70, right: 320, top: 110, bottom: 640 };
-const base = { anchor: { x: 195, bottom: 560 }, hudTop: 330, area, width: 90, height: 44, gap: 6 };
+const base = { anchor: { x: 195, bottom: 560 }, hudTop: 330, area, width: 90, height: 44, half: 60, gap: 6 };
 
 describe("floatSpotOf", () => {
   it("말풍선 바로 위 가운데에 둔다", () => {
@@ -18,8 +18,14 @@ describe("floatSpotOf", () => {
     expect(floatSpotOf({ ...base, hudTop: 130 }).y).toBe(566);
   });
 
-  it("발밑도 버튼에 가리면 영역의 맨 위에 둔다", () => {
-    expect(floatSpotOf({ ...base, hudTop: 130, anchor: { x: 195, bottom: 620 } }).y).toBe(area.top);
+  it("발밑도 버튼에 가리면 말풍선 옆에 두고, 오른쪽이 좁으면 왼쪽에 둔다", () => {
+    const wide = { ...base, hudTop: 130, area: { ...area, right: 700 } };
+    expect(floatSpotOf({ ...wide, anchor: { x: 195, bottom: 620 } })).toEqual({ x: 261, y: area.top });
+    expect(floatSpotOf({ ...wide, anchor: { x: 600, bottom: 620 } })).toEqual({ x: 444, y: area.top });
+  });
+
+  it("옆에도 자리가 없으면 영역의 맨 위에 둔다", () => {
+    expect(floatSpotOf({ ...base, hudTop: 130, anchor: { x: 195, bottom: 620 } })).toEqual({ x: 150, y: area.top });
   });
 });
 

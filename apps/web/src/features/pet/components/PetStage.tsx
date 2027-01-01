@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type R
 import { useIsScreenActive } from "@/app/screenStack";
 import { haptic } from "@/shared/lib/haptics";
 import { cx, useIsOverlayOpen } from "@/shared/ui/ui";
-import { createPetStage, type IStageAnchor, type IStageCover, type IStageInput, type TPetStage } from "@/features/pet/petStage";
+import { createPetStage, NO_COVER, type IStageAnchor, type IStageCover, type IStageInput, type TPetStage } from "@/features/pet/petStage";
 import { floatSpotOf, pinFloat, type IFloatPin } from "@/features/pet/floatSpot";
 import { ART_HEIGHT, closeShot, fittingShot, homeShot, MIN_ZOOM, STANDING_HEIGHT, wholeShot, type TFraming } from "@/features/pet/stageView";
 import { HOME_ROOM } from "@/features/pet/room/homePlan";
@@ -25,7 +25,8 @@ const TAG_SLACK = 12;
 const TAIL_INSET = 27;
 /** 떠오르는 수치와 말풍선, 버튼 사이의 틈 */
 const FLOAT_GAP = 6;
-const NO_COVER: IStageCover = { bottom: 0, side: 0 };
+/** 말이 없어도 이만큼은 캐릭터에서 옆으로 떨어뜨린다 */
+const FLOAT_CLEAR = 44;
 
 const NO_CORNERS = { left: 0, right: 0 };
 
@@ -110,7 +111,11 @@ export const PetStage = ({
       if (bubbleRef.current) {
         const half = bubbleWidth / 2 + EDGE;
         const first = size.aside.left + half;
-        const shift = Math.min(Math.max(anchor.x, first), Math.max(first, width - size.aside.right - half)) - anchor.x;
+        const { framing, cover } = handlers.current;
+        // 작은 폰에서는 말풍선이 오른쪽 버튼 줄 높이까지 올라와서 버튼을 덮는다.
+        const isByRail = framing === "home" && !isBelow && y - hudHeight < cover.sideEnd;
+        const right = Math.max(size.aside.right, isByRail ? cover.side : 0);
+        const shift = Math.min(Math.max(anchor.x, first), Math.max(first, width - right - half)) - anchor.x;
         bubbleRef.current.style.transform = `translateX(${shift.toFixed(1)}px)`;
         // 화면 끝에서 말풍선이 밀려도 꼬리는 캐릭터를 가리킨다.
         const reach = Math.max(0, bubbleWidth / 2 - TAIL_INSET);
@@ -125,6 +130,7 @@ export const PetStage = ({
           area: { left: side + EDGE, right: width - side - EDGE, top: limit, bottom: height - bottom },
           width: size.floatWidth,
           height: size.floatHeight,
+          half: Math.max(bubbleWidth / 2, FLOAT_CLEAR),
           gap: FLOAT_GAP,
         });
         // 줄이 바뀌면 폭도 바뀌어서 가운데를 붙든다.
