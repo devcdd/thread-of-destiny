@@ -10,6 +10,8 @@ export { INK } from "./draw.js";
 export { GLASSES } from "./eyewear.js";
 export { HAIR_BACK, HAIR_FRONT } from "./hair.js";
 export const BLUSH = "#ffb3b8";
+// 뜨거운 물에 달아오른 볼
+const FLUSH = "#ff9aa2";
 // 부위 이름을 단 묶음. canvas에서 그릴 때(rig.ts) 이 이름으로 관절을 나눠 움직인다. 이름을 바꾸면 rig.ts도 같이 바꾼다.
 const part = (name, svg) => (svg ? `<g data-part="${name}">${svg}</g>` : "");
 // 멜빵 가슴판. 허리선까지 한 덩어리로 칠해서 바지와 이어 보이게 하고, 테두리는 아래쪽을 비워 둔다.
@@ -346,12 +348,12 @@ export const character = (s) => {
     part("hair-back", back),
     hood ? part("hood-back", hoodBack(hoodColor, bear)) : "",
     legs(skin, s.shoes ?? "#ffffff", s.barefoot),
-    TOPS_AS_DRESS.has(s.top[0]) ? "" : part("bottom", (BOTTOM[s.bottom[0]] ?? BATH_BOTTOM[s.bottom[0]])(s.bottom[1] ?? DENIM_BLUE, s.bottom[2])),
+    TOPS_AS_DRESS.has(s.top[0]) ? "" : part("bottom", (BOTTOM[s.bottom[0]] ?? BATH_BOTTOM[s.bottom[0]])(s.bottom[1] ?? DENIM_BLUE, s.bottom[2], skin)),
     part("torso", (TOP[s.top[0]] ?? BATH_TOP[s.top[0]])(s.top[1], s.top[2], skin, po)),
     s.bottom?.[0] === "overall" && !TOPS_AS_DRESS.has(s.top[0]) ? part("torso", overallBib(s.bottom[1] ?? DENIM_BLUE)) : "",
     hasEars ? part("ear", mirror(C(42, 94, 9, skin))) : "",
     part("head", P(HEAD, skin)),
-    PALE_EYES.has(s.eyes) ? "" : part("cheek", E(66, 106, 9, 5.5, BLUSH, NOSTROKE) + E(134, 106, 9, 5.5, BLUSH, NOSTROKE)),
+    PALE_EYES.has(s.eyes) ? "" : part("cheek", s.flushed ? E(66, 106, 12, 7.4, FLUSH, NOSTROKE) + E(134, 106, 12, 7.4, FLUSH, NOSTROKE) : E(66, 106, 9, 5.5, BLUSH, NOSTROKE) + E(134, 106, 9, 5.5, BLUSH, NOSTROKE)),
     part("eye", FACE.eyes[s.eyes ?? "dot"]() + (s.lashes ? lashes(s.eyes, s.lash) : "")), part("mouth", FACE.mouth[s.mouth ?? "smile"]()), s.glasses ? part("glasses", GLASSES[s.glasses[0]](s.glasses[1] ?? BLACK_RIM)) : "",
     hood ? part("hood-front", hoodFront(hoodColor, `<g transform="translate(0 ${HOOD_DROP[style] ?? 0})">${hair}${lines}</g>`, bear)) : part("hair-front", onHead(hair)),
     hood ? "" : hideHairSeam(back, covered ? "" : style, color, hasEars) + part("hair-line", onHead(lines)) + part("hair-tie", HAIR_TIE[backStyle]?.(tieColor)),

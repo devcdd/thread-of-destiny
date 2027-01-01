@@ -906,12 +906,12 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     hud();
   };
 
-  /** isSoaking이면 몸을 담그고 앉아 눈을 지그시 감는다 */
+  /** isSoaking이면 몸을 담그고 앉아 눈을 지그시 감고 볼이 달아오른다 */
   const dressed = (spec: ICharacterSpec, actor: TActor, isSoaking = false): ICharacterSpec => ({
     ...spec,
     collapsed: false,
     name: "",
-    ...(isSoaking ? { eyes: "smile" } : {}),
+    ...(isSoaking ? { eyes: "smile", flushed: true } : {}),
     ...(actor.face ? FACES[actor.face] : {}),
     ...(actor.act === "kiss" ? { eyes: "smile", mouth: "open" } : {}),
   });

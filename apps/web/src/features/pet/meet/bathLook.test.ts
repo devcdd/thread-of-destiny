@@ -11,6 +11,13 @@ describe("bathLookOf", () => {
     expect(bathLookOf(WORN, true)).toMatchObject({ top: ["towelwrap", expect.any(String), expect.any(String)], bottom: ["none"] });
   });
 
+  it("물에 닿는 긴 뒷머리는 낮게 올려 묶고, 짧은 뒷머리는 그대로 둔다", () => {
+    expect(bathLookOf({ ...WORN, back: ["twintail", "#e8695a"] }, true).back).toEqual(["lowbun", "#e8695a"]);
+    expect(bathLookOf({ ...WORN, back: ["long"] }, false).back?.[0]).toBe("lowbun");
+    expect(bathLookOf({ ...WORN, back: ["bob"] }, true).back).toEqual(["bob"]);
+    expect(bathLookOf(WORN, true).back).toBeUndefined();
+  });
+
   it("신발과 모자, 손에 든 것은 내려놓고 머리와 안경은 그대로 둔다", () => {
     const look = bathLookOf(WORN, false);
     expect(look).toMatchObject({ hair: WORN.hair, glasses: WORN.glasses, hat: ["towel", expect.any(String), expect.any(String)], barefoot: true });
