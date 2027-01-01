@@ -1,4 +1,4 @@
-import { CHEER_VARIANTS, createActor, DUET_VARIANTS, DUO_GAP, LINK_GAP, springTo, type ISpring, type IWorld, type TActor } from "@/features/pet/actor";
+import { CHEER_VARIANTS, createActor, DUET_VARIANTS, DUO_GAP, HOP_BESIDE, LINK_GAP, springTo, type ISpring, type IWorld, type TActor } from "@/features/pet/actor";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { GROUND, HEAD_CENTER, M } from "@/features/pet/body.js";
 import { FACES } from "@/features/pet/expression";
@@ -282,6 +282,9 @@ const LED_REACH = 440;
 const SAY_SECONDS = 3.6;
 /** 이 안에 상대가 있으면 그쪽을 보며 말하고 몸짓한다 */
 const TALK_NEAR = 320;
+/** 폴짝 뛰며 치켜올린 손이 몸 가운데에서 옆으로 나가는 거리와, 양갈래처럼 넓은 머리의 반. 캐릭터 배율을 곱해 쓴다 */
+const HOP_ARM = 70;
+const HOP_HEAD = 45;
 /** 말풍선이 나오고 들어가는 움직임이 이어지는 시간(초) */
 const SAY_EASE = 0.3;
 /** 사진에서 캐릭터의 키 가운데를 네모의 가운데보다 이만큼(네모 높이의 배수) 아래에 둔다. 머리 위의 풍경이 더 많이 담긴다 */
@@ -1137,7 +1140,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     if (!input || iris || (who === "me" ? mySeat : mateSeat) || actor.isSeated || actor.mode !== "free" || (who === "mate" && !isMateHere())) return;
     actor.settle(who === "me" ? myWorld : mateWorld);
     // 삐지면 상대를 등지고 돌아선다.
-    actor.begin(name, undefined, isMateHere() ? sideTo(actor, who === "me" ? mate : me) : 1, undefined, undefined, seed % CHEER_VARIANTS);
+    const other = who === "me" ? mate : me;
+    actor.begin(name, undefined, isMateHere() ? sideTo(actor, other) : 1, undefined, undefined, name === "hop" ? hopVariant(actor, other) : seed % CHEER_VARIANTS);
     wake();
   };
 
@@ -1369,6 +1373,12 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   /** 가까이 있는 상대가 선 쪽. 멀거나 없으면 앞을 보고 한다 */
   const facing = (from: TActor, to: TActor): -1 | 0 | 1 => (isMateHere() && distanceOf(spotOf(from), spotOf(to)) < TALK_NEAR ? sideTo(from, to) : 0);
 
+  /** 뛰기 시작할 때 치켜올린 팔이 상대 머리에 닿을 거리면 그쪽 팔을 접는다. 두 화면이 저마다 보이는 거리로 정한다 */
+  const hopVariant = (from: TActor, to: TActor) => {
+    const reach = (HOP_ARM * from.stature + HOP_HEAD * to.stature) * scaleAt(venue, from.ground);
+    return isMateHere() && Math.hypot(from.x - to.x, from.ground - to.ground) < reach ? HOP_BESIDE : 0;
+  };
+
   const say = (who: "me" | "mate", text: string) => {
     lines[who] = { text, from: time, until: time + SAY_SECONDS };
     const [speaker, listener] = who === "me" ? [me, mate] : [mate, me];
@@ -1402,7 +1412,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         if (playSeatEmote(event.a, "mate")) break;
         mateSeat = undefined;
         mate.settle(mateWorld);
-        onceMateCame(() => mate.begin(event.a, undefined, facing(mate, me) || 1, undefined, undefined, event.n ?? 0));
+        onceMateCame(() => mate.begin(event.a, undefined, facing(mate, me) || 1, undefined, undefined, event.a === "hop" ? hopVariant(mate, me) : (event.n ?? 0)));
         break;
       case "duo":
         // 둘이 같은 때에 서로 불렀으면 비키지 않는 쪽이 건 것으로 맞춘다. 저마다 상대 것으로 바꾸면 두 화면이 서로 다른 것을 한다.
@@ -1637,7 +1647,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         if (me.show) fidgetAt = Math.max(fidgetAt, time + 2);
         else if (!isStill && !isLinked && !hasPlaymate && time > fidgetAt) {
           fidgetAt = time + 5 + Math.random() * 4;
-          mate.begin(Math.random() < 0.5 ? "hop" : "wave", undefined, sideTo(mate, me));
+          mate.begin(Math.random() < 0.5 ? "hop" : "wave", undefined, sideTo(mate, me), undefined, undefined, hopVariant(mate, me));
         }
       }
     }
@@ -2118,7 +2128,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       me.settle(myWorld);
       const isCheer = name === "cheer";
       if (isCheer) lastCheer = (lastCheer + 1 + Math.floor(Math.random() * (CHEER_VARIANTS - 1))) % CHEER_VARIANTS;
-      me.begin(name, undefined, facing(me, mate) || 1, undefined, undefined, isCheer ? lastCheer : 0);
+      me.begin(name, undefined, facing(me, mate) || 1, undefined, undefined, name === "hop" ? hopVariant(me, mate) : isCheer ? lastCheer : 0);
       events.onSend({ k: "act", a: name, ...(isCheer && { n: lastCheer }) });
       wake();
     },

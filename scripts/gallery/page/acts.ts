@@ -1,4 +1,4 @@
-import { CHEER_VARIANTS, DUO_GAP, FIDGET_AFTER, FIDGET_SECONDS, ROUGH_LAND, LINK_GAP, strideSeconds, type IWorld, type TAct, type TActor } from "@/features/pet/actor";
+import { CHEER_VARIANTS, DUO_GAP, FIDGET_AFTER, FIDGET_SECONDS, HOP_BESIDE, ROUGH_LAND, LINK_GAP, strideSeconds, type IWorld, type TAct, type TActor } from "@/features/pet/actor";
 import { CHEEK, CX, hy } from "@/features/pet/body.js";
 import type { TPetAction } from "@/features/pet/api";
 import type { IPoint } from "@/features/pet/ink";
@@ -183,6 +183,7 @@ const soloRowOf = (pet: TPet, act: TSoloAct): ISoloRow =>
 
 const moodClips = (pet: TPet) => [
   ...(["wave", "hop", "dance", "cheer", "show", "land"] as const).map(act => soloClip(soloRowOf(pet, act))),
+  soloClip({ id: "beside-hop", label: "상대 곁에서 그쪽 팔을 접는 폴짝", start: actor => actor.begin("hop", undefined, 1, undefined, undefined, HOP_BESIDE), span: actor => evenly(actor.actLeft) }),
   ...Array.from({ length: CHEER_VARIANTS - 1 }, (_, i) =>
     soloClip({ ...soloRowOf(pet, "cheer"), id: `cheer${i + 1}`, label: `만세 cheer ${i + 1}`, start: actor => actor.begin("cheer", undefined, 1, undefined, undefined, i + 1) }),
   ),

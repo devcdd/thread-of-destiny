@@ -353,6 +353,8 @@ const FIVE_AIR = 0.42;
 const FIVE_STICK = 0.07;
 /** 걷다가 시작하는 동작과 둘이 하는 동작은 이만큼(초) 서서 숨을 고른 뒤에 시작한다. 바로 시작하면 걸음이 멎기도 전에 팔부터 나간다 */
 export const ACT_BEAT = 0.14;
+/** 폴짝의 variant. 상대가 팔이 닿을 만큼 곁에 있어서 그쪽 팔을 접는다 */
+export const HOP_BESIDE = 1;
 /** 혼자 하던 일을 그만둔 뒤에 더 앉아 있거나, 선 채로 쉬는 시간(초) */
 const QUIT_SIT = 4;
 const QUIT_REST = 2.6;
@@ -1255,12 +1257,13 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         target[side > 0 ? "legRy" : "legLy"] = -15 * tuck;
         target[side > 0 ? "legLy" : "legRy"] = -8 * tuck;
         // 팔은 웅크릴 때 뒤로 뺐다가 치켜올리고, 몸이 내려앉은 뒤에 늦게 떨어진다. 한쪽이 조금 늦다.
-        // 만나기에서 상대 곁에 붙어 서서도 뛰니, 상대 쪽 손은 가슴 앞으로 접어서 상대 얼굴에 닿지 않게 한다.
+        // 상대가 곁에 붙어 서 있으면 그쪽 손은 가슴 앞으로 접어서 상대 얼굴에 닿지 않게 한다.
         const swing = (u: number) => track(u, [[0, 0], [leap - 0.03, -1], [leap + 0.17, 1, easeOut], [landed, 0.85], [landed + 0.26, 0]]);
-        for (const [arm, fold, late, out, bent] of [[nearArm, nearFold, 0, 0.42, -2.5], [farArm, farFold, 0.05, 0.5, 2.05]] as const) {
+        const [out, bent] = variant === HOP_BESIDE ? [0.42, -2.5] : [0.5, 2.05];
+        for (const [arm, fold, late, most, turned] of [[nearArm, nearFold, 0, out, bent], [farArm, farFold, 0.05, 0.43, 1.76]] as const) {
           const up = swing(t - late);
-          target[arm] = up < 0 ? -0.14 * up : out * up;
-          target[fold] = up < 0 ? 0.5 * up : bent * up;
+          target[arm] = up < 0 ? -0.14 * up : most * up;
+          target[fold] = up < 0 ? 0.5 * up : turned * up;
         }
         target.turn = side * 0.2 * ease(t / 0.2) * ease(left / 0.25);
         target.pitch = 0.16 * coil - 0.2 * tuck + 0.2 * thud;

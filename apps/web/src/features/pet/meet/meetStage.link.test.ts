@@ -454,6 +454,32 @@ describe("상대 캐릭터와 혼자 하는 미니게임", () => {
     expect(screen.mate.act).toBe("sulk");
   });
 
+  it("폴짝은 상대가 곁에 있을 때만 그쪽 팔을 접고, 뛰는 도중에 멀어져도 바꾸지 않는다", () => {
+    const screen = open("market", true);
+    const { stage, me } = screen;
+    /** 뛰는 동안 두 손이 몸 가운데에서 왼쪽과 오른쪽으로 가장 멀리 나간 거리 */
+    const reachOf = (each = () => {}) => {
+      const far = [0, 0];
+      run(0.8, () => {
+        each();
+        [false, true].forEach((isRight, i) => (far[i] = Math.max(far[i]!, Math.abs(palmOf(me.pose, isRight).x - 100))));
+      });
+      return far as [number, number];
+    };
+    run(4);
+    stage.emote("hop");
+    for (const far of reachOf()) expect(far).toBeGreaterThan(50);
+
+    stage.setPlaymate(true);
+    run(10);
+    expectBeside(screen);
+    stage.emote("hop");
+    const isRight = screen.mate.x > me.x;
+    const [left, right] = reachOf(() => screen.mate.moveTo(screen.mate.x + (isRight ? 8 : -8), screen.mate.ground));
+    expect(isRight ? right : left).toBeLessThan(40);
+    expect(isRight ? left : right).toBeGreaterThan(50);
+  });
+
   it("들어오면서 이어서 하면 다른 장소에서도 옆에 있고, 떠나면 제집으로 돌아가 있다", () => {
     const screen = open("myHome", true);
     screen.stage.setPlaymate(true);
