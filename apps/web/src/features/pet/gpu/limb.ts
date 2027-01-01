@@ -54,12 +54,22 @@ export const createLimb = (gpu: Gpu, sheet: ISheet, { blend, cuff }: Pick<ILimb,
       const b = a + wide;
       indices.set([a, a + 1, b, b, a + 1, b + 1], i);
     }
-  return { ...spriteOf(gpu, sheet, rest, indices, { columns: wide - 1, rows: rows - 1 }), alongs, acrosses };
+  const sprite = { ...spriteOf(gpu, sheet, rest, indices, { columns: wide - 1, rows: rows - 1 }), alongs, acrosses };
+  // 뿌리 아래는 어느 자세에서든 쉬는 팔의 같은 자리를 읽어서 만들 때 한 번만 적는다.
+  for (const [n, along] of alongs.entries()) for (const [column, across] of acrosses.entries()) readFrom(sprite, (ROOT_ROWS + n) * wide + column, along, across);
+  return sprite;
 };
 
 /** 몸에 드리우는 그늘은 어깨에 붙은 데에서 사라졌다가 이 사이에서 나타난다. 어깨부터 드리우면 이음매를 따라 금이 생긴다 */
 const CAST_FROM = 12;
 const CAST_TO = 30;
+
+/** i번째 꼭짓점에 입힐 그림의 자리와, 몸에 드리우는 그늘이 나타난 정도를 적는다. 그늘은 LIMB_SHADE_VERTEX가 a_turn.z에서 읽는다 */
+const readFrom = ({ rest, live }: Pick<ISprite, "rest" | "live">, i: number, along: number, across: number) => {
+  putRest(rest, i, along, across);
+  live[i * 6 + 2] = live[i * 6 + 5] = 1;
+  live[i * 6 + 4] = Math.min(1, Math.max(0, (along - CAST_FROM) / (CAST_TO - CAST_FROM)));
+};
 
 /** 팔의 면을 솔기 너머 몸판 위로 이만큼 겹친다. 맞닿게만 두면 번진 가장자리 사이로 배경이 실금처럼 비친다 */
 const SEAM_LAP = 0.3;
@@ -67,14 +77,15 @@ const SEAM_LAP = 0.3;
 const SEAM_INSET = 0.025;
 
 /** 꼭짓점을 팔의 자세로 옮기고, 아래팔이 시작하고 끝나는 index의 자리를 준다 */
-export const bendLimb = ({ alongs, acrosses, rest, live, mesh }: ILimbSprite, arm: IArm, put: (point: IPoint, out: IPoint) => void) => {
+export const bendLimb = (sprite: ILimbSprite, arm: IArm, put: (point: IPoint, out: IPoint) => void) => {
+  const { alongs, acrosses, rest, live, mesh } = sprite;
   const at = { x: 0, y: 0 };
   const wide = acrosses.length;
   let i = 0;
-  const add = (along: number, across: number, point: IPoint) => {
-    putRest(rest, i, along, across);
+  const add = (point: IPoint) => {
     put(point, at);
-    live.set([at.x, at.y, 1, 0, Math.min(1, Math.max(0, (along - CAST_FROM) / (CAST_TO - CAST_FROM))), 1], i * 6);
+    live[i * 6] = at.x;
+    live[i * 6 + 1] = at.y;
     i += 1;
   };
   const sides = acrosses.map(across => Math.min(1 + ROOT_SPILL, Math.max(-ROOT_SPILL, sideAt(arm, across))));
@@ -86,7 +97,8 @@ export const bendLimb = ({ alongs, acrosses, rest, live, mesh }: ILimbSprite, ar
     const row = rootRowAt(arm, Math.max(SEAM_INSET, n / ROOT_ROWS));
     for (const side of sides) {
       const { along, across, point } = row(side);
-      add(along, across, n > 0 ? point : tucked(seam(side).point));
+      readFrom(sprite, i, along, across);
+      add(n > 0 ? point : tucked(seam(side).point));
     }
   }
   let [fore, last] = [0, ROOT_ROWS + alongs.length - 1];
@@ -94,7 +106,7 @@ export const bendLimb = ({ alongs, acrosses, rest, live, mesh }: ILimbSprite, ar
     if (along < arm.bones.from) fore = ROOT_ROWS + n;
     if (!arm.hasHand && along <= arm.limb.cuff) last = ROOT_ROWS + n;
     const row = boneRowAt(along, arm.bones);
-    for (const across of acrosses) add(along, across, onRow(row, across));
+    for (const across of acrosses) add(onRow(row, across));
   }
   mesh.update(0, rest);
   mesh.update(1, live);
