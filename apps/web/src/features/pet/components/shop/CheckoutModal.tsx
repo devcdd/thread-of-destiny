@@ -49,6 +49,24 @@ export const CheckoutModal = ({
       label={isGift ? "선물할 목록" : isFree ? "담은 목록" : "구매할 목록"}
       title={isGift ? `${paid.length}개를 선물할까요?` : isFree ? `담은 것 ${items.length}개` : `${paid.length}개를 살까요?`}
       onClose={() => !isBusy && onClose()}
+      footer={
+        <>
+          <Button variant="primary" size="lg" disabled={isBusy || left < 0 || (isFree && !useLabel)} onClick={onConfirm} className="w-full">
+            {isFree
+              ? isBusy
+                ? "꾸미는 중"
+                : (useLabel ?? inUseTextOf(items))
+              : left < 0
+                ? `실타래가 ${formatNumber(-left)}개 모자라요`
+                : isBusy
+                  ? isGift
+                    ? "선물하는 중"
+                    : "사는 중"
+                  : `${josa(`${paid.length}개`, "을", "를")} ${isGift ? "선물하기" : `사서 ${useLabel}`}`}
+          </Button>
+          {left < 0 && <PointsShortage onLeave={onClose} onOpenLevel={onOpenLevel} />}
+        </>
+      }
     >
       {isGift && <p className="-mt-1 mb-1 text-[0.85rem] break-keep text-muted">{giftNoteOf(items, partnerName)}</p>}
       <ul className="divide-y divide-line">
@@ -65,7 +83,7 @@ export const CheckoutModal = ({
               aria-label={`${itemLabelOf(item.id)} 빼기`}
               disabled={isBusy}
               onClick={() => onToggle(item.id)}
-              className={cx("-mr-2 flex h-8 shrink-0 items-center rounded-full px-2 text-[0.8rem] text-muted hover:bg-paper active:opacity-60", TAP_AREA_Y)}
+              className={cx("-mr-2 flex h-8 min-w-11 shrink-0 items-center justify-center rounded-full px-2 text-[0.8rem] text-muted hover:bg-paper active:opacity-60", TAP_AREA_Y)}
             >
               빼기
             </button>
@@ -79,20 +97,6 @@ export const CheckoutModal = ({
           <PriceRow label="사고 남는 실타래" value={left} />
         </dl>
       )}
-      <Button variant="primary" size="lg" disabled={isBusy || left < 0 || (isFree && !useLabel)} onClick={onConfirm} className="mt-4 w-full">
-        {isFree
-          ? isBusy
-            ? "꾸미는 중"
-            : (useLabel ?? inUseTextOf(items))
-          : left < 0
-            ? `실타래가 ${formatNumber(-left)}개 모자라요`
-            : isBusy
-              ? isGift
-                ? "선물하는 중"
-                : "사는 중"
-              : `${josa(`${paid.length}개`, "을", "를")} ${isGift ? "선물하기" : `사서 ${useLabel}`}`}
-      </Button>
-      {left < 0 && <PointsShortage onLeave={onClose} onOpenLevel={onOpenLevel} />}
     </Modal>
   );
 };

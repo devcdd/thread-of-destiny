@@ -303,11 +303,28 @@ const MoodPicker = ({
 }) => {
   const [selected, setSelected] = useState(current);
   return (
-    <Modal label="지금 내 상태 고르기" title="지금 내 상태를 골라 주세요" onClose={onClose} dismissible={!isSaving}>
+    <Modal
+      label="지금 내 상태 고르기"
+      title="지금 내 상태를 골라 주세요"
+      onClose={onClose}
+      dismissible={!isSaving}
+      footer={
+        <div className="flex gap-2">
+          {current && (
+            <Button onClick={() => void onPick(null)} disabled={isSaving} className="h-12 flex-1">
+              상태 지우기
+            </Button>
+          )}
+          <Button variant="primary" onClick={() => selected && void onPick(selected)} disabled={!selected || isSaving} className="h-12 flex-[2]">
+            {isSaving ? (isQuiet ? "바꾸는 중" : "알려 주는 중") : isQuiet ? "상태 바꾸기" : "알려 주기"}
+          </Button>
+        </div>
+      }
+    >
       <p className="mb-3 text-[0.85rem] break-keep text-muted">
         고른 상태는 {josa(partnerName, "이", "가")} 키우는 내 캐릭터의 표정과 말로 4시간 동안 보여요. {isQuiet ? "살금살금 모드라 알림은 가지 않아요." : `골라서 알려 주면 ${partnerName}에게 알림이 가요.`}
       </p>
-      <div role="radiogroup" aria-label="지금 상태" className="grid grid-cols-4 gap-2">
+      <div role="radiogroup" aria-label="지금 상태" className="grid grid-cols-4 gap-2 lying:grid-cols-6">
         {MOODS.map(info => (
           <button
             key={info.mood}
@@ -328,16 +345,6 @@ const MoodPicker = ({
             <span className="mt-0.5 text-[0.8rem] leading-tight font-bold whitespace-nowrap">{info.label}</span>
           </button>
         ))}
-      </div>
-      <div className="mt-4 flex gap-2">
-        {current && (
-          <Button onClick={() => void onPick(null)} disabled={isSaving} className="h-12 flex-1">
-            상태 지우기
-          </Button>
-        )}
-        <Button variant="primary" onClick={() => selected && void onPick(selected)} disabled={!selected || isSaving} className="h-12 flex-[2]">
-          {isSaving ? (isQuiet ? "바꾸는 중" : "알려 주는 중") : isQuiet ? "상태 바꾸기" : "알려 주기"}
-        </Button>
       </div>
     </Modal>
   );

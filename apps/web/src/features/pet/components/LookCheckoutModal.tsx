@@ -45,6 +45,14 @@ export const LookCheckoutModal = ({
       label={isColorOnly ? "색 열기" : "사서 입히기"}
       title={ids.length === 1 ? `${josa(itemLabelOf(ids[0]!), "을", "를")} ${verb}까요?` : `${isColorOnly ? "색 " : ""}${ids.length}개를 ${verb}까요?`}
       onClose={() => !isBusy && onClose()}
+      footer={
+        <>
+          <Button variant="primary" size="lg" disabled={isBusy || left < 0} onClick={onConfirm} className="w-full">
+            {left < 0 ? `실타래가 ${formatNumber(-left)}개 모자라요` : isBusy ? "저장하는 중" : isColorOnly ? "색 열고 저장하기" : "사서 입히기"}
+          </Button>
+          {left < 0 && <PointsShortage onLeave={onClose} onOpenLevel={onOpenLevel} />}
+        </>
+      }
     >
       <ul className="divide-y divide-line">
         {clothes.map(id => (
@@ -73,10 +81,6 @@ export const LookCheckoutModal = ({
         <PriceRow label="지금 실타래" value={points} />
         <PriceRow label={isColorOnly ? "열고 남는 실타래" : "사고 남는 실타래"} value={left} />
       </dl>
-      <Button variant="primary" size="lg" disabled={isBusy || left < 0} onClick={onConfirm} className="mt-4 w-full">
-        {left < 0 ? `실타래가 ${formatNumber(-left)}개 모자라요` : isBusy ? "저장하는 중" : isColorOnly ? "색 열고 저장하기" : "사서 입히기"}
-      </Button>
-      {left < 0 && <PointsShortage onLeave={onClose} onOpenLevel={onOpenLevel} />}
     </Modal>
   );
 };
