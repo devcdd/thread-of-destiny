@@ -1,6 +1,8 @@
+import type { ReactNode } from "react";
 import { M } from "./body.js";
 import { fade, FINE, LINE, PEN } from "./draw.js";
-import { inkOfSvg, type IInk } from "./ink";
+import { fadeInks } from "./gpu/propLook";
+import { inkOfNode, inkOfSvg, type IInk } from "./ink";
 
 /**
  * 안무(routine.ts)가 손에 쥐여 주는 물건의 그림. 좌표는 캐릭터 그림판과 같은 크기고 손가락이 닿는 자리가 (0, 0)이다.
@@ -17,6 +19,17 @@ export interface IHeldArt {
 export type TGrip = "pinch" | "wrap" | "cover" | "rest";
 
 const readInks = (svg: string) => inkOfSvg(fade(`<g stroke="${PEN}" stroke-width="${LINE * 1.1}" stroke-linecap="round" stroke-linejoin="round">${svg}</g>`), { wobble: 0 });
+
+/** 장소에 놓인 것과 같은 그림을 손에 쥐여 준다. 좌표와 크기는 장소의 것 그대로라서, carry의 scale에 1 / m.scale을 주면 놓여 있던 크기로 보인다 */
+export const heldNode = (name: string, node: ReactNode): IHeldArt => {
+  let inks: IInk[] | undefined;
+  return {
+    name: `prop-${name}`,
+    get inks() {
+      return (inks ??= fadeInks(inkOfNode(node, { width: 3.4, wobble: 1.2, seed: 7 })).map(ink => (ink.line ? { ...ink, stroke: ink.line.color, width: ink.line.width } : ink)));
+    },
+  };
+};
 
 /** svg에는 선 색을 적지 않아도 갈색 잉크 선이 둘리고, 색은 옷과 살처럼 바랜다. 쓸 때 처음 읽는다 */
 export const heldArt = (name: string, svg: string): IHeldArt => {

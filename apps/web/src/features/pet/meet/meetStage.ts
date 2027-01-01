@@ -3,7 +3,7 @@ import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { GROUND, HEAD_CENTER, M } from "@/features/pet/body.js";
 import { EMPTY_HANDS, FACES, holdingOf, IN_BOWL } from "@/features/pet/petStage";
 import { figureOf } from "@/features/pet/rig";
-import type { IRoutine, TPerformance } from "@/features/pet/routine";
+import { routineFor, type IRoutine, type TPerformance } from "@/features/pet/routine";
 import { createMarks } from "@/features/pet/stageMarks";
 import { statureOf } from "@/features/pet/stature";
 import { bathLookOf } from "./bathLook";
@@ -790,7 +790,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     const [own, world] = [scene, who === "me" ? myWorld : mateWorld];
     return {
       toy,
-      routine,
+      routine: routineFor(routine, value),
       value,
       from: time,
       at,
@@ -828,10 +828,14 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         return;
       }
       // 손이 닿기 전에 연타하면 처음부터 다시 하느라 끝나지 않는다.
-      if (!me.show.isHit) return;
+      if (!me.show.isHit || time - myShowing.from < (routine.busy ?? 0)) return;
     }
+    const besideOf = () => routine.stand?.at?.(scene.roll(toy, myWorld));
+    const beside = besideOf();
     const start = () => {
       if (iris || !scene.verbOf(toy)) return;
+      // 걸어가는 사이에 상대가 사과를 먼저 따서 딸 것이 바뀌었으면 그 밑으로 다시 간다.
+      if (besideOf() !== beside) return playRoutine(toy, routine);
       const from = spotOf(me);
       const value = routine.roll?.({ ...from, scale: me.place.scale }, scene.toyAt(toy), Math.random) ?? scene.roll(toy, myWorld);
       myShowing = showingOf("me", toy, routine, value, from);

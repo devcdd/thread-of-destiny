@@ -59,6 +59,8 @@ export interface IPiece {
   /** 바람에 기우는 정도. 높이 1마다 옆으로 밀리는 거리다 */
   sway?: number;
   isHidden?: boolean;
+  /** 잠깐 그리지 않는 부분의 data-part. 딴 열매나 손에 든 낚싯대다 */
+  taken?: string;
   squash?: ISpring;
 }
 
@@ -170,7 +172,7 @@ export const castOn = (ctx: CanvasRenderingContext2D, x: number, y: number, draw
 export const drawCast = (ctx: CanvasRenderingContext2D, kiln: TStillKiln, piece: IPiece) => {
   if (piece.shadow <= 0 || piece.isHidden) return;
   castOn(ctx, piece.x, piece.y, () => {
-    for (const run of piece.runs) if (!SWAYS[run.part]) kiln.drawShadow(ctx, run.inks);
+    for (const run of piece.runs) if (!SWAYS[run.part] && run.part !== piece.taken) kiln.drawShadow(ctx, run.inks);
   });
 };
 
@@ -181,7 +183,7 @@ export const drawPiece = (ctx: CanvasRenderingContext2D, kiln: TStillKiln, piece
   if (piece.sway) ctx.transform(1, 0, windAt(time, piece.x) * piece.sway, 1, 0, 0);
   if (piece.squash) ctx.scale(1 - piece.squash.p * 0.6, 1 + piece.squash.p);
   for (const run of piece.runs) {
-    if (hidden?.has(run.part)) continue;
+    if (hidden?.has(run.part) || (piece.taken !== undefined && run.part === piece.taken)) continue;
     const sway = SWAYS[run.part];
     if (!sway) {
       kiln.draw(ctx, run.inks, piece.isFlat, piece.catchesSnow);

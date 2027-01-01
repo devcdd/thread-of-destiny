@@ -122,6 +122,7 @@ export interface IScenery {
   toss: (toss: IToss) => () => IPoint | undefined;
   /** 이번 프레임에 카메라가 다가갈 정도(0에서 1)와 비출 가운데, 그쪽으로 옮겨 갈 정도(0에서 1) */
   lens: (close: number, at: IPoint, pan: number) => void;
+  /** 놀 것의 그림을 움직일 값을 놀 것에 넘긴다 */
   tell?: (told: TTold) => void;
   /** 동물의 머리나 등이 지금 있는 자리(장소 좌표). 쓰다듬는 동안 움직인 만큼이 들어 있다 */
   touch?: (part: TTouchPart) => IPoint | undefined;
@@ -184,7 +185,9 @@ export interface IMoves {
   /** 이번 프레임에 손에 쥔 물건. 부르지 않으면 손이 빈다 */
   carry: (hand: THand, art: IHeldArt, how?: ICarry) => void;
   /** 손에 쥔 것을 장소의 바닥으로 던진다. 안무의 effect가 landing이면 떨어질 때 놀 것의 효과가 나니, 껍질처럼 그냥 흘리는 것은 isEffect를 끈다 */
-  toss: (hand: THand, art: IHeldArt, to: { x: number; ground: number }, flight: { arc: number; seconds: number; spin?: number; scale?: number; angle?: number; isEffect?: boolean; tail?: number }) => void;
+  toss: (hand: THand, art: IHeldArt, to: { x: number; ground: number }, flight: { arc: number; seconds: number; spin?: number; scale?: number; angle?: number; isEffect?: boolean; tail?: number; follow?: number }) => void;
+  /** 손에 쥔 것의 한 점이 장소에서 놓이는 자리를 알려 주는 함수. how에는 carry에 준 것과 같은 값을 준다 */
+  held: (hand: THand, point: IPoint, how?: Pick<ICarry, "angle" | "follow" | "scale">) => () => IPoint;
   /** 놀 것의 그림을 프레임마다 움직인다. 부르지 않으면 놀 것이 제 모습으로 돌아간다 */
   tell: (told: TTold) => void;
   /** 그림판의 한 점에서 표시를 낸다. 빠르기는 놀 것 쪽과 아래가 양수다 */
@@ -202,6 +205,8 @@ export interface IRoutine {
   seconds: number;
   /** 손이 닿거나 놓는 때. 이 전에 그만두면 아무 일도 없던 것이 되고, 지나면 그만둬도 효과가 남는다 */
   hit: number;
+  /** 이때까지는 다시 눌러도 처음부터 하지 않는다. 비우면 hit까지다 */
+  busy?: number;
   /** 놀 것의 효과(venueProps의 apply)와 소리를 내는 때. landing이면 던진 것이 떨어질 때다 */
   effect?: "hit" | "landing";
   /** 설 자리. 비우면 손이 닿는 데서 바로 한다 */
@@ -215,7 +220,11 @@ export interface IRoutine {
   /** 손이 닿은 뒤 to에 이르기 전에 다시 누르면 from으로 돌아가 이어서 한다. 효과도 다시 낸다 */
   again?: { from: number; to: number };
   play: (moves: IMoves) => void;
+  /** 모래성처럼 놀 것의 값마다 하는 동작이 다르면, 그 값에서 달라지는 것 */
+  by?: (value: number) => Partial<Pick<IRoutine, "seconds" | "hit" | "play">>;
 }
+
+export const routineFor = (routine: IRoutine, value: number): IRoutine => (routine.by ? { ...routine, ...routine.by(value) } : routine);
 
 /** 안무가 정하는 몸의 채널. actor.ts의 CHANNELS에 있는 이름이다 */
 export type TRoutineChannel =
@@ -402,9 +411,15 @@ export const createPerformance = (routine: IRoutine, scenery: IScenery, side: -1
       shown.held.push({ art, isRight: isRight(hand), angle: side * angle, follow, scale, grip, x, y });
       if (grip !== "rest") aim(named("grip", hand), 1);
     },
-    toss: (hand, art, to, { arc, seconds, spin = 0, scale = 1, angle = 0, isEffect = true, tail = 0.13 }) => {
+    toss: (hand, art, to, { arc, seconds, spin = 0, scale = 1, angle = 0, isEffect = true, tail = 0.13, follow = 1 }) => {
       const palm = palmOf(pose, isRight(hand));
-      flying = scenery.toss({ art, from: stagePoint(palm), ground: standing().ground, to, arc, seconds, angle: palm.angle + side * angle + place.angle, spin: side * spin, scale: scale * place.scale, isEffect, tail });
+      flying = scenery.toss({ art, from: stagePoint(palm), ground: standing().ground, to, arc, seconds, angle: palm.angle * follow + side * angle + place.angle, spin: side * spin, scale: scale * place.scale, isEffect, tail });
+    },
+    held: (hand, point, { angle = 0, follow = 1, scale = 1 } = {}) => () => {
+      const palm = palmOf(pose, isRight(hand));
+      const turned = palm.angle * follow + side * angle;
+      const [x, y] = [point.x * scale, point.y * scale];
+      return stagePoint({ x: palm.x + x * Math.cos(turned) - y * Math.sin(turned), y: palm.y + x * Math.sin(turned) + y * Math.cos(turned) });
     },
     tell: told => scenery.tell?.(told),
     emit: (mark, at, { vx = 0, ...rest } = {}) => {
