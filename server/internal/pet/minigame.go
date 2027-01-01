@@ -14,7 +14,7 @@ import (
 	"thread-of-destiny/server/internal/httpx"
 )
 
-// 미니게임은 만나기에서 같은 장소에 있는 두 사람이 번갈아 하는 놀이다. 한 사람이 하자고 하고 상대가 받으면 시작한다.
+// 미니게임은 만나기에서 같은 장소에 있는 두 사람이 번갈아 두거나 동시에 고르는 놀이다. 한 사람이 하자고 하고 상대가 받으면 시작한다.
 // 캐릭터의 자리와 달리 한 번이라도 어긋나면 두 화면의 판이 달라져서, 판은 서버에 하나만 두고 차례와 승패도 여기서 정한다.
 // 만나기처럼 메모리에만 둔다. 서버를 다시 켜면 하던 판은 없어진다.
 // 상대가 만나기에 없을 때는 상대 캐릭터와 혼자 할 수 있다. 상대 캐릭터의 수는 minigame_bot.go가 고르고, 언제 둘지는 화면이 정한다.
@@ -66,9 +66,11 @@ type minigameTable struct {
 	at   time.Time
 	// 지난 판에서 먼저 한 사람. 다음 판은 다른 사람이 먼저 한다.
 	first string
-	wins  map[string]int
-	why   string
-	whyBy string
+	// 아직 내지 않은 이심전심의 문제. 이어서 여러 판을 해도 다 낼 때까지는 같은 문제가 나오지 않는다.
+	questions [][2]string
+	wins      map[string]int
+	why       string
+	whyBy     string
 }
 
 type minigameRoom struct {
@@ -95,7 +97,8 @@ type minigameState struct {
 	// 상대 캐릭터와 혼자 하는 판인지
 	Solo bool `json:"solo"`
 	// 보는 사람의 번호. 받기 전에는 1이면 내가 하자고 한 것이다.
-	Me     int   `json:"me"`
+	Me int `json:"me"`
+	// 지금 둘 사람. 동시에 고르는 게임에서는 내가 아직 고르지 않았으면 나고, 골랐으면 상대다.
 	Turn   int   `json:"turn"`
 	Cells  []int `json:"cells"`
 	Faces  []int `json:"faces,omitempty"`
@@ -103,6 +106,8 @@ type minigameState struct {
 	Last   int   `json:"last"`
 	Line   []int `json:"line,omitempty"`
 	Winner int   `json:"winner"`
+	// 동시에 고르는 게임에만 있다.
+	Picks *minigamePicks `json:"picks,omitempty"`
 	// 이번에 만나서 내가 이긴 수와 상대가 이긴 수
 	Wins [2]int `json:"wins"`
 }
@@ -148,7 +153,7 @@ func (t *minigameTable) isLive() bool {
 }
 
 func (t *minigameTable) isBotTurn() bool {
-	return t.status() == minigamePlaying && t.game.players[t.game.board.turn-1] == minigameBot
+	return t.status() == minigamePlaying && t.game.board.awaits(slices.Index(t.game.players[:], minigameBot)+1)
 }
 
 func (t *minigameTable) clear(why, by string) {
@@ -180,7 +185,8 @@ func (t *minigameTable) viewOf(userID string) minigameView {
 		state.Me = 2
 	}
 	if b := g.board; b != nil {
-		state.Turn, state.Cells, state.Faces, state.Open, state.Last, state.Line, state.Winner = b.turn, append([]int{}, b.cells...), b.shownFaces(), append([]int(nil), b.open...), b.last, b.line, b.winner
+		state.Turn, state.Picks = b.turnFor(state.Me), b.picksFor(state.Me)
+		state.Cells, state.Faces, state.Open, state.Last, state.Line, state.Winner = append([]int{}, b.cells...), b.shownFaces(), append([]int(nil), b.open...), b.last, b.line, b.winner
 	}
 	view.Game = state
 	return view
@@ -388,12 +394,31 @@ func (t *minigameTable) play(player string, at int) error {
 
 func (t *minigameTable) start() error {
 	g := t.game
+	if isPickGame(g.kind) {
+		// 먼저 하는 사람이 없는 게임이라 first를 바꾸지 않는다. 바꾸면 다음 오목을 지난번에 먼저 한 사람이 또 먼저 한다.
+		g.board = newBoard(g.kind, rand.Shuffle)
+		if g.kind == gameSame {
+			g.board.questions = t.drawQuestions()
+		}
+		return nil
+	}
 	if t.first == "" && rand.IntN(2) == 0 || t.first == g.players[0] {
 		g.players[0], g.players[1] = g.players[1], g.players[0]
 	}
 	t.first = g.players[0]
 	g.board = newBoard(g.kind, rand.Shuffle)
 	return nil
+}
+
+// drawQuestions는 이심전심 한 판에 낼 문제를 뽑는다.
+func (t *minigameTable) drawQuestions() [][2]string {
+	if len(t.questions) < sameRounds {
+		t.questions = slices.Clone(sameQuestions)
+		rand.Shuffle(len(t.questions), func(i, j int) { t.questions[i], t.questions[j] = t.questions[j], t.questions[i] })
+	}
+	drawn := t.questions[:sameRounds]
+	t.questions = t.questions[sameRounds:]
+	return drawn
 }
 
 // leave는 userID가 만나기에서 나갔을 때 주고받던 초대를 거둔다. 하던 판은 돌아와서 이어 하게 남긴다. 거뒀으면 상대가 볼 것을 돌려준다.

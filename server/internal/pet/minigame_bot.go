@@ -26,8 +26,15 @@ func botMove(b *minigameBoard, seen map[int]bool, roll func() float64) int {
 		return botCard(b, seen, roll)
 	case gameFour:
 		return botLine(b, fourCols, fourRun, fourLandings(b.cells), roll) % fourCols
+	case gameRps, gameSame:
+		return botPick(pickOptions(b.kind), roll)
 	}
 	return botLine(b, omokSize, omokRun, omokSpots(b.cells), roll)
+}
+
+// botPick은 동시에 고르는 게임에서 아무것이나 고른다. 사람이 먼저 고른 것을 보고 고를 수 없게 판을 받지 않는다.
+func botPick(options int, roll func() float64) int {
+	return int(roll() * float64(options))
 }
 
 // botLine은 spots 가운데 둘 칸을 고른다.

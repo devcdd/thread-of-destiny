@@ -12,6 +12,9 @@ const (
 	gameCards = "cards"
 	gameOmok  = "omok"
 	gameFour  = "four"
+	// 아래 둘은 번갈아 두지 않고 둘이 동시에 고른다(isPickGame).
+	gameRps  = "rps"
+	gameSame = "same"
 )
 
 const (
@@ -25,6 +28,11 @@ const (
 	fourCols = 7
 	fourRows = 6
 	fourRun  = 4
+
+	// 비긴 판까지 평균 여섯 번 남짓 내서 30초 안팎에 끝난다.
+	rpsWins = 3
+	// 이심전심 한 판에 내는 문제의 수
+	sameRounds = 5
 )
 
 // minigameBoard는 게임 하나의 판이다. 두 사람은 1과 2로 부르고, 1이 먼저 한다.
@@ -44,15 +52,43 @@ type minigameBoard struct {
 	winner int
 	// 이긴 줄
 	line []int
+	// 동시에 고르는 게임에서 1번과 2번이 이번에 고른 것. 아직이면 -1이다. 둘 다 고르면 rounds로 옮긴다.
+	picks [2]int
+	// 둘 다 골라서 공개된 것
+	rounds []minigameRound
+	// 이심전심의 문제마다 두 보기
+	questions [][2]string
 }
 
+// minigameRound는 둘이 동시에 골라서 공개된 한 번이다.
+type minigameRound struct {
+	Picks [2]int `json:"picks"`
+	// 이번에 이긴 사람. 비겼거나 겨루지 않는 이심전심이면 0이다.
+	Winner int `json:"winner"`
+}
+
+var noPicks = [2]int{-1, -1}
+
 func isMinigame(kind string) bool {
-	return kind == gameCards || kind == gameOmok || kind == gameFour
+	return kind == gameCards || kind == gameOmok || kind == gameFour || isPickGame(kind)
+}
+
+// isPickGame은 차례 없이 둘이 동시에 고르고 함께 공개하는 게임인지다.
+func isPickGame(kind string) bool {
+	return kind == gameRps || kind == gameSame
+}
+
+// pickOptions는 동시에 고르는 게임에서 고를 수 있는 것의 수다. 가위바위보는 가위, 바위, 보를 0, 1, 2로 적는다.
+func pickOptions(kind string) int {
+	if kind == gameRps {
+		return 3
+	}
+	return 2
 }
 
 // newBoard는 빈 판을 만든다. shuffle은 rand.Shuffle과 같은 모양이고, 테스트에서 카드 순서를 정할 때 바꾼다.
 func newBoard(kind string, shuffle func(n int, swap func(i, j int))) *minigameBoard {
-	b := &minigameBoard{kind: kind, turn: 1, last: -1}
+	b := &minigameBoard{kind: kind, turn: 1, last: -1, picks: noPicks}
 	switch kind {
 	case gameOmok:
 		b.cells = make([]int, omokSize*omokSize)
@@ -72,10 +108,32 @@ func newBoard(kind string, shuffle func(n int, swap func(i, j int))) *minigameBo
 	return b
 }
 
-// play는 who가 at에 둔다. at은 칸 번호이고, 사목만 떨어뜨릴 줄 번호다.
+// awaits는 who가 두거나 고를 차례인지다. 동시에 고르는 게임에서는 둘 다 그럴 수 있다.
+func (b *minigameBoard) awaits(who int) bool {
+	if isPickGame(b.kind) {
+		return b.picks[who-1] < 0
+	}
+	return b.turn == who
+}
+
+// turnFor는 who의 화면에 알려 줄 차례다. 동시에 고르는 게임에서는 내가 아직 고르지 않았으면 내 차례고, 골랐으면 상대 차례다.
+func (b *minigameBoard) turnFor(who int) int {
+	switch {
+	case !isPickGame(b.kind):
+		return b.turn
+	case b.awaits(who):
+		return who
+	}
+	return 3 - who
+}
+
+// play는 who가 at에 둔다. at은 칸 번호이고, 사목은 떨어뜨릴 줄 번호, 동시에 고르는 게임은 고른 것의 번호다.
 func (b *minigameBoard) play(who, at int) error {
 	if b.over {
 		return errMinigameOver
+	}
+	if isPickGame(b.kind) {
+		return b.pick(who, at)
 	}
 	if b.turn != who {
 		return httpx.Error(http.StatusConflict, "아직 내 차례가 아니에요")
@@ -147,6 +205,69 @@ func (b *minigameBoard) flip(at int) error {
 		}
 	}
 	return nil
+}
+
+// pick은 who가 고른 것을 받아 두고, 둘 다 골랐으면 공개하고 다음으로 넘어간다.
+func (b *minigameBoard) pick(who, at int) error {
+	if !b.awaits(who) {
+		return httpx.Error(http.StatusConflict, "이미 골랐어요")
+	}
+	if at < 0 || at >= pickOptions(b.kind) {
+		return httpx.Error(http.StatusConflict, "고를 수 없는 것이에요")
+	}
+	b.picks[who-1] = at
+	if b.awaits(3 - who) {
+		return nil
+	}
+	round := minigameRound{Picks: b.picks}
+	if b.kind == gameRps {
+		round.Winner = rpsWinner(b.picks[0], b.picks[1])
+	}
+	b.rounds, b.picks = append(b.rounds, round), noPicks
+	if b.kind == gameSame {
+		b.over = len(b.rounds) == sameRounds
+	} else if round.Winner != 0 && b.roundsWonBy(round.Winner) == rpsWins {
+		b.over, b.winner = true, round.Winner
+	}
+	return nil
+}
+
+// rpsWinner는 이긴 사람이 1번인지 2번인지고, 비겼으면 0이다. 가위, 바위, 보의 차례로 바로 앞의 것을 이긴다.
+func rpsWinner(first, second int) int {
+	return (first - second + 3) % 3
+}
+
+func (b *minigameBoard) roundsWonBy(who int) int {
+	count := 0
+	for _, round := range b.rounds {
+		if round.Winner == who {
+			count++
+		}
+	}
+	return count
+}
+
+// minigamePicks는 동시에 고르는 게임에서 한 사람이 보는 것이다.
+type minigamePicks struct {
+	// 이번에 1번과 2번이 골랐는지
+	Ready [2]bool `json:"ready"`
+	// 보는 사람이 이번에 고른 것. 아직이면 -1이다. 상대가 무엇을 골랐는지는 둘 다 골라 rounds에 들어간 뒤에만 보인다.
+	Mine   int             `json:"mine"`
+	Rounds []minigameRound `json:"rounds"`
+	// 지금까지 나온 문제. 마지막이 지금 고를 문제다.
+	Questions [][2]string `json:"questions,omitempty"`
+}
+
+func (b *minigameBoard) picksFor(who int) *minigamePicks {
+	if !isPickGame(b.kind) {
+		return nil
+	}
+	return &minigamePicks{
+		Ready:     [2]bool{!b.awaits(1), !b.awaits(2)},
+		Mine:      b.picks[who-1],
+		Rounds:    append([]minigameRound{}, b.rounds...),
+		Questions: b.questions[:min(len(b.rounds)+1, len(b.questions))],
+	}
 }
 
 func (b *minigameBoard) cardsOf(who int) int {

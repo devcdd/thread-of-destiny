@@ -116,6 +116,9 @@ func TestBotUsesOnlyCardsItRemembers(t *testing.T) {
 
 // randomMove는 둘 수 있는 자리 가운데 아무 데나 고른다.
 func randomMove(b *minigameBoard, r *rand.Rand) int {
+	if isPickGame(b.kind) {
+		return r.IntN(pickOptions(b.kind))
+	}
 	spots := emptyCells(b.cells)
 	if b.kind == gameFour {
 		spots = fourLandings(b.cells)
@@ -207,7 +210,8 @@ func TestSoloStartsAloneAndStaysPrivate(t *testing.T) {
 	send(a.HandleLeaveMeet, http.MethodDelete, a.you, "")
 	yours := a.Changes.Subscribe(*a.you.CoupleID, "your-phone", a.you.ID, false)
 	a.refuse(a.me, `{"do":"solo","kind":"chess"}`, http.StatusBadRequest)
-	for _, kind := range []string{gameCards, gameOmok, gameFour} {
+	games := []string{gameCards, gameOmok, gameFour, gameRps, gameSame}
+	for _, kind := range games {
 		view := a.playSolo(kind)
 		if !view.Game.Solo || view.Game.Kind != kind || view.Game.Status != minigameOver {
 			t.Fatalf("%+v", view.Game)
@@ -221,7 +225,7 @@ func TestSoloStartsAloneAndStaysPrivate(t *testing.T) {
 	if got := a.beat(a.you, "park"); got.Game != nil {
 		t.Fatalf("혼자 하는 판이 상대에게 보입니다: %+v", got.Game)
 	}
-	if got := a.beat(a.me, "park").Game; got == nil || got.Wins[0]+got.Wins[1] > 3 || got.Wins[0]+got.Wins[1] == 0 {
+	if got := a.beat(a.me, "park").Game; got == nil || got.Wins[0]+got.Wins[1] > len(games)-1 || got.Wins[0]+got.Wins[1] == 0 {
 		t.Fatalf("이긴 수를 잘못 셌습니다: %+v", got)
 	}
 }
