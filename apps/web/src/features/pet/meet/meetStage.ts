@@ -1103,6 +1103,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     const showing = showingOf("mate", toy, routine, value, at);
     mateShowing = showing;
     const start = () => {
+      // 걸어오는 사이에 그만뒀거나 다른 안무로 넘어갔으면 되살리지 않는다.
+      if (mateShowing !== showing) return;
       perform("mate", showing, value);
       yieldSpot(id);
     };
@@ -1116,7 +1118,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   const checkShowings = () => {
     if (myShowing && me.show !== myShowing.show) myShowing = undefined;
     // 아직 걸어가는 중이면 가던 데가 바뀌었는지로 안다. 소식이 온 사이에 옆으로 비켜 선 만큼은 봐준다.
-    if (mateShowing && (mateShowing.show ? mate.show !== mateShowing.show : distanceOf(mate.heading ?? spotOf(mate), mateShowing.at) > 12 || (!mate.isWalking && mate.lift < 1))) {
+    if (mateShowing && (mateShowing.show ? mate.show !== mateShowing.show : distanceOf(mate.heading ?? spotOf(mate), mateShowing.at) > 12 || (!mate.heading && mate.lift < 1))) {
       stopShowing(mateShowing);
       mateShowing = undefined;
     }

@@ -408,6 +408,22 @@ describe("이어지는 안무", () => {
     expect(screen.me.act).toBeUndefined();
   });
 
+  it("앉아 있던 상대가 일어난 소식과 같이 시작해도 마쳤다는 소식에 마친다", () => {
+    const camp = OUTDOORS.camp;
+    const [log, guitar] = [camp.seats.find(({ id }) => id === "log")!, camp.toys.find(({ id }) => id === "guitar")!];
+    const screen = open("camp", { x: 400, ground: 780 });
+    screen.stage.remote({ v: "camp", x: log.x + log.slots[0]!, g: log.ground, s: log.id, slot: 0 });
+    run(3);
+    expect(screen.mate.isSeated).toBe(true);
+    const state = { v: "camp", x: guitar.x - 50, g: guitar.ground + 6 } as const;
+    screen.stage.remote(state, [{ k: "toy", id: "guitar", v: 1 }]);
+    run(6);
+    expect(screen.mate.show?.isLooping).toBe(true);
+    screen.stage.remote(state, [{ k: "done", id: "guitar" }]);
+    run(5);
+    expect(screen.mate.act).toBeUndefined();
+  });
+
   it("상대가 마쳤다는 소식을 받으면 상대 캐릭터도 마친다", () => {
     const screen = open("park", { x: 1100, ground: 780 });
     const state = { v: "park", x: SHORE.x, g: SHORE.ground } as const;

@@ -437,6 +437,8 @@ interface IJump {
   seat?: "sit" | "rise";
   /** 혼자 할 일을 하러 자리에 앉는 것이다 */
   isErrand?: boolean;
+  /** 일어난 뒤에 걸어갈 마지막 자리 */
+  heading?: { x: number; ground: number };
   then?: () => void;
 }
 
@@ -957,6 +959,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       // 손을 잡은 상대는 프레임마다 다시 불러서, 일어나던 중이면 처음부터 다시 일어나지 않고 갈 데만 바꾼다.
       if (jump?.lift === 0) jump.then = go;
       else riseTo({ x, ground: Math.max(clearOf(ground), first.ground) }, 0.46, go);
+      jump!.heading = to;
       return;
     }
     goal = next;
@@ -3190,9 +3193,9 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     get footfall(): { x: number; ground: number } {
       return gait.fallen;
     },
-    /** 걸어가는 마지막 자리 */
+    /** 걸어가는 마지막 자리. 앉은 자리에서 일어나는 동안에도 일어나서 갈 자리를 알려 준다 */
     get heading() {
-      return goal && (goal.via.at(-1) ?? goal);
+      return goal ? (goal.via.at(-1) ?? goal) : jump?.heading;
     },
     /** 지금 걷는 빠르기. 서 있으면 0이다 */
     get speed() {
