@@ -4,7 +4,7 @@ import { M, q } from "./body.js";
 import { clipped, fine, FINE, flat, flip, P, part } from "./draw.js";
 import { armSkin, hand, tube } from "./skin.js";
 
-const { nl, nw, ys, sw, torso, yw, yh, hw, ww, ua, L, yk } = M;
+const { nl, nw, ys, sw, torso, yw, yh, hw, ww, ua, ease, L, yk } = M;
 
 /**
  * 옷의 품. 가로는 가운데에서 잰 거리다.
@@ -12,10 +12,10 @@ const { nl, nw, ys, sw, torso, yw, yh, hw, ww, ua, L, yk } = M;
  * loose 소매가 팔보다 남는 품, band 밑단을 조인 단의 높이
  */
 export const FIT = {
-  slim: { neck: nw * 1.6, seam: [sw - ua * 0.7, ys + ua * 0.25], pit: [sw - ua * 1.85, ys + torso * 0.21], side: ww * 1.14, hem: [hw * 1.05, yh + torso * 0.01], loose: 0.45 },
-  tee: { neck: nw * 1.75, seam: [sw - ua * 0.45, ys + ua * 0.2], pit: [sw - ua * 1.55, ys + torso * 0.27], side: sw * 0.97, hem: [hw * 1.12, yh + torso * 0.01], loose: 0.9 },
-  loose: { neck: nw * 1.75, seam: [sw - ua * 0.2, ys + ua * 0.3], pit: [sw - ua * 1.15, ys + torso * 0.3], side: sw * 1.02, hem: [hw * 1.25, yh + torso * 0.13], loose: ua * 0.55 },
-  long: { neck: nw * 1.75, seam: [sw - ua * 0.2, ys + ua * 0.3], pit: [sw - ua * 1.15, ys + torso * 0.3], side: sw * 1.04, hem: [hw * 1.36, yk - L * 0.05], loose: ua * 0.6 },
+  slim: { neck: nw * 1.6, seam: [sw - ua * 0.55, ys + ua * 0.25], pit: [sw - ua * 1.62, ys + torso * 0.21], side: ww * 1.14, hem: [hw * 1.05, yh + torso * 0.01], loose: 0.45 },
+  tee: { neck: nw * 1.75, seam: [sw - ua * 0.35, ys + ua * 0.2], pit: [sw - ua * 1.45, ys + torso * 0.27], side: sw * 0.97, hem: [hw * 1.12, yh + torso * 0.01], loose: 0.9 },
+  loose: { neck: nw * 1.75, seam: [sw - ua * 0.15, ys + ua * 0.3], pit: [sw - ua * 1.05, ys + torso * 0.3], side: sw * 1.02, hem: [hw * 1.25, yh + torso * 0.13], loose: ease * 0.55 },
+  long: { neck: nw * 1.75, seam: [sw - ua * 0.15, ys + ua * 0.3], pit: [sw - ua * 1.05, ys + torso * 0.3], side: sw * 1.04, hem: [hw * 1.36, yk - L * 0.05], loose: ease * 0.6 },
 };
 
 /** 옷에 지는 그늘. 무늬 위에 얹으니 불투명한 shadeOf 대신 같은 색을 옅게 겹쳐서 무늬가 비치게 한다 */

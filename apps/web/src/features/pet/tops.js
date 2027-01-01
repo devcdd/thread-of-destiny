@@ -73,7 +73,7 @@ const SNUG = { ...FIT.slim, pit: FIT.tee.pit, side: FIT.tee.side };
 const long = (c, c2, skin, po) => shirt(SNUG, c) + arms(po, skin, sleeve(SNUG, c, { to: LONG })) + neckBand(SNUG, c);
 
 // 목과 겨드랑이를 깊게 파고 가장자리에 단을 두른 민소매
-const TANK = { ...FIT.slim, neck: nw * 1.42, seam: [sw * 0.7, ys + 0.2], pit: [sw - ua * 1.7, ys + torso * 0.2], side: sw * 0.95 };
+const TANK = { ...FIT.slim, neck: nw * 1.42, seam: [sw * 0.7, ys + 0.2], pit: [sw - ua * 1.54, ys + torso * 0.2], side: sw * 0.95 };
 const TANK_DIP = ys + torso * 0.3;
 const tank = (c, c2, skin, po) => {
   const trim = fine(`M${q(-TANK.neck - 1.5, ys)} Q${q(0, TANK_DIP + 3.4)} ${q(TANK.neck + 1.5, ys)}`, 0.6);

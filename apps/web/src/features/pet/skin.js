@@ -28,16 +28,16 @@ export const neck = (skin) => flat(NECK, skin) + clipped(NECK, flat(CHIN_SHADE, 
 /** 옷 밖으로 드러나는 어깨와 가슴. 민소매나 수건 차림의 밑에 깐다 */
 export const chest = (skin) => {
   const d =
-    `M${q(-nw * 1.12, ys - 0.5)} C${q(-sw * 0.7, ys - 0.2)} ${q(-sw * 0.98, ys + 0.6)} ${q(-sw + ua * 0.1, ys + ua * 1.5)} L${q(-sw + ua * 1.9, ys + armL * 0.16)} C${q(-sw * 0.8, yw - torso * 0.12)} ${q(-ww, yw - torso * 0.06)} ${q(-ww, yw)} ` +
+    `M${q(-nw * 1.12, ys - 0.5)} C${q(-sw * 0.7, ys - 0.2)} ${q(-sw * 0.98, ys + 0.6)} ${q(-sw + ua * 0.1, ys + ua * 1.5)} L${q(-sw + ua * 1.65, ys + armL * 0.16)} C${q(-sw * 0.8, yw - torso * 0.12)} ${q(-ww, yw - torso * 0.06)} ${q(-ww, yw)} ` +
     `C${q(-ww, yw + torso * 0.14)} ${q(-hw, yh - torso * 0.1)} ${q(-hw, yh)} L${q(hw, yh)} C${q(hw, yh - torso * 0.1)} ${q(ww, yw + torso * 0.14)} ${q(ww, yw)} ` +
-    `C${q(ww, yw - torso * 0.06)} ${q(sw * 0.8, yw - torso * 0.12)} ${q(sw - ua * 1.9, ys + armL * 0.16)} L${q(sw - ua * 0.1, ys + ua * 1.5)} C${q(sw * 0.98, ys + 0.6)} ${q(sw * 0.7, ys - 0.2)} ${q(nw * 1.12, ys - 0.5)}`;
+    `C${q(ww, yw - torso * 0.06)} ${q(sw * 0.8, yw - torso * 0.12)} ${q(sw - ua * 1.65, ys + armL * 0.16)} L${q(sw - ua * 0.1, ys + ua * 1.5)} C${q(sw * 0.98, ys + 0.6)} ${q(sw * 0.7, ys - 0.2)} ${q(nw * 1.12, ys - 0.5)}`;
   // 위쪽을 닫지 않고 그어야 목을 가로지르는 선이 생기지 않는다
   return flat(d, skin) + P(d) + fine(`M${q(-nw * 0.9, ys + 2.2)} Q${q(-nw * 0.3, ys + 3.2)} ${q(-0.6, ys + 2.4)} M${q(nw * 0.9, ys + 2.2)} Q${q(nw * 0.3, ys + 3.2)} ${q(0.6, ys + 2.4)}`, 0.45);
 };
 
 const lerp = (p, r, t) => [p[0] + (r[0] - p[0]) * t, p[1] + (r[1] - p[1]) * t];
 const toRight = ([x, y]) => [CX - x, y];
-const SHOULDER_BONE = [sw - ua, ys + ua * 0.9];
+const SHOULDER_BONE = [sw - ua * 0.8, ys + ua * 0.8];
 /** 팔의 굵기. 0이 어깨, 1이 팔꿈치, 2가 손목이다 */
 const RADII = [[0, ua * 1.2], [0.35, ua * 1.08], [0.7, ua * 0.94], [1, ea], [1.3, ea * 1.05], [2, wr]];
 const radiusAt = (u) => {
@@ -100,7 +100,7 @@ export const tube = (pose, { to = 2, loose = 0, seam, pit, flare = 0, from }) =>
 };
 
 /** 맨팔이 몸통에 붙는 겨드랑이와 어깨 위쪽 끝 */
-export const ARMPIT = [sw - ua * 2, ys + armL * 0.14];
+export const ARMPIT = [sw - ua * 1.8, ys + armL * 0.14];
 export const SHOULDER_TOP = [sw - ua * 0.2, ys + 0.4];
 /**
  * 오른팔 살갗. 옷이 어깨를 덮지 않으면 isBare를 준다. 그러면 upper가 어깨에서 시작해 겨드랑이에서 끝나는 열린 path가 되고 rig가 소매처럼 읽는다.

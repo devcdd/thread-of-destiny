@@ -26,16 +26,18 @@ const yh = ys + torso * 0.84;
 const ww = sw * 0.76;
 const hw = sw * 0.91;
 
-const ua = sw * 0.16;
+const ua = sw * 0.205;
 const ea = ua * 0.84;
-const wr = ua * 0.6;
+const wr = ua * 0.59;
+// 옷의 품은 팔의 굵기(ua)와 따로 잰다. 같이 키우면 두꺼운 겉옷의 소매가 팔보다 더 부푼다.
+const ease = sw * 0.16;
 const armL = torso;
-const ex = sw * 1.05;
+const ex = sw * 1.07;
 const ye = ys + armL * 0.5;
-const wx = sw * 1.16;
+const wx = sw * 1.175;
 const ywr = ys + armL * 0.98;
 const hl = Math.max(h * (0.3 - 0.04 * round), torso * 0.17);
-const hd = wr * 3;
+const hd = wr * 2.6;
 
 const hipX = hw * 0.5;
 const th = hw * 0.47;
@@ -57,11 +59,11 @@ const ecy = CROWN + h * (0.612 + 0.01 * round);
  * 그림에 쓰는 치수. 이름은 짧게 적고 뜻은 아래와 같다.
  * h 머리 높이, a 머리 너비의 반, chin 턱 끝, nl 목 길이, nw 목 너비의 반, ys 어깨선, sw 어깨 너비의 반
  * torso 어깨에서 가랑이까지, yw 허리, yh 골반, yc 가랑이, ww 허리 너비의 반, hw 골반 너비의 반, L 다리 길이
- * ua, ea, wr 위팔, 팔꿈치, 손목의 굵기의 반. ex, ye 팔꿈치 자리, wx, ywr 손목 자리, armL 팔 길이, hl, hd 손의 길이와 너비
+ * ua, ea, wr 위팔, 팔꿈치, 손목의 굵기의 반, ease 옷의 품을 재는 단위. ex, ye 팔꿈치 자리, wx, ywr 손목 자리, armL 팔 길이, hl, hd 손의 길이와 너비
  * hipX 다리 가운데, th, kn, cf, an 허벅지, 무릎, 종아리, 발목의 굵기의 반. kx, yk 무릎 자리, ax, ya 발목 자리, footH 발 높이
  * ew, eh 눈의 너비와 높이, ecx, ecy 눈 가운데
  */
-export const M = { h, a, chin, round, nl, nw, ys, sw, torso, yw, yh, yc, ww, hw, L, ua, ea, wr, ex, ye, wx, ywr, armL, hl, hd, hipX, th, kn, cf, an, kx, yk, ax, ya, footH, ew, eh, ecx, ecy };
+export const M = { h, a, chin, round, nl, nw, ys, sw, torso, yw, yh, yc, ww, hw, L, ua, ea, wr, ease, ex, ye, wx, ywr, armL, hl, hd, hipX, th, kn, cf, an, kx, yk, ax, ya, footH, ew, eh, ecx, ecy };
 
 /** 머리 높이의 k배만큼 정수리에서 내려온 y */
 export const hy = (k) => CROWN + h * k;
@@ -72,7 +74,7 @@ export const HEAD_CENTER = [CX, CROWN + h * 0.5];
 /** 고개를 기울이고 끄덕이는 중심. 턱 바로 밑이다 */
 export const NECK = [CX, chin + nl * 0.2];
 /** 팔이 도는 어깨 관절. 왼쪽 것이고 오른쪽은 뒤집어 쓴다 */
-export const SHOULDER = [CX - sw + ua * 0.9, ys + ua * 0.9];
+export const SHOULDER = [CX - sw + ua * 0.8, ys + ua * 0.8];
 export const ELBOW = [CX - ex, ye];
 
 const handAt = (wrist, toward, far) => {

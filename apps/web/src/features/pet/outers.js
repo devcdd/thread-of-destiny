@@ -5,7 +5,7 @@ import { arms, bodice, FIT, neckBand, shadow, shirt, SLEEVE, sleeve, sleeveShade
 import { C, clipped, dark, fine, FINE, flat, isDeep, light, LINE, mirror, mix, P, PEN, shadeOf, star } from "./draw.js";
 import { tube } from "./skin.js";
 
-const { h, a, nw, ys, sw, torso, yw, yc, hw, ua, L } = M;
+const { h, a, nw, ys, sw, torso, yw, yc, hw, ua, ease, L } = M;
 
 const HOODIE = { ...FIT.loose, band: torso * 0.09 };
 const bandLine = ({ hem: [hemX, hemY], band }) => fine(`M${q(-hemX + 0.4, hemY - band)} Q${q(0, hemY - band + 1.6)} ${q(hemX - 0.4, hemY - band)}`, 0.9, FINE * 1.1);
@@ -170,7 +170,7 @@ const openFront = (fit, c, inner, [midX, endX], { over = "", onTop = "", bib = "
   return (bib ? tucked(tee) : tee) + bib + neckBand(INSIDE, inner) + clipped(panel(-1, 2), flat(panel(-1, 2), shadeOf(inner))) + flat(d, c) + clipped(d, over + sideShade(fit.hem)) + P(d) + onTop;
 };
 
-const CROP = { ...FIT.loose, side: sw, hem: [hw * 1.1, down(0.7)], loose: ua * 0.5 };
+const CROP = { ...FIT.loose, side: sw, hem: [hw * 1.1, down(0.7)], loose: ease * 0.5 };
 
 // 야구 점퍼. 소매와 가슴의 별, 단의 줄이 포인트 색이다.
 const VARSITY = { ...FIT.loose, hem: [hw * 1.14, down(0.79)], band: torso * 0.1 };
@@ -213,7 +213,7 @@ const leather = (c, c2, skin, po, bib) => {
 };
 
 // 워크 자켓. 허리께에서 끊기는 넉넉한 품이고, 골덴 깃이 포인트 색이다.
-const WORKER = { ...FIT.loose, side: sw * 1.05, hem: [hw * 1.2, down(0.78)], loose: ua * 0.7 };
+const WORKER = { ...FIT.loose, side: sw * 1.05, hem: [hw * 1.2, down(0.78)], loose: ease * 0.7 };
 const worker = (c, c2, skin, po) => {
   const collar = c2 ?? "#7a4a32";
   const pocket = toneOf(c, 0.08);
@@ -226,7 +226,7 @@ const worker = (c, c2, skin, po) => {
 };
 
 // 트위드 자켓. 깃 없이 목선과 앞섶, 주머니, 밑단에 포인트 색 테두리를 두른다.
-const TWEED = { ...CROP, side: sw * 0.97, hem: [hw * 1.1, down(0.68)], loose: ua * 0.55 };
+const TWEED = { ...CROP, side: sw * 0.97, hem: [hw * 1.1, down(0.68)], loose: ease * 0.55 };
 const tweed = (c, c2, skin, po) => {
   const trim = c2 ?? INNER;
   const hemY = TWEED.hem[1];
@@ -258,7 +258,7 @@ const peplum = (c, c2, skin, po) => {
 };
 
 // 무스탕. 깃과 소매 끝, 앞섶, 밑단에 양털이 드러난다.
-const SHEARLING = { ...FIT.loose, side: sw * 1.04, hem: [hw * 1.2, down(0.8)], loose: ua * 0.75 };
+const SHEARLING = { ...FIT.loose, side: sw * 1.04, hem: [hw * 1.2, down(0.8)], loose: ease * 0.75 };
 /** 양털이 말린 자국 */
 const curls = (rows, color = WOOL) => seam(rows.map(([x, y]) => `M${q(x - 1.2, y)} q1.2 1.5 2.4 0`).join(" "), color, 0.6);
 /** 점을 두르는 털 뭉치 */
@@ -289,7 +289,7 @@ const shearling = (c, c2, skin, po) => {
 };
 
 // 퍼 자켓. 온몸이 털 뭉치로 덮인 짧은 겉옷이다. 안에 입은 옷이 포인트 색이다.
-const FUR = { ...FIT.loose, side: sw * 1.1, loose: ua * 1.15 };
+const FUR = { ...FIT.loose, side: sw * 1.1, loose: ease * 1.15 };
 const fur = (c, c2, skin, po) => {
   const sides = [[17.6, down(0.42)], [19.4, down(0.53)], [20, down(0.64)], [18.4, down(0.74)], [12.6, down(0.77)], [6.4, down(0.755)]];
   const d = puffBody(FUR, sides, 0.3);
@@ -303,7 +303,7 @@ const fur = (c, c2, skin, po) => {
 };
 
 const quilting = (c) => seam([0.2, 0.37, 0.54, 0.7].map((k) => level(down(k), 1.6)).join(" "), c, 0.85, FINE * 1.5);
-const PUFFY = { ...FIT.loose, loose: ua * 1.2 };
+const PUFFY = { ...FIT.loose, loose: ease * 1.2 };
 /** 소매를 가로지르는 누빔선 */
 const quilted = (ring, u, c) => {
   const [o, i] = ring(u);
@@ -320,14 +320,14 @@ const padding = (c, c2, skin, po) =>
   standCollar(c, 2.6) + seam(`M${q(-nw * 2.1, ys - 1)} Q${q(0, down(0.1))} ${q(nw * 2.1, ys - 1)}`, c, 0.7) + zipper(ys - 2, down(0.84), down(0.16));
 
 // 패딩 조끼. 포인트 색 긴팔 위에 입는다.
-const VEST = { ...PUFFY, seam: [sw - ua * 1.1, ys + ua * 0.22], pit: [sw - ua * 1.7, down(0.27)] };
+const VEST = { ...PUFFY, seam: [sw - ua * 0.86, ys + ua * 0.22], pit: [sw - ua * 1.54, down(0.27)] };
 const puffervest = (c, c2, skin, po) => {
   const inner = c2 ?? INNER;
   return puffFront(VEST, c, 0.8) + arms(po, skin, sleeve({ ...FIT.tee, seam: VEST.seam, pit: VEST.pit }, inner, { to: 2.04, cuff: 0.14 })) + standCollar(c, 2.2) + seam(`M${q(-nw * 2.1, ys - 1)} Q${q(0, down(0.1))} ${q(nw * 2.1, ys - 1)}`, c, 0.7) + zipper(ys - 2, down(0.81), down(0.16));
 };
 
 // 바람막이. 어깨에서 소매까지 이어지는 배색이 포인트 색이다.
-const WIND = { ...FIT.loose, side: sw * 1.06, hem: [hw * 1.16, down(0.86)], band: torso * 0.05, loose: ua * 0.75 };
+const WIND = { ...FIT.loose, side: sw * 1.06, hem: [hw * 1.16, down(0.86)], band: torso * 0.05, loose: ease * 0.75 };
 const wind = (c, c2, skin, po) => {
   const yoke = c2 ?? INNER;
   const chevron = `M${q(-24, ys - 4)} L${q(24, ys - 4)} L${q(24, down(0.26))} L${q(0, down(0.43))} L${q(-24, down(0.26))} Z`;
@@ -338,7 +338,7 @@ const wind = (c, c2, skin, po) => {
 };
 
 // 플리스. 가슴 주머니와 반만 여는 앞단, 테두리가 포인트 색 나일론이다.
-const FLEECE = { ...FIT.loose, side: sw * 1.06, loose: ua * 0.95 };
+const FLEECE = { ...FIT.loose, side: sw * 1.06, loose: ease * 0.95 };
 const fleece = (c, c2, skin, po) => {
   const trim = c2 ?? "#7f9ccb";
   const hem = [20, down(0.84)];
@@ -373,7 +373,7 @@ const ziphood = (c, c2, skin, po) => {
   );
 };
 // 가디건. 앞섶을 따라 두른 단이 포인트 색이다.
-const CARDIGAN = { ...FIT.loose, neck: nw * 1.3, side: sw * 1.04, hem: [hw * 1.25, down(0.95)], band: torso * 0.075, loose: ua * 0.8 };
+const CARDIGAN = { ...FIT.loose, neck: nw * 1.3, side: sw * 1.04, hem: [hw * 1.25, down(0.95)], band: torso * 0.075, loose: ease * 0.8 };
 const cardigan = (c, c2, skin, po) => {
   const trim = c2 ?? toneOf(c, 0.3);
   const depth = down(0.44);
@@ -392,7 +392,7 @@ const slantPocket = (c, y) => mirror(patch(`M${q(13.4, y)} L${q(15.6, y + 1.2)} 
 const buttonOf = (c) => (isDeep(c, 110) ? light(c, 0.5) : mix(c, PEN, 0.62));
 
 // 테일러드 자켓. 어깨가 딱 맞고 엉덩이를 덮는 기장이다. 안에 입은 옷과 가슴에 꽂은 손수건이 포인트 색이다.
-const BLAZER = { ...FIT.loose, side: sw * 0.92, hem: [hw * 1.24, down(0.97)], loose: ua * 0.45 };
+const BLAZER = { ...FIT.loose, side: sw * 0.92, hem: [hw * 1.24, down(0.97)], loose: ease * 0.45 };
 const blazer = (c, c2, skin, po) => {
   const depth = down(0.47);
   const hanky = patch(`M${q(-12, down(0.4))} L${q(-11, down(0.345))} L${q(-9.4, down(0.375))} L${q(-8, down(0.335))} L${q(-6.6, down(0.4))} Z`, c2 ?? INNER) + patch(box(-12.8, down(0.39), -6, down(0.42)), toneOf(c, 0.1));
@@ -440,7 +440,7 @@ const trench = (c, c2, skin, po) => {
 };
 
 // 더플코트. 뿔 단추를 끈에 걸어 잠그고 모자를 뒤로 넘겼다. 모자 안감이 포인트 색이다.
-const DUFFLE = { ...FIT.long, side: sw * 1.06, hem: [hw * 1.4, below(0.1)], loose: ua * 0.8 };
+const DUFFLE = { ...FIT.long, side: sw * 1.06, hem: [hw * 1.4, below(0.1)], loose: ease * 0.8 };
 const duffle = (c, c2, skin, po) => {
   const toggle = (y) => cord(`M${q(-8.4, y)} L${q(8.4, y)}`, WOOL, 1.7) + P(`M${q(-3, y - 1.5)} L${q(3, y - 1.5)} Q${q(5, y)} ${q(3, y + 1.5)} L${q(-3, y + 1.5)} Q${q(-5, y)} ${q(-3, y - 1.5)} Z`, WOOD) + mirror(patch(box(7, y - 2, 10.4, y + 2), toneOf(c, 0.2)));
   const pocket = patch(box(4.6, down(0.84), 15.4, below(0.02)), toneOf(c, 0.06)) + patch(box(4, down(0.84), 16, down(0.895)), toneOf(c, 0.14));
@@ -469,7 +469,7 @@ const asym = (c, c2, skin, po) => {
 
 // 우비. 아래로 퍼지는 품에 어깨 덮개를 두르고 모자를 뒤로 넘겼다. 하의를 덮어서 따로 입지 않는다.
 const raincoat = (c, c2, skin, po) => {
-  const fit = { ...FIT.long, loose: ua * 1.05 };
+  const fit = { ...FIT.long, loose: ease * 1.05 };
   const hem = [hw * 1.78, below(0.3)];
   const d = cutBody(fit, `C${q(-sw * 1.02, yw)} ${q(-hem[0] * 0.86, below(0))} ${q(-hem[0], hem[1])}`, `C${q(hem[0] * 0.86, below(0))} ${q(sw * 1.02, yw)} ${q(...fit.pit)}`, hem, 3);
   const cape = `M${q(-24, ys - 4)} L${q(24, ys - 4)} L${q(24, down(0.3))} Q${q(0, down(0.46))} ${q(-24, down(0.3))} Z`;

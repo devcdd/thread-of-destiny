@@ -7,7 +7,7 @@ export const CROWN: number;
 export const M: Readonly<
   Record<
     | "h" | "a" | "chin" | "round" | "nl" | "nw" | "ys" | "sw" | "torso" | "yw" | "yh" | "yc" | "ww" | "hw" | "L"
-    | "ua" | "ea" | "wr" | "ex" | "ye" | "wx" | "ywr" | "armL" | "hl" | "hd"
+    | "ua" | "ea" | "wr" | "ease" | "ex" | "ye" | "wx" | "ywr" | "armL" | "hl" | "hd"
     | "hipX" | "th" | "kn" | "cf" | "an" | "kx" | "yk" | "ax" | "ya" | "footH" | "ew" | "eh" | "ecx" | "ecy",
     number
   >
