@@ -47,6 +47,8 @@ import { GardenLayer } from "./GardenLayer";
 import { MailBadge } from "./KeepsakeIcons";
 import { KeepsakeLayer } from "./KeepsakeLayer";
 import { LevelUpSplash, type ILevelUp } from "./LevelUpSplash";
+import { MeetCamera } from "./MeetCamera";
+import { MeetCameraButton } from "./MeetCameraButton";
 import { MeetDock } from "./MeetDock";
 import { BellIcon, MapIcon } from "./MeetIcons";
 import { MeetTaskOverlay } from "./MeetTaskOverlay";
@@ -114,6 +116,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
   const [isChoosing, setIsChoosing] = useState(false);
   const [isDecorating, setIsDecorating] = useState(false);
   const [isBookOpen, setIsBookOpen] = useState(false);
+  const [isShooting, setIsShooting] = useState(false);
   const [line, setLine] = useState("");
   const [hasHint, setHasHint] = useState(true);
   const [hudDraft] = useState(hudDraftOf);
@@ -146,8 +149,8 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
     // 물을 준 뒤에 배포로 오늘의 할 일이 바뀌어 텃밭이 나오면 더 줄 물이 없다. 이미 준 것으로 센다.
     if (garden.state?.watered.mine) tasks.tell({ kind: "toy", ...GARDEN });
   };
-  // 미니게임을 하는 동안에는 판이 그 자리를 쓰고, 접으면 열어 두었던 대화로 돌아온다.
-  const isTalkOpen = isTalking && !minigame.isOpen;
+  // 미니게임을 하거나 사진을 찍는 동안에는 그 화면이 자리를 쓰고, 접으면 열어 두었던 대화로 돌아온다.
+  const isTalkOpen = isTalking && !minigame.isOpen && !isShooting;
   const isKeyboardOpen = useKeyboardOpen();
   const talk = useMeetTalk({
     myId: me.user.id,
@@ -249,7 +252,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
     return () => clearTimeout(timer);
   }, []);
 
-  const hasDock = !minigame.isOpen && !isTalkOpen;
+  const hasDock = !minigame.isOpen && !isTalkOpen && !isShooting;
   useLayoutEffect(() => {
     // 조이스틱을 쥔 채 조작부가 사라지면 손을 떼도 멈추라는 말을 듣지 못한다.
     if (!hasDock) stageRef.current?.steer(0, 0);
@@ -264,6 +267,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
 
   // 꾸미는 사이에 상대가 받아서 게임이 시작되면 판이 꾸미기 화면에 가려진다.
   if (isDecorating && minigame.isOpen) setIsDecorating(false);
+  if (isShooting && minigame.isOpen) setIsShooting(false);
 
   const isCovered = isPicking || isChoosing || isDecorating || isBookOpen || keepsakes.isOpen || garden.isOpen || minigame.isOpen;
   useEffect(() => {
@@ -287,7 +291,8 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
         steer();
       } else if (event.code === "Space" && !event.repeat && !(document.activeElement instanceof HTMLButtonElement)) {
         event.preventDefault();
-        stageRef.current?.act();
+        // 찍는 동안에는 가까이 있는 것의 표시를 감춰서 무엇을 쓸지 알 수 없다.
+        if (!isShooting) stageRef.current?.act();
       }
     };
     const up = (event: KeyboardEvent) => {
@@ -307,7 +312,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
       window.removeEventListener("blur", drop);
       drop();
     };
-  }, [isCovered, isOn]);
+  }, [isCovered, isOn, isShooting]);
 
   const callPartner = async () => {
     try {
@@ -320,7 +325,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
     }
   };
 
-  const isNoticeFree = !isTalking && !invite && !board && !finding.shown && !garden.harvested && !tasks.card && !tasks.notice;
+  const isNoticeFree = !isTalking && !isShooting && !invite && !board && !finding.shown && !garden.harvested && !tasks.card && !tasks.notice;
   // 미니게임의 초대나 접어 둔 판이 있으면 그 아래에 띄워서 답하는 버튼을 가리지 않는다.
   const cardClass = invite || board ? "top-[calc(max(0.75rem,env(safe-area-inset-top))+8rem)]" : "top-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)]";
   const isMateElsewhere = hud.mateAt !== undefined && hud.mateAt !== hud.venue;
@@ -363,7 +368,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
         <p className="sr-only">방향키나 W, A, S, D로 움직이고 스페이스로 가까이 있는 것을 써요.</p>
 
         {/* 키보드가 올라오면 장면이 낮아져서 말풍선이 이 버튼들 뒤로 들어간다. */}
-        {!minigame.isOpen && !(isTalkOpen && isKeyboardOpen) && (
+        {!minigame.isOpen && !isShooting && !(isTalkOpen && isKeyboardOpen) && (
           <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] *:pointer-events-auto">
             <DoodleButton label="나가기" className="shrink-0" onClick={onLeave}>
               <DoorIcon className="size-8" />
@@ -386,6 +391,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
               )}
             </button>
             <div className="ml-auto flex shrink-0 items-center gap-2">
+              <MeetCameraButton isCrowded={isMateElsewhere || hud.venue === "ourRoom"} onOpen={() => setIsShooting(true)} />
               {/* 우리 방에는 찾을 것이 없고, 꾸미기와 나란히 놓으면 장소 이름이 잘린다. */}
               {hud.venue !== "ourRoom" && (
                 <DoodleButton
@@ -436,6 +442,8 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
           </div>
         )}
 
+        {isShooting && <MeetCamera stageRef={stageRef} hud={hud} partnerName={partnerName} onClose={() => setIsShooting(false)} />}
+
         {invite && !minigame.isOpen ? (
           !isDecorating && <MinigameInvite game={invite} partnerName={partnerName} isPending={minigame.isPending} onAccept={() => void minigame.accept()} onQuit={() => void minigame.quit()} />
         ) : (
@@ -461,7 +469,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
         )}
 
         <KeepsakeLayer keepsakes={keepsakes} partnerName={partnerName} canNotify={isNoticeFree} />
-        <GardenLayer garden={garden} partnerName={partnerName} cardClass={cardClass} isBusy={!!finding.shown} />
+        <GardenLayer garden={garden} partnerName={partnerName} cardClass={cardClass} isBusy={!!finding.shown || isShooting} />
 
         {hasDock && (hudDraft ? <MeetDockDraft draft={hudDraft} {...dock} /> : <MeetDock {...dock} />)}
       </div>

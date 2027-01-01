@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { queryKeys } from "@/shared/api/queryClient";
-import { getGarden, getMeetFinds, getMeetKeepsakeCounts, getMeetKeepsakes, getMeetTalks, getPet, getPetBadges, getPetTasks, getSharedRoom } from "./api";
+import { getGarden, getMeetFinds, getMeetKeepsakeCounts, getMeetKeepsakes, getMeetPhotos, getMeetTalks, getPet, getPetBadges, getPetTasks, getSharedRoom } from "./api";
 import type { TKeepsakeKind } from "./meet/keepsakes";
 import { sanitizeRoom } from "./room/roomPlan";
 import { taskRefreshMs } from "./tasks";
@@ -31,6 +31,16 @@ export const useMeetKeepsakes = (kind: TKeepsakeKind) =>
     initialPageParam: undefined as number | undefined,
     getNextPageParam: last => (last.hasMore ? last.items.at(-1)?.seq : undefined),
   });
+
+/** 만나기의 사진첩. 첫 쪽이 가장 최근이고 다음 쪽일수록 오래됐다 */
+export const useMeetPhotos = () =>
+  useInfiniteQuery({
+    queryKey: queryKeys.meetPhotos,
+    queryFn: ({ pageParam }) => getMeetPhotos(pageParam),
+    initialPageParam: undefined as number | undefined,
+    getNextPageParam: last => (last.hasMore ? last.items.at(-1)?.seq : undefined),
+  });
+
 /** 배지와 기록 창의 숫자. 돌보기 기록을 다 훑어서 기록 창을 열 때만 받고, 기록 버튼의 수는 pet의 badgesReady를 쓴다 */
 export const usePetBadges = () => useQuery({ queryKey: queryKeys.petBadges, queryFn: getPetBadges });
 

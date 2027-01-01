@@ -1,8 +1,10 @@
 import type { IBadgeClaim, IBadges } from "@/features/pet/badges";
 import type { IFind, IFound } from "@/features/pet/meet/finds";
 import type { IGarden } from "@/features/pet/meet/garden";
+import type { IMeetPhoto, IMeetPhotoPage } from "@/features/pet/meet/photos";
 import type { IKeepsake, IKeepsakeCounts, IKeepsakePage, TKeepsakeKind } from "@/features/pet/meet/keepsakes";
 import type { TMinigame } from "@/features/pet/meet/minigame";
+import type { TVenueId } from "@/features/pet/meet/venueIds";
 import type { THomeItem } from "@/features/pet/room/homePlan";
 import type { IRoomEdit } from "@/features/pet/room/roomPlan";
 import type { ITaskNews, ITasks, TToldTask } from "@/features/pet/tasks";
@@ -182,6 +184,16 @@ export const readMeetLetter = (id: string) => request<IKeepsake>(`/api/pet/meet/
 
 /** 내가 남긴 글을 지운다 */
 export const deleteMeetKeepsake = (id: string) => request<void>(`/api/pet/meet/keepsakes/${id}`, { method: "DELETE" });
+
+/** 둘이 만나기에서 찍어 남긴 사진을 최근 것부터 준다. before를 주면 그 차례보다 앞선 것을 준다 */
+export const getMeetPhotos = (before?: number) => request<IMeetPhotoPage>(`/api/pet/meet/photos${before === undefined ? "" : `?before=${before}`}`);
+
+/** 찍은 사진을 남긴다. 같은 id로 다시 보내도 한 번만 남는다. 하루에 남길 수 있는 수를 넘으면 429, 사진첩이 가득 찼으면 409가 온다 */
+export const keepMeetPhoto = ({ id, venue, blob }: { id: string; venue: TVenueId; blob: Blob }) =>
+  request<IMeetPhoto>(`/api/pet/meet/photos?${new URLSearchParams({ id, venue })}`, { method: "POST", body: blob, headers: { "Content-Type": "image/jpeg" } });
+
+/** 내가 찍은 사진을 지운다 */
+export const deleteMeetPhoto = (id: string) => request<void>(`/api/pet/meet/photos/${id}`, { method: "DELETE" });
 
 /** 방금 한 일로 센 오늘의 할 일. 오늘의 할 일이 아니거나 이미 끝난 일이면 없다 */
 interface IWithTask {

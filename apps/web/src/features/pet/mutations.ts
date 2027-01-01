@@ -1,10 +1,11 @@
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
 import { useCallback } from "react";
-import { askPet, callMeet, carePet, checkoutPetItems, claimPetBadges, claimPetLevelReward, deleteMeetKeepsake, drainPetGauge, editSharedRoom, harvestGarden, pickPetGender, pickSeed, postMeetFind, postMeetKeepsake, postMinigame, putPartnerCharacter, putPartnerHome, readMeetLetter, renamePet, replyPetMood, sendMeetTalk, setPetMood, swapPetGender, tellPetTask, thankPetMakeover, waterGarden, type IMeetTalk, type IPet, type TPetAction, type TPetGender, type TPetMood, type TPetMoodReply } from "./api";
+import { askPet, callMeet, carePet, checkoutPetItems, claimPetBadges, claimPetLevelReward, deleteMeetKeepsake, deleteMeetPhoto, drainPetGauge, editSharedRoom, harvestGarden, keepMeetPhoto, pickPetGender, pickSeed, postMeetFind, postMeetKeepsake, postMinigame, putPartnerCharacter, putPartnerHome, readMeetLetter, renamePet, replyPetMood, sendMeetTalk, setPetMood, swapPetGender, tellPetTask, thankPetMakeover, waterGarden, type IMeetTalk, type IPet, type TPetAction, type TPetGender, type TPetMood, type TPetMoodReply } from "./api";
 import { type IGifts } from "@/features/gifts/api";
 import { readyCountOf, type IBadges } from "@/features/pet/badges";
 import { withFound, type IFind } from "@/features/pet/meet/finds";
 import type { IGarden } from "@/features/pet/meet/garden";
+import { withoutPhoto, withPhoto, type TMeetPhotoPages } from "@/features/pet/meet/photos";
 import { countedWith, withKeepsake, withoutKeepsake, withReadLetter, type IKeepsakeCounts, type TKeepsakeKind, type TKeepsakePages } from "@/features/pet/meet/keepsakes";
 import { withTalk, type TTalkPages } from "@/features/pet/meet/talk";
 import { sanitizeRoom, type IRoom, type IRoomEdit } from "@/features/pet/room/roomPlan";
@@ -333,6 +334,30 @@ export const useHarvestGardenMutation = () => {
 export const usePickSeedMutation = () => {
   const client = useQueryClient();
   return useMutation({ mutationFn: pickSeed, onSuccess: garden => syncGarden(client, garden), onError: () => void refetchGarden(client) });
+};
+
+/** 내가 남기거나 지운 사진을 사진첩에 바로 반영하고 다시 받는다. 바꾸기 전에 시작된 다시 받기는 덮어쓸 수 있어서 버린다 */
+const syncPhotos = async (client: QueryClient, change: (data: TMeetPhotoPages) => TMeetPhotoPages) => {
+  await client.cancelQueries({ queryKey: queryKeys.meetPhotos });
+  client.setQueryData<TMeetPhotoPages>(queryKeys.meetPhotos, data => data && change(data));
+  void client.invalidateQueries({ queryKey: queryKeys.meetPhotos });
+};
+
+/** 만나기에서 찍은 사진을 사진첩에 남긴다 */
+export const useKeepMeetPhotoMutation = () => {
+  const client = useQueryClient();
+  return useMutation({ mutationFn: keepMeetPhoto, onSuccess: photo => syncPhotos(client, data => withPhoto(data, photo)) });
+};
+
+/** 내가 찍은 사진을 사진첩에서 지운다 */
+export const useDeleteMeetPhotoMutation = () => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: deleteMeetPhoto,
+    onSuccess: (_, id) => syncPhotos(client, data => withoutPhoto(data, id)),
+    // 다른 기기에서 먼저 지운 사진이면 목록에서도 빠져야 한다.
+    onError: () => void client.invalidateQueries({ queryKey: queryKeys.meetPhotos }),
+  });
 };
 
 /** 놀 것을 썼거나 손을 잡은 것처럼 서버가 모르는 일을 알려서 오늘의 할 일로 센다. 놀이는 화면에서 이미 끝나서 실패해도 알리지 않는다 */

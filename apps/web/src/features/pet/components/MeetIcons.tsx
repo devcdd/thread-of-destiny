@@ -19,6 +19,16 @@ export const MeetIcon = ({ className }: IIconProps) => (
   </Doodle>
 );
 
+/** 사진첩. 겹쳐 놓은 사진 두 장과 하트 */
+export const AlbumIcon = ({ className }: IIconProps) => (
+  <Doodle className={className}>
+    <path d="M17.6 9.4 38 6.6c1-.1 1.8.5 2 1.5l3.2 22.6c.1 1-.5 1.8-1.5 2L21.4 35.4Z" fill="#f7b2c4" />
+    <path d="M6.8 12.8c6.8-.6 13.8-.6 20.8 0 1 .1 1.6.7 1.7 1.7.6 8.2.6 16.4 0 24.6-.1 1-.7 1.6-1.7 1.7-7 .6-14 .6-20.8 0-1-.1-1.6-.7-1.7-1.7-.6-8.2-.6-16.4 0-24.6.1-1 .7-1.6 1.7-1.7Z" fill="#fffdf4" />
+    <path d="M9 17.2h16.4v15.4H9Z" fill="#cfe6f7" strokeWidth={2} />
+    <path d="M17.2 29.6c-3-2-5.2-3.9-5.2-6.4 0-1.6 1.1-2.7 2.5-2.7 1.2 0 2.2.7 2.7 2 .5-1.3 1.5-2 2.7-2 1.4 0 2.5 1.1 2.5 2.7 0 2.5-2.2 4.4-5.2 6.4Z" fill="#e8695a" strokeWidth={1.8} />
+  </Doodle>
+);
+
 /** 말하기. 점 세 개가 든 말풍선 */
 export const TalkIcon = ({ className }: IIconProps) => (
   <Doodle className={className}>
