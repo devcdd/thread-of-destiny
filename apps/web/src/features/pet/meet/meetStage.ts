@@ -849,9 +849,9 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     if (isSilent || time - showing.from >= showing.routine.hit - LATE_STOP) showing.effect(isSilent);
   };
 
-  const standOf = (toy: IToy, { stand }: IRoutine): ISpotAt => {
+  const standOf = (toy: IToy, { stand, behind = Infinity }: IRoutine): ISpotAt => {
     if (toy.kind === "garden") return besideCan(venue, toy, me.stature);
-    return stand ? standBy(venue, scene.toyAt(toy), stand, { x: me.x, stature: me.stature, value: stand.at ? scene.roll(toy, myWorld) : 0, taken: isMateHere() && (toy.kind === "pet" || !stand.from || mate.show) ? spotOf(mate) : undefined }) : spotOf(me);
+    return stand ? standBy(venue, scene.toyAt(toy), stand, { x: me.x, stature: me.stature, value: stand.at ? scene.roll(toy, myWorld) : 0, taken: isMateHere() && (toy.kind === "pet" || !stand.from || mate.show) ? spotOf(mate) : undefined }) : me.ground < toy.ground - behind ? fitTo(venue, me.x, toy.ground - behind) : spotOf(me);
   };
 
   const playRoutine = (toy: IToy, routine: IRoutine) => {

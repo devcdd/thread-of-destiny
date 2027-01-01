@@ -217,6 +217,8 @@ export interface IRoutine {
   effect?: "hit" | "landing";
   /** 설 자리. 비우면 손이 닿는 데서 바로 한다 */
   stand?: IRoutineStand;
+  /** 손이 닿는 데서 바로 하는 안무에서, 놀 것 뒤로 이만큼(장소 좌표)까지만 물러나 선다. 더 뒤에 서면 그 앞에 놓인 것이 얼굴을 가린다 */
+  behind?: number;
   /** 결과 값을 선 자리에 맞춰 고른다. 비우면 놀 것의 roll을 쓴다 */
   roll?: (from: { x: number; ground: number; scale: number }, toy: { x: number; ground: number }, random: () => number) => number;
   /** 놀 것의 가운데가 아닌 데를 겨누면 그 바닥. 이 자리가 있는 쪽이 near다 */

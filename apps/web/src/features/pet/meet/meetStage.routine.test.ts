@@ -423,3 +423,12 @@ describe("쓰다듬기", () => {
     expect(screen.me.x).toBeGreaterThan(CAT.x + 20);
   });
 });
+
+describe("놀 것 뒤에 가려지는 자리", () => {
+  it("벤치 뒤에서 돌을 던지려고 하면 벤치 앞으로 나와서 던진다", () => {
+    const screen = open("park", { x: 1450, ground: 586 });
+    startUse(screen);
+    expect(screen.me.ground).toBeGreaterThan(612);
+    expect(Math.abs(screen.me.x - 1450)).toBeLessThan(60);
+  });
+});

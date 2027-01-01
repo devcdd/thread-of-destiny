@@ -27,6 +27,8 @@ export const park: TRoutines = {
    * 던지고 나면 팔이 끝까지 내려오고, 눈으로 돌을 좇다가 퐁당 떨어지면 좋아한다
    */
   pond: {
+    // 연못 뒤의 벤치보다 앞이다.
+    behind: 92,
     seconds: 2.75,
     hit: RELEASE,
     effect: "landing",
