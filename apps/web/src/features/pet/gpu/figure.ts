@@ -1,5 +1,6 @@
 import type { ICharacterSpec } from "@/features/pet/parts.js";
-import { BITES, figureOf, LID_AT, liftsOf, warpOf, type IFigure, type IPlace, type IPose } from "@/features/pet/rig";
+import { BITES, figureOf, LID_AT, liftsOf, seatedPartsOf, seatKindOf, warpOf, type IFigure, type IPlace, type IPose } from "@/features/pet/rig";
+import type { TSeatKind } from "@/features/pet/seated";
 import { createPartsOf, ON_FACE, type IPart } from "./figureParts";
 import type { Gpu, IProgram, ITarget, TUniforms } from "./gl";
 import { bendSprite, createSprite, createSpriteCache, drawSprite, rectOf, type ISprite, type TKiln } from "./sprite";
@@ -9,7 +10,7 @@ import { bendSprite, createSprite, createSpriteCache, drawSprite, rectOf, type I
  * 그래서 관절과 자세는 canvas로 그릴 때와 똑같이 움직인다
  */
 
-interface IPiece extends Pick<IPart, "part"> {
+interface IPiece extends Pick<IPart, "part" | "at"> {
   sprite: ISprite;
 }
 
@@ -77,13 +78,13 @@ export const createFigurePainter = (gpu: Gpu, programs: { figure: IProgram; figu
   /** 자리마다 마지막으로 다 구워 그린 차림. 새 차림을 굽는 몇 프레임 동안 이것을 그린다 */
   const worn: ILook[] = [];
 
-  /** 차림에 쓸 그림을 모은다. 아직 못 구운 조각이 있으면 비운다 */
-  const gather = (look: ILook) => {
+  /** 차림에 쓸 그림을 모은다. 아직 못 구운 조각이 있으면 비운다. 앉은 하체는 앉을 때만 쓰여서 seat으로 따로 모은다 */
+  const gather = (look: ILook, seat?: TSeatKind) => {
     const pieces: IPiece[] = [];
-    const parts = partsOf(look.figure);
-    for (const { part, key, bake } of parts) {
-      const sprite = sprites.get(key, () => createSprite(gpu, bake(), /^(arm|lift|leg)/.test(part) ? LIMB_GRID : GRID));
-      if (sprite) pieces.push({ part, sprite });
+    const parts = partsOf(look.figure, seat);
+    for (const { part, at, key, bake } of parts) {
+      const sprite = sprites.get(key, () => createSprite(gpu, bake(), /^(arm|lift|leg|sat|knelt)/.test(part) ? LIMB_GRID : GRID));
+      if (sprite) pieces.push({ part, at, sprite });
     }
     return pieces.length === parts.length ? pieces : undefined;
   };
@@ -106,6 +107,11 @@ export const createFigurePainter = (gpu: Gpu, programs: { figure: IProgram; figu
       const { figure } = worn[slot]!;
       const spriteAt = (name: string) => all.find(({ part }) => part === name)?.sprite;
       const lifts = liftsOf(figure, pose);
+      const seated = seatedPartsOf(figure, pose);
+      const seat = seatKindOf(pose);
+      // 앉기 시작할 때부터 구워 둬야 다 앉았을 때 바로 바꿔 그린다. 아직 못 구웠으면 서 있는 그림을 접은 채로 둔다.
+      const seatPieces = seat && gather(worn[slot]!, seat);
+      const seatedOn = (at: number | undefined) => (at !== undefined && seated.has(at) ? seatPieces?.find(piece => piece.at === at) : undefined);
       const liftedOf = (part: string) => all.find(piece => piece.part === part);
       const pieces = all.filter(({ part }) => part !== "lids" && !part.startsWith("lift"));
       const lids = spriteAt("lids");
@@ -123,7 +129,7 @@ export const createFigurePainter = (gpu: Gpu, programs: { figure: IProgram; figu
         if (isShut && !lids) return;
         const sprite = isShut ? lids! : own;
         bendSprite(sprite, warpOf(isShut ? "eye-line" : part, figure, pose, place));
-        const cast = CASTS[part];
+        const cast = CASTS[part.replace(/^(sat|knelt)-/, "")];
         if (cast) drawSprite(gpu, programs.figureShade, target, sprite, { ...uniforms, u_shift: [cast.dx * place.scale, cast.dy * place.scale], u_tint: cast.tint, u_strength: cast.strength }, "shade");
         const catchesFringe = !!fringeCast && (ON_FACE.has(part) || part === "head");
         drawSprite(gpu, programs.figure, target, sprite, {
@@ -141,7 +147,7 @@ export const createFigurePainter = (gpu: Gpu, programs: { figure: IProgram; figu
 
       for (const piece of pieces) {
         const lift = lifts.get(piece.part);
-        if (!lift) drawPiece(piece);
+        if (!lift) drawPiece(seatedOn(piece.at) ?? piece);
         else if (!lift.isInFront) drawPiece(liftedOf(lift.arm.part)!);
       }
       for (const { arm, isInFront } of lifts.values()) if (isInFront) drawPiece(liftedOf(arm.part)!);

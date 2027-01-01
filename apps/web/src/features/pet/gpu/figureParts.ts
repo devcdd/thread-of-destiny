@@ -1,11 +1,14 @@
 import type { IInk } from "@/features/pet/ink";
 import type { IFigure } from "@/features/pet/rig";
+import type { TSeatKind } from "@/features/pet/seated";
 import { bakeFlat, type ISheet } from "./bake";
 
 /** 캐릭터를 부위로 나눠 굽는 방법. GPU로 움직이는 캐릭터(figure)와 멈춰 있는 그림(portrait)이 같이 쓴다 */
 
 export interface IPart {
   part: string;
+  /** 그리는 묶음의 차례(IFigure의 groups). 앉은 하체는 자기가 대신하는 묶음의 차례다 */
+  at?: number;
   key: string;
   bake: () => ISheet;
 }
@@ -36,22 +39,25 @@ export const keyOf = (name: string, inks: IInk[]) => {
   return `${name}:${inks.length}:${hash >>> 0}`;
 };
 
-/** 인형을 따로 구울 조각으로 나누는 함수를 만든다. 같은 인형이면 다시 나누지 않는다. ratio는 그림 한 칸을 구울 화소 수다 */
+/** 인형을 따로 구울 조각으로 나누는 함수를 만든다. 같은 인형이면 다시 나누지 않는다. ratio는 그림 한 칸을 구울 화소 수고, seat을 주면 앉은 하체만 나눈다 */
 export const createPartsOf = (ratio: number) => {
-  const figures = new WeakMap<IFigure, IPart[]>();
-  return (figure: IFigure): IPart[] => {
-    const cached = figures.get(figure);
+  const figures = { whole: new WeakMap<IFigure, IPart[]>(), sat: new WeakMap<IFigure, IPart[]>(), knelt: new WeakMap<IFigure, IPart[]>() };
+  return (figure: IFigure, seat?: TSeatKind): IPart[] => {
+    const cached = figures[seat ?? "whole"].get(figure);
     if (cached) return cached;
     const parts: IPart[] = [];
-    const add = (part: string, inks: IInk[]) => {
+    const add = (part: string, inks: IInk[], at?: number) => {
       if (inks.length === 0) return;
       const isFine = CASTLESS.has(part) || part === "glasses";
-      parts.push({ part, key: keyOf(part, inks), bake: () => bakeFlat(inks, isFine ? ratio * FACE_DETAIL : ratio, !CASTLESS.has(part)) });
+      parts.push({ part, at, key: keyOf(part, inks), bake: () => bakeFlat(inks, isFine ? ratio * FACE_DETAIL : ratio, !CASTLESS.has(part)) });
     };
-    for (const { part, inks } of figure.groups) add(part, inks);
-    for (const { part, inks } of figure.lifted) add(part, inks);
-    add("lids", figure.lids);
-    figures.set(figure, parts);
+    if (seat) for (const { part, inks, at } of figure.seated(seat)) add(part, inks, at);
+    else {
+      for (const [at, { part, inks }] of figure.groups.entries()) add(part, inks, at);
+      for (const { part, inks } of figure.lifted) add(part, inks);
+      add("lids", figure.lids);
+    }
+    figures[seat ?? "whole"].set(figure, parts);
     return parts;
   };
 };

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { ACT_BEAT, createActor, DUET_VARIANTS, DUO_GAP, GRIP, LINK_GAP, strideSeconds, type IWorld, type TAct, type THolding, type TMark } from "./actor";
-import { CHEEK, GROUND, HANDS, HEAD_CENTER, M } from "./body.js";
+import { CHEEK, CX, GROUND, HANDS, HEAD_CENTER, KNEEL_DROP, M, SEAT_DROP } from "./body.js";
 import type { ICharacterSpec } from "./parts.js";
 import { figureOf, liftsOf, toStage, warpOf } from "./rig";
 
@@ -350,6 +350,17 @@ describe("actor", () => {
     actor.keepInside(narrow, false);
     run(actor, narrow, 0.35);
     expect([actor.place.x, actor.ground, actor.lift]).toEqual([40, 303, 9]);
+  });
+
+  it("바닥에 앉으면 무릎이 바닥에 닿고, 의자에 앉으면 발이 자리 높이만큼 떠 있다", () => {
+    const { world } = createWorld();
+    for (const { lift, drop, kneel } of [{ lift: -8, drop: KNEEL_DROP, kneel: 1 }, { lift: 25, drop: SEAT_DROP, kneel: 0 }]) {
+      const actor = createActor(START);
+      actor.sitAt({ ...START, lift }, 60);
+      run(actor, world, 2);
+      expect(actor.pose.kneel).toBeCloseTo(kneel, 1);
+      expect(Math.abs(toStage(actor.place, CX, GROUND - drop).y - (START.ground - lift))).toBeLessThan(4);
+    }
   });
 
   it("걷는 중에 범위가 좁아지면 가던 곳을 범위 안으로 고친다", () => {

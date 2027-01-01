@@ -115,6 +115,8 @@ export const EAR = [CX - a * 1.04, hy(0.6)];
 
 /** 앉으면 허벅지가 이쪽으로 나와서 짧아 보인다. 이 높이부터 무릎까지를 이 비율로 접는다 */
 export const SEAT_FROM = yc - L * 0.08;
-export const SEAT_FOLD = 0.22;
+export const SEAT_FOLD = 0.42;
 /** 앉았을 때 엉덩이가 내려가는 높이. 발이 바닥에 남으려면 몸을 이만큼 내려야 한다 */
 export const SEAT_DROP = (yk - SEAT_FROM) * (1 - SEAT_FOLD);
+/** 바닥에 무릎을 꿇었을 때 엉덩이가 내려가는 높이. 꿇은 무릎이 서 있을 때의 발바닥 높이에 닿는다 */
+export const KNEEL_DROP = L * 0.74;

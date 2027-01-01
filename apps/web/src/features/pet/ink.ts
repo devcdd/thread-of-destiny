@@ -234,9 +234,9 @@ const wobbleOf = (x: number, y: number, seed: number, frequency = 0.045) =>
 /** 이 길이보다 긴 곡선은 나눠 둔다. 나누지 않으면 긴 선 가운데가 휘거나 흔들리지 않는다 */
 const MAX_LENGTH = 16;
 
-const splitInto = (from: readonly [number, number], c: number[], out: { ops: number[]; points: number[] }) => {
+const splitInto = (from: readonly [number, number], c: number[], out: { ops: number[]; points: number[] }, max = MAX_LENGTH) => {
   const length = Math.hypot(c[0]! - from[0], c[1]! - from[1]) + Math.hypot(c[2]! - c[0]!, c[3]! - c[1]!) + Math.hypot(c[4]! - c[2]!, c[5]! - c[3]!);
-  const count = Math.min(24, Math.max(1, Math.ceil(length / MAX_LENGTH)));
+  const count = Math.min(24, Math.max(1, Math.ceil(length / max)));
   let [x0, y0] = from;
   let [x1, y1, x2, y2, x3, y3] = c as [number, number, number, number, number, number];
   for (let left = count; left > 0; left--) {
@@ -572,6 +572,40 @@ export const boxOf = (inks: IInk[]): IBox => {
     }
   }
   return box;
+};
+
+/** 조각마다 moveOf가 준 함수로 제어점을 옮겨 새로 그은 그림. step보다 긴 곡선은 먼저 나눠서, 크게 접히는 자리도 함수를 따라 둥글게 휜다 */
+export const remapInks = (inks: IInk[], moveOf: (ink: IInk) => (x: number, y: number) => IPoint, step: number): IInk[] => {
+  // 같은 모양으로 잘린 조각들이 한 clip을 나눠 쓰고, createClipper가 그것으로 묶음을 알아본다.
+  const clips = new Map<IInk[], IInk[]>();
+  const clipOf = (clip: IInk[]) => {
+    const moved = clips.get(clip) ?? clip.map(remap);
+    clips.set(clip, moved);
+    return moved;
+  };
+  const remap = (ink: IInk): IInk => {
+    const out = { ops: [] as number[], points: [] as number[] };
+    let at = 0;
+    let last: [number, number] = [0, 0];
+    for (const op of ink.ops) {
+      const taken = [...ink.points.subarray(at, (at += op === 0 ? 2 : op === 1 ? 6 : 0))];
+      if (op === 1) splitInto(last, taken, out, step);
+      else {
+        out.ops.push(op);
+        out.points.push(...taken);
+      }
+      if (taken.length > 0) last = [taken.at(-2)!, taken.at(-1)!];
+    }
+    const points = Float32Array.from(out.points);
+    const move = moveOf(ink);
+    for (let i = 0; i < points.length; i += 2) {
+      const { x, y } = move(points[i]!, points[i + 1]!);
+      points[i] = x;
+      points[i + 1] = y;
+    }
+    return { ...ink, ops: out.ops, points, clip: ink.clip && clipOf(ink.clip) };
+  };
+  return inks.map(remap);
 };
 
 /** 휘지 않는 그림을 그대로 그린다. 가구, 떠오르는 표시처럼 부위가 없는 것에 쓴다. shade를 주면 큰 조각에 그늘을 넣는다 */

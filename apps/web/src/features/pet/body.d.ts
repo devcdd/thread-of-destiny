@@ -43,3 +43,4 @@ export const EAR: TPoint;
 export const SEAT_FROM: number;
 export const SEAT_FOLD: number;
 export const SEAT_DROP: number;
+export const KNEEL_DROP: number;

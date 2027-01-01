@@ -1,6 +1,7 @@
-import { EYE, FRONT_CENTER as FRONT_AT, GROUND, HANDS as HANDS_AT, HEAD_CENTER as HEAD_AT, hy, M, MOUTH_Y, NECK as NECK_AT, NIBBLE_AT, SEAT_FOLD, SEAT_FROM, SHOULDER as SHOULDER_AT, type TArmPose } from "./body.js";
+import { CX, EYE, FRONT_CENTER as FRONT_AT, GROUND, HANDS as HANDS_AT, HEAD_CENTER as HEAD_AT, hy, M, MOUTH_Y, NECK as NECK_AT, NIBBLE_AT, SEAT_FROM, SHOULDER as SHOULDER_AT, type TArmPose } from "./body.js";
 import { boxOf, createClipper, FAR, fillInk, inkOfSvg, pathOf, strokeInk, type IInk, type IPoint, type TWarp } from "./ink";
 import { character, COVERING_HATS, FIRE_BASE, lids, type ICharacterSpec } from "./parts.js";
+import { seatedOf, seatedY, type ISeated, type TSeatKind } from "./seated";
 
 /**
  * parts.js가 정면으로 그린 캐릭터를 관절이 있는 인형처럼 움직인다. 부위마다 제어점을 옮기는 방법만 다르고 그림은 그대로 쓴다.
@@ -59,6 +60,8 @@ export interface IPose {
   legR: IPoint;
   /** 1이면 앉은 다리다 */
   sit: number;
+  /** 1이면 바닥에 무릎을 꿇은 다리다. 의자에 앉을 때는 0이고, 1이면 sit보다 앞선다 */
+  kneel: number;
   /** 머리카락과 치맛자락, 손에 든 물건이 늦게 따라오는 정도 */
   hairX: number;
   hairY: number;
@@ -98,6 +101,7 @@ export const restPose = (): IPose => ({
   legL: { x: 0, y: 0 },
   legR: { x: 0, y: 0 },
   sit: 0,
+  kneel: 0,
   hairX: 0,
   hairY: 0,
   skirt: 0,
@@ -161,6 +165,10 @@ export interface IFigure {
   arms: readonly [TArm, TArm];
   /** 높이 든 팔. 소매의 잘린 끝에 둥근 어깨를 달아서 통째로 돌려도 단면이 보이지 않는다. 두 손을 모은 팔에는 없다 */
   lifted: { part: "lift-l" | "lift-r"; inks: IInk[] }[];
+  /** 앉거나 꿇으면 바꿔 그리는 하체. 구운 그림을 격자로 접으면 눌린 선이 끊기고 무릎이 납작해져서, 선을 접어 새로 긋는다 */
+  seated: ISeated["seated"];
+  /** 앉을 때 접히는 부위마다 접는 법 */
+  folds: ISeated["folds"];
   /** 옷마다 품이 달라서 그림에서 읽은 솔기. 오른쪽은 왼쪽으로 뒤집은 좌표다 */
   seams: readonly [ISeam, ISeam];
   /** 치마나 긴 옷이라 자락이 한 장으로 흔들린다 */
@@ -227,6 +235,7 @@ const buildFigure = (spec: ICharacterSpec, wobble = WOBBLE): IFigure => {
     lids: inkOfSvg(lids(eyes.some(ink => ink.points[0]! < 100), eyes.some(ink => ink.points[0]! > 100), !!spec.lashes), { wobble }),
     arms: spec.nibble ? ["nibble", "nibble"] : spec.both ? ["front", "front"] : [one(spec.left), one(spec.right)],
     lifted: isBoth ? [] : [...liftedArmOf(inks, "l"), ...liftedArmOf(inks, "r")],
+    ...(spec.collapsed ? { seated: () => [], folds: {} } : seatedOf(groups, SKIRTS.has(spec.bottom[0]), LONG_TOPS.has(spec.top[0]))),
     seams: [seamOf(inks, "arm-l"), seamOf(inks, "arm-r")],
     isSkirt: SKIRTS.has(spec.bottom[0]) || LONG_TOPS.has(spec.top[0]),
     isNibbling: !!spec.nibble,
@@ -458,11 +467,19 @@ export const liftsOf = (figure: IFigure, pose: IPose) => {
   return lifts;
 };
 
+/** 이만큼 앉으면 접어 둔 그림(seated)으로 바꾼다. 거의 다 접힌 뒤라 모양이 튀지 않는다 */
+const SEATED_AT = 0.97;
+/** 바닥에 꿇는 중인지, 의자에 앉는 중인지. 서 있으면 비운다 */
+export const seatKindOf = ({ sit, kneel }: IPose): TSeatKind | undefined => (kneel > 0.01 ? "knelt" : sit > 0.01 ? "sat" : undefined);
+/** 앉아서 seated로 바꿔 그릴 하체. 열쇠는 대신하는 묶음의 차례(at)다 */
+export const seatedPartsOf = (figure: IFigure, pose: IPose) => {
+  const kind = seatKindOf(pose);
+  const isDown = kind === "knelt" ? pose.kneel > SEATED_AT : pose.sit > SEATED_AT;
+  return new Map(kind && isDown ? figure.seated(kind).map(each => [each.at, each] as const) : []);
+};
+
 /** 다리가 발을 따라 움직이기 시작하는 높이 */
 const LEG_FROM = M.yc - 8;
-const SEAT_DROP = (M.yk - SEAT_FROM) * (1 - SEAT_FOLD);
-/** 앉으면 허벅지가 이쪽으로 나와서 짧아 보이고, 무릎 아래는 그만큼 올라온다. 다리와 하의와 긴 옷자락이 같이 접힌다 */
-const seatedY = (y: number) => (y <= SEAT_FROM ? y : y < M.yk ? SEAT_FROM + (y - SEAT_FROM) * SEAT_FOLD : y - SEAT_DROP);
 /** 모자가 머리카락을 누르는 높이. 이 위의 뒷머리는 모자와 같이 움직인다 */
 const HAT_BRIM = HEAD_CENTER.y - M.h * 0.12;
 
@@ -475,13 +492,18 @@ export const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace
   const cos = Math.cos(place.angle) * place.scale;
   const sin = Math.sin(place.angle) * place.scale;
   const isBackHair = part === "hair-back" || part === "hair-tie";
-  const isLeg = part === "leg-l" || part === "leg-r";
+  const isSat = part.startsWith("sat");
+  const isKnelt = part.startsWith("knelt");
+  const isLeg = part === "leg-l" || part === "leg-r" || part === "sat-l" || part === "sat-r";
   const isLifted = part === "lift-l" || part === "lift-r";
   const isArm = part === "arm-l" || part === "arm-r" || isLifted;
   const isHeld = part === "held-l" || part === "held-r";
   const isRight = part === "arm-r" || part === "held-r" || part === "lift-r";
   const isFace = part === "eye" || part === "eye-line" || part === "brow" || part === "mouth";
-  const folds = isLeg || part === "bottom" || part === "torso";
+  const isBottom = part === "bottom" || part === "sat-bottom";
+  const isCloth = part === "torso" || part === "bottom";
+  const kneel = clamp(pose.kneel, 0, 1);
+  const folds = pose.sit > 0 || kneel > 0 ? figure.folds[part] : undefined;
   const armPose = figure.arms[isRight ? 1 : 0];
   const hand = HANDS[armPose];
   const both = figure.arms[0] === "front" || figure.arms[0] === "nibble" ? liftOfBoth(pose) : undefined;
@@ -531,10 +553,10 @@ export const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace
           y += both.y * w;
         }
         if (isRight) x = 200 - x;
-      } else if (isLeg || (part === "bottom" && !figure.isSkirt)) {
+      } else if (isLeg || (isBottom && !figure.isSkirt)) {
         // 바지는 한 장이라 가운데 솔기에서 두 다리의 움직임을 섞는다.
-        const side = isLeg ? (part === "leg-l" ? 0 : 1) : ramp(97, 103, x);
-        const w = ramp(LEG_FROM, GROUND - 8, y);
+        const side = isLeg ? (part.endsWith("-l") ? 0 : 1) : ramp(97, 103, x);
+        const w = ramp(LEG_FROM, isSat ? seatedY(GROUND - 8) : GROUND - 8, y);
         x += (pose.legL.x * (1 - side) + pose.legR.x * side) * w;
         y += (pose.legL.y * (1 - side) + pose.legR.y * side) * w;
       } else if (part === "food") {
@@ -559,9 +581,17 @@ export const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace
         x += both.x;
         y += both.y;
       }
-      if (folds && pose.sit > 0) y += (seatedY(y) - y) * pose.sit;
-      if (part === "torso" || part === "bottom") {
-        x += pose.skirt * 0.6 * ramp(M.yh + 3, M.yk - 8, restY) * (figure.isSkirt || part === "torso" ? 1 : 0);
+      if (folds) {
+        const side = part === "leg-l" || (isCloth && x < CX) ? -1 : 1;
+        const seat = folds.sit(x, y, side);
+        const floor = kneel > 0 ? folds.kneel(x, y, side) : seat;
+        x += (seat.x - x) * pose.sit * (1 - kneel) + (floor.x - x) * kneel;
+        y += (seat.y - y) * pose.sit * (1 - kneel) + (floor.y - y) * kneel;
+      }
+      if (isCloth || part.endsWith("-torso") || part.endsWith("-bottom")) {
+        // 꿇은 자락은 바닥과 무릎에 눌려서 흔들리지 않는다.
+        const sway = isKnelt ? 0 : isSat ? ramp(M.yh + 3, seatedY(M.yk - 8), restY) : ramp(M.yh + 3, M.yk - 8, restY) * (1 - kneel);
+        if (figure.isSkirt || part === "torso") x += pose.skirt * 0.6 * sway;
         x += pose.yaw * 1.6 * Math.sqrt(Math.max(0, 1 - ((x - 100) / (M.sw * 1.2)) ** 2)) * ramp(M.yc - 4, M.ys + 2, y);
       }
       if (part === "neck") {
@@ -686,6 +716,7 @@ const movedBy = (path: Path2D, dx: number, dy: number) => {
 export const drawFigure = (ctx: CanvasRenderingContext2D, figure: IFigure, pose: IPose, place: IPlace) => {
   const { scale } = place;
   const lifts = liftsOf(figure, pose);
+  const seated = seatedPartsOf(figure, pose);
 
   let headPath: Path2D | undefined;
   const bodyPaths: Path2D[] = [];
@@ -731,13 +762,13 @@ export const drawFigure = (ctx: CanvasRenderingContext2D, figure: IFigure, pose:
     ctx.restore();
 
     if (part === "head") headPath = drawn[0]?.path;
-    if (part === "torso" || part === "neck" || part.startsWith("arm") || part.startsWith("lift")) for (const { ink, path } of drawn) if (ink.fill && !ink.clip && ink.area > BODY_AREA) bodyPaths.push(path);
+    if (part.endsWith("torso") || part === "neck" || part.startsWith("arm") || part.startsWith("lift")) for (const { ink, path } of drawn) if (ink.fill && !ink.clip && ink.area > BODY_AREA) bodyPaths.push(path);
   };
 
-  for (const group of figure.groups) {
+  for (const [at, group] of figure.groups.entries()) {
     const lift = lifts.get(group.part);
     if (lift?.isInFront) continue;
-    drawGroup(lift?.arm ?? group);
+    drawGroup(lift?.arm ?? seated.get(at) ?? group);
   }
   for (const { arm, isInFront } of lifts.values()) if (isInFront) drawGroup(arm);
   ctx.globalAlpha = 1;

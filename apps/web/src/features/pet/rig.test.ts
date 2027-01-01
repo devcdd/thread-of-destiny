@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest";
-import { armTo, figureOf, liftsOf, restPose, toRest, toStage, warpOf, type IPlace, type IPose } from "./rig";
-import { EYE, HANDS, M, SHOULDER } from "./body.js";
+import { armTo, figureOf, liftsOf, restPose, seatedPartsOf, toRest, toStage, warpOf, type IPlace, type IPose } from "./rig";
+import { CX, EYE, GROUND, HANDS, KNEEL_DROP, M, SEAT_DROP, SHOULDER } from "./body.js";
+import { boxOf, type IInk } from "./ink";
 import * as parts from "./parts.js";
 import type { ICharacterSpec } from "./parts.js";
 
@@ -283,5 +284,38 @@ describe("rig", () => {
     expect(shin).toBeLessThan(M.yk - 10);
     expect(moved("bottom", SPEC, { sit: 1 }, 92, M.yk + 10).y).toBeCloseTo(shin);
     expect(moved("torso", SPEC, { sit: 1 }, 92, M.yk + 10).y).toBeCloseTo(shin);
+  });
+
+  it("어느 옷을 입어도 바닥에 꿇으면 두 무릎이 바닥까지 남고, 발은 무릎 옆으로 나온다", () => {
+    const FLOOR = GROUND - KNEEL_DROP;
+    const specs: ICharacterSpec[] = [
+      ...Object.keys(parts.BOTTOM).map(name => ({ ...SPEC, bottom: [name, "#5b6b8c"] as ICharacterSpec["bottom"] })),
+      ...Object.keys(parts.TOP).map(name => ({ ...SPEC, bottom: ["shorts", "#5b6b8c"] as ICharacterSpec["bottom"], top: [name, "#a9c8ef", "#ffffff"] as ICharacterSpec["top"] })),
+    ];
+    const covers = (ink: IInk, x: number, y: number) => {
+      const { left, right, top, bottom } = boxOf([ink]);
+      return left <= x && x <= right && top <= y && y <= bottom;
+    };
+    for (const spec of specs) {
+      const name = JSON.stringify([spec.top, spec.bottom]);
+      const seated = [...seatedPartsOf(figureOf(spec), { ...restPose(), sit: 1, kneel: 1 }).values()];
+      const faces = seated.flatMap(({ inks }) => inks.filter(ink => ink.fill && !ink.clip));
+      for (const side of [-1, 1]) expect(faces.some(ink => covers(ink, CX + side * M.hipX, FLOOR - 3)), name).toBe(true);
+      const { left, right, bottom } = boxOf(seated.flatMap(({ inks }) => inks));
+      expect(Math.abs(bottom - FLOOR), name).toBeLessThan(3);
+      expect(CX - left, name).toBeGreaterThan(M.hipX + M.th * 2);
+      expect(right - CX, name).toBeGreaterThan(M.hipX + M.th * 2);
+    }
+  });
+
+  it("의자에 다 앉으면 접어 둔 하체로 바꾸고, 신발은 SEAT_DROP만큼 올라온 자리에 그대로 있다", () => {
+    const figure = figureOf(SPEC);
+    const partsAt = (sit: number) => [...seatedPartsOf(figure, { ...restPose(), sit }).values()];
+    expect(partsAt(0)).toEqual([]);
+    expect(partsAt(0.5)).toEqual([]);
+    const seated = partsAt(1);
+    expect(seated.map(({ part }) => part)).toEqual(expect.arrayContaining(["sat-l", "sat-r", "sat-bottom"]));
+    const standing = figure.groups.find(({ part }) => part === "leg-l")!;
+    expect(boxOf(seated.find(({ part }) => part === "sat-l")!.inks).bottom).toBeCloseTo(boxOf(standing.inks).bottom - SEAT_DROP, 0);
   });
 });

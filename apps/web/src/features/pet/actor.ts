@@ -1,4 +1,4 @@
-import { CHEEK, CROWN, GROUND, HANDS, HEAD_CENTER, M, MOUTH_Y, SEAT_DROP, SHOULDER } from "./body.js";
+import { CHEEK, CROWN, GROUND, HANDS, HEAD_CENTER, KNEEL_DROP, M, MOUTH_Y, SEAT_DROP, SHOULDER } from "./body.js";
 import { ARM_REACH, bendTo, CENTER, GROUND_Y, restPose, toRest, toStage, type IPlace, type IPose, type IPull } from "./rig";
 import type { IPoint } from "./ink";
 import { clamp, ease, easeBack, easeIn, easeOut, pulse, track } from "./timing";
@@ -251,8 +251,6 @@ const HEAD_FIDGETS: readonly TFidget[] = ["glance", "tilt"];
 const FIDGET_AFTER = 2;
 /** 앉아서 두 손을 얹는 무릎 */
 const lapOf = (isRight: boolean): IPoint => ({ x: 100 + (isRight ? 1 : -1) * M.hipX * 1.4, y: M.yc });
-/** 바닥에 앉을 때 발을 끌어올리는 폭 */
-const FLOOR_TUCK = 26;
 /** 러그와 돗자리처럼 바닥인 자리의 lift는 0보다 조금 낮다. 이보다 깊으면 몸을 담근 물속이다 */
 const FLOOR_LIFT = -12;
 /** 팔꿈치를 모으고 두 손으로 볼을 받친 팔의 각도와 굽힘 */
@@ -312,6 +310,7 @@ const CHANNELS = {
   legRx: [7, 0.7],
   legRy: [7, 0.7],
   sit: [5, 0.75],
+  kneel: [5, 0.75],
   hairX: [2.1, 0.22],
   hairY: [2.4, 0.3],
   skirt: [2.3, 0.22],
@@ -345,6 +344,7 @@ const REST: Record<TChannel, number> = {
   legRx: 0,
   legRy: 0,
   sit: 0,
+  kneel: 0,
   hairX: 0,
   hairY: 0,
   skirt: 0,
@@ -503,6 +503,9 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
   const fitted = (world: IWorld, toX: number, toGround: number) =>
     world.fit ? world.fit(toX, toGround) : { x: clamp(toX, world.left, world.right), ground: clamp(toGround, world.back, world.front) };
 
+  /** 앉거나 무릎을 꿇은 만큼 몸이 내려가는 높이 */
+  const dropOf = () => SEAT_DROP * channels.sit.p * (1 - channels.kneel.p) + KNEEL_DROP * channels.kneel.p;
+
   const head = () => toStage(place, 100, CROWN);
   const mouth = () => toStage(place, 100 + pose.yaw * 5, MOUTH_Y);
 
@@ -555,14 +558,6 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     const reachTo = (point: IPoint, k: number) => sendHand(side > 0, point, "down", k);
     /** 상대의 반대쪽 팔을 내 몸 앞으로 돌려 상대에게 보낸다 */
     const wrapTo = (point: IPoint, k: number) => sendHand(side < 0, point, "out", k);
-    /** 바닥에 앉으면 정강이도 이쪽으로 뻗어서 짧아 보인다. 발을 끌어올린 만큼 몸을 더 내린다 */
-    const sitLow = (k: number) => {
-      target.legLy = target.legRy = -FLOOR_TUCK * k;
-      target.legLx = -4 * k;
-      target.legRx = 4 * k;
-      target.rise = -FLOOR_TUCK * k;
-      tempo.rise = CHANNELS.legLy;
-    };
     /** 두 팔을 머리 위로 벌려 든다 */
     const cheer = (k: number) => {
       // 상대 쪽 팔은 상대의 팔과 엇갈리지 않게 더 세운다.
@@ -745,12 +740,12 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         break;
       }
       case "sit": {
-        const kick = Math.sin(t * 5.4) * 3.2;
+        const isOnFloor = lift < 0 && lift > FLOOR_LIFT;
         target.sit = 1;
+        target.kneel = isOnFloor ? 1 : 0;
         if (holding !== "both") for (const isRight of [false, true]) sendHand(isRight, lapOf(isRight), "out", ease(t / 0.3));
-        if (lift < 0 && lift > FLOOR_LIFT) sitLow(1);
-        target.legLy += kick;
-        target.legRy -= kick;
+        target.legLy = isOnFloor ? 0 : Math.sin(t * 5.4) * 3.2;
+        target.legRy = -target.legLy;
         target.tilt = Math.sin(t * 1.5) * 0.05;
         target.stretch = -0.03;
         break;
@@ -1099,8 +1094,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         closeTo(PET_APART, hold(0, 2.3, 0.3, 0.35));
         // 몸을 누르는 대신 앉으면서 고개를 움츠리고 몸과 머리를 손 쪽으로 기댄다.
         const down = hold(0.1, 2.2, 0.26, 0.26);
-        target.sit = down;
-        sitLow(down);
+        target.sit = target.kneel = down;
         target.stretch = -0.035 * down;
         target.headY = PET_DUCK * down;
         target.sway = side * 0.06 * down;
@@ -1727,7 +1721,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       const deep = isSeated || (jump && jump.lift !== 0) ? 0 : (world.depthAt?.(x, ground) ?? 0);
       sunk += (deep - sunk) * (1 - Math.exp(-dt * SINK_RATE));
       if (Math.abs(deep - sunk) < 0.05) sunk = deep;
-      Object.assign(place, { anchorX: 100, anchorY: GROUND_Y, x: x + channels.nudge.p * scale, y: ground - lift + sunk - (bob + channels.rise.p - SEAT_DROP * channels.sit.p) * scale, angle: channels.sway.p, scale });
+      Object.assign(place, { anchorX: 100, anchorY: GROUND_Y, x: x + channels.nudge.p * scale, y: ground - lift + sunk - (bob + channels.rise.p - dropOf()) * scale, angle: channels.sway.p, scale });
       vx = (place.x - beforeX) / dt;
       vy = (place.y - beforeY) / dt;
       target.hairX = clamp(-vx * 0.04, -7, 7);
@@ -1785,6 +1779,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       legL: { x: channels.legLx.p, y: channels.legLy.p },
       legR: { x: channels.legRx.p, y: channels.legRy.p },
       sit: clamp(channels.sit.p, 0, 1),
+      kneel: clamp(channels.kneel.p, 0, 1),
       hairX: channels.hairX.p,
       hairY: channels.hairY.p,
       skirt: channels.skirt.p,
