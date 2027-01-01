@@ -1,7 +1,8 @@
 // 머리 한 벌을 조립한다. 머리 모양은 hairstyles/에 key마다 함수 하나로 적고, 그리는 도구는 hairTools.js에 있다.
 // 앞머리 함수는 { front, nape?, napeLines?, strands?, rims?, fly?, shine?, ornaments?, hidesEars?, bareBack? }를,
-// 뒷머리 함수는 { back, backLines?, drape?, strands?, rims?, fly?, shine?, ornaments?, hidesEars?, hidesFly? }를 돌려준다.
+// 뒷머리 함수는 { back, backLines?, drape?, knot?, knotLines?, knotRims?, strands?, rims?, fly?, shine?, ornaments?, hidesEars?, hidesFly? }를 돌려준다.
 //   front 얼굴 위의 조각, nape 몸 뒤로 내려가는 목덜미 머리, back 몸 뒤의 조각, drape 어깨 앞으로 내려오는 조각
+//   knot 앞머리 위에 얹는 번. 앞머리와 한 덩어리로 합치면 정수리의 결과 가르마가 번을 가로질러서 따로 그린다. knotLines와 knotRims는 그 안의 결과 윤곽
 //   strands 앞 덩어리 안에 긋는 결 선, backLines와 napeLines 뒤 덩어리 안에 긋는 결 선, rims 앞 덩어리 안에서 겹친 가닥의 윤곽, fly 덩어리 밖으로 삐친 머리카락, shine 윤기 붓자국 [x0, y0, x1, y1, 굵기], ornaments 장식 [path, 색]
 //   hidesEars 귀를 가리는지, hidesFly 앞머리의 fly를 그리지 않을지, bareBack 머리뼈에 붙는 머리라서 뒷머리가 none일 때 none의 뒤통수를 그리지 않을지
 import { CROWN, CX, M } from "./body.js";
@@ -34,7 +35,7 @@ const pressedStyle = (style, cover) => {
   const sink = cover === "hat" ? SINK : 1;
   return {
     ...style,
-    ...Object.fromEntries(["front", "drape", "strands", "rims", "fly"].map((key) => [key, press(style[key])])),
+    ...Object.fromEntries(["front", "drape", "knot", "knotLines", "knotRims", "strands", "rims", "fly"].map((key) => [key, press(style[key])])),
     ...Object.fromEntries(["back", "backLines", "nape", "napeLines"].map((key) => [key, press(style[key], sink)])),
     ornaments: style.ornaments?.map(([d, fill]) => [pressed(d, PRESS[cover]), fill]),
   };
@@ -126,6 +127,7 @@ export const hairOf = ({ front, back: picked, color, tieColor, cover }) => {
 
   const frontMass =
     mass([...drape, ...crown], color, tones, { lines: [...(f.strands ?? []), ...(b.strands ?? [])], rims: [...(b.rims ?? []), ...(f.rims ?? [])], shine: shineOf([...(f.shine ?? []), ...(b.shine ?? [])], color) }) +
+    mass(b.knot ?? [], color, tones, { lines: b.knotLines, rims: b.knotRims }) +
     (b.hidesFly ? "" : flyOf(f.fly, tones)) +
     (isDraped ? ownFly + ownOrnaments : "") +
     ornamentsOf(f.ornaments);

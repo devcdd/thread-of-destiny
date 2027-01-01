@@ -88,7 +88,6 @@ const braidOf = ({ shape }, spine, count, m = 1) => {
  */
 const bunOf = ({ shape, lock }, cx, cy, r, { m = 1, turn = 0, ends = [] } = {}) => {
   const at = (deg, k) => [cx + m * Math.cos((deg * Math.PI) / 180) * r * k, cy + (Math.sin((deg * Math.PI) / 180) * r * k) / K];
-  const arc = (d0, d1, k) => shape(open(range(Math.max(4, Math.ceil(Math.abs(d1 - d0) / 30) + 1), d0, d1).map(deg => at(deg, k))));
   const [c, s] = [Math.cos((turn * Math.PI) / 180), Math.sin((turn * Math.PI) / 180)];
   const put = ([u, v]) => [cx + m * r * (u * c - v * s), cy + (r * (u * s + v * c)) / K];
   const line = pts => shape(open(pts.map(put)));
@@ -103,7 +102,6 @@ const bunOf = ({ shape, lock }, cx, cy, r, { m = 1, turn = 0, ends = [] } = {}) 
   const [top, low] = [along(1, 0, 1), along(-1, 1, 0)];
   return {
     at,
-    arc,
     // 번에서 풀려나온 머리카락 한 올. deg에서 감긴 방향(turn)을 따라 떠난다
     stray: (deg, sweep, out = 1.34) => shape(open([at(deg, 0.94), at(deg + sweep * 0.45, 1.08), at(deg + sweep * 0.8, 1.2), at(deg + sweep, out)])),
     // ends는 말다 남아 가장자리로 삐져나온 짧은 끝. [떠나는 각도, 감긴 방향으로 더 가는 각도, 길이]
@@ -116,9 +114,8 @@ const bunOf = ({ shape, lock }, cx, cy, r, { m = 1, turn = 0, ends = [] } = {}) 
     // 다발이 겹친 선
     rims: [line(top), line(low), line([[-0.72, 0.68], [-0.5, 0.42], [-0.3, 0.04]])],
     lines: [
-      ...[[0.34, 0.06, 0.66], [-0.3, 0.3, 0.97], [0.5, 0.78, 0.99]].map(a => line(along(...a))),
-      ...[[0.76, -108, -32], [0.62, -40, 2]].map(a => line(wrap(...a))),
-      line([[-0.38, 0.86], [-0.14, 0.56], [0.0, 0.3]]),
+      ...[[0.3, 0.08, 0.6], [-0.3, 0.42, 0.95]].map(a => line(along(...a))),
+      line(wrap(0.7, -100, -24)),
     ],
   };
 };
@@ -289,9 +286,10 @@ export default {
     return {
       back: [shape("M-1.03 0.40 C-1.16 0.04 -0.62 -0.14 0 -0.14 C0.62 -0.14 1.16 0.04 1.03 0.40 C1.16 0.5 1.24 0.66 1.2 0.84 L0.9 1.0 C0.8 1.0 0.66 0.98 0.56 0.96 C0.4 0.95 0.2 0.94 0 0.93 L-0.45 0.88 C-0.8 0.84 -1.06 0.68 -1.03 0.40 Z"), ...wisps(tools).nape],
       backLines: [strand(1.1, 0.6, 1.1, 0.8, 0.1), strand(0.66, 0.9, 0.86, 0.94, 0.06)],
-      drape: [...bun.pieces, lock(-0.99, 0.38, -0.9, 0.99, 0.15, -0.07, 0.2, 0.6), lock(-1.01, 0.4, -1.08, 0.84, 0.1, 0.08, 0.2, 0.6), lock(0.98, 0.38, 0.93, 0.74, 0.13, 0.07, 0.2, 0.6)],
-      strands: bun.lines,
-      rims: bun.rims,
+      drape: [lock(-0.99, 0.38, -0.9, 0.99, 0.15, -0.07, 0.2, 0.6), lock(-1.01, 0.4, -1.08, 0.84, 0.1, 0.08, 0.2, 0.6), lock(0.98, 0.38, 0.93, 0.74, 0.13, 0.07, 0.2, 0.6)],
+      knot: bun.pieces,
+      knotLines: bun.lines,
+      knotRims: bun.rims,
       fly: [bun.stray(-70, 62, 1.28), bun.stray(70, 44, 1.26)],
       ornaments: [cuffOf(tools, bun, 226, 306, 0.26)],
     };
@@ -341,9 +339,11 @@ export default {
     const left = bunOf(tools, -0.77, -0.125, 0.37, { m: -1, turn: -8, ends: [[-46, 44, 1.2], [-116, -36, 1.15]] });
     return {
       back: [shape(NAPE_UP), ...nape],
-      drape: [...right.pieces, ...left.pieces, ...temple],
-      strands: [...right.lines, ...left.lines, ...[1, -1].flatMap(m => [strand(m * 1.06, 0.36, m * 0.92, 0.04, -m * 0.06), strand(m * 0.98, 0.34, m * 0.82, 0.05, -m * 0.06), strand(m * 0.86, 0.28, m * 0.72, 0.05, -m * 0.05)])],
-      rims: [...right.rims, ...left.rims, right.arc(0, 184, 0.98), left.arc(0, 184, 0.98)],
+      drape: temple,
+      strands: [1, -1].flatMap(m => [strand(m * 1.06, 0.36, m * 0.92, 0.04, -m * 0.06), strand(m * 0.98, 0.34, m * 0.82, 0.05, -m * 0.06), strand(m * 0.86, 0.28, m * 0.72, 0.05, -m * 0.05)]),
+      knot: [...right.pieces, ...left.pieces],
+      knotLines: [...right.lines, ...left.lines],
+      knotRims: [...right.rims, ...left.rims],
       fly: [right.stray(-112, 60, 1.24), left.stray(-82, 56, 1.26)],
       ornaments: [cuffOf(tools, right, 28, 156, 0.3), cuffOf(tools, left, 28, 156, 0.3)],
       hidesFly: true,
@@ -356,9 +356,11 @@ export default {
     const bun = bunOf(tools, 0.05, -0.2, 0.35, { turn: 8, ends: [[-40, 48, 1.24], [-130, -44, 1.22]] });
     return {
       back: [shape(NAPE_UP), ...nape],
-      drape: [...bun.pieces, ...temple],
-      strands: [...bun.lines, strand(-1.0, 0.34, -0.2, -0.07, 0.2), strand(-0.7, 0.2, -0.12, -0.05, 0.14), strand(1.0, 0.34, 0.3, -0.07, -0.2), strand(0.7, 0.2, 0.24, -0.05, -0.14)],
-      rims: [...bun.rims, bun.arc(0, 180, 0.98)],
+      drape: temple,
+      strands: [strand(-1.0, 0.34, -0.2, -0.07, 0.2), strand(-0.7, 0.2, -0.12, -0.05, 0.14), strand(1.0, 0.34, 0.3, -0.07, -0.2), strand(0.7, 0.2, 0.24, -0.05, -0.14)],
+      knot: bun.pieces,
+      knotLines: bun.lines,
+      knotRims: bun.rims,
       fly: [bun.stray(-76, 50, 1.26), bun.stray(-160, -32, 1.3)],
       ornaments: [cuffOf(tools, bun, 28, 152, 0.3)],
       hidesFly: true,
