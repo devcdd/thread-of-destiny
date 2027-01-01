@@ -42,11 +42,12 @@ const isFirstReloadFor = (version: string) => {
 /**
  * 따로 받는 화면의 파일을 받지 못했을 때 부른다. 켜 둔 사이에 배포해서 그 파일이 서버에서 사라진 것이면 새로 불러오고 true를 준다.
  * 저절로 새로 불러오는 것은 배포마다 한 번뿐이다. isAsked는 사용자가 다시 시도를 누른 것이라 횟수를 따지지 않는다.
- * 서버에 닿지 않을 때는 새로 불러오면 화면까지 잃어서 그대로 둔다
+ * 서버에 닿지 않을 때는 새로 불러오면 화면까지 잃어서 그대로 둔다.
+ * 버전을 받는 몇 초 사이에 사용자가 다른 화면으로 갈 수 있어서, 받은 뒤에 canReload로 새로 불러와도 되는지 묻는다
  */
-export const reloadForMissingFile = async ({ isAsked }: { isAsked: boolean }) => {
+export const reloadForMissingFile = async ({ isAsked, canReload }: { isAsked: boolean; canReload: () => boolean }) => {
   const latest = await fetchVersion();
-  if (!latest) return false;
+  if (!latest || !canReload()) return false;
   if (!isAsked && (latest === CURRENT || !isFirstReloadFor(latest))) return false;
   location.reload();
   return true;

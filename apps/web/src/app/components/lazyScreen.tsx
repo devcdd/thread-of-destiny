@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState, type ComponentType, type ReactNode } from "react";
 import { reloadForMissingFile } from "@/app/appVersion";
 import { hasLeaveGuard } from "@/app/router";
+import { useIsScreenActive } from "@/app/screenStack";
+import { useLatestRef } from "@/shared/hooks/useLatestRef";
 import { isTextField } from "@/shared/lib/keyboard";
 import { isOverlayOpen } from "@/shared/lib/overlays";
 import { LoadState } from "@/shared/ui/LoadState";
@@ -40,10 +42,13 @@ export const lazyScreen = <P extends object>(load: () => Promise<ComponentType<P
     const [isFetching, setIsFetching] = useState(!Screen);
     const [error, setError] = useState<Error>();
     const isShownRef = useRef(false);
+    const isActiveRef = useLatestRef(useIsScreenActive());
 
     const fetchScreen = async (isAsked: boolean) => {
       // 이번에 처음 멈춘 것까지 치면 느린 연결에서 다 받기 전에 문서를 끝없이 새로 연다.
       const wasStuck = isStuck;
+      // 스택에 숨은 화면은 마운트된 채라 isShownRef만으로는 떠난 것을 모른다.
+      const canReload = () => !Screen && isShownRef.current && isActiveRef.current && (isAsked || !isBusy());
       setIsFetching(true);
       let timer: ReturnType<typeof setTimeout> | undefined;
       try {
@@ -61,7 +66,7 @@ export const lazyScreen = <P extends object>(load: () => Promise<ComponentType<P
         setError(undefined);
       } catch {
         // 새로 불러오기 시작했으면 문서가 바뀔 때까지 받는 중으로 둔다.
-        if (isShownRef.current && (isAsked || !isBusy()) && (await reloadForMissingFile({ isAsked: isAsked || wasStuck }))) return;
+        if (canReload() && (await reloadForMissingFile({ isAsked: isAsked || wasStuck, canReload }))) return;
         setError(FAILED);
       } finally {
         clearTimeout(timer);
