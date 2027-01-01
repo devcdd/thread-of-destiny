@@ -736,7 +736,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         target.stretch = 0.02 * body + 0.025 * bob;
         target.tilt = Math.sin(t * 5) * 0.05 * body;
         for (const isRight of [false, true]) sendHand(isRight, { x: 100 + (isRight ? 4 : -4), y: M.yw + 2 - 3 * bob }, "out", arms);
-        if (passed(Math.min(0.9, seconds * 0.6), dt)) world.emit(world.random() < 0.5 ? "heart" : "sparkle", at.x, at.y - 4);
+        if (passed(Math.min(0.9, seconds * 0.6), dt)) world.emit(world.random() < 0.5 ? "heart" : "sparkle", at.x + side * (M.a + 12) * place.scale, at.y + 10 * place.scale);
         break;
       }
       case "sit": {
@@ -766,7 +766,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
             channels.headY.v += 14;
             channels.stretch.v -= 0.7;
             const from = mouth();
-            for (let n = 0; n < 4; n++) world.emit("crumb", from.x + (n - 1.5) * 2, from.y + 2, { vx: (world.random() - 0.5) * 90, vy: -40 - world.random() * 60 });
+            for (let n = 0; n < 4; n++) world.emit("crumb", from.x + (n - 1.5) * 3 * place.scale, from.y + 5 * place.scale, { vx: (world.random() - 0.5) * 110 * place.scale, vy: -15 - world.random() * 30, size: 0.85 * place.scale });
           }
         // 마지막 한 입은 들어 올려 입에 넣는다. 제자리에서 줄기만 하면 먹던 것이 그냥 사라진다.
         const last = track(t, [[seconds - 0.46, 0], [seconds - 0.2, 1, easeIn]]);
