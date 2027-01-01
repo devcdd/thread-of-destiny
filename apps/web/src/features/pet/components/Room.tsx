@@ -27,6 +27,7 @@ export interface IRoomReaction {
 /** 위 버튼 줄 바로 아래의 오른쪽 끝. 묶음을 펼친 동안에는 말풍선(z-20)이 판을 덮지 않게 그 위로 올린다 */
 const RAIL = "absolute right-3 top-[calc(max(0.75rem,env(safe-area-inset-top))+3.25rem)] z-10 has-[[aria-expanded=true]]:z-20 flex flex-col gap-1.5";
 const NO_COVER: IStageCover = { bottom: 0, side: 0 };
+const NO_CORNERS = { left: 0, right: 0 };
 
 /**
  * 캐릭터가 사는 방. 돌보는 동안에는 reaction에 맞춰 움직이고, 산책하면 공원으로, 노래하면 무대로 바뀐다.
@@ -120,9 +121,11 @@ export const Room = ({
   const floats = cx("transition-opacity duration-200", isBare && "opacity-0");
   const sectionRef = useRef<HTMLElement>(null);
   const railRef = useRef<HTMLDivElement>(null);
+  const topBarRef = useRef<HTMLDivElement>(null);
   const dockRef = useRef<HTMLDivElement>(null);
   // 패널이 붙은 동안에도 값을 남겨 둬야, 돌보기로 돌아올 때 방이 한 번에 제자리로 간다.
   const [cover, setCover] = useState(NO_COVER);
+  const [corners, setCorners] = useState(NO_CORNERS);
   useLayoutEffect(() => {
     const [section, rail, dockBox] = [sectionRef.current, railRef.current, dockRef.current];
     if (!section || !rail || !dockBox) return;
@@ -136,6 +139,20 @@ export const Room = ({
     observer.observe(dockBox);
     return () => observer.disconnect();
   }, [hasFloats]);
+  useLayoutEffect(() => {
+    const [section, bar] = [sectionRef.current, topBarRef.current];
+    if (!section || !bar) return;
+    const measure = () => {
+      const area = section.getBoundingClientRect();
+      const [first, last] = [bar.firstElementChild, bar.lastElementChild];
+      const next = { left: first ? Math.ceil(first.getBoundingClientRect().right - area.left) : 0, right: last && last !== first ? Math.ceil(area.right - last.getBoundingClientRect().left) : 0 };
+      setCorners(prev => (prev.left === next.left && prev.right === next.right ? prev : next));
+    };
+    measure();
+    const observer = new ResizeObserver(measure);
+    for (const each of [bar, ...bar.children]) observer.observe(each);
+    return () => observer.disconnect();
+  }, [isWide]);
   return (
     <section
       ref={sectionRef}
@@ -157,6 +174,7 @@ export const Room = ({
         isWaiting={isWaiting}
         framing={framing}
         cover={cover}
+        corners={corners}
         label={label}
         tapLabel={tapLabel}
         onTap={onTap}
@@ -170,7 +188,7 @@ export const Room = ({
       {/* 버튼 사이 빈 자리를 눌러도 방이 눌리게 한다. */}
       <div inert={isTouring} className={cx("pointer-events-none @container absolute inset-x-0 top-0 z-10 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] transition-opacity duration-200", (isTouring || isCovered) && "opacity-0")}>
         {/* 패널이 드나들면 버튼이 통째로 바뀌어서, 방이 움직이는 동안 새 버튼이 배어 나오게 한다. */}
-        <div key={String(isWide)} className="flex items-center justify-between *:pointer-events-auto motion-safe:animate-[fade-in_260ms_ease-out]">
+        <div key={String(isWide)} ref={topBarRef} className="flex items-center justify-between *:pointer-events-auto motion-safe:animate-[fade-in_260ms_ease-out]">
           {topBar}
         </div>
       </div>

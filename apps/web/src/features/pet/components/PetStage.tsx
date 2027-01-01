@@ -17,11 +17,17 @@ const PLAY_LINE_MS = 1700;
 /** 이름표와 말풍선이 화면 옆에 붙지 않게 두는 틈 */
 const EDGE = 8;
 const BUBBLE_HEIGHT = 36;
+/** 말풍선과 그 아래의 이름표, 둘 사이 틈까지의 높이 */
+const HUD_HEIGHT = 76;
+/** 이름표가 제자리에서 이만큼 내려와도 머리카락 끝만 스친다 */
+const TAG_SLACK = 12;
 /** 꼬리가 말풍선의 둥근 모서리로 넘어가지 않게 양 끝에서 떨어지는 거리 */
 const TAIL_INSET = 27;
 /** 떠오르는 수치와 말풍선, 버튼 사이의 틈 */
 const FLOAT_GAP = 6;
 const NO_COVER: IStageCover = { bottom: 0, side: 0 };
+
+const NO_CORNERS = { left: 0, right: 0 };
 
 const reducesMotion = () => window.matchMedia("(prefers-reduced-motion: reduce)").matches;
 
@@ -40,6 +46,7 @@ export const PetStage = ({
   float,
   framing,
   cover = NO_COVER,
+  corners = NO_CORNERS,
   isCovered = false,
   ...input
 }: IStageInput & {
@@ -57,6 +64,8 @@ export const PetStage = ({
   framing: TFraming;
   /** home에서 방 위에 뜬 버튼 묶음이 가리는 폭. 바닥과 캐릭터가 그 뒤로 가지 않게 구도와 걷는 범위를 맞춘다 */
   cover?: IStageCover;
+  /** 위 버튼 줄의 두 묶음이 화면 왼쪽 끝과 오른쪽 끝에서 차지하는 폭. 말풍선을 그 줄까지 올릴 때 사이로 넣는다 */
+  corners?: { left: number; right: number };
   /** 다른 화면이 통째로 덮고 있어서 그리지 않아도 된다 */
   isCovered?: boolean;
 }) => {
@@ -70,7 +79,7 @@ export const PetStage = ({
   const buttonRef = useRef<HTMLButtonElement>(null);
   const stageRef = useRef<TPetStage>(undefined);
   const measureRef = useRef<() => void>(undefined);
-  const handlers = useRef({ onTap, onRub, onDoubleTap, framing, cover });
+  const handlers = useRef({ onTap, onRub, onDoubleTap, framing, cover, corners });
   const [playLine, setPlayLine] = useState<{ text: string }>();
   /** 캐릭터 대신 두는 실루엣의 배율과 canvas 아래에서 띄우는 높이 */
   const [stand, setStand] = useState({ zoom: 1, bottom: 30 });
@@ -78,14 +87,14 @@ export const PetStage = ({
   const { hostRef: gpuHostRef, isSettled } = useGpuPainter(stageRef);
 
   useLayoutEffect(() => {
-    handlers.current = { onTap, onRub, onDoubleTap, framing, cover };
+    handlers.current = { onTap, onRub, onDoubleTap, framing, cover, corners };
   });
 
   useLayoutEffect(() => {
     const canvas = canvasRef.current!;
     const hud = hudRef.current!;
     const float = floatRef.current!;
-    const size = { width: 0, height: 0, limit: 0, hudHeight: 0, bubbleWidth: 0, floatWidth: 0, floatHeight: 0 };
+    const size = { width: 0, height: 0, limit: 0, aside: NO_CORNERS, hudHeight: 0, bubbleWidth: 0, floatWidth: 0, floatHeight: 0 };
     let last: IStageAnchor | undefined;
     let pin: IFloatPin | undefined;
 
@@ -96,9 +105,12 @@ export const PetStage = ({
       const y = isBelow ? Math.min(anchor.bottom + hudHeight, height - 2) : Math.max(anchor.top, limit + hudHeight);
       hud.style.transform = `translate(${anchor.x.toFixed(1)}px, ${y.toFixed(1)}px)`;
       hud.toggleAttribute("data-below", isBelow);
+      // 말풍선에 밀려 내려온 이름표가 쓰다듬는 손이나 얼굴을 덮으면 말하는 동안만 숨긴다.
+      hud.toggleAttribute("data-tight", !isBelow && bubbleWidth > 0 && y - anchor.top > TAG_SLACK);
       if (bubbleRef.current) {
         const half = bubbleWidth / 2 + EDGE;
-        const shift = Math.min(Math.max(anchor.x, half), Math.max(half, width - half)) - anchor.x;
+        const first = size.aside.left + half;
+        const shift = Math.min(Math.max(anchor.x, first), Math.max(first, width - size.aside.right - half)) - anchor.x;
         bubbleRef.current.style.transform = `translateX(${shift.toFixed(1)}px)`;
         // 화면 끝에서 말풍선이 밀려도 꼬리는 캐릭터를 가리킨다.
         const reach = Math.max(0, bubbleWidth / 2 - TAIL_INSET);
@@ -146,10 +158,9 @@ export const PetStage = ({
       size.bubbleWidth = bubbleRef.current?.offsetWidth ?? 0;
       size.floatWidth = float.offsetWidth;
       size.floatHeight = float.offsetHeight;
-      const { framing, cover } = handlers.current;
+      const { framing, cover, corners } = handlers.current;
       const buttonsEnd = limitRef.current!.offsetHeight;
-      // 구경하는 동안에는 위 버튼 줄이 사라지고 fitting에서는 가운데가 비어서, 노치 바로 아래까지 쓴다.
-      size.limit = framing !== "home" ? parseFloat(getComputedStyle(limitRef.current!).paddingTop) : buttonsEnd;
+      const notchEnd = parseFloat(getComputedStyle(limitRef.current!).paddingTop);
       // canvas가 화면만큼 커져도 패널이 붙은 방의 구도는 그 방 높이로 정한다.
       const restHeight = restRef.current!.offsetHeight;
       const restZoom = Math.min(1, Math.max(MIN_ZOOM, (restHeight - buttonsEnd - BUBBLE_HEIGHT) / STANDING_HEIGHT));
@@ -158,9 +169,14 @@ export const PetStage = ({
         whole: () => wholeShot(size.width, size.height, HOUSE_AREA),
         close: () => closeShot(size.width, size.height, Math.max(restZoom, home.zoom)),
         home: () => home,
-        fitting: () => fittingShot(size.width, restHeight, size.limit + BUBBLE_HEIGHT),
+        fitting: () => fittingShot(size.width, restHeight, notchEnd + BUBBLE_HEIGHT),
       }[framing]();
+      // 눕힌 폰에서는 말풍선을 위 버튼 줄 아래에 두면 얼굴을 덮는다. 버튼이 양 끝에만 있어서 서 있는 캐릭터의 머리 위로 올린다.
+      const crownRow = shot.top + (ART_HEIGHT - STANDING_HEIGHT) * shot.zoom;
+      // 구경하는 동안에는 위 버튼 줄이 사라지고 fitting에서는 가운데가 비어서, 노치 바로 아래까지 쓴다.
+      size.limit = framing === "home" ? Math.max(notchEnd, Math.min(buttonsEnd, crownRow - HUD_HEIGHT)) : notchEnd;
       stage.resize(size.width, size.height, shot, framing, framing === "home" ? cover : NO_COVER);
+      size.aside = size.limit < buttonsEnd && framing === "home" ? corners : NO_CORNERS;
       const bottom = size.height - shot.top - (ART_HEIGHT - 30) * shot.zoom;
       setStand(prev => (prev.zoom === shot.zoom && prev.bottom === bottom ? prev : { zoom: shot.zoom, bottom }));
       if (last) place(last);
@@ -178,7 +194,7 @@ export const PetStage = ({
     };
   }, []);
 
-  useLayoutEffect(() => measureRef.current?.(), [framing, cover.bottom, cover.side]);
+  useLayoutEffect(() => measureRef.current?.(), [framing, cover.bottom, cover.side, corners.left, corners.right]);
 
   useLayoutEffect(() => stageRef.current?.set(input));
 
@@ -242,7 +258,7 @@ export const PetStage = ({
               <SpeechBubble key={line} text={line} />
             </div>
           )}
-          {input.spec && nameTag}
+          {input.spec && nameTag && <div className="transition-opacity duration-150 group-data-tight:opacity-0">{nameTag}</div>}
         </div>
       </div>
       <div ref={floatRef} className={cx("pointer-events-none absolute top-0 left-0 w-max will-change-transform", framing === "home" ? "z-20" : "z-[1]")}>
