@@ -9,11 +9,11 @@ const LINE = "var(--game-line-day)";
 
 /** 1번과 2번의 돌 색 */
 const STONES = {
-  omok: ["#4a4450", "#fffaf2"],
-  four: ["#ea6a5c", "#f8cb52"],
+  omok: ["#4d4649", "#fdf8f1"],
+  four: ["#db7468", "#efcb6d"],
 } as const;
 
-export const stoneStyleOf = (kind: "omok" | "four", player: number): CSSProperties => ({ background: STONES[kind][player - 1], boxShadow: `0 0 0 1.5px ${LINE}` });
+export const stoneStyleOf = (kind: "omok" | "four", player: number): CSSProperties => ({ background: STONES[kind][player - 1], boxShadow: `0 0 0 var(--game-line-width) ${LINE}` });
 
 const POP = "origin-center [transform-box:fill-box] motion-safe:animate-[combo-pop_220ms_ease-out]";
 
@@ -58,12 +58,12 @@ export const OmokBoard = ({ game, spot, onSpot, onPlace }: { game: IMinigame; sp
   };
   const [spotX, spotY] = spot === undefined ? [0, 0] : [(spot % OMOK_SIZE) + 0.5, Math.floor(spot / OMOK_SIZE) + 0.5];
   return (
-    <div className="rounded-[1.1rem] bg-[#d9a468] p-1.5 shadow-[inset_0_0_0_1.5px_var(--game-line-day)]">
+    <div className="rounded-[1.1rem] bg-[#cfa577] p-1.5 shadow-[inset_0_0_0_var(--game-line-width)_var(--game-line-day)]">
       <div
         role="application"
         tabIndex={0}
         aria-label="오목판. 방향키로 자리를 고르고 Enter로 둬요"
-        className="aspect-square w-full touch-none overflow-hidden rounded-xl bg-[#f3d09a] shadow-[0_0_0_1.5px_var(--game-line-day)] outline-none select-none focus-visible:ring-2 focus-visible:ring-[#5a3a26]/60"
+        className="aspect-square w-full touch-none overflow-hidden rounded-xl bg-[#ecd0a6] shadow-[0_0_0_var(--game-line-width)_var(--game-line-day)] outline-none select-none focus-visible:ring-2 focus-visible:ring-[#5a3a26]/60"
         onKeyDown={press}
         onPointerDown={event => {
           if (!canPlay || event.button !== 0 || pressRef.current) return;
@@ -129,7 +129,7 @@ const HOLES = Array.from({ length: FOUR_COLS * FOUR_ROWS }, (_, at) => {
 export const FourBoard = ({ game, onPlace }: { game: IMinigame; onPlace: (col: number) => void }) => {
   const canPlay = isMyTurn(game);
   return (
-    <div className="relative aspect-[7/6] w-full overflow-hidden rounded-2xl bg-[#7fb0ea] select-none after:pointer-events-none after:absolute after:inset-0 after:rounded-2xl after:shadow-[inset_0_0_0_2px_var(--game-line-day)]">
+    <div className="relative aspect-[7/6] w-full overflow-hidden rounded-2xl bg-[#8fb1da] select-none after:pointer-events-none after:absolute after:inset-0 after:rounded-2xl after:shadow-[inset_0_0_0_var(--game-line-width)_var(--game-line-day)]">
       <svg viewBox={`0 0 ${FOUR_COLS} ${FOUR_ROWS}`} className="size-full" aria-hidden>
         <rect width={FOUR_COLS} height={FOUR_ROWS} fill="#fff6e6" />
         {game.cells.map((who, at) => {
@@ -148,7 +148,7 @@ export const FourBoard = ({ game, onPlace }: { game: IMinigame; onPlace: (col: n
             </g>
           );
         })}
-        <path d={`M0 0H${FOUR_COLS}V${FOUR_ROWS}H0Z${HOLES}`} fill="#7fb0ea" fillRule="evenodd" />
+        <path d={`M0 0H${FOUR_COLS}V${FOUR_ROWS}H0Z${HOLES}`} fill="#8fb1da" fillRule="evenodd" />
         {game.cells.map((_, at) => (
           <circle key={at} cx={(at % FOUR_COLS) + 0.5} cy={Math.floor(at / FOUR_COLS) + 0.5} r={0.4} fill="none" stroke={LINE} strokeWidth={0.05} />
         ))}
@@ -185,7 +185,7 @@ const FoodArt = ({ face }: { face: number }) => {
   );
 };
 
-const CARD = "absolute inset-0 flex items-center justify-center rounded-xl shadow-[inset_0_0_0_1.5px_var(--game-line-day)] backface-hidden";
+const CARD = "absolute inset-0 flex items-center justify-center rounded-xl shadow-[inset_0_0_0_var(--game-line-width)_var(--game-line-day)] backface-hidden";
 
 /** 카드 뒤집기판. 틀린 두 장은 잠깐 보여 준 뒤 덮는다. rev는 판이 바뀐 번호다 */
 export const CardsBoard = ({ game, rev, onPlace }: { game: IMinigame; rev: number; onPlace: (at: number) => void }) => {
@@ -199,7 +199,7 @@ export const CardsBoard = ({ game, rev, onPlace }: { game: IMinigame; rev: numbe
   }, [isMiss, rev]);
   const canPlay = isMyTurn(game);
   return (
-    <div className="grid aspect-square w-full [--doodle-ink:#4a332b] grid-cols-5 grid-rows-4 gap-1.5 select-none">
+    <div className="grid aspect-square w-full [--doodle-ink:var(--game-line-day)] grid-cols-5 grid-rows-4 gap-1.5 select-none">
       {game.cells.map((owner, at) => {
         const isOpen = owner !== 0 || (game.open.includes(at) && !(isMiss && coveredRev === rev));
         const isPicked = game.open.length === 1 && game.open[0] === at;
@@ -214,7 +214,7 @@ export const CardsBoard = ({ game, rev, onPlace }: { game: IMinigame; rev: numbe
             className="relative rounded-xl outline-none [perspective:600px] enabled:active:scale-95 focus-visible:ring-2 focus-visible:ring-ink/50"
           >
             <span className={cx("absolute inset-0 transition-transform duration-300 [transform-style:preserve-3d] motion-reduce:transition-none", isOpen && "[transform:rotateY(180deg)]")}>
-              <span className={cx(CARD, "bg-[#f7a9c0]")}>
+              <span className={cx(CARD, "bg-[#ecb0c0]")}>
                 <span className="absolute inset-[11%] rounded-lg border-2 border-white/55" />
                 <svg viewBox="0 0 24 24" className="w-[46%]" aria-hidden>
                   <path d="M12 20C6 16 3 12.6 3 8.8 3 6.2 4.9 4.4 7.2 4.4c2 0 3.7 1.2 4.8 3.2 1.1-2 2.8-3.2 4.8-3.2 2.3 0 4.2 1.8 4.2 4.4 0 3.8-3 7.2-9 11.2Z" fill="#fff6f0" stroke={LINE} strokeWidth={1.3} strokeLinejoin="round" />
@@ -225,10 +225,10 @@ export const CardsBoard = ({ game, rev, onPlace }: { game: IMinigame; rev: numbe
                   CARD,
                   "[transform:rotateY(180deg)]",
                   owner === 0
-                    ? "bg-[#fffaf2]"
+                    ? "bg-[#fdf8f1]"
                     : owner === game.me
-                      ? "bg-[#ffd9e3]"
-                      : "bg-[#d3e5fa]",
+                      ? "bg-[#fadbe2]"
+                      : "bg-[#d8e3f0]",
                 )}
               >
                 {game.faces[at] !== undefined && <FoodArt face={game.faces[at]} />}

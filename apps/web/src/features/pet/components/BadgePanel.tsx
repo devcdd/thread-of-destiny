@@ -50,7 +50,7 @@ export const BadgePanel = ({ data, partnerName, isClaiming, onClaim }: IBadgePan
                   setPickedId(undefined);
                   setWho(value);
                 }}
-                className={cx("min-w-14 rounded-full px-3 py-1.5 text-[0.85rem]", TAP_AREA_Y, who === value ? "bg-[#ffb65c] font-bold text-[#4a332b]" : "text-[#4a332b]/75")}
+                className={cx("min-w-14 rounded-full px-3 py-1.5 text-[0.85rem]", TAP_AREA_Y, who === value ? "bg-[#ffb65c] font-bold text-[#4a3a34]" : "text-[#4a3a34]/75")}
               >
                 <span className="block max-w-24 truncate">{label}</span>
               </button>

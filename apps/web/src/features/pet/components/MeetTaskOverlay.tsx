@@ -21,7 +21,7 @@ export const MeetTaskOverlay = ({ tasks: { card, notice, dismiss }, partnerName,
   }
   if (!notice || isBusy) return null;
   return (
-    <p role="status" className="pointer-events-none absolute inset-x-0 top-[calc(max(0.75rem,env(safe-area-inset-top))+4rem)] z-10 mx-auto w-fit max-w-[calc(100%-1.5rem)] rounded-full bg-[#4a2f28]/85 px-4 py-2 text-center text-[0.85rem] font-bold break-keep text-white motion-safe:animate-[fade-in_180ms_ease-out]">
+    <p role="status" className="pointer-events-none absolute inset-x-0 top-[calc(max(0.75rem,env(safe-area-inset-top))+4rem)] z-10 mx-auto w-fit max-w-[calc(100%-1.5rem)] rounded-full bg-(--game-ink-day)/85 px-4 py-2 text-center text-[0.85rem] font-bold break-keep text-white motion-safe:animate-[fade-in_180ms_ease-out]">
       오늘의 할 일: {taskLabelOf(notice, partnerName, true)}
     </p>
   );

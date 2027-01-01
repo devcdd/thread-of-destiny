@@ -11,7 +11,7 @@ export const PetSheet = ({ phase = "open", children }: { phase?: Exclude<TSheetP
   <div
     inert={phase === "closing"}
     className={cx(
-      "absolute inset-x-0 top-[calc(var(--room)-0.875rem)] bottom-0 flex flex-col rounded-t-3xl bg-paper shadow-[0_0_0_2px_var(--game-line-day)]",
+      "absolute inset-x-0 top-[calc(var(--room)-0.875rem)] bottom-0 flex flex-col rounded-t-3xl bg-paper shadow-[0_0_0_var(--game-line-width)_var(--game-line-day)]",
       phase === "opening" && "animate-[sheet-up_cubic-bezier(0.32,0.72,0,1)_backwards]",
       phase === "closing" && "animate-[sheet-down_cubic-bezier(0.32,0.72,0,1)_forwards]",
     )}

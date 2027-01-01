@@ -241,7 +241,7 @@ export const RoomEditor = ({
 
         <div className="pointer-events-none absolute inset-x-0 top-0 z-10 flex items-center gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] *:pointer-events-auto">
           {lead}
-          <DoodleButton label="되돌리기" disabled={!canUndo} onClick={() => (haptic("light"), undo())} className="text-[#2d2b28] transition-opacity disabled:opacity-45">
+          <DoodleButton label="되돌리기" disabled={!canUndo} onClick={() => (haptic("light"), undo())} className="text-(--game-line-day) transition-opacity disabled:opacity-45">
             <UndoIcon className="size-7" />
           </DoodleButton>
           <FloatButton onClick={() => (haptic("selection"), boardRef.current?.toggleWhole())}>{isWhole ? "크게 보기" : "전체 보기"}</FloatButton>
@@ -252,18 +252,18 @@ export const RoomEditor = ({
         )}
 
         {hasHint && isReady && !canUndo && !drag && (
-          <p className={cx("pointer-events-none absolute inset-x-0 z-10 mx-auto w-fit max-w-[calc(100%-1.5rem)] rounded-full bg-[#4a332b]/80 px-3.5 py-1.5 text-center text-[0.85rem] font-bold break-keep text-white", side ? "top-[calc(max(0.75rem,env(safe-area-inset-top))+7rem)]" : "top-[calc(max(0.75rem,env(safe-area-inset-top))+4rem)]")}>
+          <p className={cx("pointer-events-none absolute inset-x-0 z-10 mx-auto w-fit max-w-[calc(100%-1.5rem)] rounded-full bg-(--game-ink-day)/80 px-3.5 py-1.5 text-center text-[0.85rem] font-bold break-keep text-white", side ? "top-[calc(max(0.75rem,env(safe-area-inset-top))+7rem)]" : "top-[calc(max(0.75rem,env(safe-area-inset-top))+4rem)]")}>
             가구를 방으로 끌어다 놓아요
           </p>
         )}
 
         <div ref={barRef} role="group" aria-label={selected && `${FURNITURE_LABELS[selected.name]} 다루기`} style={{ visibility: "hidden" }} className="game-key absolute top-0 left-0 z-10 flex rounded-full p-0.5 text-[0.88rem] font-bold whitespace-nowrap">
-          <button type="button" onClick={flip} className="flex h-11 items-center gap-1.5 rounded-full pr-3.5 pl-3.5 active:bg-[#4a332b]/10">
+          <button type="button" onClick={flip} className="flex h-11 items-center gap-1.5 rounded-full pr-3.5 pl-3.5 active:bg-[#4a3a34]/10">
             <FlipIcon />
             뒤집기
           </button>
-          <span className="my-2.5 w-px bg-[#4a332b]/20" aria-hidden />
-          <button type="button" {...OWN_SOUND} onClick={remove} className="flex h-11 items-center gap-1.5 rounded-full pr-3.5 pl-3.5 active:bg-[#4a332b]/10">
+          <span className="my-2.5 w-px bg-[#4a3a34]/20" aria-hidden />
+          <button type="button" {...OWN_SOUND} onClick={remove} className="flex h-11 items-center gap-1.5 rounded-full pr-3.5 pl-3.5 active:bg-[#4a3a34]/10">
             <PutAwayIcon />
             치우기
           </button>
@@ -273,7 +273,7 @@ export const RoomEditor = ({
       <div
         ref={trayRef}
         className={cx(
-          "relative z-10 -mt-4 shrink-0 rounded-t-3xl bg-paper pt-1.5 pb-[max(0.6rem,env(safe-area-inset-bottom))] shadow-[0_0_0_2px_var(--game-line-day)]",
+          "relative z-10 -mt-4 shrink-0 rounded-t-3xl bg-paper pt-1.5 pb-[max(0.6rem,env(safe-area-inset-bottom))] shadow-[0_0_0_var(--game-line-width)_var(--game-line-day)]",
           "lying:mt-0 lying:flex lying:w-72 lying:flex-col lying:rounded-none lying:pr-[env(safe-area-inset-right)]",
           phase === "opening" && "animate-[sheet-up_cubic-bezier(0.32,0.72,0,1)_backwards]",
           phase === "closing" && "animate-[sheet-down_cubic-bezier(0.32,0.72,0,1)_forwards]",
@@ -430,7 +430,7 @@ const ShopTile = ({ onClick }: { onClick: () => void }) => (
   <button
     type="button"
     onClick={onClick}
-    className="flex min-h-22 w-20 shrink-0 flex-col items-center justify-center gap-0.5 game-corner border-[1.5px] border-dashed border-(--game-line) text-[0.72rem] leading-tight text-muted active:scale-95 lying:w-[calc((100%-1rem)/3)]"
+    className="flex min-h-22 w-20 shrink-0 flex-col items-center justify-center gap-0.5 game-corner border-(length:--game-line-width) border-dashed border-(--game-line) text-[0.72rem] leading-tight text-muted active:scale-95 lying:w-[calc((100%-1rem)/3)]"
   >
     <ShopIcon className="size-7" />
     상점 가기

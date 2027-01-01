@@ -483,27 +483,33 @@ body {
 
 /*
  * 연인 키우기와 만나기 화면. 앱의 회색 바탕 대신 크림색과 갈색을 써서 방 그림과 아래 패널이 한 화면처럼 이어진다.
- * 버튼과 칸은 캐릭터의 바깥선처럼 잉크 선(--game-line)을 두른 평평한 스티커다. 방 그림은 테마를 타지 않아서 그 위에 뜨는 것은 늘 낮의 선(--game-line-day)을 쓴다
+ * 버튼과 칸은 캐릭터의 바깥선과 같은 색의 잉크 선(--game-line)을 두른 평평한 스티커다. 방 그림은 테마를 타지 않아서 그 위에 뜨는 것은 늘 낮의 선(--game-line-day)과 글자(--game-ink-day)를 쓴다.
+ * 버튼, 받침, 게이지의 색은 --game-fade를 섞어서 캐릭터의 옷만큼 바래게 한다. 색을 주는 쪽은 원래 색을 그대로 넘긴다
  */
 @utility game-page {
-  --color-paper: #f8ead7;
-  --color-card: #fffaf2;
-  --color-line: #ead6bb;
-  --color-ink: #4a332b;
-  --color-muted: #7f6250;
-  --game-line-day: #6b4a3c;
+  --color-paper: #f6ebdf;
+  --color-card: #fdf8f1;
+  --color-line: #e6d6c4;
+  --color-ink: #4a3a34;
+  --color-muted: #7a6358;
+  --game-ink-day: #4a3a34;
+  --game-line-day: #6b5750;
   --game-line: var(--game-line-day);
-  --game-drop: 0 2px 0 rgb(58 34 24 / 0.26);
-  --doodle-ink: #4a332b;
+  --game-line-width: 1.25px;
+  --game-drop: 0 2px 0 rgb(74 58 52 / 0.26);
+  --game-fade: #eadfd3;
+  --game-accent: color-mix(in oklab, #ffb65c 78%, var(--game-fade));
+  --game-mark: #cd7337;
+  --doodle-ink: var(--game-line-day);
   color: var(--color-ink);
   @variant dark {
-    --color-paper: #2b2229;
-    --color-card: #3a2f38;
-    --color-line: #51434d;
-    --color-ink: #f7ecdf;
-    --color-muted: #c0aca6;
-    --game-line: #8b7781;
-    --doodle-ink: #b39a94;
+    --color-paper: #2a2326;
+    --color-card: #393033;
+    --color-line: #504548;
+    --color-ink: #f5ebe0;
+    --color-muted: #c2b0a8;
+    --game-line: #8f7e78;
+    --doodle-ink: #b5a29a;
   }
   & .btn-primary,
   & .btn-line,
@@ -511,7 +517,7 @@ body {
     border: 0;
     font-weight: 700;
     box-shadow:
-      inset 0 0 0 1.5px var(--game-line-day),
+      inset 0 0 0 var(--game-line-width) var(--game-line-day),
       var(--game-drop);
     transition:
       translate 90ms ease-out,
@@ -519,47 +525,53 @@ body {
     &:active:not(:disabled) {
       translate: 0 2px;
       opacity: 1;
-      box-shadow: inset 0 0 0 1.5px var(--game-line-day);
+      box-shadow: inset 0 0 0 var(--game-line-width) var(--game-line-day);
     }
     &:disabled {
       color: color-mix(in oklab, var(--color-ink) 72%, var(--color-paper));
       background: color-mix(in oklab, var(--color-ink) 12%, var(--color-paper));
-      box-shadow: inset 0 0 0 1.5px color-mix(in oklab, var(--color-ink) 30%, var(--color-paper));
+      box-shadow: inset 0 0 0 var(--game-line-width) color-mix(in oklab, var(--color-ink) 30%, var(--color-paper));
     }
   }
   & .btn-primary,
   & .btn-line {
-    --doodle-ink: #4a332b;
-    color: #4a332b;
+    --doodle-ink: var(--game-line-day);
+    color: var(--game-ink-day);
   }
   & .btn-primary {
-    background: #ffb65c;
+    background: var(--game-accent);
   }
   & .btn-line {
-    background: #fff7ea;
+    background: #fdf8f1;
   }
   & .doodle {
     stroke: var(--doodle-ink);
+    stroke-width: 2.4;
+    filter: var(--tw-grayscale,) saturate(0.8);
+    /* 눈과 초코칩처럼 선 색으로 찍은 점. PetIcons.tsx의 INK를 선과 같이 바꾼다 */
+    & [fill="#2d2b28"] {
+      fill: var(--doodle-ink);
+    }
   }
 }
 
 /* 방 위에 띄우는 칸. 방 그림은 테마를 타지 않아서, 어두운 화면에서도 game-page의 밝은 색으로 둔다 */
 @utility game-float {
-  --color-paper: #f8ead7;
-  --color-card: #fffaf2;
-  --color-line: #ead6bb;
-  --color-ink: #4a332b;
-  --color-muted: #7f6250;
+  --color-paper: #f6ebdf;
+  --color-card: #fdf8f1;
+  --color-line: #e6d6c4;
+  --color-ink: var(--game-ink-day);
+  --color-muted: #7a6358;
   --game-line: var(--game-line-day);
-  --doodle-ink: #4a332b;
+  --doodle-ink: var(--game-line-day);
   color: var(--color-ink);
 }
 
 /* 잉크 선을 두른 칸. 칸을 가득 채운 그림 위에도 선이 보이고 안쪽 자리가 줄지 않게 outline으로 그린다. 색은 --tile로 바꾼다 */
 @utility game-tile {
   background: var(--tile, var(--color-card));
-  outline: var(--tile-line-width, 1.5px) solid var(--tile-line, var(--game-line));
-  outline-offset: calc(var(--tile-line-width, 1.5px) * -1);
+  outline: var(--tile-line-width, var(--game-line-width)) solid var(--tile-line, var(--game-line));
+  outline-offset: calc(var(--tile-line-width, var(--game-line-width)) * -1);
   &:focus-visible {
     outline: 3px solid var(--color-ink);
     outline-offset: 1px;
@@ -578,59 +590,60 @@ body {
 
 /* 아이콘 밑에 까는 둥근 받침. 색은 --plate로 준다 */
 @utility game-plate {
-  --doodle-ink: #4a332b;
+  --doodle-ink: var(--game-line-day);
   border-radius: 999px;
-  background: color-mix(in oklab, var(--plate) 58%, #fffaf2);
+  background: color-mix(in oklab, var(--plate) 52%, #fdf8f1);
 }
 
 /* 고른 칸. game-tile의 면과 선을 바꾼다 */
 @utility game-picked {
-  --tile: color-mix(in oklab, #ffb65c 42%, var(--color-card));
-  --tile-line: #e8741c;
-  --tile-line-width: 3px;
+  --tile: color-mix(in oklab, var(--game-accent) 46%, var(--color-card));
+  --tile-line: var(--game-mark);
+  --tile-line-width: 2.5px;
   @variant dark {
-    --tile-line: #ffb65c;
+    --tile-line: var(--game-accent);
   }
 }
 
 /* 고른 칸의 귀퉁이에 붙는 표시 */
 @utility game-badge {
   color: #fff;
-  background: #e8741c;
+  background: var(--game-mark);
   box-shadow: 0 0 0 1.5px var(--color-card);
 }
 
 /* 색을 고르는 동그라미. 색은 --paint로 준다 */
 @utility game-paint {
+  --doodle-ink: var(--game-line-day);
   background: var(--paint);
-  box-shadow: inset 0 0 0 1.5px var(--game-line);
+  box-shadow: inset 0 0 0 var(--game-line-width) var(--game-line);
 }
 
 /* 게이지. 잉크 선을 두른 칸(track)을 한 가지 색(fill)으로 채운다. 색은 --fill로 준다. 입력칸은 --track을 밝게 바꿔 쓴다 */
 @utility game-track {
   border-radius: 999px;
   background: var(--track, var(--color-line));
-  box-shadow: inset 0 0 0 1.5px var(--game-line);
+  box-shadow: inset 0 0 0 var(--game-line-width) var(--game-line);
 }
 @utility game-fill {
   border-radius: 999px;
-  background: var(--fill);
+  background: color-mix(in oklab, var(--fill) 84%, var(--game-fade));
 }
 
 /* 방과 만나기 장소 위에도 뜨는 버튼. 배경에 묻히지 않게 밝은 면에 잉크 선을 두르고, 누르면 그림자 위로 내려앉는다. 색은 --key로 바꾼다 */
 @utility game-key {
-  --doodle-ink: #4a332b;
-  color: #4a332b;
-  background: var(--key, #fff7ea);
+  --doodle-ink: var(--game-line-day);
+  color: var(--game-ink-day);
+  background: color-mix(in oklab, var(--key, #fffdf4) 78%, var(--game-fade));
   box-shadow:
-    inset 0 0 0 1.5px var(--game-line-day),
+    inset 0 0 0 var(--game-line-width) var(--game-line-day),
     var(--game-drop);
   transition:
     translate 90ms ease-out,
     box-shadow 90ms ease-out;
   &:active:not(:disabled) {
     translate: 0 2px;
-    box-shadow: inset 0 0 0 1.5px var(--game-line-day);
+    box-shadow: inset 0 0 0 var(--game-line-width) var(--game-line-day);
   }
 }
 
@@ -810,11 +823,11 @@ body {
 @utility map-frame {
   padding: 6px;
   border-radius: 1.4rem;
-  background: #d9a468;
-  box-shadow: inset 0 0 0 1.5px var(--game-line-day);
+  background: #cfa577;
+  box-shadow: inset 0 0 0 var(--game-line-width) var(--game-line-day);
   & > div {
     background: #9fd57f;
-    box-shadow: 0 0 0 1.5px var(--game-line-day);
+    box-shadow: 0 0 0 var(--game-line-width) var(--game-line-day);
   }
 }
 
@@ -933,7 +946,7 @@ body {
 /* 풍경 위에 바로 얹는 흰 글자. 밝은 하늘에서도 읽히게 갈색 테두리를 두른다 */
 @utility game-label {
   color: #fff;
-  -webkit-text-stroke: 3.5px #56392f;
+  -webkit-text-stroke: 3.5px #54433c;
   paint-order: stroke fill;
 }
 
@@ -941,7 +954,7 @@ body {
 @utility game-gain {
   font-weight: 700;
   color: color-mix(in oklab, var(--gain) 62%, #fff);
-  -webkit-text-stroke: 4.5px #56392f;
+  -webkit-text-stroke: 4.5px #54433c;
   paint-order: stroke fill;
 }
 

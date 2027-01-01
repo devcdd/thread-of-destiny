@@ -69,18 +69,18 @@ const CareKey = ({
     // 기다리는 동안에도 눌러서 캐릭터가 하는 말을 듣는다. 다른 돌보기가 재생되는 동안만 막는다.
     <button type="button" {...OWN_SOUND} disabled={isBlocked} onClick={onClick} className="group pointer-events-auto relative flex w-full max-w-24 flex-col items-center transition-opacity disabled:pointer-events-none disabled:opacity-45">
       {isSuggested && (
-        <span className="absolute -top-3 z-1 rounded-full px-2 py-0.5 text-[0.68rem] leading-tight font-bold whitespace-nowrap text-[#3b2620] shadow-[inset_0_0_0_1.5px_var(--game-line-day)]" style={{ background: color }}>
+        <span className="absolute -top-3 z-1 rounded-full px-2 py-0.5 text-[0.68rem] leading-tight font-bold whitespace-nowrap text-(--game-ink-day) shadow-[inset_0_0_0_var(--game-line-width)_var(--game-line-day)]" style={{ background: `color-mix(in oklab, ${color} 78%, var(--game-fade))` }}>
           {WANTS[gauge]}
         </span>
       )}
       {count > 1 && (
-        <span key={count} className="absolute top-0 right-2 z-1 rounded-full bg-[#4a332b] px-1.5 py-0.5 text-[0.72rem] leading-tight font-bold text-white tabular-nums motion-safe:animate-[combo-pop_220ms_ease-out]">
+        <span key={count} className="absolute top-0 right-2 z-1 rounded-full bg-(--game-ink-day) px-1.5 py-0.5 text-[0.72rem] leading-tight font-bold text-white tabular-nums motion-safe:animate-[combo-pop_220ms_ease-out]">
           ×{count}
         </span>
       )}
       <span
         className={cx("game-key relative flex size-[3.25rem] items-center justify-center rounded-full", wait > 0 ? "group-active:-rotate-6" : "group-active:translate-y-0.5")}
-        style={{ "--key": `color-mix(in oklab, ${color} ${wait > 0 ? 22 : 58}%, #fffaf2)` } as CSSProperties}
+        style={{ "--key": `color-mix(in oklab, ${color} ${wait > 0 ? 26 : 68}%, #fdf8f1)` } as CSSProperties}
       >
         {wait > 0 && <WaitRing done={1 - wait / cooldown} color={color} />}
         <span className={cx("relative flex h-[72%] justify-center", wait > 0 && "scale-[0.86] opacity-50")}>{info.icon}</span>
@@ -97,7 +97,7 @@ const CareKey = ({
 /** 다시 돌볼 수 있을 때까지 시계 방향으로 차오르는 고리 */
 const WaitRing = ({ done, color }: { done: number; color: string }) => (
   <svg viewBox="0 0 48 48" className="absolute inset-0 m-auto h-full max-w-full -rotate-90" fill="none" strokeWidth={3.4} strokeLinecap="round" aria-hidden>
-    <circle cx="24" cy="24" r="20" className="stroke-[#4a332b]/15" />
+    <circle cx="24" cy="24" r="20" className="stroke-(--game-ink-day)/15" />
     <circle cx="24" cy="24" r="20" pathLength={100} stroke={color} strokeDasharray={`${Math.min(1, Math.max(0.02, done)) * 100} 100`} className="transition-[stroke-dasharray] duration-1000 ease-linear" />
   </svg>
 );

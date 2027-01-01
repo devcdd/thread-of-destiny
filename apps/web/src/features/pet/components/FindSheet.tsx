@@ -127,7 +127,7 @@ const FindCell = ({ item: { id, name, tier }, find, isPicked, onPick }: { item: 
     onClick={onPick}
     className={cx("flex min-w-0 flex-1 flex-col items-center game-corner pt-1 pb-1.5 active:scale-95", isPicked && "game-tile game-picked")}
   >
-    <span aria-hidden className={cx("flex aspect-square w-[calc(100%-0.5rem)] max-w-16 items-center justify-center rounded-2xl p-1 [--doodle-ink:#4a332b]", find ? (tier === "rare" ? "bg-[#ffe9a8]" : "bg-[#fdf3e6]") : "bg-ink/6")}>
+    <span aria-hidden className={cx("flex aspect-square w-[calc(100%-0.5rem)] max-w-16 items-center justify-center rounded-2xl p-1 [--doodle-ink:var(--game-line-day)]", find ? (tier === "rare" ? "bg-[#f9e8b8]" : "bg-[#fdf3e6]") : "bg-ink/6")}>
       <span className={cx("size-full", !find && "opacity-20 brightness-0 dark:opacity-30 dark:invert")}>
         <FindArt id={id} className="size-full" />
       </span>

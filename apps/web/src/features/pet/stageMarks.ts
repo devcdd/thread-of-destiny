@@ -2,7 +2,7 @@ import type { TMark } from "./actor";
 import { HEART_GLINT, HEART_PATH } from "./heartPath";
 
 /** 잉크 선. 색은 index.css의 --game-line-day와 같고, 굵기는 표시와 같이 커지고 작아져서 작게 찍어도 면을 덮지 않는다 */
-const LINE = { color: "#6b4a3c", width: 1.5 };
+const LINE = { color: "#6b5750", width: 1.5 };
 
 /** 표시를 이루는 조각. 면이나 획 하나다 */
 interface IPiece {

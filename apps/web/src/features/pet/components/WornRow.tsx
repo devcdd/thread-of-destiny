@@ -23,7 +23,7 @@ export const WornRow = ({
       <div className={cx("min-w-0", color ? "w-24 shrink-0" : "flex-1")}>
         <p className={cx("text-[0.9rem] leading-tight font-bold break-keep", colors.length > 1 ? "truncate" : "line-clamp-2")}>{name}</p>
         {colors.length > 1 && (
-          <div role="radiogroup" aria-label="바꿀 색" className="mt-0.5 flex rounded-full bg-card p-0.5 shadow-[inset_0_0_0_1.5px_var(--game-line)]">
+          <div role="radiogroup" aria-label="바꿀 색" className="mt-0.5 flex rounded-full bg-card p-0.5 shadow-[inset_0_0_0_var(--game-line-width)_var(--game-line)]">
             {colors.map(item => (
               <button
                 key={item.label}
@@ -31,7 +31,7 @@ export const WornRow = ({
                 role="radio"
                 aria-checked={item === color}
                 onClick={() => setLabel(item.label)}
-                className={cx("h-5 flex-auto rounded-full px-1 text-[0.7rem] whitespace-nowrap", TAP_AREA_ROW, item === color ? "bg-[#ffb65c] font-bold text-[#4a332b]" : "text-muted")}
+                className={cx("h-5 flex-auto rounded-full px-1 text-[0.7rem] whitespace-nowrap", TAP_AREA_ROW, item === color ? "bg-(--game-accent) font-bold text-(--game-ink-day)" : "text-muted")}
               >
                 {item.label}
               </button>
@@ -77,7 +77,7 @@ const Swatches = ({ color, isLocked, onPick }: { color: ILookColor; isLocked: (n
             aria-label={locked ? `${color.names[name]}, 실타래로 열어야 해요` : color.names[name]}
             aria-pressed={isOn}
             onClick={() => onPick(name)}
-            className={cx("flex size-8 shrink-0 items-center justify-center rounded-full active:scale-90", TAP_AREA, "game-paint", isOn && "outline-3 outline-offset-2 outline-[#ee7d20]")}
+            className={cx("flex size-8 shrink-0 items-center justify-center rounded-full active:scale-90", TAP_AREA, "game-paint", isOn && "outline-[2.5px] outline-offset-2 outline-(--game-mark)")}
             style={{ "--paint": hex } as CSSProperties}
           >
             {locked && <LockIcon className="size-3.5 opacity-70" />}

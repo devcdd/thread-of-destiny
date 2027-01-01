@@ -419,7 +419,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
         <MeetTaskOverlay tasks={tasks} partnerName={partnerName} isLow={!minigame.isOpen && (!!invite || !!board)} isHigh={minigame.isOpen || (isTalkOpen && isKeyboardOpen)} isBusy={isTalking || !!invite || !!board || !!finding.shown} />
 
         {hasHint && isNoticeFree && !keepsakes.hasMail && (
-          <p className="pointer-events-none absolute inset-x-0 top-[calc(max(0.75rem,env(safe-area-inset-top))+4rem)] z-10 mx-auto w-fit max-w-[calc(100%-1.5rem)] rounded-full bg-[#4a2f28]/80 px-4 py-2 text-center text-[0.82rem] text-white">
+          <p className="pointer-events-none absolute inset-x-0 top-[calc(max(0.75rem,env(safe-area-inset-top))+4rem)] z-10 mx-auto w-fit max-w-[calc(100%-1.5rem)] rounded-full bg-[#4a3a34]/80 px-4 py-2 text-center text-[0.82rem] text-white">
             조이스틱으로 걷거나, 가고 싶은 곳을 눌러요
           </p>
         )}

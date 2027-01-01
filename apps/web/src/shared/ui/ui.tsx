@@ -307,7 +307,7 @@ export const Modal = ({
           tabIndex={-1}
           className={cx(
             // 키보드가 올라오면 --kb만큼 줄여서 아래쪽 버튼이 키보드에 가리지 않게 한다. 폭은 화면에 비례해서 넓히고 PC에서만 상한을 둔다.
-            "flex max-h-[calc(100dvh-5.5rem-var(--kb,0px))] w-[94%] max-w-md flex-col overflow-hidden rounded-3xl border border-line bg-card shadow-lg shadow-ink/5 outline-none game:border-2 game:border-(--game-line) game:shadow-none",
+            "flex max-h-[calc(100dvh-5.5rem-var(--kb,0px))] w-[94%] max-w-md flex-col overflow-hidden rounded-3xl border border-line bg-card shadow-lg shadow-ink/5 outline-none game:border-[1.5px] game:border-(--game-line) game:shadow-none",
             className,
           )}
         >

@@ -105,7 +105,7 @@ export const TalkPanel = ({
       aria-label="대화"
       className={cx(
         // 둥근 모서리 뒤로 바탕색이 비치지 않게 장면 위로 조금 겹친다.
-        "relative z-10 -mt-5 flex h-[56%] max-h-[28rem] min-h-52 shrink-0 flex-col rounded-t-3xl bg-paper text-ink shadow-[0_0_0_2px_var(--game-line-day)]",
+        "relative z-10 -mt-5 flex h-[56%] max-h-[28rem] min-h-52 shrink-0 flex-col rounded-t-3xl bg-paper text-ink shadow-[0_0_0_var(--game-line-width)_var(--game-line-day)]",
         "lying:mt-0 lying:h-full lying:max-h-none lying:w-76 lying:rounded-none",
       )}
     >

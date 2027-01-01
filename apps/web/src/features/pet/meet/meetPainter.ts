@@ -96,10 +96,10 @@ const boxOf = ({ place }: TActor): IBox => {
   return { left: middle.x - 120 * size, right: middle.x + 120 * size, top: middle.y - 140 * size, bottom: middle.y + 125 * size };
 };
 
-const INK = "#2d2b28";
-/** 풍경 위에 뜨는 글자 칸의 잉크 선과 납작한 그림자. 길이는 CSS 픽셀이고, DOM으로 그린 버튼과 말풍선에 맞춰 index.css의 --game-line-day, --game-drop과 같은 값을 쓴다 */
-const LINE = { color: "#6b4a3c", width: 1.5 };
-const DROP = { color: "rgba(58, 34, 24, 0.26)", y: 2 };
+const INK = "#4a3a34";
+/** 풍경 위에 뜨는 글자 칸의 잉크 선과 납작한 그림자. 길이는 CSS 픽셀이고, DOM으로 그린 버튼과 말풍선에 맞춰 index.css의 --game-line-day, --game-line-width, --game-drop과 같은 값을 쓴다 */
+const LINE = { color: "#6b5750", width: 1.25 };
+const DROP = { color: "rgba(74, 58, 52, 0.26)", y: 2 };
 /** 잉크 선의 바깥 끝이 칸의 가장자리에 맞도록 선의 가운데를 들이는 거리 */
 const LINE_INSET = LINE.width / 2;
 /** 모자를 안 쓴 머리의 맨 위 */
@@ -261,7 +261,7 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
     ctx.arcTo(-side, foot, -side, head, corner);
     ctx.arcTo(-side, head, side, head, corner);
     ctx.closePath();
-    inkShape(ctx, isMine ? "#ffe6ec" : "#ffffff", px);
+    inkShape(ctx, isMine ? "#fbe6e8" : "#fffcf8", px);
     ctx.fillStyle = INK;
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
@@ -546,7 +546,7 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
         if (at.x < view.left - 80 || at.x > view.right + 80) continue;
         const bob = isStill ? 0 : Math.sin(time * 2.4 + portal.x) * 3 * px;
         const x = Math.min(Math.max(at.x, view.left + 44 * px), view.right - 44 * px);
-        pill(front, x, at.y + bob, venueLabelOf(portal.to, partnerName), zoom, { fill: "#fff7ea", color: "#4a332b", size: 13 });
+        pill(front, x, at.y + bob, venueLabelOf(portal.to, partnerName), zoom, { fill: "#fdf8f1", color: "#4a3a34", size: 13 });
       }
       const tags = actors.map(shown => {
         const top = toStage(shown.actor.place, 100, Math.min(BARE_CROWN, figureOf(shown.spec).crown));
@@ -566,7 +566,7 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
       let spoken: IBox | undefined;
       for (const { shown, x, y } of tags) {
         front.globalAlpha = 1 - lean;
-        const height = pill(front, x, y, shown.name, zoom, shown.isMine ? { fill: "#e25c80", color: "#ffffff" } : { fill: "#6c6589", color: "#ffffff" });
+        const height = pill(front, x, y, shown.name, zoom, shown.isMine ? { fill: "#cc6079", color: "#ffffff" } : { fill: "#69647f", color: "#ffffff" });
         front.globalAlpha = 1;
         if (!shown.line) continue;
         spoken = bubble(front, x, y - height - 5 * px, shown, frame, spoken);

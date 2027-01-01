@@ -119,7 +119,7 @@ const RewardTile = ({ level, points, bonus, claimed, isReached, disabled, onClai
       <span className="mt-1 flex h-6 items-center justify-center">
         {claimed ? <ClaimedIcon className="size-6" /> : isOpen ? <span className="game-key rounded-full px-2.5 text-[0.76rem] leading-5.5 font-bold [--key:#ffb65c]">받기</span> : <PadlockIcon className="size-6" />}
       </span>
-      {bonus && <span className="absolute -top-1.5 -right-1 rounded-full bg-[#7cc576] px-1.5 text-[0.68rem] leading-[1.15rem] font-bold text-white">3배</span>}
+      {bonus && <span className="absolute -top-1.5 -right-1 rounded-full bg-[#6fa56b] px-1.5 text-[0.68rem] leading-[1.15rem] font-bold text-white">3배</span>}
     </button>
   );
 };

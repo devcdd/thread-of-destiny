@@ -50,14 +50,14 @@ export const StatusCard = ({
               <span className="tabular-nums">Lv.{level}</span>
               {/* 막대가 들어와 글자가 올라가서, 모서리에 두면 숫자를 덮는다. 글자 오른쪽 위로 뺀다. */}
               {hasReward && <span className="absolute -top-1.5 -right-2 size-2.5 rounded-full border-[1.5px] border-white bg-thread" />}
-              <span aria-hidden className="mt-[3px] block h-[5px] overflow-hidden rounded-full bg-[#4a332b]/18">
+              <span aria-hidden className="mt-[3px] block h-[5px] overflow-hidden rounded-full bg-(--game-ink-day)/18">
                 <span className="block h-full rounded-full transition-[width] duration-700" style={{ width: `${percent}%`, background: XP_GREEN }} />
               </span>
             </span>
             {/* 레벨 옆에 두면 좁은 화면에서 상대 이름이 밀려 사라져서, 자리를 차지하지 않게 모서리에 겹친다. */}
             {isFever && <span className="absolute -top-2 left-3 rounded-full px-1.5 text-[0.68rem] leading-4 text-white" style={{ background: XP_GREEN }}>×2</span>}
           </button>
-          <span className="h-4 w-px shrink-0 bg-[#4a332b]/20" aria-hidden />
+          <span className="h-4 w-px shrink-0 bg-(--game-ink-day)/20" aria-hidden />
         </>
       )}
       <button type="button" onClick={onOpenWallet} aria-label={`내 실타래 ${yarn}개`} className={cx(part, "pr-3", level === undefined ? "pl-3" : "pl-2")}>

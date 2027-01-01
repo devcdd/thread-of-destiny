@@ -15,9 +15,9 @@ const SHOW_LONG_MS = 3600;
 const FADE_MS = 220;
 
 const TIER_COLORS: Record<TFindTier, string> = {
-  common: "bg-[#ecdcc3] text-[#6b5242]",
-  uncommon: "bg-[#cfe3f7] text-[#2f5686]",
-  rare: "bg-[#ffd45c] text-[#6b4300]",
+  common: "bg-[#e8dccb] text-[#6b5242]",
+  uncommon: "bg-[#d6e1ec] text-[#2f5686]",
+  rare: "bg-[#f5d582] text-[#6b4300]",
 };
 
 export const TierTag = ({ tier, className }: { tier: TFindTier; className?: string }) => (
@@ -45,7 +45,7 @@ export const FindCard = ({ find: { item, mine }, partnerName, className, onClose
           className={cx(
             "game-float game-tile game-lift pointer-events-auto motion-safe:animate-[gift-open_260ms_ease-out] relative flex items-center rounded-3xl text-left",
             mine ? "gap-3 py-2.5 pr-5 pl-3" : "gap-2 py-1.5 pr-4 pl-2",
-            isRare && "[--tile:#ffe9a8]",
+            isRare && "[--tile:#f9e8b8]",
           )}
           {...press}
         >

@@ -79,7 +79,7 @@ const STAR_SPOTS = [
 export const BadgeMedal = ({ id, tier, className }: { id: TBadgeId; tier: number; className?: string }) => {
   const Icon = BADGE_ICONS[id];
   return (
-    <span aria-hidden className={cx("relative inline-block shrink-0 [--doodle-ink:#4a332b]", className)}>
+    <span aria-hidden className={cx("relative inline-block shrink-0 [--doodle-ink:#4a3a34]", className)}>
       <Doodle className="size-full">
         <circle cx="24" cy="22" r="19.4" fill={MEDAL_COLORS[tier] ?? MEDAL_COLORS.at(-1)} strokeWidth={2} />
         <circle cx="24" cy="22" r="13.2" fill={tier > 0 ? "#fffaf2" : "#efe4d4"} strokeWidth={1.5} />

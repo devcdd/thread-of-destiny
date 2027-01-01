@@ -57,14 +57,14 @@ export const Joystick = ({ onSteer }: { onSteer: (dx: number, dy: number) => voi
     >
       <div
         ref={baseRef}
-        className="relative size-[7.25rem] rounded-full bg-[#fff7ea]/55 shadow-[inset_0_0_0_2px_var(--game-line-day)] max-[359px]:size-24"
+        className="relative size-[7.25rem] rounded-full bg-[#fdf8f1]/55 shadow-[inset_0_0_0_var(--game-line-width)_var(--game-line-day)] max-[359px]:size-24"
       >
         <svg viewBox="0 0 100 100" className="absolute inset-0 size-full fill-(--game-line-day)">
           {[0, 90, 180, 270].map(turn => (
             <path key={turn} d="M50 6.5 55.4 13.6a1 1 0 0 1-.8 1.6h-9.2a1 1 0 0 1-.8-1.6Z" transform={`rotate(${turn} 50 50)`} />
           ))}
         </svg>
-        <span ref={knobRef} className="absolute top-1/2 left-1/2 -mt-[1.75rem] -ml-[1.75rem] size-14 rounded-full bg-[#ffcf8f] shadow-[inset_0_0_0_2px_var(--game-line-day),var(--game-drop)]" />
+        <span ref={knobRef} className="absolute top-1/2 left-1/2 -mt-[1.75rem] -ml-[1.75rem] size-14 rounded-full bg-[color-mix(in_oklab,#ffcf8f_78%,var(--game-fade))] shadow-[inset_0_0_0_var(--game-line-width)_var(--game-line-day),var(--game-drop)]" />
       </div>
     </div>
   );
