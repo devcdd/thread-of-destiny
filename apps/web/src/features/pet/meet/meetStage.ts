@@ -18,6 +18,7 @@ import { createMeetPainter, TITLE_DELAY, type IMeetFrame, type IMeetGpu, type IS
 import { playMeetSound, playRoutineSound, playToySound } from "./meetSound";
 import { routineOf } from "./routines";
 import { besideCan, holdsCan } from "./routines/farm";
+import { rollBall } from "./routines/ball";
 import { standBy } from "./routines/stand";
 import { createUmbrellas, type ISheltered } from "./umbrellas";
 import { createScene, type IScene } from "./venueScene";
@@ -178,6 +179,8 @@ const LENS_RATE = 3.2;
 
 /** 안무를 하러 설 자리에서 이만큼(장소 좌표) 안에 있으면 걸어가지 않고 그 자리에서 한다 */
 const STAND_SLACK = 7;
+/** 걷다가 공에 닿는 거리. 차려고 공 뒤에 설 때는 이보다 떨어져 서야 다가가다 건드리지 않는다 */
+const BALL_TOUCH = 26;
 /** 상대가 안무를 그만둔 소식은 늦게 온다. 손이 닿기 이만큼(초) 전에 그만둔 것으로 보이면 이미 닿은 것으로 본다 */
 const LATE_STOP = 0.25;
 
@@ -607,6 +610,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     if (mateSpot && distanceOf(at, mateSpot) < CROWDED) at = fitTo(venue, at.x + ASIDE_GAP * scaleAt(venue, at.ground), at.ground);
     mySeat = undefined;
     amBathing = false;
+    mateKick = undefined;
     holdMine();
     me.settle(myWorld);
     me.moveTo(at.x, at.ground);
@@ -709,14 +713,54 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     events.onFlush();
   };
 
-  const kick = (power: number, by: TActor, isMine: boolean) => {
+  const kick = (power: number, by: TActor, isMine: boolean, isRolled = false) => {
     const { ball } = scene;
     if (!ball) return;
     scene.kick(spotOf(by), power);
+    // 두 손으로 민 것은 떠오르지 않고 굴러간다.
+    if (isRolled) ball.vz = 0;
     marks.emit("dust", ball.x, ball.ground - 6, { size: 0.7 });
     if (!isMine) return;
     events.onHaptic("light");
     events.onSend({ k: "ball", x: Math.round(ball.x), g: Math.round(ball.ground), vx: Math.round(ball.vx), vg: Math.round(ball.vg), vz: Math.round(ball.vz) });
+  };
+
+  /** 공에서 이만큼 떨어져 서야 발이나 손이 닿는다(장소 좌표) */
+  const ballGap = (routine: IRoutine, actor: TActor) => Math.max(BALL_TOUCH + 4, (routine.stand?.out ?? 50) * scaleAt(venue, actor.ground) * actor.stature);
+  const swingAt = (actor: TActor, routine: IRoutine, ball: ISpotAt, onHit: () => void) =>
+    actor.perform(routine, { toy: { ...ball }, target: { ...ball }, value: 1, onHit, sound: (sound, options) => playRoutineSound(sound, options, actor === me ? "me" : "mate"), toss: () => () => undefined, lens() {} }, ball.x >= actor.x ? 1 : -1);
+
+  /** 공 뒤로 걸어가서 찬다. 다가온 쪽에서 반대쪽으로 굴러가고, 차기 전에 걸어 나가면 공은 그대로다 */
+  const playBall = (toy: IToy, routine: IRoutine) => {
+    const { ball } = scene;
+    if (!ball || (me.show && !me.show.isHit)) return;
+    const from = spotOf(me);
+    const far = distanceOf(from, ball) || 1;
+    const gap = ballGap(routine, me) / far;
+    const to = fitTo(venue, ball.x + (from.x - ball.x) * gap, ball.ground + (from.ground - ball.ground) * gap);
+    const start = () => {
+      if (iris || !scene.ball || distanceOf(spotOf(me), scene.ball) > toy.reach) return;
+      swingAt(me, routine, scene.ball, () => {
+        playToySound(toy, false);
+        kick(560, me, true, routine === rollBall);
+      });
+    };
+    if (distanceOf(from, to) <= STAND_SLACK && !me.isWalking) start();
+    else walkMe(to, start);
+  };
+
+  let mateKick: { at: number; event: Extract<TMeetEvent, { k: "ball" }> } | undefined;
+  const moveBall = ({ x, g, vx, vg, vz }: Extract<TMeetEvent, { k: "ball" }>) => {
+    if (scene.ball) Object.assign(scene.ball, { x, ground: g, vx, vg, vz });
+  };
+  /** 상대가 찬 공. 공 앞에 서 있던 상대는 발을 휘두르고, 발이 닿는 때에 맞춰 공을 움직인다 */
+  const takeBall = (event: Extract<TMeetEvent, { k: "ball" }>) => {
+    const toy = venue.toys.find(({ kind }) => kind === "ball");
+    const routine = toy && routineOf(venueId, toy.id);
+    const at = { x: event.x, ground: event.g };
+    if (!routine || mateSeat || mate.isWalking || mate.act || mate.mode !== "free" || distanceOf(spotOf(mate), at) > ballGap(routine, mate) + 20) return moveBall(event);
+    mateKick = { at: time + routine.hit, event };
+    swingAt(mate, routine, at, () => {});
   };
 
   /** 안무를 시작한다. 상대 것도 같은 안무를 그려서 손이 닿는 때와 던진 것이 떨어지는 때가 같다 */
@@ -895,9 +939,9 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       return events.onWrite(toy.id);
     }
     const routine = routineOf(venueId, toy.id);
+    if (toy.kind === "ball") return routine && playBall(toy, routine);
     if (routine) return playRoutine(toy, routine);
     playToySound(toy, verb !== toy.verb);
-    if (toy.kind === "ball") return kick(560, me, true);
     const side = at.x >= me.place.x ? 1 : -1;
     eaten = toy.food;
     me.begin(TOY_ACTS[toy.kind], toy.kind === "eat" ? EAT_SECONDS : 1.2, side, undefined, handSpotOf(toy, at, side));
@@ -1064,7 +1108,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         if (mateShowing?.toy.id === event.id) mate.show?.finish();
         break;
       case "ball":
-        if (scene.ball) Object.assign(scene.ball, { x: event.x, ground: event.g, vx: event.vx, vg: event.vg, vz: event.vz });
+        takeBall(event);
         break;
       case "poke":
         scene.pokeNamed(event.id, mateWorld);
@@ -1137,6 +1181,10 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       }
     }
     myWorld.hasMusic = mateWorld.hasMusic = scene.hasMusic;
+    if (mateKick && time >= mateKick.at) {
+      moveBall(mateKick.event);
+      mateKick = undefined;
+    }
     // 손을 잡고 바닥을 눌러 걷는 동안에도 내가 모는 중이다. 상대를 따라가는 걸음은 빼야 서로 끌려다니지 않는다.
     if (!iris && isLinked && me.isWalking && !isTrailing) steerAt = time;
     // 조이스틱은 방향이 바뀔 때만 steer를 부른다. 한 방향으로 밀고 있는 동안에도 내가 모는 중이다.
@@ -1269,7 +1317,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     if (ball) {
       for (const [actor, isMine] of [[me, true], [mate, false]] as const) {
         if (!isMine && (isMateLive || !here)) continue;
-        if (actor.speed > 30 && distanceOf(spotOf(actor), ball) < 34 && ball.lift < 30) kick(Math.max(280, actor.speed * 2.3), actor, isMine);
+        if (actor.speed > 30 && distanceOf(spotOf(actor), ball) < BALL_TOUCH && ball.lift < 30) kick(Math.max(280, actor.speed * 2.3), actor, isMine);
       }
     }
 

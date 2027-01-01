@@ -2,6 +2,7 @@ import { heldArt } from "@/features/pet/heldProp";
 import { cheerArm } from "@/features/pet/routine";
 import { clamp, easeIn, easeOut, track } from "@/features/pet/timing";
 import { flowers } from "./blooms";
+import { kickBall } from "./ball";
 import type { TRoutines } from "./types";
 
 const STONE = heldArt(
@@ -19,6 +20,7 @@ const RELEASE = 1.14;
 const NEAREST = 96;
 
 export const park: TRoutines = {
+  ball: kickBall,
   flowers,
   /**
    * 연못에 돌 던지기. 무릎을 굽혀 돌을 줍고, 일어서며 물을 보고, 뒷발에 무게를 실어 팔을 뒤로 뺐다가 앞발을 디디며 던진다.

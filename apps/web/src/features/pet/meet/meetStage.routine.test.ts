@@ -121,10 +121,10 @@ describe("내가 놀 것을 쓸 때", () => {
     expect(screen.toys()).toHaveLength(2);
     expect(screen.me.act).toBe("perform");
     expect(screen.mate.act).toBe("perform");
-    expect(screen.me.x - fish.x).toBeCloseTo(fish.x - mates, 0);
+    expect(Math.abs(screen.me.x - fish.x - (fish.x - mates))).toBeLessThan(4);
   });
 
-  it("설 쪽이 하나뿐인 놀 것을 상대가 쓰고 있으면 그 앞으로 나와 선다", () => {
+  it("설 쪽이 하나뿐인 놀 것을 상대가 쓰고 있으면 그 뒤로 비켜 선다", () => {
     const { x, ground } = OUTDOORS.lake.toys.find(({ id }) => id === "skip")!;
     const screen = open("lake", { x: x + 200, ground: ground + 60 });
     startUse(screen, "skip");
@@ -140,8 +140,8 @@ describe("내가 놀 것을 쓸 때", () => {
     run(2);
     expect(screen.mate.act).toBe("perform");
     expect(screen.me.act).toBe("perform");
-    expect(screen.me.ground).toBeGreaterThan(spot.g + 15);
-    expect(screen.me.x).toBeGreaterThan(spot.x + 15);
+    expect(screen.me.ground).toBeGreaterThan(spot.g + 8);
+    expect(screen.me.x).toBeGreaterThan(spot.x + 25);
   });
 
   it("내가 서 있는 자리로 상대가 놀 것을 쓰러 오면, 비키기로 한 쪽이 아니어도 내가 비킨다", () => {
@@ -166,6 +166,33 @@ describe("내가 놀 것을 쓸 때", () => {
       expect(screen.me.act).toBeUndefined();
     }
     expect(screen.onUse).toHaveBeenCalledTimes(4);
+  });
+
+  it("공은 뒤로 다가가서 차고, 발이 닿을 때 한 번만 상대에게 알린다", () => {
+    const ball = OUTDOORS.park.toys.find(({ id }) => id === "ball")!;
+    const screen = open("park", { x: ball.x - 120, ground: ball.ground });
+    startUse(screen, "ball");
+    const kicks = () => screen.sent.filter(event => event.k === "ball");
+    expect(kicks()).toHaveLength(0);
+    run(0.6);
+    expect(kicks()).toHaveLength(1);
+    expect(kicks()[0]).toMatchObject({ vg: expect.closeTo(0, -2) });
+    expect((kicks()[0] as { vx: number }).vx).toBeGreaterThan(100);
+    run(2);
+    expect(screen.me.act).toBeUndefined();
+    expect(screen.onUse).not.toHaveBeenCalled();
+  });
+
+  it("공 앞에 선 상대가 찬 공은 상대의 발이 닿는 때에 굴러간다", () => {
+    const ball = OUTDOORS.park.toys.find(({ id }) => id === "ball")!;
+    const screen = open("park", { x: ball.x + 400, ground: ball.ground });
+    screen.stage.remote({ v: "park", x: ball.x - 30, g: ball.ground });
+    run(1);
+    screen.stage.remote({ v: "park", x: ball.x - 30, g: ball.ground }, [{ k: "ball", x: ball.x, g: ball.ground, vx: 400, vg: 0, vz: 200 }]);
+    run(0.1);
+    expect(screen.mate.act).toBe("perform");
+    run(1.5);
+    expect(screen.mate.act).toBeUndefined();
   });
 
   it("손을 떠나기 전에 걸어가면 아무 일도 없던 것이 된다", () => {

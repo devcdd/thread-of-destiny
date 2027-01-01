@@ -138,6 +138,7 @@ const TOUCHES: { venue: TOutdoorId; id: string; value?: number; at?: number; poi
   { venue: "fair", id: "snack", at: 0.44, point: side => [-side * 30, -78], within: 6 },
   { venue: "harbor", id: "stall", at: 0.54, point: [-36, -104], within: 11 },
   ...BOUQUET_BUCKETS.map((x, value) => ({ venue: "market" as const, id: "bouquet", value, point: [x, 4 - BOUQUET_STEM] as const, within: 6 })),
+  { venue: "snow", id: "ball", at: 0.52, point: side => [-side * 11, -15], within: 6 },
   { venue: "fair", id: "balloon", at: 0.5, point: side => [-side * 3, -84], within: 6 },
   { venue: "forest", id: "mushroom", point: side => [-side * 64, -58], within: 12 },
   ...FLOWER_PICKS.map(({ x, y, roll }, value) => ({ venue: "park" as const, id: "flowers", value, at: 0.8, point: [x - 320, y - 700 - 25 * bloomScale(roll)] as const, within: 9 })),
