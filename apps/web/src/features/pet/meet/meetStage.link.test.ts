@@ -1,6 +1,6 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { LINK_GAP, type TActor } from "@/features/pet/actor";
-import { M } from "@/features/pet/body.js";
+import { HEAD_CENTER, M, MOUTH_Y } from "@/features/pet/body.js";
 import { sanitizeCharacter } from "@/features/pet/components/Character";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { DEFAULT_HOME } from "@/features/pet/home";
@@ -10,7 +10,9 @@ import { HEIGHT_RANGE } from "@/features/pet/stature";
 import type { IMeetFrame } from "./meetPainter";
 import { createMeetStage, type IMeetHud, type IMeetState, type TMeetEvent } from "./meetStage";
 import { stubCanvas, stubPage } from "./stubCanvas";
-import { palmOf } from "@/features/pet/rig";
+import { palmOf, figureOf, toStage, warpOf } from "@/features/pet/rig";
+import { petSound } from "@/features/pet/sound/player";
+import { isSeatDuo, SEAT_ACTS, SEAT_DUOS, SEAT_EMOTES, SEAT_TOUCH } from "./seatActs";
 import { OUTDOORS } from "./venuePlans";
 import { distanceOf } from "./venues";
 
@@ -54,6 +56,8 @@ interface IScreen {
   mate: TActor;
   hud: IMeetHud | undefined;
   queue: TMeetEvent[];
+  cares: string[];
+  haptics: string[];
   sentAt: number;
   sent: string;
 }
@@ -62,10 +66,10 @@ const SLIM = sanitizeCharacter(undefined);
 const WIDE = { ...SLIM, back: ["twintail", SLIM.hair[1]] as ICharacterSpec["back"] };
 
 type TOpenVenue = "market" | "partnerHome" | "myHome" | "ourRoom" | "park";
-const open = (venue: TOpenVenue, givesWay: boolean, looks: [ICharacterSpec, ICharacterSpec] = [SLIM, SLIM], partner = DEFAULT_HOME): IScreen => {
+const open = (venue: TOpenVenue, givesWay: boolean, looks: [ICharacterSpec, ICharacterSpec] = [SLIM, SLIM], partner = DEFAULT_HOME, isStill = false): IScreen => {
   const from = actors.length;
-  const screen = { hud: undefined, queue: [], sentAt: -Infinity, sent: "" } as unknown as IScreen;
-  screen.stage = createMeetStage(stubCanvas(), { onHud: hud => (screen.hud = hud), onSend: event => screen.queue.push(event), onFlush() {}, onCare() {}, onHaptic() {}, onUse() {}, onMateFind() {}, onWrite() {} }, venue, false, false);
+  const screen = { hud: undefined, queue: [], cares: [], haptics: [], sentAt: -Infinity, sent: "" } as unknown as IScreen;
+  screen.stage = createMeetStage(stubCanvas(), { onHud: hud => (screen.hud = hud), onSend: event => screen.queue.push(event), onFlush() {}, onCare: care => screen.cares.push(care), onHaptic: kind => screen.haptics.push(kind), onUse() {}, onMateFind() {}, onWrite() {} }, venue, isStill, false);
   const weather = { kind: "clear", night: false } as const;
   screen.stage.set({
     me: looks[0],
@@ -500,6 +504,186 @@ describe("나란히 앉기", () => {
     run(3);
     expect(me.isSeated).toBe(true);
   };
+  const sitTogether = (looks = LOOKS, seat = bench) => {
+    const pair = join(100, looks, "park");
+    pair.run(6);
+    goSit(pair.a, pair.run, seat);
+    goSit(pair.b, pair.run, seat);
+    pair.run(7);
+    return pair;
+  };
+  const headPoint = (actor: TActor, x: number, y: number) => {
+    const out = { x: 0, y: 0 };
+    warpOf("mouth", figureOf(SLIM), actor.pose, actor.place)(x, y, out);
+    return out;
+  };
+  const HEIGHTS = [[158, 172], [172, 158], [200, 140], [140, 200], [165, 165]] as const;
+  const looksOf = ([mine, theirs]: readonly [number, number]): [ICharacterSpec, ICharacterSpec] => [{ ...SLIM, height: mine }, { ...SLIM, height: theirs }];
+
+  it.each(HEIGHTS)("키가 %i와 %i여도 앉은 채로 뽀뽀하는 입술은 볼에, 쓰다듬는 손은 머리에 닿는다", (...heights) => {
+    const { a, run } = sitTogether(looksOf(heights));
+    const { me, mate } = a;
+    const side = Math.sign(mate.place.x - me.place.x);
+    const from = (at: { x: number; y: number }) => {
+      const head = headPoint(mate, 100, HEAD_CENTER[1]);
+      return { inward: ((head.x - at.x) * side) / mate.place.scale, down: (at.y - head.y) / mate.place.scale };
+    };
+    a.stage.duo("kiss");
+    run(SEAT_TOUCH.kiss + 0.04);
+    const lips = from(headPoint(me, 100, MOUTH_Y));
+    expect(lips.inward).toBeGreaterThan(M.a * 0.6);
+    expect(lips.inward).toBeLessThan(M.a * 1.05);
+    expect(Math.abs(lips.down)).toBeLessThan(M.h * 0.3);
+    run(SEAT_ACTS.kiss.seconds);
+    a.stage.duo("stroke");
+    run(SEAT_TOUCH.stroke + 0.3);
+    const palm = palmOf(me.pose, side > 0);
+    const hand = from(toStage(me.place, palm.x, palm.y));
+    expect(Math.abs(hand.inward)).toBeLessThan(M.a * 0.6);
+    expect(hand.down).toBeLessThan(-5);
+    expect(hand.down).toBeGreaterThan(-M.h * 0.65);
+  });
+
+  it.each(SEAT_DUOS)("붙어 앉아 %s를 누르면 두 화면에서 앉은 채로 하고, 소리와 진동은 닿을 때 난다", name => {
+    const { a, b, run } = sitTogether();
+    const everyone = [a.me, a.mate, b.me, b.mate];
+    for (const screen of [a, b]) screen.haptics.length = 0;
+    const play = vi.spyOn(petSound, "play");
+    a.stage.duo(name);
+    run(SEAT_TOUCH[name] - 0.1);
+    expect(play).not.toHaveBeenCalled();
+    expect(a.haptics).toEqual([]);
+    expect(a.cares).toHaveLength(1);
+    run(0.5);
+    for (const { haptics } of [a, b]) expect(haptics.length).toBeGreaterThan(0);
+    expect(play.mock.calls.length).toBeGreaterThan(0);
+    for (const actor of everyone) expect(actor.isSeated).toBe(true);
+    expect(a.me.pose.turn).not.toBeCloseTo(0, 1);
+    expect(b.mate.pose.turn).toBeCloseTo(a.me.pose.turn, 0);
+    play.mockRestore();
+    run(8);
+    for (const actor of everyone) {
+      expect(actor.isSeated).toBe(true);
+      expect(Math.abs(actor.pose.headTurn)).toBeLessThan(0.02);
+      expect(actor.pose.isClasping).toBe(false);
+    }
+    expect(Math.abs(a.me.place.x - a.mate.place.x)).toBeLessThan(36);
+    expect([a.cares.length, b.cares.length]).toEqual([1, 0]);
+  });
+
+  it("상대가 앉은 것을 아직 모르면 일어서서 안고, 다시 앉은 소식이 오면 도로 앉는다", () => {
+    const { a, b, run } = sitTogether();
+    const seated = a.stage.state();
+    b.stage.remote({ v: seated.v, x: seated.x, g: seated.g });
+    run(0.3);
+    b.stage.remote(seated, [{ k: "duo", a: "embrace", n: 0 }]);
+    for (let waited = 0; b.me.act !== "embrace" && waited < 3; waited += 0.1) run(0.1);
+    expect([b.me.act, b.me.isSeated]).toEqual(["embrace", false]);
+    run(0.6);
+    expect(a.me.isSeated).toBe(true);
+    expect(a.mate.isSeated).toBe(false);
+    run(7);
+    expect(b.mate.isSeated).toBe(true);
+    expect(b.me.isSeated).toBe(false);
+  });
+
+  it("안고 있다가 한 사람이 일어나면 두 화면에서 바로 풀고 자세를 남기지 않는다", () => {
+    const { a, b, run } = sitTogether();
+    a.stage.duo("embrace");
+    run(1.4);
+    expect(a.mate.pose.isClasping).toBe(true);
+    b.stage.steer(1, 0);
+    run(0.1);
+    b.stage.steer(0, 0);
+    run(1.5);
+    for (const actor of [a.me, a.mate, b.me, b.mate]) expect(actor.pose.isClasping).toBe(false);
+    expect([a.me.isSeated, b.me.isSeated]).toEqual([true, false]);
+    for (const actor of [a.mate, b.me]) for (const key of ["headTurn", "bow", "tilt"] as const) expect(Math.abs(actor.pose[key]), key).toBeLessThan(0.35);
+  });
+
+  it("안고 있다가 장소를 옮기면 앉은 동작이 따라가지 않는다", () => {
+    const { a, b, run } = sitTogether();
+    a.stage.duo("embrace");
+    run(1);
+    a.stage.travel("market");
+    run(4);
+    expect(a.me.isSeated).toBe(false);
+    for (const actor of [a.me, b.me]) expect(actor.pose.isClasping).toBe(false);
+    expect(b.me.isSeated).toBe(true);
+  });
+
+  it("둘이 같은 때에 다른 것을 누르면 두 화면이 한 가지로 맞춘다", () => {
+    const { a, b, run } = sitTogether();
+    a.stage.duo("stroke");
+    b.stage.duo("embrace");
+    run(1.4);
+    // givesWay가 아닌 b가 건 것을 한다.
+    for (const actor of [a.me, a.mate, b.me, b.mate]) expect([actor.isSeated, actor.pose.isClasping]).toEqual([true, true]);
+  });
+
+  it("들고 있던 것은 앉은 채로 쓰다듬는 동안 넣어 둬서 손이 머리까지 간다", () => {
+    const looks = LOOKS.map(look => ({ ...look, left: ["balloon", "#e66"], right: ["balloon", "#e66"] })) as unknown as [ICharacterSpec, ICharacterSpec];
+    const { a, run } = sitTogether(looks);
+    a.stage.duo("stroke");
+    run(SEAT_TOUCH.stroke + 0.3);
+    const isRight = a.mate.place.x > a.me.place.x;
+    expect(palmOf(a.me.pose, isRight).y).toBeLessThan(M.ys);
+    run(5);
+    expect(palmOf(a.me.pose, isRight).y).toBeGreaterThan(M.ys);
+  });
+
+  it("움직임을 줄이면 닿은 모습으로 머물렀다가 돌아오고, 소리와 진동은 그대로 난다", () => {
+    const screen = open("park", false, LOOKS, DEFAULT_HOME, true);
+    const run = (seconds: number) => {
+      for (let i = 0; i < seconds * 60; i += 1) step();
+    };
+    run(2);
+    goSit(screen, run);
+    const slot = screen.stage.state().slot === 0 ? 1 : 0;
+    screen.stage.remote({ v: "park", x: bench.x + bench.slots[slot]!, g: bench.ground, s: bench.id, slot });
+    run(3);
+    screen.haptics.length = 0;
+    screen.stage.duo("embrace");
+    run(SEAT_TOUCH.embrace + 0.5);
+    const held = { ...screen.me.pose };
+    expect(held.isClasping).toBe(true);
+    expect(screen.haptics).toEqual(["medium"]);
+    run(0.5);
+    expect(screen.me.pose.turn).toBeCloseTo(held.turn, 1);
+    run(3);
+    expect([screen.me.isSeated, screen.me.pose.isClasping]).toEqual([true, false]);
+  });
+
+  it("인사와 하트는 앉은 채로 하고, 폴짝은 일어서서 한다", () => {
+    const { a, b, run } = sitTogether();
+    for (const name of SEAT_EMOTES) {
+      const isLeft = a.me.place.x < a.mate.place.x;
+      a.stage.emote(name);
+      run(1.1);
+      expect([a.me.isSeated, b.mate.isSeated], name).toEqual([true, true]);
+      for (const actor of [a.me, b.mate]) expect(palmOf(actor.pose, !isLeft).y, name).toBeLessThan(M.yw - 10);
+      run(3);
+    }
+    a.stage.emote("hop");
+    run(0.4);
+    expect([a.me.isSeated, b.mate.isSeated]).toEqual([false, false]);
+  });
+
+  it.each([...SEAT_DUOS, ...SEAT_EMOTES])("앉은 채로 %s를 하는 동안 손이 한 프레임에 튀지 않는다", name => {
+    const { a, run } = sitTogether();
+    const handsOf = () => [a.me, a.mate].flatMap(actor => [palmOf(actor.pose, false), palmOf(actor.pose, true)]);
+    let was = handsOf();
+    let fastest = 0;
+    if (isSeatDuo(name)) a.stage.duo(name);
+    else a.stage.emote(name);
+    run(4.5, () => {
+      const at = handsOf();
+      fastest = Math.max(fastest, ...at.map((hand, i) => Math.hypot(hand.x - was[i]!.x, hand.y - was[i]!.y)));
+      was = at;
+    });
+    expect(fastest).toBeLessThan(9);
+  });
+
   const POSED = ["turn", "yaw", "pitch", "tilt", "headX", "headY", "bend", "bow"] as const;
 
   it("소식이 늦게 와도 두 화면에서 같은 모습으로 다가앉아 기댄다", () => {

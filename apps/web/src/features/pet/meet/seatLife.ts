@@ -23,6 +23,8 @@ export interface ISeatCue {
   pose: ISeatPose;
   /** 앉은 칸에서 옆으로 다가앉은 거리 */
   nudge: number;
+  /** 동작하는 동안에만 더 붙는 거리 */
+  closer: number;
   /** 이번 프레임에 띄울 표시 */
   marks: ISeatMark[];
 }
@@ -43,7 +45,7 @@ export const sightOf = (venue: { id: TVenueId; isHome: boolean }, seatId: string
 };
 
 /** 둘이 닿게 앉았을 때 한 사람이 차지하는 폭의 반 */
-const HALF = 24;
+export const HALF = 24;
 /** 이보다 떨어진 칸(장소의 배율로 나눈 거리)은 사이에 탁자가 있거나 배의 양쪽 끝이라서 다가앉지 않는다 */
 const SCOOT_MAX = 145;
 /** 몸이 저마다 따로 움직이거나 물에 잠긴 자리. 손을 포개거나 기대면 떨어진다 */
@@ -118,14 +120,15 @@ export interface ISeatedAlone extends ISeated {
   invite?: { seat: -1 | 1; to: -1 | 1; t: number };
 }
 
-const startCue = (beat: number) => {
+/** 가만히 앉은 모습에서 시작하는 cue */
+export const startCue = (beat: number) => {
   const pose: ISeatPose = { turn: 0, yaw: 0, pitch: 0, tilt: 0, headX: 0, headY: 0, bend: 0, bow: 0, sway: 0, stretch: -0.03, kick: 0, beat, tuck: 0, isFront: false };
   const marks: ISeatMark[] = [];
   const emit = (mark: TMark, x: number, y: number, { vx = 0, vy = -30, size = 0.7 } = {}) => marks.push({ mark, x, y, vx, vy, size });
   const reach = (toward: -1 | 1, hand: ISeatHand) => {
     pose[toward > 0 ? "right" : "left"] = hand;
   };
-  return { pose, nudge: 0, marks, emit, reach };
+  return { pose, nudge: 0, closer: 0, marks, emit, reach };
 };
 type TCue = ReturnType<typeof startCue>;
 
@@ -221,17 +224,22 @@ const look = ({ pose, emit, reach }: TCue, sight: TSight, { u, dt, on, toward, i
 };
 
 /** 상대 그림판의 높이를 내 그림판의 높이로 옮긴다. 발이 같은 바닥에 있어서 키가 작으면 엉덩이도 낮다 */
-const levelOf = (y: number, drop: number, taller: number) => GROUND - drop - (GROUND - drop - y) * taller;
+export const levelOf = (y: number, drop: number, taller: number) => GROUND - drop - (GROUND - drop - y) * taller;
+
+/** 앉으면서 엉덩이가 내려온 높이 */
+export const dropIn = (kind: TSeatKind) => (kind === "floor" ? KNEEL_DROP : SEAT_DROP);
+/** 작은 쪽이 기대고, 키가 같으면 자리마다 한쪽이 기댄다. 칸은 두 화면에서 같다 */
+export const isLeanerOf = ({ seat, taller, slot }: Pick<ISeatedPair, "seat" | "taller" | "slot">) => (Math.abs(taller - 1) > 0.03 ? taller > 1 : seedOf(seat) % 2 === slot);
 
 /** 나란히 앉은 둘 가운데 한 사람의 모습 */
 export const pairedPose = (pair: ISeatedPair, dt: number): ISeatCue => {
-  const { t, side, slot, taller, apart, isClose } = pair;
+  const { t, side, taller, apart, isClose } = pair;
   const cue = startCue(t);
   const { pose, emit, reach } = cue;
   const seed = seedOf(pair.seat);
   /** 닿게 앉은 둘의 가운데 사이 거리 */
   const want = HALF * (1 + taller);
-  const drop = pair.kind === "floor" ? KNEEL_DROP : SEAT_DROP;
+  const drop = dropIn(pair.kind);
 
   if (isClose) {
     const gap = Math.max(0, apart - want);
@@ -246,8 +254,7 @@ export const pairedPose = (pair: ISeatedPair, dt: number): ISeatCue => {
     pose.yaw = side * 0.4 * track(t, [[1.3, 0], [1.8, 1], [3.4, 1], [4.1, 0]]);
   }
 
-  // 작은 쪽이 기대고, 키가 같으면 자리마다 한쪽이 기댄다. 칸은 두 화면에서 같다.
-  const isLeaner = Math.abs(taller - 1) > 0.03 ? taller > 1 : seed % 2 === slot;
+  const isLeaner = isLeanerOf(pair);
   // 겹칠 때 큰 쪽이 앞에 오면 작은 쪽의 얼굴과 포갠 손을 가린다.
   pose.isFront = isLeaner;
   const beat = cozyBeatAt(t, pair.seat, isClose);

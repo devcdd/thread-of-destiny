@@ -542,8 +542,9 @@ const MOUTH_BUSY = new Set<TFace>(["bite", "munch", "sleepy", "asleep"]);
 
 const minus = (a: IPoint, b: IPoint): IPoint => ({ x: a.x - b.x, y: a.y - b.y });
 /** 앉아서 기대거나 둘러볼 때 몸이 옮겨 가는 빠르기. 숨쉬기처럼 느리다 */
+const SEAT_BODY = ["turn", "headTurn", "yaw", "pitch", "tilt", "headX", "headY", "bend", "bow", "sway", "rise"] as const;
 const SEAT_TEMPO: Partial<Record<TChannel, readonly [hz: number, zeta: number]>> = {
-  ...Object.fromEntries((["turn", "yaw", "pitch", "tilt", "headX", "headY", "bend", "bow", "sway"] as const).map(key => [key, [1.3, 1]])),
+  ...Object.fromEntries(SEAT_BODY.map(key => [key, [1.3, 1]])),
   ...Object.fromEntries((["armL", "armR", "foldL", "foldR", "foreL", "foreR"] as const).map(key => [key, [4, 1]])),
   nudge: [4, 1],
 };
@@ -2708,22 +2709,32 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
   };
 
   /** 앉은 자세 위에 기대거나 바라보는 것을 얹는다 */
-  const stepSeatPose = () => {
+  const stepSeatPose = (dt: number) => {
     if (!isSeated || act?.name !== "sit" || act.show) return;
     target.nudge = seatNudge;
     tempo.nudge = SEAT_TEMPO.nudge;
     if (!seatPose) return;
-    const { left, right, kick, beat, tuck: pressed, turn, yaw, pitch, tilt, headX, headY, bend, bow, sway, stretch } = seatPose;
+    const { left, right, kick, beat, tuck: pressed, turn, yaw, pitch, tilt, headX, headY, bend, bow, sway, stretch, headTurn = 0, rise = 0, hz, handHz } = seatPose;
     // 우산을 받치고 있으면 몸을 돌릴 때 손이 어긋난다.
-    Object.assign(target, { turn: shelter ? 0 : turn, yaw, pitch, tilt, headX, headY, bend, bow, sway, stretch });
+    Object.assign(target, { turn: shelter ? 0 : turn, yaw, pitch, tilt, headX, headY, bend, bow, sway, stretch, headTurn, rise });
     Object.assign(tempo, SEAT_TEMPO);
+    if (hz) for (const key of SEAT_BODY) tempo[key] = [hz, 1];
+    if (seatPose.isShut) shut = true;
+    if (seatPose.isClasping) isClasping = true;
+    if (seatPose.dent) dent = seatPose.dent;
     const isOnFloor = target.kneel > 0;
     for (const [leg, way] of [["legLy", 1], ["legRy", -1]] as const) target[leg] = isOnFloor ? 0 : Math.max(-0.35, way * Math.sin(beat * 4.2)) * 3 * kick;
     tuck = pressed;
-    for (const [hand, isRight] of [[left, false], [right, true]] as const) {
-      if (!hand) continue;
+    for (const [hand, isOwn] of [[left, false], [right, true]] as const) {
+      if (!hand && !handHz) continue;
+      const isSwapped = !!hand?.isSwappable && isBusy(isOwn);
+      const isRight = isOwn !== isSwapped;
       const lap = lapOf(isRight);
-      putHand(isRight, { x: lap.x + (hand.x - lap.x) * hand.k, y: lap.y + (hand.y - lap.y) * hand.k }, 1, { elbow: LAP_WAY.elbow! + ((hand.elbow ?? LAP_WAY.elbow!) - LAP_WAY.elbow!) * hand.k, layer: hand.layer });
+      const { x, y, k, elbow = LAP_WAY.elbow!, layer } = hand ?? { ...lap, k: 0 };
+      const at = { x: lap.x + (x - lap.x) * k, y: lap.y + (y - lap.y) * k };
+      const way = { elbow: LAP_WAY.elbow! + (elbow - LAP_WAY.elbow!) * k, layer: isSwapped ? 1 : layer };
+      if (handHz) moveHand(isRight, at, dt, { ...way, hz: handHz });
+      else putHand(isRight, at, 1, way);
     }
   };
 
@@ -2933,7 +2944,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         if (idleFor > nextIdle) think(world);
       }
       if (mode === "free" && !jump) {
-        stepSeatPose();
+        stepSeatPose(dt);
         stepOnlook(dt);
         stepReactions(dt);
       }
@@ -3150,6 +3161,10 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     },
     get isSeated() {
       return isSeated;
+    },
+    /** 우산을 든 손의 쪽. 들지 않았으면 0이다 */
+    get shelter() {
+      return shelter;
     },
     get isWalking() {
       return !!goal || !!drive;

@@ -25,7 +25,8 @@ import { routineOf } from "./routines";
 import { besideCan, holdsCan } from "./routines/farm";
 import { rollBall } from "./routines/ball";
 import { standBy } from "./routines/stand";
-import { alonePose, COZY_FROM, isCozySeat, pairedPose, sightOf } from "./seatLife";
+import { isSeatDuo, isSeatEmote, SEAT_ACTS, seatDuoPose, seatEmotePose, seatWatchPose, type TSeatDuo, type TSeatEmote } from "./seatActs";
+import { alonePose, COZY_FROM, isCozySeat, type ISeatedPair, pairedPose, sightOf, startCue } from "./seatLife";
 import { createUmbrellas, type ISheltered } from "./umbrellas";
 import { createScene, type IScene } from "./venueScene";
 import {
@@ -164,6 +165,8 @@ const EAT_SECONDS = 1.9;
 const DUO_CARE: Partial<Record<TDuo, "hug" | "pat" | "love">> = { embrace: "hug", kiss: "love", stroke: "pat" };
 /** 같은 돌보기를 이 간격(초)보다 자주 세지 않는다 */
 const CARE_GAP = 4;
+/** 앉은 채로 하는 동작을 누르고 나서 다시 누를 수 있기까지(초) */
+const SEAT_TAP_GAP = 1;
 
 /** 상대와 이만큼 가까우면 둘이 하는 버튼이 나온다 */
 const NEAR = 150;
@@ -382,6 +385,10 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   let pairedAt: number | undefined;
   /** 나란히 앉아 기댄 정도. 그동안 이름표를 거둔다 */
   const hush: ISpring = { p: 0, v: 0 };
+  /** 앉은 채로 하고 있는 것과 시작한 때(초) */
+  let seatDuo: { name: TSeatDuo; by: "me" | "mate"; at: number; variant: number } | undefined;
+  let seatEmotes: Partial<Record<"me" | "mate", { name: TSeatEmote; at: number }>> = {};
+  const isActing = () => !!seatDuo || !!seatEmotes.me || !!seatEmotes.mate;
   /** 물에 들어가서 수건 차림으로 갈아입었는지 */
   let amBathing = false;
   let isMateBathing = false;
@@ -575,7 +582,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   };
 
   const followTender = (dt: number) => {
-    const isTender = !isStill && !camera.isClose && !iris && isMateHere() && TENDER_ACTS.has(me.act) && TENDER_ACTS.has(mate.act);
+    const isTender = !isStill && !camera.isClose && !iris && isMateHere() && (!!seatDuo || (TENDER_ACTS.has(me.act) && TENDER_ACTS.has(mate.act)));
     if (isTender) {
       const ground = Math.max(me.ground, mate.ground);
       leanAt = { x: (me.x + mate.x) / 2, y: ground - gapOf(FACE_UP * 0.86, ground) };
@@ -1283,8 +1290,46 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     return picked;
   };
 
+  /** 둘이 붙어 앉아 있는지. 상대에게 묻지 않고 이 화면에 보이는 대로 정한다 */
+  const isCozy = () => isMateHere() && !!mySeat?.isDown && !!mateSeat?.isDown && mySeat.seat.id === mateSeat.seat.id && isCozySeat(mySeat.seat, scaleAt(venue, me.ground));
+
+  /** 붙어 앉아 있으면 일어나지 않고 그 자리에서 한다. 서서 해야 하면 false를 돌려준다 */
+  const playSeatDuo = (name: TDuo, by: "me" | "mate", variant: number) => {
+    if (!isSeatDuo(name) || !isCozy()) return false;
+    setSeatDuo({ name, by, at: time, variant });
+    seatEmotes = {};
+    wake();
+    return true;
+  };
+  /** 앉은 채로 팔만 써서 표현한다. 몸이 따로 움직이는 그네와 탈것에서는 손을 뗄 수 없어서 일어선다 */
+  const playSeatEmote = (name: TEmote, who: "me" | "mate") => {
+    const held = who === "me" ? mySeat : mateSeat;
+    if (!isSeatEmote(name) || !held?.isDown || isMovingSeat(held.seat)) return false;
+    setSeatDuo(undefined);
+    seatEmotes = { ...seatEmotes, [who]: { name, at: time } };
+    wake();
+    return true;
+  };
+
+  const sendDuo = (name: TDuo, variant: number) => {
+    events.onSend({ k: "duo", a: name, n: variant });
+    events.onFlush();
+    const care = DUO_CARE[name];
+    if (care && time - (caredAt[name] ?? -100) > CARE_GAP) {
+      caredAt = { ...caredAt, [name]: time };
+      events.onCare(care);
+    }
+  };
+
   const duo = (name: TDuo) => {
     if (iris || !input?.me || !isMateHere()) return;
+    if (isSeatDuo(name) && isCozy()) {
+      // 연달아 누르면 앞의 동작이 몸에 닿기도 전에 처음으로 돌아간다.
+      if (seatDuo && time - seatDuo.at < SEAT_TAP_GAP) return;
+      const variant = nextVariant(name);
+      playSeatDuo(name, "me", variant);
+      return sendDuo(name, variant);
+    }
     if (distanceOf(spotOf(me), spotOf(mate)) > NEAR * 1.4) return;
     standUp();
     if (!isMateLive) settleMate();
@@ -1297,13 +1342,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         if (mateSeat) settleMate();
         duoAt = time;
         playDuo(name, me, mate, variant);
-        events.onSend({ k: "duo", a: name, n: variant });
-        events.onFlush();
-        const care = DUO_CARE[name];
-        if (care && time - (caredAt[name] ?? -100) > CARE_GAP) {
-          caredAt = { ...caredAt, [name]: time };
-          events.onCare(care);
-        }
+        sendDuo(name, variant);
       },
       true,
       venue.pace,
@@ -1360,18 +1399,28 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     if (isPaused && (event.k === "act" || event.k === "duo")) return;
     switch (event.k) {
       case "act":
+        if (playSeatEmote(event.a, "mate")) break;
         mateSeat = undefined;
         mate.settle(mateWorld);
         onceMateCame(() => mate.begin(event.a, undefined, facing(mate, me) || 1, undefined, undefined, event.n ?? 0));
         break;
       case "duo":
         // 둘이 같은 때에 서로 불렀으면 비키지 않는 쪽이 건 것으로 맞춘다. 저마다 상대 것으로 바꾸면 두 화면이 서로 다른 것을 한다.
-        if (!input!.givesWay && me.isDuet && time - duoAt < CROSSED_WITHIN) break;
+        if (!input!.givesWay && ((me.isDuet && time - duoAt < CROSSED_WITHIN) || (isCozy() && seatDuo?.by === "me" && time - seatDuo.at < CROSSED_WITHIN))) break;
+        if (playSeatDuo(event.a, "mate", event.n ?? 0)) {
+          events.onMateDuo?.(event.a);
+          break;
+        }
         if (mySeat) standUp();
-        onceMateCame(() => {
+        const start = () => {
           playDuo(event.a, mate, me, event.n ?? 0);
           events.onMateDuo?.(event.a);
-        });
+        };
+        // 상대는 앉은 채로 보냈는데 여기서는 아직 나란히 앉지 않았다. 받은 자리가 의자 위라 걸어서는 닿지 못하니 그 자리에서 세워 바로 시작한다.
+        if (mateSeat) {
+          settleMate();
+          start();
+        } else onceMateCame(start);
         break;
       case "say":
         say("mate", event.t);
@@ -1441,6 +1490,11 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     pairedAt = isPaired ? (pairedAt ?? lastAt) : undefined;
     const isHushed = pairedAt !== undefined && lastAt - pairedAt > COZY_FROM * 1000 && isCozySeat(mySeat!.seat, scaleAt(venue, me.ground));
     springTo(hush, isHushed ? 1 : 0, 0.9, 1, dt);
+    if (seatDuo && (!isPaired || time - seatDuo.at > SEAT_ACTS[seatDuo.name].seconds)) setSeatDuo(undefined);
+    for (const [who, held] of [["me", mySeat], ["mate", isMateHere() ? mateSeat : undefined]] as const) {
+      const emote = seatEmotes[who];
+      if (emote && (!held?.isDown || time - emote.at > SEAT_ACTS[emote.name].seconds)) seatEmotes = { ...seatEmotes, [who]: undefined };
+    }
     for (const [who, actor, other, held, world] of [["me", me, mate, mySeat, myWorld], ["mate", mate, me, mateSeat, mateWorld]] as const) {
       if (!held?.isDown || (who === "mate" && !isMateHere())) continue;
       const { seat, slot } = held;
@@ -1450,11 +1504,22 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       const free = seat.slots.findIndex((_, each) => each !== slot);
       const isCalled = free >= 0 && isMateHere() && !other.isSeated && !(who === "me" ? mateSeat : mySeat) && distanceOf(spotOf(actor), spotOf(other)) < ONLOOK_REACH;
       held.calledAt = isCalled ? (held.calledAt ?? time) : undefined;
-      const cue = pairedAt !== undefined
-        ? pairedPose({ ...base, t: isStill ? STILL_COZY : (lastAt - pairedAt) / 1000, apart: Math.abs(seat.slots[0]! - seat.slots[1]!) / own, taller: other.place.scale / own, isClose: isCozySeat(seat, scaleAt(venue, seat.ground)), side: slot === 0 ? 1 : -1, slot, isTalking: !!spokenBy("me") || !!spokenBy("mate") }, dt)
+      const pair: ISeatedPair | undefined = pairedAt === undefined ? undefined : { ...base, t: isStill ? STILL_COZY : (lastAt - pairedAt) / 1000, apart: Math.abs(seat.slots[0]! - seat.slots[1]!) / own, taller: other.place.scale / own, isClose: isCozySeat(seat, scaleAt(venue, seat.ground)), side: slot === 0 ? 1 : -1, slot, isTalking: !!spokenBy("me") || !!spokenBy("mate") };
+      const calm = pair
+        ? pairedPose(pair, dt)
         : isStill ? undefined : alonePose({ ...base, t: time - held.from, invite: held.calledAt === undefined ? undefined : { seat: free > slot ? 1 : -1, to: side, t: time - held.calledAt } }, dt);
+      const emote = seatEmotes[who];
+      const done = seatDuo && pair
+        ? seatDuoPose({ ...calm!, nudge: held.nudge }, pair, seatDuo.name, { u: time - seatDuo.at, variant: seatDuo.variant, isLead: seatDuo.by === who, isArmFull: (seatDuo.by === who ? actor.shelter === side : other.shelter === -side), isStill }, dt)
+        : emote && seatEmotePose(calm ?? startCue(time - held.from), emote.name, { u: time - emote.at, variant: 0, isStill, toward: facing(actor, other), isClose: !!pair?.isClose }, dt);
+      const shownBy = seatEmotes[who === "me" ? "mate" : "me"];
+      const cue = done ?? (shownBy && pair?.isClose ? seatWatchPose(calm!, pair, shownBy.name, { u: time - shownBy.at, variant: 0, isStill }, dt) : calm);
+      for (const { haptic, sound } of done?.touches ?? []) {
+        if (haptic) world.haptic(haptic);
+        if (sound) world.sound?.(...sound);
+      }
       if (cue && Math.abs(cue.nudge) > Math.abs(held.nudge)) held.nudge = cue.nudge;
-      actor.setSeatPose(cue?.pose, held.nudge);
+      actor.setSeatPose(cue?.pose, held.nudge + (cue?.closer ?? 0));
       for (const { mark, x, y, vx, vy, size } of isStill ? [] : (cue?.marks ?? [])) {
         const at = toStage(actor.place, x, y);
         world.emit(mark, at.x, at.y, { vx, vy, size });
@@ -1714,7 +1779,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       ...(face ? FACES[face] : {}),
       ...(isEating(actor) ? { ...EMPTY_HANDS, nibble: eaten } : {}),
       // 안무와 둘이 하는 동작은 두 손을 다 써서 차림으로 들고 있던 것을 잠깐 넣어 둔다.
-      ...(actor.show || actor.isDuet ? EMPTY_HANDS : {}),
+      ...(actor.show || actor.isDuet || seatDuo ? EMPTY_HANDS : {}),
     };
     const shown = actor.wear(look, face);
     return actor.isBack ? rearOf(shown) : shown;
@@ -1731,10 +1796,17 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
 
   const holdingFor = (who: "me" | "mate") => {
     const spec = wornBy(who);
-    return spec ? holdingOf(spec) : "none";
+    return spec && !seatDuo ? holdingOf(spec) : "none";
   };
   const holdMine = () => me.setHolding(holdingFor("me"));
   const holdMates = () => mate.setHolding(holdingFor("mate"));
+  /** 앉은 채로 하는 동안에도 두 손을 다 써서, 들고 있던 것을 넣었다가 끝나면 다시 든다 */
+  const setSeatDuo = (next: typeof seatDuo) => {
+    if (seatDuo && !next) for (const actor of [me, mate]) actor.popItem();
+    seatDuo = next;
+    holdMine();
+    holdMates();
+  };
 
   /** 옷을 갈아입는 동안 몸을 가리는 김 */
   const puff = ({ place }: TActor) => {
@@ -1833,10 +1905,10 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   };
 
   /** 움직이지 않는 자리에 가만히 앉아 있으면 그리는 횟수를 줄여도 끊겨 보이지 않는다 */
-  const isResting = () => !!mySeat?.isDown && !isMovingSeat(mySeat.seat) && me.isCalm;
+  const isResting = () => !!mySeat?.isDown && !isActing() && !isMovingSeat(mySeat.seat) && me.isCalm;
 
   const isQuick = () =>
-    me.isWalking || (!!me.act && !isResting()) || me.isLively || (isMateHere() && (mate.isWalking || (!!mate.act && !mate.isCalm) || mate.isLively)) || marks.isBusy || flights.isBusy || footsteps.isBusy || !!iris || !!past || isLineMoving("me") || isLineMoving("mate") || camera.isMoving || mateCue.isMoving || lean.p > 0.002 || pan.p > 0.002 || (!!finder && Object.values(aim).some(({ v }) => Math.abs(v) > 0.02)) || !!snapping || (!!scene.ball && (Math.abs(scene.ball.vx) > 1 || scene.ball.lift > 0));
+    me.isWalking || (!!me.act && !isResting()) || me.isLively || (isMateHere() && (mate.isWalking || (!!mate.act && !mate.isCalm) || isActing() || mate.isLively)) || marks.isBusy || flights.isBusy || footsteps.isBusy || !!iris || !!past || isLineMoving("me") || isLineMoving("mate") || camera.isMoving || mateCue.isMoving || lean.p > 0.002 || pan.p > 0.002 || (!!finder && Object.values(aim).some(({ v }) => Math.abs(v) > 0.02)) || !!snapping || (!!scene.ball && (Math.abs(scene.ball.vx) > 1 || scene.ball.lift > 0));
 
   const tick = (now: number) => {
     if (!isRunning) return;
@@ -2040,6 +2112,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     act,
     emote(name: TEmote) {
       if (!input?.me || iris) return;
+      if (playSeatEmote(name, "me")) return events.onSend({ k: "act", a: name });
       standUp();
       me.settle(myWorld);
       const isCheer = name === "cheer";
