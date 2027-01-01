@@ -650,6 +650,14 @@ export const Igloo = ({ isLit }: { isLit: boolean }) => (
   </>
 );
 
+export const SnowmanHat = () => (
+  <>
+    <path d="M-20 -99 C-20 -108 -19 -118 -17 -123 C-8 -126 8 -126 17 -123 C19 -118 20 -108 20 -99 Z" fill="#5b6a8c" strokeWidth={2.2} />
+    <path d="M-20 -109 C-8 -106 8 -106 20 -109 L20.5 -100 C8 -97 -8 -97 -20.5 -100 Z" fill={CORAL} strokeWidth={1.9} />
+    <path d="M-32 -98 C-24 -104 24 -104 32 -98 C24 -92 -24 -92 -32 -98 Z" fill="#5b6a8c" strokeWidth={2.2} />
+  </>
+);
+
 /** 눈사람. 만질 때마다 한 단계씩 쌓인다 */
 export const Snowman = ({ stage }: { stage: number }) => (
   <>
@@ -667,9 +675,7 @@ export const Snowman = ({ stage }: { stage: number }) => (
         <Blush y={-74} gap={15} r={3.6} />
         <path d="M-2 -79 C4 -81 20 -76 21 -73.5 C18 -71 4 -70 -2 -73 Z" fill="#f6a94a" strokeWidth={1.9} />
         <path d="M-7 -67 C-3 -63.5 3 -63.5 7 -67" strokeWidth={1.9} />
-        <path d="M-20 -99 C-20 -108 -19 -118 -17 -123 C-8 -126 8 -126 17 -123 C19 -118 20 -108 20 -99 Z" fill="#5b6a8c" strokeWidth={2.2} />
-        <path d="M-20 -109 C-8 -106 8 -106 20 -109 L20.5 -100 C8 -97 -8 -97 -20.5 -100 Z" fill={CORAL} strokeWidth={1.9} />
-        <path d="M-32 -98 C-24 -104 24 -104 32 -98 C24 -92 -24 -92 -32 -98 Z" fill="#5b6a8c" strokeWidth={2.2} />
+        <SnowmanHat />
       </>
     )}
   </>

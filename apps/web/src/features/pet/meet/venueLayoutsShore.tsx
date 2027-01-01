@@ -11,6 +11,10 @@ import {
   BubbleKit,
   Buoy,
   Cairn,
+  CAIRN_BASE,
+  CAIRN_SPARES,
+  CAIRN_STONES,
+  CairnStone,
   CitySkyline,
   CliffVines,
   CliffWall,
@@ -74,7 +78,7 @@ export const HARBOR: ILayout = {
     stand(<NetPile />, 1440, 936, 37),
     stand(<SquidLine />, 1020, 628),
     stand(<FishStall isLit={isLampTime(sky)} />, 1290, 632, 110),
-    stand(<RodStand />, 1492, 622, 30),
+    stand(<RodStand />, 1492, 622, 30, "fish"),
     stand(<Bench />, 1792, 646, 42),
     stand(<Lighthouse isLit={isLampTime(sky)} />, 1990, 626, 90),
     stand(<Sign icon="river" />, 2088, 640, 10),
@@ -253,6 +257,17 @@ export const FALLS: ILayout = {
       [0, 1, 2, 3].map(stage => <Cairn key={stage} stage={stage} />),
       "다시 쌓기",
       [26, 28],
+      {
+        spares: CAIRN_SPARES.map(({ x, front }, index) => ({
+          node: (
+            <g transform={`translate(0 ${-CAIRN_STONES[index + CAIRN_BASE]!.ry})`}>
+              <CairnStone index={index + CAIRN_BASE} />
+            </g>
+          ),
+          x,
+          front,
+        })),
+      },
     ),
     pet("frog", "frog"),
     pickups(["berryA", "berryB"]),

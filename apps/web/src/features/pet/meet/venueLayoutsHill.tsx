@@ -336,6 +336,7 @@ export const SNOW: ILayout = {
       [0, 1, 2, 3].map(stage => <Snowman key={stage} stage={stage} />),
       "다시 만들기",
       [34, 36],
+      { rolling: { node: <Snowball />, radius: 18 }, isSoft: true },
     ),
     stamp("angel", <SnowAngel />, "눈 덮기"),
     pet("penguin", "penguin"),

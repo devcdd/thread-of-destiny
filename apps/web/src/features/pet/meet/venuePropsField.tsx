@@ -1,10 +1,12 @@
 import { springTo, type ISpring } from "@/features/pet/actor";
 import type { IInk } from "@/features/pet/ink";
-import { Apple, APPLE_SPOTS, AppleTree, ROD_TIP, SwanBack, SwanFront, WindmillBlades } from "./venueArtField";
+import { Apple, APPLE_SPOTS, AppleTree, HIGH_APPLES, SwanBack, SwanFront, WindmillBlades } from "./venueArtField";
 import { drawFish, FISH_COUNT } from "./critters/flyers";
 import { Bobber, SkipStone } from "./venueArtBits";
 import { drawPiece, runsOf, stand } from "./venuePieces";
-import { createRipples, type TPropMaker } from "./venueProps";
+import { createHeard, createRipples, type TPropMaker } from "./venueProps";
+import { BUCKET, FLOAT, ROD_TIP, type TFishingLine } from "./rod";
+import type { IPoint } from "@/features/pet/ink";
 
 /** 벚꽃길, 목장, 호숫가에서만 쓰는 움직이는 것 */
 
@@ -120,8 +122,7 @@ export const appleTree =
             growIn = APPLE_SECONDS;
             squash.v -= 0.3;
             const [x, y] = APPLE_SPOTS[left] ?? [0, -200];
-            world.emit("star", toy.x + x, toy.ground + y, { vy: -160 });
-            world.emit("heart", toy.x + x + 16, toy.ground + y - 24, { size: 0.9 });
+            for (const vx of [-46, 8, 52]) world.emit("leaf", toy.x + x + vx * 0.2, toy.ground + y - 12, { vx, vy: -30, size: 0.7 });
           },
           state: () => left,
         },
@@ -139,8 +140,7 @@ export const appleTree =
           ground: tree.ground,
           draw(ctx) {
             drawPiece(ctx, kit.kiln, tree, kit.now());
-            for (let index = 0; index < left; index++) {
-              const [x, y] = APPLE_SPOTS[index]!;
+            for (const [x, y] of [...HIGH_APPLES, ...APPLE_SPOTS.slice(0, left)]) {
               ctx.save();
               ctx.translate(tree.x + x, tree.y + y);
               kit.kiln.draw(ctx, apple);
@@ -205,24 +205,98 @@ export const swanBoat =
 
 const BITE = 0.7;
 const LEAP = 0.8;
+/** 물고기의 가운데에서 입까지의 거리와, 놓아준 물고기가 양동이까지 떨어지는 시간(초) */
+const MOUTH = 12.6;
+const POUR = 0.2;
+/** 물고기가 걸려 있을 때 찌가 낚싯대 쪽으로 올라가 있는 거리 */
+const FLOAT_GAP = 22;
 
-/** 낚시. 찌가 흔들리다가 물고기가 튀어 오른다. 값은 물고기의 색이다 */
+/** 낚시. 안무가 낚싯대를 쥐고 있는 동안에는 줄과 찌와 물고기를 낚싯대 끝에 이어 그리고, 안무 없이 쓰면 물고기가 튀어 오른다. 값은 물고기의 색이다 */
 export const fishing =
   (id: string): TPropMaker =>
   kit => {
     const toy = kit.toy(id);
     const float = runsOf(<Bobber />).inks;
     const ripples = createRipples();
-    const bobber = { x: toy.x - 78, y: toy.ground - 50 };
+    const bobber = { x: toy.x + FLOAT.x, y: toy.ground + FLOAT.y };
+    /** 낚싯대를 쥔 사람마다 안무가 넘긴 값. end는 마지막에 그린 물고기의 자리다 */
+    const lines = createHeard<{ line: TFishingLine; end: IPoint }>();
     let age = 10;
     let tint = 0;
     let isJudged = true;
+
+    const drawLine = (ctx: CanvasRenderingContext2D, from: IPoint, to: IPoint, slack: number) => {
+      ctx.strokeStyle = "rgba(107, 80, 68, 0.75)";
+      ctx.lineWidth = 1.4;
+      ctx.beginPath();
+      ctx.moveTo(from.x, from.y);
+      ctx.quadraticCurveTo((from.x + to.x) / 2, (from.y + to.y) / 2 + slack, to.x, to.y);
+      ctx.stroke();
+    };
+    const drawFloat = (ctx: CanvasRenderingContext2D, x: number, y: number, tilt = 0) => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(tilt);
+      kit.kiln.draw(ctx, float);
+      ctx.restore();
+    };
+    const drawCatch = (ctx: CanvasRenderingContext2D, x: number, y: number, angle: number, flick: number) => {
+      ctx.save();
+      ctx.translate(x, y);
+      ctx.rotate(angle);
+      drawFish(ctx, inks => kit.kiln.draw(ctx, inks), tint, flick);
+      ctx.restore();
+    };
+
+    const drawHeld = (ctx: CanvasRenderingContext2D, each: { line: TFishingLine; end: IPoint }) => {
+      const { line } = each;
+      const tip = line.tip();
+      const hung = { x: tip.x + Math.sin(line.swing) * line.length, y: tip.y + Math.cos(line.swing) * line.length };
+      const k = line.afloat;
+      const bob = k >= 1 && !line.sink ? Math.sin(kit.now() * 2.6) * 1.5 : 0;
+      const end = { x: hung.x + (line.x - hung.x) * k, y: hung.y + (line.y - hung.y) * k - line.arc + bob };
+      const isOut = line.hooked > 0 && k < 1;
+      drawLine(ctx, tip, { x: end.x, y: end.y + (isOut ? 0 : Math.min(line.sink, 6)) }, line.slack);
+      if (isOut) {
+        // 줄에 매달린 물고기는 머리가 위로 가고, 줄이 기운 만큼 같이 기운다.
+        const pull = Math.atan2(end.y - tip.y, end.x - tip.x);
+        const at = { x: end.x + Math.cos(pull) * MOUTH, y: end.y + Math.sin(pull) * MOUTH };
+        each.end = at;
+        const calm = clamp(line.length / 50, 0, 1) * (1 - k);
+        drawFloat(ctx, end.x - Math.cos(pull) * FLOAT_GAP, end.y - Math.sin(pull) * FLOAT_GAP, pull - Math.PI / 2);
+        drawCatch(ctx, at.x, at.y, pull + Math.PI, Math.sin(kit.now() * 24) * (1 - 0.55 * calm));
+        return;
+      }
+      ctx.save();
+      if (line.sink > 0) {
+        // 물에 잠긴 만큼은 보이지 않는다.
+        ctx.beginPath();
+        ctx.rect(end.x - 30, line.y - 60, 60, 64);
+        ctx.clip();
+      }
+      drawFloat(ctx, end.x, end.y + line.sink, k < 1 ? Math.atan2(end.y - tip.y, end.x - tip.x) - Math.PI / 2 : 0);
+      ctx.restore();
+      if (line.poured >= 0 && line.poured < POUR) {
+        const u = line.poured / POUR;
+        drawCatch(ctx, each.end.x + (toy.x + BUCKET.x - each.end.x) * u, each.end.y + (toy.ground + BUCKET.y - 8 - each.end.y) * u * u, -Math.PI / 2 - u * 2.6, Math.sin(kit.now() * 30));
+      }
+    };
+
     return {
       toys: {
         [id]: {
+          // 낚싯대가 하나라서 상대가 쓰는 동안에는 기다린다.
+          verb: () => (lines.last("mate") ? undefined : toy.verb),
           roll: world => Math.floor(world.random() * FISH_COUNT),
           apply(value) {
             tint = clamp(value, 0, FISH_COUNT - 1);
+            if (lines.values().length) {
+              ripples.add(bobber.x, bobber.y, 0, 1.4);
+              ripples.add(bobber.x - 12, bobber.y + 2, 0.3, 1.1);
+              ripples.add(bobber.x + 12, bobber.y, 0.6, 1.1);
+              ripples.add(bobber.x, bobber.y, 0.9, 1.6);
+              return;
+            }
             age = 0;
             isJudged = false;
             ripples.add(bobber.x, bobber.y);
@@ -230,11 +304,21 @@ export const fishing =
             ripples.add(bobber.x, bobber.y, BITE, 1.5);
             ripples.add(bobber.x - 34, bobber.y + 4, BITE + LEAP, 1.3);
           },
+          tell(told, who) {
+            const line = told as TFishingLine;
+            const last = lines.last(who);
+            // 찌가 물에 떨어지거나 까딱거릴 때마다 동그라미가 퍼진다.
+            if (last && ((last.line.afloat < 1 && line.afloat >= 1) || (last.line.sink <= 0 && line.sink > 0))) ripples.add(line.x, line.y, 0, 0.8);
+            lines.hear(who, { line, end: last?.end ?? bobber });
+          },
         },
       },
       update(dt, world) {
         age += dt;
         ripples.update(dt);
+        lines.update();
+        const rack = kit.piece(id);
+        if (rack) rack.taken = lines.values().length ? "rod" : undefined;
         if (isJudged || age < BITE) return;
         isJudged = true;
         world.emit("surprise", toy.x + 16, toy.ground - 130);
@@ -245,24 +329,13 @@ export const fishing =
         {
           ground: toy.ground + 1,
           draw(ctx) {
+            const held = lines.values();
+            if (held.length) return held.forEach(each => drawHeld(ctx, each));
             const dip = age < BITE ? 4 + Math.sin(age * 22) * 3 : Math.sin(kit.now() * 2) * 1.5;
-            ctx.strokeStyle = "rgba(107, 80, 68, 0.75)";
-            ctx.lineWidth = 1.4;
-            ctx.beginPath();
-            ctx.moveTo(toy.x + ROD_TIP[0], toy.ground + ROD_TIP[1]);
-            ctx.quadraticCurveTo(bobber.x + 6, bobber.y - 40, bobber.x, bobber.y + dip);
-            ctx.stroke();
-            ctx.save();
-            ctx.translate(bobber.x, bobber.y + dip);
-            kit.kiln.draw(ctx, float);
-            ctx.restore();
+            drawLine(ctx, { x: toy.x + ROD_TIP[0], y: toy.ground + ROD_TIP[1] }, { x: bobber.x, y: bobber.y + dip }, 6);
+            drawFloat(ctx, bobber.x, bobber.y + dip);
             const leap = (age - BITE) / LEAP;
-            if (leap <= 0 || leap >= 1) return;
-            ctx.save();
-            ctx.translate(bobber.x - leap * 34, bobber.y - Math.sin(leap * Math.PI) * 78);
-            ctx.rotate(Math.PI - 1.1 + leap * 2.2);
-            drawFish(ctx, inks => kit.kiln.draw(ctx, inks), tint, Math.sin(age * 34));
-            ctx.restore();
+            if (leap > 0 && leap < 1) drawCatch(ctx, bobber.x - leap * 34, bobber.y - Math.sin(leap * Math.PI) * 78, Math.PI - 1.1 + leap * 2.2, Math.sin(age * 34));
           },
         },
       ],

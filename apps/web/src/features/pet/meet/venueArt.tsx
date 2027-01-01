@@ -668,8 +668,20 @@ export const Parasol = sized(0.7, () => (
   </>
 ));
 
+const CastlePennant = () => (
+  <>
+    <path d="M0 -58 V-101" strokeWidth={5} />
+    <path d="M0 -58 V-101" stroke={CREAM} strokeWidth={2.6} />
+    <path d="M2 -101 C10 -105 16 -96 26 -98 C24 -93 24 -88 26 -84 C16 -82 10 -91 2 -86 Z" fill={CORAL} strokeWidth={2} />
+    <path d="M6 -98 C10 -98.6 13 -96 17 -95" stroke="#ffb7a8" strokeWidth={2} />
+  </>
+);
+const CASTLE_K = 0.62;
+/** 모래성 꼭대기에 꽂는 깃발. 모래성과 같은 좌표에 그려서 꽂힌 자리가 그대로 맞는다 */
+export const CastleFlag = sized(CASTLE_K, CastlePennant);
+
 /** 모래성. stage가 오를수록 커진다. 0이면 양동이와 삽만 있다 */
-export const Castle = sized(0.62, ({ stage }: { stage: number }) => (
+export const Castle = sized(CASTLE_K, ({ stage }: { stage: number }) => (
   <>
     {stage === 0 && (
       <>
@@ -716,10 +728,7 @@ export const Castle = sized(0.62, ({ stage }: { stage: number }) => (
             <path d={`M${x - 3} -19 c0 -5.4 6 -5.4 6 0 v5 h-6 Z`} fill="#b98242" strokeWidth={1.7} />
           </g>
         ))}
-        <path d="M0 -58 V-101" strokeWidth={5} />
-        <path d="M0 -58 V-101" stroke={CREAM} strokeWidth={2.6} />
-        <path d="M2 -101 C10 -105 16 -96 26 -98 C24 -93 24 -88 26 -84 C16 -82 10 -91 2 -86 Z" fill={CORAL} strokeWidth={2} />
-        <path d="M6 -98 C10 -98.6 13 -96 17 -95" stroke="#ffb7a8" strokeWidth={2} />
+        <CastlePennant />
       </>
     )}
   </>

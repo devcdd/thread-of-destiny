@@ -310,7 +310,7 @@ export const LAKE: ILayout = {
     grow(<Reeds />, 1780, 608),
     stand(<Rock k={0.7} />, 480, 612, 24),
     stand(<Rock k={0.6} />, 1500, 612, 20),
-    stand(<RodStand />, 980, 620, 30),
+    stand(<RodStand />, 980, 620, 30, "fish"),
     stand(<Lamp isLit={isLampTime(sky)} />, 1300, 636, 16),
     stand(<Bench />, 1420, 644, 42),
     stand(<PebblePile />, 1660, 650, 26),

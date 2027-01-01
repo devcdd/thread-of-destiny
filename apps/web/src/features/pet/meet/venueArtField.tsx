@@ -1,5 +1,6 @@
 import { Wicker } from "./venueArt";
 import { Blush, Eye, Eyes } from "./venueArtCritters";
+import { BUCKET, RACK, ROD_BUTT, ROD_LONG } from "./rod";
 import { sized } from "./sized";
 
 /**
@@ -290,24 +291,32 @@ export const AppleTree = () => (
   </>
 );
 
-/** 사과가 달리는 자리. 사과나무의 밑동에서 잰다 */
+/** 손을 뻗어 딸 수 있는 사과가 달리는 자리. 사과나무의 밑동에서 재고, 키가 140cm여도 폴짝 뛰면 닿는 높이다 */
 export const APPLE_SPOTS = [
-  [-84, -186],
-  [-30, -246],
-  [40, -218],
-  [96, -176],
-  [-18, -156],
-  [58, -138],
+  [-106, -128],
+  [12, -110],
+  [-74, -120],
+  [78, -120],
+  [44, -112],
+  [-50, -124],
+] as const;
+/** 손이 닿지 않는 높은 가지에 늘 달려 있는 사과 */
+export const HIGH_APPLES = [
+  [-78, -192],
+  [-22, -244],
+  [44, -214],
+  [98, -178],
+  [-8, -164],
 ] as const;
 
-export const Apple = () => (
+export const Apple = sized(0.74, () => (
   <>
     <path d="M0 -8 C0.5 -12 2 -15 5 -17" stroke="#8a5a3c" strokeWidth={2.6} />
     <path d="M2 -12 C6 -19 14 -19 17 -15 C13 -10 7 -9 2 -12 Z" fill={LEAF_DARK} strokeWidth={1.6} />
     <path d="M0 -8 C-4 -12 -12 -10 -12 -1 C-12 7 -6 12 -2.5 11.5 C-1 11 1 11 2.5 11.5 C6 12 12 7 12 -1 C12 -10 4 -12 0 -8 Z" fill={CORAL} strokeWidth={2} />
     <path d="M-7.5 -2 C-7.5 -5 -6 -6.5 -4 -7" stroke="#ffffff" strokeWidth={2.2} strokeOpacity={0.75} />
   </>
-);
+));
 
 /** 나무 울타리 한 칸. 폭은 220이다 */
 export const RailFence = () => (
@@ -554,26 +563,38 @@ export const PebblePile = () => (
   </>
 );
 
-/** 낚싯대 끝. 받침대 밑에서 잰다 */
-export const ROD_TIP = [-58, -118] as const;
+/** 낚싯대. 손잡이 끝이 (0, 0)이고 위로 선다. bow만큼 끝이 왼쪽으로 휜다 */
+export const Rod = ({ tip = [0, -ROD_LONG] }: { tip?: readonly [number, number] }) => {
+  const blank = `M0 0 L0 ${-ROD_LONG * 0.3} Q0 ${-ROD_LONG * 0.7} ${tip[0]} ${tip[1]}`;
+  // 휜 대를 따라가는 고리의 자리
+  const ringAt = (u: number) => [u * u * tip[0], -ROD_LONG * (0.3 * (1 - u) ** 2 + 1.4 * u * (1 - u)) + u * u * tip[1]] as const;
+  return (
+    <>
+      <path d={blank} strokeWidth={6.4} />
+      <path d={blank} stroke="#8fb4e3" strokeWidth={3.2} />
+      <path d={`M0 2.4 V${-ROD_LONG * 0.24}`} strokeWidth={9} />
+      <path d={`M0 2.4 V${-ROD_LONG * 0.24}`} stroke={WOOD_LIGHT} strokeWidth={5.4} />
+      {[0.1, 0.42, 0.72].map(u => {
+        const [x, y] = ringAt(u);
+        return <circle key={u} cx={x + 4} cy={y} r="2.6" fill="#f2c14e" strokeWidth={1.6} />;
+      })}
+      <circle cx="4" cy="-17.4" r="8" fill={STONE_LIGHT} strokeWidth={2.2} />
+      <circle cx="4" cy="-17.4" r="4" fill={CORAL} strokeWidth={1.8} />
+      <path d="M4 -17.4 L2 -5.6" strokeWidth={4.4} />
+      <circle cx="2" cy="-4.2" r="3" fill="#f2c14e" strokeWidth={1.6} />
+    </>
+  );
+};
 
-/** 받침대에 걸쳐 둔 낚싯대와 양동이. 줄과 찌는 prop이 그린다 */
+/** 물가에 세워 둔 낚싯대와 양동이. 안무가 낚싯대를 집으면 rod만 빠진다 */
 export const RodStand = () => (
   <>
     <path d="M8 0 L3 -32 M-5 -42 L3 -30 L13 -43" strokeWidth={7} />
     <path d="M8 0 L3 -32 M-5 -42 L3 -30 L13 -43" stroke={WOOD} strokeWidth={3.6} />
-    <path d={`M32 -6 L${ROD_TIP[0]} ${ROD_TIP[1]}`} strokeWidth={6.4} />
-    <path d={`M32 -6 L${ROD_TIP[0]} ${ROD_TIP[1]}`} stroke="#8fb4e3" strokeWidth={3.2} />
-    <path d={`M33 -4 L${32 + (ROD_TIP[0] - 32) * 0.24} ${-6 + (ROD_TIP[1] + 6) * 0.24}`} strokeWidth={9} />
-    <path d={`M33 -4 L${32 + (ROD_TIP[0] - 32) * 0.24} ${-6 + (ROD_TIP[1] + 6) * 0.24}`} stroke={WOOD_LIGHT} strokeWidth={5.4} />
-    {[0.34, 0.56, 0.78].map(t => (
-      <circle key={t} cx={32 + (ROD_TIP[0] - 32) * t - 3} cy={-6 + (ROD_TIP[1] + 6) * t + 3} r="2.6" fill="#f2c14e" strokeWidth={1.6} />
-    ))}
-    <circle cx="18" cy="-17" r="8" fill={STONE_LIGHT} strokeWidth={2.2} />
-    <circle cx="18" cy="-17" r="4" fill={CORAL} strokeWidth={1.8} />
-    <path d="M18 -17 L9 -9" strokeWidth={4.4} />
-    <circle cx="8" cy="-8" r="3" fill="#f2c14e" strokeWidth={1.6} />
-    <g transform="translate(17 0) scale(0.7)">
+    <g data-part="rod" transform={`translate(${ROD_BUTT[0]} ${ROD_BUTT[1]}) rotate(${(-RACK.lean * 180) / Math.PI})`}>
+      <Rod />
+    </g>
+    <g transform={`translate(${BUCKET.x - 40} 0) scale(0.7)`}>
       <path d="M41 -28 C41 -50 71 -50 71 -28" strokeWidth={5} />
       <path d="M41 -28 C41 -50 71 -50 71 -28" stroke={STONE_LIGHT} strokeWidth={2.4} />
       <path d="M50 -28 C48 -38 54 -44 60 -40 C62 -46 68 -44 67 -38 C64 -36 62 -32 62 -28 Z" fill="#f08a7c" strokeWidth={2} />

@@ -52,7 +52,7 @@ export const FIND_KINDS = [
     label: "바닷가 조개",
     hint: "바닷가에서 조개를 주우면 나와요",
     toys: ["shellA", "shellB", "shellC"],
-    revealMs: 350,
+    revealMs: 700,
     items: [
       { id: "whiteShell", name: "하얀 조개", tier: "common" },
       { id: "pinkShell", name: "분홍 조개", tier: "common" },
@@ -108,7 +108,7 @@ export const FIND_KINDS = [
     label: "목장 사과",
     hint: "목장에서 사과를 따면 나와요",
     toys: ["apple"],
-    revealMs: 350,
+    revealMs: 700,
     items: [
       { id: "redApple", name: "빨간 사과", tier: "common" },
       { id: "greenApple", name: "풋사과", tier: "uncommon" },
@@ -120,7 +120,7 @@ export const FIND_KINDS = [
     label: "숲속 보물",
     hint: "숲속에서 도토리를 주우면 나와요",
     toys: ["acornA", "acornB", "acornC"],
-    revealMs: 350,
+    revealMs: 700,
     items: [
       { id: "acorn", name: "도토리", tier: "common" },
       { id: "pinecone", name: "솔방울", tier: "common" },
@@ -147,8 +147,8 @@ export const FIND_KINDS = [
     label: "호숫가 낚시",
     hint: "호숫가에서 낚시를 하면 나와요",
     toys: ["fish"],
-    // 물고기가 찌를 무는 때(venuePropsField.tsx의 BITE)에 맞춘다.
-    revealMs: 750,
+    // 안무(routines/fishing.ts)에서 챔질한 때부터 세어, 낚은 것이 눈앞에 매달릴 때 보여 준다.
+    revealMs: 1500,
     items: [
       { id: "crucian", name: "붕어", tier: "common" },
       { id: "oldBoot", name: "낡은 장화", tier: "common" },
@@ -205,7 +205,7 @@ export const FIND_KINDS = [
     label: "항구 낚시",
     hint: "항구에서 낚시를 하면 나와요",
     toys: ["fish"],
-    revealMs: 750,
+    revealMs: 1500,
     items: [
       { id: "mackerel", name: "고등어", tier: "common" },
       { id: "emptyCan", name: "빈 깡통", tier: "common" },
@@ -219,7 +219,7 @@ export const FIND_KINDS = [
     label: "폭포 산딸기",
     hint: "폭포에서 산딸기를 따면 나와요",
     toys: ["berryA", "berryB"],
-    revealMs: 350,
+    revealMs: 700,
     items: [
       { id: "raspberry", name: "산딸기", tier: "common" },
       { id: "blueberry", name: "블루베리", tier: "uncommon" },

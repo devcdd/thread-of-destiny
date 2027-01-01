@@ -159,6 +159,8 @@ export const BEACH: ILayout = {
       "castle",
       [0, 1, 2, 3].map(stage => <Castle key={stage} stage={stage} />),
       "무너뜨리기",
+      undefined,
+      { isSoft: true },
     ),
     campfire("fire"),
     pickups(["shellA", "shellB", "shellC"]),

@@ -9,7 +9,7 @@ import type { IKeepsakeCounts } from "./keepsakes";
 import type { TStillKiln } from "./stillKiln";
 import { Campfire, POND, SWING_HANG, SWING_ROPE, SwingFrame, SwingSeat } from "./venueArt";
 import { seeded } from "./random";
-import { drawPiece, glow, runsOf, stand, type IDrawable, type IGlow, type ILook, type IPiece, type ISceneView } from "./venuePieces";
+import { contactShadow, drawPiece, glow, runsOf, stand, type IDrawable, type IGlow, type ILook, type IPiece, type ISceneView } from "./venuePieces";
 import { createSplashes } from "./venueSplash";
 import type { ISeat, ISpotAt, IToy, IVenue, TTouchPart } from "./venues";
 import type { IGardenPlay } from "./venuePropsGarden";
@@ -93,12 +93,55 @@ export const burst =
     return { toys: { [id]: { roll, apply: (value, world) => play(toy, value, world) } } };
   };
 
-/** 만질 때마다 한 단계씩 자라고, 다 자란 뒤에 만지면 처음으로 돌아가는 것. 모래성과 눈사람이다 */
+/** 안무가 tell로 넘긴 값을 사람마다 들고 있는다. 안무가 끝나거나 그만두면 tell이 끊겨서, 다음 프레임에 잊는다 */
+export const createHeard = <T,>() => {
+  const heard = new Map<string, { value: T; isFresh: boolean }>();
+  return {
+    hear: (who: string, value: T) => void heard.set(who, { value, isFresh: true }),
+    last: (who: string) => heard.get(who)?.value,
+    values: () => [...heard.values()].map(({ value }) => value),
+    clear: () => heard.clear(),
+    update() {
+      for (const [who, each] of heard) {
+        if (!each.isFresh) heard.delete(who);
+        each.isFresh = false;
+      }
+    },
+  };
+};
+
+interface IStagedExtras {
+  /** 다음 단계에 얹을 것. 쓸 차례가 될 때까지 앞에 놓여 있다 */
+  spares?: readonly { node: ReactNode; x: number; front: number }[];
+  /** 안무가 굴리는 것. 바닥에 닿는 점이 (0, 0)이고 반지름은 radius다 */
+  rolling?: { node: ReactNode; radius: number };
+  /** 만지면 말랑하게 눌렸다 돌아온다 */
+  isSoft?: boolean;
+}
+
+/** 만질 때마다 한 단계씩 자라고, 다 자란 뒤에 만지면 처음으로 돌아가는 것. 모래성과 눈사람과 돌탑이다 */
 export const staged =
-  (id: string, stages: readonly ReactNode[], doneVerb: string, shadows: readonly [first: number, rest: number] = [13, 26]): TPropMaker =>
+  (id: string, stages: readonly ReactNode[], doneVerb: string, shadows: readonly [first: number, rest: number] = [13, 26], { spares = [], rolling, isSoft = false }: IStagedExtras = {}): TPropMaker =>
   kit => {
     const toy = kit.toy(id);
     const pieces = stages.map((node, index) => stand(node, toy.x, toy.ground, shadows[index ? 1 : 0]));
+    const waiting = spares.map(({ node, x, front }) => stand(node, toy.x + x, toy.ground + front, 0));
+    const ball = rolling && runsOf(rolling.node).inks;
+    const squash: ISpring = { p: 0, v: 0 };
+    if (isSoft) for (const piece of pieces) piece.squash = squash;
+    const told = createHeard<TTold>();
+    const isTold = (name: string) => told.values().some(each => each[name]);
+    const drawBall = (ctx: CanvasRenderingContext2D, { x, r, turn }: TTold) => {
+      if (!rolling || !ball || typeof x !== "number" || typeof r !== "number" || typeof turn !== "number") return;
+      contactShadow(ctx, x, toy.ground + 1, r * 1.05, Math.max(3, r * 0.22), 0.3);
+      ctx.save();
+      ctx.translate(x, toy.ground - r);
+      ctx.rotate(turn);
+      ctx.scale(r / rolling.radius, r / rolling.radius);
+      ctx.translate(0, rolling.radius);
+      kit.kiln.draw(ctx, ball);
+      ctx.restore();
+    };
     let stage = 0;
     return {
       toys: {
@@ -107,13 +150,30 @@ export const staged =
           roll: () => (stage + 1) % pieces.length,
           apply(value, world) {
             stage = ((Math.round(value) % pieces.length) + pieces.length) % pieces.length;
+            squash.v += stage ? 0.9 : 0;
+            // 굴리던 눈덩이가 바뀐 그림에 겹쳐 남지 않게 한다.
+            told.clear();
             if (stage === 0) for (const side of [-1, 0, 1]) world.emit("dust", toy.x + side * 26, toy.ground - 20, { vx: side * 50 });
             else world.emit("sparkle", toy.x, toy.ground - 40 - stage * 14);
           },
+          tell: (next, who) => told.hear(who, next),
           state: () => stage,
         },
       },
-      drawables: () => [{ ground: toy.ground, draw: ctx => drawPiece(ctx, kit.kiln, pieces[stage]!, kit.now()) }],
+      update(dt) {
+        if (isSoft) springTo(squash, 0, 4.2, 0.3, dt);
+        told.update();
+      },
+      drawables: () => [
+        {
+          ground: toy.ground,
+          draw(ctx) {
+            drawPiece(ctx, kit.kiln, pieces[stage]!, kit.now());
+            for (const each of told.values()) drawBall(ctx, each);
+          },
+        },
+        ...waiting.flatMap((piece, index) => (index < stage || isTold("scattered") || (index === stage && isTold("lifted")) ? [] : [{ ground: piece.ground, draw: (ctx: CanvasRenderingContext2D) => drawPiece(ctx, kit.kiln, piece, kit.now()) }])),
+      ],
     };
   };
 
@@ -151,7 +211,7 @@ export const campfire =
     };
   };
 
-/** 주우면 없어졌다가 seconds 뒤에 다시 생기는 것. 그림은 놀 것과 같은 id로 세워 둔다 */
+/** 주우면 없어졌다가 seconds 뒤에 다시 생기는 것. 그림은 놀 것과 같은 id로 세워 둔다. fruit라고 적은 부분이 있으면 덤불은 남고 그 부분만 없어진다 */
 export const pickups =
   (ids: readonly string[], seconds = 45): TPropMaker =>
   kit => {
@@ -164,7 +224,6 @@ export const pickups =
         apply(_, world) {
           gone.set(id, seconds);
           world.emit("sparkle", toy.x, toy.ground - 16);
-          world.emit("star", toy.x, toy.ground - 24, { vy: -220 });
         },
       };
     }
@@ -177,7 +236,9 @@ export const pickups =
         }
         for (const id of ids) {
           const piece = kit.piece(id);
-          if (piece) piece.isHidden = gone.has(id);
+          if (!piece) continue;
+          if (piece.runs.some(({ part }) => part === "fruit")) piece.taken = gone.has(id) ? "fruit" : undefined;
+          else piece.isHidden = gone.has(id);
         }
       },
     };

@@ -35,6 +35,7 @@ vi.mock("./meetSound", async original => ({
 const LOOK = sanitizeCharacter(undefined);
 const POND = routineOf("park", "pond")!;
 const EGG = routineOf("spa", "egg")!;
+const FISH = routineOf("lake", "fish")!;
 /** 연못가. 왼쪽 물가다 */
 const SHORE = { x: 1195, ground: 716 };
 
@@ -98,6 +99,37 @@ describe("내가 놀 것을 쓸 때", () => {
     expect(screen.me.act).toBeUndefined();
     expect(screen.onUse).toHaveBeenCalledTimes(1);
     expect(sounds).toHaveLength(1);
+  });
+
+  it("낚싯대를 내려놓기 전에는 다시 눌러도 처음부터 하지 않고, 상대가 낚는 동안에는 시작하지 않는다", () => {
+    const fish = OUTDOORS.lake.toys.find(({ id }) => id === "fish")!;
+    const screen = open("lake", { x: fish.x + 60, ground: fish.ground + 40 });
+    startUse(screen, "fish");
+    run(FISH.hit + 1);
+    screen.stage.goTo("fish");
+    run(1);
+    expect(screen.toys()).toHaveLength(1);
+    run(FISH.seconds);
+    expect(screen.me.act).toBeUndefined();
+    expect(screen.onUse).toHaveBeenCalledTimes(1);
+
+    screen.stage.remote({ v: "lake", x: screen.me.x, g: screen.me.ground }, [{ k: "toy", id: "fish", v: 1 }]);
+    run(2);
+    screen.stage.goTo("fish");
+    run(1);
+    expect(screen.toys()).toHaveLength(1);
+  });
+
+  it("모래성은 쓸 때마다 다음 단계의 안무를 하고 한 단계씩만 오른다", () => {
+    const castle = OUTDOORS.beach.toys.find(({ id }) => id === "castle")!;
+    const screen = open("beach", { x: castle.x - 60, ground: castle.ground + 30 });
+    for (const value of [1, 2, 3, 0]) {
+      startUse(screen, "castle");
+      expect(screen.toys().at(-1)).toMatchObject({ id: "castle", v: value });
+      run(6);
+      expect(screen.me.act).toBeUndefined();
+    }
+    expect(screen.onUse).toHaveBeenCalledTimes(4);
   });
 
   it("손을 떠나기 전에 걸어가면 아무 일도 없던 것이 된다", () => {

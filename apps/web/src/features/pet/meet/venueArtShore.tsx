@@ -682,26 +682,44 @@ export const CliffVines = (
 );
 
 
-/** 돌탑. stage 0은 밑돌 하나고 3이면 다 쌓은 것이다 */
-export const Cairn = ({ stage }: { stage: number }) => {
-  const stones: readonly (readonly [y: number, rx: number, ry: number, color: string])[] = [
-    [-10, 27, 11, STONE_DARK],
-    [-28, 21, 9.4, STONE],
-    [-43.6, 15.6, 8, STONE_DARK],
-    [-56, 10.6, 6.6, STONE],
-    [-66, 6.6, 5, "#d9dde6"],
-  ];
+/** 돌탑의 돌. 밑돌부터 가운데의 x와 y, 반폭, 반높이, 기운 각(도), 색이다 */
+export const CAIRN_STONES = [
+  { x: -2, y: -10, rx: 27, ry: 11, tip: -2, color: STONE_DARK },
+  { x: 2, y: -28, rx: 21, ry: 9.4, tip: 3, color: STONE },
+  { x: -2, y: -43.6, rx: 15.6, ry: 8, tip: -4, color: STONE_DARK },
+  { x: 2, y: -56, rx: 10.6, ry: 6.6, tip: 5, color: STONE },
+  { x: -2, y: -66, rx: 6.6, ry: 5, tip: 0, color: "#d9dde6" },
+] as const;
+
+/** 돌탑의 돌 하나. 가운데가 (0, 0)이다 */
+export const CairnStone = ({ index }: { index: number }) => {
+  const { rx, ry, tip, color } = CAIRN_STONES[index]!;
   return (
-    <>
-      {stones.slice(0, stage + 2).map(([y, rx, ry, color], index) => {
-        const x = index % 2 ? 2 : -2;
-        return (
-          <g key={y} transform={`translate(${x} ${y}) rotate(${[-2, 3, -4, 5, 0][index]!})`}>
-            <path d={`M${-rx} ${ry * 0.2} C${-rx * 1.02} ${-ry * 0.9} ${-rx * 0.4} ${-ry * 1.1} ${rx * 0.1} ${-ry} C${rx * 0.7} ${-ry * 0.96} ${rx * 1.06} ${-ry * 0.3} ${rx} ${ry * 0.3} C${rx * 0.9} ${ry * 1.14} ${-rx * 0.86} ${ry * 1.14} ${-rx} ${ry * 0.2} Z`} fill={color} />
-            <path d={`M${-rx * 0.62} ${-ry * 0.44} C${-rx * 0.4} ${-ry * 0.7} ${-rx * 0.1} ${-ry * 0.74} ${rx * 0.16} ${-ry * 0.68}`} stroke="#ffffff" strokeWidth={2.2} strokeOpacity={0.75} />
-          </g>
-        );
-      })}
+    <g transform={`rotate(${tip})`}>
+      <path d={`M${-rx} ${ry * 0.2} C${-rx * 1.02} ${-ry * 0.9} ${-rx * 0.4} ${-ry * 1.1} ${rx * 0.1} ${-ry} C${rx * 0.7} ${-ry * 0.96} ${rx * 1.06} ${-ry * 0.3} ${rx} ${ry * 0.3} C${rx * 0.9} ${ry * 1.14} ${-rx * 0.86} ${ry * 1.14} ${-rx} ${ry * 0.2} Z`} fill={color} />
+      <path d={`M${-rx * 0.62} ${-ry * 0.44} C${-rx * 0.4} ${-ry * 0.7} ${-rx * 0.1} ${-ry * 0.74} ${rx * 0.16} ${-ry * 0.68}`} stroke="#ffffff" strokeWidth={2.2} strokeOpacity={0.75} />
+    </g>
+  );
+};
+
+/** 밑돌과 그 위의 돌 하나는 처음부터 있고, 그 위로 세 개를 쌓는다 */
+export const CAIRN_BASE = 2;
+
+/** 쌓기 전의 돌이 돌탑 앞에 놓인 자리. 어느 쪽에서 와도 손이 닿게 가운데로 모아 둔다 */
+export const CAIRN_SPARES = [
+  { x: 1, front: 18 },
+  { x: -13, front: 11 },
+  { x: 14, front: 12 },
+] as const;
+
+/** 돌탑. stage 0은 밑돌뿐이고 3이면 다 쌓은 것이다 */
+export const Cairn = ({ stage }: { stage: number }) => (
+  <>
+    {CAIRN_STONES.slice(0, stage + CAIRN_BASE).map(({ x, y }, index) => (
+      <g key={y} transform={`translate(${x} ${y})`}>
+        <CairnStone index={index} />
+      </g>
+    ))}
       <path d="M-26 -1 C-30 -9 -20 -12 -17 -7 C-14 -12 -6 -8 -8 -1 C-12 2 -22 2 -26 -1 Z" fill={MOSS} strokeWidth={1.8} />
       {stage >= 3 && (
         <>
@@ -709,12 +727,11 @@ export const Cairn = ({ stage }: { stage: number }) => {
           <path d="M0 -81 C-8 -88 -13 -82 -11 -78 C-6 -76 -2 -78 0 -81 Z M0 -81 C6 -90 13 -86 12 -81 C8 -78 3 -78 0 -81 Z" fill={LEAF} strokeWidth={1.7} />
         </>
       )}
-    </>
-  );
-};
+  </>
+);
 
 /** 산딸기 한 알. 꼭지가 위다 */
-const Raspberry = ({ x, y, k = 1, color = CORAL }: { x: number; y: number; k?: number; color?: string }) => (
+export const Raspberry = ({ x, y, k = 1, color = CORAL }: { x: number; y: number; k?: number; color?: string }) => (
   <g transform={`translate(${x} ${y}) scale(${k})`}>
     <path d="M-7 -4 C-10 6 -4 12 0 12 C4 12 10 6 7 -4 Z" fill={color} strokeWidth={2.2} />
     {([[-4.4, -1], [0, -0.4], [4.4, -1], [-3.6, 3.6], [1.2, 4], [4.4, 3], [-1.4, 8], [2, 8]] as const).map(([dx, dy]) => (
@@ -732,9 +749,11 @@ export const Berries = () => (
     <path d="M0 0 C-2 -14 -10 -24 -17 -28 M0 0 C2 -14 10 -26 15 -32 M0 0 C0 -12 -1 -18 -2 -24" strokeWidth={2.4} stroke="#6fae72" />
     <path d="M-1 -4 C-10 -14 -24 -12 -28 -4 C-22 3 -9 4 -1 -4 Z M2 -6 C9 -17 23 -17 28 -9 C23 0 10 2 2 -6 Z" fill="#8cc68f" strokeWidth={2} />
     <path d="M-4 -5 C-12 -8 -18 -7 -24 -4 M5 -7 C12 -11 18 -11 24 -9" stroke="#5f9a62" strokeWidth={1.5} />
-    <Raspberry x={-18} y={-26} />
-    <Raspberry x={16} y={-30} />
-    <Raspberry x={-1} y={-22} k={0.86} color="#f08a7c" />
+    <g data-part="fruit">
+      <Raspberry x={-18} y={-26} />
+      <Raspberry x={16} y={-30} />
+      <Raspberry x={-1} y={-22} k={0.86} color="#f08a7c" />
+    </g>
   </>
 );
 
