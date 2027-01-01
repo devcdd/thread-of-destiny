@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { raiseOf, withGain, withOwed, type ICareGain, type TOwed } from "./careGain";
+import { heldStats, raiseOf, withGain, withOwed, type ICareGain, type TOwed } from "./careGain";
 
 const stats = { fullness: 40, energy: 100, happiness: 50 };
 
@@ -47,5 +47,18 @@ describe("withGain", () => {
     const leaving: ICareGain = { ...first, isLeaving: true };
     expect(withGain(first, "pat", { amount: 1 }, 2)).toMatchObject({ key: 2, amount: 1, gauge: "happiness" });
     expect(withGain(leaving, "hug", { amount: 20 }, 3)).toMatchObject({ key: 3, amount: 20, isLeaving: false });
+  });
+});
+
+describe("heldStats", () => {
+  const before = { fullness: 46, energy: 100, happiness: 50 };
+
+  it("서버 답이 먼저 와도 붙든 게이지만 돌보기 전 값으로 보인다", () => {
+    expect(heldStats({ fullness: 100, energy: 100, happiness: 70 }, { gauge: "fullness", value: 46 })).toEqual({ ...before, happiness: 70 });
+  });
+
+  it("붙든 사이에 줄어든 게이지는 올려 그리지 않고, 놓으면 실제 값이다", () => {
+    expect(heldStats({ ...before, fullness: 40 }, { gauge: "fullness", value: 46 }).fullness).toBe(40);
+    expect(heldStats(before, undefined)).toBe(before);
   });
 });

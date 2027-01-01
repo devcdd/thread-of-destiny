@@ -131,6 +131,7 @@ export type TAct =
   | "full"
   | "savor"
   | "shy"
+  | "bask"
   /** 놀 것마다 따로 적은 안무(routine.ts)를 한다 */
   | "perform";
 
@@ -166,6 +167,7 @@ const ACT_SECONDS: Record<TAct, number> = {
   full: 1.7,
   savor: 1.5,
   shy: 1.6,
+  bask: 2,
   perform: 2,
 };
 
@@ -730,7 +732,9 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     begin(name, seconds, side);
     const own = act!;
     const here = { x, ground };
-    const routine = careRoutineOf(name, { ...body, seconds: () => own.seconds, isFree: hand => !isBusy((hand === "near") === side > 0), mind: () => mind });
+    // 배고프거나 졸린 모습은 시작할 때의 게이지로 정한다. 도중에 게이지가 차도 베어 무는 때가 바뀌지 않는다.
+    const was = { ...mind };
+    const routine = careRoutineOf(name, { ...body, seconds: () => own.seconds, isFree: hand => !isBusy((hand === "near") === side > 0), mind: () => was });
     own.show = show(routine, { toy: here, target: here, value: 0, onHit: () => undefined, sound, toss: () => () => undefined, lens: () => undefined }, side);
   };
 

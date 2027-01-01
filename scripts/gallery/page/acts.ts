@@ -68,7 +68,7 @@ const strideSpan = (pace: number, from = 0.7): ISpan => {
 type TCareAct = "eat" | "sleep" | "stroll" | "hug" | "pat" | "listen" | "love";
 type TDuetAct = "embrace" | "kiss" | "blush" | "five" | "caress" | "petted";
 /** 놀 것을 쓰는 안무(perform)는 장소가 있어야 해서 meets.ts의 meet-act 판에서 본다 */
-type TSoloAct = Exclude<TAct, TCareAct | "full" | "savor" | "shy" | TDuetAct | "perform">;
+type TSoloAct = Exclude<TAct, TCareAct | "full" | "savor" | "shy" | "bask" | TDuetAct | "perform">;
 
 const createCast = (studio: TStudio) => {
   const marks = studio.pet.createMarks();

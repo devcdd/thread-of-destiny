@@ -28,6 +28,16 @@ export const raiseOf = (action: TPetAction, stats: IPet["stats"], owed: TOwed) =
   return gainOf(action, { ...stats, [gauge]: Math.min(100, stats[gauge] + (owed[gauge] ?? 0)) });
 };
 
+/** 안무에서 효과가 나는 때까지 화면에서만 붙들어 둔 게이지 */
+export interface IHeldGauge {
+  gauge: TGaugeKey;
+  /** 돌보기 전의 값 */
+  value: number;
+}
+
+/** 화면에 그릴 게이지. 서버 답이 먼저 와도 붙든 값보다 높게 그리지 않는다 */
+export const heldStats = (stats: IPet["stats"], held: IHeldGauge | undefined): IPet["stats"] => (held ? { ...stats, [held.gauge]: Math.min(stats[held.gauge], held.value) } : stats);
+
 export const withOwed = (owed: TOwed, action: TPetAction, amount: number): TOwed => {
   const { gauge } = CARE_RULES[action];
   return { ...owed, [gauge]: Math.max(0, (owed[gauge] ?? 0) + amount) };

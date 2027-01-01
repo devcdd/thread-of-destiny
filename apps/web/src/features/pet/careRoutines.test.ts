@@ -8,7 +8,7 @@ import { palmOf } from "./rig";
 const FRAME = 1 / 60;
 const START = { x: 180, ground: 296 };
 /** 화면이 부르는 길이(초). careActions.tsx의 ms와 끝맺음의 기본 길이다 */
-const SECONDS: Record<TCareRoutine, number> = { eat: 3, sleep: 5.2, hug: 2.2, pat: 2, love: 2.4, listen: 3, full: 1.7, savor: 1.5, shy: 1.6 };
+const SECONDS: Record<TCareRoutine, number> = { eat: 3, sleep: 5.2, hug: 2.2, pat: 2, love: 2.4, listen: 3, full: 1.7, savor: 1.5, shy: 1.6, bask: 2 };
 const NAMES = Object.keys(SECONDS) as TCareRoutine[];
 
 const createCast = (mind = { fullness: 70, energy: 70, happiness: 70 }) => {

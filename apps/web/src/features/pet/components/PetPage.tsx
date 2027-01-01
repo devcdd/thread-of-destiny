@@ -5,6 +5,7 @@ import { haptic } from "@/shared/lib/haptics";
 import type { TBadgeId } from "@/features/pet/badges";
 import { useClaimPetBadgesMutation, useClaimPetLevelRewardMutation, useDrainPetGaugeMutation } from "@/features/pet/mutations";
 import { sanitizeHome } from "@/features/pet/home";
+import { useWaitingLevelUp } from "@/features/pet/levelUps";
 import { usePet } from "@/features/pet/queries";
 import { furnishedOf } from "@/features/pet/room/homePlan";
 import { WalletDialog } from "@/features/gifts/components/WalletDialog";
@@ -90,7 +91,9 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
   const [isLevelOpen, setIsLevelOpen] = useState(false);
   const [isRecordOpen, setIsRecordOpen] = useState(false);
   const [levelUp, setLevelUp] = useState<ILevelUp>();
-  const taskCards = useTaskCards({ isCovered: !!levelUp || isLevelOpen || isRecordOpen });
+  // 돌보던 동작이 끝나면 레벨 축하가 뜬다. 할 일 카드는 그 뒤에 띄워야 떴다가 가려지지 않는다.
+  const isLevelWaiting = useWaitingLevelUp() !== undefined && view === "partner";
+  const taskCards = useTaskCards({ isCovered: !!levelUp || isLevelWaiting || isLevelOpen || isRecordOpen });
   const [isGuideOpen, setIsGuideOpen] = useState(false);
   const [isWalletOpen, setIsWalletOpen] = useState(false);
   // 성별을 막 골랐으면 처음 한 번 무료인 이름 짓기를 바로 연다. 그러지 않으면 상점의 기타 칸에 숨어 있다.

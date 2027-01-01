@@ -1,3 +1,5 @@
+import type { IMindset } from "./actor";
+import type { TPetAction } from "./api";
 import { CROWN, M } from "./body.js";
 import { CARE_FOODS, LIGHT_STICK, LOVE_HEART } from "./careFood";
 import type { IHeldArt } from "./heldProp";
@@ -10,7 +12,7 @@ import { clamp, ease, easeBack, easeIn, easeOut, pulse, track } from "./timing";
  * 안아주기, 쓰다듬기, 사랑해는 이어서 누르면 길어지니 앞은 시작한 때부터, 끝은 남은 시간부터 세고 그 사이를 되풀이한다.
  * 몸을 옮기는 일(침대로 뛰기, 의자에 앉기)은 petStage.ts가 한다
  */
-export type TCareRoutine = "eat" | "sleep" | "hug" | "pat" | "love" | "listen" | "full" | "savor" | "shy";
+export type TCareRoutine = "eat" | "sleep" | "hug" | "pat" | "love" | "listen" | "full" | "savor" | "shy" | "bask";
 
 export interface ICareBody {
   /** 지금까지 정해진 전체 길이(초) */
@@ -48,6 +50,13 @@ const TAKEN = 0.34;
 export const biteTimesOf = (seconds: number, isHungry: boolean) => {
   const [from, to] = [isHungry ? 0.62 : 0.84, seconds - 0.78];
   return [0, 1, 2].map(i => from + ((to - from) * i) / 2);
+};
+/** 돌보기를 누르고 안무에서 효과가 나는 때까지의 시간(초). 이어 누르는 돌보기는 누르는 손에 바로 답해야 해서 0이다 */
+export const effectAtOf = (action: TPetAction, seconds: number, { fullness }: Pick<IMindset, "fullness">, isStill: boolean) => {
+  if (action === "feed" || action === "snack") return biteTimesOf(seconds, fullness < LOW)[0]!;
+  // 움직임을 줄이면 처음부터 잠든 모습이다.
+  if (action === "sleep") return isStill ? 0 : SLEEP.drift;
+  return action === "walk" ? 1 : action === "sing" ? 0.6 : 0;
 };
 /** 얼굴 아래에서 음식을 들고 있는 높이 */
 const PLATE_Y = 84;
@@ -279,6 +288,30 @@ const pat = (body: ICareBody): IRoutine => ({
   },
 });
 
+/** 쓰다듬던 손이 떠난 자리를 올려다보고, 제 손으로 머리를 만져 보며 웃는다 */
+const bask = (body: ICareBody): IRoutine => ({
+  seconds: body.seconds(),
+  hit: 0.5,
+  play(m) {
+    const { t } = m;
+    const end = body.seconds();
+    const on = m.span(0, 0.3) * (1 - m.span(end - 0.46, end - 0.04));
+    const look = m.hold(0.02, 0.4, 0.16, 0.3);
+    const touch = m.hold(0.5, end - 0.62, 0.34, 0.46);
+    const rub = Math.sin((t - 0.5) * 8) * touch;
+    const sway = Math.sin(t * 2.6) * on;
+    m.pose({ pitch: -0.2 * look + 0.12 * touch, tilt: m.side * (0.05 * look + 0.1 * touch + 0.015 * rub), bend: 1.5 * sway, lean: 0.01 * sway, headY: 1.1 * touch, crouch: 1.4 * on, stretch: 0.01 * look });
+    m.face(t < 0.5 ? "happy" : t < end - 0.3 ? "yum" : undefined);
+    if (touch > 0.7) m.shut();
+    if (HANDS.every(body.isFree)) {
+      const hang = m.hang("near");
+      const crown = m.body(12 + 2.4 * rub, CROWN + 9);
+      m.hand("near", arc(hang, crown, touch, -20 * m.side), { elbow: 0.1 + 0.3 * touch, layer: touch > 0.3 ? 1 : 0, hz: settling(t) });
+    }
+    if (m.passed(0.78)) m.emit("heart", m.body(30, 30), { vx: m.side * 18, vy: -34, size: 0.8 });
+  },
+});
+
 const HUG_OPEN = 0.34;
 const HUG_WRAP = 0.72;
 /** 안은 채로 꼭 끌어안는 간격(초) */
@@ -504,5 +537,5 @@ const sleep = (body: ICareBody): IRoutine => ({
   },
 });
 
-const ROUTINES: Record<TCareRoutine, (body: ICareBody) => IRoutine> = { eat, sleep, hug, pat, love, listen, full, savor: cupped(false), shy: cupped(true) };
+const ROUTINES: Record<TCareRoutine, (body: ICareBody) => IRoutine> = { eat, sleep, hug, pat, love, listen, full, savor: cupped(false), shy: cupped(true), bask };
 export const careRoutineOf = (name: TCareRoutine, body: ICareBody) => ROUTINES[name](body);

@@ -85,7 +85,7 @@ const ACT_OF: Record<TPetAction, TAct> = {
 };
 
 /** 돌보기가 끝나면 이어서 하는 짧은 여운. 돌보기마다 달라야 무엇을 해 줬는지 남는다 */
-const AFTER: Partial<Record<TPetAction, TCareRoutine | "yawn" | "wave" | "dance">> = { feed: "full", snack: "savor", sleep: "yawn", walk: "wave", sing: "dance", love: "shy" };
+const AFTER: Partial<Record<TPetAction, TCareRoutine | "yawn" | "wave" | "dance">> = { feed: "full", snack: "savor", sleep: "yawn", walk: "wave", sing: "dance", love: "shy", pat: "bask" };
 
 export interface IStageInput {
   /** 아직 성별을 고르지 않아 캐릭터가 없으면 비운다 */

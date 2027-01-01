@@ -137,7 +137,7 @@ export const PetGame = ({
   const savedHome = furnishedOf(sanitizeHome(pet.home), pet.homeItems);
   const knowsSpots = pet.homeItems !== undefined;
   const room = useDraftHistory(savedHome, isSameFurnished);
-  const { reaction, gain, busyLine, waitOf, say, react, care, clear: clearCare } = useCare({ pet, loadedAt, onLevelUp });
+  const { reaction, gain, stats, busyLine, waitOf, say, react, care, clear: clearCare } = useCare({ pet, loadedAt, onLevelUp });
 
   const draftKind: TDraftKind | undefined =
     mode === "dress" && look.isDirty
@@ -461,7 +461,7 @@ export const PetGame = ({
               onOpenRecord={onOpenRecord}
             />
           }
-          dock={<CareDock stats={pet.stats} playing={playing} waitOf={waitOf} onCare={info => void care(info)} tray={tray} onDrain={onDrain} />}
+          dock={<CareDock stats={stats} playing={playing} waitOf={waitOf} onCare={info => void care(info)} tray={tray} onDrain={onDrain} />}
           spec={shown}
           walkMate={walkMate}
           badge={
@@ -485,7 +485,7 @@ export const PetGame = ({
           tapLabel={`${partnerName} 쓰다듬기`}
           onTap={pat}
           onRub={pat}
-          stats={pet.stats}
+          stats={stats}
           staysPut={mode === "dress" || mode === "shop"}
         />
       </div>

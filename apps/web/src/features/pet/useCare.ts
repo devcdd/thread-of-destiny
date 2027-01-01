@@ -1,14 +1,18 @@
 import { useEffect, useRef, useState } from "react";
+import { useIsScreenActive } from "@/app/screenStack";
 import { ApiError } from "@/shared/api/client";
 import { useDebouncedFlush } from "@/shared/hooks/useDebouncedFlush";
+import { useLatestRef } from "@/shared/hooks/useLatestRef";
 import { useNow } from "@/shared/hooks/useNow";
 import { haptic } from "@/shared/lib/haptics";
 import { useToast } from "@/shared/ui/Toast";
 import type { IPet, TPetAction } from "./api";
 import type { IActionInfo } from "./careActions";
 import { addToBatch, RAPID_ACTIONS, RAPID_DEBOUNCE_MS, type ICareBatch } from "./careBatch";
-import { GAIN_LEAVE_MS, raiseOf, withGain, withOwed, type ICareGain, type TOwed } from "./careGain";
-import { gainOf, waitLeftOf } from "./careRules";
+import { GAIN_LEAVE_MS, heldStats, raiseOf, withGain, withOwed, type ICareGain, type IHeldGauge, type TOwed } from "./careGain";
+import { effectAtOf } from "./careRoutines";
+import { CARE_RULES, gainOf, waitLeftOf } from "./careRules";
+import { holdLevelUp, takeLevelUp, useWaitingLevelUp } from "./levelUps";
 import { useCarePetMutation } from "./mutations";
 import type { ICharacterSpec } from "./parts.js";
 import { petSound } from "./sound/player";
@@ -27,6 +31,8 @@ export interface IReaction {
 const GAIN_HOLD_MS = 1500;
 /** 애정까지 붙은 뒤에 읽을 시간 */
 const XP_HOLD_MS = 1000;
+/** 반응이 끝나고 기지개나 하품 같은 끝맺음까지 본 뒤에 레벨 축하를 띄운다 */
+const LEVEL_UP_DELAY_MS = 1700;
 
 export const pick = <T,>(list: T[]) => list[Math.floor(Math.random() * list.length)]!;
 
@@ -52,11 +58,14 @@ export const useCare = ({ pet, loadedAt, onLevelUp }: { pet: IPet; loadedAt: num
   const [gain, setGain] = useState<ICareGain>();
   const gainTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const owedRef = useRef<TOwed>({});
+  const [held, setHeld] = useState<IHeldGauge>();
+  const effectRef = useRef<{ action: TPetAction; xp: number; timer: ReturnType<typeof setTimeout> }>(undefined);
 
   useEffect(
     () => () => {
       clearTimeout(timerRef.current);
       clearTimeout(gainTimerRef.current);
+      clearTimeout(effectRef.current?.timer);
     },
     [],
   );
@@ -68,32 +77,73 @@ export const useCare = ({ pet, loadedAt, onLevelUp }: { pet: IPet; loadedAt: num
     gainTimerRef.current = setTimeout(() => {
       setGain(prev => prev && { ...prev, isLeaving: true });
       gainTimerRef.current = setTimeout(() => setGain(undefined), GAIN_LEAVE_MS);
-    }, rise.xp ? XP_HOLD_MS : GAIN_HOLD_MS);
+    }, rise.xp && !rise.amount ? XP_HOLD_MS : GAIN_HOLD_MS);
   };
   const clearGain = () => {
     clearTimeout(gainTimerRef.current);
     setGain(undefined);
   };
 
+  /** 붙들어 둔 게이지를 놓아서 실제 값을 보인다 */
+  const release = () => {
+    clearTimeout(effectRef.current?.timer);
+    effectRef.current = undefined;
+    setHeld(undefined);
+  };
+  /** 안무에서 효과가 나는 때까지 오른 수치와 게이지를 미룬다. 서버에는 이미 보냈다 */
+  const showAtEffect = (info: IActionInfo, amount: number) => {
+    const { action } = info;
+    const isStill = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const { gauge } = CARE_RULES[action];
+    release();
+    setHeld({ gauge, value: pet.stats[gauge] });
+    const timer = setTimeout(
+      () => {
+        const xp = effectRef.current?.xp ?? 0;
+        release();
+        showGain(action, { amount, xp });
+      },
+      effectAtOf(action, info.ms / 1000, pet.stats, isStill) * 1000,
+    );
+    effectRef.current = { action, xp: 0, timer };
+  };
+
   const carePetMutation = useCarePetMutation({
-    onLevelUp: level => {
-      haptic("success");
-      petSound.play("levelUp");
-      onLevelUp(level);
+    onLevelUp: holdLevelUp,
+    onXp: (action, xp) => {
+      if (effectRef.current?.action === action) effectRef.current.xp += xp;
+      else showGain(action, { xp });
     },
-    onXp: (action, xp) => showGain(action, { xp }),
   });
-  /** 한 번 눌러 오르는 만큼을 바로 띄운다. 게이지 줄은 서버가 답해야 차지만, 누른 손에는 바로 답해야 한다 */
+  const waitingLevel = useWaitingLevelUp();
+  const isActive = useIsScreenActive();
+  const celebrateRef = useLatestRef((level: number) => {
+    // 로그아웃하고 다른 사람으로 들어온 사이에 남은 레벨은 버린다.
+    if (level !== pet.affection?.level) return;
+    haptic("success");
+    petSound.play("levelUp");
+    onLevelUp(level);
+  });
+  useEffect(() => {
+    if (waitingLevel === undefined || reaction || !isActive) return;
+    const timer = setTimeout(() => {
+      const level = takeLevelUp();
+      if (level !== undefined) celebrateRef.current(level);
+    }, LEVEL_UP_DELAY_MS);
+    return () => clearTimeout(timer);
+  }, [waitingLevel, reaction, isActive, celebrateRef]);
+
+  /** 한 번 눌러 오르는 양을 셈해 둔다 */
   const raise = (action: TPetAction) => {
     const amount = raiseOf(action, pet.stats, owedRef.current);
     owedRef.current = withOwed(owedRef.current, action, amount);
-    showGain(action, { amount });
     return amount;
   };
   const sendCare = async (action: TPetAction, raised: number, count = 1) => {
     try {
       await carePetMutation.mutateAsync({ action, count });
     } catch (error) {
+      if (effectRef.current?.action === action) release();
       clearGain();
       throw error;
     } finally {
@@ -146,7 +196,9 @@ export const useCare = ({ pet, loadedAt, onLevelUp }: { pet: IPet; loadedAt: num
       setReaction(prev => ({ info, pose, line, key: Date.now(), count: (prev?.info.action === info.action ? prev.count : 0) + 1 }));
       clearTimeout(timerRef.current);
       timerRef.current = setTimeout(() => setReaction(undefined), info.ms);
-      const { flushed, batch, isFull } = addToBatch(batchRef.current, info.action, raise(info.action));
+      const amount = raise(info.action);
+      showGain(info.action, { amount });
+      const { flushed, batch, isFull } = addToBatch(batchRef.current, info.action, amount);
       if (flushed) flushRapid();
       batchRef.current = batch;
       if (isFull) flushRapid();
@@ -163,8 +215,10 @@ export const useCare = ({ pet, loadedAt, onLevelUp }: { pet: IPet; loadedAt: num
       return;
     }
     react(info);
+    const amount = raise(info.action);
+    showAtEffect(info, amount);
     try {
-      await sendCare(info.action, raise(info.action));
+      await sendCare(info.action, amount);
     } catch (error) {
       clearTimeout(timerRef.current);
       setReaction(undefined);
@@ -178,8 +232,9 @@ export const useCare = ({ pet, loadedAt, onLevelUp }: { pet: IPet; loadedAt: num
     clearTimeout(timerRef.current);
     setReaction(undefined);
     setBusyLine(undefined);
+    release();
     clearGain();
   };
 
-  return { reaction, gain, busyLine, waitOf, say, react, care, clear };
+  return { reaction, gain, stats: heldStats(pet.stats, held), busyLine, waitOf, say, react, care, clear };
 };
