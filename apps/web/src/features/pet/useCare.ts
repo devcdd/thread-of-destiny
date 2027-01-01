@@ -12,7 +12,7 @@ import { addToBatch, RAPID_ACTIONS, RAPID_DEBOUNCE_MS, type ICareBatch } from ".
 import { GAIN_LEAVE_MS, heldStats, raiseOf, withGain, withOwed, type ICareGain, type IHeldGauge, type TOwed } from "./careGain";
 import { effectAtOf } from "./careRoutines";
 import { CARE_RULES, gainOf, waitLeftOf } from "./careRules";
-import { holdLevelUp, takeLevelUp, useWaitingLevelUp } from "./levelUps";
+import { holdGain, holdLevelUp, takeLevelUp, useWaitingLevelUp } from "./levelUps";
 import { useCarePetMutation } from "./mutations";
 import type { ICharacterSpec } from "./parts.js";
 import { petSound } from "./sound/player";
@@ -66,6 +66,7 @@ export const useCare = ({ pet, loadedAt, onLevelUp }: { pet: IPet; loadedAt: num
       clearTimeout(timerRef.current);
       clearTimeout(gainTimerRef.current);
       clearTimeout(effectRef.current?.timer);
+      holdGain(false);
     },
     [],
   );
@@ -89,6 +90,7 @@ export const useCare = ({ pet, loadedAt, onLevelUp }: { pet: IPet; loadedAt: num
     clearTimeout(effectRef.current?.timer);
     effectRef.current = undefined;
     setHeld(undefined);
+    holdGain(false);
   };
   /** 안무에서 효과가 나는 때까지 오른 수치와 게이지를 미룬다. 서버에는 이미 보냈다 */
   const showAtEffect = (info: IActionInfo, amount: number) => {
@@ -96,6 +98,7 @@ export const useCare = ({ pet, loadedAt, onLevelUp }: { pet: IPet; loadedAt: num
     const isStill = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
     const { gauge } = CARE_RULES[action];
     release();
+    holdGain(true);
     setHeld({ gauge, value: pet.stats[gauge] });
     const timer = setTimeout(
       () => {

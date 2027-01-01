@@ -5,7 +5,7 @@ import { haptic } from "@/shared/lib/haptics";
 import type { TBadgeId } from "@/features/pet/badges";
 import { useClaimPetBadgesMutation, useClaimPetLevelRewardMutation, useDrainPetGaugeMutation } from "@/features/pet/mutations";
 import { sanitizeHome } from "@/features/pet/home";
-import { useWaitingLevelUp } from "@/features/pet/levelUps";
+import { useShownAffection, useWaitingLevelUp } from "@/features/pet/levelUps";
 import { usePet } from "@/features/pet/queries";
 import { furnishedOf } from "@/features/pet/room/homePlan";
 import { WalletDialog } from "@/features/gifts/components/WalletDialog";
@@ -99,7 +99,8 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
   // 성별을 막 골랐으면 처음 한 번 무료인 이름 짓기를 바로 연다. 그러지 않으면 상점의 기타 칸에 숨어 있다.
   const [asksName, setAsksName] = useState(false);
   // 내 캐릭터의 레벨 보상은 돌보는 상대가 받아서, 나 화면에서는 레벨과 경험치만 보여 준다.
-  const affection = view === "mine" ? mine?.affection : pet?.affection;
+  const partnerAffection = useShownAffection(pet?.affection);
+  const affection = view === "mine" ? mine?.affection : partnerAffection;
   const canClaim = view === "partner";
   const hasReward = canClaim && !!affection?.rewards?.some(reward => !reward.claimed && reward.level <= affection.level);
   /** 받은 실타래 수를 돌려준다. 받지 못했으면 알림을 띄우고 0이다 */
