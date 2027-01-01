@@ -150,6 +150,59 @@ const BODY_ROWS: IMeetRow[] = [
   { id: "door-village", label: "동네의 내 집 문 앞", venue: "village", at: { x: 500, ground: 600 }, start: still, times: SHOTS },
 ];
 
+/** 조이스틱을 미는 쪽. 위가 화면 안쪽이다 */
+const WAYS = [
+  ["front", "앞으로", 0, 1],
+  ["front-right", "오른쪽 앞으로", 0.7, 0.7],
+  ["right", "오른쪽으로", 1, 0],
+  ["back-right", "오른쪽 안으로", 0.7, -0.7],
+  ["back", "안으로", 0, -1],
+  ["back-left", "왼쪽 안으로", -0.7, -0.7],
+  ["left", "왼쪽으로", -1, 0],
+  ["front-left", "왼쪽 앞으로", -0.7, 0.7],
+] as const;
+const WAY_PACES = [["walk", "걷기", 0.5], ["run", "뛰기", 1]] as const;
+/** 안으로도 앞으로도 한참 걸을 수 있는 풀밭 */
+const WAY_AT = { x: 760, ground: 700 };
+const STRIDES = [0.5, 0.6, 0.7, 0.8, 0.9, 1];
+const TURNING = [0.05, 0.12, 0.2, 0.28, 0.4, 0.6];
+const AFTER = (from: number) => TURNING.map(time => from + time);
+/** 걷는 쪽마다 보이는 모습과, 방향을 바꾸거나 멈추면서 돌아서는 모습 */
+const wayRows = (who: TWho, looks: TLooks): IMeetRow[] => {
+  const base = { venue: "park" as const, at: WAY_AT, me: looks[who], times: STRIDES };
+  const back = (stage: TMeetStage) => stage.steer(0, -1);
+  return [
+    ...WAY_PACES.flatMap(([pace, name, push]) => WAYS.map(([id, label, x, y]): IMeetRow => ({ ...base, id: `${pace}-${id}`, label: `${label} ${name}`, start: stage => stage.steer(x * push, y * push) }))),
+    { ...base, id: "stop-back", label: "안으로 걷다가 멈추기", start: back, then: { at: 0.8, act: stage => stage.steer(0, 0) }, times: AFTER(0.8).concat(1.6, 1.9) },
+    { ...base, id: "start-back", label: "앞을 보다가 안으로 걷기", start: back, times: TURNING },
+    { ...base, id: "turn-side-back", label: "오른쪽으로 걷다가 안으로", start: stage => stage.steer(1, 0), then: { at: 0.8, act: back }, times: AFTER(0.8) },
+    { ...base, id: "turn-back-side", label: "안으로 걷다가 왼쪽으로", start: back, then: { at: 0.8, act: stage => stage.steer(-1, 0) }, times: AFTER(0.8) },
+    { ...base, id: "turn-front-back", label: "앞으로 걷다가 안으로", start: stage => stage.steer(0, 1), then: { at: 0.8, act: back }, times: AFTER(0.8) },
+    { ...base, id: "turn-back-front", label: "안으로 걷다가 앞으로", start: back, then: { at: 0.8, act: stage => stage.steer(0, 1) }, times: AFTER(0.8) },
+    { ...base, id: "rain-back", label: "우산을 쓰고 안으로", sky: RAIN, start: back },
+    { ...base, id: "rain-back-right", label: "우산을 쓰고 오른쪽 안으로", sky: RAIN, start: stage => stage.steer(0.7, -0.7) },
+    { ...base, id: "rain-back-left", label: "우산을 쓰고 왼쪽 안으로", sky: RAIN, start: stage => stage.steer(-0.7, -0.7) },
+    { ...base, id: "held-back", label: "오른손에 든 채 안으로", me: { ...looks[who], right: ["icecream"] }, start: back },
+    { ...base, id: "held-back-right", label: "오른손에 든 채 오른쪽 안으로", me: { ...looks[who], right: ["icecream"] }, start: stage => stage.steer(0.7, -0.7) },
+    { ...base, id: "both-back", label: "두 손에 든 채 안으로", me: { ...looks[who], both: ["camera"] }, start: back },
+    ...(["back", "back-right", "back-left"] as const).map((id): IMeetRow => {
+      const [, label, x, y] = WAYS.find(([way]) => way === id)!;
+      return {
+        ...base,
+        id: `link-${id}`,
+        label: `손잡고 ${label}`,
+        mate: { x: WAY_AT.x + LINKED, ground: WAY_AT.ground, look: looks.mate },
+        start: stage => {
+          stage.link();
+          stage.steer(x, y);
+        },
+      };
+    }),
+  ];
+};
+/** 손을 잡을 만큼 가까이 선 거리 */
+const LINKED = 44;
+
 interface IMeetView {
   width: number;
   height: number;
@@ -371,3 +424,4 @@ export const paintMeetActs = paintRows(
   (meet, { who, looks, frames, rows }) => actRows(meet, who, looks, frames).filter(({ id, hasRoutine, isExtra }) => (rows ? !isExtra || rows.includes(id) : hasRoutine && !isExtra)),
   { width: cellWidth(PER_ROW), height: 380, isClose: true, keeps: 225 },
 );
+export const paintMeetWays = paintRows("걷는 쪽", (_, { who, looks }) => wayRows(who, looks));

@@ -53,11 +53,23 @@ const ROWS: IRow[] = [
   { id: "mouth", label: "입", cells: (pet, who) => Object.entries(pet.MOUTH_LABELS).map(([mouth, label]) => [`mouth:${mouth}`, label, { ...PLAIN[who], mouth }, strideOf(-1)]) },
 ];
 
-export const paintTurns = async (board: IBoard) => {
-  board.title("돌아선 몸");
+/** 뒷모습은 뒤통수와 등이 곧게 보이는 때와, 뒤통수 옆으로 귀와 볼이 보이게 돌아선 때를 나란히 놓는다 */
+const REAR_ANGLES = [0, 0.85] as const;
+const REAR_ROWS: IRow[] = ROWS.filter(({ id }) => id !== "eyes" && id !== "mouth").map(row =>
+  row.id === "angles" || row.id === "stride"
+    ? row
+    : { ...row, cells: (pet, who) => row.cells(pet, who).filter(([id]) => !id.endsWith("/far")).flatMap(([id, label, spec, pose]) => REAR_ANGLES.map(turn => [`${id}@${turn}`, label, spec, { ...strideOf(turn), ...(row.id === "held" ? { armR: pose.armR, foldR: pose.foldR } : {}) }] as const)) },
+);
+REAR_ROWS.push({ id: "bath", label: "목욕 차림", cells: (_, who) => REAR_ANGLES.map(turn => [`${turn}`, `turn ${turn}`, { ...PLAIN[who], barefoot: true, hat: ["towel", "#fff7ea", "#e8695a"], ...(who === "male" ? { top: ["bare"], bottom: ["towel", "#fff7ea", "#8fb4e3"] } : { top: ["towelwrap", "#fff7ea", "#e8695a"], bottom: ["none"] }) }, strideOf(turn)]) });
+
+export const paintTurns = (board: IBoard) => paintRows(board, "돌아선 몸", ROWS, (_, spec) => spec);
+export const paintRears = (board: IBoard) => paintRows(board, "뒷모습", REAR_ROWS, (pet, spec) => pet.rearOf(spec));
+
+const paintRows = async (board: IBoard, title: string, all: IRow[], lookOf: (pet: TPet, spec: ICharacterSpec) => ICharacterSpec) => {
+  board.title(title);
   const ratio = (cellWidth(COLUMNS) * devicePixelRatio) / CROP.width;
   const rooms = new Map(board.studios.map(studio => [studio, roomOf(studio, CROP, ratio)] as const));
-  for (const { id, label, cells, whos = ["female", "male"] as TWho[] } of ROWS) {
+  for (const { id, label, cells, whos = ["female", "male"] as TWho[] } of all) {
     if (board.rows && !board.rows.includes(id)) continue;
     for (const who of whos) {
       board.section(`${label} ${WHO_LABELS[who]}`);
@@ -69,7 +81,7 @@ export const paintTurns = async (board: IBoard) => {
           actor.setHolding(studio.pet.holdingOf(spec));
           actor.update(0.1, WORLD);
           Object.assign(actor.pose, pose);
-          board.add(studio, `${id}/${who}/${cell}`, caption, studio.shoot(CROP, ratio, { actor, spec: { ...spec, name: "" }, room: rooms.get(studio)!, marks: studio.pet.createMarks() }));
+          board.add(studio, `${id}/${who}/${cell}`, caption, studio.shoot(CROP, ratio, { actor, spec: { ...lookOf(studio.pet, spec), name: "" }, room: rooms.get(studio)!, marks: studio.pet.createMarks() }));
           await rest();
         }
     }

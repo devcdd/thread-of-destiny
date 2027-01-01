@@ -49,6 +49,8 @@ pnpm gallery film motion --clips act-duet/embrace1   # 동작 하나를 실제 �
 | `meet-body` | 만나기에서 우산, 물, 먹기, 안무, 탈것, 표현, 말풍선, 문과 가구가 몸에 맞물리는 모습. 줄은 `rain`, `hand`, `act`, `eat`, `ride`, `wade`, `soak`, `emote`, `say`, `door`, `home`, `print`(눈밭에 남긴 발자국), `duo`(걸어가서 둘이 하는 동작), `pet`(둘이 같이 쓰다듬기와 이어서 쓰다듬기)으로 시작한다. 두 판은 줄이 많아서 한 번에 다 찍으면 PNG가 너무 길어진다. `--rows`로 나눠 찍는다 |
 | `outing` | 돌보기에서 나가는 산책길(낮과 밤)과 노래 무대 |
 | `body-turn` | 몸을 돌린 자세(`turn`)에서 머리, 모자, 안경, 상의, 하의, 든 물건, 눈과 입을 하나씩 바꿔 입힌 모습. 옷이나 머리를 더하면 돌아선 몸에서도 이어지는지 본다. 줄은 `angles`, `stride`, `hair`, `back`, `hat`, `glasses`, `top`, `bottom`, `held`, `eyes`, `mouth`다 |
+| `body-rear` | 뒷모습에서 머리, 모자, 안경, 상의, 하의, 든 물건을 하나씩 바꿔 입힌 것. 곧게 등을 보인 모습과 비스듬히 돌아선 모습을 나란히 놓는다. 줄은 `body-turn`에서 `eyes`와 `mouth`를 뺀 것에 목욕 차림 `bath`를 더한 것이다 |
+| `meet-way` | 공원에서 여덟 방향으로 걷고 뛰는 모습과, 멈추거나 방향을 바꿀 때 앞뒤가 바뀌는 모습. 줄은 `walk-back-right`, `run-front`, `stop-back`, `start-back`, `turn-side-back`, `turn-back-side`, `turn-front-back`, `turn-back-front`와 우산을 쓴 `rain-back`, 물건을 든 `held-back`, `both-back`, 손을 잡은 `link-back`이다. 판이 길면 아래가 잘리니 `--rows`로 나눠서 `--scale 1`은 스무 줄, `--scale 2`는 열 줄까지만 찍는다 |
 | `act-*` | 동작마다 8장을 시간 순서로 늘어놓은 것. 돌보기는 앱의 `petStage`를 그대로 돌린다. `act-walk`의 `planted`와 `plantedRun`은 카메라를 세워 둬서 디딘 발이 밀리는지 보이고, `start`, `stop`, `reverse`는 걸음이 바뀌는 때를 촘촘히 찍는다. `act-touch`는 손가락으로 누르고 당기고 들어 던지는 것을 흉내 낸다 |
 | `act-care-close` | 돌보기를 캐릭터 가까이서 크게 본 것. 줄은 `sleep`, `walk`, `hug`, `pat`, `sing`, `love`와 `onigiri`, `donut` 같은 음식 이름이고, `low-feed`(게이지가 낮을 때), `again-pat`(이어서 누를 때), `still-sleep`(움직임 줄이기), `night-pat`(밤)처럼 앞에 말을 붙인 줄도 있다. 고친 뒤에는 `--frames 24`로 찍어 본다 |
 | `draft-lineup`, `draft-look` | 남녀가 나란히 선 모습과, 눈과 입과 옷 몇 가지를 지금 것과 시안으로 번갈아 놓은 것 |
@@ -84,7 +86,8 @@ pnpm gallery film motion --clips act-duet/embrace1   # 동작 하나를 실제 �
   - `headTurn`은 몸을 두고 머리만 더 돌린다. 상대에게 몸을 붙이고도 얼굴은 이쪽에 보이게 둘 때 쓴다.
   - `twist`는 골반을 두고 어깨만 더 돌린다. 던지거나 칠 때 뒤로 빼는 데 쓴다.
   - 돌아선 몸에서도 `bendTo`와 `m.hand`는 적은 점에 닿는다. 각도로 적은 팔(`armL`, `foldL`)은 몸이 돌면 가리키는 데가 달라져서 점으로 적는다.
-  - 몸이 돌 때 어깨가 옮겨 가는 거리와 몸 뒤로 가는 팔은 `armTurnOf`(`turn.ts`)가 정한다. 앉거나 꿇은 다리는 돌지 않고, 뒷모습은 없다.
+  - 몸이 돌 때 어깨가 옮겨 가는 거리와 몸 뒤로 가는 팔은 `armTurnOf`(`turn.ts`)가 정한다. 앉거나 꿇은 다리는 돌지 않는다.
+  - 뒷모습은 `rearOf`(`rig.ts`)로 차림을 바꿔 그린다. 걷는 동안에만 쓰고, 앉거나 안무를 하는 뒷모습은 없다.
 - `isClasping`(`IPose`): 상대의 몸을 감싸는 중이라고 알린다. 켜면 먼 팔은 상대의 몸 뒤로, 가까운 팔은 상대의 몸 앞으로 지나가게 두 사람을 번갈아 그린다. 차례는 `claspedArmOf`(`rig.ts`)에 적혀 있다.
 - `treadTo`, `meetAt`, `onMate`(`actor.ts`): 둘이 하는 동작의 도구다. `treadTo`는 두 걸음에 다가서고 물러서면서 디딘 발을 붙들고, `meetAt`은 두 사람의 얼굴이나 어깨의 높이를 맞추고, `onMate`는 상대 몸의 한 점을 내 좌표로 바꿔 준다.
   - 손은 `unfoldTo`로 가슴 앞을 거쳐 보낸다. 곧은 팔로 들면 상대의 몸과 얼굴을 휘젓는다.
