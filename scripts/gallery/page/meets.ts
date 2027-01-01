@@ -142,6 +142,8 @@ const BODY_ROWS: IMeetRow[] = [
   { id: "say", label: "말하기", venue: "park", at: { x: 760, ground: 740 }, start: stage => stage.say("오늘 날씨가 참 좋다"), times: SHOTS },
   { id: "say-hat", label: "모자를 쓰고 말하기", venue: "park", at: { x: 760, ground: 740 }, me: plain({ hat: ["straw", "#f6cf5f"] }), start: stage => stage.say("모자 어때?"), times: SHOTS },
   { id: "say-pair", label: "둘이 말하기", venue: "park", at: { x: 740, ground: 740 }, mate: { x: 800, ground: 740 }, start: stage => (stage.say("안녕"), stage.remote({ v: "park", x: 800, g: 740 }, [{ k: "say", t: "반가워" }])), times: SHOTS },
+  { id: "eyes-pair", label: "가까이 서서 눈 맞추기", venue: "park", at: { x: 740, ground: 740 }, mate: { x: 800, ground: 740 }, start: still, times: [0.8, 1.2, 1.5, 1.8, 2.2, 2.6, 3, 3.4] },
+  { id: "eyes-ours", label: "우리 방에서 눈 맞추기", venue: "ourRoom", at: { x: 560, ground: 330 }, mate: { x: 625, ground: 330 }, start: still, times: [0.8, 1.2, 1.5, 1.8, 2.2, 2.6, 3, 3.4] },
   { id: "door-home", label: "집의 문 앞", venue: "myHome", at: { x: 520, ground: 262 }, start: still, times: SHOTS },
   { id: "door-near", label: "집의 문에 다가서기", venue: "myHome", at: { x: 520, ground: 262 }, start: stage => stage.steer(0.3, -1), times: SHOTS },
   { id: "home-behind", label: "집의 소파 뒤로 지나가기", venue: "myHome", at: { x: 520, ground: 262 }, start: stage => stage.steer(-1, -0.25), times: [0.3, 0.6, 0.9, 1.2, 1.5] },

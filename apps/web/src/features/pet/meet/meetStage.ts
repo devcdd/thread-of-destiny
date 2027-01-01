@@ -14,6 +14,7 @@ import type { TFindId } from "./finds";
 import { createFlights, flightAt } from "./flights";
 import { createFootsteps } from "./footsteps";
 import type { IGarden, TGardenNews } from "./garden";
+import { createGlances, lookAtFace } from "./glances";
 import { KEEPSAKES, type IKeepsakeCounts, type TKeepsakeKind } from "./keepsakes";
 import type { TSky } from "@/features/pet/stageRoom";
 import { createMeetPainter, TITLE_DELAY, type IMeetFrame, type IMeetGpu, type IShownActor } from "./meetPainter";
@@ -168,6 +169,8 @@ const CROWDED = 36;
 const ASIDE_GAP = 74;
 /** 발에서 얼굴 가운데와 몸 가운데까지의 높이. 캐릭터 좌표다 */
 const FACE_UP = GROUND - HEAD_CENTER[1];
+/** 둘레의 놀 것을 볼 때 바닥에서 이만큼 위를 본다 */
+const SIGHT_UP = 40;
 const BODY_UP = GROUND - M.yw;
 /** 둘이 붙어 다정하게 있는 동작. 이 동안에는 카메라가 두 사람에게 다가간다 */
 const TENDER_ACTS = new Set<string | undefined>([...DUO_ACTS.embrace, ...DUO_ACTS.kiss, ...DUO_ACTS.stroke]);
@@ -298,6 +301,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
 
   const css = { width: 0, height: 0, ratio: 1, clear: { top: 0, bottom: 0 } };
   const camera = createCamera(isStill);
+  const glances = createGlances();
   /** 장면마다 그림을 구운 배율 */
   const baked = new WeakMap<IScene, number>();
   /** 카메라가 두 사람에게 다가간 정도. 0이면 평소 화면이다 */
@@ -1210,6 +1214,11 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     const [speaker, listener] = who === "me" ? [me, mate] : [mate, me];
     speaker.talk(facing(speaker, listener), text.length);
     speaker.speak(text);
+    if (!isStill && facing(speaker, listener) !== 0) {
+      lookAtFace(speaker, listener, 1.6);
+      lookAtFace(listener, speaker, 2.4);
+      listener.flash("smile", 2.2);
+    }
     wake();
   };
 
@@ -1376,6 +1385,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         }
       }
     }
+    if (!isStill && !iris) glances.step(dt, { me, mate: here && isMateNear ? mate : undefined, sights: () => venue.toys.map(toy => ({ x: scene.toyAt(toy).x, y: scene.toyAt(toy).ground - SIGHT_UP })) });
     // 손을 잡은 둘은 손이 엇갈릴 만큼만 붙어 서도 비켜선다.
     if (here && !mySeat && !mateSeat && !iris && apart < (isLinked ? gap - slack * 1.4 : gapOf(CROWDED)) && time - steerAt > 0.35 && !me.isWalking && !mate.isWalking && !me.isSeated && !mate.isSeated && (!isMateLive || mate.show || (input?.givesWay && !me.show))) {
       // 혼자 노는 상대는 상대가 비킨다. 들어와 있는 상대와는 한 사람만 비켜야 둘이 같은 쪽으로 흘러가지 않는다. 놀 것을 쓰는 사람은 자리를 지켜야 해서 다른 쪽이 비킨다.
