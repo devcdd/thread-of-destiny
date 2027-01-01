@@ -5,6 +5,7 @@ import { sanitizeCharacter } from "@/features/pet/components/Character";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { DEFAULT_HOME } from "@/features/pet/home";
 import { EMPTY_ROOM } from "@/features/pet/room/roomPlan";
+import { HEIGHT_RANGE } from "@/features/pet/stature";
 import type { IMeetFrame } from "./meetPainter";
 import { createMeetStage, type IMeetHud, type IMeetState, type TMeetEvent } from "./meetStage";
 import { stubCanvas, stubPage } from "./stubCanvas";
@@ -128,7 +129,7 @@ const pair = (delay = 100, looks: [ICharacterSpec, ICharacterSpec] = [SLIM, SLIM
 };
 
 const apartOn = (screen: IScreen) => Math.abs(screen.me.x - screen.mate.x);
-const gapOn = (screen: IScreen) => LINK_GAP * (screen.me.place.scale ?? 1);
+const gapOn = ({ me, mate }: IScreen) => (LINK_GAP * ((me.place.scale ?? 1) + (mate.place.scale ?? 1))) / 2;
 
 beforeEach(() => {
   frames = [];
@@ -175,6 +176,24 @@ describe("들어와 있는 상대와 손잡고 걷기", () => {
       expect(Math.abs(Math.abs(a.me.x - b.me.x) - gap)).toBeLessThan(gap * 0.12);
       expect(Math.sign(a.me.x - a.mate.x)).toBe(Math.sign(b.mate.x - b.me.x));
     }
+  });
+
+  it("키가 다른 둘도 두 화면 모두에서 손을 놓지 않고 나란히 걷고, 작은 쪽을 앞에 그린다", () => {
+    const { a, b, run } = pair(100, [{ ...SLIM, height: HEIGHT_RANGE.max }, { ...SLIM, height: HEIGHT_RANGE.min }]);
+    expect(a.me.place.scale / a.mate.place.scale).toBeCloseTo(HEIGHT_RANGE.max / HEIGHT_RANGE.min, 1);
+    expect(b.mate.place.scale / b.me.place.scale).toBeCloseTo(HEIGHT_RANGE.max / HEIGHT_RANGE.min, 1);
+    const gap = gapOn(a);
+    const away = Math.sign(a.me.x - a.mate.x);
+    const off = { a: 0, b: 0 };
+    a.stage.steer(away, 0);
+    run(2.4, () => {
+      off.a = Math.max(off.a, Math.abs(apartOn(a) - gap));
+      off.b = Math.max(off.b, Math.abs(apartOn(b) - gap));
+    });
+    expect(off.a).toBeLessThan(gap * 0.28);
+    expect(off.b).toBeLessThan(gap * 0.28);
+    expect(a.mate.front).toBeGreaterThan(a.me.front);
+    expect(b.me.front).toBeGreaterThan(b.mate.front);
   });
 
   it("머리가 옆으로 덜 나온 쪽을 두 화면 모두 앞에 그린다", () => {

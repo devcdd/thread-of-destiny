@@ -251,7 +251,8 @@ const FIGURE_LIMIT = 40;
 
 /** 같은 차림은 다시 읽지 않는다. 돌보기마다 얼굴과 손이 바뀌어서 최근 것만 남긴다. wobble은 선을 흔드는 폭이고 비우면 손그림처럼 조금 흔든다 */
 export const figureOf = (spec: ICharacterSpec, wobble?: number): IFigure => {
-  const key = `${wobble}${JSON.stringify(spec)}`;
+  // 키는 그림을 바꾸지 않아서, 키만 고쳤을 때 다시 읽지 않게 뺀다.
+  const key = `${wobble}${JSON.stringify({ ...spec, height: undefined })}`;
   const cached = figures.get(key);
   if (cached) {
     figures.delete(key);

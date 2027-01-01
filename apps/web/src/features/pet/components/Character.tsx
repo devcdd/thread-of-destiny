@@ -1,9 +1,11 @@
 import { useEffect, useId, useMemo, useRef, type CSSProperties } from "react";
 import { cx } from "@/shared/ui/ui";
+import type { TPetGender } from "@/features/pet/api";
 import { CROWN, CX, GROUND, HEAD_CENTER, M } from "@/features/pet/body.js";
 import { cropOf, FACE_VIEW, WHOLE_VIEW } from "@/features/pet/crops";
 import { CLOTH_COLOR_HEX } from "@/features/pet/options";
 import { BOTTOM, character, EFFECT, FACE, FOOD, FRONT, GLASSES, HAIR_BACK, HAIR_FRONT, HAT, HELD, TOP, type ICharacterSpec, type TPart } from "@/features/pet/parts.js";
+import { DEFAULT_HEIGHTS, sanitizeHeight } from "@/features/pet/stature";
 
 /** 아직 캐릭터를 고르지 않은 사람에게 보여 주는 기본 차림 */
 export const DEFAULT_CHARACTER: ICharacterSpec = {
@@ -32,6 +34,7 @@ export const sanitizeCharacter = (raw: unknown): ICharacterSpec => {
   const bottom = partOf(BOTTOM, r.bottom) ?? ["none"];
   if (!hair?.[1] || !top?.[1]) return DEFAULT_CHARACTER;
   return {
+    height: sanitizeHeight(r.height),
     hair,
     top,
     bottom,
@@ -129,9 +132,12 @@ export const Character = ({
   );
 };
 
-/** 여자는 늘 속눈썹을 달고, 남자는 뒷머리 없이 그린다 */
-export const withGender = (spec: ICharacterSpec, gender: "male" | "female" | null | undefined): ICharacterSpec =>
-  gender === "female" ? { ...spec, lashes: true } : gender === "male" ? { ...spec, lashes: false, back: undefined } : spec;
+/** 여자는 늘 속눈썹을 달고, 남자는 뒷머리 없이 그린다. 고른 키가 없으면 성별의 평균 키로 세운다 */
+export const withGender = (spec: ICharacterSpec, gender: TPetGender | null | undefined): ICharacterSpec => {
+  if (!gender) return spec;
+  const height = spec.height ?? DEFAULT_HEIGHTS[gender];
+  return gender === "female" ? { ...spec, height, lashes: true } : { ...spec, height, lashes: false, back: undefined };
+};
 
 /** 아직 성별을 고르지 않아 캐릭터가 없을 때 그 자리에 두는 그림자 캐릭터. 크기는 Character와 같게 잡힌다 */
 export const CharacterPlaceholder = ({ label, size = 140, className }: { label: string; size?: number; className?: string }) => {

@@ -1,6 +1,7 @@
 import type { IWeather } from "@/features/map/api";
 import type { TPetAction } from "./api";
 import { BODY_HALF, createActor, springTo, STROLL_PACE, type ISpring, type IWorld, type TAct, type TFace, type THolding } from "./actor";
+import { GROUND, M } from "./body.js";
 import { createCanvasPainter } from "./canvasPainter";
 import type { ILamp } from "./gpu/light";
 import { createHomeDoor } from "./meet/homeDoor";
@@ -14,6 +15,7 @@ import { homeSpotsOf } from "./room/homeSpots";
 import { createHouseCover, type ICoverSpot } from "./room/houseCover";
 import { createRoomPainter } from "./room/roomPainter";
 import { createMarks } from "./stageMarks";
+import { statureOf } from "./stature";
 import { isLampTime, type IBackdrop, type TSky } from "./stageRoom";
 import { ART_HEIGHT, canvasRatioOf, CENTER_X, followPan, glideAt, isTallFraming, mixShot, panLimitsOf, STAGE_FLOOR_END, WALL_REACH, type IShot, type TFraming } from "./stageView";
 import { FULL_VIEW_MS } from "./useFullView";
@@ -25,6 +27,8 @@ const HOME_GROUND = 296;
 const CHAIR_SEAT = 25;
 /** 침대에 누울 자리. 몸을 이불 뒤로 내려서 턱이 이불 끝에 온다 */
 const BED = { x: CENTER_X, ground: 288, lift: -47 };
+/** 침대에 서면 발바닥부터 턱까지의 높이. 키가 다르면 그만큼 더 내리거나 덜 내려야 턱이 이불 끝에 온다 */
+const BED_CHIN = (GROUND - M.chin) * 0.79;
 /** 일어나기 이만큼(초) 전에 침대를 내리고 몸을 세운다 */
 const WAKE_SECONDS = 0.4;
 /** 바닥에 앉았을 때의 높이. 러그에 앉을 때처럼 엉덩이가 바닥에 닿게 내린다 */
@@ -424,7 +428,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
       snore = 0;
       // 침대는 늘 창 앞에서 올라온다. 문 앞처럼 먼 데서는 그만큼 오래 뛰어야 순간이동처럼 보이지 않는다.
       const far = Math.max(0, Math.abs(actor.place.x - CENTER_X) - 120);
-      actor.jumpTo(BED, isStill ? 0 : 52 + far * 0.1, isStill ? 0.01 : 0.56 + far * 0.0014);
+      actor.jumpTo({ ...BED, lift: BED.lift + BED_CHIN * (1 - actor.stature) }, isStill ? 0 : 52 + far * 0.1, isStill ? 0.01 : 0.56 + far * 0.0014);
     }
     // 딴 데를 보고 있었어도 돌보는 모습은 보여야 한다.
     stay = undefined;
@@ -436,6 +440,8 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     input = next;
     actor.setMind({ ...next.stats, staysPut: next.staysPut, isDown: !!next.spec?.collapsed && !next.reaction });
     actor.setHolding(next.spec ? holdingOf(next.spec) : "none");
+    actor.setStature(statureOf(next.spec?.height));
+    mate.setStature(statureOf(next.mate?.height));
     enter(next.reaction || !previous ? next.scene : "room");
     paintRoom(!!previous && !isStill);
     const seats = world.spots.filter(spot => spot.act === "sit");

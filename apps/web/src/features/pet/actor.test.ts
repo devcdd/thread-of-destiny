@@ -1,8 +1,9 @@
 import { describe, expect, it } from "vitest";
-import { ACT_BEAT, createActor, DUET_VARIANTS, DUO_GAP, GRIP, LINK_GAP, strideSeconds, type IWorld, type TAct, type THolding, type TMark } from "./actor";
-import { CHEEK, CX, GROUND, HANDS, HEAD_CENTER, KNEEL_DROP, M, SEAT_DROP } from "./body.js";
+import { ACT_BEAT, createActor, DUET_VARIANTS, DUO_GAP, GRIP, KISS_AT, LINK_GAP, strideSeconds, type IWorld, type TAct, type THolding, type TMark } from "./actor";
+import { CHEEK, CX, GROUND, HANDS, HEAD_CENTER, KNEEL_DROP, M, MOUTH_Y, SEAT_DROP } from "./body.js";
 import type { ICharacterSpec } from "./parts.js";
 import { figureOf, liftsOf, toStage, warpOf } from "./rig";
+import { BASE_HEIGHT, HEIGHT_RANGE, statureOf } from "./stature";
 
 const createWorld = (overrides: Partial<IWorld> = {}) => {
   const marks: TMark[] = [];
@@ -815,13 +816,15 @@ describe("둘이 하는 동작", () => {
 
   const GAPS = { embrace: DUO_GAP.embrace, kiss: DUO_GAP.kiss, caress: DUO_GAP.stroke, five: DUO_GAP.five };
 
-  /** 왼쪽에 선 lead가 만나기에서 서는 거리만큼 떨어진 mate에게 청한다 */
-  const pair = (mine: keyof typeof GAPS, theirs: TAct, variant: number) => {
-    const gap = GAPS[mine];
+  /** 왼쪽에 선 lead가 만나기에서 서는 거리만큼 떨어진 mate에게 청한다. heights는 두 사람의 키(cm)다 */
+  const pair = (mine: keyof typeof GAPS, theirs: TAct, variant: number, heights: readonly [number, number] = [BASE_HEIGHT, BASE_HEIGHT]) => {
+    const statures = heights.map(statureOf) as [number, number];
+    const gap = (GAPS[mine] * (statures[0] + statures[1])) / 2;
     const { world, marks } = createWorld({ left: -2000, right: 2000 });
     const lead = createActor(START);
     const mate = createActor({ x: START.x + gap * SCALE, ground: START.ground });
-    for (const actor of [lead, mate]) {
+    for (const [i, actor] of [lead, mate].entries()) {
+      actor.setStature(statures[i]!);
       actor.setDriven(true);
       actor.update(1 / 60, world);
     }
@@ -895,6 +898,132 @@ describe("둘이 하는 동작", () => {
     mate.setLink(0);
     run(mate, world, 6);
     expect(mate.front).toBe(0);
+  });
+
+  describe("키가 다른 두 사람", () => {
+    const { min, max } = HEIGHT_RANGE;
+    const HEIGHTS: (readonly [number, number])[] = [
+      [173, 161],
+      [161, 173],
+      [150, 185],
+      [min, max],
+      [max, min],
+      [min, min],
+      [max, max],
+    ];
+
+    const mouthOf = (actor: TActor) => partAt(actor, "mouth", 100, MOUTH_Y);
+
+    /** 입술이 상대의 입보다 얼마나 위에 닿는지 */
+    const lipsOver = (variant: number, heights?: readonly [number, number]) => {
+      const { lead, mate, step } = pair("kiss", "blush", variant, heights);
+      step(KISS_AT);
+      return (mouthOf(mate).y - mouthOf(lead).y) / SCALE;
+    };
+
+    it("뽀뽀하는 입술은 키가 같을 때 닿던 높이에 닿는다", () => {
+      for (let variant = 0; variant < DUET_VARIANTS.kiss; variant += 1) {
+        const usual = lipsOver(variant);
+        for (const heights of HEIGHTS) expect(Math.abs(lipsOver(variant, heights) - usual), `${heights.join(" ")} 변주 ${variant}`).toBeLessThan(5.5);
+      }
+    });
+
+    it("얼굴 높이를 맞추는 동안 발은 키가 같을 때만큼만 바닥에서 뜬다", () => {
+      const solesOf = (heights: readonly [number, number]) => {
+        const { lead, mate, step } = pair("kiss", "blush", 2, heights);
+        step(0.8);
+        return [lead, mate].map(actor => Math.max(partAt(actor, "leg-l", 92, GROUND - 2).y, partAt(actor, "leg-r", 108, GROUND - 2).y) - actor.ground);
+      };
+      for (const [mine, theirs] of [
+        [min, max],
+        [max, min],
+      ] as const) {
+        const [lead, mate] = solesOf([mine, theirs]);
+        expect(Math.abs(lead! - solesOf([mine, mine])[0]!), `청한 쪽 ${mine}`).toBeLessThan(3 * SCALE);
+        expect(Math.abs(mate! - solesOf([theirs, theirs])[1]!), `받는 쪽 ${theirs}`).toBeLessThan(3 * SCALE);
+      }
+    });
+
+    it("하이파이브는 두 손이 만난다", () => {
+      for (const heights of HEIGHTS)
+        for (let variant = 0; variant < DUET_VARIANTS.five; variant += 1) {
+          const { lead, mate, step } = pair("five", "five", variant, heights);
+          let closest = Infinity;
+          step(1.7, () => {
+            const [mine, theirs] = [fistOf(lead, 1), fistOf(mate, -1)];
+            closest = Math.min(closest, Math.hypot(mine.x - theirs.x, mine.y - theirs.y));
+          });
+          expect(closest, `${heights.join(" ")} 변주 ${variant}`).toBeLessThan(9 * SCALE);
+        }
+    });
+
+    it("쓰다듬는 손은 상대의 머리에, 꼬집는 손은 볼에 닿는다", () => {
+      for (const heights of HEIGHTS)
+        for (let variant = 0; variant < DUET_VARIANTS.caress; variant += 1) {
+          const { lead, mate, step } = pair("caress", "petted", variant, heights);
+          step(0.9);
+          step(1, () => {
+            const fist = fistOf(lead, 1);
+            const want = variant === 2 ? partAt(mate, "head", CHEEK[0], CHEEK[1]) : toStage(mate.place, 90, 14);
+            expect(Math.hypot(fist.x - want.x, fist.y - want.y), `${heights.join(" ")} 변주 ${variant}`).toBeLessThan(11 * SCALE);
+          });
+        }
+    });
+
+    it("둘이 하는 동작에서 팔을 1.12배 넘게 늘이지 않는다", () => {
+      for (const heights of HEIGHTS)
+        for (const [mine, theirs] of [
+          ["embrace", "embrace"],
+          ["kiss", "blush"],
+          ["caress", "petted"],
+          ["five", "five"],
+        ] as const)
+          for (let variant = 0; variant < 3; variant += 1) {
+            const { lead, mate, step } = pair(mine, theirs, variant, heights);
+            let reach = 1;
+            step(3.4, () => (reach = Math.max(reach, lead.pose.reachL, lead.pose.reachR, mate.pose.reachL, mate.pose.reachR)));
+            expect(reach, `${mine} ${variant} ${heights.join(" ")}`).toBeLessThan(1.13);
+          }
+    });
+
+    it("키 차이가 크면 안을 때 작은 쪽을 앞에 그려서 얼굴이 가리지 않는다", () => {
+      for (const [heights, isLeadFront] of [
+        [[min, max], true],
+        [[max, min], false],
+        [[161, 173], true],
+        [[173, 161], true],
+      ] as const) {
+        const { lead, mate, step } = pair("embrace", "embrace", 0, heights);
+        step(1);
+        expect(lead.front > mate.front, heights.join(" ")).toBe(isLeadFront);
+      }
+    });
+
+    it("손을 잡고 걸어도 두 손이 떨어지지 않는다", () => {
+      for (const heights of HEIGHTS) {
+        const [mine, theirs] = heights.map(statureOf) as [number, number];
+        const { world } = createWorld({ left: -5000, right: 5000 });
+        const lead = createActor(START);
+        const mate = createActor({ x: START.x + (LINK_GAP * SCALE * (mine + theirs)) / 2, ground: START.ground, phase: 2.2 });
+        lead.setStature(mine);
+        mate.setStature(theirs);
+        for (const actor of [lead, mate]) actor.setDriven(true);
+        for (let frame = 0; frame < 150; frame += 1) {
+          const apart = Math.abs(mate.x - lead.x) / SCALE;
+          lead.setLink(1, false, apart / mine, theirs / mine);
+          mate.setLink(-1, false, apart / theirs, mine / theirs);
+          for (const actor of [lead, mate]) {
+            actor.steer(frame < 60 ? 0 : 1, 0, 150);
+            actor.update(1 / 60, world);
+            expect(Math.max(actor.pose.reachL, actor.pose.reachR), heights.join(" ")).toBeLessThan(1.13);
+          }
+          if (frame < 45) continue;
+          const [a, b] = [fistOf(lead, 1), fistOf(mate, -1)];
+          expect(Math.abs(a.x - b.x), `${heights.join(" ")} ${frame}번째 프레임`).toBeLessThan(12 * SCALE);
+          expect(Math.abs(a.y - b.y), `${heights.join(" ")} ${frame}번째 프레임`).toBeLessThan(14 * SCALE);
+        }
+      }
+    });
   });
 
   it("같이 뛰어올라 치는 하이파이브는 몸을 0.88배 아래로 누르지 않는다", () => {

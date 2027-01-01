@@ -5,6 +5,8 @@ export type TPart = [name: string, color?: string | null, accent?: string | null
 export interface ICharacterSpec {
   name?: string;
   seed?: number;
+  /** 키(cm). 그림은 그대로이고 무대에 세울 때의 배율(stature.ts)만 바뀐다 */
+  height?: number;
   skin?: string;
   hair: TPart;
   back?: TPart;

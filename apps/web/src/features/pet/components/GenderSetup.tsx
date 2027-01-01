@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import type { TPetGender } from "@/features/pet/api";
 import { usePickPetGenderMutation } from "@/features/pet/mutations";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
+import { DEFAULT_HEIGHTS, statureOf } from "@/features/pet/stature";
 import { haptic } from "@/shared/lib/haptics";
 import { josa } from "@/shared/lib/josa";
 import { useToast } from "@/shared/ui/Toast";
@@ -94,7 +95,7 @@ export const GenderSetup = ({ partnerName, swapPrice, topBar, onPicked }: { part
                 <Character
                   spec={choice.spec}
                   label={`${GENDER_LABELS[choice.gender]} 캐릭터`}
-                  size={176}
+                  size={Math.round(176 * statureOf(DEFAULT_HEIGHTS[choice.gender]))}
                   className="origin-bottom motion-safe:animate-[character-bob_2.6s_ease-in-out_infinite]"
                   style={{ animationDelay: choice.gender === "male" ? "0s" : "-1.2s" }}
                 />

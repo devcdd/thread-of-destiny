@@ -4,6 +4,7 @@ import { GROUND, HEAD_CENTER, M } from "@/features/pet/body.js";
 import { EMPTY_HANDS, FACES, holdingOf, IN_BOWL } from "@/features/pet/petStage";
 import { figureOf } from "@/features/pet/rig";
 import { createMarks } from "@/features/pet/stageMarks";
+import { statureOf } from "@/features/pet/stature";
 import { bathLookOf } from "./bathLook";
 import type { TFindId } from "./finds";
 import { createFootsteps } from "./footsteps";
@@ -369,7 +370,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     const isTender = !isStill && !isClose && !iris && isMateHere() && TENDER_ACTS.has(me.act) && TENDER_ACTS.has(mate.act);
     if (isTender) {
       const ground = Math.max(me.ground, mate.ground);
-      leanAt = { x: (me.x + mate.x) / 2, y: ground - FACE_UP * 0.86 * scaleAt(venue, ground) };
+      leanAt = { x: (me.x + mate.x) / 2, y: ground - gapOf(FACE_UP * 0.86, ground) };
     }
     springTo(lean, isTender ? 1 : 0, 0.8, 1, dt);
   };
@@ -425,7 +426,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   // 둘이 하는 동작 중에는 그리는 자리(place)가 선 자리에서 벗어나서, 어디 서 있는지는 x로 본다.
   const sideTo = (from: TActor, to: TActor): -1 | 1 => (to.x >= from.x ? 1 : -1);
   const spotOf = (actor: TActor): ISpotAt => ({ x: actor.x, ground: actor.ground });
-  const gapOf = (gap: number) => gap * scaleAt(venue, me.ground);
+  /** 둘의 키가 다르면 가운데 배율로 잰다 */
+  const gapOf = (gap: number, ground = me.ground) => (gap * scaleAt(venue, ground) * (me.stature + mate.stature)) / 2;
 
   const settleMate = () => {
     mateSeat = undefined;
@@ -496,7 +498,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       if (isLinked && wasHere) {
         mateAt = to;
         settleMate();
-        const beside = fitTo(venue, at.x - LINK_GAP * scaleAt(venue, at.ground), at.ground);
+        const beside = fitTo(venue, at.x - gapOf(LINK_GAP, at.ground), at.ground);
         mate.moveTo(beside.x, beside.ground);
       } else {
         // 데려온 상대를 그대로 두면 상대 집에 가도 아무도 없다.
@@ -569,12 +571,12 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     events.onFlush();
   };
 
-  const soakSeatAt = (at: ISpotAt): ISeat => ({ id: SOAK, kind: "bath", x: at.x, ground: at.ground, lift: -SOAK_DEPTH * scaleAt(venue, at.ground), slots: [0] });
+  const soakSeatAt = (at: ISpotAt, actor: TActor): ISeat => ({ id: SOAK, kind: "bath", x: at.x, ground: at.ground, lift: -SOAK_DEPTH * scaleAt(venue, at.ground) * actor.stature, slots: [0] });
 
   /** 서 있던 자리에 앉아 몸을 담근다 */
   const soak = () => {
     // 상대 화면이 받는 자리는 정수라서 같은 자리에 앉게 맞춘다.
-    const seat = soakSeatAt({ x: Math.round(me.x), ground: Math.round(me.ground) });
+    const seat = soakSeatAt({ x: Math.round(me.x), ground: Math.round(me.ground) }, me);
     mySeat = { seat, slot: 0, isDown: false };
     me.sitAt({ x: seat.x, ground: seat.ground, lift: seat.lift }, SIT_SECONDS);
     events.onHaptic("soft");
@@ -887,7 +889,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         fidgetAt = time + 5;
       }
       if (isKept && !mate.act && !mate.isWalking) {
-        mate.lookAt(me.place.x, me.place.y - FACE_UP * scaleAt(venue, me.ground), 0.4);
+        mate.lookAt(me.place.x, me.place.y - FACE_UP * me.place.scale, 0.4);
         // 게임을 하는 동안에는 폴짝 뛰는 것이 짝을 맞힌 반응이라서 까닭 없이 뛰지 않는다.
         if (!isStill && !isLinked && !hasPlaymate && time > fidgetAt) {
           fidgetAt = time + 5 + Math.random() * 4;
@@ -940,8 +942,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     if (isLinked && here) {
       const isClose = apart < gap + slack * 4;
       const reach = Math.abs(me.x - mate.x) / scaleAt(venue, me.ground);
-      me.setLink(isClose && !mySeat ? sideTo(me, mate) : 0, amSlimmer, reach);
-      mate.setLink(isClose && !mateSeat ? sideTo(mate, me) : 0, !amSlimmer, reach);
+      me.setLink(isClose && !mySeat ? sideTo(me, mate) : 0, amSlimmer, reach / me.stature, mate.stature / me.stature);
+      mate.setLink(isClose && !mateSeat ? sideTo(mate, me) : 0, !amSlimmer, reach / mate.stature, me.stature / mate.stature);
       const off = Math.abs(apart - gap);
       // 앞선 쪽이 발을 떼자마자 같이 떼야 벌어지지 않는다. 제자리에서 자리를 고치는 작은 걸음에는 따라 움직이지 않는다.
       const isGoing = (going: { x: number; ground: number }) => Math.hypot(going.x, going.ground) > 20;
@@ -1165,7 +1167,9 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       }
       holdMine();
       holdMates();
-      const headReachOf = (spec: ICharacterSpec) => figureOf({ ...spec, collapsed: false, name: "" }).headReach;
+      me.setStature(statureOf(next.me?.height));
+      mate.setStature(statureOf(next.mate?.height));
+      const headReachOf = (spec: ICharacterSpec) => figureOf({ ...spec, collapsed: false, name: "" }).headReach * statureOf(spec.height);
       amSlimmer = !!next.me && !!next.mate && headReachOf(next.me) < headReachOf(next.mate) - 2;
       if (isFirst) {
         use(venueId);
@@ -1228,7 +1232,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       if (!input?.me || iris || !isMateHere() || mySeat || me.mode !== "free") return;
       const apart = distanceOf(spotOf(me), spotOf(mate)) / gapOf(ASIDE_GAP);
       if (apart > 0.85 && apart < 1.6) return;
-      walkMe(besideMate(ASIDE_GAP), () => me.lookAt(mate.place.x, mate.place.y - FACE_UP * scaleAt(venue, mate.ground), 2));
+      walkMe(besideMate(ASIDE_GAP), () => me.lookAt(mate.place.x, mate.place.y - FACE_UP * mate.place.scale, 2));
       wake();
     },
     setPaused(next: boolean) {
@@ -1266,7 +1270,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       steerAt = time;
       if (isMateHere() && mate.contains(x, y)) {
         leaveSeat();
-        walkMe(besideMate(ASIDE_GAP), () => me.lookAt(mate.place.x, mate.place.y - FACE_UP * scaleAt(venue, mate.ground), 2));
+        walkMe(besideMate(ASIDE_GAP), () => me.lookAt(mate.place.x, mate.place.y - FACE_UP * mate.place.scale, 2));
         return;
       }
       const thing = pickedOf(venue, x, y, scene.toyAt);
@@ -1391,7 +1395,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         events.onSend({ k: "sync", s: scene.states() });
         if (isLinked) events.onSend({ k: "link", on: 1 });
       }
-      const seat = state.s === undefined ? undefined : state.s === SOAK ? (poolAt(venue, to) ? soakSeatAt(to) : undefined) : venue.seats.find(each => each.id === state.s);
+      const seat = state.s === undefined ? undefined : state.s === SOAK ? (poolAt(venue, to) ? soakSeatAt(to, mate) : undefined) : venue.seats.find(each => each.id === state.s);
       const slot = state.slot ?? 0;
       if (seat && seat.slots[slot] !== undefined) {
         if (mateSeat?.seat.id !== seat.id || mateSeat.slot !== slot || mateSeat.seat.x !== seat.x || mateSeat.seat.ground !== seat.ground) {
