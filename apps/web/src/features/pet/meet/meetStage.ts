@@ -15,6 +15,7 @@ import type { IGarden, TGardenNews } from "./garden";
 import type { IKeepsakeCounts } from "./keepsakes";
 import type { TSky } from "@/features/pet/stageRoom";
 import { createMeetPainter, TITLE_DELAY, type IMeetFrame, type IMeetGpu, type IShownActor } from "./meetPainter";
+import { createMateCue } from "./mateCue";
 import { playMeetSound, playRoutineSound, playToySound } from "./meetSound";
 import { routineOf } from "./routines";
 import { besideCan, holdsCan } from "./routines/farm";
@@ -264,6 +265,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   const footsteps = createFootsteps();
   const umbrellas = createUmbrellas(isStill);
   const flights = createFlights();
+  const mateCue = createMateCue(isStill);
   const me = createActor({ x: 0, ground: 0 });
   const mate = createActor({ x: 0, ground: 0, phase: 2.2 });
   me.setDriven(true);
@@ -503,6 +505,13 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     springTo(lean, isTender ? 1 : (wanted?.close ?? 0), 0.8, 1, dt);
     springTo(pan, isTender ? 1 : (wanted?.pan ?? 0), 0.8, 1, dt);
     springTo(warmth, isTender ? 1 : 0, 0.8, 1, dt);
+  };
+
+  /** 상대가 화면 밖에 있으면 어느 쪽에 있는지 띄운다. 만나기에 들어와 있지 않아서 혼자 노는 상대도 이 장소에 있으면 똑같이 찾는다 */
+  const followMate = (dt: number) => {
+    const { zoom, view } = lensOf();
+    const isSought = isMateHere() && !finder && !iris;
+    mateCue.follow(dt, css, view, isSought ? { x: mate.place.x, row: (mate.place.y - FACE_UP * 0.7 * mate.place.scale - view.top) * zoom } : undefined);
   };
 
   const subjectOf = (drift = 0): ICameraSubject => ({
@@ -1345,6 +1354,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     camera.step(dt, subjectOf(me.isWalking ? drift.x : 0), scene);
     followTender(dt);
     if (dt > 0) followFinder(dt);
+    followMate(dt);
 
     const found = mySeat || iris ? undefined : nearbyOf(venue, spotOf(me), scene.toyAt);
     nearby = found?.kind === "toy" && !scene.verbOf(found.toy) ? undefined : found?.kind === "seat" && freeSlotOf(found.seat, me.place.x, here && mateSeat?.seat.id === found.seat.id ? mateSeat.slot : undefined) === undefined ? undefined : found;
@@ -1462,6 +1472,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       footsteps,
       umbrellas,
       flights,
+      mateCue,
       partnerName: input.names.mate,
       time,
       darkness: scene.isNight ? (venue.isHome ? 0.36 : 0.46) : 0,
@@ -1477,7 +1488,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   };
 
   const isQuick = () =>
-    me.isWalking || !!me.act || me.isLively || (isMateHere() && (mate.isWalking || (!!mate.act && !mate.isCalm) || mate.isLively)) || marks.isBusy || flights.isBusy || footsteps.isBusy || !!iris || !!past || isLineMoving("me") || isLineMoving("mate") || camera.isMoving || lean.p > 0.002 || pan.p > 0.002 || (!!finder && Object.values(aim).some(({ v }) => Math.abs(v) > 0.02)) || !!snapping || (!!scene.ball && (Math.abs(scene.ball.vx) > 1 || scene.ball.lift > 0));
+    me.isWalking || !!me.act || me.isLively || (isMateHere() && (mate.isWalking || (!!mate.act && !mate.isCalm) || mate.isLively)) || marks.isBusy || flights.isBusy || footsteps.isBusy || !!iris || !!past || isLineMoving("me") || isLineMoving("mate") || camera.isMoving || mateCue.isMoving || lean.p > 0.002 || pan.p > 0.002 || (!!finder && Object.values(aim).some(({ v }) => Math.abs(v) > 0.02)) || !!snapping || (!!scene.ball && (Math.abs(scene.ball.vx) > 1 || scene.ball.lift > 0));
 
   const tick = (now: number) => {
     if (!isRunning) return;
@@ -1640,7 +1651,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       const { x, y } = local(cssX, cssY);
       wake();
       steerAt = time;
-      if (isMateHere() && mate.contains(x, y)) {
+      if (isMateHere() && (mate.contains(x, y) || mateCue.contains(cssX, cssY))) {
         leaveSeat();
         walkMe(besideMate(ASIDE_GAP), () => me.lookAt(mate.place.x, mate.place.y - FACE_UP * mate.place.scale, 2));
         return;

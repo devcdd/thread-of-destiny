@@ -12,6 +12,7 @@ import { createStampList, type ICover, type TStampList } from "./reliefLight";
 import { contactShadow } from "./venuePieces";
 import type { TFootsteps } from "./footsteps";
 import type { TFlights } from "./flights";
+import type { IBlock, TMateCue } from "./mateCue";
 import type { TUmbrellas } from "./umbrellas";
 import type { IDrawable, IScene, ISceneView } from "./venueScene";
 import { venueLabelOf, type ISpotAt } from "./venues";
@@ -52,6 +53,8 @@ export interface IMeetFrame {
   footsteps: TFootsteps;
   umbrellas: TUmbrellas;
   flights: TFlights;
+  /** 화면 밖에 있는 상대를 가리키는 얼굴 */
+  mateCue?: TMateCue;
   time: number;
   darkness: number;
   /** 장소를 옮길 때 화면을 동그랗게 닫았다 여는 정도. 0.5에서 다 닫힌다. held는 새 장소의 그림이 준비되기를 닫은 채 기다린 시간(초)이다 */
@@ -426,7 +429,7 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
     },
     /** 한 장면을 그린다. GPU로 그릴 것을 다 그렸으면 true를 돌려준다 */
     draw(frame: IMeetFrame) {
-      const { zoom, ratio, clearTop = 0, view, lean, scene, actors, marks, footsteps, umbrellas, flights, time, darkness, iris, past, title, target, partnerName, isStill, cut } = frame;
+      const { zoom, ratio, clearTop = 0, view, lean, scene, actors, marks, footsteps, umbrellas, flights, mateCue, time, darkness, iris, past, title, target, partnerName, isStill, cut } = frame;
       const portals = cut ? [] : scene.venue.portals;
       const shot = gpu?.draw(frame);
       const onGpu = shot?.actors;
@@ -554,6 +557,10 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
         front.fillStyle = haze;
         front.fillRect(view.left, view.top, view.right - view.left, view.bottom - view.top);
       }
+      /** 글자 칸이 차지한 자리(CSS px). 상대를 가리키는 얼굴이 비켜 선다 */
+      const blocks: IBlock[] = [];
+      const block = (left: number, right: number, top: number, bottom: number) =>
+        blocks.push({ left: (left - view.left) * zoom, right: (right - view.left) * zoom, top: (top - view.top) * zoom, bottom: (bottom - view.top) * zoom });
       front.globalAlpha = 1 - lean;
       for (const portal of portals) {
         const at = portal.label ?? { x: portal.x, y: portal.ground - 172 };
@@ -562,7 +569,10 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
         const x = Math.min(Math.max(at.x, view.left + 44 * px), view.right - 44 * px);
         // 길목 위로 많이 당겨 보면 이름표가 위쪽 버튼 밑에 깔린다.
         const y = Math.max(at.y, view.top + (clearTop + LABEL_ROOM) * px);
-        pill(front, x, y + bob, venueLabelOf(portal.to, partnerName), zoom, { fill: "#fdf8f1", color: "#4a3a34", size: 13 });
+        const label = venueLabelOf(portal.to, partnerName);
+        const height = pill(front, x, y + bob, label, zoom, { fill: "#fdf8f1", color: "#4a3a34", size: 13 });
+        const half = pillWidth(front, label, zoom, 13) / 2;
+        block(x - half, x + half, y - height, y);
       }
       const tags = actors.map(shown => {
         const top = toStage(shown.actor.place, 100, Math.min(BARE_CROWN, figureOf(shown.spec).crown));
@@ -580,12 +590,25 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
       }
       front.globalAlpha = 1;
       let spoken: IBox | undefined;
+      const mate = actors.find(({ isMine }) => !isMine);
+      const isCued = !!mateCue && !!mate && mateCue.shown > 0;
       for (const { shown, x, y } of tags) {
         front.globalAlpha = 1 - lean;
         const height = cut ? 0 : pill(front, x, y, shown.name, zoom, shown.isMine ? { fill: "#cc6079", color: "#ffffff" } : { fill: "#69647f", color: "#ffffff" });
         front.globalAlpha = 1;
-        if (!shown.line) continue;
+        if (!shown.line || (isCued && shown === mate)) continue;
         spoken = bubble(front, x, y - height - 5 * px, shown, frame, spoken);
+      }
+      if (isCued) {
+        if (spoken) block(spoken.left, spoken.right, spoken.top, spoken.bottom);
+        const at = mateCue.settle(blocks);
+        front.save();
+        front.translate(view.left, view.top);
+        front.scale(px, px);
+        mateCue.draw(front, mate.spec, time);
+        front.restore();
+        // 화면 밖에서 한 말은 가리키는 얼굴이 말한다.
+        if (mate.line) bubble(front, view.left + at.x * px, view.top + (at.top - 4) * px, mate, frame, spoken);
       }
 
       if (past) {
