@@ -580,22 +580,23 @@ describe("나란히 앉기", () => {
     expect([screen.me.isSeated, screen.mate.isSeated]).toEqual([false, false]);
   });
 
-  it("모습을 바꾸는 동안 손이 한 프레임에 튀지 않는다", () => {
+  it.each<[string, [ICharacterSpec, ICharacterSpec]]>([
+    ["처음 키", LOOKS],
+    ["키를 맞바꿨을 때", [LOOKS[1], LOOKS[0]]],
+  ])("모습을 바꾸는 동안 손이 한 프레임에 튀지 않는다: %s", (_, looks) => {
+    const { a, b, run } = join(100, looks, "park");
+    run(6);
+    goSit(a, run);
+    goSit(b, run);
+    const handsOf = ({ me, mate }: IScreen) => [me, mate].flatMap(actor => [palmOf(actor.pose, false), palmOf(actor.pose, true)]);
+    let was = handsOf(a);
     let fastest = 0;
-    for (const looks of [LOOKS, [LOOKS[1], LOOKS[0]]] as [ICharacterSpec, ICharacterSpec][]) {
-      const { a, b, run } = join(100, looks, "park");
-      run(6);
-      goSit(a, run);
-      goSit(b, run);
-      const handsOf = ({ me, mate }: IScreen) => [me, mate].flatMap(actor => [palmOf(actor.pose, false), palmOf(actor.pose, true)]);
-      let was = handsOf(a);
-      run(110, () => {
-        const at = handsOf(a);
-        // 30번 그리는 동안의 한 프레임이라 60번 그릴 때보다 두 배를 간다.
-        fastest = Math.max(fastest, ...at.map((hand, i) => Math.hypot(hand.x - was[i]!.x, hand.y - was[i]!.y)));
-        was = at;
-      });
-    }
+    run(110, () => {
+      const at = handsOf(a);
+      // 30번 그리는 동안의 한 프레임이라 60번 그릴 때보다 두 배를 간다.
+      fastest = Math.max(fastest, ...at.map((hand, i) => Math.hypot(hand.x - was[i]!.x, hand.y - was[i]!.y)));
+      was = at;
+    });
     expect(fastest).toBeLessThan(9);
   });
 });
