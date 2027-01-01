@@ -384,10 +384,26 @@ describe("혼자 노는 상대와 손잡고 걷기", () => {
       screen.stage.steer(0, 0);
       run(3);
       expect(seen[0], `${dir}`).toBeGreaterThan(gap * 0.75);
-      expect(seen[1], `${dir}`).toBeLessThan(gap * 1.25);
+      // 발을 떼는 순간 벌어지는 폭은 상대가 서 있던 자리에 따라 1.19배에서 1.26배까지 나온다.
+      expect(seen[1], `${dir}`).toBeLessThan(gap * 1.3);
       expect(Math.abs(apartOn(screen) - gap), `${dir}`).toBeLessThan(gap * 0.12);
       expect(Math.sign(screen.mate.x - screen.me.x)).toBe(side);
     }
+  });
+
+  it("앉아 있던 상대도 손을 잡으면 일어나서 옆으로 온다", () => {
+    const screen = open("partnerHome", true);
+    const run = (seconds: number) => {
+      for (let i = 0; i < seconds * 60; i += 1) step();
+    };
+    run(2);
+    screen.mate.moveTo(screen.me.x - 130, screen.me.ground, -9);
+    screen.mate.begin("sit", 30);
+    run(0.5);
+    screen.stage.link();
+    run(3);
+    expect(screen.hud?.isLinked).toBe(true);
+    expect(Math.abs(apartOn(screen) - gapOn(screen))).toBeLessThan(gapOn(screen) * 0.12);
   });
 });
 

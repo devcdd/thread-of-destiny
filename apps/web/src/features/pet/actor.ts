@@ -837,7 +837,13 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     drive = undefined;
     const [first = to, ...rest] = [...via, to];
     const next = { ...first, then, isHurry, pace, stuckFor: 0, via: rest };
-    if (lift !== 0) return riseTo({ x, ground: Math.max(ground, first.ground) }, 0.46, () => (goal = next));
+    if (lift !== 0) {
+      const go = () => void (goal = next);
+      // 손을 잡은 상대는 프레임마다 다시 불러서, 일어나던 중이면 처음부터 다시 일어나지 않고 갈 데만 바꾼다.
+      if (jump?.lift === 0) jump.then = go;
+      else riseTo({ x, ground: Math.max(ground, first.ground) }, 0.46, go);
+      return;
+    }
     goal = next;
   };
 
