@@ -382,8 +382,8 @@ describe("손에 든 도구", () => {
 });
 
 const PETTING = CASES.filter(({ venue, id }) => OUTDOORS[venue].toys.find(toy => toy.id === id)!.kind === "pet");
-/** 머리와 등을 이은 선에서 손이 이보다 멀면 허공이다(장소 좌표). 양은 턱 밑을, 고양이는 볼을, 카피바라는 콧등을 만져서 머리가 큰 만큼 더 멀다 */
-const TOUCHING: Record<string, number> = { frog: 6, rabbit: 5, gull: 5, penguin: 13, cat: 16, sheepA: 23, sheepB: 23, capybara: 23 };
+/** 머리와 등을 이은 선에서 손이 이보다 멀면 허공이다(장소 좌표). 양은 턱 밑을, 고양이는 볼을, 펭귄은 옆머리를, 카피바라는 콧등을 만져서 머리가 큰 만큼 더 멀다 */
+const TOUCHING: Record<string, number> = { frog: 6, rabbit: 5, gull: 5, penguin: 14, cat: 16, sheepA: 23, sheepB: 23, capybara: 23 };
 
 describe.each(PETTING.map(each => [each.id, each] as const))("%s 쓰다듬기", (_, each) => {
   it.each([
@@ -410,6 +410,34 @@ describe.each(PETTING.map(each => [each.id, each] as const))("%s 쓰다듬기", 
     }, { touch });
     expect(away.length).toBeGreaterThan(100);
     expect(Math.max(...away)).toBeLessThan(TOUCHING[each.id]!);
+  });
+});
+
+describe("쓰다듬는 손바닥이 지나는 길", () => {
+  /** 닿아 있는 동안 손바닥이 놀 것에서 벗어난 거리. 위가 +다 */
+  const palmsOf = (id: string, side: 1 | -1, height: number) => {
+    const each = PETTING.find(one => one.id === id)!;
+    const toy = OUTDOORS[each.venue].toys.find(one => one.id === id)!;
+    const palms: IPoint[] = [];
+    perform(each, side, height, (actor, t) => {
+      if (t < each.routine.hit + 0.15 || t > each.routine.again!.to) return;
+      const palm = palmOf(actor.pose, side > 0);
+      const at = toStage(actor.place, palm.x, palm.y);
+      palms.push({ x: at.x - toy.x, y: toy.ground - at.y });
+    });
+    expect(palms.length).toBeGreaterThan(100);
+    return palms;
+  };
+  const heights = [HEIGHT_RANGE.min, 165, HEIGHT_RANGE.max];
+
+  it.each(heights)("키가 %icm일 때 펭귄의 눈을 가리지 않는다", height => {
+    for (const side of [1, -1] as const)
+      for (const { x, y } of palmsOf("penguin", side, height)) expect(Math.hypot(x + side * 4.3, y - 44)).toBeGreaterThan(4.5);
+  });
+
+  it.each(heights)("키가 %icm일 때 엉덩이 쪽에서 양의 등을 쓸면 털에서 뜨지 않는다", height => {
+    // 몸통은 가운데가 (-4, 26)이고 반지름이 21과 14인 타원이다. 털이 부푼 만큼과 손을 들어 돌아오는 만큼만 봐준다.
+    for (const { x, y } of palmsOf("sheepA", 1, height)) expect(Math.hypot((x + 4) / 21, (y - 26) / 14)).toBeLessThan(1.35);
   });
 });
 

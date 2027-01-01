@@ -23,6 +23,8 @@ interface IHandling {
   scratch?: IPat;
   /** 털의 결을 따라 한 번 쓸어 주는 손길의 처음과 끝 */
   stroke: readonly [from: IPat, to: IPat];
+  /** 쓸어 주는 가운데에서 손이 내 쪽으로 비켜 도는 거리(장소 좌표). 정면을 보는 얼굴의 눈을 손이 지나지 않게 한다 */
+  arc?: number;
 }
 
 interface IPetting extends IHandling {
@@ -79,7 +81,7 @@ const petting = ({ stand, height, squats, lean, sinks, rest, behind, ...front }:
   play(m) {
     const { t } = m;
     const [head, back] = [m.touch("head"), m.touch("back")];
-    const { offer, scratch, stroke } = behind && (head.x - back.x) * m.side > 0 ? behind : front;
+    const { offer, scratch, stroke, arc = 0 } = behind && (head.x - back.x) * m.side > 0 ? behind : front;
     const at = ({ along = 0, near = 0, up = 0 }: IPat): IPoint => {
       const on = between(head, back, along);
       return { x: on.x - (m.side * near) / m.scale, y: on.y - up / m.scale };
@@ -121,6 +123,7 @@ const petting = ({ stand, height, squats, lean, sinks, rest, behind, ...front }:
     const pat = isScratching
       ? at({ ...scratch, near: (scratch.near ?? 0) + SCRATCH * Math.sin(round), up: (scratch.up ?? 0) + SCRATCH * (Math.cos(round) - 1) })
       : between(at(stroke[0]), at(stroke[1]), sweep);
+    if (!isScratching) pat.x -= (m.side * arc * Math.sin(sweep * Math.PI)) / m.scale;
     pat.y -= lift / m.scale;
     // 손이 어깨 가까이를 지나면 팔꿈치가 반대로 접혀서, 팔을 거의 편 채로 아래로 돌아 나가고 들어온다.
     const [hang, aside] = [m.hang("near"), m.body(34, 126)];
@@ -151,10 +154,17 @@ const BENT = { squats: 0.52, lean: { bend: 6, shift: 4, tilt: 0.05 }, sinks: 0.5
 
 /** 고양이는 볼과 턱을 먼저 긁어 주고 정수리에서 목덜미로 쓸어 준다 */
 export const cat = petting({ ...LOW, height: 34, stand: { out: 72, front: 6 }, offer: { near: 15, up: -9 }, scratch: { near: 7, up: -8 }, stroke: [{ near: 3, up: 1 }, { near: 8, up: -12 }] });
-/** 토끼는 이마에서 귀 뒤를 지나 등으로 쓸어 준다 */
-export const rabbit = petting({ ...LOW, height: 20, stand: { out: 66, front: 8 }, offer: { near: 14, up: -4 }, stroke: [{ up: 1 }, { along: 1, up: 1 }] });
-/** 갈매기는 정수리에서 목덜미로, 등 쪽에 섰으면 접은 날개를 따라 쓸어 준다 */
-export const gull = petting({ ...LOW, height: 24, stand: { out: 68, front: 8 }, offer: { near: 16, up: -4 }, stroke: [{ near: 3, up: -1 }, { along: 0.5, near: 4, up: -1 }], behind: { offer: { along: 0.7, up: 5 }, stroke: [{ along: 0.55, up: 1 }, { along: 1.1, up: 1 }] } });
+/** 토끼는 등 쪽에 섰으면 이마에서 귀 뒤를 지나 등으로, 얼굴 쪽에 섰으면 팔이 얼굴을 덮지 않게 이마에서 귀 사이까지만 쓸어 준다 */
+export const rabbit = petting({
+  ...LOW,
+  height: 20,
+  stand: { out: 66, front: 8 },
+  offer: { near: 14, up: -4 },
+  stroke: [{ near: 3, up: 1 }, { along: 0.3, up: 3 }],
+  behind: { offer: { near: 14, up: -4 }, stroke: [{ up: 1 }, { along: 1, up: 1 }] },
+});
+/** 갈매기는 부리 쪽에 섰으면 정수리만 짧게, 등 쪽에 섰으면 접은 날개를 따라 쓸어 준다 */
+export const gull = petting({ ...LOW, height: 24, stand: { out: 68, front: 8 }, offer: { near: 16, up: -4 }, stroke: [{ near: 4, up: 2 }, { along: 0.2, near: 1, up: 3 }], behind: { offer: { along: 0.7, up: 5 }, stroke: [{ along: 0.55, up: 1 }, { along: 1.1, up: 1 }] } });
 /** 개구리는 등을 짧고 가볍게 쓸어 준다 */
 export const frog = petting({ ...LOW, height: 18, stand: { out: 64, front: 8 }, offer: { near: 15, up: -7 }, stroke: [{ up: 1 }, { near: 4, up: -2 }] });
 /** 양은 턱 밑을 긁어 주고 목을 쓸어내린다. 엉덩이 쪽에 섰으면 등의 털을 쓸어 준다. faces는 양이 보는 쪽이다 */
@@ -162,16 +172,16 @@ const sheep = (faces: 1 | -1) =>
   petting({
     ...BENT,
     height: 40,
-    stand: { at: () => 12 * faces, out: 98, front: 9 },
+    stand: { at: () => 12 * faces, out: 70, apart: 18, front: 9 },
     offer: { near: 15, up: -12 },
     scratch: { near: 4, up: -19 },
     stroke: [{ near: 6, up: -6 }, { near: 3, up: -20 }],
-    behind: { offer: { along: 0.8, up: 5 }, stroke: [{ along: 0.5, up: -3 }, { along: 1.1, up: 0 }] },
+    behind: { offer: { along: 0.8, up: 5 }, stroke: [{ along: 0.38, up: -9 }, { along: 1.1, up: -2 }] },
   });
 export const sheepA = sheep(1);
 export const sheepB = sheep(-1);
 /** 펭귄은 정수리에서 목덜미로 쓸어 준다 */
-export const penguin = petting({ ...BENT, height: 48, stand: { out: 78, front: 8 }, offer: { near: 15, up: -11 }, stroke: [{ near: 2, up: 1 }, { near: 8, up: -14 }] });
+export const penguin = petting({ ...BENT, height: 48, stand: { out: 78, front: 8 }, offer: { near: 15, up: -11 }, stroke: [{ near: 2, up: 1 }, { near: 9, up: -14 }], arc: 4.5 });
 /** 카피바라는 콧등에서 이마로 쓸어 주고, 등 쪽에 섰으면 귀 뒤를 긁고 목을 쓸어 준다. 물이 무릎 위까지 차 있어서 허리만 숙인다 */
 export const capybara = petting({
   ...BENT,
