@@ -135,18 +135,56 @@ export const fist = (skin, [x, y], side = -1) => {
   return P(d, skin) + fine(`${knuckle(-r * 0.3)} ${knuckle(r * 0.32)}`, 0.6);
 };
 
+/** 종아리에서 발목까지의 바깥선과 안쪽 선. 위에서 아래로 적은 세제곱 곡선이고, 양말도 이 선을 따라 그린다 */
+const SHIN_OUT = [[kx + cf * 1.05, yk + L * 0.23], [kx + cf * 0.9, yk + L * 0.36], [ax + an * 1.15, ya - L * 0.1], [ax + an, ya + 1.2]];
+const SHIN_IN = [[kx - cf * 0.92, yk + L * 0.16], [kx - cf * 0.98, yk + L * 0.3], [ax - an * 1.15, ya - L * 0.12], [ax - an, ya + 1.2]];
+/** 이미 찍은 첫 점에서 곡선을 마저 긋는다 */
+const along = ([, ...rest]) => `C${rest.map((p) => q(...p)).join(" ")}`;
+
 const LEG =
   `M${q(hipX + th, yc - L * 0.1)} C${q(hipX + th * 1.03, yc + L * 0.16)} ${q(kx + kn * 1.18, yk - L * 0.16)} ${q(kx + kn, yk)} ` +
-  `C${q(kx + kn * 1.04, yk + L * 0.07)} ${q(kx + cf * 1.13, yk + L * 0.13)} ${q(kx + cf * 1.05, yk + L * 0.23)} C${q(kx + cf * 0.9, yk + L * 0.36)} ${q(ax + an * 1.15, ya - L * 0.1)} ${q(ax + an, ya + 1.2)} ` +
-  `L${q(ax - an, ya + 1.2)} C${q(ax - an * 1.15, ya - L * 0.12)} ${q(kx - cf * 0.98, yk + L * 0.3)} ${q(kx - cf * 0.92, yk + L * 0.16)} C${q(kx - kn * 1.02, yk + L * 0.07)} ${q(kx - kn, yk + L * 0.02)} ${q(kx - kn, yk)} ` +
+  `C${q(kx + kn * 1.04, yk + L * 0.07)} ${q(kx + cf * 1.13, yk + L * 0.13)} ${q(...SHIN_OUT[0])} ${along(SHIN_OUT)} ` +
+  `L${q(...SHIN_IN[3])} ${along(SHIN_IN.toReversed())} C${q(kx - kn * 1.02, yk + L * 0.07)} ${q(kx - kn, yk + L * 0.02)} ${q(kx - kn, yk)} ` +
   `C${q(kx - kn * 1.12, yk - L * 0.2)} ${q(hipX - th, yc + L * 0.14)} ${q(hipX - th, yc)} Z`;
 /** 오른쪽 다리. 골반에서 발목까지다 */
 export const leg = (skin) => P(LEG, skin) + fine(`M${q(kx - kn * 0.5, yk + L * 0.012)} Q${q(kx, yk + L * 0.03)} ${q(kx + kn * 0.45, yk + L * 0.008)}`, 0.5);
 
-const sockH = L * 0.11;
-export const sock = (c = "#fdfbf8") =>
-  P(`M${q(ax + an * 1.22, ya - sockH)} L${q(ax + an * 1.04, ya + 1.6)} L${q(ax - an * 1.04, ya + 1.6)} L${q(ax - an * 1.24, ya - sockH)} Q${q(ax, ya - sockH + 1)} ${q(ax + an * 1.22, ya - sockH)} Z`, c) +
-  fine(`M${q(ax - an * 1.18, ya - sockH * 0.74)} Q${q(ax, ya - sockH * 0.74 + 1)} ${q(ax + an * 1.16, ya - sockH * 0.74)}`, 0.45);
+/** 내려가는 곡선에서 y 높이 아래의 조각 */
+const belowY = (curve, y) => {
+  const cut = (t) => {
+    const [ab, bc, cd] = [0, 1, 2].map((i) => lerp(curve[i], curve[i + 1], t));
+    const [abc, bcd] = [lerp(ab, bc, t), lerp(bc, cd, t)];
+    return [lerp(abc, bcd, t), bcd, cd, curve[3]];
+  };
+  let [from, to] = [0, 1];
+  for (let i = 0; i < 24; i++) {
+    const t = (from + to) / 2;
+    if (cut(t)[0][1] < y) from = t;
+    else to = t;
+  }
+  return cut(to);
+};
+
+const sockY = ya - L * 0.11;
+const SOCK_CORNER = 0.7;
+/** 살갗에서 thick만큼 나온 양말의 옆선. 바깥쪽은 종아리가 발목에서 갑자기 가늘어져서, 천이 아래로 갈수록 남아야 깔때기처럼 보이지 않는다 */
+const sockSide = (shin, side, thick) => belowY(shin, sockY + SOCK_CORNER).map(([x, y], i) => [x + side * thick[i], y]);
+const SOCK_OUT = sockSide(SHIN_OUT, 1, [0.4, 0.7, 1.2, 1.5]);
+const SOCK_IN = sockSide(SHIN_IN, -1, [0.4, 0.4, 0.4, 0.4]);
+const SOCK = (() => {
+  const [[outX], [inX]] = [SOCK_OUT[0], SOCK_IN[0]];
+  const brim = sockY + 0.3;
+  return (
+    `M${q(...SOCK_OUT[0])} ${along(SOCK_OUT)} L${q(...SOCK_IN[3])} ${along(SOCK_IN.toReversed())} ` +
+    `Q${q(inX, sockY)} ${q(inX + SOCK_CORNER, brim)} Q${q((inX + outX) / 2, brim + 1.6)} ${q(outX - SOCK_CORNER, brim)} Q${q(outX, sockY)} ${q(...SOCK_OUT[0])} Z`
+  );
+})();
+const SOCK_BAND = (() => {
+  const y = sockY + L * 0.032;
+  const [[outX], [inX]] = [belowY(SHIN_OUT, y)[0], belowY(SHIN_IN, y)[0]];
+  return `M${q(inX, y)} Q${q((inX + outX) / 2, y + 1.6)} ${q(outX, y)}`;
+})();
+export const sock = (c = "#fdfbf8") => P(SOCK, c) + fine(SOCK_BAND, 0.45);
 
 const shw = an * (2.15 + 0.3 * round);
 const sx = ax + shw * 0.14;
