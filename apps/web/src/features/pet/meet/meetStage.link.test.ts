@@ -60,6 +60,7 @@ interface IScreen {
   haptics: string[];
   sentAt: number;
   sent: string;
+  rain: () => void;
 }
 
 const SLIM = sanitizeCharacter(undefined);
@@ -70,8 +71,7 @@ const open = (venue: TOpenVenue, givesWay: boolean, looks: [ICharacterSpec, ICha
   const from = actors.length;
   const screen = { hud: undefined, queue: [], cares: [], haptics: [], sentAt: -Infinity, sent: "" } as unknown as IScreen;
   screen.stage = createMeetStage(stubCanvas(), { onHud: hud => (screen.hud = hud), onSend: event => screen.queue.push(event), onFlush() {}, onCare: care => screen.cares.push(care), onHaptic: kind => screen.haptics.push(kind), onUse() {}, onMateFind() {}, onWrite() {} }, venue, isStill, false);
-  const weather = { kind: "clear", night: false } as const;
-  screen.stage.set({
+  const setSky = (weather: { kind: "clear" | "rain"; night: boolean }) => screen.stage.set({
     me: looks[0],
     mate: looks[1],
     names: { me: "나", mate: "상대" },
@@ -80,6 +80,8 @@ const open = (venue: TOpenVenue, givesWay: boolean, looks: [ICharacterSpec, ICha
     weather: { mine: weather, partner: weather },
     isLoaded: true,
   } as never);
+  setSky({ kind: "clear", night: false });
+  screen.rain = () => setSky({ kind: "rain", night: false });
   [screen.me, screen.mate] = actors.slice(from) as [TActor, TActor];
   screen.views = shown.at(-1)!;
   return screen;
@@ -664,6 +666,43 @@ describe("나란히 앉기", () => {
     run(1.4);
     // givesWay가 아닌 b가 건 것을 한다.
     for (const actor of [a.me, a.mate, b.me, b.mate]) expect([actor.isSeated, actor.pose.isClasping]).toEqual([true, true]);
+  });
+
+  /** 쓰다듬는 동안 프레임마다 손이 상대의 얼굴에서 놓인 자리. 상대의 배율로 나눈 값이고 x는 내 쪽이 양수다 */
+  const strokeWith = (heights: readonly [number, number], isRaining: boolean) => {
+    // 비가 오면 b가 우산을 든다.
+    const { a, b, run } = sitTogether(looksOf(isRaining ? [heights[1], heights[0]] : heights));
+    const lead = isRaining ? b : a;
+    if (isRaining) for (const screen of [a, b]) screen.rain();
+    if (isRaining) run(3);
+    const { me, mate } = lead;
+    const side = Math.sign(mate.place.x - me.place.x);
+    const frames: { t: number; inward: number; down: number; isFront: boolean; arm: number }[] = [];
+    lead.stage.duo("stroke");
+    run(SEAT_ACTS.stroke.seconds, () => {
+      const isRight = isRaining ? side < 0 : side > 0;
+      const palm = palmOf(me.pose, isRight);
+      const hand = toStage(me.place, palm.x, palm.y);
+      const face = headPoint(mate, 100, MOUTH_Y - 6);
+      frames.push({ t: (frames.length + 1) / 60, inward: ((face.x - hand.x) * side) / mate.place.scale, down: (hand.y - face.y) / mate.place.scale, isFront: me.front > mate.front, arm: isRight ? me.pose.armR : me.pose.armL });
+    });
+    return { lead, side, frames };
+  };
+  it.each(HEIGHTS)("키가 %i와 %i여도 쓰다듬고 거두는 손이 상대의 눈과 입 앞을 지나지 않는다", (...heights) => {
+    const { frames } = strokeWith(heights, false);
+    for (const { t, inward, down } of frames.filter(each => each.t > SEAT_TOUCH.stroke)) expect(Math.abs(inward) > M.a * 0.85 || down < -M.h * 0.28 || down > M.h * 0.3, `${t.toFixed(2)}초 ${inward.toFixed(1)}, ${down.toFixed(1)}`).toBe(true);
+  });
+
+  it.each(HEIGHTS)("키가 %i와 %i여도 우산을 들고 쓰다듬으면 우산대가 상대의 얼굴 뒤로 가고, 팔꿈치가 뒤집히지 않는다", (...heights) => {
+    const { lead, side, frames } = strokeWith(heights, true);
+    expect(lead.me.shelter).toBe(side);
+    const held = frames.filter(({ t }) => t > 0.4 && t < 3);
+    expect(held.every(({ isFront }) => !isFront)).toBe(true);
+    for (const [i, { arm, inward, down }] of held.slice(1).entries()) {
+      const was = held[i]!;
+      expect(Math.hypot(inward - was.inward, down - was.down)).toBeLessThan(7);
+      if (was.t > SEAT_TOUCH.stroke && was.t < 2.3) expect(Math.abs(arm - was.arm)).toBeLessThan(0.1);
+    }
   });
 
   it("들고 있던 것은 앉은 채로 쓰다듬는 동안 넣어 둬서 손이 머리까지 간다", () => {

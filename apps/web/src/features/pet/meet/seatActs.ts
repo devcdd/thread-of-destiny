@@ -32,6 +32,8 @@ const PAT_EVERY = 0.38;
 const KISS_CLOSER = 2;
 /** 쓰다듬는 팔이 상대의 얼굴을 가리지 않게 벌어지는 거리 */
 const STROKE_APART = 28;
+/** 우산을 든 채로 쓰다듬을 때 벌어지는 거리. 더 벌어지면 먼 손이 닿지 않는다 */
+const SHELTER_APART = 2;
 /** 상대에게 맞춰 허리를 숙이는 한도. 더 숙이면 몸통이 납작해 보인다 */
 const STOOP = 18;
 /** 손을 자리로 옮기는 빠르기 */
@@ -227,17 +229,24 @@ export const seatDuoPose = (base: ISeatCue, pair: ISeatedPair, name: TSeatDuo, a
     const rub = isPat ? 0 : Math.sin((t - at) * 6.6) * ease((t - at) / 0.15) * (1 - ease((t - until + 0.1) / 0.1));
     const beat = (t - at) / PAT_EVERY;
     const lift = isPat && t > at && t < until ? Math.abs(Math.sin(beat * Math.PI)) : 0;
-    pose.isFront = isLead;
-    // 우산을 들고 있으면 먼 손으로 상대의 볼을 쓰다듬는다. 먼 손은 정수리까지 닿지 않는다.
-    closer = (isArmFull ? KISS_CLOSER : -STROKE_APART) * on;
+    // 우산대가 상대의 얼굴 앞을 지나지 않게, 우산을 든 쪽이 뒤로 간다.
+    pose.isFront = isLead !== isArmFull;
+    // 우산을 들고 있으면 먼 손으로 상대의 옆얼굴을 쓰다듬는다. 먼 손은 정수리까지 닿지 않는다.
+    // 팔을 내릴 때까지 벌어져 있어야 팔꿈치가 상대의 얼굴에 걸리지 않는다.
+    closer = (isArmFull ? -SHELTER_APART : -STROKE_APART) * track(t, [[0, 0], [0.3, 1], [until + 0.6, 1], [until + 1.2, 0]]);
     if (isLead) {
       const out = track(t, [[0.18, 0], [0.66, 1], [until + 0.08, 1], [until + 0.7, 0]]);
+      // 가까운 손은 내 쪽으로 물러난 뒤에 내려서 상대의 얼굴을 비킨다.
+      const isLowering = !isArmFull && t > at;
+      const across = isLowering ? track(t, [[until + 0.02, 1], [until + 0.48, 0]]) : out;
+      const up = isLowering ? track(t, [[until + 0.16, 1], [until + 0.74, 0]]) : out;
+      const swerve = isLowering ? 0 : 40 * out * (1 - out);
       const over = track(t, [[0.3, 14], [at, 0, easeIn], [until, 0], [until + 0.2, 10, easeOut]]);
       // 정수리의 내 쪽에 얹는다. 상대가 많이 크면 팔을 다 뻗어야 닿아서 덜 당긴다.
       const inward = 4 + rest * 0.4 + 15 * clamp((1.43 - taller) / 0.3, 0, 1);
-      const chest = { x: 100 + side * (isArmFull ? 8 : 34), y: 92 };
-      const head = isArmFull ? { x: 100 + side * (want - 15 * taller + rub * 2), y: Math.max(M.chin - 14, level(CHEEK[1] + 2)) + rub * 3 - lift * 4 } : { x: 100 + side * (want - closer - inward * taller + rub * 5), y: level(14 + rest) + down * taller + Math.abs(rub) * 1.4 - lift * 7 - over };
-      reach(isArmFull ? far : side, { x: chest.x + (head.x - chest.x) * out + side * 40 * out * (1 - out), y: chest.y + (head.y - chest.y) * out, k: on, elbow: isArmFull ? 0.3 : taller < 0.92 ? 1 : 0.5, layer: 1 });
+      const chest = { x: 100 + side * (isArmFull ? 8 : 42), y: 92 };
+      const head = isArmFull ? { x: 100 + side * (Math.min(want - closer - 19 * taller, 31) + rub * 2), y: Math.max(M.chin - 14, level(CHEEK[1] + 2)) + rub * 3 - lift * 4 } : { x: 100 + side * (want - closer - inward * taller + rub * 5), y: level(14 + rest) + down * taller + Math.abs(rub) * 1.4 - lift * 7 - over };
+      reach(isArmFull ? far : side, { x: chest.x + (head.x - chest.x) * across + side * swerve, y: chest.y + (head.y - chest.y) * up, k: on, elbow: isArmFull ? 0.3 : taller < 0.92 ? (isLowering ? 0.2 + 0.8 * across : 1) : 0.5, layer: 1 });
       pose.turn = side * 0.34 * on;
       pose.yaw = side * 0.4 * on;
       pose.pitch = clamp(0.1 + (1 - taller), -0.3, 0.5) * on;
