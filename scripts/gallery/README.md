@@ -44,7 +44,7 @@ pnpm gallery film motion --clips act-duet/embrace1   # 동작 하나를 실제 �
 | `seat-wear` | 하의와 다리까지 내려오는 상의마다 남녀를 바닥과 의자에 앉힌 모습. 옷을 더하거나 `features/pet/seated.ts`를 고친 뒤 다리와 자락이 접힌 모양을 본다 |
 | `meet-toy` | 만나기의 무대(`meetStage`)를 그대로 돌려 캐릭터가 놀 것마다 걸어가서 쓰는 모습을 5장씩 늘어놓은 것. 손이 물건에 닿는지 본다. 줄 이름은 `village-cat`처럼 장소와 놀 것의 id다 |
 | `meet-act` | 안무가 있는 놀 것마다 여러 쪽에서 쓰는 모습과 상대 캐릭터가 쓰는 모습. 줄 이름은 `park-pond-left`처럼 장소, 놀 것, 선 쪽이고 쪽은 `left`, `right`, `front`, `back`, `far`, `mate` 가운데 하나다. `--rows`에 적으면 안무가 없는 놀 것도 나온다. 기본은 8장이고 `--frames 24`로 늘린다 |
-| `meet-body` | 만나기에서 우산, 물, 먹기, 안무, 탈것, 표현, 말풍선, 문과 가구가 몸에 맞물리는 모습. 줄은 `rain`, `hand`, `act`, `eat`, `ride`, `wade`, `soak`, `emote`, `say`, `door`, `home`, `print`(눈밭에 남긴 발자국), `duo`(걸어가서 둘이 하는 동작)로 시작한다. 두 판은 줄이 많아서 한 번에 다 찍으면 PNG가 너무 길어진다. `--rows`로 나눠 찍는다 |
+| `meet-body` | 만나기에서 우산, 물, 먹기, 안무, 탈것, 표현, 말풍선, 문과 가구가 몸에 맞물리는 모습. 줄은 `rain`, `hand`, `act`, `eat`, `ride`, `wade`, `soak`, `emote`, `say`, `door`, `home`, `print`(눈밭에 남긴 발자국), `duo`(걸어가서 둘이 하는 동작), `pet`(둘이 같이 쓰다듬기와 이어서 쓰다듬기)으로 시작한다. 두 판은 줄이 많아서 한 번에 다 찍으면 PNG가 너무 길어진다. `--rows`로 나눠 찍는다 |
 | `outing` | 돌보기에서 나가는 산책길(낮과 밤)과 노래 무대 |
 | `body-turn` | 몸을 돌린 자세(`turn`)에서 머리, 모자, 안경, 상의, 하의, 든 물건, 눈과 입을 하나씩 바꿔 입힌 모습. 옷이나 머리를 더하면 돌아선 몸에서도 이어지는지 본다. 줄은 `angles`, `stride`, `hair`, `back`, `hat`, `glasses`, `top`, `bottom`, `held`, `eyes`, `mouth`다 |
 | `act-*` | 동작마다 8장을 시간 순서로 늘어놓은 것. 돌보기는 앱의 `petStage`를 그대로 돌린다. `act-walk`의 `planted`와 `plantedRun`은 카메라를 세워 둬서 디딘 발이 밀리는지 보이고, `start`, `stop`, `reverse`는 걸음이 바뀌는 때를 촘촘히 찍는다. `act-touch`는 손가락으로 누르고 당기고 들어 던지는 것을 흉내 낸다 |
@@ -127,6 +127,8 @@ export const snow: TRoutines = {
 - 손이 몸을 가로지르거나 머리로 올라갈 때는 팔꿈치 둘레를 바깥으로 도는 점을 `path`에 하나 넣는다. 곧장 지나가면 아래팔이 뒤집힌다.
 - 얼굴 앞에 오는 팔은 `layer`로 차례를 정한다. 머리 뒤로 빼는 팔은 `-1`, 입에 대는 팔은 `1`이다.
 - 낚시처럼 이어지는 동작은 `loop: { from, to, rounds }`로 되풀이할 사이를 정한다. 다시 누르면 `to`부터 이어서 마친다.
+- 쓰다듬기처럼 다시 눌러 이어서 하는 동작은 `again: { from, to }`를 적는다. 손이 닿은 뒤 `to` 전에 다시 누르면 `from`으로 돌아가고 `hit`의 효과도 다시 난다.
+- 동물을 만지는 손은 `m.touch("head")`와 `m.touch("back")`을 따라간다. 동물이 비비거나 고개를 숙이며 움직인 만큼이 들어 있다. 동물을 더하면 `meet/critters`의 그 파일에 `limbs`를 적고 `routines/petting.ts`에 만질 자리와 손길을 한 줄로 더한다.
 - `routines.test.ts`가 적어 둔 안무를 모두 돌려서 손이 튀거나 발이 미끄러지는 프레임을 찾는다. 그다음 `film`으로 왼쪽과 오른쪽, `mate`, `--wear '{"height":140}'`과 `'{"height":200}'`을 본다.
 
 ## 시안 나란히 보기

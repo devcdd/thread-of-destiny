@@ -99,6 +99,20 @@ const BODY_ROWS: IMeetRow[] = [
   { id: "hand-held", label: "고양이 쪽 손에 든 채 쓰다듬기", venue: "village", at: { x: 1300, ground: 656 }, me: plain({ right: ["icecream"] }), start: stage => stage.goTo("cat"), isUse: true, times: USES },
   { id: "hand-both", label: "두 손에 든 채 쓰다듬기", venue: "village", at: { x: 1300, ground: 656 }, me: plain({ both: ["camera"] }), start: stage => stage.goTo("cat"), isUse: true, times: USES },
   { id: "hand-rain", label: "우산을 쓰고 쓰다듬기", venue: "village", at: { x: 1300, ground: 656 }, sky: RAIN, start: stage => stage.goTo("cat"), isUse: true, times: USES },
+  {
+    id: "pet-pair",
+    label: "상대 옆에서 같은 고양이 쓰다듬기",
+    venue: "village",
+    at: { x: 1300, ground: 690 },
+    mate: { x: 1324, ground: 662 },
+    start: stage => {
+      stage.remote({ v: "village", x: 1324, g: 662 }, [{ k: "toy", id: "cat", v: 2.4 }]);
+      stage.goTo("cat");
+    },
+    isUse: true,
+    times: [0.2, 0.7, 1.2, 1.7, 2.2],
+  },
+  { id: "pet-again", label: "쓰다듬다가 다시 눌러 이어서 쓰다듬기", venue: "village", at: { x: 1300, ground: 656 }, start: stage => stage.goTo("cat"), then: { at: 2, act: stage => stage.act() }, isUse: true, times: [1.9, 3.3, 3.5, 3.9, 5.5] },
   { id: "hand-fire", label: "왼쪽에 있는 모닥불 피우기", venue: "camp", at: { x: 1215, ground: 730 }, me: PLAIN.male, start: stage => stage.goTo("fire"), isUse: true, times: USES },
   { id: "eat-held", label: "물건을 든 채 붕어빵 먹기", venue: "market", at: { x: 330, ground: 640 }, me: plain({ right: ["icecream"] }), start: stage => stage.goTo("bun"), isUse: true, times: USES },
   { id: "act-held", label: "물건을 들고 우산을 쓴 채 안무가 있는 놀 것 쓰기", venue: "park", at: { x: 1195, ground: 716 }, sky: RAIN, me: plain({ right: ["icecream"] }), start: stage => stage.goTo("pond"), isUse: true, times: [0.2, 0.5, 1.1, 2.4, 3.4] },
