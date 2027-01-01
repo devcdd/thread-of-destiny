@@ -1,7 +1,8 @@
 import { leaveMeet, postMeet } from "@/features/pet/api";
+import { newId } from "@/shared/lib/newId";
 import { onMeetBeat } from "./meetBus";
 import type { TMeetStage } from "./meetStage";
-import { createMeetSync } from "./meetSync";
+import { createMeetSync, type IMeetBeat } from "./meetSync";
 
 const TICK_MS = 60;
 
@@ -15,7 +16,11 @@ export const openMeetLink = (stage: Pick<TMeetStage, "state" | "remote" | "letGo
     stage.letGo();
     sync.push({ k: "link", on: 0 });
   };
-  const sync = createMeetSync({ post: postMeet, state: stage.state, onPartner: stage.remote, onGame, onLapse });
+  // 나가기보다 늦게 닿은 자리를 서버가 가려 버리게 한다. 그대로 받으면 나간 뒤에도 상대 화면에 내 캐릭터가 남는다.
+  const screen = newId();
+  let sent = 0;
+  const post = (beat: IMeetBeat) => postMeet({ ...beat, c: screen, n: (sent += 1) });
+  const sync = createMeetSync({ post, state: stage.state, onPartner: stage.remote, onGame, onLapse });
   const stopListening = onMeetBeat(sync.receive);
   const timer = setInterval(sync.tick, TICK_MS);
   sync.flush();
@@ -26,7 +31,7 @@ export const openMeetLink = (stage: Pick<TMeetStage, "state" | "remote" | "letGo
       clearInterval(timer);
       stopListening();
       sync.stop();
-      leaveMeet().catch(() => undefined);
+      leaveMeet(screen).catch(() => undefined);
     },
   };
 };

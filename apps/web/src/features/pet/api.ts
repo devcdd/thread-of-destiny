@@ -131,7 +131,7 @@ export const getPet = () => request<IPet>("/api/pet");
 export const postMeet = (beat: unknown) => request<{ partner: unknown; game?: unknown }>("/api/pet/meet", { method: "POST", body: JSON.stringify(beat) });
 
 /** 만나기에서 나간다. 화면을 닫는 중에도 가게 keepalive로 보낸다 */
-export const leaveMeet = () => request<void>("/api/pet/meet", { method: "DELETE", keepalive: true });
+export const leaveMeet = (screen: string) => request<void>(`/api/pet/meet?c=${screen}`, { method: "DELETE", keepalive: true });
 
 /** 상대를 만나기로 부른다. 상대에게 알림이 가고, 너무 자주 불렀으면 429, 살금살금 모드면 409와 함께 이유가 온다 */
 export const callMeet = (venue: string) => request<void>("/api/pet/meet/call", { method: "POST", body: JSON.stringify({ venue }) });

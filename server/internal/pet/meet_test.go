@@ -3,8 +3,10 @@ package pet
 import (
 	"context"
 	"encoding/json"
+	"fmt"
 	"net/http"
 	"net/http/httptest"
+	"slices"
 	"strings"
 	"testing"
 	"time"
@@ -218,5 +220,73 @@ func TestCallMeetNotifiesPartnerOnce(t *testing.T) {
 	}
 	if got := inboxOf(t, a, you.ID); len(got) != 1 {
 		t.Fatalf("와 있는 상대에게 알렸습니다: %+v", got)
+	}
+}
+
+func TestMeetLateBeatDoesNotBringBackWhoLeft(t *testing.T) {
+	now := time.Date(2027, 1, 2, 12, 0, 0, 0, time.UTC)
+	a := newMeetApp(&now)
+	me, _ := meetUsers()
+	yours := a.Changes.Subscribe(*me.CoupleID, "your-phone", "you", false)
+	beat := func(sender string, x int) {
+		t.Helper()
+		if rec := send(a.HandleMeetBeat, http.MethodPost, me, fmt.Sprintf(`{"v":"park","x":%d,"g":700%s}`, x, sender)); rec.Code != http.StatusOK {
+			t.Fatalf("status = %d: %s", rec.Code, rec.Body)
+		}
+	}
+	leave := func(c string) {
+		t.Helper()
+		r := httptest.NewRequest(http.MethodDelete, "/?c="+c, nil)
+		rec := httptest.NewRecorder()
+		httpx.Handler(a.HandleLeaveMeet).ServeHTTP(rec, r.WithContext(context.WithValue(r.Context(), core.CtxKey{}, me)))
+		if rec.Code != http.StatusNoContent {
+			t.Fatalf("status = %d: %s", rec.Code, rec.Body)
+		}
+	}
+	got := func() []string {
+		var lines []string
+		for {
+			select {
+			case data := <-yours.Meet:
+				lines = append(lines, string(data))
+			default:
+				return lines
+			}
+		}
+	}
+	is := func(step string, want ...string) {
+		t.Helper()
+		if lines := got(); !slices.Equal(lines, want) {
+			t.Fatalf("%s: 상대가 받은 소식 = %q, want %q", step, lines, want)
+		}
+	}
+
+	beat(`,"c":"one","n":1`, 1)
+	beat(`,"c":"one","n":3`, 3)
+	is("차례대로", `{"v":"park","x":1,"g":700}`, `{"v":"park","x":3,"g":700}`)
+	beat(`,"c":"one","n":2`, 2)
+	is("늦게 닿은 앞의 자리")
+	leave("one")
+	is("나감", "null")
+	beat(`,"c":"one","n":4`, 4)
+	is("나간 뒤에 닿은 자리")
+	if at := a.meet.partnerOf(*me.CoupleID, "you", now); at != nil {
+		t.Fatalf("나간 사람이 남아 있습니다: %+v", at)
+	}
+
+	beat(`,"c":"two","n":1`, 5)
+	leave("one")
+	is("다시 들어온 뒤에 닿은 앞 화면의 나가기", `{"v":"park","x":5,"g":700}`)
+
+	// 예전 화면은 보낸 화면을 알리지 않는다.
+	beat("", 6)
+	leave("")
+	beat("", 7)
+	is("예전 화면", `{"v":"park","x":6,"g":700}`, "null", `{"v":"park","x":7,"g":700}`)
+
+	now = now.Add(meetClosedKeep + time.Second)
+	a.meet.sweep(now)
+	if len(a.meet.closed) != 0 {
+		t.Fatalf("나간 화면을 계속 들고 있습니다: %v", a.meet.closed)
 	}
 }
