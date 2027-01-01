@@ -189,6 +189,10 @@ const LATE_STOP = 0.25;
 const ONLOOK_REACH = 250;
 /** 내가 이어 하는 놀 것에 상대 캐릭터가 끼어들기까지 걸리는 시간(초) */
 const JOIN_AFTER = 1.4;
+/** 누운 사람의 앞이나 뒤로 비켜나는 거리 */
+const SPREAD_CLEAR = 52;
+/** 같은 놀 것을 쓰는 둘이 이보다 가까우면 한자리에 겹친 것이다 */
+const STAND_TAKEN = 34;
 /** 본 것에 반응하기까지 걸리는 시간(초) */
 const ONLOOK_LAG = 0.12;
 
@@ -880,7 +884,9 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   /** showing이 놀 것을 이어 쓰고 있어서 곁에서 같이 할 수 있는지 */
   const isHosting = (actor: TActor, showing: IShowing | undefined): showing is IShowing => !!showing?.show && showing.show === actor.show && showing.value !== JOINED && actor.show.isLooping;
   const joinOf = (toy: IToy) => (isMateHere() && isHosting(mate, mateShowing) && mateShowing.toy.id === toy.id ? mateShowing.routine.join : undefined);
-  const verbFor = (toy: IToy) => joinOf(toy)?.verb ?? scene.verbOf(toy);
+  /** 한 사람이 누워 있는 자리에는 같이 누울 수 없다 */
+  const isLainOn = (toy: IToy) => isMateHere() && mateShowing?.toy.id === toy.id && mateShowing.show === mate.show && !!mate.show && !!mateShowing.routine.spread;
+  const verbFor = (toy: IToy) => joinOf(toy)?.verb ?? (isLainOn(toy) ? undefined : scene.verbOf(toy));
 
   /** 놀 것을 쓰는 host의 뒤쪽 곁. 손이 얼레에 닿고 몸은 겹치지 않는 만큼 떨어져서, 가리지 않게 조금 앞에 선다 */
   const joinStandOf = (host: TActor, guest: TActor, toy: IToy, back: (side: -1 | 1) => number): ISpotAt => {
@@ -914,6 +920,29 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       const isLeft = (showing.value === JOINED || showing.isGuest) && !(isHosting(host, hosted) && hosted.toy.id === toy.id);
       if (isLeft || routine.isOver?.(scene.states()[toy.id] ?? 0)) showing.show.finish();
     }
+  };
+
+  /** 누워서 하는 안무의 몸이 놓이는 데에 가만히 서 있으면 뒤로 비켜난다. 들어와 있는 상대는 제 화면에서 비킨다 */
+  const clearSpread = () => {
+    for (const [host, showing, other, isSeated] of [[mate, mateShowing, me, !!mySeat], [me, myShowing, mate, isMateLive || !!mateSeat]] as const) {
+      const spread = showing?.show === host.show ? showing?.routine.spread : undefined;
+      if (!spread || isSeated || other.isSeated || other.act || other.isWalking || other.mode !== "free" || (other === me && (push.dx || push.dy))) continue;
+      const scale = scaleAt(venue, host.ground) * host.stature;
+      const [side, dx, dg] = [showing!.toy.x >= host.x ? 1 : -1, other.x - host.x, other.ground - host.ground];
+      if (side * dx < -24 * scale || side * dx > spread * scale || Math.abs(dg) > SPREAD_CLEAR * 0.8) continue;
+      const [behind, front] = [-1, 1].map(way => fitTo(venue, other.x, host.ground + way * SPREAD_CLEAR)) as [ISpotAt, ISpotAt];
+      other.walkTo(Math.abs(behind.ground - host.ground) > SPREAD_CLEAR * 0.8 ? behind : front, undefined, true, venue.pace * 0.7);
+    }
+  };
+
+  /** 둘이 거의 같은 때에 같은 자리에서 시작했으면, 비키기로 한 쪽이 손이 닿기 전에 남은 자리로 옮겨 다시 한다 */
+  const yieldSpot = (id: string) => {
+    if (!input?.givesWay || !me.show || me.show.isHit || !myShowing || myShowing.toy.id !== id || myShowing.value === JOINED || distanceOf(spotOf(me), spotOf(mate)) > STAND_TAKEN) return;
+    const { toy } = myShowing;
+    const routine = routineOf(venueId, id);
+    me.settle(myWorld);
+    myShowing = undefined;
+    if (routine) playRoutine(toy, routine);
   };
 
   const playRoutine = (toy: IToy, routine: IRoutine) => {
@@ -975,7 +1004,10 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     const at = mateLast ? { x: mateLast.x, ground: mateLast.g } : spotOf(mate);
     const showing = showingOf("mate", toy, routine, value, at);
     mateShowing = showing;
-    const start = () => perform("mate", showing, value);
+    const start = () => {
+      perform("mate", showing, value);
+      yieldSpot(id);
+    };
     // 상대 캐릭터는 받은 자리를 조금 늦게 따라와서, 다 온 뒤에 시작해야 놀 것에서 떨어진 채로 손을 뻗지 않는다.
     const gap = distanceOf(spotOf(mate), at);
     if (gap > 10 && gap < 700) mate.walkTo(at, start, true, clamp(gap / 0.25, 140, 460));
@@ -1348,6 +1380,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       const [mover, other] = isMateLive ? [me, mate] : [mate, me];
       if (isFree(mover)) mover.walkTo(besideOf(venue, spotOf(mover), spotOf(other), gapOf(isLinked ? LINK_GAP : ASIDE_GAP), Math.random() < 0.5 ? -1 : 1), undefined, true, venue.pace * 0.6);
     }
+    if (here && !iris) clearSpread();
     if (isLinked) {
       // 손을 잡은 상대가 다른 장소로 가면 조이스틱을 놓고 있을 때 따라간다. 한동안 못 따라가면 손을 놓는다.
       awayFor = here ? 0 : awayFor + dt;

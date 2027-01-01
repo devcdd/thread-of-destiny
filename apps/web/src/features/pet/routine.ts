@@ -224,6 +224,8 @@ export interface IRoutine {
   stand?: IRoutineStand;
   /** 손이 닿는 데서 바로 하는 안무에서, 놀 것 뒤로 이만큼(장소 좌표)까지만 물러나 선다. 더 뒤에 서면 그 앞에 놓인 것이 얼굴을 가린다 */
   behind?: number;
+  /** 누워서 놀 것 쪽으로 차지하는 길이(캐릭터 좌표). 그 안에 서 있던 사람은 비켜난다 */
+  spread?: number;
   /** 결과 값을 선 자리에 맞춰 고른다. 비우면 놀 것의 roll을 쓴다 */
   roll?: (from: { x: number; ground: number; scale: number }, toy: { x: number; ground: number }, random: () => number) => number;
   /** 놀 것의 가운데가 아닌 데를 겨누면 그 바닥. 이 자리가 있는 쪽이 near다 */
@@ -242,11 +244,11 @@ export interface IRoutine {
   calm?: readonly [from: number, to: number];
   /** 곁에 가만히 있는 사람이 하는 반응. 먼저 적은 것이 앞서고, 적지 않은 사이에는 쳐다본다 */
   onlook?: readonly IOnlookCue[];
-  play: (moves: IMoves) => void;
-  /** 모래성을 쌓는 단계나 불을 켜고 끄는 것처럼 놀 것의 값마다 하는 동작이 다르면, 그 값에서 달라지는 것 */
   /** 비 오는 날 우산을 두는 데. 비우면 어깨에 걸친다. 두 팔을 머리 위로 들거나 긴 것을 휘두르거나 누울 때는 뒤에 펴 둔다 */
   umbrella?: "aside";
-  by?: (value: number) => Partial<Pick<IRoutine, "seconds" | "hit" | "busy" | "loop" | "onlook" | "play">>;
+  play: (moves: IMoves) => void;
+  /** 모래성을 쌓는 단계나 불을 켜고 끄는 것처럼 놀 것의 값마다 하는 동작이 다르면, 그 값에서 달라지는 것 */
+  by?: (value: number) => Partial<Pick<IRoutine, "seconds" | "hit" | "busy" | "loop" | "spread" | "onlook" | "play">>;
 }
 
 /** 상대가 하는 데 끼어든 안무의 값. 놀 것에는 아무 효과도 내지 않고, 상대가 마치면 같이 마친다 */

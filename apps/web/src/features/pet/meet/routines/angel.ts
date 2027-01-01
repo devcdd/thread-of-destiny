@@ -86,7 +86,8 @@ const make: Pick<IRoutine, "seconds" | "hit" | "onlook" | "play"> = {
 const KICKS = [0.56, 1.04, 1.52] as const;
 
 /** 눈 덮기. 선 채로 발끝으로 눈을 끌어다 세 번 덮고, 발로 콩콩 다진다 */
-const cover: Pick<IRoutine, "seconds" | "hit" | "onlook" | "play"> = {
+const cover: Pick<IRoutine, "seconds" | "hit" | "spread" | "onlook" | "play"> = {
+  spread: undefined,
   seconds: 2.9,
   hit: KICKS[1],
   onlook: [],
@@ -121,4 +122,4 @@ const cover: Pick<IRoutine, "seconds" | "hit" | "onlook" | "play"> = {
 };
 
 /** 누우면 머리가 오른쪽으로 가서, 자국의 발치인 왼쪽에 선다 */
-export const angel: IRoutine = { ...make, stand: { out: 88, from: -1 }, busy: LIE.stand, by: value => (value > 0 ? make : cover) };
+export const angel: IRoutine = { ...make, stand: { out: 88, from: -1 }, umbrella: "aside", spread: 205, busy: LIE.stand, by: value => (value > 0 ? make : cover) };

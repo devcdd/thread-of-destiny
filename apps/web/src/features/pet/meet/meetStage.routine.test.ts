@@ -48,6 +48,9 @@ const run = (seconds: number) => {
   }
 };
 
+const WEATHER = { kind: "clear", night: false } as const;
+const SETTING = { me: LOOK, mate: LOOK, names: { me: "나", mate: "상대" }, givesWay: false, homes: { mine: DEFAULT_HOME, partner: DEFAULT_HOME, ours: EMPTY_ROOM }, weather: { mine: WEATHER, partner: WEATHER }, isLoaded: true };
+
 const open = (venue: TOutdoorId, at: ISpotAt, { isStill = false, look = LOOK } = {}) => {
   const from = actors.length;
   const sent: TMeetEvent[] = [];
@@ -56,8 +59,7 @@ const open = (venue: TOutdoorId, at: ISpotAt, { isStill = false, look = LOOK } =
   const { spawn } = OUTDOORS[venue];
   OUTDOORS[venue].spawn = at;
   const stage = createMeetStage(stubCanvas(), { onHud: hud => (screen.hud = hud), onSend: event => sent.push(event), onFlush() {}, onCare() {}, onHaptic() {}, onUse, onMateFind() {}, onWrite() {} }, venue, isStill, false);
-  const weather = { kind: "clear", night: false } as const;
-  stage.set({ me: look, mate: LOOK, names: { me: "나", mate: "상대" }, givesWay: false, homes: { mine: DEFAULT_HOME, partner: DEFAULT_HOME, ours: EMPTY_ROOM }, weather: { mine: weather, partner: weather }, isLoaded: true } as never);
+  stage.set({ ...SETTING, me: look } as never);
   OUTDOORS[venue].spawn = spawn;
   const [me, mate] = actors.slice(from) as [TActor, TActor];
   // 그리지 않는 시험에서는 동그란 화면이 열릴 때까지 오래 걸린다.
@@ -550,5 +552,30 @@ describe("둘이 같이 쓸 때", () => {
 
   it("놀 것에서는 멀어도 쓰고 있는 상대의 바로 곁이면 같이 할 수 있다", () => {
     expect(openBeside("camp", "guitar", -134).hud?.verb).toBe("같이 노래하기");
+  });
+
+  it("거의 같은 때에 같은 낚싯대를 눌렀으면 비키기로 한 쪽이 건너편으로 옮기고, 한 일은 한 번만 센다", () => {
+    const { x, ground } = toyOf("lake", "fish");
+    const screen = open("lake", { x: x - 120, ground: ground + 40 });
+    screen.stage.set({ ...SETTING, givesWay: true } as never);
+    startUse(screen, "fish");
+    const mine = screen.me.x;
+    run(0.3);
+    screen.stage.remote({ v: "lake", x: mine, g: screen.me.ground }, [{ k: "toy", id: "fish", v: 1 }]);
+    run(4);
+    expect(screen.mate.act).toBe("perform");
+    expect(screen.me.act).toBe("perform");
+    expect(Math.abs(screen.me.x - screen.mate.x)).toBeGreaterThan(100);
+    run(10);
+    expect(screen.onUse).toHaveBeenCalledTimes(1);
+  });
+
+  it("눈 천사를 만들려고 눕는 자리에 서 있으면 비켜난다", () => {
+    const { x, ground } = toyOf("snow", "angel");
+    const screen = open("snow", { x: x + 40, ground });
+    screen.stage.remote({ v: "snow", x: x - 80, g: ground }, [{ k: "toy", id: "angel", v: 1 }]);
+    run(1.1);
+    expect(Math.abs(screen.me.ground - screen.mate.ground)).toBeGreaterThan(40);
+    expect(screen.hud?.verb).not.toBe("눈 천사 만들기");
   });
 });
