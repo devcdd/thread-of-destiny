@@ -3,6 +3,7 @@ import { useTellPetTaskMutation } from "@/features/pet/mutations";
 import { usePetTasks } from "@/features/pet/queries";
 import { isTaskAt, isTaskDone, taskKeyOf, type ITask, type TToldTask } from "@/features/pet/tasks";
 import { useTaskCards } from "@/features/pet/useTaskCards";
+import { findKindAt } from "./finds";
 import type { IMeetEvents, IMeetHud, TMeetEvent } from "./meetStage";
 import type { useFinding } from "./useFinding";
 
@@ -44,6 +45,8 @@ export const useMeetTasks = ({ hud: { venue, mateAt, isLinked }, finding, isCove
     tell,
     /** 지금 들어선 장소에서 할 수 있는 할 일. 잠깐 뒤에 사라진다 */
     notice: notice && isTaskAt(notice, venue, mateAt) ? notice : undefined,
+    /** 줍도감에 넣을 것 찾기는 장소마다 하는 일이 달라서 이곳에서 찾는 방법을 덧붙인다 */
+    noticeHint: notice?.kind === "find" ? findKindAt(venue)?.hint : undefined,
     onUse: ((at, toy, value, isUndo) => {
       finding.use(at, toy, value);
       if (!isUndo) tell({ kind: "toy", venue: at, toy });
