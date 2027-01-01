@@ -2,6 +2,7 @@ import { useState, type ReactNode } from "react";
 import { CHAT_SIZES, type TChatSize } from "@/features/chat/chatSize";
 import { CAPTION_SIZES, sortWorkEvents, updateWorkMode, useWorkMode } from "@/features/chat/workMode";
 import { haptic } from "@/shared/lib/haptics";
+import { IS_FINE_POINTER } from "@/shared/lib/shell";
 import { BottomSheet } from "@/shared/ui/BottomSheet";
 import { Toggle } from "@/shared/ui/Toggle";
 import { BackIcon, ChevronIcon, cx, Segmented, TAP_AREA_Y } from "@/shared/ui/ui";
@@ -33,7 +34,7 @@ const WorkSettings = ({ onBack, onEditEvents }: { onBack: () => void; onEditEven
   return (
     <>
       <h2 className="mb-3">
-        <button type="button" autoFocus onClick={onBack} className={cx("-ml-1.5 flex items-center gap-1 rounded-full py-1 pr-3 pl-1.5 text-muted outline-offset-2 hover:text-ink active:opacity-60", TAP_AREA_Y)}>
+        <button type="button" autoFocus={IS_FINE_POINTER} onClick={onBack} className={cx("-ml-1.5 flex items-center gap-1 rounded-full py-1 pr-3 pl-1.5 text-muted outline-offset-2 hover:text-ink active:opacity-60", TAP_AREA_Y)}>
           <BackIcon />
           <span className="font-bold text-ink">업무모드 설정</span>
           <span className="sr-only">, 채팅 설정으로 돌아가기</span>
