@@ -223,11 +223,11 @@ export const FARM: ILayout = {
   ],
   fronts: () => [
     grow(<Bush k={1.5} />, 200, FRONT_EDGE),
-    grow(<Sunflower k={1.9} />, 560, FRONT_EDGE),
-    grow(<Sunflower k={1.6} />, 640, FRONT_EDGE),
+    grow(<Sunflower k={1.25} />, 560, FRONT_EDGE),
+    grow(<Sunflower k={1.05} />, 640, FRONT_EDGE),
     grow(<Bush leaf="#9ccf9a" k={1.6} />, 1000, FRONT_EDGE),
     ...posy(1290, ["#f6cf5f", "#e8695a", "#ffffff"]),
-    grow(<Sunflower k={1.8} />, 1790, FRONT_EDGE),
+    grow(<Sunflower k={1.2} />, 1790, FRONT_EDGE),
     grow(<Bush k={1.4} />, 1960, FRONT_EDGE),
   ],
   lanterns: [

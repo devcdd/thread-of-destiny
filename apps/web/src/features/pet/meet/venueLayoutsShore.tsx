@@ -86,7 +86,7 @@ export const HARBOR: ILayout = {
   fronts: () => [
     stand(<Rock k={1.8} />, 180, FRONT_EDGE),
     stand(<Rock k={1.4} />, 640, FRONT_EDGE),
-    stand(<Buoy />, 1040, 1010),
+    stand(<Buoy />, 1010, 884),
     stand(<Rock k={1.6} />, 1420, FRONT_EDGE),
     stand(<Rock k={1.7} />, 2010, FRONT_EDGE),
   ],

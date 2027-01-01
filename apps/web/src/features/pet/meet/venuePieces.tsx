@@ -227,6 +227,18 @@ export const drawNear = (ctx: CanvasRenderingContext2D, kiln: TStillKiln, piece:
   ctx.restore();
 };
 
+/** 가장 낮은 것과 가장 높은 것이 화면 아래에서 올라오는 높이를 화면 높이에 견준 값. 앞에 선 발(camera의 FEET.front)보다 낮아야 캐릭터를 가리지 않는다 */
+const PEEK = [0.05, 0.105] as const;
+/** 이만큼 크게 그린 것부터 가장 높이 올라온다 */
+const PEEK_TALL = 170;
+
+/** 화면 아래 끝에 윗부분만 걸치게 놓는다. 바닥의 한 자리에 두면 화면마다 보이는 아래 끝이 달라서, 뒤에 서면 사라지고 앞에 서면 다리를 가린다 */
+export const peekIn = (piece: IPiece, tall: number, view: ISceneView): IPiece => {
+  const near = tall * NEAR_SCALE;
+  const rise = (view.bottom - view.top) * (PEEK[0] + (PEEK[1] - PEEK[0]) * Math.min(1, near / PEEK_TALL));
+  return { ...piece, y: view.bottom + near - Math.min(rise, near * 0.85) };
+};
+
 export const isSeen = (piece: IPiece, view: ISceneView) => !piece.isHidden && piece.right > view.left - 8 && piece.left < view.right + 8;
 
 export const scatter = (count: number, seed: number, area: ISceneView, isFree: (x: number, y: number) => boolean = () => true) => {

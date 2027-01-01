@@ -1,5 +1,5 @@
 import { type ILife, type IWorld } from "@/features/pet/actor";
-import type { IPoint } from "@/features/pet/ink";
+import { boxOf, type IPoint } from "@/features/pet/ink";
 import type { IStageExtra, IStagePlaced } from "@/features/pet/painter";
 import type { IRoom, IRoomLook } from "@/features/pet/room/roomPlan";
 import { isLampTime, whenOf, type TRoom, type TSky, type TWhen } from "@/features/pet/stageRoom";
@@ -15,7 +15,7 @@ import { seeded } from "./random";
 import { Ball, GroundLantern, LAMP_GLASS_Y, LANTERN_FLAME_Y } from "./venueArt";
 import { FRONT_EDGE } from "./venueLayout";
 import { LAYOUTS } from "./venueLayouts";
-import { BAKE_RATIO, drawCast, drawNear, drawPiece, glow, isSeen, runsOf, stand, type IDrawable, type IGlow, type ILook, type ISceneView } from "./venuePieces";
+import { BAKE_RATIO, drawCast, drawNear, drawPiece, glow, isSeen, peekIn, runsOf, stand, type IDrawable, type IGlow, type ILook, type ISceneView } from "./venuePieces";
 import type { IProp, IToyPlay } from "./venueProps";
 import { DEPTH, fitTo, type ISpotAt, type IToy, type IVenue, type TOutdoorId, type TTouchPart } from "./venues";
 
@@ -177,6 +177,7 @@ const createOutdoor = (venue: IVenue, look: ILook, isStill: boolean): IScene => 
   const isLampOn = isLampTime(look.sky);
   const stands = [...layout.stands(look), ...lanterns.map(({ x, ground }) => stand(<GroundLantern isLit={isLampOn} />, x, ground, 11))];
   const fronts = layout.fronts();
+  const talls = new Map(fronts.map(piece => [piece, -boxOf(piece.runs.flatMap(({ inks }) => inks)).top]));
   const hangs = layout.hangs?.() ?? [];
   const boats = layout.boats?.(look) ?? [];
   const still = [...stands, ...flats, ...fronts, ...hangs, ...boats.map(({ piece }) => piece)];
@@ -463,7 +464,7 @@ const createOutdoor = (venue: IVenue, look: ILook, isStill: boolean): IScene => 
     drawFront(ctx, view) {
       for (const prop of props) prop.front?.(ctx, view);
       for (const piece of fronts) {
-        if (piece.ground >= FRONT_EDGE) drawNear(ctx, kiln, piece, view, air);
+        if (piece.ground >= FRONT_EDGE) drawNear(ctx, kiln, peekIn(piece, talls.get(piece)!, view), view, air);
         else if (isSeen(piece, view)) drawPiece(ctx, kiln, piece, air);
       }
       for (const piece of hangs) drawNear(ctx, kiln, piece, view, air, true);

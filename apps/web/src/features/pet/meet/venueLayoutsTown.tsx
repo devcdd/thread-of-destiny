@@ -132,9 +132,8 @@ export const BEACH: ILayout = {
   fronts: () => [
     stand(<Rock k={1.9} />, 170, FRONT_EDGE),
     grow(<Fern k={2.1} />, 560, FRONT_EDGE),
-    stand(<Starfish />, 620, 990),
+    stand(<Starfish />, 620, 884),
     stand(<Rock k={1.4} />, 980, FRONT_EDGE),
-    stand(<Shell />, 1180, 960),
     grow(<Fern k={2.3} />, 1420, FRONT_EDGE),
     stand(<Rock k={1.5} />, 1720, FRONT_EDGE),
     stand(<Rock k={1.7} />, 2060, FRONT_EDGE),
