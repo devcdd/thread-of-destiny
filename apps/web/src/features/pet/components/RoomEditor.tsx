@@ -3,6 +3,8 @@ import { FURNITURE_LABELS, HOME_LABELS } from "@/features/pet/home";
 import { createRoomBoard, type TRoomBoard } from "@/features/pet/room/roomBoard";
 import { freeSpotOf, leftOf, movedTo, placeOf, removalOf, withLook, type IRoom, type IRoomEdit, type IRoomPlan, type TPlace } from "@/features/pet/room/roomPlan";
 import type { TSheetPhase } from "@/features/pet/sheetPhase";
+import { petSound } from "@/features/pet/sound/player";
+import { OWN_SOUND } from "@/features/pet/sound/usePetSound";
 import type { TSky } from "@/features/pet/stageRoom";
 import { FULL_VIEW_MS } from "@/features/pet/useFullView";
 import { itemId, splitItem } from "@/features/pet/wardrobe";
@@ -128,7 +130,16 @@ export const RoomEditor = ({
       canvas,
       () => trayRef.current,
       () => barRef.current,
-      { onSelect: setSelectedId, onEdit: change => editRef.current(change), onHaptic: haptic, onDrag: setDrag, onZoom: setIsWhole },
+      {
+        onSelect: setSelectedId,
+        onEdit: change => {
+          editRef.current(change);
+          petSound.play(change.remove ? "whisk" : "thud");
+        },
+        onHaptic: haptic,
+        onDrag: setDrag,
+        onZoom: setIsWhole,
+      },
       reducesMotion(),
     );
     boardRef.current = board;
@@ -159,10 +170,12 @@ export const RoomEditor = ({
   const remove = () => {
     if (!selected) return;
     boardRef.current?.select(undefined);
+    petSound.play("whisk");
     change(removalOf(plan, room.items, selected.id));
   };
   const add = (name: string) => {
     const id = idOf(name);
+    petSound.play("thud");
     change({ put: [{ id, name, flip: false, ...freeSpotOf(plan, room.items, name, boardRef.current!.middle) }] });
     // 바뀐 방을 판이 받은 뒤라야 놓은 자리를 안다.
     requestAnimationFrame(() => boardRef.current?.select(id));
@@ -173,6 +186,7 @@ export const RoomEditor = ({
     const next = placed[(placed.findIndex(item => item.id === selectedId) + 1) % placed.length];
     if (next) boardRef.current?.select(next.id);
     haptic("selection");
+    petSound.play("tap");
   };
 
   const keys = useRef<(event: KeyboardEvent) => void>(undefined);
@@ -249,7 +263,7 @@ export const RoomEditor = ({
             뒤집기
           </button>
           <span className="my-2.5 w-px bg-[#4a332b]/20" aria-hidden />
-          <button type="button" onClick={remove} className="flex h-11 items-center gap-1.5 rounded-full pr-3.5 pl-3.5 active:bg-[#4a332b]/10">
+          <button type="button" {...OWN_SOUND} onClick={remove} className="flex h-11 items-center gap-1.5 rounded-full pr-3.5 pl-3.5 active:bg-[#4a332b]/10">
             <PutAwayIcon />
             치우기
           </button>
@@ -355,6 +369,7 @@ const FurnitureTray = ({
           <button
             key={name}
             type="button"
+            {...OWN_SOUND}
             aria-label={isAllPlaced ? `${FURNITURE_LABELS[name]}, 다 놓았어요. 방에서 찾기` : `${FURNITURE_LABELS[name]} 놓기, ${isGift ? "받은 선물이에요" : `${left}개 남음`}`}
             onPointerDown={event => {
               if (event.pointerType !== "mouse" || event.button === 0) press.current = { pointerId: event.pointerId, x: event.clientX, y: event.clientY, isTaken: false };
