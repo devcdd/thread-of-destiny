@@ -14,7 +14,7 @@ const GAMES: readonly { kind: TMinigame; Icon: ComponentType<{ className?: strin
 
 const labelWithObject = (kind: TMinigame) => josa(MINIGAME_LABELS[kind], "을", "를");
 
-/** 무슨 게임을 할지 고르는 시트. 상대가 만나기에 없으면 고르는 대신 부르게 한다 */
+/** 무슨 게임을 할지 고르는 시트. 상대가 만나기에 없으면 상대 캐릭터와 하거나 상대를 부른다 */
 export const MinigameSheet = ({
   partnerName,
   isMateIn,
@@ -34,17 +34,16 @@ export const MinigameSheet = ({
     {close => (
       <div className="flex flex-col gap-2.5 px-1 pt-1 pb-1">
         <h2 className="px-1 text-[1.05rem] font-bold">무슨 게임을 할까요</h2>
-        {!isMateIn && <p className="px-1 pb-1 text-[0.85rem] text-muted">{josa(partnerName, "이", "가")} 만나기에 들어오면 같이 할 수 있어요.</p>}
+        {!isMateIn && <p className="px-1 pb-1 text-[0.85rem] break-keep text-muted">지금은 {josa(partnerName, "이", "가")} 만나기에 없어서 {partnerName} 캐릭터와 해요.</p>}
         {GAMES.map(({ kind, Icon, rule }) => (
           <button
             key={kind}
             type="button"
-            disabled={!isMateIn}
             onClick={() => {
               onPick(kind);
               close();
             }}
-            className="game-tile flex items-center gap-3 game-corner px-3 py-2.5 text-left transition-transform active:translate-y-0.5 disabled:opacity-50"
+            className="game-tile flex items-center gap-3 game-corner px-3 py-2.5 text-left transition-transform active:translate-y-0.5"
           >
             <Icon className="size-14 shrink-0" />
             <span className="min-w-0">

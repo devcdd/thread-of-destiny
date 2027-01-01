@@ -103,7 +103,7 @@ export const MinigamePanel = ({
         <Player name={names.me} spec={specs.me} game={game} isMine />
         <p aria-live="polite" className="shrink-0 px-1 text-center">
           <span className={cx("block text-[0.95rem] leading-tight font-bold", outcome && "text-[1.05rem] motion-safe:animate-[combo-pop_300ms_ease-out]")}>
-            {outcome ? OUTCOMES[outcome] : !isMateIn ? "자리 비움" : isMine ? "내 차례" : "상대 차례"}
+            {outcome ? OUTCOMES[outcome] : !isMateIn && !game.solo ? "자리 비움" : isMine ? "내 차례" : "상대 차례"}
           </span>
           {mine + theirs > 0 && (
             <span className="block text-[0.72rem] leading-tight text-ink/75 tabular-nums">
@@ -141,7 +141,7 @@ export const MinigamePanel = ({
               <span className="pr-2 text-[0.85rem] text-muted">대답을 기다려요</span>
             ) : (
               <span className="flex min-w-0 items-center gap-2">
-                <span className="text-right text-[0.85rem] leading-tight font-bold break-keep">{josa(MINIGAME_LABELS[invite.kind], "을", "를")} 또 하재요</span>
+                <span className="text-right text-[0.85rem] leading-tight font-bold break-keep">{josa(MINIGAME_LABELS[invite.kind], "을", "를")} {game.solo ? "하재요" : "또 하재요"}</span>
                 <button type="button" className={STRONG} disabled={isPending} onClick={onAccept}>
                   좋아요
                 </button>
@@ -181,7 +181,7 @@ export const MinigamePanel = ({
       {isQuitting && (
         <ConfirmDialog
           title="게임을 그만할까요?"
-          description="지금 하던 판이 두 사람 모두에게서 사라져요."
+          description={game.solo ? "지금 하던 판이 사라져요." : "지금 하던 판이 두 사람 모두에게서 사라져요."}
           confirmLabel="그만하기"
           cancelLabel="계속하기"
           tone="neutral"

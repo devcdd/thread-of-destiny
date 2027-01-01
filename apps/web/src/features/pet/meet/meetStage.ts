@@ -251,6 +251,12 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   /** 조이스틱이 지금 미는 방향. 장소를 옮기는 동안에는 걷지 않다가, 도착하면 쥐고 있던 대로 이어서 걷는다 */
   let push = { dx: 0, dy: 0 };
   let isMateNear = false;
+  /** 혼자 노는 상대와 하는 미니게임의 판이 펴져 있는지 */
+  let hasPlaymate = false;
+  /** 그 상대를 내 옆으로 데려와야 하는지 */
+  let isPlaymateDue = false;
+  /** 미니게임을 하려고 제집이 아닌 데로 데려온 상대인지 */
+  let isMateGuest = false;
   /** 혼자 노는 상대가 내 곁에서 다음 몸짓을 할 때 */
   let fidgetAt = 0;
   /** 손을 잡은 상대가 다른 장소에 가 있은 시간(초) */
@@ -416,6 +422,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     isMateLeading = false;
     setLinked(false);
     mateAt = "partnerHome";
+    isMateGuest = false;
+    isPlaymateDue = hasPlaymate;
     mate.setDriven(false);
     mateSeat = undefined;
     if (venueId === "partnerHome" && venue.rest) {
@@ -473,13 +481,38 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         settleMate();
         const beside = fitTo(venue, at.x - LINK_GAP, at.ground);
         mate.moveTo(beside.x, beside.ground);
-      } else if (to === "partnerHome" && venue.rest && mateAt === "partnerHome") {
-        mate.settle(mateWorld);
-        mate.moveTo(venue.rest.x, venue.rest.ground);
+      } else {
+        // 데려온 상대를 그대로 두면 상대 집에 가도 아무도 없다.
+        if (isMateGuest) mateAt = "partnerHome";
+        if (to === "partnerHome" && venue.rest && mateAt === "partnerHome") {
+          mate.settle(mateWorld);
+          mate.moveTo(venue.rest.x, venue.rest.ground);
+        }
       }
+      isMateGuest = false;
     }
     events.onFlush();
     if (isMateLive && isMateHere()) events.onSend({ k: "sync", s: scene.states() });
+  };
+
+  /** 혼자 노는 상대를 내 옆에 세운다. 같은 장소에 있으면 걸어오고, 화면이 닫혀 있거나 다른 장소에 있으면 바로 옮긴다 */
+  const bringMate = () => {
+    isPlaymateDue = false;
+    const wasHere = isMateHere();
+    if (wasHere && isLinked) return;
+    const gap = gapOf(ASIDE_GAP);
+    // 양갈래처럼 넓은 머리가 앞에 오면 옆 사람 얼굴을 가려서, 머리가 덜 나온 쪽이 반걸음 앞에 선다.
+    const ahead = gap * (amSlimmer ? -0.08 : 0.08);
+    const isBeside = wasHere && !mate.isSeated && Math.abs(mate.x - me.x) > gap * 0.8 && distanceOf(spotOf(me), spotOf(mate)) < gap * 1.3;
+    if (isBeside && (mate.ground - me.ground) * ahead > 0) return;
+    const beside = besideOf(venue, spotOf(wasHere ? mate : me), spotOf(me), gap, 1);
+    const at = fitTo(venue, beside.x, beside.ground + ahead);
+    if (wasHere && !iris) return mate.walkTo(at, undefined, true, venue.pace, detourOf(venue, spotOf(mate), at));
+    if (!wasHere) isMateGuest = venueId !== "partnerHome";
+    mateAt = venueId;
+    settleMate();
+    mate.moveTo(at.x, at.ground);
+    if (!iris) marks.emit("sparkle", at.x, at.ground - 60);
   };
 
   /** 화면을 닫은 채 지금 장소의 그림을 굽는다 */
@@ -783,6 +816,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       }
     }
 
+    if (isPlaymateDue && !isMateLive && input.mate && !me.isWalking && (!iris || iris.held !== undefined)) bringMate();
     const here = isMateHere();
     const apart = here ? distanceOf(spotOf(me), spotOf(mate)) : Infinity;
     const gap = gapOf(LINK_GAP);
@@ -792,15 +826,17 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     isMateNear = apart < (wasNear ? FAR : NEAR);
     if (!isMateLive && here) {
       // 혼자 노는 상대는 내가 곁에 있거나 손을 잡은 동안 딴 데로 가지 않고 나를 본다. 버튼을 누르려는 사이에 가 버리지 않게 한다.
-      const isKept = isMateNear || isLinked;
+      const isKept = isMateNear || isLinked || hasPlaymate;
       mate.setDriven(isKept);
       if (isMateNear && !wasNear) {
-        if (mate.isWalking) mate.settle(mateWorld);
+        // 게임을 하러 내 옆으로 걸어오는 중이면 다 와서 선다.
+        if (mate.isWalking && !hasPlaymate) mate.settle(mateWorld);
         fidgetAt = time + 5;
       }
       if (isKept && !mate.act && !mate.isWalking) {
         mate.lookAt(me.place.x, me.place.y - 90 * scaleAt(venue, me.ground), 0.4);
-        if (!isStill && !isLinked && time > fidgetAt) {
+        // 게임을 하는 동안에는 폴짝 뛰는 것이 짝을 맞힌 반응이라서 까닭 없이 뛰지 않는다.
+        if (!isStill && !isLinked && !hasPlaymate && time > fidgetAt) {
           fidgetAt = time + 5 + Math.random() * 4;
           mate.begin(Math.random() < 0.5 ? "hop" : "wave", undefined, sideTo(mate, me));
         }
@@ -880,7 +916,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         if (isTrailing) keepBeside(me, mate, isPulled ? mateDrift : { x: 0, ground: 0 });
       }
     }
-    if (!isMateLive && here && !isLinked && apart < NEAR && time - greetedAt > 40 && mate.mode === "free" && !mate.act) {
+    if (!isMateLive && here && !isLinked && !hasPlaymate && apart < NEAR && time - greetedAt > 40 && mate.mode === "free" && !mate.act) {
       greetedAt = time;
       mate.begin("wave", undefined, sideTo(mate, me));
     }
@@ -925,6 +961,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     ...(isSoaking ? { eyes: "smile", flushed: true } : {}),
     ...(actor.face ? FACES[actor.face] : {}),
     ...(actor.act === "kiss" ? { eyes: "smile", mouth: "open" } : {}),
+    ...(actor.act === "sulk" ? { eyes: "angry", mouth: "frown" } : {}),
   });
   const isSoaking = (held: typeof mySeat) => !!held?.isDown && held.seat.kind === "bath";
 
@@ -1119,6 +1156,11 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       isClose = next;
       wake();
     },
+    /** 상대 캐릭터와 혼자 하는 미니게임의 판을 펴고 접을 때 부른다. 펴져 있는 동안 상대 캐릭터가 내 옆에 서 있다 */
+    setPlaymate(next: boolean) {
+      hasPlaymate = isPlaymateDue = next;
+      wake();
+    },
     /** 미니게임을 시작할 때 상대와 나란히 선다. 둘 다 부르면 자리가 엇갈려서 한 사람의 화면에서만 부른다 */
     gather() {
       if (!input?.me || iris || !isMateHere() || mySeat || me.mode !== "free") return;
@@ -1195,7 +1237,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       const actor = who === "me" ? me : mate;
       if (!input || iris || actor.isSeated || actor.mode !== "free" || (who === "mate" && !isMateHere())) return;
       actor.settle(who === "me" ? myWorld : mateWorld);
-      actor.begin(name);
+      // 삐지면 상대를 등지고 돌아선다.
+      actor.begin(name, undefined, isMateHere() ? sideTo(actor, who === "me" ? mate : me) : 1);
       wake();
     },
     duo,
@@ -1299,6 +1342,10 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     }),
     get isMoving() {
       return me.isWalking;
+    },
+    /** 상대가 만나기에 들어와 있는지 */
+    get isMateLive() {
+      return isMateLive;
     },
   };
 };

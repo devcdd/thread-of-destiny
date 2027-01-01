@@ -59,7 +59,7 @@ interface IScreen {
 const SLIM = sanitizeCharacter(undefined);
 const WIDE = { ...SLIM, back: ["twintail", SLIM.hair[1]] as ICharacterSpec["back"] };
 
-const open = (venue: "market" | "partnerHome" | "ourRoom", givesWay: boolean, looks: [ICharacterSpec, ICharacterSpec] = [SLIM, SLIM]): IScreen => {
+const open = (venue: "market" | "partnerHome" | "myHome" | "ourRoom", givesWay: boolean, looks: [ICharacterSpec, ICharacterSpec] = [SLIM, SLIM]): IScreen => {
   const from = actors.length;
   const screen = { hud: undefined, queue: [], sentAt: -Infinity, sent: "" } as unknown as IScreen;
   screen.stage = createMeetStage(stubCanvas(), { onHud: hud => (screen.hud = hud), onSend: event => screen.queue.push(event), onFlush() {}, onCare() {}, onHaptic() {}, onUse() {}, onMateFind() {} }, venue, false, false);
@@ -349,5 +349,69 @@ describe("혼자 노는 상대와 손잡고 걷기", () => {
       expect(Math.abs(apartOn(screen) - gap), `${dir}`).toBeLessThan(gap * 0.12);
       expect(Math.sign(screen.mate.x - screen.me.x)).toBe(side);
     }
+  });
+});
+
+describe("상대 캐릭터와 혼자 하는 미니게임", () => {
+  const run = (seconds: number, each?: () => void) => {
+    for (let i = 0; i < seconds * 60; i += 1) {
+      step();
+      each?.();
+    }
+  };
+  /** 얼굴을 가리지 않게 옆으로 떨어져 나란히 서 있는지 */
+  const expectBeside = ({ me, mate }: IScreen) => {
+    const scale = me.place.scale ?? 1;
+    expect(Math.abs(me.x - mate.x) / scale).toBeGreaterThan(110);
+    expect(Math.abs(me.x - mate.x) / scale).toBeLessThan(190);
+    expect(Math.abs(me.ground - mate.ground)).toBeLessThan(50);
+  };
+
+  it("판을 펴면 집 안을 돌아다니던 상대 캐릭터가 옆에 와서 서 있고, 결과에 반응한다", () => {
+    const screen = open("partnerHome", true);
+    run(20);
+    screen.stage.setPlaymate(true);
+    run(6);
+    const at = { x: screen.mate.x, ground: screen.mate.ground };
+    expectBeside(screen);
+    run(40, () => {
+      expect(Math.abs(screen.mate.x - at.x)).toBeLessThan(6);
+      expect(screen.mate.isSeated).toBe(false);
+    });
+    screen.stage.react("mate", "sulk");
+    expect(screen.mate.act).toBe("sulk");
+  });
+
+  it("들어오면서 이어서 하면 다른 장소에서도 옆에 있고, 떠나면 제집으로 돌아가 있다", () => {
+    const screen = open("myHome", true);
+    screen.stage.setPlaymate(true);
+    run(14);
+    expectBeside(screen);
+    screen.stage.react("mate", "cheer");
+    expect(screen.mate.act).toBe("cheer");
+
+    screen.stage.setPlaymate(false);
+    screen.stage.travel("market");
+    run(8);
+    screen.stage.react("mate", "hop");
+    expect(screen.mate.act).not.toBe("hop");
+    screen.stage.travel("partnerHome");
+    run(8);
+    screen.stage.react("mate", "hop");
+    expect(screen.mate.act).toBe("hop");
+  });
+
+  it("하는 사이에 진짜 상대가 들어오면 상대가 있는 자리를 따라가고, 나가면 다시 옆에 온다", () => {
+    const screen = open("partnerHome", true);
+    run(14);
+    screen.stage.setPlaymate(true);
+    run(5);
+    screen.stage.remote({ v: "market", x: 400, g: 700 });
+    expect(screen.stage.isMateLive).toBe(true);
+    run(3);
+    screen.stage.remote(null);
+    run(6);
+    expect(screen.stage.isMateLive).toBe(false);
+    expectBeside(screen);
   });
 });

@@ -129,7 +129,8 @@ export const leaveMeet = () => request<void>("/api/pet/meet", { method: "DELETE"
 /** 상대를 만나기로 부른다. 상대에게 알림이 가고, 너무 자주 불렀으면 429, 살금살금 모드면 409와 함께 이유가 온다 */
 export const callMeet = (venue: string) => request<void>("/api/pet/meet/call", { method: "POST", body: JSON.stringify({ venue }) });
 
-export type TMinigameMove = { do: "invite"; kind: TMinigame } | { do: "accept" } | { do: "move"; at: number } | { do: "quit" };
+/** solo는 상대 캐릭터와 혼자 하는 판을 시작하고, bot은 그 판에서 상대 캐릭터가 돌 하나나 카드 한 장을 두게 한다 */
+export type TMinigameMove = { do: "invite" | "solo"; kind: TMinigame } | { do: "accept" } | { do: "move"; at: number } | { do: "bot" } | { do: "quit" };
 
 /** 미니게임을 하자고 하거나 받고, 둘 자리를 정하고, 그만한다. 바뀐 판이 돌아온다. 차례가 아니거나 둘 수 없는 자리면 409와 함께 이유가 온다 */
 export const postMinigame = (move: TMinigameMove) => request<unknown>("/api/pet/meet/game", { method: "POST", body: JSON.stringify(move) });

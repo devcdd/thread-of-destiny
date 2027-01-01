@@ -1,9 +1,9 @@
 import { describe, expect, it } from "vitest";
 import { FOOD, HELD } from "@/features/pet/parts.js";
-import { CARD_FACES, EMPTY_TABLE, isMyTurn, missedCardsOf, newerMinigame, outcomeOf, reactionsOf, readMinigame, tableAfter, type IMinigame } from "./minigame";
+import { botDelayOf, CARD_FACES, EMPTY_TABLE, isMyTurn, missedCardsOf, newerMinigame, outcomeOf, reactionsOf, readMinigame, tableAfter, type IMinigame } from "./minigame";
 
 const cards = (over: Partial<IMinigame> = {}): IMinigame => ({
-  id: 1, kind: "cards", status: "playing", me: 1, turn: 1, cells: Array.from({ length: 20 }, () => 0), faces: Array.from({ length: 20 }, () => -1), open: [], last: -1, line: [], winner: 0, wins: [0, 0], ...over,
+  id: 1, kind: "cards", status: "playing", solo: false, me: 1, turn: 1, cells: Array.from({ length: 20 }, () => 0), faces: Array.from({ length: 20 }, () => -1), open: [], last: -1, line: [], winner: 0, wins: [0, 0], ...over,
 });
 /** taken에 적은 카드를 그 사람이 가져간 판 */
 const taken = (owners: Record<number, number>) => cards().cells.map((_, at) => owners[at] ?? 0);
@@ -11,7 +11,8 @@ const taken = (owners: Record<number, number>) => cards().cells.map((_, at) => o
 describe("readMinigame", () => {
   it("서버가 보낸 판을 읽는다", () => {
     const raw = { rev: 5, game: { id: 3, kind: "four", status: "playing", me: 2, turn: 1, cells: Array.from({ length: 42 }, () => 0), last: -1, winner: 0, wins: [1, 2] } };
-    expect(readMinigame(raw)).toEqual({ rev: 5, game: { ...raw.game, faces: [], open: [], line: [] } });
+    expect(readMinigame(raw)).toEqual({ rev: 5, game: { ...raw.game, solo: false, faces: [], open: [], line: [] } });
+    expect(readMinigame({ rev: 5, game: { ...raw.game, solo: true } })?.game?.solo).toBe(true);
   });
 
   it("모르는 게임이나 칸 수가 다른 판은 없는 것으로 본다", () => {
@@ -83,6 +84,28 @@ describe("판 읽기", () => {
   it("카드 그림은 모두 캐릭터가 손에 드는 음식이고 겹치지 않는다", () => {
     expect(new Set(CARD_FACES).size).toBe(16);
     for (const face of CARD_FACES) expect(FOOD[face] ?? HELD[face], face).toBeTypeOf("function");
+  });
+});
+
+describe("botDelayOf", () => {
+  const waiting = (over: Partial<IMinigame> = {}) => ({ rev: 7, game: cards({ solo: true, turn: 2, ...over }) });
+
+  it("혼자 하는 판에서 상대 캐릭터의 차례일 때만 조금 기다렸다가 둔다", () => {
+    expect(botDelayOf(waiting(), undefined, 0)).toBe(700);
+    expect(botDelayOf(waiting(), undefined, 1)).toBe(1400);
+    expect(botDelayOf(waiting({ turn: 1 }), undefined, 0)).toBeUndefined();
+    expect(botDelayOf(waiting({ solo: false }), undefined, 0)).toBeUndefined();
+    expect(botDelayOf(waiting({ status: "over" }), undefined, 0)).toBeUndefined();
+    expect(botDelayOf({ rev: 7, game: null }, undefined, 0)).toBeUndefined();
+  });
+
+  it("같은 번호의 판에는 다시 보내지 않고, 카드를 한 장 뒤집어 번호가 바뀌면 또 보낸다", () => {
+    expect(botDelayOf(waiting(), 7, 0)).toBeUndefined();
+    expect(botDelayOf({ ...waiting({ open: [3] }), rev: 8 }, 7, 0)).toBe(700);
+  });
+
+  it("내가 틀린 두 장이 덮일 때까지는 더 기다린다", () => {
+    expect(botDelayOf(waiting({ open: [3, 7] }), undefined, 0)).toBeGreaterThan(1300);
   });
 });
 

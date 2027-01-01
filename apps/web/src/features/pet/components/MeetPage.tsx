@@ -122,7 +122,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
   const call = useCallMeetMutation();
   const weather = useMapWeather(undefined, undefined);
   const mine = pet.mine;
-  const minigame = useMinigame({ stageRef, partnerName, onStale: () => linkRef.current?.flush() });
+  const minigame = useMinigame({ stageRef, partnerName, isOn, onStale: () => linkRef.current?.flush() });
   const { board, invite } = minigame;
   const finding = useFinding({ onShare: id => linkRef.current?.push({ k: "find", id }) });
   const tasks = useMeetTasks({ hud, finding, isCovered: !!levelUp });
@@ -443,7 +443,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
           isMateIn={hud.mateAt !== undefined}
           isPending={minigame.isPending}
           onPlace={at => void minigame.place(at)}
-          onAgain={() => void minigame.ask(board.kind)}
+          onAgain={() => void minigame.again()}
           onAccept={() => void minigame.accept()}
           onFold={minigame.fold}
           onClose={minigame.dismiss}
@@ -474,7 +474,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
           isCalling={call.isPending}
           onPick={kind => {
             haptic("light");
-            void minigame.ask(kind);
+            void (hud.mateAt === undefined ? minigame.playAlone : minigame.ask)(kind);
           }}
           onCall={() => void callPartner()}
           onClose={() => setIsChoosing(false)}

@@ -1,6 +1,7 @@
 /**
  * 미니게임. 만나기에서 같은 장소에 있는 둘이 번갈아 하는 놀이다.
- * 판과 차례와 승패는 서버(pet/minigame.go)가 정하고, 화면은 받은 판을 그리고 둘 자리만 보낸다
+ * 판과 차례와 승패는 서버(pet/minigame.go)가 정하고, 화면은 받은 판을 그리고 둘 자리만 보낸다.
+ * 상대가 만나기에 없으면 상대 캐릭터와 혼자 한다. 상대 캐릭터의 수도 서버가 고르고, 화면은 언제 둘지만 정한다
  */
 
 /** 서버 pet/minigame_rules.go의 이름과 같다 */
@@ -14,6 +15,8 @@ export interface IMinigame {
   kind: TMinigame;
   /** invited면 아직 상대가 받지 않았다 */
   status: "invited" | "playing" | "over";
+  /** 상대 캐릭터와 혼자 하는 판인지. 상대 화면에는 보이지 않는다 */
+  solo: boolean;
   /** 내 번호. 1이 먼저 한다. invited일 때는 1이면 내가 하자고 한 것이다 */
   me: TPlayer;
   turn: TPlayer;
@@ -68,6 +71,7 @@ const readGame = (raw: unknown): IMinigame | null => {
     id: raw.id,
     kind: kind as TMinigame,
     status,
+    solo: raw.solo === true,
     me: raw.me,
     turn: isPlayer(raw.turn) ? raw.turn : 1,
     cells,
@@ -117,6 +121,17 @@ export const pairsOf = (game: IMinigame, player: number) => game.cells.filter(ce
 
 /** 뒤집었는데 그림이 다른 두 장. 잠깐 보여 주고 화면에서 덮는다 */
 export const missedCardsOf = (game: IMinigame) => (game.open.length === 2 && game.cells[game.open[0]!] === 0 ? game.open : []);
+
+/** 상대 캐릭터가 생각하는 것처럼 보이게 두기 전에 기다리는 시간(ms) */
+const THINK_MS = { min: 700, max: 1400 };
+/** 내가 틀린 카드 두 장이 판(MinigameBoards의 MISS_MS)에서 다시 덮일 때까지 더 기다리는 시간(ms). 먼저 뒤집으면 두 장을 볼 새 없이 덮인다 */
+const MISS_WAIT_MS = 800;
+
+/** 혼자 하는 판에서 상대 캐릭터가 둘 차례면 얼마 뒤에 둘지(ms)다. askedRev는 이미 두라고 보낸 판의 번호고, roll은 0부터 1까지의 난수다 */
+export const botDelayOf = ({ rev, game }: IMinigameView, askedRev: number | undefined, roll: number) => {
+  if (!game?.solo || game.status !== "playing" || isMyTurn(game) || rev === askedRev) return undefined;
+  return THINK_MS.min + (THINK_MS.max - THINK_MS.min) * roll + (missedCardsOf(game).length > 0 ? MISS_WAIT_MS : 0);
+};
 
 export type TOutcome = "win" | "lose" | "draw";
 export const outcomeOf = (game: IMinigame): TOutcome | undefined => (game.status !== "over" ? undefined : game.winner === 0 ? "draw" : game.winner === game.me ? "win" : "lose");

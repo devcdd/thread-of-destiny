@@ -1,9 +1,9 @@
-import { useLayoutEffect, useRef, useState, type RefObject } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
 import { useMinigameMutation } from "@/features/pet/mutations";
 import { haptic } from "@/shared/lib/haptics";
 import { useToast } from "@/shared/ui/Toast";
 import type { TMeetStage } from "./meetStage";
-import { EMPTY_TABLE, isMyTurn, outcomeOf, reactionsOf, readMinigame, tableAfter, type TMinigame, type TMinigameEnd } from "./minigame";
+import { botDelayOf, EMPTY_TABLE, isMyTurn, outcomeOf, reactionsOf, readMinigame, tableAfter, type TMinigame, type TMinigameEnd } from "./minigame";
 
 const END_LINES: Record<TMinigameEnd, (partnerName: string) => string> = {
   declined: name => `${name}님이 다음에 하재요`,
@@ -12,12 +12,17 @@ const END_LINES: Record<TMinigameEnd, (partnerName: string) => string> = {
   left: name => `${name}님이 나가서 게임을 시작하지 못했어요`,
 };
 
-/** 만나기 화면이 떠 있는 동안의 미니게임. onStale은 서버와 판이 어긋났을 때 불러서 새 판을 받게 한다 */
-export const useMinigame = ({ stageRef, partnerName, onStale }: { stageRef: RefObject<TMeetStage | undefined>; partnerName: string; onStale: () => void }) => {
+/** 상대 캐릭터의 수를 받지 못했을 때 다시 보내기까지의 시간(ms) */
+const BOT_RETRY_MS = 3000;
+
+/** 만나기 화면이 떠 있는 동안의 미니게임. isOn은 화면이 가려지지 않았는지고, onStale은 서버와 판이 어긋났을 때 불러서 새 판을 받게 한다 */
+export const useMinigame = ({ stageRef, partnerName, isOn, onStale }: { stageRef: RefObject<TMeetStage | undefined>; partnerName: string; isOn: boolean; onStale: () => void }) => {
   const [table, setTable] = useState(EMPTY_TABLE);
   const tableRef = useRef(EMPTY_TABLE);
   const [isFolded, setIsFolded] = useState(false);
   const flightRef = useRef<number[]>([]);
+  const askedRevRef = useRef<number>(undefined);
+  const [failedBot, setFailedBot] = useState<{ rev: number }>();
   const toast = useToast();
 
   const receive = (raw: unknown) => {
@@ -33,9 +38,12 @@ export const useMinigame = ({ stageRef, partnerName, onStale }: { stageRef: RefO
     if (game?.status === "playing" && before?.status !== "playing") {
       setIsFolded(false);
       haptic("success");
-      if (before && game.me === 2) stageRef.current?.gather();
+      if (before && game.me === 2 && !game.solo) stageRef.current?.gather();
     } else if (game && isMyTurn(game) && before && !isMyTurn(before)) haptic("light");
-    for (const { who, act } of reactionsOf(before, game)) stageRef.current?.react(who, act);
+    for (const { who, act } of reactionsOf(before, game)) {
+      // 혼자 하는 사이에 들어온 진짜 상대는 이 판을 모른다.
+      if (who === "me" || !game?.solo || !stageRef.current?.isMateLive) stageRef.current?.react(who, act);
+    }
     const outcome = game && before?.status === "playing" && before.id === game.id ? outcomeOf(game) : undefined;
     if (outcome) haptic(outcome === "win" ? "success" : "medium");
   };
@@ -50,8 +58,27 @@ export const useMinigame = ({ stageRef, partnerName, onStale }: { stageRef: RefO
     }
   };
 
-  const { board } = table;
-  const { game } = table.view;
+  const { board, view } = table;
+  const { game } = view;
+  useEffect(() => {
+    if (!isOn) return;
+    const delay = botDelayOf(view, askedRevRef.current, Math.random());
+    if (delay === undefined) return;
+    const { rev } = view;
+    const ask = async () => {
+      askedRevRef.current = rev;
+      try {
+        await mutateAsync({ do: "bot" });
+      } catch {
+        // 내가 누른 것이 아니라서 알리지 않고 다시 보낸다.
+        askedRevRef.current = undefined;
+        setFailedBot({ rev });
+      }
+    };
+    const timer = setTimeout(() => void ask(), failedBot?.rev === rev ? BOT_RETRY_MS : delay);
+    return () => clearTimeout(timer);
+  }, [view, failedBot, isOn, mutateAsync]);
+
   const isOpen = !!board && !isFolded;
   useLayoutEffect(() => {
     if (!isOpen) return;
@@ -61,16 +88,32 @@ export const useMinigame = ({ stageRef, partnerName, onStale }: { stageRef: RefO
     stage?.setClose(true);
     return () => stage?.setClose(false);
   }, [isOpen, stageRef]);
+  const isSoloOpen = isOpen && board.solo;
+  useLayoutEffect(() => {
+    if (!isSoloOpen) return;
+    const stage = stageRef.current;
+    stage?.setPlaymate(true);
+    return () => stage?.setPlaymate(false);
+  }, [isSoloOpen, stageRef]);
+
+  const ask = (kind: TMinigame) => send({ do: "invite", kind });
+  const playAlone = (kind: TMinigame) => send({ do: "solo", kind });
 
   return {
     board,
-    rev: table.view.rev,
+    rev: view.rev,
     /** 아직 답하지 않은 초대. 내가 하자고 했으면 me가 1이다 */
     invite: game?.status === "invited" ? game : undefined,
     isOpen,
     isPending,
     receive,
-    ask: (kind: TMinigame) => send({ do: "invite", kind }),
+    ask,
+    /** 상대가 만나기에 없을 때 상대 캐릭터와 바로 시작한다 */
+    playAlone,
+    /** 끝난 판과 같은 게임을 같은 상대와 한 번 더 한다 */
+    again: async () => {
+      if (board) await (board.solo ? playAlone : ask)(board.kind);
+    },
     accept: () => send({ do: "accept" }),
     quit: () => send({ do: "quit" }),
     /** 카드는 두 장을 이어서 누를 수 있고, 돌은 앞의 것이 놓일 때까지 기다린다 */
