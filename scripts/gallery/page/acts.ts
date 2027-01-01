@@ -73,7 +73,10 @@ type TSoloAct = Exclude<TAct, TCareAct | "full" | "savor" | "shy" | "bask" | TDu
 const createCast = (studio: TStudio) => {
   const marks = studio.pet.createMarks();
   const world: IWorld = { ...WORLD, emit: marks.emit };
-  const faced = (spec: ICharacterSpec, actor: TActor): ICharacterSpec => actor.wear({ ...spec, name: "", ...(actor.face ? studio.pet.FACES[actor.face] : {}), ...(actor.isDuet ? studio.pet.EMPTY_HANDS : {}) }, actor.face);
+  const faced = (spec: ICharacterSpec, actor: TActor): ICharacterSpec => {
+    const look = actor.wear({ ...spec, name: "", ...(actor.face ? studio.pet.FACES[actor.face] : {}), ...(actor.isDuet ? studio.pet.EMPTY_HANDS : {}) }, actor.face);
+    return actor.isBack ? studio.pet.rearOf(look) : look;
+  };
   return { marks, world, faced };
 };
 
@@ -101,11 +104,13 @@ interface ISoloRow {
   look?: Partial<ICharacterSpec>;
   /** 카메라가 캐릭터를 따라간다 */
   follows?: boolean;
+  /** 만나기처럼 화면 안쪽으로 걸을 때 뒷모습으로 그린다 */
+  showsBack?: boolean;
   /** 스스로 다음에 할 일을 고르게 둔다 */
   isFree?: boolean;
 }
 
-const soloClip = ({ id, label, start, span, touch, x = 250, from = GROUND, depth, crop: view = SOLO_CROP, look, follows, isFree }: ISoloRow): IClip => ({
+const soloClip = ({ id, label, start, span, touch, x = 250, from = GROUND, depth, crop: view = SOLO_CROP, look, follows, showsBack, isFree }: ISoloRow): IClip => ({
   id,
   label,
   open(studio, who, cell, looks = wornLooks(who)) {
@@ -113,6 +118,7 @@ const soloClip = ({ id, label, start, span, touch, x = 250, from = GROUND, depth
     reseed();
     const { marks, world, faced } = createCast(studio);
     if (depth) world.depthAt = () => depth;
+    world.showsBack = showsBack;
     const actor = studio.pet.createActor({ x, ground: from });
     actor.setStature(statureOf(looks[who].height));
     actor.setDriven(!isFree);
@@ -227,6 +233,16 @@ const walkClips = () => [
   soloClip({ id: "start", label: "조이스틱으로 걷기 시작할 때", x: 190, crop: STILL_CROP, start: actor => actor.steer(1, 0, 150), span: () => evenly(0.6) }),
   soloClip({ id: "stop", label: "조이스틱을 놓고 멈출 때", x: 90, crop: STILL_CROP, start: actor => actor.steer(1, 0, 150), touch: () => (actor, time) => void (time > 0.9 && time < 0.94 && actor.steer(0, 0, 150)), span: () => afterStart(0.86, 1.7) }),
   soloClip({
+    id: "spin",
+    label: "만나기에서 앞으로 걷다가 뒤로 돌아설 때",
+    showsBack: true,
+    x: 250,
+    from: BACK,
+    start: actor => actor.steer(0, 1, 110),
+    touch: () => (actor, time) => actor.steer(0, time < 0.6 ? 1 : -1, 110),
+    span: () => afterStart(0.6, 1.1),
+  }),
+  soloClip({
     id: "umbrella",
     label: "우산을 받친 채 방향을 뒤집을 때",
     x: 130,
@@ -241,6 +257,7 @@ const walkClips = () => [
   soloClip({
     id: "umbrellaBack",
     label: "우산을 받친 채 앞으로 걷다가 뒤로 돌아설 때",
+    showsBack: true,
     x: 250,
     from: BACK,
     start: actor => {
