@@ -505,12 +505,20 @@ func (a *Service) HandlePetCare(w http.ResponseWriter, r *http.Request) error {
 	if fever != nil {
 		affection.Fever = fever.Title
 	}
+	news, err := a.countTask(ctx, tx, u, taskDeed{kind: body.Action, times: count}, now)
+	if err != nil {
+		return err
+	}
 	if err := tx.Commit(ctx); err != nil {
 		return err
 	}
+	a.bumpTask(r, u, news, now)
 	state := petStateOf(cares, now)
 	state["history"] = history
 	state["affection"] = affection
+	if news != nil {
+		state["task"] = news
+	}
 	return httpx.WriteJSON(w, http.StatusOK, state)
 }
 

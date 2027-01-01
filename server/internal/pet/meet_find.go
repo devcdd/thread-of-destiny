@@ -119,6 +119,8 @@ type meetFound struct {
 	// 이번에 받은 실타래. 한 종류를 다 모은 보상도 들어 있다.
 	Reward int `json:"reward"`
 	Points int `json:"points"`
+	// 이것으로 센 오늘의 할 일
+	Task *taskNews `json:"task,omitempty"`
 }
 
 // POST /api/pet/meet/finds — 만나기에서 찾을 수 있는 놀 것을 썼다. 하나를 뽑아 줍도감에 넣고, 처음 찾은 것이면 찾은 사람에게 실타래를 준다. 상대에게 푸시를 보내지 않는다.
@@ -150,6 +152,7 @@ func (a *Service) HandleMeetFind(w http.ResponseWriter, r *http.Request) error {
 		// 실타래 수는 처음 찾았을 때만 바뀐다. 낚시할 때마다 상대 화면이 선물을 다시 받지 않게 라우트의 Touches에 넣지 않는다.
 		a.Changes.Bump(*u.CoupleID, core.ClientIDOf(r), now, core.AreaGifts, core.AreaPet)
 	}
+	a.bumpTask(r, u, found.Task, now)
 	return httpx.WriteJSON(w, http.StatusOK, found)
 }
 
@@ -181,6 +184,9 @@ func (a *Service) addFind(ctx context.Context, u core.User, kind findKind, item 
 		if _, err := tx.Exec(ctx, `insert into point_grants (user_id, amount, reason, note) values ($1, $2, 'find', $3)`, u.ID, found.Reward, item.id); err != nil {
 			return found, err
 		}
+	}
+	if found.Task, err = a.countTask(ctx, tx, u, taskDeed{kind: taskFind, times: 1}, now); err != nil {
+		return found, err
 	}
 	if found.Points, err = core.PointsOf(ctx, tx, u.ID); err != nil {
 		return found, err

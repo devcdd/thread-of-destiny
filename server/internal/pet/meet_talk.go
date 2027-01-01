@@ -80,12 +80,18 @@ func (a *Service) HandleSendMeetTalk(w http.ResponseWriter, r *http.Request) err
 	if err != nil {
 		return httpx.BadRequest(err)
 	}
-	ctx, u := r.Context(), core.CurrentUser(r)
-	if _, err := a.DB.Exec(ctx, `insert into meet_talks (id, couple_id, user_id, body, created_at) values ($1, $2, $3, $4, $5) on conflict (id) do nothing`,
-		body.ID, u.CoupleID, u.ID, text, a.Now()); err != nil {
+	ctx, u, now := r.Context(), core.CurrentUser(r), a.Now()
+	tx, err := a.DB.Begin(ctx)
+	if err != nil {
 		return err
 	}
-	rows, err := a.DB.Query(ctx, `select `+meetTalkCols+` from meet_talks where id = $1 and couple_id = $2 and user_id = $3`, body.ID, u.CoupleID, u.ID)
+	defer tx.Rollback(ctx)
+	tag, err := tx.Exec(ctx, `insert into meet_talks (id, couple_id, user_id, body, created_at) values ($1, $2, $3, $4, $5) on conflict (id) do nothing`,
+		body.ID, u.CoupleID, u.ID, text, now)
+	if err != nil {
+		return err
+	}
+	rows, err := tx.Query(ctx, `select `+meetTalkCols+` from meet_talks where id = $1 and couple_id = $2 and user_id = $3`, body.ID, u.CoupleID, u.ID)
 	if err != nil {
 		return err
 	}
@@ -93,5 +99,18 @@ func (a *Service) HandleSendMeetTalk(w http.ResponseWriter, r *http.Request) err
 	if err != nil {
 		return httpx.NoRows(err, http.StatusConflict, "말을 전하지 못했어요. 다시 해 주세요")
 	}
-	return httpx.WriteJSON(w, http.StatusOK, sent)
+	var news *taskNews
+	if tag.RowsAffected() > 0 {
+		if news, err = a.countTask(ctx, tx, u, taskDeed{kind: taskTalk, times: 1}, now); err != nil {
+			return err
+		}
+	}
+	if err := tx.Commit(ctx); err != nil {
+		return err
+	}
+	a.bumpTask(r, u, news, now)
+	return httpx.WriteJSON(w, http.StatusOK, struct {
+		meetTalk
+		Task *taskNews `json:"task,omitempty"`
+	}{sent, news})
 }

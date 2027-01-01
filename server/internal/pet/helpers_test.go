@@ -18,7 +18,8 @@ import (
 // newDBApp은 테스트마다 새 스키마를 쓰는 DB에 붙은 Service를 만든다.
 func newDBApp(t *testing.T) *Service {
 	c := testutil.NewDBApp(t)
-	return &Service{App: c, Chat: &chat.Service{App: c}}
+	// 사람마다 나오는 것이 달라서, 그대로 두면 돌보거나 찾는 테스트의 실타래가 돌릴 때마다 달라진다.
+	return &Service{App: c, Chat: &chat.Service{App: c}, pickTasks: func(string, core.Day) []petTask { return nil }}
 }
 
 func newTestCouple(t *testing.T, a *Service) (core.User, core.User) {

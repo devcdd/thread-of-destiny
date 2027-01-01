@@ -19,7 +19,9 @@ type Service struct {
 	// 만나기에서 잇달아 찾는 것을 사람마다 막는다.
 	MeetFindLimiter *ratelimit.Limiter
 	// 찾은 것을 뽑는 난수. 테스트에서 나올 것을 정할 때 바꾸고, 비어 있으면 rand.IntN이다.
-	findIntN  func(n int) int
+	findIntN func(n int) int
+	// 그날의 할 일을 고르는 함수. 테스트에서 나올 것을 정할 때 바꾸고, 비어 있으면 petTasksOf다.
+	pickTasks func(userID string, day core.Day) []petTask
 	meet      meetRoom
 	minigames minigameRoom
 }
