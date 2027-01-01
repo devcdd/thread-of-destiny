@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { lazy, Suspense, useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useLayoutEffect, useRef, useState } from "react";
 import { acceptInvite } from "@/features/onboarding/api";
 import { deleteAccount } from "@/features/account/api";
 import { devSignIn, signOut } from "@/features/auth/api";
@@ -37,8 +37,6 @@ import { BoothArchivePage } from "@/features/booth/components/BoothArchivePage";
 import { BoothJamPage } from "@/features/booth/components/BoothJamPage";
 import { AttendanceWatcher } from "@/features/gifts/components/AttendanceWatcher";
 import { GiftWatcher } from "@/features/gifts/components/GiftWatcher";
-import { MeetPage } from "@/features/pet/components/MeetPage";
-import { PetPage } from "@/features/pet/components/PetPage";
 import { MapPage } from "@/features/map/components/MapPage";
 import { clearScanScripts } from "@/features/calendar/scanScripts";
 import { forgetLiveShareAllowed } from "@/features/map/liveSharePermission";
@@ -85,15 +83,13 @@ import {
 } from "./router";
 import { nextScreens, SLIDE_MOTION, underScreenOf, type IScreenEntry } from "./screenStack";
 import { ScreenStack } from "@/app/components/ScreenStack";
+import { BoothPage, MeetPage, PetPage, preloadFrom, preloadPetWhenIdle } from "@/app/components/lazyPages";
 import { useFont, useHandFont, useTextSize, useTheme } from "@/shared/lib/settings";
 import { clearWidget } from "@/features/widget/widget";
 import { HAS_NATIVE_BRIDGE, HAS_NATIVE_TAB_BAR, IS_ANDROID_SHELL, IS_NATIVE_SHELL, notifyNative } from "@/shared/lib/shell";
 import { TAB_ICON_STROKE, TAB_ICONS } from "./tabIcons";
 import { errorText } from "@/shared/lib/errorText";
 import { useLatestRef } from "@/shared/hooks/useLatestRef";
-
-// 네컷은 프레임 그림과 필터 셰이더가 커서 처음 열 때 받는다.
-const BoothPage = lazy(() => import("@/features/booth/components/BoothPage").then(module => ({ default: module.BoothPage })));
 
 // 매번 새 빈 배열을 넘기면 InboxWatcher가 받을 때마다 다시 견준다.
 const NO_MUTED: TPushKind[] = [];
@@ -430,6 +426,10 @@ const AppBody = () => {
     // 소곤소곤 탭을 처음 열 때 "불러오는 중"이 번쩍이지 않게 대화를 미리 받아 둔다.
     void queryClient.prefetchQuery(chatQuery);
   }, [linkedUserId, queryClient]);
+  useEffect(() => (linkedUserId ? preloadPetWhenIdle() : undefined), [linkedUserId]);
+  useEffect(() => {
+    if (linkedUserId) preloadFrom(route.name);
+  }, [linkedUserId, route.name]);
   useEffect(() => {
     if (!pushUserId || !HAS_NATIVE_BRIDGE) return;
     const sync = () => {
@@ -556,9 +556,7 @@ const AppBody = () => {
         return <BoothArchivePage me={current} colors={colors} focusSheetId={route.sheet} />;
       case "booth-new":
         return (
-          <Suspense fallback={null}>
-            <BoothPage key={route.edit ?? route.jam ?? route.preset ?? route.draft ?? "new"} me={current} editId={route.edit} jamId={route.jam} presetId={route.preset} draftId={route.draft} />
-          </Suspense>
+          <BoothPage key={route.edit ?? route.jam ?? route.preset ?? route.draft ?? "new"} me={current} editId={route.edit} jamId={route.jam} presetId={route.preset} draftId={route.draft} />
         );
       case "booth-jam":
         return <BoothJamPage key={route.id} me={current} colors={colors} jamId={route.id} />;

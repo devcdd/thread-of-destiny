@@ -24,6 +24,32 @@ const check = async () => {
   if (latest && CURRENT && latest !== CURRENT) hasUpdate = true;
 };
 
+const RELOADED_KEY = "tod.reloadedFor";
+
+/** 이 버전 때문에 새로 불러오는 것이 처음인지. 저장소를 못 쓰면 끝없이 새로 불러올 수 있어서 처음이 아닌 것으로 본다 */
+const isFirstReloadFor = (version: string) => {
+  try {
+    if (sessionStorage.getItem(RELOADED_KEY) === version) return false;
+    sessionStorage.setItem(RELOADED_KEY, version);
+    return true;
+  } catch {
+    return false;
+  }
+};
+
+/**
+ * 따로 받는 화면의 파일을 받지 못했을 때 부른다. 켜 둔 사이에 배포해서 그 파일이 서버에서 사라진 것이면 새로 불러오고 true를 준다.
+ * 저절로 새로 불러오는 것은 배포마다 한 번뿐이다. isAsked는 사용자가 다시 시도를 누른 것이라 횟수를 따지지 않는다.
+ * 서버에 닿지 않을 때는 새로 불러오면 화면까지 잃어서 그대로 둔다
+ */
+export const reloadForMissingFile = async ({ isAsked }: { isAsked: boolean }) => {
+  const latest = await fetchVersion();
+  if (!latest) return false;
+  if (!isAsked && (latest === CURRENT || !isFirstReloadFor(latest))) return false;
+  location.reload();
+  return true;
+};
+
 /** 새 배포를 알아챘는지. router의 navigate가 화면을 옮기는 김에 새로 불러온다 */
 export const hasNewVersion = () => hasUpdate;
 

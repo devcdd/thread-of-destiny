@@ -120,6 +120,8 @@
 - `features/<기능>/`: 기능 하나에 딸린 것을 모은다. 서버 요청과 타입은 `api.ts`, 읽기 훅은 `queries.ts`, 쓰기 훅은 `mutations.ts`에 둔다.
   화면 컴포넌트는 `components/`에 두고, 그 밖의 로직과 테스트는 기능 폴더 바로 아래에 둔다.
 - `shared/`: 여러 기능이 같이 쓰는 것이다. `api/`는 요청 클라이언트와 쿼리 키, `ui/`는 공용 컴포넌트, `hooks/`는 공용 훅, `lib/`는 그 밖의 유틸이다.
+- 처음 여는 파일을 가볍게 두려고 돌보기(`PetPage`), 만나기(`MeetPage`), 네컷 만들기(`BoothPage`)는 `app/components/lazyPages.tsx`에서만 따로 불러온다. 연인 키우기 밖의 화면은 초상(`components/Character`), 아이콘(`components/PetIcons`), 상품 그림(`shop/ItemThumb`)과 이름, 값의 표만 가져다 쓰고, 방과 만나기를 그리는 코드는 `import()`로 부른다.
+  이런 코드가 첫 파일에 들어가면 `app/firstLoad.test.ts`가 가져온 길을 적으며 실패한다. 따로 받는 화면을 더하면 React의 `lazy` 대신 `lazyScreen`을 쓴다. 배포로 옛 파일이 사라지면 한 번만 새로 불러오고, 그래도 안 되면 다시 시도 버튼을 보여 준다.
 - 화면에서 쓰기 API를 직접 부르지 않는다. `mutations.ts`에 `use<동작>Mutation` 훅을 만들고, 캐시 갱신은 훅 정의에 둔다. 진행 중 상태는 `useState`로 따로 들지 않고 `isPending`을 쓴다.
 
 ## 웹 화면 규칙
