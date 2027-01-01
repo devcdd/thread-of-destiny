@@ -2,7 +2,7 @@ import { readFileSync } from "node:fs";
 import { describe, expect, it } from "vitest";
 import { isVenueId, type TVenueId } from "@/features/pet/meet/venueIds";
 import { OUTDOORS } from "@/features/pet/meet/venuePlans";
-import { isTaskAt, TASK_LABELS, taskLabelOf, tasksLeft, taskVenueOf, type ITask } from "./tasks";
+import { isNewFive, isTaskAt, TASK_LABELS, taskLabelOf, tasksLeft, taskVenueOf, type ITask } from "./tasks";
 import { taskRefreshMs } from "./taskRefresh";
 
 const server = readFileSync(new URL("../../../../../server/internal/pet/pet_task.go", import.meta.url), "utf8");
@@ -115,4 +115,10 @@ describe("taskRefreshMs", () => {
 
 it("아직 안 끝난 할 일을 센다", () => {
   expect(tasksLeft([{ kind: "pat", goal: 10, count: 9 }, { kind: "talk", goal: 1, count: 1 }, { kind: "find", goal: 2, count: 0 }])).toBe(2);
+});
+
+it("같은 때에 서로 청했거나 다시 온 하이파이브는 한 번만 센다", () => {
+  expect(isNewFive(undefined, 100)).toBe(true);
+  expect(isNewFive(100, 1500)).toBe(false);
+  expect(isNewFive(100, 6000)).toBe(true);
 });

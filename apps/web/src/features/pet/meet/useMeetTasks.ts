@@ -1,11 +1,11 @@
-import { useEffect, useState, type RefObject } from "react";
+import { useEffect, useRef, useState, type RefObject } from "react";
 import { useTellPetTaskMutation } from "@/features/pet/mutations";
 import { usePetTasks } from "@/features/pet/queries";
-import { isTaskAt, isTaskDone, taskKeyOf, type ITask, type TToldTask } from "@/features/pet/tasks";
+import { isNewFive, isTaskAt, isTaskDone, taskKeyOf, type ITask, type TToldTask } from "@/features/pet/tasks";
 import { useTaskCards } from "@/features/pet/useTaskCards";
 import { haptic } from "@/shared/lib/haptics";
 import { findKindAt } from "./finds";
-import type { IMeetEvents, IMeetHud, TMeetEvent, TMeetStage } from "./meetStage";
+import type { IMeetEvents, IMeetHud, TDuo, TMeetEvent, TMeetStage } from "./meetStage";
 import type { useFinding } from "./useFinding";
 
 /** 만나기의 오늘의 할 일. 놀 것을 쓰고 손을 잡은 것을 서버에 알리고, 할 일이 있는 장소에 들어서면 한 번씩 알려 준다 */
@@ -18,6 +18,15 @@ export const useMeetTasks = ({ stageRef, hud: { venue, mateAt, isLinked }, findi
   const tell = (told: TToldTask) => {
     const isOpen = (task: ITask) => task.kind === told.kind && (told.kind !== "toy" || task.venue === told.venue);
     if (!tasks || tasks.some(task => !isTaskDone(task) && isOpen(task))) mutate(told);
+  };
+
+  const fiveAtRef = useRef<number>(undefined);
+  /** 손뼉을 친 둘이 저마다 센다 */
+  const tellFive = () => {
+    const now = performance.now();
+    if (!isNewFive(fiveAtRef.current, now)) return;
+    fiveAtRef.current = now;
+    tell({ kind: "five" });
   };
 
   useEffect(() => {
@@ -58,7 +67,11 @@ export const useMeetTasks = ({ stageRef, hud: { venue, mateAt, isLinked }, findi
     }) satisfies IMeetEvents["onUse"],
     /** 상대에게 보내는 내 동작. 상대가 들어와 있지 않아도 불린다 */
     onSent: (event: TMeetEvent) => {
-      if (event.k === "duo" && event.a === "five") tell({ kind: "five" });
+      if (event.k === "duo" && event.a === "five") tellFive();
+    },
+    /** 상대가 건 둘의 동작 */
+    onMateDuo: (name: TDuo) => {
+      if (name === "five") tellFive();
     },
   };
 };

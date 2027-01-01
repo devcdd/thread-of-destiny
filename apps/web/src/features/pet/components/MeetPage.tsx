@@ -206,9 +206,9 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
     [JSON.stringify([mine?.character, mine?.gender, mine?.name, mine?.home, mine?.homeItems, pet.character, pet.gender, pet.name, pet.home, pet.homeItems, weather]), room, !!ours.query.data, me.user.id, me.user.nickname, me.partner?.id, partnerName],
   );
 
-  const handlers = useRef({ care: care.mutate, onGame: minigame.receive, onSent: tasks.onSent, onUse: tasks.onUse, onMateFind: finding.showMate, onWrite: openToy });
+  const handlers = useRef({ care: care.mutate, onGame: minigame.receive, onSent: tasks.onSent, onMateDuo: tasks.onMateDuo, onUse: tasks.onUse, onMateFind: finding.showMate, onWrite: openToy });
   useLayoutEffect(() => {
-    handlers.current = { care: care.mutate, onGame: minigame.receive, onSent: tasks.onSent, onUse: tasks.onUse, onMateFind: finding.showMate, onWrite: openToy };
+    handlers.current = { care: care.mutate, onGame: minigame.receive, onSent: tasks.onSent, onMateDuo: tasks.onMateDuo, onUse: tasks.onUse, onMateFind: finding.showMate, onWrite: openToy };
   });
 
   useLayoutEffect(() => {
@@ -224,6 +224,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
         onFlush: () => linkRef.current?.flush(),
         onCare: action => handlers.current.care({ action }),
         onHaptic: haptic,
+        onMateDuo: name => handlers.current.onMateDuo(name),
         onUse: (...used) => handlers.current.onUse(...used),
         onMateFind: id => handlers.current.onMateFind(id),
         onWrite: toyId => handlers.current.onWrite(toyId),

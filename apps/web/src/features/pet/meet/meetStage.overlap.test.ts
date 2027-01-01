@@ -43,10 +43,10 @@ const open = (venue: TOutdoorId, at: ISpotAt, givesWay = false) => {
   const from = actors.length;
   const { spawn } = OUTDOORS[venue];
   OUTDOORS[venue].spawn = at;
-  const screen = { hud: undefined as IMeetHud | undefined, queue: [] as TMeetEvent[], log: [] as TMeetEvent[], isUrgent: false, sentAt: -Infinity, sent: "", cared: [] as string[], used: [] as string[] };
+  const screen = { hud: undefined as IMeetHud | undefined, queue: [] as TMeetEvent[], log: [] as TMeetEvent[], isUrgent: false, sentAt: -Infinity, sent: "", cared: [] as string[], used: [] as string[], mateDuos: [] as string[] };
   const stage = createMeetStage(
     stubCanvas(),
-    { onHud: hud => (screen.hud = hud), onSend: event => void (screen.queue.push(event), screen.log.push(event)), onFlush: () => (screen.isUrgent = true), onCare: care => void screen.cared.push(care), onHaptic() {}, onUse: (_, toy) => void screen.used.push(toy), onMateFind() {}, onWrite() {} },
+    { onHud: hud => (screen.hud = hud), onSend: event => void (screen.queue.push(event), screen.log.push(event)), onFlush: () => (screen.isUrgent = true), onCare: care => void screen.cared.push(care), onHaptic() {}, onUse: (_, toy) => void screen.used.push(toy), onMateFind() {}, onMateDuo: name => void screen.mateDuos.push(name), onWrite() {} },
     venue,
     false,
     false,
@@ -317,6 +317,13 @@ describe("스트림이 다시 붙는 사이에 소식을 잃었을 때", () => {
     solo(0.1);
     expect(screen.hud?.isLinked).toBe(false);
   });
+});
+
+it("받은 하이파이브도 시작할 때 한 번 알려서 둘 다 할 일로 센다", () => {
+  const both = pair("market", at(-60), at(60));
+  both.a.stage.duo("five");
+  both.run(3);
+  expect([both.a.mateDuos, both.b.mateDuos]).toEqual([[], ["five"]]);
 });
 
 describe("우리 방을 꾸미느라 풍경을 멈춘 동안", () => {

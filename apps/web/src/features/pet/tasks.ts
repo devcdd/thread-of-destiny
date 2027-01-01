@@ -94,6 +94,10 @@ export const taskHintOf = ({ kind }: ITask) => TASK_LABELS[kind]?.hint;
 
 export const taskKeyOf = ({ kind, venue, toy }: ITask) => (kind === "toy" ? `${venue}:${toy}` : kind);
 
+/** 이만큼(ms) 안에 또 친 하이파이브는 같은 것이다. 둘이 같은 때에 서로 청했거나, 답을 못 받은 화면이 소식을 다시 보낸 것이다 */
+const FIVE_GAP_MS = 4000;
+export const isNewFive = (lastAt: number | undefined, now: number) => lastAt === undefined || now - lastAt >= FIVE_GAP_MS;
+
 export const isTaskDone = ({ count, goal }: ITaskProgress) => count >= goal;
 
 export const tasksLeft = (tasks: readonly ITaskProgress[]) => tasks.filter(task => !isTaskDone(task)).length;

@@ -146,6 +146,8 @@ export interface IMeetEvents {
   onUse: (venue: TVenueId, toyId: string, value: number, isUndo: boolean) => void;
   /** 같은 장소에 있는 상대가 줍도감에 넣을 것을 찾았을 때 */
   onMateFind: (id: TFindId) => void;
+  /** 상대가 건 둘의 동작이 시작됐다 */
+  onMateDuo?: (name: TDuo) => void;
   /** 글을 남기는 놀 것이나 텃밭처럼 시트를 여는 놀 것을 썼을 때. 시트에서 무언가 하기 전에는 바뀐 것이 없어서 onUse와 onSend는 부르지 않는다 */
   onWrite: (toyId: string) => void;
 }
@@ -1366,7 +1368,10 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         // 둘이 같은 때에 서로 불렀으면 비키지 않는 쪽이 건 것으로 맞춘다. 저마다 상대 것으로 바꾸면 두 화면이 서로 다른 것을 한다.
         if (!input!.givesWay && me.isDuet && time - duoAt < CROSSED_WITHIN) break;
         if (mySeat) standUp();
-        onceMateCame(() => playDuo(event.a, mate, me, event.n ?? 0));
+        onceMateCame(() => {
+          playDuo(event.a, mate, me, event.n ?? 0);
+          events.onMateDuo?.(event.a);
+        });
         break;
       case "say":
         say("mate", event.t);
