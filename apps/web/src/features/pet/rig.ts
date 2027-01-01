@@ -1,6 +1,6 @@
 import { alongOf, arcOf, ARM_LIMIT, ARM_REST, downBones, ELBOW, elbowFor, ELBOW_ROUND, FOLD_LIMIT, foldedHand, forearmOf, HANDS, heldBones, liftedAt, PALM, SHOULDER } from "./armPose";
 import { armAt, foreShapeOf, isOverlapped, limbOf, pullOf, rootOf, strokesOf, withoutHole, type IArm, type ILimb, type IStroke } from "./armShape";
-import { ARM_POSES, CX, EYE, FRONT_CENTER as FRONT_AT, GROUND, HANDS as HANDS_AT, HEAD_CENTER as HEAD_AT, hy, M, MOUTH_Y, NECK as NECK_AT, NIBBLE_AT, SEAT_FROM, SHOULDER as SHOULDER_AT, type TArmPose } from "./body.js";
+import { ARM_POSES, CX, EYE, FRONT_CENTER as FRONT_AT, GROUND, KNEEL_DROP, HANDS as HANDS_AT, HEAD_CENTER as HEAD_AT, hy, M, MOUTH_Y, NECK as NECK_AT, NIBBLE_AT, SEAT_DROP, SEAT_FROM, SHOULDER as SHOULDER_AT, type TArmPose } from "./body.js";
 import { boxOf, createClipper, FAR, fillInk, inkOfSvg, pathOf, strokeInk, type IBox, type IInk, type IPoint, type TWarp } from "./ink";
 import { curledInks, type IHeldArt, type TGrip } from "./heldProp";
 import { character, COVERING_HATS, faces, FIRE_BASE, lids, type ICharacterSpec } from "./parts.js";
@@ -986,6 +986,9 @@ const turnerOf = (girth: IGirth, pose: IPose, hipTurn: number, isBack: boolean) 
     return low + (aroundBody(x, row.half, row.chest) - low) * row.up;
   };
 };
+/** 앉거나 꿇은 채 다 돌았을 때 무릎이 도는 쪽으로 가는 거리와, 발이 그보다 덜 가는 비율 */
+const LAP_TURN = 6.5;
+const LAP_FOOT = 0.5;
 /** 어깨와 골반이 따로 돈다. 앉거나 꿇은 하체는 접어 둔 그림이 정면뿐이라 돌리지 않는다 */
 const hipTurnOf = (pose: IPose) => (pose.turn - pose.twist) * (1 - Math.max(clamp(pose.sit, 0, 1), clamp(pose.kneel, 0, 1)));
 /** 고개를 돌릴 때 가슴이 조금 따라가는 거리 */
@@ -1168,6 +1171,9 @@ export const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace
     return { left, right, ahead, behind, hem: hem + (TURNED_HEM * ramp(M.yc - 6, M.yc + 22, y) - hem) * hips.size };
   });
   const crotchY = isSat ? seatedY(CROTCH_Y) : CROTCH_Y;
+  const lap = isLeg || isWorn || isBottom || isKnelt ? clamp(pose.turn, -1, 1) * LAP_TURN * Math.max(clamp(pose.sit, 0, 1), kneel) : 0;
+  const lapY = seatedY(M.yk) + (GROUND - KNEEL_DROP - seatedY(M.yk)) * kneel;
+  const lapAt = perRow(y => lap * ramp(M.yh - 6, lapY, y) * (1 - LAP_FOOT * ramp(lapY, GROUND - SEAT_DROP, y)));
   const settle = settlerOf(pose, place, { isStanding: !figure.isCollapsed, isBowed, boil: STILL_PARTS.has(part) ? 0 : pose.boil * 0.6 });
 
   return (restX, restY, out) => {
@@ -1233,6 +1239,8 @@ export const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace
         x += (seat.x - x) * pose.sit * (1 - kneel) + (floor.x - x) * kneel;
         y += (seat.y - y) * pose.sit * (1 - kneel) + (floor.y - y) * kneel;
       }
+      // 앉은 다리는 정면 그림뿐이라, 이쪽으로 나온 무릎을 도는 쪽으로 보내서 허벅지가 비스듬히 놓인 것처럼 보인다.
+      if (lap !== 0) x += lapAt(y);
       if (isWorn) {
         // 꿇은 자락은 바닥과 무릎에 눌려서 흔들리지 않는다.
         const sway = isKnelt ? 0 : isSat ? ramp(M.yh + 3, seatedY(M.yk - 8), restY) : ramp(M.yh + 3, M.yk - 8, restY) * (1 - kneel);
