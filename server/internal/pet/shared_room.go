@@ -37,8 +37,13 @@ type sharedRoomLook struct {
 
 // itemIDs는 고른 칸의 상품 id다. 비어 있는 칸은 바꾸지 않는 칸이라 뺀다.
 func (l sharedRoomLook) itemIDs() []string {
-	ids := []string{"wall:" + l.Wall, "pattern:" + l.Pattern, "floor:" + l.Floor, "curtain:" + l.Curtain}
-	return slices.DeleteFunc(ids, func(id string) bool { return strings.HasSuffix(id, ":") })
+	var ids []string
+	for _, s := range []struct{ slot, name string }{{"wall", l.Wall}, {"pattern", l.Pattern}, {"floor", l.Floor}, {"curtain", l.Curtain}} {
+		if s.name != "" {
+			ids = append(ids, s.slot+":"+s.name)
+		}
+	}
+	return ids
 }
 
 type sharedRoom struct {

@@ -115,6 +115,8 @@ func TestSharedRoomLooksChangeOneByOne(t *testing.T) {
 	}
 	refused(t, a, me, http.StatusConflict, `{"look":{"curtain":"sky"}}`)
 	refused(t, a, me, http.StatusBadRequest, `{"look":{}}`)
+	// 콜론으로 끝나는 이름도 빈 칸으로 넘기지 않고 산 것인지 본다.
+	refused(t, a, me, http.StatusConflict, `{"look":{"wall":"x:","floor":"wood"}}`)
 }
 
 func TestSharedRoomMovesTheTouchedItemOnTop(t *testing.T) {
