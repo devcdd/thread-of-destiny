@@ -33,11 +33,8 @@ import { QuietVignette } from "@/features/account/components/QuietVignette";
 import { GiftBoxPage } from "@/features/gifts/components/GiftBoxPage";
 import { GiftShopPage } from "@/features/gifts/components/GiftShopPage";
 import { GiftsPage } from "@/features/gifts/components/GiftsPage";
-import { BoothArchivePage } from "@/features/booth/components/BoothArchivePage";
-import { BoothJamPage } from "@/features/booth/components/BoothJamPage";
 import { AttendanceWatcher } from "@/features/gifts/components/AttendanceWatcher";
 import { GiftWatcher } from "@/features/gifts/components/GiftWatcher";
-import { MapPage } from "@/features/map/components/MapPage";
 import { clearScanScripts } from "@/features/calendar/scanScripts";
 import { forgetLiveShareAllowed } from "@/features/map/liveSharePermission";
 import { InboxWatcher } from "@/features/inbox/components/InboxWatcher";
@@ -83,7 +80,7 @@ import {
 } from "./router";
 import { nextScreens, SLIDE_MOTION, underScreenOf, type IScreenEntry } from "./screenStack";
 import { ScreenStack } from "@/app/components/ScreenStack";
-import { BoothPage, MeetPage, PetPage, preloadFrom, preloadPetWhenIdle } from "@/app/components/lazyPages";
+import { BoothArchivePage, BoothJamPage, BoothPage, MapPage, MeetPage, PetPage, preloadFrom, preloadScreensWhenIdle } from "@/app/components/lazyPages";
 import { useFont, useHandFont, useTextSize, useTheme } from "@/shared/lib/settings";
 import { clearWidget } from "@/features/widget/widget";
 import { HAS_NATIVE_BRIDGE, HAS_NATIVE_TAB_BAR, IS_ANDROID_SHELL, IS_NATIVE_SHELL, notifyNative } from "@/shared/lib/shell";
@@ -426,7 +423,7 @@ const AppBody = () => {
     // 소곤소곤 탭을 처음 열 때 "불러오는 중"이 번쩍이지 않게 대화를 미리 받아 둔다.
     void queryClient.prefetchQuery(chatQuery);
   }, [linkedUserId, queryClient]);
-  useEffect(() => (linkedUserId ? preloadPetWhenIdle() : undefined), [linkedUserId]);
+  useEffect(() => (linkedUserId ? preloadScreensWhenIdle() : undefined), [linkedUserId]);
   useEffect(() => {
     if (linkedUserId) preloadFrom(route.name);
   }, [linkedUserId, route.name]);

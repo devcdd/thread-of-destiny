@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { navigate } from "@/app/router";
-import { BOOTH_SHEET_PRICE, type IBoothJam, type IBoothPreset, type IBoothSheet } from "@/features/booth/api";
+import type { IBoothJam, IBoothPreset, IBoothSheet } from "@/features/booth/api";
 import { daysCaptionOf, frameTextOf } from "@/features/booth/caption";
 import type { ISavedDraft } from "@/features/booth/draft";
 import { loadPreviewFonts, loadTypefaces } from "@/features/booth/fonts";
@@ -8,6 +8,7 @@ import { FRAMES } from "@/features/booth/frames";
 import { jamProgressOf } from "@/features/booth/jam";
 import { LAYOUT_CHOICES } from "@/features/booth/layouts";
 import { useCreateBoothJamMutation, useDeleteBoothDraftMutation, useDeleteBoothPresetMutation, useDeleteBoothSheetMutation, useSaveBoothPresetMutation } from "@/features/booth/mutations";
+import { BOOTH_SHEET_PRICE } from "@/features/booth/price";
 import { useBoothJams, useBoothPresets, useBoothSheets, useSavedBoothDrafts } from "@/features/booth/queries";
 import { canEditAgain, styleOf, type IBoothStyle } from "@/features/booth/recipe";
 import { errorText } from "@/shared/lib/errorText";

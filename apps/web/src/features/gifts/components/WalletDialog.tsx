@@ -1,6 +1,6 @@
 import { type ComponentType, type ReactNode } from "react";
 import { navigate } from "@/app/router";
-import { BOOTH_SHEET_PRICE } from "@/features/booth/api";
+import { BOOTH_SHEET_PRICE } from "@/features/booth/price";
 import { type IGifts } from "@/features/gifts/api";
 import { cheapestGiftPrice } from "@/features/gifts/giftGroups";
 import { claimableRewardOf } from "@/features/gifts/levelReward";

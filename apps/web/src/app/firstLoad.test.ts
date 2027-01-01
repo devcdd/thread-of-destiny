@@ -28,17 +28,28 @@ const firstFiles = () => {
 };
 
 /** 들어갈 때 따로 받는 것. 다른 화면도 쓰는 이름표와 표는 작아서 남겨 둔다 */
-const isHeavy = (file: string) =>
-  /^features\/pet\/(meet|room|homeLife|gpu)\//.test(file)
-    ? !/^features\/pet\/meet\/(venueIds|meetBus|finds|garden)\.ts$/.test(file)
-    : /^features\/pet\/(actor|rig|petStage|stageRoom|portrait|homeArt)\.ts$|^features\/pet\/components\/(PetPage|MeetPage|Scenery|objetArt|furnitureArt)\.tsx$/.test(file);
+const isHeavy = (file: string) => {
+  if (/^features\/pet\/(meet|room|homeLife|gpu)\//.test(file)) return !/^features\/pet\/meet\/(venueIds|meetBus|finds|garden)\.ts$/.test(file);
+  if (file.startsWith("features/booth/")) return !/^features\/booth\/(price\.ts|components\/BoothIcon\.tsx)$/.test(file);
+  return (
+    /^features\/pet\/(actor|rig|petStage|stageRoom|portrait|homeArt)\.ts$|^features\/pet\/components\/(PetPage|MeetPage|Scenery|objetArt|furnitureArt)\.tsx$/.test(file) ||
+    /^features\/map\/components\/(MapPage|MapPlaces|MapSearch|NativeMapLayer|mapSprites)\.tsx$/.test(file)
+  );
+};
 
-it("앱을 열 때 받는 파일에 연인 키우기의 방과 만나기가 들어가지 않는다", () => {
+const chainOf = (importers: ReturnType<typeof firstFiles>, file: string): string => {
+  const from = importers.get(file);
+  return `${from ? `${chainOf(importers, from)} > ` : ""}${path.relative(SRC, file)}`;
+};
+
+it("앱을 열 때 받는 파일에 연인 키우기의 방과 만나기, 지도, 네컷이 들어가지 않는다", () => {
   const importers = firstFiles();
   expect(importers.size).toBeGreaterThan(300);
-  const chainOf = (file: string): string => {
-    const from = importers.get(file);
-    return `${from ? `${chainOf(from)} > ` : ""}${path.relative(SRC, file)}`;
-  };
-  expect([...importers.keys()].filter(file => isHeavy(path.relative(SRC, file))).map(chainOf)).toEqual([]);
+  expect([...importers.keys()].filter(file => isHeavy(path.relative(SRC, file))).map(file => chainOf(importers, file))).toEqual([]);
+});
+
+it("앱을 열 때 받는 파일에 지도와 위젯의 그림을 글로 바꾸는 react-dom/server가 들어가지 않는다", () => {
+  const importers = firstFiles();
+  const users = [...importers.keys()].filter(file => [...readFileSync(file, "utf8").matchAll(STATIC_IMPORT)].some(([, names, target]) => target === "react-dom/server" && !isTypeOnly(names)));
+  expect(users.map(file => chainOf(importers, file))).toEqual([]);
 });

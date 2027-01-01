@@ -19,9 +19,6 @@ export interface IBoothSheet {
   recipePhotos?: IPhoto[];
 }
 
-/** 네컷 한 장을 보관함에 새로 넣는 값(실타래). 서버의 booth.SheetPrice와 맞춘다. 앞서 넣은 내 네컷을 고쳐 바꾸는 것은 들지 않는다 */
-export const BOOTH_SHEET_PRICE = 1000;
-
 export const listBoothSheets = () => request<IBoothSheet[]>("/api/booth/sheets");
 
 /**

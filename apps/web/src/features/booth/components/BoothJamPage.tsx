@@ -1,12 +1,13 @@
 import { useRef, useState } from "react";
 import { navigate } from "@/app/router";
-import { BOOTH_SHEET_PRICE, type IBoothJam, type IBoothJamSlot } from "@/features/booth/api";
+import type { IBoothJam, IBoothJamSlot } from "@/features/booth/api";
 import { cellAspectOf } from "@/features/booth/camera";
 import { LAYOUTS } from "@/features/booth/frames";
 import { jamProgressOf } from "@/features/booth/jam";
 import { useClearJamSlotMutation, useDeleteBoothJamMutation, useFillJamSlotMutation } from "@/features/booth/mutations";
 import { useBoothJams } from "@/features/booth/queries";
 import { readLocalPhoto } from "@/features/booth/photos";
+import { BOOTH_SHEET_PRICE } from "@/features/booth/price";
 import type { IMe } from "@/shared/api/types";
 import { errorText } from "@/shared/lib/errorText";
 import { formatRelativeTime } from "@/shared/lib/dates";
