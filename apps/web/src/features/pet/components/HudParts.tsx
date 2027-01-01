@@ -47,7 +47,7 @@ export const DockNote = ({ action, className, children }: { action?: ReactNode; 
 
 /** 펼친 것을 담는 판. 버튼 줄과 같은 면이라 어느 화면에서 펼쳐도 모양이 같다 */
 export const HudTray = ({ id, label, className, children }: { id: string; label: string; className?: string; children: ReactNode }) => (
-  <div id={id} role="group" aria-label={label} {...HUD_ZONE} className={cx("game-float game-tile game-lift pointer-events-auto flex rounded-[1.5rem] p-1.5 motion-safe:animate-[gift-open_160ms_ease-out]", className)}>
+  <div id={id} role="group" aria-label={label} {...HUD_ZONE} className={cx("game-float game-tile game-lift pointer-events-auto flex rounded-[1.5rem] p-1.5 max-[359px]:p-1 motion-safe:animate-[gift-open_160ms_ease-out]", className)}>
     {children}
   </div>
 );
@@ -57,15 +57,15 @@ export const HudItem = ({ label, name, icon, note, badge, isDim, className, ...p
   <button
     type="button"
     aria-label={name}
-    className={cx("relative flex min-h-14 min-w-11 flex-auto flex-col items-center justify-center rounded-[1.1rem] px-0.5 transition-opacity active:translate-y-0.5 disabled:pointer-events-none disabled:opacity-45 aria-pressed:bg-(--game-accent)/55", className)}
+    className={cx("relative flex min-h-14 min-w-[min(2.75rem,44px)] flex-auto flex-col items-center justify-center rounded-[1.1rem] px-0.5 transition-opacity active:translate-y-0.5 disabled:pointer-events-none disabled:opacity-45 aria-pressed:bg-(--game-accent)/55", className)}
     {...props}
   >
     <span className="relative flex h-9 items-center justify-center">
       <span className={cx("flex h-full items-center", isDim && "opacity-45")}>{icon}</span>
       {badge}
     </span>
-    <span className="text-[0.72rem] leading-[1.05rem] font-bold whitespace-nowrap max-[374px]:text-[0.66rem]">{label}</span>
-    {note !== undefined && <span className="text-[0.68rem] leading-[0.9rem] whitespace-nowrap text-muted tabular-nums max-[374px]:text-[0.62rem]">{note}</span>}
+    <span className="text-[0.72rem] leading-[1.05rem] font-bold whitespace-nowrap max-[374px]:text-[min(0.66rem,3.5vw)]">{label}</span>
+    {note !== undefined && <span className="text-[0.68rem] leading-[0.9rem] whitespace-nowrap text-muted tabular-nums max-[374px]:text-[min(0.62rem,3.3vw)]">{note}</span>}
   </button>
 );
 
@@ -77,10 +77,10 @@ export const CountBadge = ({ count, className = "-top-1.5 -right-1.5" }: { count
     </span>
   );
 
-/** 게이지 고리를 두른 그림과 그 옆의 이름과 값. 고리의 색이 어느 게이지인지 알린다 */
+/** 게이지 고리를 두른 그림과 그 옆의 이름과 값. 고리의 색이 어느 게이지인지 알린다. 글자를 크게 해도 세 칸이 서로 겹치지 않게 크기를 화면 폭으로 묶는다 */
 export const GaugeFace = ({ icon, color, value, isLow, isDim, label, note }: { icon: ReactNode; color: string; value: number; /** 바닥나서 눈에 띄게 둔다 */ isLow?: boolean; isDim?: boolean; label: string; note: ReactNode }) => (
   <span className="flex min-w-0 items-center justify-center gap-1.5 max-[359px]:gap-1">
-    <span className="relative flex size-12 shrink-0 items-center justify-center max-[359px]:size-10">
+    <span className="relative flex size-[min(3rem,14.2vw)] shrink-0 items-center justify-center max-[359px]:size-[min(2.5rem,13.3vw)]">
       <svg viewBox="0 0 48 48" className="absolute inset-0 size-full -rotate-90" fill="none" aria-hidden>
         <circle cx="24" cy="24" r="20.4" strokeWidth={7} className="stroke-(--game-line-day)" />
         <circle cx="24" cy="24" r="20.4" strokeWidth={4.6} stroke="#efe2d2" />
@@ -99,9 +99,9 @@ export const GaugeFace = ({ icon, color, value, isLow, isDim, label, note }: { i
       <span className={cx("relative flex h-7 justify-center max-[359px]:h-6", isDim && "opacity-45")}>{icon}</span>
     </span>
     {/* 값의 글자 수가 달라도 고리가 제자리에 있게 폭을 잡아 둔다. */}
-    <span className="min-w-[2.75rem] text-left whitespace-nowrap max-[359px]:min-w-[2.4rem]">
-      <span className="block text-[0.84rem] leading-[1.1rem] font-bold max-[359px]:text-[0.74rem]">{label}</span>
-      <span className={cx("block text-[0.7rem] leading-[0.95rem] tabular-nums max-[359px]:text-[0.64rem]", isLow ? "font-bold text-thread" : "text-muted")}>{note}</span>
+    <span className="min-w-[min(2.75rem,13vw)] text-left whitespace-nowrap max-[359px]:min-w-[min(2.4rem,12.8vw)]">
+      <span className="block text-[min(0.84rem,4.1vw)] leading-[1.1rem] font-bold max-[359px]:text-[min(0.74rem,3.95vw)]">{label}</span>
+      <span className={cx("block text-[min(0.7rem,3.35vw)] leading-[0.95rem] tabular-nums max-[359px]:text-[min(0.64rem,3.41vw)]", isLow ? "font-bold text-thread" : "text-muted")}>{note}</span>
     </span>
   </span>
 );

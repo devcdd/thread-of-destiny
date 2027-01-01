@@ -3,7 +3,7 @@ import { scrollerOf } from "@/features/pet/panelScroll";
 import { smoothScroll } from "@/shared/ui/ui";
 
 /** 막대에서 남은 폭을 채우고 값을 같이 적는 버튼. 좁은 화면이나 큰 글자에서는 값이 다음 줄로 내려간다 */
-export const PRICED_BUTTON = "h-full! min-w-0 flex-1 flex-wrap gap-y-0! px-3! leading-tight font-bold break-keep whitespace-normal!";
+export const PRICED_BUTTON = "h-auto! min-w-0 flex-1 self-stretch flex-wrap gap-y-0! px-3! leading-tight font-bold break-keep whitespace-normal!";
 
 /**
  * 고른 것이 있는 동안 엄지가 닿는 시트 맨 아래에 뜨는 버튼 막대.
@@ -42,7 +42,7 @@ export const FloatingBar = ({ note, children }: { /** 버튼 위에 한 줄로 �
       className="game-tile game-lift absolute inset-x-2 bottom-[calc(0.6rem+env(safe-area-inset-bottom))] z-20 rounded-[1.7rem] px-2 py-1.5 motion-safe:animate-[gift-open_220ms_ease-out]"
     >
       {note && <p className="pb-1 text-center text-[0.85rem] leading-tight break-keep text-muted">{note}</p>}
-      <div className="flex h-[2.9rem] items-center gap-2">{children}</div>
+      <div className="flex min-h-[2.9rem] items-center gap-2">{children}</div>
     </div>
   );
 };

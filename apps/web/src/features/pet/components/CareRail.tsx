@@ -76,7 +76,8 @@ const RailGroup = ({ label, name, icon, count = 0, group, tray, children }: { la
       {icon}
     </HudKey>
     {tray.open === group && (
-      <HudTray id={tray.trayId} label={label} className="absolute -top-1 right-full mr-2 w-max *:w-14 max-[359px]:p-1 max-[359px]:*:w-[3.3rem]">
+      // 칸이 넷인 꾸미기도 화면 왼쪽으로 나가지 않는 폭이다.
+      <HudTray id={tray.trayId} label={label} className="absolute -top-1 right-full mr-2 w-max *:w-[min(3.5rem,calc((100vw-5.9rem)/4))]">
         {children}
       </HudTray>
     )}

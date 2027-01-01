@@ -180,7 +180,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
 
   const topBar = (
     <>
-      <div className="flex shrink-0 items-center gap-1.5">
+      <div className="flex shrink-0 items-center gap-1.5 @max-[15.5rem]:gap-1">
         <DoodleButton label="나가기" onClick={() => askDiscard(goBack)}>
           <DoorIcon className="size-8" />
         </DoodleButton>
@@ -188,7 +188,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
       </div>
       {mine && (
         // 캐릭터 이름은 이름표에만 두고, 탭은 누구 캐릭터인지 알게 상대 이름과 "나"로 쓴다. 이름이 길면 상대 이름이 줄어든다.
-        <div role="tablist" aria-label="누구의 캐릭터를 볼지" className="game-key ml-2 flex h-11 min-w-0 items-stretch gap-0.5 rounded-full p-1 *:items-center">
+        <div role="tablist" aria-label="누구의 캐릭터를 볼지" className="game-key ml-2 flex h-11 min-w-0 @max-[15.5rem]:ml-1 @max-[15.5rem]:gap-0 items-stretch gap-0.5 rounded-full p-1 *:items-center">
           {(
             [
               ["partner", partnerName],
@@ -202,7 +202,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
               aria-selected={view === value}
               onClick={() => askDiscard(() => switchView(value))}
               className={cx(
-                "grid max-w-24 grid-cols-[minmax(0,1fr)] rounded-full px-3 text-[0.85rem] @max-[19.25rem]:px-2",
+                "grid max-w-24 grid-cols-[minmax(0,1fr)] rounded-full px-3 text-[0.85rem] @max-[19.25rem]:px-2 @max-[15.5rem]:px-1 @max-[15.5rem]:text-[0.76rem]",
                 TAP_AREA_Y,
                 // 좁은 화면에서는 탭이 작아져서 바깥쪽으로 누르는 자리를 넓힌다.
                 value === "partner" ? "min-w-0 after:-left-2.5" : "min-w-7 shrink-0 after:-right-3.5",

@@ -34,14 +34,14 @@ export const StatusCard = ({
   const percent = affection ? Math.round(levelProgressOf(affection) * 100) : 0;
   const part = cx("flex h-full items-center", TAP_AREA_Y, "active:scale-95");
   return (
-    <div className="game-key flex h-11 shrink-0 items-center rounded-full text-[0.9rem] font-bold whitespace-nowrap">
+    <div className="game-key flex h-11 shrink-0 items-center rounded-full text-[0.9rem] font-bold whitespace-nowrap @max-[15.5rem]:text-[0.76rem]">
       {level !== undefined && (
         <>
           <button
             type="button"
             onClick={onOpenLevel}
             aria-label={`애정 레벨 ${level}, 경험치 ${percent}%${isFever ? ", 오늘은 경험치 두 배" : ""}${hasReward ? ", 받을 보상이 있어요" : ""}`}
-            className={cx(part, "gap-0.5 pr-2.5 pl-1.5 @max-[19.25rem]:pl-3")}
+            className={cx(part, "gap-0.5 pr-2.5 pl-1.5 @max-[19.25rem]:pl-3 @max-[15.5rem]:px-2")}
           >
             {/* 글자를 크게 하거나 화면이 좁으면 옆의 상대 이름이 사라져서 그림부터 뺀다. */}
             <AffectionIcon className="size-7 shrink-0 @max-[19.25rem]:hidden" />
@@ -60,7 +60,7 @@ export const StatusCard = ({
           <span className="h-4 w-px shrink-0 bg-(--game-ink-day)/20" aria-hidden />
         </>
       )}
-      <button type="button" onClick={onOpenWallet} aria-label={`내 실타래 ${yarn}개`} className={cx(part, "pr-3", level === undefined ? "pl-3" : "pl-2")}>
+      <button type="button" onClick={onOpenWallet} aria-label={`내 실타래 ${yarn}개`} className={cx(part, "pr-3 @max-[15.5rem]:pr-2", level === undefined ? "pl-3" : "pl-2 @max-[15.5rem]:pl-1.5")}>
         <YarnTally value={points} isHeld={holdsPoints} isKnown={knowsPoints} />
       </button>
     </div>
