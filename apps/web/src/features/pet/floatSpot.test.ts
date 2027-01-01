@@ -42,4 +42,11 @@ describe("pinFloat", () => {
     expect(now.isMoving).toBe(false);
     expect(now.bottom).toBeCloseTo(414, -0.3);
   });
+
+  it("줄이 늘어 넓어진 글자가 말풍선을 덮으면 조금 벌어졌어도 바로 비킨다", () => {
+    const bubble = { left: 362, right: 450, top: 39, bottom: 110 };
+    const beside = pinFloat(undefined, 490, 60);
+    expect(pinFloat(beside, 498, 60, { width: 60, height: 24 }, bubble)).toEqual(beside);
+    expect(pinFloat(beside, 498, 60, { width: 90, height: 48 }, bubble)).toEqual({ x: 498, bottom: 60, isMoving: false });
+  });
 });

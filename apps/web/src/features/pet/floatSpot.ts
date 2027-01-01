@@ -31,9 +31,14 @@ export interface IFloatPin {
 /** 이만큼 벌어지기 전에는 따라가지 않는다. 무게를 옮기거나 폴짝이는 몸짓마다 글자가 흔들리지 않게 한다 */
 const LOOSE = 18;
 
-/** 띄운 자리에 붙들어 두고, 침대로 가는 것처럼 캐릭터가 멀어지면 부드럽게 따라간다 */
-export const pinFloat = (pin: IFloatPin | undefined, x: number, bottom: number): IFloatPin => {
+/** 가운데가 x고 아래 끝이 bottom인 것이 box에 걸치는지 */
+const touches = (x: number, bottom: number, { width, height }: { width: number; height: number }, box: IBox) =>
+  x + width / 2 > box.left && x - width / 2 < box.right && bottom > box.top && bottom - height < box.bottom;
+
+/** 띄운 자리에 붙들어 두고, 침대로 가는 것처럼 캐릭터가 멀어지면 부드럽게 따라간다. 줄이 늘거나 말풍선이 커져서 붙든 자리가 말풍선(bubble)을 덮으면 바로 비킨다 */
+export const pinFloat = (pin: IFloatPin | undefined, x: number, bottom: number, size = { width: 0, height: 0 }, bubble?: IBox): IFloatPin => {
   if (!pin) return { x, bottom, isMoving: false };
+  if (bubble && touches(pin.x, pin.bottom, size, bubble) && !touches(x, bottom, size, bubble)) return { x, bottom, isMoving: false };
   const far = Math.hypot(x - pin.x, bottom - pin.bottom);
   if (far <= (pin.isMoving ? 1 : LOOSE)) return { ...pin, isMoving: false };
   return { x: pin.x + (x - pin.x) * 0.22, bottom: pin.bottom + (bottom - pin.bottom) * 0.22, isMoving: true };

@@ -108,6 +108,7 @@ export const PetStage = ({
       hud.toggleAttribute("data-below", isBelow);
       // 말풍선에 밀려 내려온 이름표가 쓰다듬는 손이나 얼굴을 덮으면 말하는 동안만 숨긴다.
       hud.toggleAttribute("data-tight", !isBelow && bubbleWidth > 0 && y - anchor.top > TAG_SLACK);
+      let bubbleBox: { left: number; right: number; top: number; bottom: number } | undefined;
       if (bubbleRef.current) {
         const half = bubbleWidth / 2 + EDGE;
         const first = size.aside.left + half;
@@ -117,6 +118,8 @@ export const PetStage = ({
         const right = Math.max(size.aside.right, isByRail ? cover.side : 0);
         const shift = Math.min(Math.max(anchor.x, first), Math.max(first, width - right - half)) - anchor.x;
         bubbleRef.current.style.transform = `translateX(${shift.toFixed(1)}px)`;
+        const middle = anchor.x + shift;
+        bubbleBox = { left: middle - bubbleWidth / 2, right: middle + bubbleWidth / 2, top: y - hudHeight, bottom: y };
         // 화면 끝에서 말풍선이 밀려도 꼬리는 캐릭터를 가리킨다.
         const reach = Math.max(0, bubbleWidth / 2 - TAIL_INSET);
         bubbleRef.current.style.setProperty("--tail", `${Math.min(Math.max(-shift, -reach), reach).toFixed(1)}px`);
@@ -134,7 +137,7 @@ export const PetStage = ({
           gap: FLOAT_GAP,
         });
         // 줄이 바뀌면 폭도 바뀌어서 가운데를 붙든다.
-        pin = pinFloat(pin, spot.x + size.floatWidth / 2, spot.y + size.floatHeight);
+        pin = pinFloat(pin, spot.x + size.floatWidth / 2, spot.y + size.floatHeight, { width: size.floatWidth, height: size.floatHeight }, bubbleBox);
         float.style.transform = `translate(${(pin.x - size.floatWidth / 2).toFixed(1)}px, ${(pin.bottom - size.floatHeight).toFixed(1)}px)`;
       } else pin = undefined;
       // 방을 옆으로 밀면 캐릭터가 화면 밖에 있기도 하다. 버튼까지 따라 나가면 키보드로 고를 때 방이 밀려 올라간다.
