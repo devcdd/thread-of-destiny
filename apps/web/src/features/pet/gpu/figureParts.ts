@@ -13,6 +13,9 @@ export interface IPart {
   bake: () => ISheet;
 }
 
+/** 늘 쓰지는 않아서 쓸 때 굽는 조각. 앉은 하체와, 돌아선 몸에서 앞뒤로 겹치는 바지다 */
+export type TExtraParts = TSeatKind | "halves";
+
 /** 얼굴에 납작하게 붙은 부위. 아래 부위에 그늘을 드리우지 않고 앞머리의 그늘을 받는다 */
 export const ON_FACE = new Set(["cheek", "eye", "eye-line", "mouth"]);
 /** 눈과 입은 작아도 또렷해야 해서 이만큼 촘촘하게 굽는다 */
@@ -39,11 +42,11 @@ export const keyOf = (name: string, inks: IInk[]) => {
   return `${name}:${inks.length}:${hash >>> 0}`;
 };
 
-/** 인형을 따로 구울 조각으로 나누는 함수를 만든다. 같은 인형이면 다시 나누지 않는다. ratio는 그림 한 칸을 구울 화소 수고, seat을 주면 앉은 하체만 나눈다 */
+/** 인형을 따로 구울 조각으로 나누는 함수를 만든다. 같은 인형이면 다시 나누지 않는다. ratio는 그림 한 칸을 구울 화소 수고, extra를 주면 그 조각만 나눈다 */
 export const createPartsOf = (ratio: number) => {
-  const figures = { whole: new WeakMap<IFigure, IPart[]>(), sat: new WeakMap<IFigure, IPart[]>(), knelt: new WeakMap<IFigure, IPart[]>() };
-  return (figure: IFigure, seat?: TSeatKind): IPart[] => {
-    const cached = figures[seat ?? "whole"].get(figure);
+  const figures = { whole: new WeakMap<IFigure, IPart[]>(), sat: new WeakMap<IFigure, IPart[]>(), knelt: new WeakMap<IFigure, IPart[]>(), halves: new WeakMap<IFigure, IPart[]>() };
+  return (figure: IFigure, extra?: TExtraParts): IPart[] => {
+    const cached = figures[extra ?? "whole"].get(figure);
     if (cached) return cached;
     const parts: IPart[] = [];
     const add = (part: string, inks: IInk[], at?: number) => {
@@ -51,13 +54,14 @@ export const createPartsOf = (ratio: number) => {
       const isFine = CASTLESS.has(part) || part === "glasses";
       parts.push({ part, at, key: keyOf(part, inks), bake: () => bakeFlat(inks, isFine ? ratio * FACE_DETAIL : ratio, !CASTLESS.has(part)) });
     };
-    if (seat) for (const { part, inks, at } of figure.seated(seat)) add(part, inks, at);
+    if (extra === "halves") for (const { part, inks } of figure.halves()) add(part, inks);
+    else if (extra) for (const { part, inks, at } of figure.seated(extra)) add(part, inks, at);
     else {
       for (const [at, { part, inks }] of figure.groups.entries()) add(part, inks, at);
       for (const { part, inks } of figure.lifted) add(part, inks);
       add("lids", figure.lids);
     }
-    figures[seat ?? "whole"].set(figure, parts);
+    figures[extra ?? "whole"].set(figure, parts);
     return parts;
   };
 };

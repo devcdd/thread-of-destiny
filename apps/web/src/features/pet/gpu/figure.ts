@@ -1,8 +1,7 @@
 import type { ICharacterSpec } from "@/features/pet/parts.js";
-import { BITES, figureOf, heldPiecesOf, LID_AT, liftsOf, seatedPartsOf, seatKindOf, warpOf, type IFigure, type IHeldPiece, type IPlace, type IPose } from "@/features/pet/rig";
-import type { TSeatKind } from "@/features/pet/seated";
+import { BITES, figureOf, heldPiecesOf, LID_AT, liftsOf, seatedPartsOf, seatKindOf, stackOf, warpOf, type IFigure, type IHeldPiece, type IPlace, type IPose } from "@/features/pet/rig";
 import { bakeFlat } from "./bake";
-import { createPartsOf, keyOf, ON_FACE, type IPart } from "./figureParts";
+import { createPartsOf, keyOf, ON_FACE, type IPart, type TExtraParts } from "./figureParts";
 import type { Gpu, IProgram, ITarget, TUniforms } from "./gl";
 import { bendSprite, createSprite, createSpriteCache, drawSprite, rectOf, type ISprite, type TKiln } from "./sprite";
 
@@ -91,13 +90,14 @@ export const createFigurePainter = (gpu: Gpu, programs: { figure: IProgram; figu
   /** 자리마다 마지막으로 다 구워 그린 차림. 새 차림을 굽는 몇 프레임 동안 이것을 그린다 */
   const worn: ILook[] = [];
 
-  /** 차림에 쓸 그림을 모은다. 아직 못 구운 조각이 있으면 비운다. 앉은 하체는 앉을 때만 쓰여서 seat으로 따로 모은다 */
-  const gather = (look: ILook, seat?: TSeatKind) => {
+  /** 차림에 쓸 그림을 모은다. 아직 못 구운 조각이 있으면 비운다. 앉은 하체와 나눈 바지는 앉거나 돌아설 때만 쓰여서 extra로 따로 모은다 */
+  const gather = (look: ILook, extra?: TExtraParts) => {
     const pieces: IPiece[] = [];
-    const parts = partsOf(look.figure, seat);
+    const parts = partsOf(look.figure, extra);
     for (const { part, at, key, bake } of parts) {
       const isTrousers = /^(sat-)?bottom$/.test(part) && !look.figure.isSkirt;
-      const sprite = sprites.get(key, () => createSprite(gpu, bake(), isTrousers || /^(arm|lift|leg|sat|knelt)/.test(part) ? LIMB_GRID : GRID, isTrousers ? 100 : undefined));
+      const isLimb = isTrousers || /^(arm|lift|leg|sat|knelt|bottom-)/.test(part);
+      const sprite = sprites.get(key, () => createSprite(gpu, bake(), isLimb ? LIMB_GRID : GRID, isTrousers ? 100 : undefined));
       if (sprite) pieces.push({ part, at, sprite });
     }
     return pieces.length === parts.length ? pieces : undefined;
@@ -127,7 +127,11 @@ export const createFigurePainter = (gpu: Gpu, programs: { figure: IProgram; figu
       const seatPieces = seat && gather(worn[slot]!, seat);
       const seatedOn = (at: number | undefined) => (at !== undefined && seated.has(at) ? seatPieces?.find(piece => piece.at === at) : undefined);
       const liftedOf = (part: string) => all.find(piece => piece.part === part);
-      const pieces = all.filter(({ part }) => part !== "lids" && !part.startsWith("lift"));
+      // 처음 돌아설 때 나눈 바지를 아직 못 구웠으면 한 장짜리 바지를 그대로 그린다.
+      const stack = stackOf(figure, pose);
+      const halves = stack.some(({ at }) => at === undefined) ? gather(worn[slot]!, "halves") : undefined;
+      const wholeBottom = halves ? undefined : all.find(({ part }) => part === "bottom");
+      const pieces = stack.flatMap(({ part, at }) => (at === undefined ? (halves?.find(each => each.part === part) ?? (part === stack.findLast(each => each.at === undefined)!.part && wholeBottom ? wholeBottom : [])) : (all.find(each => each.at === at) ?? [])));
       const lids = spriteAt("lids");
       // 앞머리가 얼굴에 그늘을 드리운다.
       const fringe = spriteAt("hair-front");
@@ -143,7 +147,7 @@ export const createFigurePainter = (gpu: Gpu, programs: { figure: IProgram; figu
         if (isShut && !lids) return;
         const sprite = isShut ? lids! : own;
         bendSprite(sprite, warpOf(isShut ? "eye-line" : part, figure, pose, place));
-        const cast = CASTS[part.replace(/^(sat|knelt)-/, "")];
+        const cast = CASTS[part.replace(/^(sat|knelt)-/, "").replace(/^bottom-./, "bottom")];
         if (cast) drawSprite(gpu, programs.figureShade, target, sprite, { ...uniforms, u_shift: [cast.dx * place.scale, cast.dy * place.scale], u_tint: cast.tint, u_strength: cast.strength }, "shade");
         const catchesFringe = !!fringeCast && (ON_FACE.has(part) || part === "head");
         drawSprite(gpu, programs.figure, target, sprite, {
