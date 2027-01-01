@@ -63,8 +63,8 @@ export interface IWorld {
   emit: (mark: TMark, x: number, y: number, options?: { vx?: number; vy?: number; color?: string; size?: number }) => void;
   say: (line: string) => void;
   haptic: (kind: "light" | "medium" | "heavy" | "soft" | "rigid" | "selection") => void;
-  /** 혼자 있을 때 갈 만한 곳. 가구 앞이나 위다 */
-  spots: ISpot[];
+  /** 혼자 있을 때 할 일을 골라 준다. 없으면 거닐거나 둘러보기만 한다 */
+  life?: ILife;
   /** 음악이 나오면 춤춘다 */
   hasMusic: boolean;
   /** 멀어지며 걸을 때 등을 보이는지. 그리는 쪽이 actor.isBack을 보고 rearOf의 차림으로 바꿔 그려야 한다 */
@@ -76,15 +76,27 @@ export interface IWorld {
   depthAt?: (x: number, ground: number) => number;
 }
 
-export interface ISpot {
-  x: number;
-  ground: number;
-  /** 가구 위에 앉는 높이. 없으면 앞에 서서 본다 */
+/** 혼자서 하는 일 하나. 걸어가서 routine이나 act를 하고, 둘 다 없으면 걷기만 한다 */
+export interface IErrand {
+  to?: { x: number; ground: number };
+  /** 가구를 돌아서 가느라 거쳐 가는 자리 */
+  via?: readonly { x: number; ground: number }[];
+  /** 가구나 바닥에 앉아서 하면 앉는 높이 */
   seat?: number;
-  faces: -1 | 1;
-  act: TAct;
+  side: -1 | 1;
+  act?: TAct;
+  routine?: IRoutine;
+  scenery?: IScenery;
+  /** act를 하는 시간(초). routine은 적힌 길이대로 한다 */
+  seconds?: number;
+  /** 마치고 나서 다음 일을 고르기까지 가만히 있는 시간(초) */
+  rest: number;
   /** 다 가서 할 일을 시작할 때 가구도 같이 움직이게 부른다 */
   onArrive?: () => void;
+}
+
+export interface ILife {
+  next: (me: { x: number; ground: number; stature: number; mind: IMindset }, world: IWorld) => IErrand;
 }
 
 export type TAct =
@@ -320,6 +332,8 @@ const FIVE_AIR = 0.42;
 const FIVE_STICK = 0.07;
 /** 걷다가 시작하는 동작과 둘이 하는 동작은 이만큼(초) 서서 숨을 고른 뒤에 시작한다. 바로 시작하면 걸음이 멎기도 전에 팔부터 나간다 */
 export const ACT_BEAT = 0.14;
+/** 앉거나 일어나는 충격이 가라앉는 시간(초) */
+const CALM_AFTER = 0.8;
 /** 가만히 서 있을 때 가끔 하는 작은 몸짓과 그 길이(초). 동작(act)과 달리 표정과 선 자리를 바꾸지 않고, 걷거나 동작을 시작하면 바로 그만둔다 */
 export const FIDGET_SECONDS = { shift: 3.4, glance: 1.8, heels: 1.5, tilt: 2, swing: 2, breath: 1.9 } as const;
 type TFidget = keyof typeof FIDGET_SECONDS;
@@ -619,7 +633,8 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
   let isClasping = false;
   /** 둘이 하는 동작에서 두 발이 선 자리에서 옮겨 간 거리와 들린 높이(캐릭터 좌표). 비어 있으면 발이 몸을 따라간다 */
   let soles: readonly [ISole, ISole] | undefined;
-  let lastSpotX: number | undefined;
+  /** 혼자 하던 일을 마친 뒤에 쉴 시간(초) */
+  let restAfter: number | undefined;
   /** 이번 프레임에 정한 팔을 그리는 차례와, 팔이 내려올 때까지 남겨 둔 지난 차례 */
   let layerL: TArmLayer = 0;
   let layerR: TArmLayer = 0;
@@ -659,6 +674,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     act = { name, t: duet || isBack || walkedFor > SETTLE_AFTER ? -ACT_BEAT : 0, seconds, side, duet, aim, variant };
     goal = drive = undefined;
     idleFor = 0;
+    restAfter = undefined;
     if (name === "eat") {
       bites = 0;
       channels.itemScale.p = 0.2;
@@ -685,6 +701,23 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
   const perform = (routine: IRoutine, scenery: IScenery, side: -1 | 1) => {
     begin("perform", routine.seconds, side);
     act!.show = show(routine, scenery, side);
+  };
+  /** 걸어가서 혼자 할 일을 한다 */
+  const run = ({ to, via, seat, side, act: name, routine, scenery, seconds, rest, onArrive }: IErrand) => {
+    const start = () => {
+      onArrive?.();
+      if (seat !== undefined) {
+        channels.stretch.v -= 0.5;
+        isSeated = true;
+        begin("sit", routine?.seconds ?? seconds, side);
+        if (routine && scenery) act!.show = show(routine, scenery, side);
+      } else if (routine && scenery) perform(routine, scenery, side);
+      else if (name) begin(name, seconds, side);
+      else nextIdle = rest;
+      if (act) restAfter = rest;
+    };
+    if (!to) return start();
+    walkTo(to, seat === undefined ? start : () => sitDown({ ...to, lift: seat }, start), false, undefined, via);
   };
   /** 돌보기의 안무(careRoutines.ts)를 시작한다 */
   const care = (name: TCareRoutine, seconds: number = ACT_SECONDS[name], { side = 1, sound = () => undefined, ...body }: ICareOptions = {}) => {
@@ -1004,6 +1037,10 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     if (act.show) {
       act.t = act.show.step(t, dt, world);
       if (name === "listen") target.sit = 1;
+      if (name === "sit") {
+        target.sit = 1;
+        target.kneel = lift < 0 && lift > FLOOR_LIFT ? 1 : 0;
+      }
     } else switch (name) {
       case "wave": {
         const end = seconds - 0.52;
@@ -1968,7 +2005,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     if (t >= seconds) {
       const wasSitting = name === "sit";
       act = undefined;
-      nextIdle = 0.9 + world.random() * 1.6;
+      nextIdle = restAfter ?? 0.9 + world.random() * 1.6;
       if (wasSitting && lift !== 0) {
         isSeated = false;
         riseTo({ x, ground: Math.min(world.front, ground + 5) }, RISE_UP);
@@ -2166,27 +2203,11 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       return;
     }
     if (world.hasMusic) return begin("dance");
+    if (world.life) return run(world.life.next({ x, ground, stature, mind }, world));
     const roll = world.random();
     if (mind.fullness <= 25 && roll < 0.35) return begin("hungry");
     if (mind.energy <= 30 && roll < 0.35) return begin("yawn");
     if (mind.happiness <= 20 && roll < 0.35) return begin("sulk", undefined, world.random() < 0.5 ? -1 : 1);
-    // 같은 가구만 되풀이해서 찾아가지 않는다.
-    const spots = world.spots.filter(each => each.x !== lastSpotX);
-    if (roll < 0.34 && spots.length > 0) {
-      const spot = pick(spots, world.random);
-      lastSpotX = spot.x;
-      walkTo(spot, () => {
-        spot.onArrive?.();
-        if (spot.seat === undefined) return begin(spot.act, undefined, spot.faces);
-        sitDown({ x: spot.x, ground: spot.ground, lift: spot.seat }, () => {
-          spot.onArrive?.();
-          channels.stretch.v -= 0.5;
-          isSeated = true;
-          begin("sit", 5 + world.random() * 5);
-        });
-      });
-      return;
-    }
     if (roll < 0.72) {
       const reach = 60 + world.random() * 130;
       const toX = clamp(x + (world.random() < 0.5 ? -1 : 1) * reach, world.left + 14, world.right - 14);
@@ -2787,7 +2808,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     });
     if (gait.isPlanted) stepFeet();
     if (soles) treadFeet(soles);
-    if (shown) plantFeet(shown, clamp(act!.t / PLANT_SECONDS, 0, 1));
+    if (shown && !isSeated) plantFeet(shown, clamp(act!.t / PLANT_SECONDS, 0, 1));
     updatePulls(dt);
   };
 
@@ -2936,6 +2957,11 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     /** 지금 하는 안무. 그만뒀는지와 손이 닿았는지를 장면 쪽에서 볼 때 쓴다 */
     get show() {
       return act?.show;
+    },
+    /** 앉아서 책을 읽는 것처럼 오래 이어지는 잔잔한 동작 중인지. 이때는 그리는 횟수를 줄여도 끊겨 보이지 않는다 */
+    get isCalm() {
+      if (!act || act.t < CALM_AFTER || act.seconds - act.t < CALM_AFTER) return false;
+      return act.show ? act.show.isCalm : act.name === "sit";
     },
     /** 하던 행동을 처음으로 되돌리지 않고 지금부터 seconds만큼 더 이어 간다. 연타할 때 쓴다 */
     extend(seconds: number) {

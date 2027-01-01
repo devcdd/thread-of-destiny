@@ -225,6 +225,8 @@ export interface IRoutine {
   loop?: { from: number; to: number; rounds: number };
   /** 손이 닿은 뒤 to에 이르기 전에 다시 누르면 from으로 돌아가 이어서 한다. 효과도 다시 낸다 */
   again?: { from: number; to: number };
+  /** 거의 움직이지 않고 이어지는 사이(초). 배터리를 아끼려고 이때는 덜 그린다 */
+  calm?: readonly [from: number, to: number];
   play: (moves: IMoves) => void;
   /** 모래성을 쌓는 단계나 불을 켜고 끄는 것처럼 놀 것의 값마다 하는 동작이 다르면, 그 값에서 달라지는 것 */
   by?: (value: number) => Partial<Pick<IRoutine, "seconds" | "hit" | "loop" | "play">>;
@@ -446,6 +448,9 @@ export const createPerformance = (routine: IRoutine, scenery: IScenery, side: -1
     },
     get isHit() {
       return isHit;
+    },
+    get isCalm() {
+      return !!routine.calm && t > routine.calm[0] && t < routine.calm[1];
     },
     /** 이어지는 동작을 다시 눌러서 멈출 수 있는지 */
     get isLooping() {
