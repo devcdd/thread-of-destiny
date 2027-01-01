@@ -235,17 +235,17 @@ const cupped = (isShy: boolean) => (body: ICareBody): IRoutine => ({
   },
 });
 
-/** 쓰다듬는 손이 캐릭터의 머리 위에서 놓인 자리. 안무와 그리는 쪽이 같이 본다. out은 가운데에서 잰 거리, y는 정수리에서 뜬 높이(그림판 단위)다 */
-export const patHandAt = (t: number, left: number) => {
+/** 쓰다듬는 손이 캐릭터의 머리 위에서 놓인 자리. 안무와 그리는 쪽이 같이 본다. out은 가운데에서 잰 거리, y는 정수리에서 뜬 높이(그림판 단위)고, from은 팔이 들어오는 쪽이다 */
+export const patHandAt = (t: number, left: number, from: -1 | 1 = 1) => {
   const come = track(t, [[0, 0], [0.24, 1, easeOut]]);
   const leave = ease((left - 0.06) / 0.28);
   const on = Math.min(come, leave);
   const stroke = Math.sin((t - 0.2) * 7.4) * clamp((t - 0.2) / 0.2, 0, 1);
   return {
-    out: 9 * stroke + 20 * (1 - come) - 6 * (1 - leave),
+    out: 9 * stroke + from * (20 * (1 - come) - 6 * (1 - leave)),
     // 머리의 둥근 데를 따라가서 가운데에서 가장 높다.
     y: 2.6 * stroke * stroke - 30 * (1 - on),
-    angle: 0.13 * stroke - 0.35 * (1 - come),
+    angle: 0.13 * stroke - from * 0.35 * (1 - come),
     alpha: clamp(t / 0.1, 0, 1) * clamp((left - 0.04) / 0.16, 0, 1),
     press: clamp((on - 0.8) / 0.2, 0, 1) * (0.75 + 0.25 * (1 - stroke * stroke)),
     stroke,

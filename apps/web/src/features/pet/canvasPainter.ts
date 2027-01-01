@@ -233,7 +233,7 @@ export const createCanvasPainter = (canvas: HTMLCanvasElement): IPainter => {
     ctx.save();
     ctx.translate(hand.x, hand.y);
     ctx.rotate(hand.angle);
-    ctx.scale(hand.scale, hand.scale);
+    ctx.scale(hand.scale * hand.from, hand.scale);
     drawInks(ctx, PAT_HAND.inks, { alpha: hand.alpha });
     ctx.restore();
   };

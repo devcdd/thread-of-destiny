@@ -94,8 +94,8 @@ export interface IStageFrame {
   bed: number;
   /** 캐릭터가 이불 뒤에 들어가 있는지와, 이불이 허리에서 턱까지 올라온 정도(0~1). 비우면 턱까지 덮고 누워 있다 */
   tucked?: { isIn: boolean; blanket: number; grip: number };
-  /** 머리를 쓰다듬는 손이 놓인 화면 자리 */
-  hand?: { x: number; y: number; angle: number; scale: number; alpha: number };
+  /** 머리를 쓰다듬는 손이 놓인 화면 자리. from이 -1이면 팔이 왼쪽에서 들어온다 */
+  hand?: { x: number; y: number; angle: number; scale: number; alpha: number; from: -1 | 1 };
   darkness: number;
   snore: number;
   /** 구도를 옮기는 중이다 */

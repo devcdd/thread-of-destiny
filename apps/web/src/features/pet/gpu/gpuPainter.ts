@@ -635,7 +635,7 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
     pen.within(() => {
       pen.translate(hand.x, hand.y);
       pen.rotate(hand.angle);
-      pen.scale(hand.scale, hand.scale);
+      pen.scale(hand.scale * hand.from, hand.scale);
       stamp(spriteOf("pat", () => PAT_HAND.inks, { roundness: 7 }), { alpha: hand.alpha, cast: [1, 4, 0.5], isSkin: true });
     });
   };

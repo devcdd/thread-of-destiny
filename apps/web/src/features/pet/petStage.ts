@@ -111,6 +111,8 @@ export interface IStageEvents {
 
 /** 쓰다듬는 손의 크기와, 높은 모자에서도 손이 이보다 위로 올라가지 않는 높이 */
 const HAND_SCALE = 1.25;
+/** 쓰다듬는 손의 소매 끝이 머리 가운데에서 벗어나는 거리(그림판 단위) */
+const SLEEVE_END = 68;
 const HAND_TOP = -8;
 /** 모자를 안 쓴 머리의 맨 위. 이름표가 정수리에 붙지 않게 조금 띄운 값이다 */
 const BARE_CROWN = 6;
@@ -571,18 +573,22 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     return [{ x, y, r: DOOR_LAMP.r, color: [...DOOR_LAMP.color], strength: 0.3 + Math.min(darkness.p, 0.34) * 2.4 }];
   };
 
+  let patFrom: -1 | 1 | undefined;
   /** 쓰다듬는 손을 정수리나 쓰고 있는 모자 위에 얹는다 */
   const handOf = (): IStageFrame["hand"] => {
-    const { out, y, angle, alpha } = patHandAt(actor.actTime, actor.actLeft);
     const { place, pose } = actor;
+    // 소매가 오른쪽 버튼 줄에 가리는 자리에서는 반대쪽에서 쓰다듬는다. 도중에 카메라가 따라와도 손을 바꾸지 않는다.
+    patFrom ??= place.x + SLEEVE_END * place.scale + view.originX > view.width - cover.side / shot.zoom ? -1 : 1;
+    const { out, y, angle, alpha } = patHandAt(actor.actTime, actor.actLeft, patFrom);
     const at = toStage(place, 100 + out + pose.headX, Math.max(HAND_TOP, Math.min(CROWN - 3, crown + 3)) + y + pose.headY);
-    return { ...at, angle: angle + place.angle, alpha, scale: place.scale * HAND_SCALE };
+    return { ...at, angle: angle + place.angle, alpha, scale: place.scale * HAND_SCALE, from: patFrom };
   };
 
   const draw = () => {
     if (!input || view.width === 0) return;
     const spec = input.spec && { ...dressed(input.spec), name: "" };
     const isPatted = actor.act === "pat" && actor.mode === "free";
+    if (!isPatted) patFrom = undefined;
     const next: IStageFrame = {
       view,
       scene,

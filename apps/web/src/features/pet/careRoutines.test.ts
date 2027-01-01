@@ -170,6 +170,7 @@ describe("돌보기의 안무", () => {
     expect(patHandAt(0, 2).alpha).toBe(0);
     expect(patHandAt(1, 1)).toMatchObject({ alpha: 1 });
     expect(patHandAt(2, 0).alpha).toBe(0);
+    expect(patHandAt(0.05, 1.95, -1).out).toBeCloseTo(-patHandAt(0.05, 1.95).out);
     const seconds = SECONDS.sleep;
     expect(blanketAt(SLEEP.land, seconds - SLEEP.land)).toBe(0);
     expect(blanketAt(SLEEP.drift, seconds - SLEEP.drift)).toBe(1);
