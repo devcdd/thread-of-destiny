@@ -107,6 +107,8 @@ const BODY_ROWS: IMeetRow[] = [
   { id: "ride-swan", label: "오리배 타기", venue: "lake", at: { x: 620, ground: 640 }, start: stage => stage.act(), times: [0.5, 1, 1.6, 2.4, 3.2] },
   { id: "ride-bike", label: "자전거 타기", venue: "river", at: { x: 1100, ground: 705 }, start: stage => stage.act(), times: [0.5, 1, 1.6, 2.4, 3.2] },
   { id: "snow-alone", label: "눈 오는 날", venue: "park", at: { x: 760, ground: 740 }, sky: { kind: "snow", night: false }, start: still, times: SHOTS },
+  { id: "print-side", label: "눈밭을 옆으로 걸어 남긴 발자국", venue: "snow", at: { x: 1250, ground: 800 }, start: stage => stage.steer(1, 0), times: SHOTS },
+  { id: "print-front", label: "눈밭을 대각선으로 걸어 남긴 발자국", venue: "snow", at: { x: 1250, ground: 700 }, start: stage => stage.steer(0.7, 0.7), times: SHOTS },
   { id: "wade-in", label: "탕에 걸어 들어가기", venue: "spa", at: { x: 930, ground: 736 }, start: stage => stage.steer(1, 0), times: [0.3, 0.6, 0.9, 1.3, 1.8] },
   { id: "wade-stand", label: "탕 가운데에 서기", venue: "spa", at: { x: 1180, ground: 738 }, start: still, times: SHOTS },
   { id: "soak", label: "몸 담그기", venue: "spa", at: { x: 1180, ground: 738 }, start: stage => stage.act(), times: SHOTS },
