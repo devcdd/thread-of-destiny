@@ -91,6 +91,50 @@ export const gloomLight = (gloom: string, glows: readonly IGlow[]): ISceneLight 
   return { sky: [color, color, color], pools: poolsOf(glows, { least: 24, drop: 0.1, spread: 1.5, most: 0.75 }) };
 };
 
+/** 칸마다 등불의 색과 밝기를 네제곱으로 합친다 */
+export const sumPools = (sums: Float32Array, pools: readonly IPool[], view: ISceneView, columns: number, rows: number) => {
+  sums.fill(0);
+  const [across, down] = [(view.right - view.left) / columns, (view.bottom - view.top) / rows];
+  for (const { x, y, r, tint, strength, ground, flat = 1 } of pools) {
+    const isHooded = ground !== undefined && flat === 1;
+    const [red = 0, green = 0, blue = 0] = tint.split(",").map(Number);
+    const [cx, cy] = [x - view.left, y - view.top];
+    for (let row = Math.max(0, Math.floor((cy - r * flat) / down)); row < Math.min(rows, (cy + r * flat) / down); row++) {
+      const below = (row + 0.5) * down - cy;
+      const high = ((isHooded && below < 0 ? below * HOOD : below) / flat) ** 2;
+      for (let column = Math.max(0, Math.floor((cx - r) / across)); column < Math.min(columns, (cx + r) / across); column++) {
+        const wide = (column + 0.5) * across - cx;
+        const near = 1 - (wide * wide + high) / (r * r);
+        if (near <= 0) continue;
+        const squared = (near * near * strength) ** 2;
+        const light = squared * squared;
+        const at = (row * columns + column) * 4;
+        sums[at]! += light * red;
+        sums[at + 1]! += light * green;
+        sums[at + 2]! += light * blue;
+        sums[at + 3]! += light;
+      }
+    }
+  }
+};
+
+/** 합친 빛을 층(RINGS)으로 끊어 화소에 적는다 */
+export const cutRings = (data: Uint8ClampedArray, sums: Float32Array) => {
+  data.fill(0);
+  for (let at = 0; at < sums.length; at += 4) {
+    const total = sums[at + 3]!;
+    if (total === 0) continue;
+    const level = Math.sqrt(Math.sqrt(total));
+    if (level <= RINGS[0].from - RING_EDGE) continue;
+    let light = 0;
+    for (const ring of RINGS) light += ring.light * smoothstep(ring.from - RING_EDGE, ring.from + RING_EDGE, level);
+    data[at] = (sums[at]! / total) * light;
+    data[at + 1] = (sums[at + 1]! / total) * light;
+    data[at + 2] = (sums[at + 2]! / total) * light;
+    data[at + 3] = 255;
+  }
+};
+
 /** 자리마다 받는 빛을 그려 장면에 곱하는 판 */
 export const createNight = () => {
   let sheet: HTMLCanvasElement | undefined;
@@ -107,40 +151,18 @@ export const createNight = () => {
 
   let lamps: HTMLCanvasElement | undefined;
   let sums = new Float32Array(0);
-  /** 등불을 칸마다 더한 다음 층으로 끊어 그린 판 */
+  let pixels: ImageData | undefined;
+  /** 등불을 칸마다 더한 다음 층으로 끊어 그린 판. 칸이 3만 개라 프레임마다 배열을 새로 만들지 않는다 */
   const ringsOf = (pools: readonly IPool[], view: ISceneView, columns: number, rows: number) => {
     lamps ??= canvasOf(columns, rows);
     if (lamps.width !== columns || lamps.height !== rows) [lamps.width, lamps.height] = [columns, rows];
-    if (sums.length !== columns * rows * 4) sums = new Float32Array(columns * rows * 4);
-    sums.fill(0);
-    const [across, down] = [(view.right - view.left) / columns, (view.bottom - view.top) / rows];
-    for (const { x, y, r, tint, strength, ground, flat = 1 } of pools) {
-      const isHooded = ground !== undefined && flat === 1;
-      const color = tint.split(",").map(Number);
-      const [cx, cy] = [x - view.left, y - view.top];
-      for (let row = Math.max(0, Math.floor((cy - r * flat) / down)); row < Math.min(rows, (cy + r * flat) / down); row++) {
-        const below = (row + 0.5) * down - cy;
-        const away = (isHooded && below < 0 ? below * HOOD : below) / flat;
-        for (let column = Math.max(0, Math.floor((cx - r) / across)); column < Math.min(columns, (cx + r) / across); column++) {
-          const near = 1 - (((column + 0.5) * across - cx) ** 2 + away ** 2) / (r * r);
-          if (near <= 0) continue;
-          const light = (near * near * strength) ** 4;
-          const at = (row * columns + column) * 4;
-          for (const c of [0, 1, 2]) sums[at + c]! += light * color[c]!;
-          sums[at + 3]! += light;
-        }
-      }
-    }
     const pen = lamps.getContext("2d")!;
-    const pixels = pen.createImageData(columns, rows);
-    for (let at = 0; at < sums.length; at += 4) {
-      const total = sums[at + 3]!;
-      const level = total ** 0.25;
-      if (level <= RINGS[0].from - RING_EDGE) continue;
-      const light = RINGS.reduce((sum, ring) => sum + ring.light * smoothstep(ring.from - RING_EDGE, ring.from + RING_EDGE, level), 0);
-      for (const c of [0, 1, 2]) pixels.data[at + c] = (sums[at + c]! / total) * light;
-      pixels.data[at + 3] = 255;
+    if (pixels?.width !== columns || pixels.height !== rows) {
+      pixels = pen.createImageData(columns, rows);
+      sums = new Float32Array(columns * rows * 4);
     }
+    sumPools(sums, pools, view, columns, rows);
+    cutRings(pixels.data, sums);
     pen.putImageData(pixels, 0, 0);
     return lamps;
   };
