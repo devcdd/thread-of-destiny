@@ -1,5 +1,8 @@
 import type { ComponentType } from "react";
 import { navigate } from "@/app/router";
+import type { TPetAction } from "@/features/pet/api";
+import { CARE_RULES } from "@/features/pet/careRules";
+import type { TGaugeKey } from "@/features/pet/gauges";
 import type { TVenueId } from "@/features/pet/meet/venueIds";
 import { venueLabelOf } from "@/features/pet/meet/venues";
 import { usePetTasks } from "@/features/pet/queries";
@@ -32,12 +35,14 @@ interface ITaskSheetProps {
   mateAt?: string | null;
   /** 저장하지 않은 꾸미기가 있을 때 먼저 물을 수 있게, 바로 옮기지 않고 옮기는 일을 넘긴다 */
   onGo: (go: () => void) => void;
+  /** 돌보기 화면에서 하는 할 일이면 그 돌보기가 든 묶음을 펼친다 */
+  onCare: (gauge: TGaugeKey) => void;
   onOpenGuide: () => void;
   onClose: () => void;
 }
 
-/** 오늘의 할 일 세 가지와 얼마나 했는지. 만나기에서 하는 것은 그 장소로 바로 간다 */
-export const TaskSheet = ({ partnerName, mateAt, onGo, onOpenGuide, onClose }: ITaskSheetProps) => {
+/** 오늘의 할 일 세 가지와 얼마나 했는지. 만나기에서 하는 것은 그 장소로 바로 가고, 돌보기는 그 묶음을 펼친다 */
+export const TaskSheet = ({ partnerName, mateAt, onGo, onCare, onOpenGuide, onClose }: ITaskSheetProps) => {
   const query = usePetTasks();
   const today = query.data;
   const isAllDone = !!today && tasksLeft(today.tasks) === 0;
@@ -75,6 +80,10 @@ export const TaskSheet = ({ partnerName, mateAt, onGo, onOpenGuide, onClose }: I
                       close();
                       onGo(() => navigate(`/gifts/pet/meet?at=${venue}`));
                     }}
+                    onCare={gauge => {
+                      close();
+                      onCare(gauge);
+                    }}
                   />
                 ))}
               </ul>
@@ -91,10 +100,16 @@ export const TaskSheet = ({ partnerName, mateAt, onGo, onOpenGuide, onClose }: I
   );
 };
 
-const TaskRow = ({ task, reward, partnerName, venue, onGo }: { task: ITaskProgress; reward: number; partnerName: string; venue: TVenueId | undefined; onGo: (venue: TVenueId) => void }) => {
+const GO = "game-key h-11 shrink-0 rounded-full px-4 text-[0.92rem] font-bold [--key:#ffb65c]";
+
+/** 돌보기 할 일이 채우는 게이지. 아래 줄에서 그 게이지의 묶음에 들어 있다 */
+const careGaugeOf = ({ kind }: ITaskProgress) => (kind in CARE_RULES ? CARE_RULES[kind as TPetAction].gauge : undefined);
+
+const TaskRow = ({ task, reward, partnerName, venue, onGo, onCare }: { task: ITaskProgress; reward: number; partnerName: string; venue: TVenueId | undefined; onGo: (venue: TVenueId) => void; onCare: (gauge: TGaugeKey) => void }) => {
   const Icon = ICONS[task.kind] ?? TaskIcon;
   const isDone = isTaskDone(task);
   const hint = taskHintOf(task);
+  const gauge = careGaugeOf(task);
   return (
     <li className="game-tile flex items-center gap-3 rounded-2xl px-3 py-2.5">
       <Icon className={cx("size-10 shrink-0", isDone && "opacity-50")} />
@@ -120,11 +135,18 @@ const TaskRow = ({ task, reward, partnerName, venue, onGo }: { task: ITaskProgre
           <span className="sr-only">끝났어요</span>
         </>
       ) : (
-        venue && (
-          <button type="button" onClick={() => onGo(venue)} className="game-key h-11 shrink-0 rounded-full px-4 text-[0.92rem] font-bold [--key:#ffb65c]">
-            <span className="sr-only">{josaRo(venueLabelOf(venue, partnerName))} </span>가기
-          </button>
-        )
+        <>
+          {venue && (
+            <button type="button" onClick={() => onGo(venue)} className={GO}>
+              <span className="sr-only">{josaRo(venueLabelOf(venue, partnerName))} </span>가기
+            </button>
+          )}
+          {gauge && (
+            <button type="button" onClick={() => onCare(gauge)} className={GO}>
+              <span className="sr-only">{taskLabelOf(task, partnerName)} </span>하기
+            </button>
+          )}
+        </>
       )}
     </li>
   );

@@ -597,7 +597,7 @@ export const PetGame = ({
           onClose={() => setIsReplying(false)}
         />
       )}
-      {isTasksOpen && <TaskSheet partnerName={partnerName} mateAt={pet.meet?.partnerAt} onGo={onAskDiscard} onOpenGuide={onOpenGuide} onClose={() => setIsTasksOpen(false)} />}
+      {isTasksOpen && <TaskSheet partnerName={partnerName} mateAt={pet.meet?.partnerAt} onGo={onAskDiscard} onCare={gauge => tray.open !== gauge && tray.toggle(gauge)} onOpenGuide={onOpenGuide} onClose={() => setIsTasksOpen(false)} />}
     </div>
   );
 };
