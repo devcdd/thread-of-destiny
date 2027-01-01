@@ -19,6 +19,7 @@ import { useMeetTalk } from "@/features/pet/meet/useMeetTalk";
 import { useMeetTasks } from "@/features/pet/meet/useMeetTasks";
 import { useMinigame } from "@/features/pet/meet/useMinigame";
 import { useGroupPress } from "@/features/pet/meet/usePress";
+import { useShot } from "@/features/pet/meet/useShot";
 import { useStickHint } from "@/features/pet/meet/useStickHint";
 import { venueLabelOf, type TVenueId } from "@/features/pet/meet/venues";
 import { useCallMeetMutation, useCarePetMutation } from "@/features/pet/mutations";
@@ -121,7 +122,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
   const [isChoosing, setIsChoosing] = useState(false);
   const [isDecorating, setIsDecorating] = useState(false);
   const [isBookOpen, setIsBookOpen] = useState(false);
-  const [isShooting, setIsShooting] = useState(false);
+  const [isCameraOpen, setIsCameraOpen] = useState(false);
   const [line, setLine] = useState("");
   const tray = useHudTray<TMeetTray>();
   const groupPress = useGroupPress();
@@ -144,6 +145,14 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
   const mine = pet.mine;
   const minigame = useMinigame({ stageRef, partnerName, isOn, onStale: () => linkRef.current?.flush() });
   const { board, invite } = minigame;
+  const shooting = useShot();
+  const closeCamera = () => {
+    setIsCameraOpen(false);
+    shooting.drop();
+  };
+  // 미니게임이 찍는 화면을 가려도 남기지 않은 사진이 있으면 들고 있다가, 접거나 끝내면 미리 보던 데로 돌아온다.
+  const isShooting = isCameraOpen && !minigame.isOpen;
+  if (isCameraOpen && minigame.isOpen && shooting.shot?.venue !== hud.venue) closeCamera();
   const finding = useFinding({ onShare: id => linkRef.current?.push({ k: "find", id }) });
   const keepsakes = useKeepsakes({ stageRef, venue: hud.venue, startAt });
   const garden = useGarden({ stageRef, startAt });
@@ -268,7 +277,6 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
 
   // 꾸미는 사이에 상대가 받아서 게임이 시작되면 판이 꾸미기 화면에 가려진다.
   if (isDecorating && minigame.isOpen) setIsDecorating(false);
-  if (isShooting && minigame.isOpen) setIsShooting(false);
 
   const isCovered = isPicking || isChoosing || isDecorating || isBookOpen || keepsakes.isOpen || garden.isOpen || minigame.isOpen;
   const isNoticeFree = !isTalking && !isShooting && !invite && !board && !finding.shown && !garden.harvested && !tasks.card && !tasks.notice;
@@ -406,7 +414,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
               )}
             </button>
             <div className="ml-auto flex shrink-0 items-center gap-1.5">
-              <MeetCameraButton onOpen={() => setIsShooting(true)} />
+              <MeetCameraButton onOpen={() => setIsCameraOpen(true)} />
               {/* 우리 방에는 찾을 것이 없고, 꾸미기와 나란히 놓으면 장소 이름이 잘린다. */}
               {hud.venue !== "ourRoom" && (
                 <DoodleButton
@@ -438,7 +446,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
           </div>
         )}
 
-        {isShooting && <MeetCamera stageRef={stageRef} hud={hud} partnerName={partnerName} onClose={() => setIsShooting(false)} />}
+        {isShooting && <MeetCamera stageRef={stageRef} hud={hud} shooting={shooting} partnerName={partnerName} onClose={closeCamera} />}
 
         {invite && !minigame.isOpen ? (
           !isDecorating && <MinigameInvite game={invite} partnerName={partnerName} isPending={minigame.isPending} onAccept={() => void minigame.accept()} onQuit={() => void minigame.quit()} />

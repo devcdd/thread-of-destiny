@@ -1,14 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, useState, type ComponentType, type RefObject } from "react";
+import { useLayoutEffect, useRef, useState, type ComponentType, type RefObject } from "react";
 import type { IFinder, IMeetHud, TMeetStage } from "@/features/pet/meet/meetStage";
 import { encodeSnap, finderIn, SNAP_SIDE } from "@/features/pet/meet/snapshot";
-import type { TVenueId } from "@/features/pet/meet/venueIds";
-import { useKeepMeetPhotoMutation } from "@/features/pet/mutations";
+import type { TShot } from "@/features/pet/meet/useShot";
 import { useMeetPhotos } from "@/features/pet/queries";
 import { OWN_SOUND } from "@/features/pet/sound/usePetSound";
 import { useEscapeKey } from "@/shared/hooks/useEscapeKey";
 import { errorText } from "@/shared/lib/errorText";
 import { haptic } from "@/shared/lib/haptics";
-import { newId } from "@/shared/lib/newId";
 import { IS_FINE_POINTER } from "@/shared/lib/shell";
 import { useToast } from "@/shared/ui/Toast";
 import { AlbumIcon } from "./MeetIcons";
@@ -19,38 +17,19 @@ import { PhotoAlbumSheet } from "./PhotoAlbumSheet";
 type TFrame = Omit<IFinder, "isNear">;
 type TIcon = ComponentType<{ className?: string }>;
 
-interface IShot {
-  /** 답을 못 받고 다시 남겨도 한 장만 남게 찍을 때 정한다 */
-  id: string;
-  venue: TVenueId;
-  blob: Blob;
-  url: string;
-}
-
 /**
  * 만나기의 장면을 사진으로 찍는 화면. 네모만 비워 두고 둘레를 종이색으로 가리고, 카메라는 meetStage가 네모 안에 캐릭터를 담는다.
- * 네모 안을 누르면 평소처럼 걸어간다. 찍으면 같은 자리에 미리 보여 주고, 남기기를 눌러야 사진첩에 올라간다
+ * 네모 안을 누르면 평소처럼 걸어간다. 찍으면 같은 자리에 미리 보여 주고, 남기기를 눌러야 사진첩에 올라간다.
+ * 찍은 사진은 만나기 화면이 들고 있어서, 미니게임에 가렸다가 다시 열려도 미리 보던 사진부터 보여 준다
  */
-export const MeetCamera = ({ stageRef, hud, partnerName, onClose }: { stageRef: RefObject<TMeetStage | undefined>; hud: IMeetHud; partnerName: string; onClose: () => void }) => {
+export const MeetCamera = ({ stageRef, hud, shooting: { shot, isKeeping, take, drop, keep }, partnerName, onClose }: { stageRef: RefObject<TMeetStage | undefined>; hud: IMeetHud; shooting: TShot; partnerName: string; onClose: () => void }) => {
   const slotRef = useRef<HTMLDivElement>(null);
   const [frame, setFrame] = useState<TFrame>();
   const [isNear, setIsNear] = useState(true);
   const [isSnapping, setIsSnapping] = useState(false);
-  const [shot, setShot] = useState<IShot>();
   const [isAlbumOpen, setIsAlbumOpen] = useState(false);
   const isGoneRef = useRef(false);
   const toast = useToast();
-  const keep = useKeepMeetPhotoMutation({
-    onKept: () => {
-      haptic("success");
-      toast("사진첩에 남겼어요");
-      setShot(undefined);
-    },
-    onFailed: error => {
-      haptic("error");
-      toast(errorText(error), "error");
-    },
-  });
   const latest = useMeetPhotos().data?.pages[0]?.items[0];
 
   useLayoutEffect(() => {
@@ -75,10 +54,8 @@ export const MeetCamera = ({ stageRef, hud, partnerName, onClose }: { stageRef: 
     };
   }, [stageRef]);
 
-  useEffect(() => shot && (() => URL.revokeObjectURL(shot.url)), [shot]);
-
   const retake = () => {
-    if (!keep.isPending) setShot(undefined);
+    if (!isKeeping) drop();
   };
   useEscapeKey(shot ? retake : onClose);
 
@@ -91,7 +68,7 @@ export const MeetCamera = ({ stageRef, hud, partnerName, onClose }: { stageRef: 
       if (isGoneRef.current) return;
       if (!blob) return toast("지금은 찍을 수 없어요. 잠시 뒤에 다시 찍어 주세요", "warning");
       haptic("medium");
-      setShot({ id: newId(), venue, blob, url: URL.createObjectURL(blob) });
+      take(venue, blob);
     } catch (error) {
       haptic("error");
       toast(errorText(error), "error");
@@ -99,8 +76,6 @@ export const MeetCamera = ({ stageRef, hud, partnerName, onClose }: { stageRef: 
       setIsSnapping(false);
     }
   };
-
-  const keepShot = ({ id, venue, blob }: IShot) => keep.mutate({ id, venue, blob });
 
   return (
     <>
@@ -123,7 +98,7 @@ export const MeetCamera = ({ stageRef, hud, partnerName, onClose }: { stageRef: 
         )}
 
         <div className="pointer-events-auto relative flex items-center justify-between gap-2 px-3 pt-[max(0.75rem,env(safe-area-inset-top))] pb-2.5 lying:flex-col lying:py-3 lying:pr-2 lying:pl-[max(0.75rem,env(safe-area-inset-left))]">
-          <DoodleButton label="사진 그만 찍기" disabled={keep.isPending} className="disabled:opacity-45" onClick={onClose}>
+          <DoodleButton label="사진 그만 찍기" disabled={isKeeping} className="disabled:opacity-45" onClick={onClose}>
             <BackIcon className="size-8" />
           </DoodleButton>
           <p className="min-w-0 truncate text-[1rem] font-bold lying:sr-only">{shot ? "이 사진을 남길까요?" : "사진 찍기"}</p>
@@ -138,11 +113,11 @@ export const MeetCamera = ({ stageRef, hud, partnerName, onClose }: { stageRef: 
         <div className="pointer-events-auto relative flex flex-col gap-2 px-3 pt-2.5 pb-[max(0.75rem,env(safe-area-inset-bottom))] lying:w-76 lying:justify-center lying:pr-[max(0.75rem,env(safe-area-inset-right))]">
           {shot ? (
             <div className="flex h-15 items-center gap-2.5">
-              <button type="button" disabled={keep.isPending} onClick={retake} className="game-key h-12 min-w-0 flex-1 rounded-full text-[1rem] font-bold disabled:opacity-45">
+              <button type="button" disabled={isKeeping} onClick={retake} className="game-key h-12 min-w-0 flex-1 rounded-full text-[1rem] font-bold disabled:opacity-45">
                 다시 찍기
               </button>
-              <button type="button" autoFocus={IS_FINE_POINTER} disabled={keep.isPending} onClick={() => keepShot(shot)} className="game-key h-12 min-w-0 flex-1 rounded-full text-[1rem] font-bold [--key:#ffb65c] disabled:opacity-45">
-                {keep.isPending ? "남기는 중" : "남기기"}
+              <button type="button" autoFocus={IS_FINE_POINTER} disabled={isKeeping} onClick={keep} className="game-key h-12 min-w-0 flex-1 rounded-full text-[1rem] font-bold [--key:#ffb65c] disabled:opacity-45">
+                {isKeeping ? "남기는 중" : "남기기"}
               </button>
             </div>
           ) : (
