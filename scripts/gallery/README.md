@@ -38,6 +38,8 @@ pnpm gallery film motion --clips act-duet/embrace1   # 동작 하나를 실제 �
 | `furniture-home-room` | 각자의 집에 가구를 놓은 배치를 방째로 본 것. 원래 자리에 놓은 집과 끌어서 놓은 집, 앞으로 끌어올수록 커지는 정도가 나온다 |
 | `furniture-ours`, `furniture-ours-objet` | 우리 방에 놓이는 크기의 가구와 오브제 |
 | `venue` | 만나기의 장소를 휴대폰 화면째로 본 것. `--rows forest-day,spa-night`처럼 장소와 때(`day`, `golden`, `night`)를 붙여 아무 장소나 고른다 |
+| `seat` | 만나기에서 앉는 자리마다 두 사람을 앉힌 모습. 한 사람 자리에는 `--who`로 고른 캐릭터가 앉는다. 자리를 더하거나 앉는 자세를 고친 뒤 엉덩이와 발이 자리에 맞는지 본다. `--rows park/bench,lake`처럼 자리나 장소를 고른다 |
+| `seat-wear` | 하의와 다리까지 내려오는 상의마다 남녀를 바닥과 의자에 앉힌 모습. 옷을 더하거나 `features/pet/seated.ts`를 고친 뒤 다리와 자락이 접힌 모양을 본다 |
 | `outing` | 돌보기에서 나가는 산책길(낮과 밤)과 노래 무대 |
 | `act-*` | 동작마다 8장을 시간 순서로 늘어놓은 것. 돌보기는 앱의 `petStage`를 그대로 돌린다. `act-touch`는 손가락으로 누르고 당기고 들어 던지는 것을 흉내 낸다 |
 | `draft-lineup`, `draft-look` | 남녀가 나란히 선 모습과, 눈과 입과 옷 몇 가지를 지금 것과 시안으로 번갈아 놓은 것 |

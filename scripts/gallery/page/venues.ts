@@ -38,7 +38,7 @@ const loadMeet = async (draft: string | undefined) => {
   return { ...painter, ...gpu, ...scene, ...venues, ...footsteps, ...umbrellas };
 };
 
-const createMeet = async ({ kind, draft, pet }: TStudio) => {
+export const createMeet = async ({ kind, draft, pet }: TStudio) => {
   const meet = await loadMeet(draft);
   const [under, middle, top] = [0, 1, 2].map(() => document.createElement("canvas")) as [HTMLCanvasElement, HTMLCanvasElement, HTMLCanvasElement];
   const painter = meet.createMeetPainter(under);

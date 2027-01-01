@@ -9,6 +9,7 @@ import { paintHomes } from "./homes";
 import { wornLooks } from "./looks";
 import { paintOutings } from "./outings";
 import { createFilm, playClip } from "./reel";
+import { paintSeatedWear, paintSeats } from "./seats";
 import { createStudio, type TPainterKind } from "./studio";
 import { paintVenues } from "./venues";
 
@@ -29,6 +30,8 @@ const SHEETS: Record<string, (board: IBoard) => Promise<void>> = {
   "furniture-ours": paintOurFurniture,
   "furniture-ours-objet": paintOurObjets,
   venue: paintVenues,
+  seat: paintSeats,
+  "seat-wear": paintSeatedWear,
   outing: paintOutings,
   ...Object.fromEntries((Object.keys(ACT_SHEETS) as TActSheet[]).map(name => [name, paintActs(name)])),
   "draft-lineup": paintDraftLineup,
