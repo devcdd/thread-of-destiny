@@ -5,7 +5,7 @@ import { armFaultOf } from "./armFaults";
 import { CARE_FOODS } from "./careFood";
 import { biteTimesOf, blanketAt, gripAlphaAt, patHandAt, SLEEP, type TCareRoutine } from "./careRoutines";
 import { sanitizeCharacter } from "./components/Character";
-import { figureOf, frontArmsOf, palmOf, warpOf } from "./rig";
+import { armOf, armPlacer, figureOf, frontArmsOf, palmOf, warpOf } from "./rig";
 
 const FRAME = 1 / 60;
 const START = { x: 180, ground: 296 };
@@ -112,7 +112,7 @@ describe("돌보기의 안무", () => {
       for (let t = 0; t < SECONDS[name] + 0.5; t += FRAME) {
         actor.update(FRAME, world);
         for (const isRight of [false, true]) {
-          const fault = armFaultOf({ frontArmsOf, warpOf }, figure, actor.pose, actor.place, isRight);
+          const fault = armFaultOf({ armOf, armPlacer, frontArmsOf, warpOf }, figure, actor.pose, actor.place, isRight);
           if (fault) faults.push(`${t.toFixed(2)}초 ${isRight ? "오른팔" : "왼팔"} ${fault}`);
         }
       }

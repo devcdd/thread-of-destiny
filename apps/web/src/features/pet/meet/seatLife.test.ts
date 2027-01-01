@@ -3,7 +3,7 @@ import { createActor, type IWorld } from "@/features/pet/actor";
 import { armFaultOf } from "@/features/pet/armFaults";
 import { GROUND, M, SEAT_DROP } from "@/features/pet/body.js";
 import { sanitizeCharacter } from "@/features/pet/components/Character";
-import { figureOf, frontArmsOf, palmOf, warpOf } from "@/features/pet/rig";
+import { armOf, armPlacer, figureOf, frontArmsOf, palmOf, warpOf } from "@/features/pet/rig";
 import { alonePose, COZY_FROM, cozyBeatAt, isCozySeat, pairedPose, sightOf, type ISeatedPair } from "./seatLife";
 import { OUTDOORS } from "./venuePlans";
 import { scaleAt } from "./venues";
@@ -111,7 +111,7 @@ describe("앉은 사람의 손", () => {
       for (const [i, hand] of hands.entries()) {
         fastest = Math.max(fastest, Math.hypot(hand.x - was[i]!.x, hand.y - was[i]!.y));
         highest = Math.min(highest, hand.y);
-        const fault = hand.y < M.yw + 20 ? armFaultOf({ frontArmsOf, warpOf }, figure, actor.pose, actor.place, i === 1) : undefined;
+        const fault = hand.y < M.yw + 20 ? armFaultOf({ armOf, armPlacer, frontArmsOf, warpOf }, figure, actor.pose, actor.place, i === 1) : undefined;
         if (fault && fault !== "cover") faults.push(`${t.toFixed(2)}초 ${i ? "오른팔" : "왼팔"} ${fault}`);
       }
       was = hands;

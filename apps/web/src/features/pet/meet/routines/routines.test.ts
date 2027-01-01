@@ -4,7 +4,7 @@ import { armFaultOf } from "@/features/pet/armFaults";
 import { CX, GROUND } from "@/features/pet/body.js";
 import { sanitizeCharacter } from "@/features/pet/components/Character";
 import type { IPoint } from "@/features/pet/ink";
-import { figureOf, frontArmsOf, palmOf, toStage, warpOf } from "@/features/pet/rig";
+import { armOf, armPlacer, figureOf, frontArmsOf, palmOf, toStage, warpOf } from "@/features/pet/rig";
 import { JOINED, FOOT, routineFor, type IRoutine, type TTold } from "@/features/pet/routine";
 import { HEIGHT_RANGE, statureOf } from "@/features/pet/stature";
 import { clamp } from "@/features/pet/timing";
@@ -123,7 +123,7 @@ describe.each(CASES.map(each => [`${each.venue}/${each.id}`, each] as const))("%
     const held: Record<string, number> = {};
     perform(each, 1, 165, actor => {
       for (const isRight of [false, true]) {
-        const fault = armFaultOf({ frontArmsOf, warpOf }, figure, actor.pose, actor.place, isRight);
+        const fault = armFaultOf({ armOf, armPlacer, frontArmsOf, warpOf }, figure, actor.pose, actor.place, isRight);
         if (!fault || (fault === "cover" && FACE_TOUCHING.includes(`${venue}/${id}`))) continue;
         const key = `${isRight ? "오른팔" : "왼팔"} ${fault}`;
         held[key] = (held[key] ?? 0) + DT;

@@ -26,7 +26,7 @@ const apartFrom = (point: IPoint, from: IPoint, to: IPoint) => {
 };
 
 /** 그 팔이 지금 어색하게 보이는 까닭. 물건을 든 팔은 물건에 맞춰 접혀 있어서 보지 않는다 */
-export const armFaultOf = ({ frontArmsOf, warpOf }: Pick<typeof Rig, "frontArmsOf" | "warpOf">, figure: Rig.IFigure, pose: Rig.IPose, place: Rig.IPlace, isRight: boolean): TArmFault | undefined => {
+export const armFaultOf = ({ armOf, armPlacer, frontArmsOf, warpOf }: Pick<typeof Rig, "armOf" | "armPlacer" | "frontArmsOf" | "warpOf">, figure: Rig.IFigure, pose: Rig.IPose, place: Rig.IPlace, isRight: boolean): TArmFault | undefined => {
   if (figure.arms[isRight ? 1 : 0] !== "down") return undefined;
   const part = isRight ? "arm-r" : "arm-l";
   const spotOf = (name: string, x: number, y: number) => {
@@ -34,7 +34,11 @@ export const armFaultOf = ({ frontArmsOf, warpOf }: Pick<typeof Rig, "frontArmsO
     warpOf(name, figure, pose, place)(x, y, out);
     return { x: out.x / place.scale, y: out.y / place.scale };
   };
-  const [shoulder, elbow, tip] = [SHOULDER, ARM_POSES.down.elbow, FINGER_TIP].map(([x, y]) => spotOf(part, isRight ? 200 - x! : x!, y!)) as [IPoint, IPoint, IPoint];
+  const [elbow, tip] = [ARM_POSES.down.elbow, FINGER_TIP].map(([x, y]) => spotOf(part, isRight ? 200 - x! : x!, y!)) as [IPoint, IPoint];
+  // 그려진 어깨는 솔기를 따라 옮겨 다녀서, 팔이 도는 관절의 자리로 잰다.
+  const joint = { x: 0, y: 0 };
+  armPlacer(pose, place, isRight)(armOf(figure, pose, isRight)?.bones.shoulder ?? { x: SHOULDER[0]!, y: SHOULDER[1]! }, joint);
+  const shoulder = { x: joint.x / place.scale, y: joint.y / place.scale };
   if (!figure.isBack && frontArmsOf(figure, pose).includes(part) && FACE.some(([name, x, y]) => apartFrom(spotOf(name, x, y), elbow, tip) < COVERED_WITHIN)) return "cover";
   if (elbow.y < shoulder.y - DROOP_ABOVE && tip.y > elbow.y + DROOP_BELOW) return "droop";
   const [up, down] = [Math.atan2(shoulder.y - elbow.y, shoulder.x - elbow.x), Math.atan2(tip.y - elbow.y, tip.x - elbow.x)];
