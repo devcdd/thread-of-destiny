@@ -25,11 +25,11 @@ import {
   WISH_SPOTS,
   WishTree,
 } from "./venueArtField";
-import { Chick, Sheep } from "./venueArtCritters";
+import { butterflies, chick, ducks, pet } from "./critters/props";
 import { Fern } from "./venueArtHill";
 import { bloomColorOf, branches, farBushes, FAR_TREES, FRONT_EDGE, hills, HILLS, posy, road, ROAD, ROAD_EDGE, specks, tufts, wildBlooms, type ILayout } from "./venueLayout";
 import { flat, grow, pieceOf, scatter, stand } from "./venuePieces";
-import { burst, butterflies, ducks, falling, fireflies, lanterns, pacer, pet, PETAL, pond, swing } from "./venueProps";
+import { burst, falling, fireflies, lanterns, PETAL, pond, swing } from "./venueProps";
 import { appleTree, fishing, glitter, shaker, skipping, swanBoat, windmill } from "./venuePropsField";
 import { gardenBed } from "./venuePropsGarden";
 import { wishes } from "./venuePropsKeepsake";
@@ -227,8 +227,6 @@ export const FARM: ILayout = {
     grow(<Bush />, 2010, 580, 38),
     stand(<Scarecrow />, 150, 706, 16),
     ...SUNFLOWERS.map(({ x, y, roll }) => grow(<Sunflower k={0.8 + roll * 0.35} />, x, y)),
-    stand(<Sheep />, 1200, 700, 36, "sheepA"),
-    stand(<Sheep isFlipped />, 1340, 744, 36, "sheepB"),
     stand(<Sign icon="blossom" />, 2088, 640, 10),
     stand(<Sign icon="river" isLeft />, 112, 640, 10),
   ],
@@ -255,12 +253,12 @@ export const FARM: ILayout = {
   props: [
     windmill("windmill", WINDMILL_HUB),
     appleTree("apple"),
-    pet("sheepA"),
-    pet("sheepB"),
+    pet("sheepA", "sheep"),
+    pet("sheepB", "sheep", -1),
     gardenBed(),
-    pacer(<Chick />, 980, 1140, 800, 22, true),
-    pacer(<Chick />, 560, 700, 812, 18, true),
-    pacer(<Chick />, 1030, 1110, 818, 15, true),
+    chick(980, 1140, 800, 22),
+    chick(560, 700, 812, 18),
+    chick(1030, 1110, 818, 15),
     butterflies({ x: 330, y: 610 }, ["#fff6ec", "#f7b2c4"]),
     burst("sunflowers", (toy, _, world) => {
       for (let i = 0; i < 4; i++) world.emit("sparkle", toy.x + (i - 1.5) * 50, toy.ground - 110, { vy: -40 });

@@ -42,7 +42,7 @@ const VILLAGE: IVenue = {
   toys: [
     { id: "fountain", kind: "touch", x: 1000, ground: 668, verb: "동전 던지기", reach: 150, box: [90, 150, 36] },
     { id: "mailbox", kind: "write", x: 276, ground: 598, verb: "편지 넣기", reach: 120, box: [24, 100, 10] },
-    { id: "cat", kind: "pet", x: 1360, ground: 640, verb: "쓰다듬기", reach: 70, box: [32, 64, 12] },
+    { id: "cat", kind: "pet", x: 1360, ground: 640, verb: "쓰다듬기", reach: 52, box: [30, 52, 12], touch: { head: [-1, 34], back: [8, 18] } },
   ],
   spawn: { x: 1000, ground: 760 },
 };
@@ -219,8 +219,8 @@ const FARM: IVenue = {
     { id: "bench", kind: "bench", x: 700, ground: 608, lift: 2, slots: [-24, 24] },
   ],
   toys: [
-    { id: "sheepA", kind: "pet", x: 1200, ground: 700, verb: "쓰다듬기", reach: 74, box: [40, 70, 12] },
-    { id: "sheepB", kind: "pet", x: 1340, ground: 744, verb: "쓰다듬기", reach: 74, box: [40, 70, 12] },
+    { id: "sheepA", kind: "pet", x: 1200, ground: 700, verb: "쓰다듬기", reach: 76, box: [42, 68, 12], touch: { head: [22, 55], back: [-10, 40] } },
+    { id: "sheepB", kind: "pet", x: 1340, ground: 744, verb: "쓰다듬기", reach: 76, box: [42, 68, 12], touch: { head: [-22, 55], back: [10, 40] } },
     { id: "windmill", kind: "touch", x: 1640, ground: 596, verb: "풍차 돌리기", reach: 100, box: [50, 300, 10] },
     { id: "apple", kind: "pick", x: 1900, ground: 614, verb: "사과 따기", reach: 100, box: [70, 250, 12] },
     { id: "sunflowers", kind: "look", x: 330, ground: 716, verb: "해바라기 구경하기", reach: 150 },
@@ -258,7 +258,7 @@ const FOREST: IVenue = {
   ],
   toys: [
     { id: "mushroom", kind: "play", x: 540, ground: 692, verb: "버섯 통통 치기", reach: 84, box: [60, 80, 14] },
-    { id: "rabbit", kind: "pet", x: 1220, ground: 706, verb: "쓰다듬기", reach: 70, box: [30, 60, 12] },
+    { id: "rabbit", kind: "pet", x: 1220, ground: 706, verb: "쓰다듬기", reach: 50, box: [30, 48, 12], touch: { head: [6, 22], back: [-3, 16] } },
     { id: "acornA", kind: "pick", x: 320, ground: 792, verb: "도토리 줍기", reach: 56, box: [22, 26, 14] },
     { id: "acornB", kind: "pick", x: 1600, ground: 800, verb: "도토리 줍기", reach: 56, box: [22, 26, 14] },
     { id: "acornC", kind: "pick", x: 2000, ground: 776, verb: "도토리 줍기", reach: 56, box: [22, 26, 14] },
@@ -380,7 +380,7 @@ const SNOW: IVenue = {
     { id: "snowman", kind: "build", x: 920, ground: 700, verb: "눈사람 만들기", reach: 90, box: [48, 110, 14] },
     { id: "ball", kind: "ball", x: 1150, ground: 770, verb: "눈덩이 굴리기", reach: 60, box: [30, 50, 14] },
     { id: "angel", kind: "play", x: 560, ground: 790, verb: "눈 천사 만들기", reach: 70, box: [50, 24, 24] },
-    { id: "penguin", kind: "pet", x: 1820, ground: 716, verb: "쓰다듬기", reach: 70, box: [30, 70, 12] },
+    { id: "penguin", kind: "pet", x: 1820, ground: 716, verb: "쓰다듬기", reach: 54, box: [30, 64, 12], touch: { head: [0, 51], back: [0, 31] } },
   ],
   spawn: { x: 300, ground: 760 },
 };
@@ -405,7 +405,7 @@ const SPA: IVenue = {
   portals: [lane("toSnow", 70, "snow", "toSpa", "눈밭 가기")],
   seats: [{ id: "foot", kind: "bench", x: 1660, ground: 630, lift: 2, slots: [-34, 34] }],
   toys: [
-    { id: "capybara", kind: "pet", x: 1178, ground: 690, verb: "쓰다듬기", reach: 64, box: [40, 50, 14] },
+    { id: "capybara", kind: "pet", x: 1178, ground: 690, verb: "쓰다듬기", reach: 64, box: [42, 50, 14], touch: { head: [8, 25], back: [-11, 15] } },
     { id: "bucket", kind: "play", x: 850, ground: 770, verb: "물 끼얹기", reach: 70, box: [26, 44, 12] },
     { id: "egg", kind: "eat", food: "egg", x: 640, ground: 642, verb: "온천 달걀 먹기", reach: 70, box: [30, 50, 10] },
   ],
@@ -438,7 +438,7 @@ const HARBOR: IVenue = {
   toys: [
     { id: "stall", kind: "eat", food: "fishcake", x: 1290, ground: 636, verb: "어묵 먹기", reach: 110, box: [90, 150, 10] },
     { id: "fish", kind: "play", x: 1492, ground: 622, verb: "낚시하기", reach: 90, box: [40, 100, 12] },
-    { id: "gull", kind: "pet", x: 640, ground: 694, verb: "쓰다듬기", reach: 70, box: [32, 56, 12] },
+    { id: "gull", kind: "pet", x: 640, ground: 694, verb: "쓰다듬기", reach: 54, box: [32, 50, 12], touch: { head: [6, 33], back: [-5, 19] } },
     { id: "light", kind: "touch", x: 1990, ground: 628, verb: "등대 불 켜기", reach: 130, box: [44, 330, 12] },
   ],
   spawn: { x: 300, ground: 760 },
@@ -498,7 +498,7 @@ const FALLS: IVenue = {
   ],
   toys: [
     { id: "cairn", kind: "build", x: 1820, ground: 786, verb: "돌탑 쌓기", reach: 80, box: [34, 80, 12] },
-    { id: "frog", kind: "pet", x: 420, ground: 760, verb: "쓰다듬기", reach: 70, box: [30, 44, 12] },
+    { id: "frog", kind: "pet", x: 420, ground: 760, verb: "쓰다듬기", reach: 48, box: [30, 46, 12], touch: { head: [0, 19], back: [-5, 18] } },
     { id: "berryA", kind: "pick", x: 250, ground: 690, verb: "산딸기 따기", reach: 56, box: [26, 40, 14] },
     { id: "berryB", kind: "pick", x: 1960, ground: 664, verb: "산딸기 따기", reach: 56, box: [26, 40, 14] },
   ],

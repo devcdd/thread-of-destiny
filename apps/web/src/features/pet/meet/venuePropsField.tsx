@@ -1,7 +1,7 @@
 import { springTo, type ISpring } from "@/features/pet/actor";
 import type { IInk } from "@/features/pet/ink";
 import { Apple, APPLE_SPOTS, AppleTree, ROD_TIP, SwanBack, SwanFront, WindmillBlades } from "./venueArtField";
-import { Fish } from "./venueArtCritters";
+import { drawFish, FISH_COUNT } from "./critters/flyers";
 import { Bobber, SkipStone } from "./venueArtBits";
 import { drawPiece, runsOf, stand } from "./venuePieces";
 import { createRipples, type TPropMaker } from "./venueProps";
@@ -203,7 +203,6 @@ export const swanBoat =
     };
   };
 
-const FISH_COLORS = ["#f6a94a", "#8fb4e3", "#f7b2c4"] as const;
 const BITE = 0.7;
 const LEAP = 0.8;
 
@@ -212,7 +211,6 @@ export const fishing =
   (id: string): TPropMaker =>
   kit => {
     const toy = kit.toy(id);
-    const fishes = FISH_COLORS.map(color => runsOf(<Fish color={color} />).inks);
     const float = runsOf(<Bobber />).inks;
     const ripples = createRipples();
     const bobber = { x: toy.x - 78, y: toy.ground - 50 };
@@ -222,9 +220,9 @@ export const fishing =
     return {
       toys: {
         [id]: {
-          roll: world => Math.floor(world.random() * fishes.length),
+          roll: world => Math.floor(world.random() * FISH_COUNT),
           apply(value) {
-            tint = clamp(value, 0, fishes.length - 1);
+            tint = clamp(value, 0, FISH_COUNT - 1);
             age = 0;
             isJudged = false;
             ripples.add(bobber.x, bobber.y);
@@ -263,7 +261,7 @@ export const fishing =
             ctx.save();
             ctx.translate(bobber.x - leap * 34, bobber.y - Math.sin(leap * Math.PI) * 78);
             ctx.rotate(Math.PI - 1.1 + leap * 2.2);
-            kit.kiln.draw(ctx, fishes[tint]!);
+            drawFish(ctx, inks => kit.kiln.draw(ctx, inks), tint, Math.sin(age * 34));
             ctx.restore();
           },
         },

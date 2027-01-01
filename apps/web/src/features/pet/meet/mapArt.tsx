@@ -6,7 +6,8 @@ import { seeded } from "./random";
 import { sculpt } from "./sculpt";
 import { BigTree, Boat, Bush, Castle, Fountain, Gate, Lamp, Palm, Parasol, Rock, Sailboat, SwingFrame, YELLOW } from "./venueArt";
 import { Barn, CherryTree, HayBales, Pier, Reeds, Sunflower, SwanBack, SwanFront, WindmillBlades, WindmillTower, WINDMILL_HUB, WishTree } from "./venueArtField";
-import { Capybara, Sheep } from "./venueArtCritters";
+import { CAPYBARA } from "./critters/capybara";
+import { SHEEP } from "./critters/sheep";
 import { Bathhouse, Cabin, GiantMushroom, Igloo, Mushrooms, Pavilion, Pine, Snowman, Stump, Tent } from "./venueArtHill";
 import { FishingBoat, Lighthouse, RamenStand } from "./venueArtShore";
 import { BALLOON_COLORS, BunStall, FlowerStall, LanternLine, WHEEL_CARS, WHEEL_HUB, WHEEL_RADIUS, WheelCar, WheelLegs, WheelRim } from "./venueArtTown";
@@ -389,7 +390,7 @@ const landmarks = (isLit: boolean): IStand[] => {
   const mill = 0.2;
   return [
     at("spa", <Bathhouse isLit={isLit} />, 2, -4, 0.19, 34),
-    at("spa", <Capybara />, 30, 8, 0.2, 7),
+    at("spa", <>{CAPYBARA.node!()}</>, 30, 8, 0.36, 8),
     at("snow", <Igloo isLit={false} />, -10, 0, 0.27, 26),
     at("snow", <Cabin isLit={isLit} />, 28, -16, 0.13, 20),
     at("snow", <Snowman stage={3} />, 22, 6, 0.22, 8),
@@ -413,7 +414,7 @@ const landmarks = (isLit: boolean): IStand[] => {
     { node: <WindmillTower isLit={isLit} />, x: wx, y: wy, scale: mill, shadow: 13 },
     { node: <WindmillBlades />, x: wx, y: wy - WINDMILL_HUB * mill, scale: mill, turn: 0.4, ground: wy + 0.1 },
     at("farm", <Barn isLit={isLit} />, 20, -4, 0.15, 20),
-    at("farm", <Sheep />, 4, 7, 0.2, 7),
+    at("farm", <>{SHEEP.node!()}</>, 4, 7, 0.33, 7),
     at("farm", <HayBales />, 36, 6, 0.25, 9),
     at("river", <RamenStand isLit={isLit} />, 2, 0, 0.22, 30),
     at("village", <Gate isLit={isLit} />, 0, -10, 0.2, 14),

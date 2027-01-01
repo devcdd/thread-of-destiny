@@ -1,11 +1,12 @@
 import { isLampTime } from "@/features/pet/stageRoom";
 import { BeachBall, BigTree, Bench, Boat, Bush, Castle, Fence, Fountain, Gate, House, Island, Lamp, Log, Mailbox, Palm, Parasol, PicnicMat, Rock, Sailboat, Shell, Sign } from "./venueArt";
-import { Cat, Starfish } from "./venueArtCritters";
+import { crab, pet } from "./critters/props";
+import { Starfish } from "./venueArtCritters";
 import { Fern } from "./venueArtHill";
 import { BalloonCart, BunStall, Bunting, CandyCart, ClawMachine, Crates, FairSkyline, FlowerStall, LanternLine, PhotoBooth, Planter, StallTable, Striker, TicketBooth, TownRow } from "./venueArtTown";
 import { FAR_TREES, FRONT_EDGE, HILLS, houseLookOf, posy, ROAD, ROAD_EDGE, specks, tufts, wildBlooms, type ILayout } from "./venueLayout";
 import { flat, grow, pieceOf, scatter, stand } from "./venuePieces";
-import { burst, campfire, crab, lanterns, pet, pickups, staged } from "./venueProps";
+import { burst, campfire, lanterns, pickups, staged } from "./venueProps";
 import { balloons, carousel, clawGame, fireworks, fountainJets, photoFlash, striker, wheel } from "./venuePropsTown";
 import { postbox } from "./venuePropsKeepsake";
 
@@ -46,7 +47,6 @@ export const VILLAGE: ILayout = {
     stand(<Lamp isLit={isLampTime(sky)} />, 1776, 600, 16),
     stand(<Mailbox />, 276, 596, 10),
     stand(<Bench />, 1250, 604, 42),
-    stand(<Cat />, 1360, 640, 20, "cat"),
     pieceOf(<Fountain />, 1000, 668, { y: 692, id: "fountain" }),
     stand(<Sign icon="park" isLeft />, 112, 640, 10),
     stand(<Sign icon="beach" />, 1888, 640, 10),
@@ -78,7 +78,7 @@ export const VILLAGE: ILayout = {
     [784, 496, 40],
   ],
   props: [
-    pet("cat"),
+    pet("cat", "cat"),
     fountainJets(1000, 668, 692),
     burst(
       "fountain",

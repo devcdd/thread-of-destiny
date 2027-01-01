@@ -1,7 +1,7 @@
 import type { ReactNode } from "react";
 import { springTo, type ISpring } from "@/features/pet/actor";
 import { CampLantern, LoveBell } from "./venueArtHill";
-import { BLUEBIRD, paintBird } from "./birdPainter";
+import { paintBird } from "./critters/props";
 import { SKY_TOP } from "./skyPainter";
 import { drawPiece, flat, runsOf, type ISceneView } from "./venuePieces";
 import type { TPropMaker } from "./venueProps";
@@ -253,7 +253,7 @@ export const stargazer =
         for (let bird = 0; bird < 4; bird++) {
           const x = view.left + (0.02 + t * 0.8 + bird * 0.07) * (view.right - view.left);
           const y = Math.max(kit.horizon - 360, SKY_TOP + 84) + ((bird * 37) % 50) - Math.sin(t * Math.PI) * 30;
-          paintBird(ctx, x, y, 0.72, Math.sin(kit.now() * 11 + bird), BLUEBIRD);
+          paintBird(kit, ctx, "bluebird", x, y, 0.72, Math.sin(kit.now() * 11 + bird));
         }
       },
     };

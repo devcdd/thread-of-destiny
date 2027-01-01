@@ -64,7 +64,8 @@ export interface IScene {
   resize: (ratio: number) => void;
   /** 구워 둔 그림을 버린다. 다른 장소에 가 있는 동안 메모리를 잡고 있지 않게 한다 */
   release: () => void;
-  update: (dt: number, world: IWorld) => void;
+  /** people은 같은 장소에 있는 사람들의 자리다 */
+  update: (dt: number, world: IWorld, people?: readonly ISpotAt[]) => void;
   drawBack: (ctx: CanvasRenderingContext2D, view: ISceneView) => void;
   drawables: (view: ISceneView) => IDrawable[];
   drawFront: (ctx: CanvasRenderingContext2D, view: ISceneView) => void;
@@ -193,6 +194,7 @@ const createOutdoor = (venue: IVenue, look: ILook, isStill: boolean): IScene => 
       venue,
       look,
       isNight,
+      isStill,
       kiln,
       horizon: layout.horizon,
       now: () => time,
@@ -391,10 +393,10 @@ const createOutdoor = (venue: IVenue, look: ILook, isStill: boolean): IScene => 
       kiln.release();
       land.release();
     },
-    update(dt, world) {
+    update(dt, world, people) {
       time += dt;
       if (!isStill) air += dt;
-      for (const prop of props) prop.update?.(dt, world);
+      for (const prop of props) prop.update?.(dt, world, people);
       if (!ball) return;
       const speed = Math.hypot(ball.vx, ball.vg * DEPTH);
       if (speed < 4 && ball.lift === 0) {

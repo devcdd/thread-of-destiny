@@ -49,11 +49,11 @@ import {
   TowelRack,
   ValleyTown,
 } from "./venueArtHill";
-import { Capybara, Penguin, Rabbit } from "./venueArtCritters";
+import { butterflies, pet } from "./critters/props";
 import { LanternLine } from "./venueArtTown";
 import { branches, farBushes, FRONT_EDGE, hills, MAPLE_LEAF, mapleLeaves, posy, road, ROAD, ROAD_EDGE, specks, tufts, wildBlooms, type ILayout } from "./venueLayout";
 import { flat, grow, pieceOf, scatter, stand } from "./venuePieces";
-import { burst, butterflies, campfire, falling, fireflies, lanterns, pet, pickups, staged } from "./venueProps";
+import { burst, campfire, falling, fireflies, lanterns, pickups, staged } from "./venueProps";
 import { aurora, bathWater, bell, bouncer, hammock, hangingLantern, puffs, stamp, stargazer, strummer, sunbeams } from "./venuePropsHill";
 import { locks } from "./venuePropsKeepsake";
 
@@ -65,6 +65,8 @@ const NARROW = { left: 20, right: 1980, top: 600, bottom: 1040 };
 const forestTrailAt = (x: number) => (x < 100 ? 706 : x < 420 ? 706 + ((x - 100) / 320) * 76 : x < 1100 ? 784 : x < 1700 ? 780 - ((x - 1100) / 600) * 60 : 720 - ((x - 1700) / 580) * 16);
 const onForestTrail = (x: number, y: number) => Math.abs(y - forestTrailAt(x)) < 42 || (Math.abs(x - 1100) < 36 && y < 780);
 const isForestMoss = (x: number, y: number) => !onForestTrail(x, y);
+/** 토끼는 풀포기만 해서 발치에 풀이 나면 묻힌다 */
+const isOffRabbit = (x: number, y: number) => Math.hypot(x - 1220, (y - 716) * 2) > 60;
 
 export const FOREST: ILayout = {
   horizon: 520,
@@ -72,7 +74,7 @@ export const FOREST: ILayout = {
   far: () => [flat(hills("#c4e2b6", "#a9d6a0"), 0, 0), flat(pineWall("#a6cfc0", "#6aae80", "#7fbf8f"), 0, 0)],
   flats: () => [
     flat(road(["M-80 704 C100 706 220 770 420 780 C700 792 900 790 1100 780 C1300 770 1500 740 1700 720 C1900 706 2060 704 2280 704", "M1100 600 C1096 660 1104 720 1100 780"], ["#c9b08c", "#dcc6a4"]), 0, 0),
-    ...tufts(60, 27, FIELD, isForestMoss, "#4f8a55"),
+    ...tufts(60, 27, FIELD, (x, y) => isForestMoss(x, y) && isOffRabbit(x, y), "#4f8a55"),
     ...specks(30, 33, FIELD, isForestMoss, ["#e8a96a", "#d98a5a"], [3, 3]),
   ],
   stands: () => [
@@ -99,7 +101,6 @@ export const FOREST: ILayout = {
     stand(<Stump />, 880, 716, 34),
     stand(<Stump />, 1010, 742, 34),
     stand(<MossLog />, 1420, 654, 90),
-    stand(<Rabbit />, 1220, 706, 24, "rabbit"),
     stand(<Acorn />, 320, 792, 6, "acornA"),
     stand(<Acorn />, 1600, 800, 6, "acornB"),
     stand(<Acorn />, 2000, 776, 6, "acornC"),
@@ -127,7 +128,7 @@ export const FOREST: ILayout = {
   props: [
     sunbeams([520, 1260, 1900]),
     bouncer("mushroom"),
-    pet("rabbit"),
+    pet("rabbit", "rabbit"),
     pickups(["acornA", "acornB", "acornC"]),
     hammock("hammock", 96),
     butterflies({ x: 1300, y: 640 }, ["#fff6ec", "#b9a4e6"]),
@@ -304,7 +305,6 @@ export const SNOW: ILayout = {
     stand(<SnowDrift k={0.8} />, 1420, 616, 0),
     stand(<SnowDrift k={0.9} />, 2020, 640, 0),
     stand(<Sled />, 1320, 692, 70),
-    stand(<Penguin />, 1820, 716, 24, "penguin"),
     stand(<Sign icon="lookout" isLeft />, 112, 640, 10),
     stand(<Sign icon="spa" />, 2088, 640, 10),
   ],
@@ -338,7 +338,7 @@ export const SNOW: ILayout = {
       [34, 36],
     ),
     stamp("angel", <SnowAngel />, "눈 덮기"),
-    pet("penguin"),
+    pet("penguin", "penguin"),
     puffs([[1697, 336]], { rise: 110, size: 15, strength: 0.5 }),
   ],
 };
@@ -368,7 +368,6 @@ export const SPA: ILayout = {
     stand(<EggBasket />, 640, 640, 21),
     stand(<FootBath />, 1660, 628, 96),
     stand(<TowelRack />, 1850, 624, 44),
-    stand(<Capybara />, 1178, 690, 0, "capybara"),
     pieceOf(<PoolFront />, 1180, 776, { y: 716 }),
     stand(<Bucket />, 850, 770, 17),
     stand(<Rock k={0.7} />, 1500, 790, 24),
@@ -399,7 +398,7 @@ export const SPA: ILayout = {
   ],
   props: [
     bathWater({ x: 1180, y: 716, rx: POOL_RX, ry: POOL_RY, shallow: "#c8f3e6", deep: "#6cc9c8" }, { isUnder: true }),
-    pet("capybara"),
+    pet("capybara", "capybara"),
     burst("bucket", (toy, _, world) => {
       for (let i = 0; i < 5; i++) world.emit("bubble", toy.x + (i - 2) * 10, toy.ground - 46, { vx: (i - 2) * 30, vy: -120 - (i % 2) * 40, size: 0.8 });
       world.emit("sweat", toy.x + 24, toy.ground - 64);

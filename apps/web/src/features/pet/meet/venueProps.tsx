@@ -6,9 +6,8 @@ import type { IGarden } from "./garden";
 import type { IKeepsakeCounts } from "./keepsakes";
 import type { TStillKiln } from "./stillKiln";
 import { Campfire, POND, SWING_HANG, SWING_ROPE, SwingFrame, SwingSeat } from "./venueArt";
-import { Butterfly, Crab, Duck } from "./venueArtCritters";
 import { seeded } from "./random";
-import { drawPiece, flat, glow, runsOf, stand, type IDrawable, type IGlow, type ILook, type IPiece, type ISceneView } from "./venuePieces";
+import { drawPiece, glow, runsOf, stand, type IDrawable, type IGlow, type ILook, type IPiece, type ISceneView } from "./venuePieces";
 import { createSplashes } from "./venueSplash";
 import type { ISeat, ISpotAt, IToy, IVenue } from "./venues";
 import type { IGardenPlay } from "./venuePropsGarden";
@@ -37,7 +36,8 @@ export interface IToyPlay {
 
 export interface IProp {
   toys?: Record<string, IToyPlay>;
-  update?: (dt: number, world: IWorld) => void;
+  /** people은 같은 장소에 있는 사람들의 자리다. 동물이 쳐다볼 때 쓴다 */
+  update?: (dt: number, world: IWorld, people?: readonly ISpotAt[]) => void;
   /** 하늘에 그린다. 구름보다 뒤다 */
   sky?: (ctx: CanvasRenderingContext2D, view: ISceneView) => void;
   /** 맨땅 바로 위, 바닥에 깔린 그림 아래에 그린다 */
@@ -64,6 +64,8 @@ export interface IPropKit {
   venue: IVenue;
   look: ILook;
   isNight: boolean;
+  /** 움직임 줄이기 */
+  isStill?: boolean;
   kiln: TStillKiln;
   /** 하늘과 땅이 만나는 높이 */
   horizon: number;
@@ -228,116 +230,6 @@ export const pond =
       drawables: () => splashes.drawables(kit.kiln),
       ground: ctx => paintPool(ctx, { x: toy.x, y: toy.ground, ...POND, shallow: "#a6e6dc", deep: "#3f9fd2" }, kit.now(), kit.isNight),
       back: ctx => ripples.draw(ctx),
-    };
-  };
-
-/** 물 위를 맴도는 오리들. at은 맴도는 가운데, reach는 좌우와 앞뒤로 벗어나는 거리다 */
-export const ducks =
-  (at: ISpotAt, bodies: readonly string[], reach: readonly [side: number, depth: number] = [130, 26]): TPropMaker =>
-  kit => {
-    const flock = bodies.map((body, index) => ({ inks: runsOf(<Duck body={body} />).inks, phase: index * 2.6 }));
-    return {
-      drawables: () =>
-        flock.map(({ inks, phase }) => {
-          const time = kit.now();
-          const x = at.x + Math.cos(time * 0.22 + phase) * reach[0];
-          const y = at.ground - 2 + Math.sin(time * 0.44 + phase) * reach[1];
-          return {
-            ground: y,
-            draw: ctx => {
-              const side = Math.sin(time * 0.22 + phase) < 0 ? 1 : -1;
-              const bob = Math.sin(time * 3 + phase) * 1.5;
-              ctx.save();
-              ctx.translate(x, y);
-              ctx.save();
-              ctx.globalAlpha *= 0.26;
-              ctx.transform(side, 0, Math.sin(time * 2.2 + phase) * 0.05, -0.72, 0, -bob);
-              kit.kiln.draw(ctx, inks);
-              ctx.restore();
-              // 헤엄치는 뒤로 벌어지는 물살
-              ctx.lineCap = "round";
-              for (let i = 0; i < 3; i++) {
-                const t = (time * 0.5 + i / 3) % 1;
-                ctx.strokeStyle = `rgba(255, 255, 255, ${Math.sin(t * Math.PI) * 0.5})`;
-                ctx.lineWidth = 1.7;
-                ctx.beginPath();
-                ctx.ellipse(-side * (4 + t * 22), 1, 17 + t * 16, 4 + t * 4, 0, side > 0 ? Math.PI - 1.1 : -1.1, side > 0 ? Math.PI + 1.1 : 1.1);
-                ctx.stroke();
-              }
-              ctx.translate(0, bob);
-              ctx.scale(side, 1);
-              kit.kiln.draw(ctx, inks);
-              ctx.restore();
-            },
-          };
-        }),
-    };
-  };
-
-/** 꽃밭 위를 나는 나비들 */
-export const butterflies =
-  (at: { x: number; y: number }, colors: readonly string[]): TPropMaker =>
-  kit => {
-    const swarm = colors.map((color, index) => ({ piece: flat(<Butterfly color={color} />, 0, 0), phase: index * 2.1 }));
-    return {
-      front(ctx, view) {
-        const time = kit.now();
-        for (const [index, { piece, phase }] of swarm.entries()) {
-          const x = at.x + Math.sin(time * 0.5 + phase) * 150 + Math.sin(time * 1.3 + phase) * 30;
-          const y = at.y + Math.cos(time * 0.7 + phase * 1.7) * 44 - index * 12;
-          if (x > view.left - 30 && x < view.right + 30) drawPiece(ctx, kit.kiln, { ...piece, x, y }, time + phase);
-        }
-      },
-    };
-  };
-
-/** from과 to 사이를 오가는 것. 게와 병아리다. isTurning이면 돌아올 때 몸을 돌린다 */
-export const pacer =
-  (node: ReactNode, from: number, to: number, ground: number, pace = 26, isTurning = false): TPropMaker =>
-  kit => {
-    const piece = stand(node, 0, 0);
-    return {
-      drawables: () => {
-        const lap = (kit.now() * pace) % ((to - from) * 2);
-        const isBack = lap > to - from;
-        const x = from + (isBack ? (to - from) * 2 - lap : lap);
-        return [
-          {
-            ground,
-            draw(ctx) {
-              ctx.save();
-              ctx.translate(x, ground);
-              if (isTurning && isBack) ctx.scale(-1, 1);
-              drawPiece(ctx, kit.kiln, { ...piece, x: 0, y: 0, ground: 0 }, kit.now() + from);
-              ctx.restore();
-            },
-          },
-        ];
-      },
-    };
-  };
-
-export const crab = (from: number, to: number, ground: number) => pacer(<Crab />, from, to, ground);
-
-/** 쓰다듬으면 움찔하고 좋아하는 동물. 그림은 놀 것과 같은 id로 세워 둔다 */
-export const pet =
-  (id: string): TPropMaker =>
-  kit => {
-    const toy = kit.toy(id);
-    const squash: ISpring = { p: 0, v: 0 };
-    const piece = kit.piece(id);
-    if (piece) piece.squash = squash;
-    return {
-      toys: {
-        [id]: {
-          apply(_, world) {
-            squash.v -= 2.6;
-            world.emit("heart", toy.x - 8, toy.ground - 70);
-            world.emit("note", toy.x + 16, toy.ground - 60, { size: 0.8 });
-          },
-        },
-      },
-      update: dt => springTo(squash, 0, 3.4, 0.22, dt),
     };
   };
 

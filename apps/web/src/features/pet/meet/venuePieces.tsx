@@ -133,12 +133,9 @@ const stretch = (ctx: CanvasRenderingContext2D, y: number, sx: number, sy: numbe
 
 /** 따로 움직이는 부분을 그릴 때 좌표를 옮긴다. t는 조각마다 엇갈리게 한 시간이고 x, y는 그 부분에 적어 둔 축이다 */
 const SWAYS: Record<string, (ctx: CanvasRenderingContext2D, t: number, x: number, y: number) => void> = {
-  wag: (ctx, t) => turn(ctx, 16, -6, Math.sin(t * 2.6) * 0.22),
   frond: (ctx, t) => turn(ctx, 50, -262, Math.sin(t * 1.1) * 0.035),
   flame: (ctx, t, _, y) => stretch(ctx, y, 1 + Math.sin(t * 13) * 0.08, 1 + Math.sin(t * 9) * 0.14),
   "flame-b": (ctx, t, _, y) => stretch(ctx, y, 1 + Math.sin(t * 15 + 1) * 0.1, 1 + Math.sin(t * 11 + 2) * 0.18),
-  flap: (ctx, t) => ctx.scale(0.25 + Math.abs(Math.sin(t * 13)) * 0.75, 1),
-  legs: (ctx, t) => ctx.translate(Math.sin(t * 16) * 1.6, 0),
   hang: (ctx, t, x, y) => turn(ctx, x, y, Math.sin(t * 1.5 + x * 0.05) * 0.09),
   nod: (ctx, t, x, y) => turn(ctx, x, y, Math.sin(t * 0.9 + x * 0.02) * 0.03),
   spin: (ctx, t, x, y) => turn(ctx, x, y, t * 0.5),
@@ -160,14 +157,21 @@ export const contactShadow = (ctx: CanvasRenderingContext2D, x: number, y: numbe
 
 const CAST = { skew: 0.52, flat: 0.34, strength: 0.2 };
 
-export const drawCast = (ctx: CanvasRenderingContext2D, kiln: TStillKiln, piece: IPiece) => {
-  if (piece.shadow <= 0 || piece.isHidden) return;
+/** 바닥에 눕혀 드리우는 그림자. draw는 선 자리를 (0, 0)으로 보고 그림의 모양을 찍는다 */
+export const castOn = (ctx: CanvasRenderingContext2D, x: number, y: number, draw: () => void) => {
   ctx.save();
-  ctx.translate(piece.x, piece.y);
+  ctx.translate(x, y);
   ctx.transform(1, 0, CAST.skew, -CAST.flat, 0, 0);
   ctx.globalAlpha *= CAST.strength;
-  for (const run of piece.runs) if (!SWAYS[run.part]) kiln.drawShadow(ctx, run.inks);
+  draw();
   ctx.restore();
+};
+
+export const drawCast = (ctx: CanvasRenderingContext2D, kiln: TStillKiln, piece: IPiece) => {
+  if (piece.shadow <= 0 || piece.isHidden) return;
+  castOn(ctx, piece.x, piece.y, () => {
+    for (const run of piece.runs) if (!SWAYS[run.part]) kiln.drawShadow(ctx, run.inks);
+  });
 };
 
 export const drawPiece = (ctx: CanvasRenderingContext2D, kiln: TStillKiln, piece: IPiece, time: number, hidden?: ReadonlySet<string>) => {

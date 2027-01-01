@@ -27,11 +27,11 @@ import {
   RopeCoil,
   SquidLine,
 } from "./venueArtShore";
-import { Frog, Seagull } from "./venueArtCritters";
+import { butterflies, crab, ducks, pet } from "./critters/props";
 import { StallTable } from "./venueArtTown";
 import { FRONT_EDGE, hills, posy, road, specks, tufts, wildBlooms, type ILayout } from "./venueLayout";
 import { flat, grow, pieceOf, stand } from "./venuePieces";
-import { burst, butterflies, crab, ducks, fireflies, lanterns, pet, pickups, staged } from "./venueProps";
+import { burst, fireflies, lanterns, pickups, staged } from "./venueProps";
 import { fishing, glitter } from "./venuePropsField";
 import { bathWater } from "./venuePropsHill";
 import { beacon, bubbles, cascade, gulls, kite, tandem } from "./venuePropsShore";
@@ -60,7 +60,6 @@ export const HARBOR: ILayout = {
     stand(<FishCrates />, 330, 640, 33),
     stand(<Buoy />, 384, 646, 11),
     stand(<Buoy color="#f6cf5f" />, 405, 654, 11),
-    stand(<Seagull />, 640, 694, 20, "gull"),
     stand(<NetPile />, 714, 634, 37),
     stand(<Anchor />, 786, 636, 24),
     stand(<Lamp isLit={isLampTime(sky)} />, 850, 630, 16),
@@ -102,7 +101,7 @@ export const HARBOR: ILayout = {
   props: [
     gulls(),
     fishing("fish"),
-    pet("gull"),
+    pet("gull", "gull"),
     beacon("light", LIGHTHOUSE_LAMP, "등대 불 끄기"),
     burst("stall", (toy, _, world) => {
       for (const side of [-1, 1]) world.emit("crumb", toy.x + side * 14, toy.ground - 64, { vx: side * 36, color: "#f4d9a8" });
@@ -226,7 +225,6 @@ export const FALLS: ILayout = {
     stand(<FlatRock />, 1700, 706, 70),
     stand(<Rock k={0.6} />, 880, 726, 20),
     stand(<Rock k={0.5} />, 1330, 728, 18),
-    stand(<Frog />, 420, 760, 20, "frog"),
     stand(<Berries />, 250, 690, 8, "berryA"),
     stand(<Berries />, 1960, 664, 8, "berryB"),
     stand(<Sign icon="lake" />, 2088, 640, 10),
@@ -256,7 +254,7 @@ export const FALLS: ILayout = {
       "다시 쌓기",
       [26, 28],
     ),
-    pet("frog"),
+    pet("frog", "frog"),
     pickups(["berryA", "berryB"]),
     butterflies({ x: 1760, y: 650 }, ["#fff6ec", "#f6cf5f"]),
     fireflies({ left: 100, right: 2100, top: 560, bottom: 820 }, 18),

@@ -1275,7 +1275,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     if (here) mate.update(dt, mateWorld);
     checkShowings();
     flights.update(dt);
-    scene.update(dt, myWorld);
+    scene.update(dt, myWorld, here ? [me, mate] : [me]);
     marks.update(dt);
     if (umbrellas.update(dt, !venue.isHome && scene.weather === "rain", shelteredOf())) {
       const over = { x: (me.place.x + mate.place.x) / 2, y: Math.min(me.place.y, mate.place.y) - 190 * me.place.scale };

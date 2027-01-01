@@ -174,6 +174,13 @@ export const createStillKiln = ({ isSnowy = false }: { /** 눈이 내리는 장�
       if (!sheets.has(inks)) isWaiting = true;
       sketch(ctx, inks);
     },
+    /** 장소의 조명을 받지 않게 찍는다 */
+    drawUnlit(ctx: CanvasRenderingContext2D, inks: IInk[]) {
+      const sheet = sheetOf(inks, false, false);
+      if (sheet) return stamp(ctx, sheet);
+      if (!sheets.has(inks)) isWaiting = true;
+      sketch(ctx, inks);
+    },
     /** 찍는 그림을 next가 받아 적게 한다. 비우면 그만둔다 */
     follow(next?: IStampFollower) {
       follower = next;

@@ -1,5 +1,5 @@
 import { springTo, type ISpring } from "@/features/pet/actor";
-import { flapOf, GULL, paintBird } from "./birdPainter";
+import { flapOf, paintBird } from "./critters/props";
 import { Kite } from "./venueArtBits";
 import { TandemBike } from "./venueArtShore";
 import { seeded } from "./random";
@@ -24,7 +24,7 @@ export const gulls =
         const t = (time * (0.018 + bird * 0.004) + bird * 0.27) % 1;
         const x = view.left + (t * 1.2 - 0.1) * width;
         const y = Math.max(kit.horizon - 250, SKY_TOP + 130) - bird * 30 + Math.sin(time * 0.6 + bird * 2) * 18;
-        paintBird(ctx, x, y, 1.45 - bird * 0.14, flapOf(time, bird), GULL);
+        paintBird(kit, ctx, "gull", x, y, 1.45 - bird * 0.14, flapOf(time, bird));
       }
     },
   });

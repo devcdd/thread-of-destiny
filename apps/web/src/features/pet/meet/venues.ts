@@ -55,6 +55,8 @@ export interface ISeat extends ISpotAt {
 /** 놀 것을 쓸 때 캐릭터가 하는 몸짓. ball은 차고, pet과 build는 쓰다듬고, pick과 look은 들여다보고, eat은 먹고, play는 신나 하고, touch는 손을 뻗는다. write와 garden은 몸짓 없이 시트를 연다 */
 export type TToyKind = "ball" | "pet" | "build" | "pick" | "look" | "eat" | "play" | "touch" | "write" | "garden";
 
+export type TTouchPart = "head" | "back";
+
 /** 가까이 가서 만지는 것. 공은 걸어가서 부딪히기만 해도 굴러간다. 만졌을 때 벌어지는 일은 venueLayouts가 같은 id로 고른 prop이 정한다 */
 export interface IToy extends ISpotAt {
   id: string;
@@ -63,6 +65,8 @@ export interface IToy extends ISpotAt {
   reach: number;
   /** 누르면 이 놀 것을 쓴 것으로 보는 범위. 서 있는 그림은 발밑보다 위쪽을 누르기 쉬워서 위로 넓다. 꽃밭처럼 걸어 들어가는 곳에는 두지 않는다 */
   box?: readonly [side: number, up: number, down: number];
+  /** 동물을 쓰다듬을 자리. 놀 것의 자리에서 옆으로 얼마인지와 바닥에서 얼마나 위인지다. critters에 그린 머리와 등에 맞춘다 */
+  touch?: Readonly<Record<TTouchPart, readonly [dx: number, up: number]>>;
   /** 먹는 놀 것에서 두 손으로 들어 입에 대는 음식. parts.js의 HELD나 FOOD의 이름이다 */
   food?: string;
 }
@@ -240,11 +244,18 @@ export const approachOf = (venue: IVenue, from: ISpotAt, to: ISpotAt, reach: num
   return fitTo(venue, to.x + (from.x - to.x) * share, to.ground + (from.ground - to.ground) * share);
 };
 
+/** 동물의 머리나 등에서 손이 닿을 자리. 쓰다듬는 안무는 이 자리를 골라 쓴다 */
+export const petSpotOf = (touch: NonNullable<IToy["touch"]>, at: ISpotAt, part: TTouchPart) => ({ x: at.x + touch[part][0], y: at.ground - touch[part][1] });
+
 /** 놀 것을 쓸 때 손을 뻗을 자리. at은 놀 것이 지금 있는 자리이고, side는 내가 볼 때 놀 것이 있는 쪽이다 */
-export const handSpotOf = ({ id, kind, box = [0, 0, 0] }: IToy, at: ISpotAt, side: -1 | 1): { x: number; y: number } => {
+export const handSpotOf = ({ id, kind, box = [0, 0, 0], touch }: IToy, at: ISpotAt, side: -1 | 1): { x: number; y: number } => {
   const [wide, tall] = box;
-  // 동물은 얼굴을 가리지 않게 머리나 등 위에 손을 얹는다.
-  if (kind === "pet") return { x: at.x - side * wide * 0.15, y: at.ground - tall * 0.88 };
+  // 동물은 얼굴을 가리지 않게 머리와 등 가운데 내 쪽에 가까운 데에 손을 얹는다.
+  if (touch) {
+    const part = touch.head[0] * side <= touch.back[0] * side ? "head" : "back";
+    const { x, y } = petSpotOf(touch, at, part);
+    return { x: at.x - side * Math.max(1, (at.x - x) * side), y };
+  }
   // 쌓는 것은 처음에 box보다 훨씬 낮아서, 다 쌓은 높이가 아니라 아래쪽 옆면을 만진다.
   if (kind === "build") return { x: at.x - side * wide * 0.45, y: at.ground - Math.max(30, tall * 0.35) };
   // 불에는 손을 넣지 않고 앞에서 쬔다.
