@@ -373,7 +373,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   /** 들어오거나 도착해서 화면이 닫혀 있는 동안 고른 장소. 화면이 열리면 간다 */
   let wanted: TVenueId | undefined;
   /** 그동안 누른 놀 것. 화면이 열리면 걸어가서 쓴다 */
-  let errand: string | undefined;
+  let errand: (() => void) | undefined;
   /** 마지막으로 산 음식. 먹는 동작을 하는 동안만 손에 들려 보인다 */
   let eaten: string | undefined;
   let caredAt: Partial<Record<TDuo, number>> = {};
@@ -1135,16 +1135,46 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     walkMe(approachOf(venue, from, at, reach), arrived);
   };
 
+  /** 내가 있던 쪽의 상대 옆으로 걸어가서 쳐다본다 */
+  const goToMate = () => {
+    if (iris || !input?.me || !isMateHere()) return;
+    steerAt = time;
+    leaveSeat();
+    walkMe(besideMate(ASIDE_GAP), () => me.lookAt(mate.place.x, mate.place.y - FACE_UP * mate.place.scale, 2));
+    wake();
+  };
+
+  /** 지금 쓰면 그 놀 것의 할 일이 되는지. 켜 둔 등불처럼 한 번 더 쓰면 되돌려지거나 상대가 쓰고 있어서 못 쓰면 아니다 */
+  const isReady = (toy: IToy) => !!verbFor(toy) && (toy.kind === "write" || toy.kind === "garden" || verbFor(toy) === toy.verb);
+
   /** 이 장소의 놀 것까지 걸어가서 쓴다 */
   const goTo = (toyId: string) => {
     if (iris) {
-      errand = toyId;
+      errand = () => goTo(toyId);
       return;
     }
     const toy = venue.toys.find(({ id }) => id === toyId);
     if (!toy || !input?.me) return;
     steerAt = time;
     goUse({ kind: "toy", toy });
+    wake();
+  };
+
+  /** 넘긴 놀 것 가운데 지금 쓸 수 있는 가까운 것으로 데려가서 쓴다. 쓸 수 있는 것이 없으면 가까운 것 곁에 서기만 한다 */
+  const guideTo = (toyIds: readonly string[]) => {
+    if (iris) {
+      errand = () => guideTo(toyIds);
+      return;
+    }
+    if (!input?.me) return;
+    const from = spotOf(me);
+    const farOf = (toy: IToy) => distanceOf(from, scene.toyAt(toy));
+    const [toy] = venue.toys.filter(({ id }) => toyIds.includes(id)).sort((a, b) => Number(isReady(b)) - Number(isReady(a)) || farOf(a) - farOf(b));
+    if (!toy) return;
+    if (isReady(toy)) return goTo(toy.id);
+    steerAt = time;
+    leaveSeat();
+    if (farOf(toy) > toy.reach) walkMe(approachOf(venue, from, scene.toyAt(toy), toy.reach));
     wake();
   };
 
@@ -1312,10 +1342,10 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       if (iris.t >= 1) {
         iris = undefined;
         const next = wanted;
-        const toyId = errand;
+        const go = errand;
         wanted = errand = undefined;
         if (next && next !== venueId) travel(next);
-        else if (toyId) goTo(toyId);
+        else if (go) go();
         else if (push.dx || push.dy) me.steer(push.dx, push.dy, venue.pace);
       }
     }
@@ -1804,8 +1834,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       wake();
       steerAt = time;
       if (isMateHere() && (mate.contains(x, y) || mateCue.contains(cssX, cssY))) {
-        leaveSeat();
-        walkMe(besideMate(ASIDE_GAP), () => me.lookAt(mate.place.x, mate.place.y - FACE_UP * mate.place.scale, 2));
+        goToMate();
         return;
       }
       const thing = pickedOf(venue, x, y, scene.toyAt);
@@ -1881,6 +1910,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       scene.setGarden?.(next, { world: myWorld, news, isAwaited, isCanHeld: () => [me, mate].some(actor => holdsCan(actor.show?.shown.held)) });
     },
     goTo,
+    guideTo,
+    goToMate,
     duo,
     /** 손을 잡거나 놓는다 */
     link() {

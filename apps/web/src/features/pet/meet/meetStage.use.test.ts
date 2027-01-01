@@ -51,3 +51,27 @@ it("모닥불을 피운 것과 끈 것을 가려서 알린다", () => {
     ["camp", "fire", true],
   ]);
 });
+
+it("이미 피워 둔 모닥불로 가라고 하면 곁에 서기만 하고 끄지 않는다", () => {
+  const onUse = vi.fn();
+  const homes = { mine: DEFAULT_HOME, partner: DEFAULT_HOME, ours: EMPTY_ROOM };
+  const stage = createMeetStage(stubCanvas(), { onHud() {}, onSend() {}, onFlush() {}, onCare() {}, onHaptic() {}, onUse, onMateFind() {}, onWrite() {} }, "camp", false, false);
+  const weather = { kind: "clear", night: false } as const;
+  stage.set({ me: sanitizeCharacter(undefined), mate: sanitizeCharacter(undefined), names: { me: "나", mate: "상대" }, givesWay: false, homes, weather: { mine: weather, partner: weather }, isLoaded: true } as never);
+  const fire = venueOf("camp", homes).toys.find(({ id }) => id === "fire")!;
+  const farOf = () => Math.abs(stage.state().x - fire.x);
+  run(14);
+  stage.guideTo(["fire"]);
+  run(14);
+  expect(onUse).toHaveBeenCalledTimes(1);
+  stage.act();
+  run(1);
+  stage.steer(-1, 0);
+  run(3);
+  stage.steer(0, 0);
+  expect(farOf()).toBeGreaterThan(fire.reach);
+  stage.guideTo(["fire"]);
+  run(8);
+  expect(farOf()).toBeLessThanOrEqual(fire.reach);
+  expect(onUse).toHaveBeenCalledTimes(1);
+});

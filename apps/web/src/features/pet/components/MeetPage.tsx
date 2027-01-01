@@ -5,6 +5,7 @@ import { useMapWeather } from "@/features/map/queries";
 import type { IPet } from "@/features/pet/api";
 import { isForced2d } from "@/features/pet/forced2d";
 import { sanitizeHome } from "@/features/pet/home";
+import { findKindAt } from "@/features/pet/meet/finds";
 import { GARDEN } from "@/features/pet/meet/garden";
 import { openMeetLink, type TMeetLink } from "@/features/pet/meet/meetLink";
 import { playMeetSound } from "@/features/pet/meet/meetSound";
@@ -146,15 +147,16 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
   const finding = useFinding({ onShare: id => linkRef.current?.push({ k: "find", id }) });
   const keepsakes = useKeepsakes({ stageRef, venue: hud.venue, startAt });
   const garden = useGarden({ stageRef, startAt });
-  const tasks = useMeetTasks({ hud, finding, isCovered: !!levelUp || keepsakes.isOpen || garden.isOpen || garden.isShowing || minigame.isEnding });
+  // 미니게임을 하거나 사진을 찍는 동안에는 그 화면이 자리를 쓰고, 접으면 열어 두었던 대화로 돌아온다.
+  const isTalkOpen = isTalking && !minigame.isOpen && !isShooting;
+  // 대화를 여는 동안에는 장면이 낮아서 카드가 캐릭터와 말풍선을 덮는다.
+  const tasks = useMeetTasks({ stageRef, hud, finding, isCovered: !!levelUp || isTalkOpen || keepsakes.isOpen || garden.isOpen || garden.isShowing || minigame.isEnding });
   const openToy = (toyId: string) => {
     if (toyId !== GARDEN.toy) return keepsakes.open(toyId);
     garden.open();
     // 물을 준 뒤에 배포로 오늘의 할 일이 바뀌어 텃밭이 나오면 더 줄 물이 없다. 이미 준 것으로 센다.
     if (garden.state?.watered.mine) tasks.tell({ kind: "toy", ...GARDEN });
   };
-  // 미니게임을 하거나 사진을 찍는 동안에는 그 화면이 자리를 쓰고, 접으면 열어 두었던 대화로 돌아온다.
-  const isTalkOpen = isTalking && !minigame.isOpen && !isShooting;
   const isKeyboardOpen = useKeyboardOpen();
   const talk = useMeetTalk({
     myId: me.user.id,
@@ -451,7 +453,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
           />
         )}
 
-        <MeetTaskOverlay tasks={tasks} partnerName={partnerName} isLow={!minigame.isOpen && (!!invite || !!board)} isHigh={minigame.isOpen || (isTalkOpen && isKeyboardOpen)} isBusy={isTalking || !!invite || !!board || !!finding.shown || !!garden.harvested} />
+        <MeetTaskOverlay tasks={tasks} partnerName={partnerName} isLow={!minigame.isOpen && (!!invite || !!board)} isHigh={minigame.isOpen} isBusy={isTalking || !!invite || !!board || !!finding.shown || !!garden.harvested} />
 
         {stickHint.isShown && (
           <p className="pointer-events-none absolute inset-x-0 top-[calc(max(0.75rem,env(safe-area-inset-top))+4rem)] z-10 mx-auto w-fit max-w-[calc(100%-1.5rem)] rounded-full bg-[#4a3a34]/80 px-4 py-2 text-center text-[0.82rem] text-white">
@@ -542,7 +544,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
         </div>
       )}
 
-      {isBookOpen && <FindSheet here={hud.venue} partnerName={partnerName} onGo={id => stageRef.current?.travel(id)} onClose={() => setIsBookOpen(false)} />}
+      {isBookOpen && <FindSheet here={hud.venue} partnerName={partnerName} onGo={id => (id === hud.venue ? stageRef.current?.guideTo(findKindAt(id)?.toys ?? []) : stageRef.current?.travel(id))} onClose={() => setIsBookOpen(false)} />}
 
       {isPicking && (
         <VenueSheet

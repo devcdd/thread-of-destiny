@@ -18,6 +18,7 @@ interface IGoProps {
   /** 내가 지금 있는 장소 */
   here: TVenueId;
   partnerName: string;
+  /** 지금 있는 장소면 찾는 곳까지 걸어간다 */
   onGo: (venue: TVenueId) => void;
 }
 
@@ -73,7 +74,7 @@ export const FindSheet = ({ onClose, onGo, ...place }: IGoProps & { onClose: () 
             ) : (
               <div className="flex flex-col gap-3 pt-0.5 pb-1">
                 {count === 0 ? (
-                  <EmptyNote {...place} onGo={go} />
+                  <EmptyNote {...place} hereKind={hereKind} onGo={go} />
                 ) : (
                   <p className="px-1 text-[0.82rem] leading-snug break-keep text-muted">
                     {count === FIND_TOTAL ? "둘이 같이 모두 모았어요!" : `처음 찾으면 실타래를 받고, 한 종류를 다 모으면 ${FIND_SET_REWARD}개를 더 받아요.`}
@@ -108,20 +109,20 @@ export const FindSheet = ({ onClose, onGo, ...place }: IGoProps & { onClose: () 
   );
 };
 
-const GoButton = ({ venue, here, partnerName, onGo }: IGoProps & { venue: TVenueId }) =>
-  venue === here ? null : (
-    <button type="button" {...OWN_SOUND} onClick={() => onGo(venue)} className="game-key h-11 shrink-0 rounded-full px-4 text-[0.88rem] font-bold [--key:#ffb65c]">
-      {josaRo(venueLabelOf(venue, partnerName))} 가기
-    </button>
-  );
+const GoButton = ({ venue, here, partnerName, onGo }: IGoProps & { venue: TVenueId }) => (
+  <button type="button" {...OWN_SOUND} onClick={() => onGo(venue)} className="game-key h-11 shrink-0 rounded-full px-4 text-[0.88rem] font-bold [--key:#ffb65c]">
+    {venue === here ? "찾으러" : josaRo(venueLabelOf(venue, partnerName))} 가기
+  </button>
+);
 
-const EmptyNote = (place: IGoProps) => (
+/** 여기에서도 찾을 수 있으면 다른 장소로 보내지 않는다 */
+const EmptyNote = ({ hereKind, ...place }: IGoProps & { hereKind: IFindKind | undefined }) => (
   <div className="flex items-center gap-3 px-1 pb-1">
     <EmptyBasketIcon className="size-20 shrink-0" />
     <div className="min-w-0">
       <p className="text-[1rem] font-bold">아직 바구니가 비었어요</p>
-      <p className="mt-0.5 mb-2 text-[0.85rem] leading-snug break-keep text-muted">조개를 줍거나 꽃을 구경하면 여기에 모여요. 둘이 같이 모으고, 처음 찾으면 실타래도 받아요.</p>
-      <GoButton venue="beach" {...place} />
+      <p className="mt-0.5 mb-2 text-[0.85rem] leading-snug break-keep text-muted">{hereKind?.hint ?? "조개를 줍거나 꽃을 구경하면 나와요"}. 둘이 같이 모으고, 처음 찾으면 실타래도 받아요.</p>
+      <GoButton venue={hereKind?.venue ?? "beach"} {...place} />
     </div>
   </div>
 );

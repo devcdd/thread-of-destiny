@@ -1,5 +1,7 @@
 import type { TMeetTasks } from "@/features/pet/meet/useMeetTasks";
+import { usePress } from "@/features/pet/meet/usePress";
 import { taskLabelOf } from "@/features/pet/tasks";
+import { TaskIcon } from "./PetIcons";
 import { TaskCard } from "./TaskCard";
 
 interface IMeetTaskOverlayProps {
@@ -7,23 +9,35 @@ interface IMeetTaskOverlayProps {
   partnerName: string;
   /** 미니게임의 초대나 접어 둔 판이 위쪽에 떠 있다 */
   isLow: boolean;
-  /** 미니게임의 판이나 키보드가 올라와 위쪽 버튼 줄이 사라지고 장면이 낮아졌다 */
+  /** 미니게임의 판이 올라와 위쪽 버튼 줄이 사라지고 장면이 낮아졌다 */
   isHigh: boolean;
   /** 알림 자리에 다른 것이 떠 있다 */
   isBusy: boolean;
 }
 
-/** 만나기 장면 위에 뜨는 오늘의 할 일. 해낸 것은 카드로, 들어선 장소에서 할 수 있는 것은 한 줄 알림으로 띄운다 */
-export const MeetTaskOverlay = ({ tasks: { card, notice, noticeHint, dismiss }, partnerName, isLow, isHigh, isBusy }: IMeetTaskOverlayProps) => {
+/** 만나기 장면 위에 뜨는 오늘의 할 일. 해낸 것은 카드로, 들어선 장소에서 할 수 있는 것은 누르면 걸어가는 버튼으로 띄운다 */
+export const MeetTaskOverlay = ({ tasks: { card, notice, noticeHint, goToNotice, dismiss }, partnerName, isLow, isHigh, isBusy }: IMeetTaskOverlayProps) => {
+  const go = usePress(goToNotice);
   if (card) {
     const top = isLow ? "top-[calc(max(0.75rem,env(safe-area-inset-top))+8rem)]" : isHigh ? "top-[max(0.75rem,env(safe-area-inset-top))]" : "top-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)]";
     return <TaskCard key={card.key} card={card} partnerName={partnerName} className={top} onClose={dismiss} />;
   }
   if (!notice || isBusy) return null;
   return (
-    <p role="status" className="pointer-events-none absolute inset-x-0 top-[calc(max(0.75rem,env(safe-area-inset-top))+4rem)] z-10 mx-auto w-fit max-w-[calc(100%-1.5rem)] rounded-[1.3rem] bg-(--game-ink-day)/85 px-4 py-2 text-center text-[0.85rem] font-bold break-keep text-white motion-safe:animate-[fade-in_180ms_ease-out]">
-      오늘의 할 일: {taskLabelOf(notice, partnerName, true)}
-      {noticeHint && <span className="block text-[0.8rem] font-normal">{noticeHint}</span>}
-    </p>
+    <div role="status" className="pointer-events-none absolute inset-x-3 top-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)] z-10 flex justify-center lying:top-[max(0.75rem,env(safe-area-inset-top))]">
+      <button
+        type="button"
+        {...go}
+        className="game-key pointer-events-auto flex min-h-11 min-w-0 items-center gap-2 rounded-3xl py-1.5 pr-1.5 pl-3 text-left text-[0.9rem] leading-snug break-keep wrap-break-word motion-safe:animate-[fade-in_180ms_ease-out]"
+      >
+        <TaskIcon className="size-8 shrink-0" />
+        <span className="min-w-0">
+          <span className="block text-[0.74rem]">오늘의 할 일</span>
+          <span className="block font-bold">{taskLabelOf(notice, partnerName, true)}</span>
+          {noticeHint && <span className="block text-[0.78rem]">{noticeHint}</span>}
+        </span>
+        <span className="ml-1 shrink-0 rounded-full bg-(--game-accent) px-3 text-[0.82rem] leading-8 font-bold">가기</span>
+      </button>
+    </div>
   );
 };
