@@ -59,6 +59,11 @@ export const useCare = ({ pet, loadedAt, onLevelUp }: { pet: IPet; loadedAt: num
   const gainTimerRef = useRef<ReturnType<typeof setTimeout>>(undefined);
   const owedRef = useRef<TOwed>({});
   const [held, setHeld] = useState<IHeldGauge>();
+  /** 지금 반응의 차례. 늦게 온 실패가 그 뒤에 시작한 반응을 끊지 않게 견준다 */
+  const turnRef = useRef(0);
+  /** 다른 화면으로 옮긴 뒤에 온 수치를 그 화면의 캐릭터 위에 띄우지 않는다 */
+  const isClearedRef = useRef(false);
+  const gainActionRef = useRef<TPetAction>(undefined);
   const effectRef = useRef<{ action: TPetAction; xp: number; timer: ReturnType<typeof setTimeout> }>(undefined);
 
   useEffect(
@@ -72,7 +77,8 @@ export const useCare = ({ pet, loadedAt, onLevelUp }: { pet: IPet; loadedAt: num
   );
 
   const showGain = (action: TPetAction, rise: { amount?: number; xp?: number }) => {
-    if (!rise.amount && !rise.xp) return;
+    if (isClearedRef.current || (!rise.amount && !rise.xp)) return;
+    gainActionRef.current = action;
     setGain(prev => withGain(prev, action, rise, Date.now()));
     clearTimeout(gainTimerRef.current);
     gainTimerRef.current = setTimeout(() => {
@@ -147,7 +153,7 @@ export const useCare = ({ pet, loadedAt, onLevelUp }: { pet: IPet; loadedAt: num
       await carePetMutation.mutateAsync({ action, count });
     } catch (error) {
       if (effectRef.current?.action === action) release();
-      clearGain();
+      if (gainActionRef.current === action) clearGain();
       throw error;
     } finally {
       owedRef.current = withOwed(owedRef.current, action, -raised);
@@ -172,6 +178,8 @@ export const useCare = ({ pet, loadedAt, onLevelUp }: { pet: IPet; loadedAt: num
 
   /** 서버에 보내지 않고 반응만 재생한다 */
   const react = (info: IActionInfo) => {
+    turnRef.current += 1;
+    isClearedRef.current = false;
     haptic("light");
     petSound.play(info.sound);
     setBusyLine(undefined);
@@ -190,6 +198,8 @@ export const useCare = ({ pet, loadedAt, onLevelUp }: { pet: IPet; loadedAt: num
     // 반응이 재생되는 동안에는 다른 돌보기를 받지 않는다. 연타하는 돌보기는 같은 버튼만 계속 누를 수 있다.
     if (reaction && reaction.info.action !== info.action) return;
     if (RAPID_ACTIONS.has(info.action)) {
+      turnRef.current += 1;
+      isClearedRef.current = false;
       // 기다림 없는 돌보기는 누를 때마다 바로 반응하고, 서버에는 손을 멈춘 뒤 모아서 한 번만 보낸다.
       haptic("light");
       petSound.play(info.sound, reaction?.count ?? 0);
@@ -218,20 +228,26 @@ export const useCare = ({ pet, loadedAt, onLevelUp }: { pet: IPet; loadedAt: num
       return;
     }
     react(info);
+    const turn = turnRef.current;
     const amount = raise(info.action);
     showAtEffect(info, amount);
     try {
       await sendCare(info.action, amount);
     } catch (error) {
-      clearTimeout(timerRef.current);
-      setReaction(undefined);
-      if (error instanceof ApiError && error.status === 409) say(error.message);
+      const isMine = turn === turnRef.current;
+      if (isMine) {
+        clearTimeout(timerRef.current);
+        setReaction(undefined);
+      }
+      if (isMine && error instanceof ApiError && error.status === 409) say(error.message);
       else toast(error instanceof Error ? error.message : "돌보지 못했어요", "error");
     }
   };
 
   /** 재생 중인 반응과 하던 말을 바로 끝낸다 */
   const clear = () => {
+    turnRef.current += 1;
+    isClearedRef.current = true;
     clearTimeout(timerRef.current);
     setReaction(undefined);
     setBusyLine(undefined);
