@@ -1,4 +1,4 @@
-import type { ISpot, IWorld } from "@/features/pet/actor";
+import { createHomeLife } from "@/features/pet/homeLife/homeLife";
 import { whenOf, type TSky } from "@/features/pet/stageRoom";
 import { createHomeShell } from "@/features/pet/meet/homeShell";
 import { houseLookOf } from "@/features/pet/meet/venueLayout";
@@ -6,8 +6,7 @@ import { BAKE_RATIO } from "@/features/pet/meet/venuePieces";
 import type { IScene } from "@/features/pet/meet/venueScene";
 import type { ISeat, IVenue } from "@/features/pet/meet/venues";
 import { HOME_ROOM, homeSeatsOf, itemsIn, type IFurnishedHome } from "./homePlan";
-import { homeSpotsOf } from "./homeSpots";
-import { createRoomPainter, type TRoomPainter } from "./roomPainter";
+import { createRoomPainter } from "./roomPainter";
 import { EMPTY_ROOM, OUR_ROOM, roomSeatsOf, settle, shortIdOf, type IRoom, type IRoomItem, type IRoomPlan } from "./roomPlan";
 
 const WINDOW_ID = "window";
@@ -19,13 +18,14 @@ interface IRoomKind {
   /** 조명을 자리마다 하나씩 놓던 때의 밝기로 켠다. 없으면 바깥 장소처럼 번지는 불빛으로 넘긴다 */
   hasLights: boolean;
   seatsOf: (items: IRoomItem[]) => ISeat[];
-  /** 상대가 없을 때 상대 캐릭터가 혼자 찾아갈 만한 곳 */
-  spotsOf?: (painter: TRoomPainter, world: IWorld) => ISpot[];
+  /** 상대가 없을 때 상대 캐릭터가 가구를 쓰며 혼자 지내는지 */
+  hasLife?: boolean;
 }
 
 /** 만나기에서 들어가 노는 방. 집처럼 잘라 본 단면이고, setRoom으로 가구를 옮기거나 새로 놓으면 그 자리에서 바뀐다 */
-export const createRoomScene = (plan: IRoomPlan, { bottom, hasLights, seatsOf, spotsOf = () => [] }: IRoomKind, first: IVenue, room: Pick<IRoom, "look" | "items">, sky: TSky | null | undefined, isStill: boolean): IScene => {
+export const createRoomScene = (plan: IRoomPlan, { bottom, hasLights, seatsOf, hasLife = false }: IRoomKind, first: IVenue, room: Pick<IRoom, "look" | "items">, sky: TSky | null | undefined, isStill: boolean): IScene => {
   const painter = createRoomPainter(plan);
+  const life = hasLife ? createHomeLife(painter, { ...plan, weather: () => sky?.kind }) : undefined;
   const newShell = () => createHomeShell({ span: first.span, doorX: plan.door.x, floorEdge: plan.edge, roof: houseLookOf(shown.look, false).roof, sky });
   let shown = room;
   let venue = first;
@@ -107,7 +107,7 @@ export const createRoomScene = (plan: IRoomPlan, { bottom, hasLights, seatsOf, s
       const item = painter.placed.find(each => shortIdOf(each.id) === name);
       if (item) painter.poke(item.id, world);
     },
-    spots: world => spotsOf(painter, world),
+    life,
     get hasMusic() {
       return painter.hasMusic;
     },
@@ -120,4 +120,4 @@ export const createOurHome = (venue: IVenue, room: IRoom, sky: TSky | null | und
 
 /** 내 집과 상대 집 */
 export const createHome = (venue: IVenue, home: IFurnishedHome, sky: TSky | null | undefined, isStill: boolean) =>
-  createRoomScene(HOME_ROOM, { bottom: 560, hasLights: true, seatsOf: items => homeSeatsOf({ ...home, items }), spotsOf: homeSpotsOf }, venue, { look: home, items: itemsIn(home) }, sky, isStill);
+  createRoomScene(HOME_ROOM, { bottom: 560, hasLights: true, seatsOf: items => homeSeatsOf({ ...home, items }), hasLife: true }, venue, { look: home, items: itemsIn(home) }, sky, isStill);

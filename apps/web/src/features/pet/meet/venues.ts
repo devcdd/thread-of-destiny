@@ -139,8 +139,11 @@ export const distanceOf = (a: ISpotAt, b: ISpotAt) => Math.hypot(a.x - b.x, (a.g
 
 export const scaleAt = ({ floor, scale }: IVenue, ground: number) => scale[0] + (scale[1] - scale[0]) * clamp((ground - floor.back) / (floor.front - floor.back), 0, 1);
 
+/** 길을 찾을 때 보는 것. 가구가 놓인 방처럼 장소가 아닌 바닥도 넘긴다 */
+export type TGroundPlan = Pick<IVenue, "floor" | "blocks" | "pools">;
+
 /** 바닥 안에서 가려는 자리와 가장 가까운 설 수 있는 자리. 막힌 곳 안이면 가운데에서 바깥쪽으로 밀어낸다 */
-export const fitTo = ({ floor, blocks }: IVenue, x: number, ground: number): ISpotAt => {
+export const fitTo = ({ floor, blocks }: TGroundPlan, x: number, ground: number): ISpotAt => {
   const at = { x: clamp(x, floor.left, floor.right), ground: clamp(ground, floor.back, floor.front) };
   for (const block of blocks) {
     const dx = (at.x - block.x) / block.rx;
@@ -282,7 +285,7 @@ const CORNERS = [
 ] as const;
 
 /** 막힌 곳 하나를 돌아가는 가장 짧은 길. 막힌 곳을 감싼 네모의 모서리를 차례로 지난다 */
-const aroundOf = ({ floor, blocks }: IVenue, block: IBlock, from: ISpotAt, to: ISpotAt): ISpotAt[] => {
+const aroundOf = ({ floor, blocks }: TGroundPlan, block: IBlock, from: ISpotAt, to: ISpotAt): ISpotAt[] => {
   const corners = CORNERS.map(([sx, sy]) => ({ x: block.x + sx * (block.rx * 1.08 + 6), ground: block.ground + sy * (block.ry * 1.08 + 3) }));
   const isOpen = corners.map(
     at => at.x >= floor.left && at.x <= floor.right && at.ground >= floor.back && at.ground <= floor.front && !blocks.some(each => Math.hypot((at.x - each.x) / each.rx, (at.ground - each.ground) / each.ry) < 1),
@@ -306,7 +309,7 @@ const aroundOf = ({ floor, blocks }: IVenue, block: IBlock, from: ISpotAt, to: I
 };
 
 /** 막힌 곳을 돌아서 가려면 거쳐야 하는 자리들. 곧게 갈 수 있거나 돌아갈 길이 없으면 비어 있다. 물에서 나오거나 물로 들어가는 길이 아니면 물도 돌아서 간다 */
-export const detourOf = (venue: IVenue, from: ISpotAt, to: ISpotAt): ISpotAt[] => {
+export const detourOf = (venue: TGroundPlan, from: ISpotAt, to: ISpotAt): ISpotAt[] => {
   const shores = (venue.pools ?? []).filter(pool => insideOf(pool, from) <= 0 && insideOf(pool, to) <= 0).map(pool => ({ ...pool, rx: pool.rx * POOL_RIM, ry: pool.ry * POOL_RIM }));
   const fenced = shores.length ? { ...venue, blocks: [...venue.blocks, ...shores] } : venue;
   // 앉아 있던 자리나 물가의 돌처럼 막힌 곳 안에서 떠나면 돌아갈 길을 찾지 못해서, 밖으로 나온 자리에서부터 잰다.

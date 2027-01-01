@@ -30,8 +30,7 @@ export const hum = (): IRoutine =>
     const on = during(m, seconds);
     const beat = Math.sin(m.t * 3.4);
     m.pose({ bend: 3.4 * beat * on, lean: 0.022 * beat * on, tilt: 0.07 * Math.sin(m.t * 3.4 - 0.5) * on, turn: 0.18 * Math.sin(m.t * 1.7) * on, shift: 2.5 * beat * on, pitch: -0.08 * on, yaw: 0.16 * beat * on });
-    // 뒷짐 진 손은 몸에 가려 보이지 않는다.
-    for (const hand of HANDS) m.hand(hand, raise(m, hand, [0.1, 0.8, seconds - 0.8, seconds - 0.1], m.body(hand === "near" ? 9 : -9, 112 + 1.5 * beat)), { elbow: 0.34, layer: 1 });
+    for (const hand of HANDS) m.hand(hand, raise(m, hand, [0.1, 0.8, seconds - 0.8, seconds - 0.1], m.body(hand === "near" ? 5 : -5, 110 + 1.5 * beat)), { elbow: 0.34, layer: 1 });
     m.step("near", { y: 3 * Math.max(0, -beat) * on });
     if (m.every(1.05) && m.t > 0.8 && m.t < seconds - 1) m.emit("note", m.body(m.round % 2 ? -20 : 24, 20), { vx: 14, vy: -32, size: 0.75 });
     m.face(on > 0.8 ? "yum" : undefined);
@@ -197,7 +196,7 @@ export const watchSeated = (seconds: number, at: { x: number; y: number }, poke:
       const on = during(m, total);
       const laugh = m.hold(4.4, 5.9, 0.15, 0.4) + m.hold(total - 4, total - 2.8, 0.15, 0.4);
       const shake = Math.sin(t * 17) * laugh;
-      if (m.every(1.5) && t > 0.5 && t < total - 1.5) poke();
+      if (m.every(3.2) && t > 0.5 && t < total - 1.5) poke();
       m.pose({ turn: 0.5 * on, tilt: 0.05 * Math.sin(t * 0.7) * on - 0.05 * laugh, bow: 3 * on - 3 * laugh + shake, bend: 2 * on, headY: 0.8 * shake });
       m.look(at, 0.8 * on);
       m.hand("far", lap(m, "far"), { elbow: 0.16 });

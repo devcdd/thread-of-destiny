@@ -72,7 +72,6 @@ export const createRoomBoard = (plan: IRoomPlan, canvas: HTMLCanvasElement, tray
     emit: marks.emit,
     say: () => {},
     haptic: () => {},
-    spots: [],
     hasMusic: false,
     random: Math.random,
   };

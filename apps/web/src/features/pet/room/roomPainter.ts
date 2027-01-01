@@ -14,6 +14,8 @@ interface IFigure {
   /** 그림에서 (at.x, at.y)에 맞출 점 */
   anchorX: number;
   anchorY: number;
+  /** 캐릭터가 혼자 만지는 동안만 달라진 것. 프레임마다 다시 빌리지 않으면 원래대로 돌아간다 */
+  loan?: { isFresh: boolean; isTaken: boolean; hasLight: boolean };
 }
 
 const HELD_LIFT = 10;
@@ -95,6 +97,19 @@ export const createRoomPainter = (plan: IRoomPlan, { cordsTo, ...options }: IPai
     };
   };
 
+  const loanOf = (figure: IFigure) => {
+    figure.loan ??= { isFresh: true, isTaken: false, hasLight: false };
+    figure.loan.isFresh = true;
+    return figure.loan;
+  };
+  const expireLoan = (figure: IFigure) => {
+    if (!figure.loan) return;
+    if (figure.loan.isFresh) return void (figure.loan.isFresh = false);
+    if (figure.loan.hasLight) figure.item.isLit = undefined;
+    figure.loan = undefined;
+  };
+  const find = (id: string) => figures.find(({ at }) => at.id === id);
+
   const toRoom = ({ at, anchorX, anchorY }: IFigure, x: number, y: number) => ({ x: at.x + (x - anchorX) * at.k * (at.flip ? -1 : 1), y: at.y + (y - anchorY) * at.k });
 
   /** 가구 그림의 좌표로 적힌 표시를 방의 자리에 띄운다 */
@@ -117,6 +132,7 @@ export const createRoomPainter = (plan: IRoomPlan, { cordsTo, ...options }: IPai
 
   const drawFigure = (ctx: CanvasRenderingContext2D, figure: IFigure) => {
     const { at, item } = figure;
+    if (figure.loan?.isTaken) return;
     ctx.save();
     if (at.id === heldId && isHeldFaint) ctx.globalAlpha = 0.4;
     if (isGrounded(at)) shadeUnder(ctx, at.x, at.y - finish.shade.up, (at.width / 2) * finish.shade.flat, (at.id === heldId ? 1.4 : 1) / (1 + item.drop.p / 60));
@@ -214,7 +230,10 @@ export const createRoomPainter = (plan: IRoomPlan, { cordsTo, ...options }: IPai
       time += dt;
       shell.update(dt);
       sculptNext();
-      for (const figure of figures) updateItem(figure.item, dt, time, worldAt(figure, world));
+      for (const figure of figures) {
+        expireLoan(figure);
+        updateItem(figure.item, dt, time, worldAt(figure, world));
+      }
     },
     drawBack(ctx: CanvasRenderingContext2D, isLove = false) {
       shell.drawBack(ctx, isLove, plan.windows);
@@ -222,7 +241,7 @@ export const createRoomPainter = (plan: IRoomPlan, { cordsTo, ...options }: IPai
     },
     /** GPU로 그릴 때 넘길 가구. 자리와 크기는 canvas 2D로 그릴 때와 같다. 불빛을 lamps로 따로 넘기지 않는 방은 hasLights를 켠다 */
     placedOnGpu: (hasLights = false): IStagePlaced[] =>
-      (["wall", "rug", "back", "floor", "ceiling"] as const).flatMap(inLayer).map(figure => {
+      (["wall", "rug", "back", "floor", "ceiling"] as const).flatMap(inLayer).filter(({ loan }) => !loan?.isTaken).map(figure => {
         const { at, item } = figure;
         return {
           key: [at.id, at.x, at.y, at.k, at.flip].join(),
@@ -271,13 +290,38 @@ export const createRoomPainter = (plan: IRoomPlan, { cordsTo, ...options }: IPai
       return plan.windows.some(dx => x > 18 + dx && x < 146 + dx) && y > 52 && y < 160 ? { kind: "window" } : undefined;
     },
     poke(id: string, world: IWorld) {
-      const figure = figures.find(({ at }) => at.id === id);
-      if (figure) pokeItem(figure.item, shell.isNight, worldAt(figure, world));
+      const figure = find(id);
+      if (!figure) return;
+      // 캐릭터가 켜 본 조명을 누르면 그때부터는 누른 대로 둔다.
+      if (figure.loan) figure.loan.hasLight = false;
+      pokeItem(figure.item, shell.isNight, worldAt(figure, world));
+    },
+    /** 불이나 음악은 그대로 두고 흔들기만 한다 */
+    nudge(id: string) {
+      const figure = find(id);
+      if (figure) figure.item[figure.item.isHung ? "swing" : "squash"].v -= 1.6;
+    },
+    /** 캐릭터가 집어 든 동안 방에서 감춘다. 들고 있는 동안 프레임마다 부른다 */
+    take(id: string) {
+      const figure = find(id);
+      if (figure) loanOf(figure).isTaken = true;
+    },
+    /** 캐릭터가 켜거나 꺼 본 동안 프레임마다 부른다. 사용자가 켜고 끈 조명은 바꾸지 않는다 */
+    light(id: string, isOn: boolean) {
+      const figure = find(id);
+      if (!figure || (figure.item.isLit !== undefined && !figure.loan?.hasLight)) return;
+      loanOf(figure).hasLight = true;
+      figure.item.isLit = isOn;
+    },
+    /** 불을 켜고 끄는 가구면 지금 켜져 있는지와, 사용자가 켜거나 끈 적이 있는지 */
+    lightOf(id: string) {
+      const figure = find(id);
+      return figure && LIGHTS[figure.item.name] ? { isLit: isItemLit(figure.item, shell.isNight), isTouched: figure.item.isLit !== undefined && !figure.loan?.hasLight } : undefined;
     },
     pokeWindow: shell.pokeWindow,
     /** 캐릭터가 밟거나 앉으면 가구도 눌린다 */
     press(id: string) {
-      const figure = figures.find(({ at }) => at.id === id);
+      const figure = find(id);
       if (figure) figure.item.squash.v -= 3.2;
     },
   };

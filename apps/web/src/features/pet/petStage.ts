@@ -5,6 +5,7 @@ import { CROWN, GROUND, M } from "./body.js";
 import { blanketAt, gripAlphaAt, patHandAt, SLEEP, type TCareRoutine } from "./careRoutines";
 import { createCanvasPainter } from "./canvasPainter";
 import type { ILamp } from "./gpu/light";
+import { createHomeLife } from "./homeLife/homeLife";
 import { createHomeDoor } from "./meet/homeDoor";
 import { createStillKiln } from "./meet/stillKiln";
 import { BAKE_RATIO, glow } from "./meet/venuePieces";
@@ -12,7 +13,6 @@ import { BLANKET_GRIP, blanketTopOf, type IPainter, type IStageFrame, type IStag
 import type { ICharacterSpec } from "./parts.js";
 import { toStage } from "./rig";
 import { HOME_ROOM, HOME_WALK, itemsIn, type IFurnishedHome } from "./room/homePlan";
-import { homeSpotsOf } from "./room/homeSpots";
 import { createHouseCover, type ICoverSpot } from "./room/houseCover";
 import { createRoomPainter } from "./room/roomPainter";
 import type { TSound } from "./sound/recipes";
@@ -267,6 +267,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
   let pulledAt = -10;
   let reactedAt = 0;
 
+  const life = createHomeLife(house, { ...HOME_ROOM, weather: () => input?.weather?.kind });
   const world: IWorld = {
     left: 60,
     right: 300,
@@ -277,7 +278,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     emit: marks.emit,
     say: events.onSay,
     haptic: events.onHaptic,
-    spots: [],
+    life,
     hasMusic: false,
     random: Math.random,
   };
@@ -503,11 +504,8 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     mate.setStature(statureOf(next.mate?.height));
     enter(next.reaction || !previous ? next.scene : "room");
     paintRoom(!!previous && !isStill);
-    const seats = world.spots.filter(spot => spot.act === "sit");
-    world.spots = homeSpotsOf(house, world);
-    // 앉아 있거나 앉으러 가던 가구를 옮기고 돌아오면 빈 데에 앉은 채로 떠 있는다.
-    const isSeatGone = seats.some(seat => !world.spots.some(({ x, ground }) => x === seat.x && ground === seat.ground));
-    if (isSeatGone && !next.reaction && !next.staysPut && (actor.isSeated || actor.isWalking)) actor.settle(world);
+    // 쓰던 가구를 치우거나 옮기면 빈 데에 앉아 있거나 허공에 손을 대고 있는다.
+    if (life.checkLost() && !next.reaction && !next.staysPut) actor.settle(world);
     if (next.reaction && next.reaction.key !== previous?.reaction?.key) react(next.reaction, previous?.reaction?.action === next.reaction.action);
     else if (!next.reaction && previous?.reaction) {
       const { action, ms } = previous.reaction;

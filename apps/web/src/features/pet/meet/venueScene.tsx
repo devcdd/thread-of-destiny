@@ -1,4 +1,4 @@
-import { type IWorld, type ISpot } from "@/features/pet/actor";
+import { type ILife, type IWorld } from "@/features/pet/actor";
 import type { IPoint } from "@/features/pet/ink";
 import type { IStageExtra, IStagePlaced } from "@/features/pet/painter";
 import type { IRoom, IRoomLook } from "@/features/pet/room/roomPlan";
@@ -98,7 +98,8 @@ export interface IScene {
   /** 집 안의 가구를 누른다. 누른 것의 이름을 돌려준다 */
   poke: (x: number, y: number, world: IWorld) => string | undefined;
   pokeNamed: (name: string, world: IWorld) => void;
-  spots: (world: IWorld) => ISpot[];
+  /** 상대가 없을 때 상대 캐릭터가 가구를 쓰며 지내게 한다. 상대 집과 내 집에만 있다 */
+  life?: ILife;
   hasMusic: boolean;
   /** 우리 방만 있다. 가구를 옮길 때마다 장면을 새로 만들지 않고 바뀐 것만 반영한다 */
   setRoom?: (room: IRoom) => void;
@@ -519,7 +520,6 @@ const createOutdoor = (venue: IVenue, look: ILook, isStill: boolean): IScene => 
     },
     poke: () => undefined,
     pokeNamed: () => {},
-    spots: () => [],
     setKeepsakes(counts, world) {
       for (const prop of props) prop.setKeepsakes?.(counts, world);
     },

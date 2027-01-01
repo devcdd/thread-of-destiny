@@ -11,7 +11,6 @@ export const WORLD: IWorld = {
   emit: () => {},
   say: () => {},
   haptic: () => {},
-  spots: [],
   hasMusic: false,
   random: () => Math.random(),
 };

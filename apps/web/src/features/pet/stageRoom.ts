@@ -1,7 +1,7 @@
 import { createElement } from "react";
 import type { IWeather } from "@/features/map/api";
 import { Floor, furnitureArtOf, ROOM_LIFT, Wall } from "./components/Scenery";
-import { springTo, type ISpot, type ISpring, type IWorld, type TMark } from "./actor";
+import { springTo, type ISpring, type IWorld, type TMark } from "./actor";
 import { CURTAINS, FLOORS, FURNITURE_ZONES, WALLS, type TFurnitureZone } from "./home";
 import { FROM_WINDOW } from "./gpu/light";
 import { faded, fadeInks, PROP_INK } from "./gpu/propLook";
@@ -237,7 +237,7 @@ const REPLY_OF = Object.fromEntries(Object.entries(REPLIES).flatMap(([mark, name
 /** 둘 이상을 양옆으로 흩뿌리는 것 */
 const SCATTERED = new Set<TMark>(["leaf", "flower", "crumb"]);
 /** 캐릭터가 올라앉는 가구 */
-export const SEATS: Record<string, Pick<ISpot, "x" | "ground" | "seat" | "faces">> = {
+export const SEATS: Record<string, { x: number; ground: number; seat: number; faces: -1 | 1 }> = {
   beanbag: { x: 56, ground: 303, seat: 5, faces: 1 },
   armchair: { x: 56, ground: 303, seat: 6, faces: 1 },
   sofa: { x: 292, ground: 303, seat: 4, faces: -1 },

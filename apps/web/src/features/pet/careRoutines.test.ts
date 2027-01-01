@@ -13,7 +13,7 @@ const NAMES = Object.keys(SECONDS) as TCareRoutine[];
 
 const createCast = (mind = { fullness: 70, energy: 70, happiness: 70 }) => {
   const marks: TMark[] = [];
-  const world: IWorld = { left: 60, right: 300, back: 264, front: 312, top: 0, scaleAt: () => 0.83, emit: mark => marks.push(mark), say: () => {}, haptic: () => {}, spots: [], hasMusic: false, random: () => 0.5 };
+  const world: IWorld = { left: 60, right: 300, back: 264, front: 312, top: 0, scaleAt: () => 0.83, emit: mark => marks.push(mark), say: () => {}, haptic: () => {}, hasMusic: false, random: () => 0.5 };
   const actor = createActor(START);
   actor.setDriven(true);
   actor.setMind({ ...mind, staysPut: false, isDown: false });

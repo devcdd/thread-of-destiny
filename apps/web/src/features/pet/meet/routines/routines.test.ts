@@ -41,7 +41,7 @@ const perform = ({ venue: venueId, id, routine: whole }: (typeof CASES)[number],
   const toy = venue.toys.find(each => each.id === id)!;
   const stature = statureOf(height);
   const at = whole.stand ? standBy(venue, toy, whole.stand, { x: toy.x - side * 300, stature, value: fixed ?? 1 }) : fitTo(venue, toy.x - side * Math.min(toy.reach, 90), toy.ground);
-  const world: IWorld = { ...venue.floor, top: 0, scaleAt: ground => scaleAt(venue, ground), emit() {}, say() {}, haptic() {}, spots: [], hasMusic: false, random: () => 0.5 };
+  const world: IWorld = { ...venue.floor, top: 0, scaleAt: ground => scaleAt(venue, ground), emit() {}, say() {}, haptic() {}, hasMusic: false, random: () => 0.5 };
   const actor = createActor(at);
   actor.setStature(stature);
   for (let i = 0; i < 30; i += 1) actor.update(DT, world);

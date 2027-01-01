@@ -1,9 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { DEFAULT_HOME, FURNITURE_LABELS, FURNITURE_ZONES, inDrawOrder, ZONE_ORDER, type IHome } from "@/features/pet/home";
-import { SEATS } from "@/features/pet/stageRoom";
-import { CENTER_X } from "@/features/pet/stageView";
 import { editHome, furnishedOf, furnitureOf, HOME_ROOM, HOME_WALK, homeItemsFrom, homeOrderOf, homeSeatsOf, inOldSpots, isSameFurnished, itemsIn, withHomeItem, type IFurnishedHome, type THomeItem } from "./homePlan";
-import { homeSpotsOf } from "./homeSpots";
 import { artOf } from "./roomArt";
 import { applyEdit, EMPTY_ROOM, lookOf, movedTo, OUR_ROOM, placeOf, removalOf, settle } from "./roomPlan";
 
@@ -90,21 +87,6 @@ describe("자리마다 놓던 때와 같은 모습", () => {
     const seats = homeSeatsOf(furnishedOf(homeWith("sofa"), [{ ...at("sofa", 294, 301), flip: true }, at("heartrug", 180, 314), at("rug", 420, 330)]));
     expect(seats.find(seat => seat.id === "sofa")).toMatchObject({ x: 296, ground: 303 });
     expect(seats.filter(seat => seat.kind === "floor").map(seat => seat.id)).toEqual(["rug", "rug-rug"]);
-  });
-
-  it("가구에 앉거나 바로 옆에서 구경하고, 뒤쪽 가구에는 가지 않는다", () => {
-    const world = { back: 264, front: 330 } as Parameters<typeof homeSpotsOf>[1];
-    const spotsOf = (...furniture: string[]) => homeSpotsOf({ placed: settle(HOME_ROOM, homeItemsFrom(homeWith(...furniture), null)), press: () => {}, poke: () => {} }, world);
-    expect(spotsOf("rug", "shelf", "lamp", "sofa")).toMatchObject([
-      { x: CENTER_X, ground: 290, seat: -9, act: "sit" },
-      { ...SEATS.sofa, act: "sit" },
-      { x: 108, ground: 267, act: "admire" },
-    ]);
-    const [left] = spotsOf("turntable");
-    const [right] = spotsOf("piano");
-    expect(Math.abs(left!.x - 108)).toBeLessThan(5);
-    expect(Math.abs(right!.x - 252)).toBeLessThan(5);
-    expect([left!.faces, right!.faces]).toEqual([-1, 1]);
   });
 
   it("놓을 수 있는 앞쪽 끝은 캐릭터가 걷는 끝과 같다", () => {

@@ -5,9 +5,9 @@ import { clamp, ease, easeOut } from "@/features/pet/timing";
 
 /** 혼자 하는 안무들이 같이 쓰는 몸짓. 가구의 높이가 저마다 달라서, 손이 닿을 높이를 보고 몸을 낮추거나 발돋움한다 */
 
-/** 안무에 넘기는 가구. 좌표는 방의 것이다 */
+/** 안무에 넘기는 가구 */
 export interface IGrip {
-  /** 손이 닿는 자리 */
+  /** 손이 닿거나 바라볼 자리(방 좌표) */
   at: IPoint;
   /** 가구가 흔들리거나 연주하며 답한다 */
   poke: () => void;
@@ -15,6 +15,7 @@ export interface IGrip {
   lift: () => void;
   /** 불을 바꿔 둔 동안 프레임마다 부른다. 부르지 않으면 원래대로 돌아간다 */
   light: (isOn: boolean) => void;
+  /** 시작할 때 불이 켜져 있었는지 */
   isLit: boolean;
   /** 가구를 놓은 배율 */
   k: number;

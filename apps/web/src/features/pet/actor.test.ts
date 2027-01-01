@@ -18,7 +18,6 @@ const createWorld = (overrides: Partial<IWorld> = {}) => {
     emit: mark => marks.push(mark),
     say: () => {},
     haptic: () => {},
-    spots: [],
     hasMusic: false,
     random: () => {
       seed = (seed * 16807) % 2147483647;
@@ -476,8 +475,9 @@ describe("actor", () => {
     expect(blinks.at(-1)).toBe(1);
   });
 
-  it("혼자 두면 바닥 안에서만 돌아다니고, 앉을 가구에 앉는다", () => {
-    const { world } = createWorld({ spots: [{ x: 274, ground: 303, seat: 9, faces: -1, act: "sit" }] });
+  it("혼자 두면 바닥 안에서만 돌아다니고, 할 일을 주면 걸어가서 앉거나 가구를 쓴다", () => {
+    let turn = 0;
+    const { world } = createWorld({ life: { next: () => (turn++ % 2 ? { side: 1, rest: 1, to: { x: 90, ground: 280 } } : { side: -1, rest: 1, to: { x: 274, ground: 303 }, seat: 9, act: "sit" }) } });
     const actor = createActor(START);
     let sat = false;
     const seen = new Set<number>();

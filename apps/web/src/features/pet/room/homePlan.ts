@@ -128,7 +128,7 @@ const besideOf = ({ name, x, y, k, flip }: IPlacedItem, at: { x: number; ground:
 /** 의자마다 앉는 자리와 높이, 보는 쪽 */
 export const chairOf = (item: IPlacedItem) => {
   const seat = SEATS[item.name];
-  return seat && { ...besideOf(item, seat), lift: Math.round((seat.seat ?? 0) * item.k), faces: item.flip ? (-seat.faces as -1 | 1) : seat.faces };
+  return seat && { ...besideOf(item, seat), lift: Math.round(seat.seat * item.k), faces: item.flip ? (-seat.faces as -1 | 1) : seat.faces };
 };
 
 /** 러그에 앉는 자리. 러그마다 폭이 조금씩 달라도 원래 자리에서는 방 한가운데에 앉는다 */
