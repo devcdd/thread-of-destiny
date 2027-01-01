@@ -57,6 +57,8 @@ export interface IMeetFrame {
   flights: TFlights;
   /** 화면 밖에 있는 상대를 가리키는 얼굴 */
   mateCue?: TMateCue;
+  /** 장면 위에 뜬 알림이 덮은 자리(CSS px). mateCue가 비켜 선다 */
+  notices?: Iterable<IBlock>;
   time: number;
   darkness: number;
   /** 장소를 옮길 때 화면을 동그랗게 닫았다 여는 정도. 0.5에서 다 닫힌다. held는 새 장소의 그림이 준비되기를 닫은 채 기다린 시간(초)이다 */
@@ -431,7 +433,7 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
     },
     /** 한 장면을 그린다. GPU로 그릴 것을 다 그렸으면 true를 돌려준다 */
     draw(frame: IMeetFrame) {
-      const { zoom, ratio, clearTop = 0, view, lean, hush, scene, actors, marks, footsteps, umbrellas, flights, mateCue, time, darkness, iris, past, title, target, partnerName, isStill, cut } = frame;
+      const { zoom, ratio, clearTop = 0, view, lean, hush, scene, actors, marks, footsteps, umbrellas, flights, mateCue, notices = [], time, darkness, iris, past, title, target, partnerName, isStill, cut } = frame;
       const portals = cut ? [] : scene.venue.portals;
       const shot = gpu?.draw(frame);
       const onGpu = shot?.actors;
@@ -603,7 +605,7 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
       }
       if (isCued) {
         if (spoken) block(spoken.left, spoken.right, spoken.top, spoken.bottom);
-        const at = mateCue.settle(blocks);
+        const at = mateCue.settle([...blocks, ...notices]);
         front.save();
         front.translate(view.left, view.top);
         front.scale(px, px);

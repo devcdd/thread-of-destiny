@@ -11,6 +11,7 @@ import { openMeetLink, type TMeetLink } from "@/features/pet/meet/meetLink";
 import { playMeetSound } from "@/features/pet/meet/meetSound";
 import { createMeetStage, type IMeetHud, type IMeetInput, type TDuo, type TEmote, type TMeetStage } from "@/features/pet/meet/meetStage";
 import { bubbleTextOf } from "@/features/pet/meet/talk";
+import { useCueCover } from "@/features/pet/meet/useCueCover";
 import { useFinding } from "@/features/pet/meet/useFinding";
 import { useGarden } from "@/features/pet/meet/useGarden";
 import { useKeepsakes } from "@/features/pet/meet/useKeepsakes";
@@ -115,6 +116,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
   const topRowRef = useRef<HTMLDivElement>(null);
   const bottomRowRef = useRef<HTMLDivElement>(null);
   const stageRef = useRef<TMeetStage>(undefined);
+  const coverRef = useCueCover(stageRef, canvasRef);
   const linkRef = useRef<TMeetLink>(undefined);
   const [hud, setHud] = useState<IMeetHud>({ venue: startAt, isSeated: false, isMateNear: false, isLinked: false });
   const [isTalking, setIsTalking] = useState(false);
@@ -449,9 +451,9 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
         {isShooting && <MeetCamera stageRef={stageRef} hud={hud} shooting={shooting} partnerName={partnerName} onClose={closeCamera} />}
 
         {invite && !minigame.isOpen ? (
-          !isDecorating && <MinigameInvite game={invite} partnerName={partnerName} isPending={minigame.isPending} onAccept={() => void minigame.accept()} onQuit={() => void minigame.quit()} />
+          !isDecorating && <MinigameInvite ref={coverRef} game={invite} partnerName={partnerName} isPending={minigame.isPending} onAccept={() => void minigame.accept()} onQuit={() => void minigame.quit()} />
         ) : (
-          board && !minigame.isOpen && <MinigameChip game={board} onOpen={minigame.unfold} />
+          board && !minigame.isOpen && <MinigameChip ref={coverRef} game={board} onOpen={minigame.unfold} />
         )}
 
         {finding.shown && !tasks.card && (
@@ -464,7 +466,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
           />
         )}
 
-        <MeetTaskOverlay tasks={tasks} partnerName={partnerName} isLow={!minigame.isOpen && (!!invite || !!board)} isHigh={minigame.isOpen} isBusy={isTalking || !!invite || !!board || !!finding.shown || !!garden.harvested} />
+        <MeetTaskOverlay tasks={tasks} noticeRef={coverRef} partnerName={partnerName} isLow={!minigame.isOpen && (!!invite || !!board)} isHigh={minigame.isOpen} isBusy={isTalking || !!invite || !!board || !!finding.shown || !!garden.harvested} />
 
         {stickHint.isShown && (
           <p className="pointer-events-none absolute inset-x-0 top-[calc(max(0.75rem,env(safe-area-inset-top))+4rem)] z-10 mx-auto w-fit max-w-[calc(100%-1.5rem)] rounded-full bg-[#4a3a34]/80 px-4 py-2 text-center text-[0.82rem] text-white">

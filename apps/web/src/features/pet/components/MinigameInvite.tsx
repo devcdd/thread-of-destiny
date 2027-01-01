@@ -1,4 +1,4 @@
-import type { ComponentType } from "react";
+import type { ComponentType, Ref } from "react";
 import { isMyTurn, MINIGAME_LABELS, outcomeOf, type IMinigame, type TMinigame } from "@/features/pet/meet/minigame";
 import { isPickGame } from "@/features/pet/meet/pickGame";
 import { usePress } from "@/features/pet/meet/usePress";
@@ -81,12 +81,13 @@ export const MinigameSheet = ({
 );
 
 /** 하자고 하고 기다리는 동안이나 상대가 하자고 했을 때 위쪽에 뜨는 카드. 걷던 중에도 답할 수 있게 조이스틱을 쥔 채로 눌린다 */
-export const MinigameInvite = ({ game, partnerName, isPending, onAccept, onQuit }: { game: IMinigame; partnerName: string; isPending: boolean; onAccept: () => void; onQuit: () => void }) => {
+export const MinigameInvite = ({ ref, game, partnerName, isPending, onAccept, onQuit }: { ref?: Ref<HTMLDivElement>; game: IMinigame; partnerName: string; isPending: boolean; onAccept: () => void; onQuit: () => void }) => {
   const isMine = game.me === 1;
   const accept = usePress(onAccept);
   const quit = usePress(onQuit);
   return (
     <div
+      ref={ref}
       role="status"
       className="absolute inset-x-3 top-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)] z-10 mx-auto flex max-w-md items-center gap-2 game-float game-tile game-lift rounded-3xl py-2 pr-2 pl-4 text-ink motion-safe:animate-[gift-open_200ms_ease-out]"
     >
@@ -113,11 +114,12 @@ export const MinigameInvite = ({ game, partnerName, isPending, onAccept, onQuit 
 };
 
 /** 접어 둔 판으로 돌아가는 버튼 */
-export const MinigameChip = ({ game, onOpen }: { game: IMinigame; onOpen: () => void }) => {
+export const MinigameChip = ({ ref, game, onOpen }: { ref: Ref<HTMLButtonElement>; game: IMinigame; onOpen: () => void }) => {
   const isMine = isMyTurn(game);
   const turn = isPickGame(game.kind) ? (isMine ? "고를 차례" : "기다리는 중") : isMine ? "내 차례" : "상대 차례";
   return (
     <button
+      ref={ref}
       type="button"
       className={cx(
         "game-key absolute top-[calc(max(0.75rem,env(safe-area-inset-top))+3.75rem)] left-3 z-10 h-11 rounded-full px-4 text-[0.92rem] font-bold",

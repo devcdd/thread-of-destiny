@@ -19,7 +19,7 @@ import { createGlances, lookAtFace } from "./glances";
 import { KEEPSAKES, type IKeepsakeCounts, type TKeepsakeKind } from "./keepsakes";
 import type { TSky } from "@/features/pet/stageRoom";
 import { createMeetPainter, TITLE_DELAY, type IMeetFrame, type IMeetGpu, type IShownActor } from "./meetPainter";
-import { createMateCue } from "./mateCue";
+import { createMateCue, type IBlock } from "./mateCue";
 import { playDuoSound, playMeetSound, playRoutineSound, playToySound } from "./meetSound";
 import { routineOf } from "./routines";
 import { besideCan, holdsCan } from "./routines/farm";
@@ -307,6 +307,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   const umbrellas = createUmbrellas(isStill);
   const flights = createFlights();
   const mateCue = createMateCue(isStill);
+  const notices = new Set<IBlock>();
   const me = createActor({ x: 0, ground: 0 });
   const mate = createActor({ x: 0, ground: 0, phase: 2.2 });
   me.setDriven(true);
@@ -1744,6 +1745,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       umbrellas,
       flights,
       mateCue,
+      notices,
       partnerName: input.names.mate,
       time,
       hush: clamp(hush.p, 0, 1),
@@ -1864,6 +1866,15 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     setClose(next: boolean) {
       camera.setClose(next);
       wake();
+    },
+    /** 장면 위에 뜬 알림이 덮은 자리(CSS px)를 알린다. 알림이 사라지면 돌려준 함수를 부른다 */
+    cover(block: IBlock) {
+      notices.add(block);
+      wake();
+      return () => {
+        notices.delete(block);
+        wake();
+      };
     },
     /** 사진을 찍는 네모를 놓거나 치운다 */
     setFinder(next: IFinder | undefined) {
