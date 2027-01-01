@@ -277,6 +277,34 @@ describe("들어와 있는 상대와 손잡고 걷기", () => {
     }
   });
 
+  it("벽까지 끌고 가서 멈춰도 얼굴이 겹친 채 서 있지 않고, 따라가던 쪽이 벌려 선다", () => {
+    for (const venue of ["market", "ourRoom"] as const) {
+      actors.length = 0;
+      const { a, b, run } = pair(120, [SLIM, SLIM], venue);
+      const gap = gapOn(a);
+      for (const [name, lead] of [["a", a], ["b", b]] as const) {
+        for (const dir of [-1, 1]) {
+          // 지나가며 스치는 것은 0.5초쯤이면 끝난다.
+          const close = { a: 0, b: 0 };
+          const longest = { a: 0, b: 0 };
+          const look = () => {
+            for (const [key, screen] of [["a", a], ["b", b]] as const) {
+              close[key] = apartOn(screen) < gap * 0.45 ? close[key] + 1 / 60 : 0;
+              longest[key] = Math.max(longest[key], close[key]);
+            }
+          };
+          lead.stage.steer(dir, 0);
+          run(6, look);
+          lead.stage.steer(0, 0);
+          run(3, look);
+          expect(longest.a, `${venue} ${name}가 ${dir}로 끌 때 a 화면`).toBeLessThan(0.65);
+          expect(longest.b, `${venue} ${name}가 ${dir}로 끌 때 b 화면`).toBeLessThan(0.65);
+          for (const screen of [a, b]) expect(Math.abs(apartOn(screen) - gap)).toBeLessThan(gap * 0.3);
+        }
+      }
+    }
+  });
+
   it("만세를 잇달아 해도 앞서 한 변주를 되풀이하지 않고, 상대 화면에서도 같은 변주로 뛴다", () => {
     const { a, b, run } = pair();
     a.stage.link();

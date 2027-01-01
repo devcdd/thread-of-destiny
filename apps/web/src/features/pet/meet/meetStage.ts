@@ -421,6 +421,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   /** 손을 잡은 채 너무 붙어서 비켜서는 걸음의 목적지. 내가 모는 걸음으로 세면 그 뒤 LEAD_SECONDS 동안 상대를 따라가지 않는다 */
   let asideTo: ISpotAt | undefined;
   let hasToldLead = false;
+  /** 마지막으로 걸을 때 상대가 끄는 대로 따라갔는지. 너무 붙어 섰을 때 벌려 서는 쪽을 하나로 정한다. 둘이 같이 비키면 서로를 쫓는다 */
+  let hasFollowed = false;
   /** 조이스틱이 지금 미는 방향. 장소를 옮기는 동안에는 걷지 않다가, 도착하면 쥐고 있던 대로 이어서 걷는다 */
   let push = { dx: 0, dy: 0 };
   let isMateNear = false;
@@ -1368,7 +1370,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     if (!isLinked) {
       me.setLink(0);
       mate.setLink(0);
-      isMateLeading = hasToldLead = false;
+      isMateLeading = hasToldLead = hasFollowed = false;
     }
   };
 
@@ -1682,6 +1684,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     const amLeading = me.isWalking && !isTrailing && !asideTo;
     const toldApart = told ? distanceOf(spotOf(me), told) : Infinity;
     if (amLeading) {
+      hasFollowed = false;
       hasMateCome = false;
       toldNear = Infinity;
     } else {
@@ -1724,7 +1727,10 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       } else if (isMateLive && !isLed && isFree(me) && !mySeat && !mateSeat && time - steerAt > LEAD_SECONDS && !iris) {
         // 방금까지 걸은 쪽은 상대가 올 때까지 기다린다. 선 채로 벌어져 있으면 둘이 같이 다가서다 엇갈려서, 상대가 나중에 움직였을 때만 간다.
         const isPulled = isMateLeading && mate.isWalking;
-        const isOff = apart > gap + 40 || (isPulled && (isGoing(mateDrift) || off > slack)) || (apart > gap + slack && !mate.isWalking && mateMovedAt > steerAt);
+        if (isPulled) hasFollowed = true;
+        // 벽까지 끌고 온 상대가 내게 바짝 붙어 서면 얼굴이 겹친다. 끌던 쪽은 나를 기다리며 서 있어서 따라가던 내가 벌려 선다.
+        const isCrowded = hasFollowed && apart < gap - slack * 1.4 && !mate.isWalking;
+        const isOff = apart > gap + 40 || isCrowded || (isPulled && (isGoing(mateDrift) || off > slack)) || (apart > gap + slack && !mate.isWalking && mateMovedAt > steerAt);
         isTrailing = isOff || (wasTrailing && me.isWalking);
         // 상대가 끄는 것이 아니면 가고 있을 자리를 겨누지 않는다. 나를 따라오는 상대를 앞질러 겨누면 둘이 같은 쪽으로 계속 걷는다.
         if (isTrailing) keepBeside(me, mate, isPulled ? mateDrift : { x: 0, ground: 0 });
