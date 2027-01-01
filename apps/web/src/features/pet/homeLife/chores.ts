@@ -13,6 +13,11 @@ export type TChore = (grip: IGrip) => IRoutine;
 /** 손이 닿는 데의 그림판 좌표. 방에 붙어 있어서 몸이 움직여도 그 자리다 */
 const spot = (m: IMoves, { at }: IGrip, dx = 0, dy = 0) => m.spot(at.x + m.side * dx, at.y + dy);
 
+/** 물뿌리개를 드는 가장 높은 데(그림판). 가슴께다 */
+const WATER_HIGH = 80;
+/** 잎 사이로 내리는 깊이. 키가 작으면 가슴께가 화분보다 낮아서 더 내리면 물이 빗나간다 */
+const LEAF_DEEP = 26;
+
 /** 물뿌리개로 물을 준다 */
 export const water: TChore = grip =>
   routine(
@@ -25,6 +30,8 @@ export const water: TChore = grip =>
       m.pose({ ...levelAt(m, { x: grip.at.x, y: grip.at.y - 26 }, m.hold(0.9, 4, 0.5, 0.5)), turn: TOWARD * during(m, seconds), bend: 3 * pour + 2 * sweep, lean: 0.02 * pour, tilt: 0.06 * pour + 0.07 * glad, shift: 3 * pour });
       // 주둥이가 손보다 앞에 있어서 그만큼 물러서 든다.
       const over = spot(m, grip, -19 * m.scale, -34 * m.scale);
+      // 잎이 높은 화분은 잎 사이로 물을 준다. 잎 위까지 들면 물뿌리개가 얼굴을 가린다.
+      over.y += clamp(m.body(0, WATER_HIGH).y - over.y, 0, LEAF_DEEP * m.scale);
       const above = { x: over.x + m.side * 4 * sweep, y: over.y };
       m.hand("near", m.path([[0, m.hang("near")], [0.45, pocket(m, "near")], [1, m.body(30, 112)], [1.6, above, easeOut], [3.9, above], [4.5, m.body(26, 114)], [5.1, pocket(m, "near")], [5.8, m.hang("near")]]), { layer: t > 0.8 && t < 4.7 ? 1 : 0 });
       m.hand("far", raise(m, "far", [0.9, 1.5, 4, 4.7], m.body(6, 112)), { elbow: 0.3, layer: 1 });
@@ -128,10 +135,11 @@ export const cuddle: TChore = grip =>
       m.pose({ ...levelAt(m, grip.at, down), turn: TOWARD * down + 0.1 * rock, bend: 5 * down + 2 * rock, lean: 0.03 * down + 0.02 * rock, tilt: 0.1 * squeeze + 0.03 * rock, headY: 1.6 * squeeze, shift: 4 * down });
       const hug = m.body(0, 120 - 2 * squeeze);
       const middle = m.path([[take, at], [take + 0.8, hug], [put - 0.9, hug], [put, at]]);
-      const half = m.side * (17 - 6 * held);
-      const near = { x: middle.x + half, y: middle.y - 2 * held };
-      const far = { x: middle.x - half, y: middle.y + 4 * held };
-      const shape = { elbow: held > 0.5 ? 0.42 : undefined, hz: 11 } as const;
+      // 안을 때는 두 손이 가운데를 지나 엇갈려서 아래팔이 곰의 배를 감싼다.
+      const half = m.side * (17 - 25 * held);
+      const near = { x: middle.x + half, y: middle.y + 1 * held };
+      const far = { x: middle.x - half, y: middle.y + 9 * held };
+      const shape = { elbow: held > 0.5 ? 0.5 : undefined, hz: 11 } as const;
       m.hand("near", m.path([[0.1, m.hang("near")], [0.6, m.body(38, 120)], [take, near], [put + 0.08, near], [put + 0.7, m.body(34, 126)], [put + 1.2, m.hang("near")]]), { ...shape, layer: 1 });
       m.hand("far", m.path([[0.1, m.hang("far")], [0.6, m.body(4, 124)], [take, far], [put + 0.08, far], [put + 0.6, m.body(0, 128)], [put + 1.2, m.hang("far")]]), { ...shape, layer: 2 });
       if (t >= take && t < put) {

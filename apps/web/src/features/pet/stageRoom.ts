@@ -438,7 +438,7 @@ export const pokeItem = (item: IItem, isNight: boolean, world: IWorld) => {
   item.playing = PLAY_SECONDS[item.name] ?? 0;
   const mark = REPLY_OF[item.name] ?? "sparkle";
   if (item.name === "fishbowl") return;
-  if (SCATTERED.has(mark)) for (let i = 0; i < 3; i++) world.emit(mark, x + (i - 1) * 12, top + 14, { vx: (i - 1) * 46, vy: -50 });
+  if (SCATTERED.has(mark)) for (let i = 0; i < 3; i++) world.emit(mark, x + (i - 1) * 12, top + (mark === "leaf" ? 26 : 14), { vx: (i - 1) * 46, vy: -50, size: mark === "leaf" ? 0.6 : 1 });
   else if (mark === "note") for (const side of [-1, 1]) world.emit("note", x + side * 24, top);
   else world.emit(mark, item.name === "cat" ? x - 14 : x, top, { size: 0.95 });
 };
