@@ -1,6 +1,6 @@
 // 맨몸. 머리, 귀, 목, 팔과 손, 다리와 발을 그린다. 오른쪽(x > 100)을 그리고 뒤집어 왼쪽을 만든다.
 import { ARM_POSES, CX, GROUND, hy, M, q } from "./body.js";
-import { clipped, fine, flat, n2, P, skinShadeOf, through } from "./draw.js";
+import { clipped, fine, flat, LINE, n2, P, skinShadeOf, through } from "./draw.js";
 
 const { h, a, chin, round, nl, nw, ys, sw, torso, yw, yh, yc, ww, hw, L, ua, ea, wr, ex, ye, wx, ywr, armL, hl, hd, hipX, th, kn, cf, an, kx, yk, ax, ya, footH } = M;
 
@@ -25,6 +25,13 @@ const NECK = `M${q(-nw, hy(0.84))} L${q(-nw, ys - nl * 0.25)} C${q(-nw, ys)} ${q
 const CHIN_SHADE = `M${q(-nw * 3, chin - 6)} L${q(nw * 3, chin - 6)} L${q(nw * 3, chin + nl * 0.5)} Q${q(nw * 0.3, chin + nl * 0.95)} ${q(-nw * 3, chin + nl * 0.42)} Z`;
 export const neck = (skin) => flat(NECK, skin) + clipped(NECK, flat(CHIN_SHADE, skinShadeOf(skin))) + P(NECK);
 
+/** 뒷목. 머리 뒤에 이어 그려서 턱을 덮고, 위쪽은 머리카락 밑에서 살갗으로 이어지게 선을 긋지 않는다 */
+const NAPE = hy(0.74);
+export const neckRear = (skin) => {
+  const side = (s) => `M${q(s * nw, NAPE)} L${q(s * nw, ys - nl * 0.25)} C${q(s * nw, ys)} ${q(s * nw * 1.7, ys + 0.6)} ${q(s * nw * 2.5, ys + 1.2)}`;
+  return flat(NECK.replaceAll(` ${n2(hy(0.84))}`, ` ${n2(NAPE)}`), skin) + fine(`${side(-1)} ${side(1)}`, 1, LINE);
+};
+
 /** 맨팔이 몸통에 붙는 겨드랑이 */
 export const ARMPIT = [sw - ua * 1.8, ys + armL * 0.14];
 /** 목에서 어깨로 내려오는 선. 가운데 점에서 둘로 나눠 그리고, 맨팔은 그 점에서 시작해 어깨가 한 선으로 이어진다 */
@@ -36,14 +43,14 @@ const SLOPE = (() => {
   return [a0, b0, c0, mid(c0, c1), c1, b2, a3];
 })();
 const slope = (points, side) => points.map(([dx, y], i) => (i % 3 === 0 ? "C" : "") + q(dx * side, y)).join(" ");
-/** 옷 밖으로 드러나는 어깨와 가슴. 민소매나 수건 차림의 밑에 깐다 */
-export const chest = (skin) => {
+/** 옷 밖으로 드러나는 어깨와 가슴. 민소매나 수건 차림의 밑에 깐다. isBack이면 쇄골이 없는 등이다 */
+export const chest = (skin, isBack = false) => {
   const d =
     `M${q(-SLOPE[0][0], SLOPE[0][1])} ${slope(SLOPE.slice(1), -1)} L${q(-ARMPIT[0], ARMPIT[1])} C${q(-sw * 0.8, yw - torso * 0.12)} ${q(-ww, yw - torso * 0.06)} ${q(-ww, yw)} ` +
     `C${q(-ww, yw + torso * 0.14)} ${q(-hw, yh - torso * 0.1)} ${q(-hw, yh)} L${q(hw, yh)} C${q(hw, yh - torso * 0.1)} ${q(ww, yw + torso * 0.14)} ${q(ww, yw)} ` +
     `C${q(ww, yw - torso * 0.06)} ${q(sw * 0.8, yw - torso * 0.12)} ${q(...ARMPIT)} L${q(...SLOPE[6])} ${slope(SLOPE.slice(0, 6).reverse(), 1)}`;
   // 위쪽을 닫지 않고 그어야 목을 가로지르는 선이 생기지 않는다
-  return flat(d, skin) + P(d) + fine(`M${q(-nw * 0.9, ys + 2.2)} Q${q(-nw * 0.3, ys + 3.2)} ${q(-0.6, ys + 2.4)} M${q(nw * 0.9, ys + 2.2)} Q${q(nw * 0.3, ys + 3.2)} ${q(0.6, ys + 2.4)}`, 0.45);
+  return flat(d, skin) + P(d) + (isBack ? "" : fine(`M${q(-nw * 0.9, ys + 2.2)} Q${q(-nw * 0.3, ys + 3.2)} ${q(-0.6, ys + 2.4)} M${q(nw * 0.9, ys + 2.2)} Q${q(nw * 0.3, ys + 3.2)} ${q(0.6, ys + 2.4)}`, 0.45));
 };
 
 const lerp = (p, r, t) => [p[0] + (r[0] - p[0]) * t, p[1] + (r[1] - p[1]) * t];
@@ -164,8 +171,8 @@ const LEG =
   `C${q(kx + kn * 1.04, yk + L * 0.07)} ${q(kx + cf * 1.13, yk + L * 0.13)} ${q(...SHIN_OUT[0])} ${along(SHIN_OUT)} ` +
   `L${q(...SHIN_IN[3])} ${along(SHIN_IN.toReversed())} C${q(kx - kn * 1.02, yk + L * 0.07)} ${q(kx - kn, yk + L * 0.02)} ${q(kx - kn, yk)} ` +
   `C${q(kx - kn * 1.12, yk - L * 0.2)} ${q(hipX - th, yc + L * 0.14)} ${q(hipX - th, yc)} Z`;
-/** 오른쪽 다리. 골반에서 발목까지다 */
-export const leg = (skin) => P(LEG, skin) + fine(`M${q(kx - kn * 0.5, yk + L * 0.012)} Q${q(kx, yk + L * 0.03)} ${q(kx + kn * 0.45, yk + L * 0.008)}`, 0.5);
+/** 오른쪽 다리. 골반에서 발목까지다. isBack이면 무릎 대신 오금과 종아리의 선을 긋는다 */
+export const leg = (skin, isBack = false) => P(LEG, skin) + (isBack ? fine(`M${q(kx - kn * 0.5, yk + L * 0.005)} Q${q(kx, yk - L * 0.012)} ${q(kx + kn * 0.5, yk + L * 0.003)} M${q(kx + cf * 0.1, yk + L * 0.2)} Q${q(kx + cf * 0.3, yk + L * 0.26)} ${q(kx + cf * 0.05, yk + L * 0.31)}`, 0.45) : fine(`M${q(kx - kn * 0.5, yk + L * 0.012)} Q${q(kx, yk + L * 0.03)} ${q(kx + kn * 0.45, yk + L * 0.008)}`, 0.5));
 
 /** 내려가는 곡선에서 y 높이 아래의 조각 */
 const belowY = (curve, y) => {
@@ -211,6 +218,12 @@ const SHOE =
   `Q${q(sx - shw, GROUND)} ${q(sx - shw * 0.8, GROUND)} L${q(sx + shw * 0.86, GROUND)} Q${q(sx + shw * 1.06, GROUND)} ${q(sx + shw * 1.08, GROUND - 1.6)} C${q(sx + shw * 1.14, ya + footH * 0.6)} ${q(sx + shw * 0.96, ya + footH * 0.22)} ${q(sx + shw * 0.6, ya - 0.4)} ` +
   `Q${q(sx, ya + 1.4)} ${q(sx - shw * 0.62, ya - 0.4)} Z`;
 const soleY = GROUND - footH * 0.2;
+/** 뒤에서 본 오른쪽 운동화. 끈 대신 뒤꿈치 솔기와 손잡이가 보인다 */
+export const shoeRear = (c) =>
+  P(SHOE, c) +
+  fine(`M${q(sx - shw * 1.03, soleY)} Q${q(sx, soleY + 1)} ${q(sx + shw * 1.1, soleY)}`) +
+  fine(`M${q(sx - shw * 0.42, soleY)} C${q(sx - shw * 0.5, ya + footH * 0.5)} ${q(sx - shw * 0.3, ya + footH * 0.3)} ${q(sx - shw * 0.22, ya + 0.8)} M${q(sx + shw * 0.46, soleY)} C${q(sx + shw * 0.54, ya + footH * 0.5)} ${q(sx + shw * 0.34, ya + footH * 0.3)} ${q(sx + shw * 0.24, ya + 0.8)}`, 0.7);
+
 /** 끈과 밑창 선까지 그린 오른쪽 운동화 */
 export const shoe = (c) =>
   P(SHOE, c) +
@@ -218,12 +231,12 @@ export const shoe = (c) =>
   fine(`M${q(sx - shw * 0.5, GROUND - footH * 0.42)} Q${q(sx + shw * 0.05, GROUND - footH * 0.62)} ${q(sx + shw * 0.62, GROUND - footH * 0.42)}`, 0.75) +
   fine(`M${q(sx - shw * 0.26, ya + footH * 0.2)} L${q(sx + shw * 0.3, ya + footH * 0.2)} M${q(sx - shw * 0.3, ya + footH * 0.36)} L${q(sx + shw * 0.36, ya + footH * 0.36)}`, 0.7);
 
-/** 오른쪽 맨발. 발등과 발가락 금만 그린다 */
-export const bareFoot = (skin) => {
+/** 오른쪽 맨발. 발등과 발가락 금만 그린다. isBack이면 발가락이 보이지 않는다 */
+export const bareFoot = (skin, isBack = false) => {
   const w = shw * 0.84;
   const d =
     `M${q(ax - an, ya - 0.6)} C${q(sx - w * 0.9, ya + footH * 0.4)} ${q(sx - w * 1.02, ya + footH * 0.7)} ${q(sx - w, GROUND - 1)} Q${q(sx - w, GROUND)} ${q(sx - w * 0.8, GROUND)} L${q(sx + w * 0.86, GROUND)} ` +
     `Q${q(sx + w * 1.08, GROUND)} ${q(sx + w * 1.06, GROUND - 1.4)} C${q(sx + w * 1.06, ya + footH * 0.66)} ${q(sx + w * 0.8, ya + footH * 0.3)} ${q(ax + an, ya - 0.6)} Z`;
-  return flat(d, skin) + P(d.replace(" Z", "")) + fine(`M${q(sx - w * 0.3, GROUND - footH * 0.3)} L${q(sx - w * 0.3, GROUND - 0.5)} M${q(sx + w * 0.16, GROUND - footH * 0.28)} L${q(sx + w * 0.16, GROUND - 0.5)} M${q(sx + w * 0.58, GROUND - footH * 0.24)} L${q(sx + w * 0.58, GROUND - 0.5)}`, 0.6);
+  return flat(d, skin) + P(d.replace(" Z", "")) + (isBack ? "" : fine(`M${q(sx - w * 0.3, GROUND - footH * 0.3)} L${q(sx - w * 0.3, GROUND - 0.5)} M${q(sx + w * 0.16, GROUND - footH * 0.28)} L${q(sx + w * 0.16, GROUND - 0.5)} M${q(sx + w * 0.58, GROUND - footH * 0.24)} L${q(sx + w * 0.58, GROUND - 0.5)}`, 0.6));
 };
 

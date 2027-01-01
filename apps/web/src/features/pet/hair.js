@@ -27,9 +27,9 @@ const HOOD_NARROW = 0.76;
 const HAT_EDGE = 0.29;
 const HOOD_EDGE = 1.06;
 /** 모자나 후드보다 넓은 머리는 그 밑에서 나오는 자리를 좁혀야 잘린 단면이 옆으로 보이지 않는다 */
-const PRESS = { hat: { at: HAT_EDGE, until: 0.62, half: 1.14 }, beret: { at: 0.1, until: 0.42, half: 1.05 }, hood: { at: HOOD_EDGE, until: 1.5, half: 0.95 / HOOD_NARROW } };
+export const PRESS = { hat: { at: HAT_EDGE, until: 0.62, half: 1.14 }, beret: { at: 0.1, until: 0.42, half: 1.05 }, hood: { at: HOOD_EDGE, until: 1.5, half: 0.95 / HOOD_NARROW } };
 /** 뒤통수는 자르지 않고 낮춘다. 자르면 모자 뒤로 나온 포니테일이 끊긴다 */
-const SINK = 0.1;
+export const SINK = 0.1;
 const pressedStyle = (style, cover) => {
   const press = (pieces, sink) => pieces?.map((d) => pressed(d, PRESS[cover], sink));
   const sink = cover === "hat" ? SINK : 1;
@@ -43,7 +43,7 @@ const pressedStyle = (style, cover) => {
 
 const styles = new Map();
 /** 머리 모양의 조각은 색과 상관없어서 쓴 것마다 한 번만 만든다 */
-const styleOf = (make, cover) => {
+export const styleOf = (make, cover) => {
   const made = styles.get(make) ?? { bare: make(HAIR_TOOLS) };
   styles.set(make, made);
   return cover ? (made[cover] ??= pressedStyle(made.bare, cover)) : made.bare;
@@ -55,17 +55,19 @@ const DEEPEST = seenAs("#1d1412");
 /** 이보다 어두운 머리색에는 갈색 선이 묻혀서 머리색보다 더 어두운 선을 긋는다. 바랜 뒤의 밝기로 잰다 */
 const DARK_HAIR = 128;
 /** edge는 덩어리의 바깥선, grain은 안쪽 결의 색이다 */
-const tonesOf = (c) => (isDeep(fade(c), DARK_HAIR) ? { edge: mix(c, DEEPEST, 0.5), grain: mix(c, DEEPEST, 0.6) } : { edge: PEN, grain: mix(c, PEN, 0.85) });
+export const tonesOf = (c) => (isDeep(fade(c), DARK_HAIR) ? { edge: mix(c, DEEPEST, 0.5), grain: mix(c, DEEPEST, 0.6) } : { edge: PEN, grain: mix(c, PEN, 0.85) });
 
 const linesOf = (lines, op, width, color) => (lines.length ? fine(lines.join(" "), op, n2(width), color) : "");
 
 /**
  * 조각들을 겹쳐 한 덩어리로 그린다. 선을 두 배 굵기로 먼저 긋고 면으로 덮어서, 겹친 안쪽 선은 지워지고 바깥 윤곽만 남는다.
- * 가닥마다 한쪽 가장자리를 끝에서 위로 길이를 달리해 그어 결로 쓴다. 한쪽만 그려서 선끼리 엇갈리지 않는다
+ * 가닥마다 한쪽 가장자리를 끝에서 위로 길이를 달리해 그어 결로 쓴다. 한쪽만 그려서 선끼리 엇갈리지 않는다.
+ * plain은 윤곽에만 보태고 결은 긋지 않는 조각이다
  */
-const mass = (pieces, fill, { edge, grain }, { lines = [], rims = [], shine = "" } = {}) => {
+export const mass = (own, fill, { edge, grain }, { lines = [], rims = [], shine = "", plain = [] } = {}) => {
+  const pieces = [...plain, ...own];
   if (pieces.length === 0) return "";
-  const contours = pieces.flatMap((d, i) => (isLock(d) ? [contourOf(d, 0.22 + ((i * 7) % 6) * 0.1)] : []));
+  const contours = own.flatMap((d, i) => (isLock(d) ? [contourOf(d, 0.22 + ((i * 7) % 6) * 0.1)] : []));
   const union = unionOf(pieces);
   return (
     P(union, fill, `stroke="${edge}" stroke-width="${n2(HAIR_LINE * 2)}"`) +
@@ -75,21 +77,21 @@ const mass = (pieces, fill, { edge, grain }, { lines = [], rims = [], shine = ""
 };
 const shineOf = (strokes, c) =>
   strokes.map(([x0, y0, x1, y1, w]) => `<path d="M${n2(x0 * a)} ${n2(y0 * h)} L${n2(x1 * a)} ${n2(y1 * h)}" fill="none" stroke="${hairLightOf(c)}" stroke-width="${n2(w * h)}"/>`).join("");
-const flyOf = (lines = [], { edge }) => linesOf(lines, 1, HAIR_LINE, edge);
+export const flyOf = (lines = [], { edge }) => linesOf(lines, 1, HAIR_LINE, edge);
 /** color를 주면 적힌 색 대신 그 색으로 칠한다 */
-const ornamentsOf = (ornaments = [], color) => ornaments.map(([d, fill]) => P(d, color ?? fill, `stroke-width="${n2(HAIR_LINE * 1.3)}"`)).join("");
+export const ornamentsOf = (ornaments = [], color) => ornaments.map(([d, fill]) => P(d, color ?? fill, `stroke-width="${n2(HAIR_LINE * 1.3)}"`)).join("");
 
 /** 보통 부피의 정수리. 머리뼈에 붙는 앞머리를 긴 뒷머리와 합치면 얇은 윤곽이 뒷머리 안쪽에 남아서 이것을 덧댄다 */
-const CROWN_CAP = HAIR_TOOLS.shape("M-1.1 0.4 C-1.25 0.08 -0.64 -0.175 0 -0.175 C0.64 -0.175 1.25 0.08 1.1 0.4 C1.09 0.47 1.04 0.5 0.98 0.44 C0.9 0.33 0.5 0.25 0 0.25 C-0.5 0.25 -0.9 0.33 -0.98 0.44 C-1.04 0.5 -1.09 0.47 -1.1 0.4 Z");
+export const CROWN_CAP = HAIR_TOOLS.shape("M-1.1 0.4 C-1.25 0.08 -0.64 -0.175 0 -0.175 C0.64 -0.175 1.25 0.08 1.1 0.4 C1.09 0.47 1.04 0.5 0.98 0.44 C0.9 0.33 0.5 0.25 0 0.25 C-0.5 0.25 -0.9 0.33 -0.98 0.44 C-1.04 0.5 -1.09 0.47 -1.1 0.4 Z");
 
 /** 도구가 준 조각은 정수리를 (0, 0)에 둔 것이라 그림판의 머리 자리로 옮긴다 */
-const place = (svg) => svg && `<g transform="translate(${CX} ${n2(CROWN)})">${svg}</g>`;
+export const place = (svg) => svg && `<g transform="translate(${CX} ${n2(CROWN)})">${svg}</g>`;
 const below = (k) => `M-100 ${n2(k * h)} L100 ${n2(k * h)} L100 220 L-100 220 Z`;
 
 /** 덮는 모자나 후드를 쓰면 정수리에 묶은 머리는 그 안에 들어간 셈 치고 다른 뒷머리로 그린다 */
 const BACK_UNDER_HAT = { buns: "none", topbun: "none", halfup: "long" };
 /** 후드는 머리 옆까지 덮어서, 옆으로 묶은 머리도 풀어서 안에 넣은 것으로 그린다 */
-const BACK_UNDER = { hat: BACK_UNDER_HAT, beret: { buns: "none", topbun: "none" }, hood: { ...BACK_UNDER_HAT, twintail: "long", pony: "long", lowbun: "none" } };
+export const BACK_UNDER = { hat: BACK_UNDER_HAT, beret: { buns: "none", topbun: "none" }, hood: { ...BACK_UNDER_HAT, twintail: "long", pony: "long", lowbun: "none" } };
 const BELOW_HAT = below(HAT_EDGE);
 const BELOW_HOOD = below(HOOD_EDGE);
 /** 이마를 드러낸 머리가 후드에 눌려 내려오는 길이. 그대로 두면 앞머리가 얼굴 구멍 위에 가려서 머리가 없어 보인다 */

@@ -42,7 +42,7 @@ const spineOf = pts => {
  * m이 -1이면 좌우를 뒤집는다. flow는 묶은 자리에서 퍼져 나오는 결로 [옆자리, 시작 t, 끝 t]다.
  * folds는 다발과 다발이 겹친 선으로 [옆자리, 시작 t, 끝 t, 끝에서 옮겨 간 옆자리]다
  */
-const tailOf = ({ shape }, spine, tips, { m = 1, flow = [[-0.6, 0.05, 0.42], [-0.2, 0.03, 0.3], [0.2, 0.05, 0.5], [0.62, 0.04, 0.34]], folds = [] } = {}) => {
+export const tailOf = ({ shape }, spine, tips, { m = 1, flow = [[-0.6, 0.05, 0.42], [-0.2, 0.03, 0.3], [0.2, 0.05, 0.5], [0.62, 0.04, 0.34]], folds = [] } = {}) => {
   const at = spineOf(spine.map(([x, y, w]) => [x * m, y, w]));
   const edge = ([s, end, f, flick = 0], side) => u => at(end * u, m * (s + flick * u ** 3 + side * f * (u < 0.5 ? 1 : 1 - ((u - 0.5) / 0.5) ** 1.15)));
   return {
@@ -152,7 +152,7 @@ const tuck = d => {
 };
 
 /** 주름 잡힌 머리끈. deg는 끈이 놓인 각도고 0이면 가로로 눕는다 */
-const tieOf = ({ shape }, cx, cy, deg, w, thick, color = CORAL) => {
+export const tieOf = ({ shape }, cx, cy, deg, w, thick, color = CORAL) => {
   const [c, s] = [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)];
   const p = (u, v) => pair([cx + (u * w * c) / 2 - (v * thick * s) / 2, cy + ((u * w * s) / 2 + (v * thick * c) / 2) / K]);
   return [
@@ -175,14 +175,14 @@ const cuffOf = ({ shape }, bun, d0, d1, thick, color = CORAL) => {
   return [shape(`${open(outside)} L${pair(inside[0])} ${through(inside)} Z ${creases}`), color];
 };
 
-/** 정수리 뒤에 묶어 머리 너머로 보이는 리본. size는 한쪽 고리의 길이 */
-const bowOf = ({ shape }, cx, cy, deg, size, color = CORAL) => {
+/** 정수리 뒤에 묶어 머리 너머로 보이는 리본. size는 한쪽 고리의 길이고, hide는 머리에 가릴 곳을 잘라 내는 함수다 */
+export const bowOf = ({ shape }, cx, cy, deg, size, { color = CORAL, hide = tuck } = {}) => {
   const [c, s] = [Math.cos((deg * Math.PI) / 180), Math.sin((deg * Math.PI) / 180)];
   const draw = d => {
     let i = 0;
     const v = d.match(/-?\d*\.?\d+/g).map(Number);
     return shape(
-      tuck(
+      hide(
         d.replace(/-?\d*\.?\d+ -?\d*\.?\d+/g, () => {
           const [x, y] = [v[i++] * size, v[i++] * size];
           return pair([cx + x * c - y * s, cy + (x * s + y * c) / K]);
@@ -209,7 +209,7 @@ const wisps = ({ lock }) => ({
 });
 
 // 끝이 서로 다른 데서 모이고 바깥 가닥은 짧게 뻗친다. 두 벌을 두어 좌우가 판박이가 되지 않게 한다
-const TIPS = [
+export const TIPS = [
   [0.74, 0.72, 0.3, 0.55],
   [0.62, 0.84, 0.32, 0.12],
   [0.36, 0.94, 0.34, 0.2],
@@ -229,7 +229,7 @@ const TIPS_B = [
   [-0.68, 0.93, 0.32, 0.16],
   [-0.75, 0.69, 0.28, -0.46],
 ];
-const FOLDS = [[0.34, 0.1, 0.8, 0.52], [-0.3, 0.3, 0.84, -0.5]];
+export const FOLDS = [[0.34, 0.1, 0.8, 0.52], [-0.3, 0.3, 0.84, -0.5]];
 const FOLDS_B = [[0.3, 0.26, 0.82, 0.46], [-0.24, 0.08, 0.78, -0.52]];
 
 export default {

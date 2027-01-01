@@ -1,7 +1,6 @@
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { isOverlapped, seamOf, strokesOf, type IArm, type IStroke } from "@/features/pet/armShape";
-import { armOf, armPlacer, BITES, claspedArmOf, figureOf, frontArmsOf, heldPiecesOf, isInClasp, LID_AT, seatedPartsOf, seatKindOf, stackOf, warpOf, type IFigure, type IHeldPiece, type IPlace, type IPose, type TClaspLayer } from "@/features/pet/rig";
-import { armTurnOf } from "@/features/pet/turn";
+import { armOf, armPlacer, BITES, claspedArmOf, figureOf, frontArmsOf, heldPiecesOf, isArmBehind, isInClasp, LID_AT, seatedPartsOf, seatKindOf, stackOf, warpOf, type IFigure, type IHeldPiece, type IPlace, type IPose, type TClaspLayer } from "@/features/pet/rig";
 import { bakeFlat } from "./bake";
 import { createPartsOf, keyOf, ON_FACE, type IPart, type TExtraParts } from "./figureParts";
 import type { Gpu, IProgram, ITarget, TUniforms } from "./gl";
@@ -37,6 +36,8 @@ const ON_CLOTH = [0.5, 0.4, 0.56] as const;
 const CASTS: Record<string, ICast> = {
   head: { dx: 0.6, dy: 2.2, strength: 0.4, tint: ON_CLOTH },
   "hood-front": { dx: 0.5, dy: 1.8, strength: 0.4, tint: ON_SKIN },
+  "hair-rear": { dx: 0.6, dy: 2.2, strength: 0.4, tint: ON_CLOTH },
+  "hood-rear": { dx: 0.6, dy: 2.2, strength: 0.4, tint: ON_CLOTH },
   hat: { dx: 0.4, dy: 1.6, strength: 0.32, tint: ON_SKIN },
   glasses: { dx: 0.2, dy: 0.8, strength: 0.16, tint: ON_SKIN },
   torso: { dx: 0.2, dy: 1.4, strength: 0.3, tint: ON_CLOTH },
@@ -60,7 +61,8 @@ const LIMB_GRID = 3.5;
 /** 몸판은 팔을 들면 겨드랑이 둘레만 당겨져서, 성기면 소매와 만나는 선이 어긋난다 */
 const TORSO_GRID = 2.5;
 const TORSO_DENSE = { bottom: 94, rest: GRID };
-const SPRITE_LIMIT = 70;
+/** 두 사람의 앞모습과 뒷모습이 함께 남는 수다 */
+const SPRITE_LIMIT = 110;
 const BITTEN = new Float32Array(BITES.flat());
 
 /** 손에 쥔 물건이 몸과 얼굴에 드리우는 그늘. 손가락은 물건에 바로 닿아 있어서 드리우지 않는다 */
@@ -126,6 +128,11 @@ export const createFigurePainter = (gpu: Gpu, programs: { figure: IProgram; figu
       const look = { figure: figureOf(next, 0), spec: next };
       if (gather(look)) worn[slot] = look;
       return !!worn[slot] && !!gather(worn[slot]);
+    },
+    /** 곧 쓸 차림을 이번 프레임에 남은 시간만큼만 미리 굽는다 */
+    warm(next: ICharacterSpec) {
+      const look = { figure: figureOf(next, 0), spec: next };
+      if (gather(look) && !look.figure.isSkirt) gather(look, "halves");
     },
     /** slot은 캐릭터마다 하나씩 쓰는 번호다. layer를 주면 감싸 안은 몸의 그 층만 그린다 */
     draw(target: ITarget, slot: number, next: ICharacterSpec, pose: IPose, place: IPlace, uniforms: TUniforms, layer?: TClaspLayer) {
@@ -206,7 +213,7 @@ export const createFigurePainter = (gpu: Gpu, programs: { figure: IProgram; figu
         const cast = CASTS[isRight ? "arm-r" : "arm-l"]!;
         drawSprite(gpu, programs.limbShade, target, sprite, { ...uniforms, u_shift: [cast.dx * place.scale, cast.dy * place.scale], u_tint: cast.tint, u_strength: cast.strength }, "shade");
         const strokes = strokesOf(arm);
-        const upper = armTurnOf(pose, isRight).isFar ? strokes.upper : [...strokes.seam, ...strokes.upper];
+        const upper = isArmBehind(figure, pose, isRight) ? strokes.upper : [...strokes.seam, ...strokes.upper];
         const fill = (from: number, to: number) => drawSprite(gpu, programs.figure, target, sprite, { ...uniforms, ...PLAIN }, "over", [from, to - from]);
         drawLines(strokes.side, put);
         if (!isOverlapped(arm)) {
@@ -240,7 +247,7 @@ export const createFigurePainter = (gpu: Gpu, programs: { figure: IProgram; figu
         // 먼 팔은 몸통이 덮으니 팔이 붙은 선은 몸판의 가장자리가 된다.
         for (const part of ["arm-l", "arm-r"]) {
           const isRight = part === "arm-r";
-          const arm = armTurnOf(pose, isRight).isFar ? armAt(part) : undefined;
+          const arm = isArmBehind(figure, pose, isRight) ? armAt(part) : undefined;
           if (arm) drawLines(seamOf(arm), armPlacer(pose, place, isRight));
         }
       }

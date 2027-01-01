@@ -1,13 +1,13 @@
-// 하의와 다리, 신발. 하의 함수는 (색, 포인트 색, 살갗)을 받아 하의 부위에 넣을 그림을 준다.
+// 하의와 다리, 신발. 하의 함수는 (색, 포인트 색, 살갗, 뒤에서 본 모습인지)를 받아 하의 부위에 넣을 그림을 준다.
 import { M, q } from "./body.js";
 import { C, clipped, fine, FINE, flat, flip, isDeep, LINE, mix, P, part, PEN } from "./draw.js";
-import { bareFoot, leg, shoe, sock } from "./skin.js";
+import { bareFoot, leg, shoe, shoeRear, sock } from "./skin.js";
 
 const { ys, torso, yw, yh, yc, ww, hw, L, hipX, th, kn, an, kx, yk, ax, ya, footH } = M;
 
 /** 두 다리. 맨발이 아니면 발목 양말과 운동화를 신는다 */
-export const legs = (skin, shoes, isBare) => {
-  const one = leg(skin) + (isBare ? bareFoot(skin) : sock() + shoe(shoes));
+export const legs = (skin, shoes, isBare, isBack = false) => {
+  const one = leg(skin, isBack) + (isBare ? bareFoot(skin, isBack) : sock() + (isBack ? shoeRear : shoe)(shoes));
   return part("leg-l", flip(one)) + part("leg-r", one);
 };
 
@@ -158,22 +158,33 @@ const trousers = (c, cut, draw, isCreased = false) => {
   return flip(one(-1)) + one(1) + fine(`M${q(0, WAIST_Y)} L${q(0, SEAT_Y)}`, 0.8, FINE, pen);
 };
 
-/** 옆선에 비스듬히 낸 주머니 */
-const slashPocket = ({ at }, c) => fine(`M${q(...at(0.66, yh - torso * 0.03))} L${q(...at(0.97, yc + L * 0.08))}`, 0.8, FINE * 1.2, seamOf(c));
+/** 옆선에 비스듬히 낸 앞주머니와, 단추를 단 뒷주머니 */
+const slashPocket = ({ at }, c, isBack) =>
+  isBack
+    ? fine(`M${q(...at(0.34, yh + 1))} Q${q(at(0.56, yh)[0], yh + 2)} ${q(...at(0.8, yh + 0.4))}`, 0.9, FINE * 1.5, seamOf(c)) + fine(`M${q(at(0.56, yh)[0], yh + 2.8)} L${q(at(0.56, yh)[0], yh + 3.6)}`, 0.9, FINE * 2.2, seamOf(c))
+    : fine(`M${q(...at(0.66, yh - torso * 0.03))} L${q(...at(0.97, yc + L * 0.08))}`, 0.8, FINE * 1.2, seamOf(c));
 const hemStitch = (leg, c) => fine(leg.row(leg.endY - L * 0.035, 0.04, 0.96), 0.5, FINE, seamOf(c));
+/** 청바지의 뒤에 덧댄 오각형 주머니와 허리 밑의 이음매 */
+const jeanSeat = ({ at }, c) => {
+  const [top, bottom] = [yh - torso * 0.01, yc + L * 0.045];
+  const d = `M${q(...at(0.3, top))} L${q(...at(0.82, top - 0.6))} L${q(at(0.84, top)[0] - 0.4, bottom - 2)} L${q(at(0.57, top)[0], bottom)} L${q(at(0.32, top)[0], bottom - 1.6)} Z`;
+  return P(d, mix(c, "#ffffff", 0.08), `stroke-width="${FINE * 1.2}"`) + stitch(`M${q(at(0.34, top)[0], top + 2)} L${q(at(0.8, top)[0], top + 1.5)}`, c, 0.7) + stitch(`M${q(0, yh - torso * 0.03)} L${q(...at(1, yh - torso * 0.1))}`, c, 0.7);
+};
 /** 청바지의 둥근 앞주머니와 앞여밈 박음질 */
-const jeanStitches = ({ at }, c, side) => {
+const jeanStitches = (leg, c, side, isBack) => {
+  if (isBack) return jeanSeat(leg, c);
+  const { at } = leg;
   const pocket = (dy) => `M${q(...at(0.44, yh - torso * 0.04))} Q${q(at(0.52, yc)[0], yc + L * 0.05 + dy)} ${q(...at(0.98, yc + L * 0.045 + dy))}`;
   return fine(pocket(-1.5), 0.8, FINE, seamOf(c)) + stitch(pocket(0), c) + (side > 0 ? stitch(`M${q(2.6, yh - torso * 0.04)} L${q(2.6, yc - L * 0.03)} Q${q(2.2, yc + L * 0.02)} ${q(0.4, yc + L * 0.03)}`, c) : "");
 };
 /** 접어 올려서 안감이 보이는 밑단 */
 const rolledCuff = (leg, c, height = L * 0.1) => P(leg.wrap(leg.endY - height, leg.endY + 0.6, 0.7), mix(c, "#ffffff", 0.52)) + stitch(leg.row(leg.endY - height * 0.66, 0.06, 0.94), c, 0.8);
 
-const pants = (c) => trousers(c, CUT.straight, (leg) => ({ onTop: slashPocket(leg, c) + hemStitch(leg, c) }));
-const jeans = (c) => trousers(c, CUT.straight, (leg, side) => ({ over: stitch(leg.column(0.86, yc + L * 0.05), c, 0.8), onTop: jeanStitches(leg, c, side) + rolledCuff(leg, c) }));
+const pants = (c, c2, skin, isBack) => trousers(c, CUT.straight, (leg) => ({ onTop: slashPocket(leg, c, isBack) + hemStitch(leg, c) }));
+const jeans = (c, c2, skin, isBack) => trousers(c, CUT.straight, (leg, side) => ({ over: stitch(leg.column(0.86, yc + L * 0.05), c, 0.8), onTop: jeanStitches(leg, c, side, isBack) + rolledCuff(leg, c) }));
 
 // 무릎 아래가 부풀고 발목을 조인 바지. 옆줄과 조임끈이 흰색이다.
-const joggers = (c) =>
+const joggers = (c, c2, skin, isBack) =>
   trousers(c, CUT.balloon, (leg) => {
     const { at, endY } = leg;
     const rib = toneOf(c, 0.24);
@@ -185,55 +196,56 @@ const joggers = (c) =>
     return {
       isPlain: false,
       over: fine(leg.column(0.85), 1, 2.5, paleOn(c)),
-      onTop: fine(`${gathers} ${hipFold(1)}`, 0.6, FINE, seamOf(c)) + P(cuff, rib) + fine(ribs, 0.5, FINE, seamOf(rib)) + fine(cord, 1, 2.1) + fine(cord, 1, 1.2, paleOn(c)),
+      onTop: fine(`${gathers} ${hipFold(1)}`, 0.6, FINE, seamOf(c)) + P(cuff, rib) + fine(ribs, 0.5, FINE, seamOf(rib)) + (isBack ? "" : fine(cord, 1, 2.1) + fine(cord, 1, 1.2, paleOn(c))),
     };
   });
 
 // 색을 고르지 않는 검은 가죽. 허벅지와 정강이의 광택과 무릎의 누빔 줄로 천 바지와 가른다.
-const leatherpants = () =>
-  trousers(LEATHER, CUT.slim, ({ at, row, endY }) => {
+const leatherpants = (c, c2, skin, isBack) =>
+  trousers(LEATHER, CUT.slim, (leg) => {
+    const { at, row, endY } = leg;
     const gloss = (from, to, k) => flat(`M${q(...at(k, from))} L${q(...at(k + 0.17, from + 1.4))} Q${q(...at(k + 0.13, (from + to) / 2))} ${q(...at(k + 0.1, to))} Q${q(...at(k - 0.05, (from + to) / 2))} ${q(...at(k, from))} Z`, LEATHER_SHINE);
     const quilting = [-0.085, -0.045, -0.005, 0.035].map((k) => row(yk + L * k)).join(" ");
-    return { isPlain: false, over: gloss(yc + L * 0.05, yc + L * 0.33, 0.22) + gloss(yk + L * 0.1, yk + L * 0.3, 0.24) + fine(quilting, 1, 0.75, LEATHER_SHINE), onTop: fine(`M${q(...at(0.8, endY - L * 0.1))} L${q(...at(0.8, endY - 0.6))}`, 1, 1, SILVER) };
+    return { isPlain: false, over: gloss(yc + L * 0.05, yc + L * 0.33, 0.22) + gloss(yk + L * 0.1, yk + L * 0.3, 0.24) + (isBack ? "" : fine(quilting, 1, 0.75, LEATHER_SHINE)), onTop: (isBack ? slashPocket(leg, LEATHER, isBack) : "") + fine(`M${q(...at(0.8, endY - L * 0.1))} L${q(...at(0.8, endY - 0.6))}`, 1, 1, SILVER) };
   });
 
 // 다리 가운데에 세운 주름선
-const slacks = (c) =>
+const slacks = (c, c2, skin, isBack) =>
   trousers(
     c,
     CUT.tapered,
     ({ at, column, endY }) => ({
       isPlain: false,
-      onTop: fine(column(0.5, WAIST_Y, endY + 0.6), 1, FINE * 1.7, seamOf(c)) + fine(`M${q(...at(0.76, WAIST_Y))} L${q(...at(0.7, yc + L * 0.02))} M${q(...at(0.56, endY - L * 0.05))} Q${q(...at(0.74, endY - L * 0.03))} ${q(...at(0.94, endY - L * 0.055))}`, 0.6, FINE, seamOf(c)),
+      onTop: (isBack ? slashPocket({ at }, c, isBack) : "") + fine(column(0.5, WAIST_Y, endY + 0.6), 1, FINE * 1.7, seamOf(c)) + fine(`${isBack ? "" : `M${q(...at(0.76, WAIST_Y))} L${q(...at(0.7, yc + L * 0.02))} `}M${q(...at(0.56, endY - L * 0.05))} Q${q(...at(0.74, endY - L * 0.03))} ${q(...at(0.94, endY - L * 0.055))}`, 0.6, FINE, seamOf(c)),
     }),
     true,
   );
 
 // 허벅지 옆으로 튀어나온 덮개 주머니
-const cargo = (c) =>
+const cargo = (c, c2, skin, isBack) =>
   trousers(c, CUT.roomy, (leg) => {
     const { at } = leg;
     const [top, flapY, bottom] = [yc + L * 0.2, yc + L * 0.275, yk + L * 0.03];
     const box = (from, to, k0, k1) => `M${q(...at(k0, from))} L${q(at(k1, from)[0], from - 0.4)} L${q(at(k1, to)[0], to - 0.6)} L${q(at(k0, to)[0], to)} Z`;
     const button = at(0.79, flapY - 1.7);
     return {
-      onTop: slashPocket(leg, c) + P(box(top, bottom, 0.44, 1.1), mix(c, SHADE, 0.12)) + fine(`M${q(...at(0.77, flapY))} L${q(...at(0.77, bottom - 0.4))}`, 0.5, FINE, seamOf(c)) + P(box(top - 1, flapY, 0.4, 1.14), toneOf(c, 0.3)) +
+      onTop: slashPocket(leg, c, isBack) + P(box(top, bottom, 0.44, 1.1), mix(c, SHADE, 0.12)) + fine(`M${q(...at(0.77, flapY))} L${q(...at(0.77, bottom - 0.4))}`, 0.5, FINE, seamOf(c)) + P(box(top - 1, flapY, 0.4, 1.14), toneOf(c, 0.3)) +
         C(100 + button[0], button[1], 0.9, WHITE, `stroke-width="${FINE * 0.8}"`) + hemStitch(leg, c),
     };
   });
 
 // 신발을 덮는 넓은 통과 물 빠진 허벅지
-const widedenim = (c) =>
+const widedenim = (c, c2, skin, isBack) =>
   trousers(c, CUT.wide, (leg, side) => {
     const { at, endY } = leg;
     const [from, to] = [yc + L * 0.07, yk + L * 0.14];
     const faded = `M${q(...at(0.48, from))} C${q(...at(1, from - 1))} ${q(...at(0.96, to - 3))} ${q(...at(0.56, to))} C${q(...at(0.06, to + 2))} ${q(...at(0.02, from + 3))} ${q(...at(0.48, from))} Z`;
     const piles = `M${q(...at(0.04, endY - L * 0.1))} Q${q(...at(0.34, endY - L * 0.06))} ${q(...at(0.66, endY - L * 0.1))} M${q(...at(0.96, endY - L * 0.17))} Q${q(...at(0.7, endY - L * 0.12))} ${q(...at(0.4, endY - L * 0.16))}`;
-    return { isPlain: false, over: flat(faded, mix(c, "#ffffff", 0.17)) + fine([0, 3, 6].map((dy) => `M${q(...at(0.1, yc + L * 0.06 + dy))} L${q(...at(0.36, yc + L * 0.045 + dy))}`).join(" "), 1, 0.9, mix(c, "#ffffff", 0.34)), onTop: fine(piles, 0.6, FINE, seamOf(c)) + jeanStitches(leg, c, side) + stitch(leg.row(endY - L * 0.035, 0.03, 0.97), c) };
+    return { isPlain: false, over: flat(faded, mix(c, "#ffffff", 0.17)) + (isBack ? "" : fine([0, 3, 6].map((dy) => `M${q(...at(0.1, yc + L * 0.06 + dy))} L${q(...at(0.36, yc + L * 0.045 + dy))}`).join(" "), 1, 0.9, mix(c, "#ffffff", 0.34))), onTop: fine(piles, 0.6, FINE, seamOf(c)) + jeanStitches(leg, c, side, isBack) + stitch(leg.row(endY - L * 0.035, 0.03, 0.97), c) };
   });
 
-// 앞무릎에 덧댄 천과 옆의 망치 고리
-const doubleknee = (c) =>
+// 앞무릎에 덧댄 천과 옆의 망치 고리. 고리는 뒤에서 보면 왼쪽에 있다
+const doubleknee = (c, c2, skin, isBack) =>
   trousers(c, CUT.roomy, (leg, side) => {
     const { at, row } = leg;
     const [top, bottom] = [yc + L * 0.23, yk + L * 0.2];
@@ -241,20 +253,20 @@ const doubleknee = (c) =>
     const loop = `M${q(...at(0.98, yc + L * 0.02))} C${q(at(1, yc)[0] + 3.6, yc + L * 0.06)} ${q(at(1, yc)[0] + 3.2, yc + L * 0.15)} ${q(...at(0.98, yc + L * 0.18))}`;
     return {
       isPlain: false,
-      over: flat(`M${q(-2, top)} Q${q(...at(0.5, top + 1.3))} ${q(30, top)} L${q(30, bottom)} Q${q(...at(0.5, bottom + 1.3))} ${q(-2, bottom)} Z`, toneOf(c, 0.34)) + fine(`${row(top)} ${row(bottom)}`, 1, FINE * 1.5, pen) + fine(`${row(top + 2.2)} ${row(bottom - 2.2)}`, 0.6, FINE, pen),
-      onTop: (side > 0 ? fine(loop, 1, 2.3) + fine(loop, 1, 1.2, c) : "") + P(leg.d) + slashPocket(leg, c) + hemStitch(leg, c) + [[0.14, top + 4.2], [0.86, top + 4.2], [0.14, bottom - 3.4], [0.86, bottom - 3.4]].map(([k, y]) => rivet(at(k, y))).join(""),
+      over: isBack ? "" : flat(`M${q(-2, top)} Q${q(...at(0.5, top + 1.3))} ${q(30, top)} L${q(30, bottom)} Q${q(...at(0.5, bottom + 1.3))} ${q(-2, bottom)} Z`, toneOf(c, 0.34)) + fine(`${row(top)} ${row(bottom)}`, 1, FINE * 1.5, pen) + fine(`${row(top + 2.2)} ${row(bottom - 2.2)}`, 0.6, FINE, pen),
+      onTop: (side > 0 !== !!isBack ? fine(loop, 1, 2.3) + fine(loop, 1, 1.2, c) : "") + P(leg.d) + slashPocket(leg, c, isBack) + hemStitch(leg, c) + (isBack ? "" : [[0.14, top + 4.2], [0.86, top + 4.2], [0.14, bottom - 3.4], [0.86, bottom - 3.4]].map(([k, y]) => rivet(at(k, y))).join("")),
     };
   });
 
 /** 세로로 굵게 골이 진 바지 */
-const corduroy = (c) => trousers(c, CUT.straight, (leg) => ({ isPlain: false, over: [0.12, 0.38, 0.64, 0.9].map((k) => fine(leg.column(k), 1, 1.9, toneOf(c, 0.38))).join(""), onTop: slashPocket(leg, c) }));
+const corduroy = (c, c2, skin, isBack) => trousers(c, CUT.straight, (leg) => ({ isPlain: false, over: [0.12, 0.38, 0.64, 0.9].map((k) => fine(leg.column(k), 1, 1.9, toneOf(c, 0.38))).join(""), onTop: slashPocket(leg, c, isBack) }));
 
 /** 무릎까지 붙고 그 아래로 퍼져서 신발을 덮는 바지 */
-const bootcut = (c) =>
+const bootcut = (c, c2, skin, isBack) =>
   trousers(c, CUT.bootcut, (leg) => {
     const { at, endY } = leg;
     const flares = `M${q(...at(0.5, yk + L * 0.06))} Q${q(...at(0.46, yk + L * 0.24))} ${q(...at(0.34, endY + 0.8))} M${q(...at(0.74, yk + L * 0.2))} Q${q(...at(0.72, yk + L * 0.3))} ${q(...at(0.68, endY + 0.6))}`;
-    return { isPlain: false, onTop: slashPocket(leg, c) + fine(`${flares} M${q(...at(0.1, yk - L * 0.03))} Q${q(...at(0.3, yk + L * 0.005))} ${q(...at(0.52, yk - L * 0.015))}`, 0.65, FINE, seamOf(c)) + hemStitch(leg, c) };
+    return { isPlain: false, onTop: slashPocket(leg, c, isBack) + fine(`${flares} M${q(...at(0.1, yk - L * 0.03))} Q${q(...at(0.3, yk + L * 0.005))} ${q(...at(0.52, yk - L * 0.015))}`, 0.65, FINE, seamOf(c)) + hemStitch(leg, c) };
   });
 
 const checkpants = (c) => {
@@ -280,7 +292,7 @@ const camo = (c) =>
   });
 
 /** 멜빵의 바지. 가슴판은 overallBib이 상의 위에 그린다 */
-const overall = (c) => trousers(c, CUT.roomy, (leg) => ({ over: stitch(leg.column(0.86, yc + L * 0.05), c, 0.8), onTop: rolledCuff(leg, c, L * 0.08) })) + overallHips(c);
+const overall = (c, c2, skin, isBack) => trousers(c, CUT.roomy, (leg) => ({ over: stitch(leg.column(0.86, yc + L * 0.05), c, 0.8), onTop: rolledCuff(leg, c, L * 0.08) })) + overallHips(c, isBack);
 
 const checkskirt = (c) => {
   const [bold, pale] = [toneOf(c, 0.64), paleOn(c)];
@@ -296,37 +308,43 @@ const checkskirt = (c) => {
 
 const zipper = (y1, y2) => fine(`M${q(0, y1)} L${q(0, y2)}`, 1, 2.8) + fine(`M${q(0, y1)} L${q(0, y2)}`, 1, 1.5, SILVER);
 // 앞을 끝까지 여닫는 지퍼와 왼쪽의 광택
-const leatherskirt = (c) => {
+const leatherskirt = (c, c2, skin, isBack) => {
   const [hemY, hemX] = [yc + L * 0.24, hw * 1.3];
   const gloss = `M${q(-hw * 0.78, yh - 4)} L${q(-hw * 0.56, yh - 4)} Q${q(-hw * 0.62, yc)} ${q(-hw * 0.72, hemY - 4.6)} L${q(-hw * 0.9, hemY - 6)} Q${q(-hw * 0.9, yc)} ${q(-hw * 0.78, yh - 4)} Z M${q(-hw * 0.42, yh)} L${q(-hw * 0.34, yh)} L${q(-hw * 0.4, yc + 3)} L${q(-hw * 0.47, yc + 2)} Z`;
   return flared(c, hemY, hemX, {
     over: flat(gloss, mix(c, "#ffffff", 0.5)) + fine(`M${q(-hemX - 1, hemY - 2.6)} Q${q(0, hemY)} ${q(hemX + 1, hemY - 2.6)} M${q(hw * 0.5, WAIST_Y)} L${q(hw * 0.62, hemY + 1)}`, 0.7, FINE, seamOf(c)),
-    onTop: zipper(WAIST_Y, hemY + 0.6) + P(`M${q(-1.5, yc - 3)} L${q(1.5, yc - 3)} L${q(1.2, yc + 2)} L${q(-1.2, yc + 2)} Z`, SILVER, `stroke-width="${FINE}"`),
+    onTop: isBack ? fine(`M${q(0, WAIST_Y)} L${q(0, hemY + 1)}`, 0.8, FINE, seamOf(c)) : zipper(WAIST_Y, hemY + 0.6) + P(`M${q(-1.5, yc - 3)} L${q(1.5, yc - 3)} L${q(1.2, yc + 2)} L${q(-1.2, yc + 2)} Z`, SILVER, `stroke-width="${FINE}"`),
   });
 };
 
 // 무릎 아래까지 곧게 떨어지고 앞 한쪽이 트여서 다리가 보인다. 다리가 먼저 그려져 있어서 트인 자리는 윤곽을 비워 둔다.
-const midiskirt = (c) => {
+const midiskirt = (c, c2, skin, isBack) => {
   const [hemY, hemX, slitY] = [yk + L * 0.2, hw * 1.14, yk - L * 0.1];
   const d =
-    `M${q(-skirtTop, WAIST_Y)} L${q(skirtTop, WAIST_Y)} C${q(hw * 1.08, yh - torso * 0.08)} ${q(hw * 1.2, yc)} ${q(hemX, hemY)} Q${q(hw * 0.95, hemY + 0.8)} ${q(hw * 0.78, hemY + 1)} Q${q(hw * 0.68, yk + L * 0.04)} ${q(hw * 0.46, slitY)} ` +
-    `Q${q(hw * 0.42, yk + L * 0.06)} ${q(hw * 0.26, hemY + 1.6)} Q${q(-hw * 0.4, hemY + 2)} ${q(-hemX, hemY)} C${q(-hw * 1.2, yc)} ${q(-hw * 1.08, yh - torso * 0.08)} ${q(-skirtTop, WAIST_Y)} Z`;
+    `M${q(-skirtTop, WAIST_Y)} L${q(skirtTop, WAIST_Y)} C${q(hw * 1.08, yh - torso * 0.08)} ${q(hw * 1.2, yc)} ${q(hemX, hemY)} ` +
+    `${isBack ? "" : `Q${q(hw * 0.95, hemY + 0.8)} ${q(hw * 0.78, hemY + 1)} Q${q(hw * 0.68, yk + L * 0.04)} ${q(hw * 0.46, slitY)} Q${q(hw * 0.42, yk + L * 0.06)} ${q(hw * 0.26, hemY + 1.6)} `}Q${q(-hw * 0.4, hemY + 2)} ${q(-hemX, hemY)} C${q(-hw * 1.2, yc)} ${q(-hw * 1.08, yh - torso * 0.08)} ${q(-skirtTop, WAIST_Y)} Z`;
   const sheen = `M${q(-hw * 0.74, yh)} Q${q(-hw * 0.5, yc + L * 0.14)} ${q(-hw * 0.66, hemY - 5)} Q${q(-hw * 0.9, yc + L * 0.2)} ${q(-hw * 0.74, yh)} Z`;
   const side = `M${q(hw * 0.7, WAIST_Y)} L${q(hw * 2, WAIST_Y)} L${q(hw * 2, hemY + 4)} L${q(hw * 0.9, hemY + 4)} Q${q(hw * 0.86, yc + L * 0.2)} ${q(hw * 0.7, WAIST_Y)} Z`;
-  const folds = `M${q(hw * 0.46, slitY)} Q${q(hw * 0.3, yc + L * 0.2)} ${q(hw * 0.4, yc - 2)} M${q(-hw * 0.16, yc + 4)} Q${q(-hw * 0.28, yk)} ${q(-hw * 0.2, hemY)}`;
+  const folds = `M${q(hw * 0.46, isBack ? hemY : slitY)} Q${q(hw * 0.3, yc + L * 0.2)} ${q(hw * 0.4, yc - 2)} M${q(-hw * 0.16, yc + 4)} Q${q(-hw * 0.28, yk)} ${q(-hw * 0.2, hemY)}`;
   return flat(d, c) + clipped(d, flat(sheen, mix(c, "#ffffff", 0.24)) + shadow(side)) + fine(folds, 0.6, FINE, seamOf(c)) + P(d);
 };
 
 // 앞 가운데에 밝은 천을 세모로 이어 붙인 긴 청치마
-const denimskirt = (c) => {
+const denimskirt = (c, c2, skin, isBack) => {
   const [hemY, hemX, gussetY] = [yk + L * 0.26, hw * 1.36, yk - L * 0.1];
   const pocket = (s, dy) => `M${q(s * hw * 0.42, yh - 4)} Q${q(s * hw * 0.5, yc + 3 + dy)} ${q(s * hw * 1.1, yc + 1 + dy)}`;
   const gusset = `M${q(0, gussetY)} L${q(hw * 0.56, hemY + 2)} Q${q(0, hemY + 2.8)} ${q(-hw * 0.56, hemY + 2)} Z`;
+  /** 올이 풀린 밑단 */
+  const frayed = flat(`M${q(-hemX - 2, hemY - 3)} Q${q(0, hemY - 0.6)} ${q(hemX + 2, hemY - 3)} L${q(hemX + 2, hemY + 4)} L${q(-hemX - 2, hemY + 4)} Z`, mix(c, "#ffffff", 0.34));
   const over =
-    flat(`M${q(-hemX - 2, hemY - 3)} Q${q(0, hemY - 0.6)} ${q(hemX + 2, hemY - 3)} L${q(hemX + 2, hemY + 4)} L${q(-hemX - 2, hemY + 4)} Z`, mix(c, "#ffffff", 0.34)) + P(gusset, mix(c, "#ffffff", 0.42)) +
+    frayed + P(gusset, mix(c, "#ffffff", 0.42)) +
     fine(`${pocket(-1, -1.5)} ${pocket(1, -1.5)} M${q(0, WAIST_Y)} L${q(0, gussetY)}`, 0.8, FINE, seamOf(c)) +
     stitch(`${pocket(-1, 0)} ${pocket(1, 0)} M${q(-1.9, WAIST_Y)} L${q(-1.9, gussetY + 1)} L${q(-hw * 0.56 - 2, hemY + 2)} M${q(1.9, WAIST_Y)} L${q(1.9, gussetY + 1)} L${q(hw * 0.56 + 2, hemY + 2)}`, c);
-  return flared(c, hemY, hemX, { over });
+  if (!isBack) return flared(c, hemY, hemX, { over });
+  const seat = (s) => `M${q(s * hw * 0.28, yh)} L${q(s * hw * 0.84, yh - 0.6)} L${q(s * hw * 0.82, yc + 2)} L${q(s * hw * 0.55, yc + 4)} L${q(s * hw * 0.3, yc + 2)} Z`;
+  return flared(c, hemY, hemX, {
+    over: frayed + fine(`M${q(0, WAIST_Y)} L${q(0, yk)} M${q(0, yk)} L${q(1.8, hemY + 2)}`, 0.9, FINE * 1.3, seamOf(c)) + stitch(`M${q(-hw * 1.2, yh - torso * 0.11)} L${q(0, yh - torso * 0.05)} L${q(hw * 1.2, yh - torso * 0.11)} M${q(1.8, yh - 2)} L${q(1.8, yk)}`, c) + [-1, 1].map((s) => P(seat(s), mix(c, "#ffffff", 0.1), `stroke-width="${FINE * 1.2}"`)).join(""),
+  });
 };
 
 export const BOTTOM = { none: trunks, shorts, skirt: (c) => pleated(c), pants, jeans, joggers, leatherpants, slacks, cargo, widedenim, doubleknee, corduroy, bootcut, checkpants, camo, overall, checkskirt, leatherskirt, midiskirt, denimskirt };
@@ -352,19 +370,28 @@ const BELT = 4.6;
  * 멜빵의 골반 앞. 상의가 아니라 하의에 그려야 걸을 때 다리와 같이 휘고, 상의가 하의에 드리우는 그늘이 허벅지를 가로지르는 선으로 보이지 않는다.
  * 아래쪽은 선을 긋지 않고 가운데를 내려서 바지와 이어 보이게 한다
  */
-const overallHips = (c) => {
+const overallHips = (c, isBack) => {
   const endY = yc + 1;
   const side = (s) => `C${q(s * hw * 1.15, yh)} ${q(s * hw * 1.1, yh - torso * 0.1)} ${q(s * hw * 0.98, BIB_WAIST)}`;
   const d = `M${q(-hw * 1.13, endY)} ${side(-1)} L${q(hw * 0.98, BIB_WAIST)} C${q(hw * 1.1, yh - torso * 0.1)} ${q(hw * 1.15, yh)} ${q(hw * 1.13, endY)} Q${q(hw * 0.5, endY + 1)} ${q(0, SEAT_Y)} Q${q(-hw * 0.5, endY + 1)} ${q(-hw * 1.13, endY)} Z`;
+  const seatPocket = (s) => `M${q(s * hw * 0.24, yh - 1)} L${q(s * hw * 0.82, yh - 1)} L${q(s * hw * 0.8, yc + 1.4)} L${q(s * hw * 0.53, yc + 3.4)} L${q(s * hw * 0.26, yc + 1.4)} Z`;
   const pocket = (s) => `M${q(s * hw * 0.5, BIB_WAIST + 5)} Q${q(s * hw * 0.56, yh - 1)} ${q(s * hw * 1.1, yh - 1)}`;
   return (
-    flat(d, c) + clipped(d, shadow(BIB_SHADE)) + fine(`M${q(0, BIB_WAIST + 5.6)} L${q(0, SEAT_Y)}`, 0.85, FINE, seamOf(c)) + stitch(`${pocket(-1)} ${pocket(1)}`, c) + P([-1, 1].map((s) => `M${q(s * hw * 1.13, endY)} ${side(s)}`).join(" ")) +
+    flat(d, c) + clipped(d, shadow(BIB_SHADE)) + fine(`M${q(0, BIB_WAIST + 5.6)} L${q(0, SEAT_Y)}`, 0.85, FINE, seamOf(c)) + (isBack ? P([-1, 1].map(seatPocket).join(" "), mix(c, "#ffffff", 0.16), `stroke-width="${FINE * 1.2}"`) : stitch(`${pocket(-1)} ${pocket(1)}`, c)) + P([-1, 1].map((s) => `M${q(s * hw * 1.13, endY)} ${side(s)}`).join(" ")) +
     [-1, 1].map((s) => rivet([s * hw * 0.98, BIB_WAIST + 8]) + rivet([s * hw * 1.03, BIB_WAIST + 12])).join("")
   );
 };
 
+/** 등에서 엇갈려 허리띠에 달리는 멜빵 끈 */
+const overallStraps = (c) => {
+  const strap = (s) => P(`M${q(s * hw * 0.68, ys - 0.2)} L${q(s * hw * 0.9, ys + 0.2)} L${q(-s * hw * 0.34, BIB_WAIST + 1)} L${q(-s * hw * 0.58, BIB_WAIST + 1)} Z`, c);
+  const belt = `M${q(-hw * 0.98, BIB_WAIST)} Q${q(0, BIB_WAIST + 2)} ${q(hw * 0.98, BIB_WAIST)} L${q(hw * 1.02, BIB_WAIST + BELT)} Q${q(0, BIB_WAIST + BELT + 2)} ${q(-hw * 1.02, BIB_WAIST + BELT)} Z`;
+  return strap(-1) + strap(1) + P(belt, c) + [-1, 1].map((s) => rivet([s * hw * 0.46, BIB_WAIST + 2.6], 1)).join("");
+};
+
 /** 멜빵의 가슴판과 허리띠. 상의 위에 그리고, 그 아래는 overallHips가 잇는다 */
-export const overallBib = (c = DENIM) => {
+export const overallBib = (c = DENIM, isBack = false) => {
+  if (isBack) return overallStraps(c);
   const [top, waistY] = [BIB_TOP, BIB_WAIST];
   const edge = (s) => `M${q(s * hw * 1.02, waistY + BELT)} L${q(s * hw * 0.98, waistY)} C${q(s * hw * 0.72, waistY - torso * 0.05)} ${q(s * hw * 0.62, yw - torso * 0.06)} ${q(s * hw * 0.58, top)}`;
   const d = `${edge(-1)} L${q(hw * 0.58, top)} C${q(hw * 0.62, yw - torso * 0.06)} ${q(hw * 0.72, waistY - torso * 0.05)} ${q(hw * 0.98, waistY)} L${q(hw * 1.02, waistY + BELT)} Q${q(0, waistY + BELT + 2)} ${q(-hw * 1.02, waistY + BELT)} Z`;
@@ -380,11 +407,11 @@ export const overallBib = (c = DENIM) => {
 
 /* 만나기에서 물에 들어갈 때 남자 캐릭터가 골반에 두르는 수건 */
 export const BATH_BOTTOM = {
-  towel: (c = "#fff7ea", c2) => {
+  towel: (c = "#fff7ea", c2, skin, isBack) => {
     const [top, hemY] = [yw + torso * 0.16, yc + L * 0.2];
     const d = `M${q(-ww * 1.08, top)} Q${q(0, top + 1.6)} ${q(ww * 1.08, top)} C${q(hw * 1.1, yh)} ${q(hw * 1.14, yc)} ${q(hw * 1.14, hemY)} Q${q(0, hemY + 2)} ${q(-hw * 1.14, hemY)} C${q(-hw * 1.14, yc)} ${q(-hw * 1.1, yh)} ${q(-ww * 1.08, top)} Z`;
     const fold = `M${q(ww * 0.5, top + 1.2)} C${q(hw * 0.5, yh)} ${q(hw * 0.56, yc)} ${q(hw * 0.6, hemY + 1)}`;
     const band = (y) => `<path d="M${q(-40, y)} Q${q(0, y + 1.6)} ${q(40, y)}" fill="none" stroke="${c2}" stroke-width="1.7"/>`;
-    return flat(d, c) + clipped(d, (c2 ? band(hemY - 6.4) + band(hemY - 3.6) : "") + flat(`${fold} L${q(hw * 1.4, hemY + 3)} L${q(hw * 1.4, top)} Z`, mix(c, "#5d587c", 0.14))) + fine(fold, 0.6) + P(d);
+    return flat(d, c) + clipped(d, (c2 ? band(hemY - 6.4) + band(hemY - 3.6) : "") + flat(`${fold} L${q(hw * 1.4, hemY + 3)} L${q(hw * 1.4, top)} Z`, mix(c, "#5d587c", 0.14))) + (isBack ? "" : fine(fold, 0.6)) + P(d);
   },
 };

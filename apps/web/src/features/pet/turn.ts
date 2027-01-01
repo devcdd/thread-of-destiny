@@ -1,9 +1,10 @@
-import { GROUND, HEAD_CENTER, M, SHOULDER } from "./body.js";
+import { CROWN, GROUND, HEAD_CENTER, M, SHOULDER } from "./body.js";
 import type { IInk } from "./ink";
 
 /**
- * 정면 그림 한 장을 3/4 옆모습으로 돌려 보이는 계산. 몸통은 납작한 원통으로, 머리는 부위마다 정한 자리표로 옮긴다.
- * turn은 -1(왼쪽)에서 1(오른쪽)이고 0이면 모두 제자리다. 뒷모습과 완전한 옆모습은 그림이 없어서 3/4까지만 돈다
+ * 앞이나 뒤에서 본 그림 한 장을 3/4 옆모습으로 돌려 보이는 계산. 몸통은 납작한 원통으로, 머리는 부위마다 정한 자리표로 옮긴다.
+ * turn은 -1(왼쪽)에서 1(오른쪽)이고 0이면 모두 제자리다. 완전한 옆모습은 그림이 없어서 3/4까지만 돈다.
+ * 뒷모습(isBack)에서도 turn은 화면에서 향하는 쪽이다. 등은 향하는 쪽의 반대로 밀리고 가까운 팔다리도 반대쪽이다
  */
 
 const clamp = (v: number, min: number, max: number) => Math.min(max, Math.max(min, v));
@@ -64,7 +65,7 @@ export const armHang = (turn: number) => ARM_HANG * Math.min(1, Math.abs(turn));
  * 그 자세에서 몸이 도는 만큼 한쪽 팔이 받는 값. 팔을 그리거나 겹치는 차례를 정할 때는 이것만 본다.
  * 각과 거리는 왼팔 기준이고 오른팔은 좌우를 뒤집은 좌표에서 그대로 쓴다
  */
-export const armTurnOf = ({ turn, twist }: { turn: number; twist: number }, isRight: boolean) => ({
+export const armTurnOf = ({ turn, twist }: { turn: number; twist: number }, isRight: boolean, isBack = false) => ({
   /** 어깨가 달린 가슴이 돌아간 방향. liftedAt, bendTo, handTo에 넘기는 turn이다 */
   turn: turn + twist,
   /** 어깨 관절이 몸 가운데로 다가오는 거리 */
@@ -72,14 +73,14 @@ export const armTurnOf = ({ turn, twist }: { turn: number; twist: number }, isRi
   /** 팔의 각에서 빼는 값 */
   hang: armHang(turn + twist),
   /** 몸 뒤로 가는 먼 팔인지. 앞뒤를 가리지 않는 정면이면 비어 있다. 걸을 때 twist로 차례가 깜빡이지 않게 turn만 본다 */
-  isFar: Math.abs(turn) > TURN_SWAP ? isRight === turn > 0 : undefined,
+  isFar: Math.abs(turn) > TURN_SWAP ? (isRight === turn > 0) !== isBack : undefined,
 });
 /** 다리의 x(가운데에서 잰 거리)가 몸 가운데로 다가오는 비율 */
 export const legIn = (turn: number) => 1 - turnedOf(turn).cos;
 /** 서 있는 왼발이 turn만큼 돌 때 화면에서 옮겨 가는 거리. 오른발은 x가 반대고, 도는 쪽이 바뀌면 y의 부호가 바뀐다 */
-export const footShift = (turn: number, isRight: boolean) => {
+export const footShift = (turn: number, isRight: boolean, isBack = false) => {
   const { side, size } = turnedOf(turn);
-  return { x: (isRight ? -1 : 1) * M.ax * legIn(turn), y: (side * (isRight ? -1 : 1) > 0 ? FOOT_DEPTH : -FOOT_DEPTH) * size };
+  return { x: (isRight ? -1 : 1) * M.ax * legIn(turn), y: (side * (isRight !== isBack ? -1 : 1) > 0 ? FOOT_DEPTH : -FOOT_DEPTH) * size };
 };
 
 /** [정면에서의 자리, 다 돌았을 때의 자리]. 머리 가운데가 0, 머리 너비의 반이 1이고 도는 쪽이 양수다 */
@@ -93,6 +94,18 @@ const HOOD: TKnots = [[-1.2, -1.18], [-1, -0.96], [-0.75, -0.56], [0, 0.28], [0.
 /** 뒷머리는 도는 쪽의 반대로 나온다 */
 const BEHIND: TKnots = [[-1.3, -1.36], [-1, -1.08], [0, -0.14], [1, 0.84], [1.3, 1.02]];
 const EAR: TKnots = [[-1.2, -1.08], [-1, -0.9], [1, 0.84], [1.2, 0.96]];
+
+/** 뒤에서 본 머리. 가마와 묶은 자리는 향하는 쪽의 반대로 가고, 향하는 쪽 옆머리는 그대로 얼굴 옆에 남는다 */
+const REAR: TKnots = [[-1.3, -1.34], [-1, -1.05], [0, -0.3], [1, 0.97], [1.3, 1.2]];
+/** 귀가 드러난 머리는 그 높이에서 머리카락이 귀 뒤로 물러나 볼이 조금 보인다 */
+const REAR_LOW: TKnots = [[-1.3, -1.34], [-1, -1.05], [0, -0.34], [1, 0.68], [1.3, 0.98]];
+const CHEEK_FROM = [0.24, 0.5] as const;
+/** 가까운 귀는 머리 옆으로 들어오고 먼 귀는 머리 뒤로 숨는다 */
+const REAR_EAR: TKnots = [[-1.2, -0.96], [-1, -0.84], [1, 0.6], [1.2, 0.79]];
+const REAR_HAT: TKnots = [[-1.3, -1.28], [-1, -0.98], [0, -0.2], [1, 0.99], [1.3, 1.28]];
+const REAR_HOOD: TKnots = [[-1.2, -1.2], [-1, -1], [0, -0.28], [1, 0.96], [1.2, 1.16]];
+
+const REAR_KNOTS: Record<string, TKnots> = { "hair-rear": REAR, "hood-rear": REAR_HOOD, hat: REAR_HAT, "ear-l": REAR_EAR, "ear-r": REAR_EAR };
 
 const HEAD_KNOTS: Record<string, TKnots> = {
   cheek: FACE,
@@ -131,6 +144,18 @@ export const aroundHead = (part: string, x: number, y: number, { side, size }: I
   if (part === "head") return at(u + CHIN_SHIFT * clamp((y - (M.chin - 20)) / 20, 0, 1));
   const knots = HEAD_KNOTS[part];
   return at(knots ? through(knots, u) : u);
+};
+/** 뒤에서 본 머리에 붙은 부위의 x가 놓이는 자리. showsEars면 귀 높이에서 머리카락이 물러난다 */
+export const behindHead = (part: string, x: number, y: number, { side, size }: ITurned, showsEars: boolean) => {
+  if (side === 0) return x;
+  const u = ((x - HEAD_CENTER[0]) / M.a) * side;
+  const knots = REAR_KNOTS[part];
+  let v = knots ? through(knots, u) : u;
+  if (part === "hair-rear" && showsEars) {
+    const low = clamp(((y - CROWN) / M.h - CHEEK_FROM[0]) / (CHEEK_FROM[1] - CHEEK_FROM[0]), 0, 1);
+    v += (through(REAR_LOW, u) - v) * low * low * (3 - 2 * low);
+  }
+  return HEAD_CENTER[0] + (u + (v - u) * size + (HEAD_AHEAD * size) / M.a) * side * M.a;
 };
 /** 목 위쪽이 머리를 따라 나오는 거리 */
 export const headAhead = ({ side, size }: ITurned) => HEAD_AHEAD * side * size;

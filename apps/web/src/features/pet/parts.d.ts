@@ -29,6 +29,8 @@ export interface ICharacterSpec {
   nibble?: string;
   /** 눈물 웅덩이에 엎어진 모습. 연인 키우기 게이지가 모두 0일 때만 쓴다 */
   collapsed?: boolean;
+  /** 뒤에서 본 모습. 저장하는 값이 아니고 만나기에서 화면 안쪽으로 걸을 때만 쓴다. rig.ts의 rearOf로 만든다 */
+  isBack?: boolean;
   left?: TPart;
   right?: TPart;
   both?: TPart;

@@ -59,6 +59,9 @@ const pair = (d, c, { w, lens = clear, arm = [0.7, -0.3], bar = [-0.64, -0.14, 0
   both((side) => temple(side, arm, c, Math.min(w, 0.9)) + lens(d, side) + rim(on(side, d), c, w)) + bridge(bar, c, barWidth);
 const SECOND_BAR = [-0.62, -0.06, 0.1];
 
+/** 뒤에서 본 안경다리. 귀 뒤로 넘어간 끝만 보인다. 오른쪽 것이다 */
+export const templeTip = (c) => rim(norm("M0.96 0.52 C1.04 0.47 1.12 0.5 1.1 0.58 C1.09 0.63 1.05 0.67 1.02 0.69"), c, 0.5);
+
 /** 안경과 선글라스. c는 테 색이고, 알에 색을 넣는 것은 알에도 쓴다 */
 export const GLASSES = {
   none: () => "",

@@ -1,6 +1,6 @@
-// 모자와 머리 장식. 좌표는 hairTools.js의 norm과 같이 머리 크기를 1로 잡고 적는다. 머리에 쓴 후드는 outers.js에 있다.
+// 모자와 머리 장식. 함수마다 (색, 포인트 색, 뒤에서 본 모습인지)를 받는다. 좌표는 hairTools.js의 norm과 같이 머리 크기를 1로 잡고 적는다. 머리에 쓴 후드는 outers.js에 있다.
 import { CROWN, CX, M } from "./body.js";
-import { C, clipped, dark, fine, FINE, flat, isDeep, light, LINE, mirror, n2, NOSTROKE, P, PEN, shadeOf } from "./draw.js";
+import { C, clipped, dark, fine, FINE, flat, flip, isDeep, light, LINE, mirror, n2, NOSTROKE, P, PEN, shadeOf } from "./draw.js";
 import { norm, scaled } from "./hairTools.js";
 
 const { a, h } = M;
@@ -39,11 +39,19 @@ const CREAM = "#fffaf2", BLUSH = "#ffb3b8", LEAF = "#9ccf9a", YOLK = "#f6cf5f", 
 /** 머리를 덮는 모자의 오른쪽에 지는 그늘. 모자의 꼭대기(top)보다 높이 그리면 rig.ts가 머리의 맨 위를 실제보다 높게 잰다 */
 const sideShade = (top) => norm(`M0.5 ${top} C0.96 -0.1 1.04 0.1 0.96 0.47 L1.32 0.47 L1.32 ${top} Z`);
 
-// 야구 모자. 챙이 앞으로 나와서 눈썹까지 가린다. 포인트 색은 챙과 꼭지 단추다.
-const cap = (c, c2) => {
+// 야구 모자. 챙이 앞으로 나와서 눈썹까지 가린다. 포인트 색은 챙과 꼭지 단추다. 뒤에서는 챙 대신 크기를 줄이는 끈과 그 위의 구멍이 보인다.
+const cap = (c, c2, isBack) => {
   const dome = norm("M-1.2 0.30 C-1.3 -0.12 -0.72 -0.28 0 -0.28 C0.72 -0.28 1.3 -0.12 1.2 0.30 Q0 0.17 -1.2 0.30 Z");
   const brim = norm("M-1.0 0.275 C-0.6 0.205 0.6 0.205 1.0 0.275 C1.14 0.37 0.74 0.455 0 0.455 C-0.74 0.455 -1.14 0.37 -1.0 0.275 Z");
   const trim = c2 ?? stepOf(c);
+  if (isBack) {
+    const rear = norm("M-1.2 0.34 C-1.3 -0.12 -0.72 -0.28 0 -0.28 C0.72 -0.28 1.3 -0.12 1.2 0.34 Q0.8 0.45 0.44 0.46 C0.42 0.2 -0.42 0.2 -0.44 0.46 Q-0.8 0.45 -1.2 0.34 Z");
+    return (
+      strap(norm("M-0.5 0.43 Q0 0.48 0.5 0.43"), trim, 1.7) +
+      piece(rear, c, sideShade(-0.28), seam("M0 -0.28 L0 0.24 M-0.1 -0.27 C-0.5 -0.15 -0.72 0.02 -0.78 0.42 M0.1 -0.27 C0.5 -0.15 0.72 0.02 0.78 0.42 M-0.52 0.44 C-0.5 0.14 0.5 0.14 0.52 0.44", c, 0.5)) +
+      C(CX, Y(-0.28), 1, trim, `stroke-width="${FINE}"`)
+    );
+  }
   return (
     piece(dome, c, sideShade(-0.28), seam("M0 -0.28 L0 0.2 M-0.1 -0.27 C-0.5 -0.15 -0.76 0.02 -0.82 0.25 M0.1 -0.27 C0.5 -0.15 0.76 0.02 0.82 0.25", c, 0.5)) +
     flat(brim, trim) + clipped(brim, flat(norm("M-1.2 0.38 C-0.5 0.44 0.5 0.44 1.2 0.38 L1.2 0.5 L-1.2 0.5 Z"), shadeOf(trim, 0.26))) + P(brim) +
@@ -99,7 +107,7 @@ const bucket = (c) => {
 };
 
 // 왕관. 앞머리 위에 얹고 보석 셋을 박는다.
-const crown = (c = YOLK) => {
+const crown = (c = YOLK, c2, isBack) => {
   const tips = [[-0.7, -0.37], [0, -0.45], [0.7, -0.37]];
   const gem = (x, y, r, color) => C(X(x), Y(y), n2(h * r), color, `stroke-width="${FINE}"`);
   return (
@@ -109,7 +117,7 @@ const crown = (c = YOLK) => {
       norm("M0.18 -0.45 L0.3 0 L0.72 0 L0.72 -0.45 Z"),
       seam("M-0.64 -0.13 C-0.3 -0.075 0.3 -0.075 0.64 -0.13", c, 0.6),
     ) +
-    tips.map(([x, y]) => gem(x, y, 0.038, c)).join("") + gem(0, -0.195, 0.046, accentOn(c)) + gem(-0.39, -0.175, 0.032, BLUE) + gem(0.39, -0.175, 0.032, BLUE)
+    tips.map(([x, y]) => gem(x, y, 0.038, c)).join("") + (isBack ? "" : gem(0, -0.195, 0.046, accentOn(c)) + gem(-0.39, -0.175, 0.032, BLUE) + gem(0.39, -0.175, 0.032, BLUE))
   );
 };
 
@@ -132,20 +140,20 @@ const ribbon = (c) => {
 const band = (c) => strap(norm("M-0.78 0 C-0.5 -0.08 -0.25 -0.1 0 -0.1 C0.25 -0.1 0.5 -0.08 0.78 0"), c, 1.1);
 
 // 고양이 귀 머리띠
-const catears = (c) =>
+const catears = (c, c2, isBack) =>
   band(c) +
   mirror(
     piece(norm("M-0.28 -0.1 C-0.42 -0.26 -0.64 -0.4 -0.9 -0.45 C-1.06 -0.3 -1.12 -0.1 -1.06 0.09 C-0.84 -0.02 -0.56 -0.09 -0.28 -0.1 Z"), c) +
-      flat(norm("M-0.48 -0.135 C-0.58 -0.24 -0.7 -0.32 -0.85 -0.355 C-0.94 -0.25 -0.97 -0.13 -0.95 -0.02 C-0.8 -0.08 -0.64 -0.12 -0.48 -0.135 Z"), BLUSH),
+      (isBack ? "" : flat(norm("M-0.48 -0.135 C-0.58 -0.24 -0.7 -0.32 -0.85 -0.355 C-0.94 -0.25 -0.97 -0.13 -0.95 -0.02 C-0.8 -0.08 -0.64 -0.12 -0.48 -0.135 Z"), BLUSH)),
   );
 
 // 토끼 귀 머리띠. 오른쪽 귀는 끝이 접혔다.
-const bunny = (c = "#ffffff") =>
+const bunny = (c = "#ffffff", c2, isBack) =>
   band(c) +
   piece(norm("M-0.66 -0.05 C-0.84 -0.26 -0.86 -0.56 -0.56 -0.575 C-0.26 -0.58 -0.16 -0.3 -0.24 -0.085 C-0.38 -0.12 -0.54 -0.1 -0.66 -0.05 Z"), c) +
-  flat(norm("M-0.56 -0.13 C-0.68 -0.28 -0.7 -0.49 -0.54 -0.5 C-0.38 -0.5 -0.32 -0.3 -0.36 -0.15 Z"), BLUSH) +
+  (isBack ? "" : flat(norm("M-0.56 -0.13 C-0.68 -0.28 -0.7 -0.49 -0.54 -0.5 C-0.38 -0.5 -0.32 -0.3 -0.36 -0.15 Z"), BLUSH)) +
   piece(norm("M0.24 -0.085 C0.18 -0.3 0.24 -0.5 0.46 -0.53 C0.6 -0.54 0.7 -0.48 0.74 -0.4 C0.76 -0.28 0.74 -0.14 0.66 -0.05 C0.54 -0.1 0.38 -0.12 0.24 -0.085 Z"), c) +
-  flat(norm("M0.37 -0.15 C0.34 -0.28 0.36 -0.38 0.46 -0.42 L0.62 -0.36 C0.62 -0.26 0.6 -0.18 0.56 -0.13 Z"), BLUSH) +
+  (isBack ? "" : flat(norm("M0.37 -0.15 C0.34 -0.28 0.36 -0.38 0.46 -0.42 L0.62 -0.36 C0.62 -0.26 0.6 -0.18 0.56 -0.13 Z"), BLUSH)) +
   piece(norm("M0.3 -0.45 C0.38 -0.55 0.62 -0.57 0.82 -0.48 C1.04 -0.38 1.14 -0.22 1.1 -0.1 C0.92 -0.11 0.74 -0.2 0.62 -0.31 C0.52 -0.39 0.42 -0.43 0.3 -0.45 Z"), c, norm("M0.2 -0.44 C0.6 -0.4 0.8 -0.24 1.2 -0.16 L1.2 0 L0.2 0 Z"));
 
 // 고깔. 살짝 기울여 얹는다. 포인트 색은 줄무늬와 방울이다.
@@ -202,6 +210,14 @@ export const HAT = {
   flower,
   // 곰돌이 후드는 머리 뒤와 앞을 따로 그려야 해서 parts.js가 hoodBack, hoodFront로 직접 그린다.
   bearhood: () => "",
+};
+
+/** 왼쪽과 오른쪽이 달라서 뒤에서 보면 뒤집히는 모자 */
+const LOPSIDED = new Set(["beret", "ribbon", "flower", "bunny", "party", "sprout"]);
+/** 뒤에서 본 모자 */
+export const hatRear = (name, c, c2) => {
+  const svg = (HAT[name] ?? BATH_HAT[name])(c, c2, true);
+  return svg && LOPSIDED.has(name) ? flip(svg) : svg;
 };
 
 /** 베레모 안을 지나는 선. 솟은 앞머리가 모자 위로 나오지 않게 이 선 아래만 그린다. 모자보다 바깥은 자르지 않아야 양갈래의 윗부분이 잘려 보이지 않는다 */

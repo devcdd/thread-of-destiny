@@ -5,7 +5,7 @@ import { boxOf, createClipper, FAR, fillInk, inkOfSvg, pathOf, strokeInk, type I
 import { curledInks, type IHeldArt, type TGrip } from "./heldProp";
 import { character, COVERING_HATS, FIRE_BASE, lids, type ICharacterSpec } from "./parts.js";
 import { seatedOf, seatedY, type ISeated, type TSeatKind } from "./seated";
-import { armHang, armTurnOf, aroundBody, aroundHead, footShift, girthOf, halfAt, headAhead, legIn, shoeOf, shoulderIn, TURN_SWAP, turnedOf, type IGirth } from "./turn";
+import { armHang, armTurnOf, aroundBody, aroundHead, behindHead, footShift, girthOf, halfAt, headAhead, legIn, shoeOf, shoulderIn, TURN_SWAP, turnedOf, type IGirth } from "./turn";
 
 /**
  * parts.js가 정면으로 그린 캐릭터를 관절이 있는 인형처럼 움직인다. 부위마다 제어점을 옮기는 방법만 다르고 그림은 그대로 쓴다.
@@ -239,6 +239,10 @@ export interface IFigure {
   isSkirt: boolean;
   isNibbling: boolean;
   isCollapsed: boolean;
+  /** 뒤에서 본 모습. 이 그림의 왼쪽과 오른쪽도 화면에서 보이는 쪽이다 */
+  isBack: boolean;
+  /** 뒷모습에서 귀가 머리카락 밖으로 드러나는지 */
+  showsEars: boolean;
   /** 정수리를 덮는 모자를 썼는지 */
   isCovered: boolean;
   /** 머리카락과 모자까지 더한 머리의 맨 위 */
@@ -351,11 +355,16 @@ const buildFigure = (spec: ICharacterSpec, wobble = WOBBLE): IFigure => {
     girths: once(() => ({ torso: girthOf(inks.filter(({ part }) => part === "torso")), bottom: girthOf(bottoms) })),
     isNibbling: !!spec.nibble,
     isCollapsed: !!spec.collapsed,
+    isBack: !!spec.isBack,
+    showsEars: inks.some(ink => ink.part === "ear-l"),
     isCovered: COVERING_HATS.has(spec.hat?.[0] ?? ""),
     crown: head.top,
     headReach: Math.max(100 - head.left, head.right - 100),
   };
 };
+
+/** 뒤에서 본 차림. 오른손에 든 것은 뒤에서 보면 화면 왼쪽에 있다. 보이지 않는 얼굴은 빼서 표정이 바뀌어도 같은 그림을 쓴다 */
+export const rearOf = (spec: ICharacterSpec): ICharacterSpec => ({ ...spec, isBack: true, left: spec.right, right: spec.left, eyes: undefined, mouth: undefined, lashes: undefined, lash: undefined, flushed: undefined, nibble: undefined });
 
 const figures = new Map<string, IFigure>();
 const FIGURE_LIMIT = 40;
@@ -433,8 +442,10 @@ const DEPTH: Record<string, number> = {
   "hood-back": 0.5,
   effect: 0,
   food: 0.7,
+  "hair-rear": 0.5,
+  "hood-rear": 0.5,
 };
-const HEAD_PARTS = new Set(["hair-back", "hood-back", "ear", ...Object.keys(DEPTH).filter(part => part !== "food")]);
+const HEAD_PARTS = new Set(["hair-back", "hood-back", "ear", "ear-l", "ear-r", ...Object.keys(DEPTH).filter(part => part !== "food")]);
 /** 선이 살아 움직여도 그대로 두는 부위. 눈과 입이 떨리면 표정이 뭉개진다 */
 const STILL_PARTS = new Set(["cheek", "eye", "eye-line", "brow", "mouth", "glasses"]);
 
@@ -589,16 +600,22 @@ export const frontArmsOf = (figure: IFigure, pose: IPose): ("arm-l" | "arm-r")[]
   if (!figure.limb || figure.arms.some(arm => arm === "front" || arm === "nibble")) return [];
   const isRaised = (isRight: boolean) => {
     const [angle, fold] = isRight ? [pose.armR, pose.foldR] : [pose.armL, pose.foldL];
-    const { isFar } = armTurnOf(pose, isRight);
+    const { isFar } = armTurnOf(pose, isRight, figure.isBack);
     // 돌아선 몸에서 먼 팔은 들어도 몸 뒤에 있고, 가까운 팔은 어깨 위로 들면 머리 앞에 온다.
     if (isFar !== undefined) return !isFar && Math.abs(angle) > ARM_ACROSS;
     return Math.abs(fold) > ARM_FOLD ? angle + fold > ARM_RETURN : angle > ARM_FRONT;
   };
   return ([["arm-l", pose.overL], ["arm-r", pose.overR]] as const)
-    .filter(([part, layer]) => (layer === 0 ? isRaised(part === "arm-r") : layer > 0))
+    // 뒷모습에서 얼굴 쪽으로 든 팔은 머리에 가린다.
+    .filter(([part, layer]) => (layer === 0 ? !figure.isBack && isRaised(part === "arm-r") : layer > 0))
     .sort(([, a], [, b]) => a - b)
     .map(([part]) => part);
 };
+
+/** 뒤에서 보면 배 앞에 든 것이 몸에 가린다. 그때는 두 팔을 그 물건과 함께 몸통보다 먼저 그린다 */
+const hidesFront = (figure: IFigure) => figure.isBack && figure.arms[0] === "front";
+/** 그 팔을 몸통보다 먼저 그리는지. 그러면 팔이 붙은 선은 몸통의 가장자리가 된다 */
+export const isArmBehind = (figure: IFigure, pose: IPose, isRight: boolean) => hidesFront(figure) || !!armTurnOf(pose, isRight, figure.isBack).isFar;
 
 /** 그릴 부위 하나. at은 IFigure의 live에서의 차례고, 둘로 나눈 바지에는 없다 */
 export interface ILayer {
@@ -610,25 +627,28 @@ export interface ILayer {
 /** 몸이 돌아선 만큼 부위를 그리는 차례를 바꾼다. 먼 팔, 먼 다리, 가까운 다리, 몸통, 가까운 팔 순서로 겹친다. GPU와 canvas 2D가 같이 쓴다 */
 export const stackOf = (figure: IFigure, pose: IPose): ILayer[] => {
   const groups: ILayer[] = figure.live.map((group, at) => ({ ...group, at }));
-  const isFarRight = armTurnOf(pose, true).isFar;
+  const isFarRight = armTurnOf(pose, true, figure.isBack).isFar;
+  const hidden = hidesFront(figure) ? groups.filter(({ part }) => part === "arm-l" || part === "arm-r" || part === "front") : [];
+  if (hidden.length > 0) groups.splice(0, groups.length, ...hidden, ...groups.filter(each => !hidden.includes(each)));
   if (isFarRight === undefined || figure.isCollapsed) return groups;
   const [far, near] = isFarRight ? ["r", "l"] : ["l", "r"];
   const isOn = (...parts: string[]) => groups.filter(({ part }) => parts.includes(part));
   const halves = pose.sit > 0.01 || pose.kneel > 0.01 ? [] : figure.halves();
   const half = (side: string) => halves.filter(({ part }) => part === `bottom-${side}`);
-  const moved = new Set(["arm-l", "arm-r", `held-${far}`, "leg-l", "leg-r", ...(halves.length > 0 ? ["bottom"] : [])]);
+  const moved = new Set([...(hidden.length > 0 ? ["front"] : []), "arm-l", "arm-r", `held-${far}`, `ear-${far}`, "leg-l", "leg-r", ...(halves.length > 0 ? ["bottom"] : [])]);
   const rest = groups.filter(({ part }) => !moved.has(part));
   const behind = rest.findLastIndex(({ part }) => part === "back-effect" || part === "hair-back" || part === "hood-back") + 1;
   const chest = rest.findLastIndex(({ part }) => part === "torso") + 1;
   return [
     ...rest.slice(0, behind),
-    ...isOn(`arm-${far}`, `held-${far}`),
+    ...(hidden.length > 0 ? hidden : isOn(`arm-${far}`, `held-${far}`)),
+    ...isOn(`ear-${far}`),
     ...isOn(`leg-${far}`),
     ...half(far!),
     ...isOn(`leg-${near}`),
     ...half(near!),
     ...rest.slice(behind, chest),
-    ...isOn(`arm-${near}`),
+    ...(hidden.length > 0 ? [] : isOn(`arm-${near}`)),
     ...rest.slice(chest),
   ];
 };
@@ -641,7 +661,7 @@ export type TClaspLayer = "far" | "near" | "body";
  * 뒤에 선 사람부터 [앞사람의 먼 팔, 뒷사람, 앞사람의 나머지, 뒷사람의 가까운 팔] 순서로 그리면 두 사람의 팔이 서로의 등을 감는다
  */
 export const claspedArmOf = (figure: IFigure, pose: IPose, layer: "far" | "near") => {
-  const isFarRight = armTurnOf(pose, true).isFar;
+  const isFarRight = armTurnOf(pose, true, figure.isBack).isFar;
   if (!pose.isClasping || isFarRight === undefined || !figure.limb) return undefined;
   return isFarRight === (layer === "far") ? "r" : "l";
 };
@@ -724,6 +744,7 @@ interface ILegPose {
   /** 골반이 돌아간 방향과 그때 이 다리가 오른다리인지 */
   turn: number;
   isRight: boolean;
+  isBack: boolean;
   roll: number;
   /** 기운 몸에서 신발만 되세우는 각. 돌아서서 몸을 숙여도 신발 바닥은 바닥과 나란하다 */
   level: number;
@@ -734,13 +755,13 @@ interface ILegPose {
  * knee가 0이면 무릎을 이쪽으로 들어 허벅지가 짧아 보이고, -1이나 1이면 그쪽 옆으로 굽힌다.
  * 돌려준 함수의 top은 다리가 시작되는 골반에서 그 점이 놓인 자리다
  */
-const legOf = ({ foot, knee, turn, isRight, roll, level }: ILegPose) => {
+const legOf = ({ foot, knee, turn, isRight, isBack, roll, level }: ILegPose) => {
   const { side, size } = turnedOf(turn);
   const inward = legIn(turn);
   const toe = isRight ? -side : side;
   const sole = shoeOf(size, toe, roll);
   const hip = { x: HIP.x + M.hipX * inward, y: HIP.y };
-  const ankle = { x: ANKLE.x + M.ax * inward + foot.x + sole.ankle.x, y: ANKLE.y + foot.y + footShift(turn, isRight).y + sole.ankle.y };
+  const ankle = { x: ANKLE.x + M.ax * inward + foot.x + sole.ankle.x, y: ANKLE.y + foot.y + footShift(turn, isRight, isBack).y + sole.ankle.y };
   const lift = Math.max(0, ANKLE.y - ankle.y);
   const [dx, dy] = [ankle.x - hip.x, ankle.y - hip.y];
   const far = Math.hypot(dx, dy);
@@ -812,8 +833,10 @@ const settlerOf = (pose: IPose, place: IPlace, { isStanding, isBowed, boil }: { 
 };
 
 /** 그 높이의 몸통이 돌아간 만큼 x를 옮기는 함수 */
-const turnerOf = (girth: IGirth, pose: IPose, hipTurn: number) => {
-  const [chest, hips] = [turnedOf(pose.turn + pose.twist), turnedOf(hipTurn)];
+const turnerOf = (girth: IGirth, pose: IPose, hipTurn: number, isBack: boolean) => {
+  // 등은 몸이 향하는 쪽의 반대로 밀린다.
+  const way = isBack ? -1 : 1;
+  const [chest, hips] = [turnedOf((pose.turn + pose.twist) * way), turnedOf(hipTurn * way)];
   return (x: number, y: number) => {
     const half = halfAt(girth, y);
     const up = ramp(M.yh, M.ys + 10, y);
@@ -825,7 +848,7 @@ const turnerOf = (girth: IGirth, pose: IPose, hipTurn: number) => {
 /** 어깨와 골반이 따로 돈다. 앉거나 꿇은 하체는 접어 둔 그림이 정면뿐이라 돌리지 않는다 */
 const hipTurnOf = (pose: IPose) => (pose.turn - pose.twist) * (1 - Math.max(clamp(pose.sit, 0, 1), clamp(pose.kneel, 0, 1)));
 /** 고개를 돌릴 때 가슴이 조금 따라가는 거리 */
-const chestYaw = (pose: IPose, x: number, y: number) => pose.yaw * 1.6 * Math.sqrt(Math.max(0, 1 - ((x - 100) / (M.sw * 1.2)) ** 2)) * ramp(M.yc - 4, M.ys + 2, y);
+const chestYaw = (pose: IPose, isBack: boolean, x: number, y: number) => pose.yaw * (isBack ? -1.6 : 1.6) * Math.sqrt(Math.max(0, 1 - ((x - 100) / (M.sw * 1.2)) ** 2)) * ramp(M.yc - 4, M.ys + 2, y);
 
 /** 두 손으로 든 것이 놓이는 거리. 가슴이나 입 앞에 있어서 도는 쪽으로 나간다 */
 const bothShiftOf = (figure: IFigure, pose: IPose): IPoint | undefined => {
@@ -862,7 +885,7 @@ const FAR_SPAN = 0.4;
 export const armOf = (figure: IFigure, pose: IPose, isRight: boolean): IArm | undefined => {
   const { limb } = figure;
   if (!limb) return undefined;
-  const { turn, inward, hang, isFar } = armTurnOf(pose, isRight);
+  const { turn, inward, hang, isFar } = armTurnOf(pose, isRight, figure.isBack);
   const kind = figure.arms[isRight ? 1 : 0];
   const shoulder = { x: SHOULDER.x + inward, y: SHOULDER.y };
   const [angle, reach, fold, fore, grip] = isRight ? [pose.armR, pose.reachR, pose.foldR, pose.foreR, pose.gripR] : [pose.armL, pose.reachL, pose.foldL, pose.foreL, pose.gripL];
@@ -892,11 +915,11 @@ export const armOf = (figure: IFigure, pose: IPose, isRight: boolean): IArm | un
     const long = Math.hypot(fist.x - elbow.x, fist.y - elbow.y) || 1;
     return heldBones(shoulder, elbow, { x: fist.x + ((elbow.x - fist.x) * FIST_LONG) / long, y: fist.y + ((elbow.y - fist.y) * FIST_LONG) / long });
   };
-  const turner = turn === 0 && pose.turn === 0 ? undefined : turnerOf(figure.girths().torso, pose, hipTurnOf(pose));
+  const turner = turn === 0 && pose.turn === 0 ? undefined : turnerOf(figure.girths().torso, pose, hipTurnOf(pose), figure.isBack);
   const placed = (point: IPoint): IPoint => {
     const own = isRight ? 200 - point.x : point.x;
     const turned = turner ? turner(own, point.y) : own;
-    const x = turned + chestYaw(pose, turned, point.y);
+    const x = turned + chestYaw(pose, figure.isBack, turned, point.y);
     return { x: isRight ? 200 - x : x, y: point.y };
   };
   const waist = limb.hole.pit.y + SIDE_BELOW;
@@ -914,10 +937,12 @@ export const armPlacer = (pose: IPose, place: IPlace, isRight: boolean) => {
 /** 부위의 제어점을 자세에 맞춰 옮긴 뒤 화면에 놓는다 */
 export const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace): TWarp => {
   const isHead = HEAD_PARTS.has(part) && !figure.isCollapsed;
-  const depth = DEPTH[part] ?? 0;
+  // 뒤통수는 고개를 돌리는 쪽의 반대로 밀린다.
+  const depth = (DEPTH[part] ?? 0) * (figure.isBack ? -1 : 1);
   const tiltCos = Math.cos(pose.tilt);
   const tiltSin = Math.sin(pose.tilt);
   const isBackHair = part === "hair-back" || part === "hair-tie";
+  const isEar = part === "ear" || part === "ear-l" || part === "ear-r";
   const isSat = part.startsWith("sat");
   const isKnelt = part.startsWith("knelt");
   const isLeg = part === "leg-l" || part === "leg-r" || part === "sat-l" || part === "sat-r";
@@ -935,7 +960,7 @@ export const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace
   const isTurned = (chestTurn !== 0 || hipTurn !== 0) && !figure.isCollapsed;
   const [hips, heading] = [turnedOf(hipTurn), turnedOf(pose.turn + pose.headTurn)];
   const isTorso = part === "torso" || part.endsWith("-torso");
-  const turnedX = isTurned && (isCloth || part === "neck") ? turnerOf(figure.girths()[isCloth && part !== "torso" ? "bottom" : "torso"], pose, hipTurn) : (x: number) => x;
+  const turnedX = isTurned && (isCloth || part === "neck") ? turnerOf(figure.girths()[isCloth && part !== "torso" ? "bottom" : "torso"], pose, hipTurn, figure.isBack) : (x: number) => x;
   const arms = figure.isCollapsed ? [] : isArm ? [armOf(figure, pose, isRight)!] : isTorso ? [armOf(figure, pose, false)!, armOf(figure, pose, true)!] : [];
   const armTurn = armTurnOf(pose, isRight);
   const hand = HANDS[figure.arms[isRight ? 1 : 0]];
@@ -949,8 +974,8 @@ export const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace
   const itemCos = Math.cos(itemAngle);
   const itemSin = Math.sin(itemAngle);
   const movedLegs = [
-    legOf({ foot: pose.legL, knee: pose.kneeL, turn: hipTurn, isRight: false, roll: pose.rollL, level: -place.angle }),
-    legOf({ foot: { x: -pose.legR.x, y: pose.legR.y }, knee: -pose.kneeR, turn: hipTurn, isRight: true, roll: pose.rollR, level: place.angle }),
+    legOf({ foot: pose.legL, knee: pose.kneeL, turn: hipTurn, isRight: false, isBack: figure.isBack, roll: pose.rollL, level: -place.angle }),
+    legOf({ foot: { x: -pose.legR.x, y: pose.legR.y }, knee: -pose.kneeR, turn: hipTurn, isRight: true, isBack: figure.isBack, roll: pose.rollR, level: place.angle }),
   ] as const;
   /** 그 자리의 점이 한쪽 다리를 따라 옮겨 가는 거리. 앉으면 허벅지가 이쪽을 향해서 무릎을 굽히지 않고 발만큼 통째로 옮긴다 */
   const shiftOf = (isRightLeg: boolean, x: number, y: number): IPoint => {
@@ -1040,7 +1065,7 @@ export const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace
         // 꿇은 자락은 바닥과 무릎에 눌려서 흔들리지 않는다.
         const sway = isKnelt ? 0 : isSat ? ramp(M.yh + 3, seatedY(M.yk - 8), restY) : ramp(M.yh + 3, M.yk - 8, restY) * (1 - kneel);
         if (figure.isSkirt || part.endsWith("torso")) x += pose.skirt * 0.6 * sway;
-        x += chestYaw(pose, x, y);
+        x += chestYaw(pose, figure.isBack, x, y);
       }
       for (const [i, arm] of isTorso ? arms.entries() : []) {
         const pull = pullOf(arm, i === 1 ? 200 - restX : restX, restY);
@@ -1056,8 +1081,9 @@ export const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace
         y += (NECK.y + hx * tiltSin + hy * tiltCos + pose.headY - y) * up;
       }
       if (isHead) {
-        if (isTurned) x = aroundHead(part, x, y, heading);
-        if (part === "ear") x += (x < 100 ? Math.min(0, pose.yaw) * -3 : -Math.max(0, pose.yaw) * 3) + pose.yaw * 0.5;
+        if (isTurned) x = figure.isBack ? behindHead(part, x, y, heading, figure.showsEars) : aroundHead(part, x, y, heading);
+        if (isEar && figure.isBack) x -= pose.yaw * 1.5;
+        else if (isEar) x += (x < 100 ? Math.min(0, pose.yaw) * -3 : -Math.max(0, pose.yaw) * 3) + pose.yaw * 0.5;
         else {
           // 모자에 눌린 정수리 머리는 모자와 같이 밀려야 모자 밖으로 삐져나오지 않는다.
           const under = isBackHair && figure.isCovered ? ramp(HAT_BRIM + 12, HAT_BRIM, y) : 0;
@@ -1091,7 +1117,7 @@ export const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace
           // 옆으로만 들이면 어깨 앞의 머리가 가는 줄 하나로 매달려 보여서, 턱 아래는 길이도 줄인다.
           y -= Math.max(0, y - M.chin + 4) * 0.95 * k * ramp(-M.a * 0.6, -M.a * 0.3, out);
         }
-        if (isBackHair) {
+        if (isBackHair || part === "hair-rear") {
           const free = ramp(M.chin - 10, M.chin + 55, y) + ramp(13, 2, y) * 0.6;
           x += pose.hairX * free;
           y += pose.hairY * free;
@@ -1117,7 +1143,7 @@ export const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace
 
 /** 이보다 작은 조각은 머리 그늘을 받을 만한 면이 아니다 */
 const BODY_AREA = 60;
-/** 머리가 몸에, 앞머리가 이마에 드리우는 그늘이 내려오는 폭과 색. GPU의 부위 그늘(gpu/figure.ts의 CASTS)과 맞춘다 */
+/** 머리가 몸에(뒷모습에서는 뒷머리가 등에), 앞머리가 이마에 드리우는 그늘이 내려오는 폭과 색. GPU의 부위 그늘(gpu/figure.ts의 CASTS)과 맞춘다 */
 const HEAD_CAST = 2.2;
 const FRINGE_CAST = 1.8;
 const HEAD_CAST_COLOR = "rgba(48, 38, 82, 0.14)";
@@ -1195,6 +1221,16 @@ export const drawFigure = (ctx: CanvasRenderingContext2D, figure: IFigure, pose:
     const warp = warpOf(isShut ? "eye-line" : part, figure, pose, place);
     const drawn = (isShut ? figure.lids : inks).map(ink => ({ ink, path: pathOf(ink, warp) }));
 
+    if (part === "hair-rear" || part === "hood-rear") {
+      ctx.save();
+      const [body, hair] = [new Path2D(), new Path2D()];
+      for (const path of bodyPaths) body.addPath(path);
+      for (const { ink, path } of drawn) if (ink.fill && !ink.clip) hair.addPath(movedBy(path, 0, HEAD_CAST * scale));
+      ctx.clip(body);
+      ctx.fillStyle = HEAD_CAST_COLOR;
+      ctx.fill(hair);
+      ctx.restore();
+    }
     if (part === "head" && figure.head) {
       // 몸통과 목을 다 그린 뒤, 머리를 그리기 전에 얹는다.
       ctx.save();
@@ -1266,7 +1302,7 @@ export const drawFigure = (ctx: CanvasRenderingContext2D, figure: IFigure, pose:
     ctx.save();
     drawStrokes(ctx, side, putArm, scale);
     fillAll();
-    drawStrokes(ctx, armTurnOf(pose, isRight).isFar ? upper : [...seam, ...upper], putArm, scale);
+    drawStrokes(ctx, isArmBehind(figure, pose, isRight) ? upper : [...seam, ...upper], putArm, scale);
     if (isOverlapped(arm)) {
       ctx.save();
       const shape = new Path2D();
@@ -1302,7 +1338,7 @@ export const drawFigure = (ctx: CanvasRenderingContext2D, figure: IFigure, pose:
     drawGroup((at === undefined ? undefined : seated.get(at)) ?? group);
     if (group.part !== "torso" || hasChest) continue;
     hasChest = true;
-    for (const [arm, isRight] of [[left, false], [right, true]] as const) if (arm && armTurnOf(pose, isRight).isFar) drawStrokes(ctx, strokesOf(arm).seam, armPlacer(pose, place, isRight), scale);
+    for (const [arm, isRight] of [[left, false], [right, true]] as const) if (arm && isArmBehind(figure, pose, isRight)) drawStrokes(ctx, strokesOf(arm).seam, armPlacer(pose, place, isRight), scale);
   }
   for (const part of inFront) if (isShown(part)) drawArm(part);
   ctx.globalAlpha = 1;

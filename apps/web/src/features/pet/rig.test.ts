@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { armTo, figureOf, frontArmsOf, handTo, palmOf, restPose, seatedPartsOf, toRest, toStage, warpOf, type IPlace, type IPose } from "./rig";
+import { armTo, figureOf, frontArmsOf, handTo, palmOf, rearOf, restPose, seatedPartsOf, stackOf, toRest, toStage, warpOf, type IPlace, type IPose } from "./rig";
 import { ARM_POSES, CX, EYE, GROUND, HANDS, KNEEL_DROP, M, SEAT_DROP, SHOULDER } from "./body.js";
 import { boxOf, type IInk } from "./ink";
 import * as parts from "./parts.js";
@@ -340,6 +340,59 @@ describe("rig", () => {
     expect(seated.map(({ part }) => part)).toEqual(expect.arrayContaining(["sat-l", "sat-r", "sat-bottom"]));
     const standing = figure.groups.find(({ part }) => part === "leg-l")!;
     expect(boxOf(seated.find(({ part }) => part === "sat-l")!.inks).bottom).toBeCloseTo(boxOf(standing.inks).bottom - SEAT_DROP, 0);
+  });
+});
+
+describe("뒷모습", () => {
+  const LONG: ICharacterSpec = { ...SPEC, back: ["twintail", "#3a312b"], glasses: ["round", "#3a312b"], right: ["icecream", "#e8695a"] };
+  const FACE_PARTS = ["cheek", "eye", "eye-line", "mouth", "glasses", "brow", "hair-front", "hood-front", "lids"];
+
+  it("고를 수 있는 것을 모두 얼굴 없이 그리고, 두 팔과 머리와 몸통이 있다", () => {
+    const named = (table: Record<string, unknown>, slot: "hat" | "top" | "bottom" | "back" | "both") => Object.keys(table).flatMap(name => [undefined, "#88aa44"].map(accent => ({ ...SPEC, [slot]: [name, "#e8695a", accent] }) as ICharacterSpec));
+    const specs: ICharacterSpec[] = [
+      ...Object.keys(parts.HAIR_FRONT).flatMap(front => Object.keys(parts.HAIR_BACK).map((back): ICharacterSpec => ({ ...SPEC, hair: [front, "#3a312b"], back: [back, "#3a312b"] }))),
+      ...named(parts.HAT, "hat"),
+      ...named(parts.TOP, "top"),
+      ...named(parts.TOP, "top").map((spec): ICharacterSpec => ({ ...spec, bottom: ["overall", "#5b6b8c"] })),
+      ...named(parts.BOTTOM, "bottom"),
+      ...named(parts.FRONT, "both"),
+      { ...SPEC, barefoot: true, hat: ["towel", "#fff7ea"], top: ["bare"], bottom: ["towel", "#fff7ea"] },
+      { ...SPEC, barefoot: true, top: ["towelwrap", "#fff7ea"], bottom: ["none"] },
+    ];
+    for (const spec of specs) {
+      const svg = parts.character(rearOf(spec));
+      expect(svg, JSON.stringify(spec)).not.toMatch(/undefined|NaN/);
+      const names = [...svg.matchAll(/data-part="([^"]+)"/g)].map(([, name]) => name!);
+      for (const part of ["head", "torso", "arm-l", "arm-r", "leg-l", "leg-r"]) expect(names.filter(name => name === part), `${part} ${JSON.stringify(spec)}`).toHaveLength(1);
+      expect(names.filter(name => FACE_PARTS.includes(name)), JSON.stringify(spec)).toEqual([]);
+    }
+  }, 30_000);
+
+  it("오른손에 든 것은 뒤에서 보면 화면 왼쪽에 있고, 표정이 바뀌어도 같은 그림을 쓴다", () => {
+    const figure = figureOf(rearOf(LONG));
+    const names = figure.groups.map(({ part }) => part);
+    expect(names).toContain("held-l");
+    expect(names).not.toContain("held-r");
+    expect(figure.lids).toEqual([]);
+    expect(figureOf(rearOf({ ...LONG, eyes: "smile", mouth: "open" }))).toBe(figure);
+  });
+
+  it("오른쪽으로 돌아서면 앞모습은 왼팔이, 뒷모습은 오른팔이 몸통 앞에 온다", () => {
+    const orderOf = (spec: ICharacterSpec) => {
+      const names = stackOf(figureOf(spec), { ...restPose(), turn: 0.8 }).map(({ part }) => part);
+      return ["arm-l", "arm-r"].map(arm => names.indexOf(arm) > names.indexOf("torso"));
+    };
+    expect(orderOf(SPEC)).toEqual([true, false]);
+    expect(orderOf(rearOf(SPEC))).toEqual([false, true]);
+  });
+
+  it("두 손으로 든 것은 몸통보다 먼저 그린다", () => {
+    const spec = rearOf({ ...SPEC, both: ["camera", "#3a312b"] });
+    for (const turn of [0, 0.8, -0.8]) {
+      const names = stackOf(figureOf(spec), { ...restPose(), turn }).map(({ part }) => part);
+      for (const part of ["front", "arm-l", "arm-r"]) expect(names.indexOf(part), `${part} ${turn}`).toBeLessThan(names.indexOf("torso"));
+      expect(names.filter(part => part === "front")).toHaveLength(1);
+    }
   });
 });
 
