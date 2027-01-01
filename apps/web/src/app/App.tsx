@@ -490,7 +490,7 @@ const AppBody = () => {
       case "decide":
         return <DecideList archived={route.archived} partnerName={partner.nickname} colors={colors} />;
       case "balance":
-        return <BalancePage view={route.view} myName={user.nickname} partnerName={partner.nickname} colors={colors} />;
+        return <BalancePage view={route.view} myId={user.id} myName={user.nickname} partnerName={partner.nickname} colors={colors} />;
       case "bucket":
         return <BucketList partnerName={partner.nickname} colors={colors} focusItemId={route.item} />;
       case "calendar":
@@ -656,7 +656,7 @@ const AppBody = () => {
             renderPage(me, route)
           )}
           {me.partner && me.couple && !isWorking && (
-            <PokeWatcher partnerName={me.partner.nickname} isQuiet={me.quietMode ?? false} muted={me.pushMuted?.includes("poke") ?? false} />
+            <PokeWatcher myId={me.user.id} partnerName={me.partner.nickname} isQuiet={me.quietMode ?? false} muted={me.pushMuted?.includes("poke") ?? false} />
           )}
           {me.partner && me.couple && !isWorking && (
             <SuperPokeWatcher partnerName={me.partner.nickname} isQuiet={me.quietMode ?? false} muted={me.pushMuted?.includes("poke") ?? false} />

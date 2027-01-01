@@ -509,7 +509,7 @@ export const ChatPage = ({
       {opened?.name === "sheet" && (
         <ChatSheet
           waiting={me.waitingQuestions}
-          hasBalanceNews={hasBalanceNews(games, readBalanceSeen())}
+          hasBalanceNews={hasBalanceNews(games, readBalanceSeen(me.user.id))}
           effect={effect}
           onPickPhotos={() => photoInputRef.current?.click()}
           onRecord={() => setIsRecording(true)}

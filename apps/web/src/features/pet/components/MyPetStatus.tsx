@@ -182,6 +182,7 @@ export const MyPetStatus = ({
   makeover,
   isQuiet,
   meetAt,
+  myId,
   myName,
   petName,
   partnerName,
@@ -203,6 +204,7 @@ export const MyPetStatus = ({
   isQuiet: boolean;
   /** 상대가 만나기에 와 있으면 그 장소 */
   meetAt?: string | null;
+  myId: string;
   myName: string;
   /** 상대가 지어 준 내 캐릭터 이름 */
   petName?: string | null;
@@ -222,7 +224,7 @@ export const MyPetStatus = ({
   /** 살금살금 모드라 답하지 못하고 미뤄 둔 꾸미기. 다음에 들어오면 다시 알린다 */
   const [putOffAt, setPutOffAt] = useState<string>();
   const moodInfo = moodInfoOf(mood?.mood);
-  const { news, confirm: confirmReplies } = useReplyNews(mood);
+  const { news, confirm: confirmReplies } = useReplyNews(myId, mood);
   const isLow = !!bottomedGaugeOf(stats);
   const isWaiting = isLow && !moodInfo && !isDelighted;
   const partnerIs = josa(partnerName, "이", "가");

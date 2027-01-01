@@ -19,21 +19,23 @@ import { WaitingList } from "./WaitingList";
 
 export const BalancePage = ({
   view,
+  myId,
   myName,
   partnerName,
   colors,
 }: {
   /** 없으면 고르는 칸이다 */
   view?: TBalanceView;
+  myId: string;
   myName: string;
   partnerName: string;
   colors: { mine: string; partner: string };
 }) => {
   const gamesQuery = useBalanceGames();
   const answerMutation = useAnswerBalanceGameMutation();
-  const [skipped, rememberSkipped] = useSkippedGames();
-  const [seenAt, rememberSeenAt] = useSeenResultAt();
-  const [seenTurns, rememberSeenTurns] = useSeenTurns();
+  const [skipped, rememberSkipped] = useSkippedGames(myId);
+  const [seenAt, rememberSeenAt] = useSeenResultAt(myId);
+  const [seenTurns, rememberSeenTurns] = useSeenTurns(myId);
   const isActive = useIsScreenActive();
   const [currentId, setCurrentId] = useState<string>();
   const me = { name: myName, color: colors.mine };

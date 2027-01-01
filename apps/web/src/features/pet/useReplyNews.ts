@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { ownKeyOf } from "@/shared/lib/ownKey";
 import { storage } from "@/shared/lib/storage";
 import type { IPetMood, TPetMoodReply } from "./api";
 
@@ -16,12 +17,12 @@ export const freshRepliesOf = (mood: IPetMood | null | undefined, seen: ISeenRep
   (mood?.replies ?? []).filter(reply => seen?.at !== mood?.at || !seen?.replies.includes(reply));
 
 /** 내가 고른 상태에 상대가 보낸 답 가운데 새로 온 것 */
-export const useReplyNews = (mood: IPetMood | null | undefined) => {
-  const [seen, setSeen] = useState(() => storage.getJson<ISeenReplies>(SEEN_KEY));
+export const useReplyNews = (myId: string, mood: IPetMood | null | undefined) => {
+  const [seen, setSeen] = useState(() => storage.getJson<ISeenReplies>(ownKeyOf(SEEN_KEY, myId)));
   const confirm = () => {
     if (!mood?.replies) return;
     const next = { at: mood.at, replies: mood.replies };
-    storage.setJson(SEEN_KEY, next);
+    storage.setJson(ownKeyOf(SEEN_KEY, myId), next);
     setSeen(next);
   };
   return { news: freshRepliesOf(mood, seen), confirm };

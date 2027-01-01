@@ -73,6 +73,7 @@ const HINT_BUBBLE_MS = 4500;
 
 /** loadedAt은 pet을 받은 시각이다. 서버가 준 남은 초를 이 시각부터 화면에서 센다 */
 export const PetGame = ({
+  myId,
   pet,
   loadedAt,
   partnerName,
@@ -92,6 +93,7 @@ export const PetGame = ({
   startTab,
   startItems = [],
 }: {
+  myId: string;
   pet: IPet;
   loadedAt: number;
   partnerName: string;
@@ -528,6 +530,7 @@ export const PetGame = ({
         <ModeFrame label={panel.label} phase={phase}>
           {panel.mode === "shop" ? (
             <ShopPanel
+              myId={myId}
               spec={saved}
               home={savedHome}
               mine={mineLook}

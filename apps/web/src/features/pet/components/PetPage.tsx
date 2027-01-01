@@ -226,6 +226,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
       <h1 className="sr-only">{view === "mine" ? "내 캐릭터" : `${pet?.name || partnerName} 키우기`}</h1>
       {pet && view === "mine" && mine ? (
         <MyPetStatus
+          myId={me.user.id}
           character={withGender(sanitizeCharacter(mine.character), mine.gender)}
           isEmpty={mine.gender == null}
           home={furnishedOf(sanitizeHome(mine.home), mine.homeItems)}
@@ -247,6 +248,7 @@ export const PetPage = ({ me, startMine = false }: { me: IMe; startMine?: boolea
         <GenderSetup partnerName={partnerName} swapPrice={pet.genderSwapPrice} topBar={topBar} onPicked={() => setAsksName(true)} />
       ) : pet ? (
         <PetGame
+          myId={me.user.id}
           pet={pet}
           loadedAt={petQuery.dataUpdatedAt}
           partnerName={partnerName}

@@ -54,6 +54,7 @@ export interface IShopStart {
  * 산 것은 내가 키우는 상대 캐릭터에, 선물은 상대가 키우는 내 캐릭터에 들어간다
  */
 export const ShopPanel = ({
+  myId,
   spec,
   home,
   mine,
@@ -73,6 +74,7 @@ export const ShopPanel = ({
   rename,
   genderSwap,
 }: IShopExtras & {
+  myId: string;
   spec: ICharacterSpec;
   home: IHome;
   /** 상대가 키우는 내 캐릭터와 방. 선물할 것은 여기에 입혀 보여 준다 */
@@ -110,7 +112,7 @@ export const ShopPanel = ({
   const { kinds, kind, sections } = tab
     ? browseTab(shop, tab, owned, { isUnownedOnly: isUnownedOnly && !!tab.kinds, kind: kindChoice, last: ownedBefore })
     : { kinds: [], kind: undefined, sections: [] };
-  const { newIds, markSeen } = useNewShopItems(shop, tab);
+  const { newIds, markSeen } = useNewShopItems(myId, shop, tab);
   const categories: ICategory[] = [
     ...SHOP_TABS.map(each => ({
       label: each.label,
