@@ -1,7 +1,5 @@
-import { ACT_BEAT, FIVE_AT, HUG_AT, KISS_AT, PAT_FROM } from "@/features/pet/actor";
 import { petSound } from "@/features/pet/sound/player";
 import type { TSound } from "@/features/pet/sound/recipes";
-import type { TDuo } from "./meetStage";
 import { missedCardsOf, outcomeOf, pairsOf, type IMinigame } from "./minigame";
 import { COUNT_MS, endDelayOf, freshRoundOf, isMatched, matchesOf, SAME_ROUNDS } from "./pickGame";
 import type { IToy, TToyKind } from "./venues";
@@ -12,7 +10,6 @@ import type { IToy, TToyKind } from "./venues";
  */
 
 export type TMeetCue =
-  | TDuo
   | "travel"
   | "seat"
   | "open"
@@ -52,6 +49,8 @@ interface ICue {
 
 /** 상대가 놀 것을 쓰는 소리의 음량 */
 const MATE_ACT = 0.5;
+/** 상대가 청해서 둘이 하는 동작의 음량 */
+const MATE_DUO = 0.6;
 /** 버튼이나 놀 것을 연타해도 같은 소리는 이 간격으로만 낸다(ms) */
 const GAP_MS = 250;
 
@@ -60,11 +59,6 @@ export const MEET_CUES: Record<TMeetCue, ICue> = {
   seat: { sound: "tap" },
   open: { sound: "tap" },
   soak: { sound: "splash" },
-  // delay는 몸이나 손이 닿는 때다. 둘이 하는 동작은 ACT_BEAT만큼 서 있다가 시작한다.
-  embrace: { sound: "cuddle", mate: 0.6, delay: ACT_BEAT + HUG_AT },
-  kiss: { sound: "smooch", mate: 0.6, delay: ACT_BEAT + KISS_AT },
-  stroke: { sound: "cuddle", mate: 0.6, delay: ACT_BEAT + PAT_FROM },
-  five: { sound: "clap", mate: 0.6, delay: ACT_BEAT + FIVE_AT },
   hold: { sound: "cuddle", mate: 0.6 },
   letGo: { sound: "tap" },
   say: { sound: "speak", mate: 0.7 },
@@ -134,8 +128,11 @@ export const toySoundOf = ({ id, kind }: Pick<IToy, "id" | "kind">): TSound => T
 export const playToySound = (toy: Pick<IToy, "id" | "kind">, isUndo: boolean, by: TActorSide = "me") => petSound.play(isUndo ? "tap" : toySoundOf(toy), 0, { gapMs: GAP_MS, loudness: by === "me" ? 1 : MATE_ACT });
 
 /** 안무가 손짓에 맞춰 내는 소리. 달걀을 두 번 두드리는 것처럼 잇달아 나는 것은 그대로 둔다 */
-export const playRoutineSound = (sound: TSound, { loudness = 1, step = 0 }: { loudness?: number; step?: number } = {}, by: TActorSide = "me") =>
-  petSound.play(sound, step, { gapMs: 60, loudness: loudness * (by === "me" ? 1 : MATE_ACT) });
+export const playRoutineSound = (sound: TSound, { loudness = 1, step = 0 }: { loudness?: number; step?: number } = {}, by: TActorSide = "me", mate = MATE_ACT) =>
+  petSound.play(sound, step, { gapMs: 60, loudness: loudness * (by === "me" ? 1 : mate) });
+
+/** 둘이 하는 동작에서 몸이나 손이 닿을 때 내는 소리. 때는 actor.ts가 정한다 */
+export const playDuoSound = (sound: TSound, options: { loudness?: number; step?: number } | undefined, by: TActorSide) => playRoutineSound(sound, options, by, MATE_DUO);
 
 /** afterMs는 화면이 고른 것을 펼치는 때에 맞춰 미루는 시간(ms)이다 */
 type TMinigameCue = readonly [cue: TMeetCue, by: TActorSide, afterMs?: number];

@@ -20,7 +20,7 @@ import { KEEPSAKES, type IKeepsakeCounts, type TKeepsakeKind } from "./keepsakes
 import type { TSky } from "@/features/pet/stageRoom";
 import { createMeetPainter, TITLE_DELAY, type IMeetFrame, type IMeetGpu, type IShownActor } from "./meetPainter";
 import { createMateCue } from "./mateCue";
-import { playMeetSound, playRoutineSound, playToySound } from "./meetSound";
+import { playDuoSound, playMeetSound, playRoutineSound, playToySound } from "./meetSound";
 import { routineOf } from "./routines";
 import { besideCan, holdsCan } from "./routines/farm";
 import { rollBall } from "./routines/ball";
@@ -402,6 +402,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     emit: marks.emit,
     say: () => {},
     haptic: isMine ? events.onHaptic : () => {},
+    sound: (sound, options) => playDuoSound(sound, options, isMine ? "me" : "mate"),
     life: isMine || isMateLive ? undefined : scene.life,
     hasMusic: scene.hasMusic,
     showsBack: true,
@@ -721,7 +722,6 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     if (slot === undefined) return;
     mySeat = { seat, slot, isDown: false };
     me.sitAt({ x: seat.x + seat.slots[slot]!, ground: seat.ground, lift: seat.lift }, SIT_SECONDS);
-    playMeetSound("seat");
     events.onFlush();
   };
 
@@ -733,8 +733,6 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     const seat = soakSeatAt({ x: Math.round(me.x), ground: Math.round(me.ground) }, me);
     mySeat = { seat, slot: 0, isDown: false };
     me.sitAt({ x: seat.x, ground: seat.ground, lift: seat.lift }, SIT_SECONDS);
-    events.onHaptic("soft");
-    playMeetSound("soak");
     events.onFlush();
   };
 
@@ -1219,8 +1217,6 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         if (!isMateHere()) return;
         const variant = nextVariant(name);
         playDuo(name, me, mate, variant);
-        events.onHaptic("soft");
-        playMeetSound(name);
         events.onSend({ k: "duo", a: name, n: variant });
         events.onFlush();
         const care = DUO_CARE[name];
@@ -1270,11 +1266,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
         break;
       case "duo": {
         if (mySeat) standUp();
-        const start = () => {
-          playDuo(event.a, mate, me, event.n ?? 0);
-          events.onHaptic("soft");
-          playMeetSound(event.a, "mate");
-        };
+        const start = () => playDuo(event.a, mate, me, event.n ?? 0);
         // 상대 캐릭터는 받은 자리를 조금 늦게 따라와서, 다 온 뒤에 시작해야 떨어진 채로 안지 않는다.
         const to = mateLast && { x: mateLast.x, ground: mateLast.g };
         const gap = to ? distanceOf(spotOf(mate), to) : 0;
@@ -1318,6 +1310,10 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     if (!held.isDown) {
       if (actor.isSeated) {
         held.isDown = true;
+        if (actor === me) {
+          events.onHaptic("soft");
+          playMeetSound(held.seat.kind === "bath" ? "soak" : "seat");
+        }
         if (held.seat.kind === "bath") for (let i = 0; i < 6; i++) marks.emit("bubble", actor.x + (i - 2.5) * 9, held.seat.ground - 10, { vx: (i - 2.5) * 34, vy: -90 - (i % 3) * 36, size: 0.45 + (i % 2) * 0.2 });
       }
       return true;

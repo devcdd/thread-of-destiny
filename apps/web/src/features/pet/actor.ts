@@ -65,6 +65,8 @@ export interface IWorld {
   emit: (mark: TMark, x: number, y: number, options?: { vx?: number; vy?: number; color?: string; size?: number }) => void;
   say: (line: string) => void;
   haptic: (kind: "light" | "medium" | "heavy" | "soft" | "rigid" | "selection") => void;
+  /** 둘이 하는 동작에서 몸이나 손이 닿을 때 낸다. 청한 쪽만 부르고, 없으면 조용하다 */
+  sound?: IScenery["sound"];
   /** 혼자 있을 때 할 일을 골라 준다. 없으면 거닐거나 둘러보기만 한다 */
   life?: ILife;
   /** 음악이 나오면 춤춘다 */
@@ -272,7 +274,7 @@ export const HUG_END = 2.5;
 export const KISS_AT = 0.5;
 const HUG_LIFT = 20;
 /** 들어 올린 상대를 내려놓는 때(초) */
-const HUG_DOWN = 2.26;
+export const HUG_DOWN = 2.26;
 /** 뛰어든 쪽에 밀려 휘청이는 폭 */
 const HUG_REEL = 7;
 /** 손을 잡고 걸을 때 둘이 떨어져 서는 거리. 팔을 내린 채로 두 손이 이 거리의 가운데에서 만난다 */
@@ -325,8 +327,8 @@ const PAT_EVERY = 0.34;
 /** 머리를 쓰는 빠르기(초당 각) */
 const RUB_PACE = 7.4;
 /** 볼을 잡는 때와 놓는 때(초) */
-const PINCH_AT = 0.42;
-const PINCH_OFF = 2.12;
+export const PINCH_AT = 0.42;
+export const PINCH_OFF = 2.12;
 /** 놀 것에 뻗는 손이 몸의 가운데에서 떨어지는 가장 짧은 거리 */
 const AIM_OUT = M.sw + 24;
 /** 볼을 잡는 손이 놓이는 자리. 상대의 가운데에서 내 쪽으로 잰 거리다 */
@@ -1667,6 +1669,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
           channels.stretch.v -= 0.7;
           channels.sway.v += side * 0.35;
           world.haptic("medium");
+          if (isLead) world.sound?.("cuddle");
           if (isLead) for (const out of [-1, 1]) world.emit("heart", at.x + side * (between / 2) * place.scale, at.y + 10 * place.scale, { vx: out * 90, vy: -150, size: 1 });
         }
         if (isLead && held > 0.5 && every(0.45, dt)) world.emit("heart", at.x + side * (between / 2 + (world.random() - 0.5) * 50) * place.scale, at.y - 14 * place.scale, { size: 0.7 + world.random() * 0.5 });
@@ -1679,6 +1682,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
           tempo.rise = [6, 0.8];
           target.sway = (isLead ? -side : side) * 0.085 * up + 0.05 * swing;
           if (isLead) {
+            if (passed(HUG_DOWN, dt)) world.sound?.("thud", { loudness: 0.35 });
             target.crouch = target.crouch * (1 - up) + 13 * dip + 7 * pulse(t, HUG_DOWN - 0.1, 0.34);
             target.headTurn *= 1 - 0.5 * up;
             break;
@@ -1761,6 +1765,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
           const spot = mateAt(KISS_SPOT[kind]!.x, KISS_SPOT[kind]!.y - 24);
           world.emit("heart", spot.x, spot.y, { vx: -side * 20, vy: -95, size: peck === KISS_AT ? 1.1 : 0.8 });
           world.haptic("soft");
+          world.sound?.("smooch", peck === KISS_AT ? {} : { loudness: 0.8, step: 1 });
           channels.stretch.v += 0.4;
         }
         // 떨어진 뒤에는 상대의 얼굴을 보며 몸을 꼰다.
@@ -1780,6 +1785,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         const press = Math.max(...pecks.map(peck => hold(peck - 0.05, peck + stay * 0.8, 0.07, 0.16)));
         tempo.turn = [3, 0.95];
         tuck = side * ease(near * 1.6);
+        for (const peck of pecks) if (passed(peck, dt)) world.haptic("soft");
         // 무릎과 허리를 다 굽혀도 이마가 높으면 무릎을 꿇는다.
         const over = kind === 1 ? GROUND - KISS_SPOT[1]!.y - (GROUND - MOUTH_Y) * taller - TIPTOE * taller - CROUCH - STOOP : 0;
         if (over > KNEEL_SLACK) {
@@ -1914,6 +1920,8 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
           target[farArm] = 0.18 * on;
           target[farFold] = 0.5 * on;
           if (passed(PINCH_AT, dt) || passed(PINCH_OFF, dt)) world.haptic("light");
+          if (passed(PINCH_AT, dt)) world.sound?.("cuddle");
+          if (passed(PINCH_OFF, dt)) world.sound?.("pop", { loudness: 0.7 });
           break;
         }
         const on = track(t, [[0.06, 0], [0.2, 1], [PAT_TO + 0.24, 1], [PAT_TO + 0.5, 0]]);
@@ -1936,11 +1944,18 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         // 남는 손은 허리 뒤로 가볍게 접어 둔다.
         target[farArm] = 0.2 * on;
         target[farFold] = 0.6 * on;
-        if (passed(PAT_FROM, dt)) world.haptic("light");
+        if (passed(PAT_FROM, dt)) {
+          world.haptic("light");
+          world.sound?.("cuddle");
+        }
         if (kind === 1 && t > PAT_FROM && t < PAT_TO && Math.floor(beat) !== Math.floor(beat - dt / PAT_EVERY)) {
           const hand = mateAt(PET_HAND.x, PET_HAND.y - 10);
           world.emit("sparkle", hand.x, hand.y, { size: 0.7, vy: -80 });
-          world.haptic("light");
+          // 첫 박은 손을 얹을 때라 위에서 이미 냈다.
+          if (beat >= 1) {
+            world.haptic("light");
+            world.sound?.("tap", { loudness: 0.5, step: Math.floor(beat) % 2 });
+          }
         }
         if (kind === 0 && on > 0.9 && every(0.46, dt)) world.emit("note", mateAt(PET_HAND.x, 0).x, mateAt(PET_HAND.x, 0).y, { size: 0.9 });
         break;
@@ -1971,6 +1986,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
           // 놓인 볼을 한 손으로 문지른다.
           const sore = hold(PINCH_OFF + 0.14, seconds - 0.12, 0.16, 0.12);
           reachTo({ x: 100 + side * (M.a * 0.8 + Math.sin(t * 16)), y: CHEEK[1] + 5 }, sore);
+          if (passed(PINCH_AT, dt) || passed(PINCH_OFF, dt)) world.haptic("light");
           if (passed(2.2, dt)) world.emit("heart", floatAt().x, aboveHead, { size: 1 });
           break;
         }
@@ -2004,6 +2020,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         target.sway = side * 0.012 * rub;
         target.stretch = (-0.02 - 0.02 * tap) * leaned;
         shut = leaned > 0.6;
+        if (passed(PAT_FROM, dt)) world.haptic("light");
         if (passed(PAT_TO + 0.14, dt)) {
           channels.stretch.v += 0.5;
           world.emit("heart", floatAt().x, aboveHead, { size: 1 });
@@ -2022,6 +2039,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
           channels.sway.v -= side * 0.5 * size;
           world.haptic(size > 1.2 ? "medium" : "light");
           if (!isLead) return;
+          world.sound?.("clap", { loudness: size > 1.2 ? 1 : 0.7 });
           const hit = toStage(place, 100 + (side * between) / 2, level(y));
           world.emit("pop", hit.x, hit.y, { vx: 0, vy: 0, size: size * 1.2 });
           // 맞닿은 손바닥 위에서 튀어 나가야 손을 가리지 않는다.
