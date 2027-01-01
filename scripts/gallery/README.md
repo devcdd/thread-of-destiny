@@ -39,6 +39,7 @@ pnpm gallery film motion --clips act-duet/embrace1   # 동작 하나를 실제 �
 | `furniture-home-room` | 각자의 집에 가구를 놓은 배치를 방째로 본 것. 원래 자리에 놓은 집과 끌어서 놓은 집, 앞으로 끌어올수록 커지는 정도가 나온다 |
 | `furniture-ours`, `furniture-ours-objet` | 우리 방에 놓이는 크기의 가구와 오브제 |
 | `venue` | 만나기의 장소를 휴대폰 화면째로 본 것. `--rows forest-day,spa-night`처럼 장소와 때(`day`, `golden`, `night`)를 붙여 아무 장소나 고른다. `park-night-rain`처럼 날씨(`partly`, `cloudy`, `rain`, `snow`)를 더 붙일 수 있다. `forest-day@1880`처럼 x를 붙이면 그 자리를 가운데에 두고 찍는다 |
+| `face` | 얼굴만 크게 잘라 표정이 바뀌는 때, 깜빡임, 눈길, 말하는 입을 12칸씩 시간 순서로 늘어놓은 것. 줄은 `smile`, `surprise`, `blink`, `blink-sleepy`, `look-side`, `say`, `shy`, `proud` 같은 것이다. `face.js`나 `features/pet/expression.ts`를 고치면 본다 |
 | `arm-joints` | 팔을 든 각과 팔꿈치를 굽힌 각을 바꿔 가며 어깨, 겨드랑이, 팔꿈치를 크게 본 것. `--rows 1.2,held`처럼 든 각을 고른다. `held` 줄은 물건을 든 팔이 몸을 돌리는 동안 접혔다 넘어가는 모습이다 |
 | `arm-tops` | 상의마다 팔을 내리고, 들고, 접고, 돌아선 모습. 소매나 어깨를 고치면 꼭 본다. `--rows sweater,padding`처럼 상의를 고른다. 11벌을 넘기면 PNG가 16384px보다 길어져서 아래쪽에 위의 그림이 되풀이되니 나눠 찍는다 |
 | `critter` | 만나기에 사는 동물(`meet/critters`). 첫 칸은 사람 옆에 세운 크기고, 나머지 칸은 쳐다보기, 딴짓, 쓰다듬는 동안을 차례로 늘어놓은 것이다. `--rows cat,sheep`처럼 동물을 고른다 |
@@ -47,7 +48,7 @@ pnpm gallery film motion --clips act-duet/embrace1   # 동작 하나를 실제 �
 | `meet-toy` | 만나기의 무대(`meetStage`)를 그대로 돌려 캐릭터가 놀 것마다 걸어가서 쓰는 모습을 5장씩 늘어놓은 것. 손이 물건에 닿는지 본다. 줄 이름은 `village-cat`처럼 장소와 놀 것의 id다 |
 | `meet-act` | 안무가 있는 놀 것마다 여러 쪽에서 쓰는 모습과 상대 캐릭터가 쓰는 모습. 줄 이름은 `park-pond-left`처럼 장소, 놀 것, 선 쪽이고 쪽은 `left`, `right`, `front`, `back`, `far`, `mate` 가운데 하나다. `--rows`에 적으면 안무가 없는 놀 것도 나온다. 기본은 8장이고 `--frames 24`로 늘린다 |
 | `meet-duo` | 상대가 놀 것을 쓰는 동안 곁에 선 사람까지 담기게 넓게 비춘 모습. 줄 이름은 `camp-guitar-near`처럼 `meet-act`와 같고, 고르지 않으면 건너편에서 보는 `near`를 그린다 |
-| `meet-body` | 만나기에서 우산, 물, 먹기, 안무, 탈것, 표현, 말풍선, 문과 가구가 몸에 맞물리는 모습. 줄은 `rain`, `hand`, `act`, `eat`, `ride`, `wade`, `soak`, `emote`, `say`, `door`, `home`, `print`(눈밭에 남긴 발자국), `duo`(걸어가서 둘이 하는 동작), `pet`(둘이 같이 쓰다듬기와 이어서 쓰다듬기)으로 시작한다. 두 판은 줄이 많아서 한 번에 다 찍으면 PNG가 너무 길어진다. `--rows`로 나눠 찍는다 |
+| `meet-body` | 만나기에서 우산, 물, 먹기, 안무, 탈것, 표현, 말풍선, 문과 가구가 몸에 맞물리는 모습. 줄은 `rain`, `hand`, `act`, `eat`, `ride`, `wade`, `soak`, `emote`, `say`, `eyes`(가까이 서서 눈 맞추기), `door`, `home`, `print`(눈밭에 남긴 발자국), `duo`(걸어가서 둘이 하는 동작), `pet`(둘이 같이 쓰다듬기와 이어서 쓰다듬기)으로 시작한다. 두 판은 줄이 많아서 한 번에 다 찍으면 PNG가 너무 길어진다. `--rows`로 나눠 찍는다 |
 | `outing` | 돌보기에서 나가는 산책길(낮과 밤)과 노래 무대 |
 | `body-turn` | 몸을 돌린 자세(`turn`)에서 머리, 모자, 안경, 상의, 하의, 든 물건, 눈과 입을 하나씩 바꿔 입힌 모습. 옷이나 머리를 더하면 돌아선 몸에서도 이어지는지 본다. 줄은 `angles`, `stride`, `hair`, `back`, `hat`, `glasses`, `top`, `bottom`, `held`, `eyes`, `mouth`다 |
 | `body-rear` | 뒷모습에서 머리, 모자, 안경, 상의, 하의, 든 물건을 하나씩 바꿔 입힌 것. 곧게 등을 보인 모습과 비스듬히 돌아선 모습을 나란히 놓는다. 줄은 `body-turn`에서 `eyes`와 `mouth`를 뺀 것에 목욕 차림 `bath`를 더한 것이다 |
