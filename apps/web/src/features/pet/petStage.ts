@@ -267,6 +267,8 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
   let pulledAt = -10;
   let reactedAt = 0;
 
+  /** 창이 방을 덮었는지. 덮은 동안에는 새로 일을 벌이지 않는다 */
+  let isBehind = false;
   const life = createHomeLife(house, { ...HOME_ROOM, weather: () => input?.weather?.kind });
   const world: IWorld = {
     left: 60,
@@ -278,7 +280,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     emit: marks.emit,
     say: events.onSay,
     haptic: events.onHaptic,
-    life,
+    life: { next: (me, here) => (isBehind ? { side: 1, rest: 1 } : life.next(me, here)) },
     hasMusic: false,
     random: Math.random,
   };
@@ -550,12 +552,17 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     houseCover.show({ look: input.home, sky: input.weather, whole: wholeSpot ?? now, now, width: css.width, height: css.height, ratio: css.ratio, alpha, hole, dt });
   };
 
+  /** 돌보기가 아니라 혼자서 가구를 쓰거나 책을 읽는 중인지 */
+  const isOnErrand = () => !input?.reaction && !!actor.show && (actor.act === "perform" || actor.act === "sit");
+
   /** 화면에 보일 차림. 돌보는 음식은 안무가 쥐여 주니 손을 비우고, 몸에 일어난 일은 얼굴에 드러낸다 */
   const dressed = (spec: ICharacterSpec): ICharacterSpec => {
     const action = input?.reaction?.action;
     const isPlaying = actor.mode !== "free" || !!actor.face;
     let shown: ICharacterSpec = spec.collapsed && (isPlaying ? actor.mode !== "pinched" : false) ? { ...spec, collapsed: false } : spec;
     if (action === "feed" || action === "snack") shown = { ...shown, ...EMPTY_HANDS };
+    // 물뿌리개나 책을 쥐는 동안에는 들고 있던 것을 내려놓는다.
+    if (isOnErrand()) shown = { ...shown, ...EMPTY_HANDS };
     // 이불 속에서까지 물건을 들고 있지 않는다.
     if (action === "sleep") shown = { ...(worn && actor.act === "sleep" && !isInBed() ? { ...worn, collapsed: false } : shown), ...EMPTY_HANDS };
     const face = input?.reaction ? (actor.mode === "free" ? actor.show?.shown.face : undefined) : actor.face;
@@ -653,7 +660,6 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     else actor.sitAt({ x: actor.place.x, ground: actor.ground, lift: FLOOR_SEAT }, WAIT_SECONDS);
     nextWait = nextWait === "sit" ? "look" : "sit";
   };
-  const isSittingToWait = () => !!input?.isWaiting && actor.act === "sit";
 
   const sleepLeftOf = () => (actor.act === "sleep" && input?.reaction ? input.reaction.ms / 1000 - actor.actTime : 0);
   const darknessGoal = () => (sleepLeftOf() > SLEEP.wake - 0.1 && (isStill || actor.actTime > SLEEP.bed - 0.2) ? 1 : room.isNight ? 0.34 : 0);
@@ -722,7 +728,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
   };
 
   const isQuick = () =>
-    !!coming || !!pointer?.isDragged || !!houseCover?.isBusy || isUnfinished || actor.mode !== "free" || (!!actor.act && !isSittingToWait()) || actor.isWalking || actor.isLively || marks.isBusy || house.isBusy || !!iris || !!glide || Math.abs(pan.v) > 0.5 || scene !== "room" || bed.p > 0.01 || Math.abs(darkness.p - darknessGoal()) > 0.01;
+    !!coming || !!pointer?.isDragged || !!houseCover?.isBusy || isUnfinished || actor.mode !== "free" || (!!actor.act && !actor.isCalm) || actor.isWalking || actor.isLively || marks.isBusy || house.isBusy || !!iris || !!glide || Math.abs(pan.v) > 0.5 || scene !== "room" || bed.p > 0.01 || Math.abs(darkness.p - darknessGoal()) > 0.01;
 
   const tick = (now: number) => {
     if (!isRunning) return;
@@ -754,6 +760,8 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
   const setPaused = (next: boolean) => {
     isPaused = next;
     if (next) {
+      // 창을 닫고 돌아왔을 때 붓질을 하던 중간부터 이어지지 않고 이쪽을 보게 한다.
+      if (!input?.reaction) actor.quitErrand();
       isRunning = false;
       cancelAnimationFrame(frameId);
     } else wake();
@@ -773,6 +781,11 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
     set,
     resize,
     setPaused,
+    /** 창이 방을 덮으면 혼자 하던 일을 그만두고 기다린다 */
+    setBehind(next: boolean) {
+      if (next && !isBehind && !input?.reaction) actor.quitErrand();
+      isBehind = next;
+    },
     /** 그리는 쪽을 바꾼다. 지금 그림을 계속 그리면서 새로 쓸 그림이 다 준비되면 갈아 끼우고 onReady를 부른다. 하던 동작은 그대로 이어진다 */
     replacePainter(next: IPainter, onReady: () => void) {
       coming = { painter: next, onReady };
@@ -814,6 +827,7 @@ export const createPetStage = (canvas: HTMLCanvasElement, events: IStageEvents, 
       pointer = { id, startX: x, startY: y, at: { x: cssX, y: cssY }, last: { x: cssX, now }, onActor, isDragged: false };
       if (onActor) {
         stay = undefined;
+        if (!input?.reaction) actor.quitErrand();
         actor.grab(x, y, now);
       } else {
         // 미끄러지던 방은 손가락이 닿으면 멎는다.

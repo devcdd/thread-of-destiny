@@ -1222,7 +1222,10 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       if (isMateNear && !wasNear) {
         // 게임을 하러 내 옆으로 걸어오는 중이면 다 와서 선다.
         if (mate.isWalking && !hasPlaymate) mate.settle(mateWorld);
-        fidgetAt = time + 5;
+        // 혼자 가구를 쓰던 상대는 하던 것을 놓고 곧 반긴다.
+        const wasBusy = !!mate.show && !hasPlaymate;
+        if (wasBusy) mate.quitErrand();
+        fidgetAt = time + (wasBusy ? 0.9 : 5);
       }
       if (isKept && !mate.act && !mate.isWalking) {
         mate.lookAt(me.place.x, me.place.y - FACE_UP * me.place.scale, 0.4);
@@ -1474,7 +1477,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   };
 
   const isQuick = () =>
-    me.isWalking || !!me.act || me.isLively || (isMateHere() && (mate.isWalking || !!mate.act || mate.isLively)) || marks.isBusy || flights.isBusy || footsteps.isBusy || !!iris || !!past || isLineMoving("me") || isLineMoving("mate") || camera.isMoving || lean.p > 0.002 || pan.p > 0.002 || (!!finder && Object.values(aim).some(({ v }) => Math.abs(v) > 0.02)) || !!snapping || (!!scene.ball && (Math.abs(scene.ball.vx) > 1 || scene.ball.lift > 0));
+    me.isWalking || !!me.act || me.isLively || (isMateHere() && (mate.isWalking || (!!mate.act && !mate.isCalm) || mate.isLively)) || marks.isBusy || flights.isBusy || footsteps.isBusy || !!iris || !!past || isLineMoving("me") || isLineMoving("mate") || camera.isMoving || lean.p > 0.002 || pan.p > 0.002 || (!!finder && Object.values(aim).some(({ v }) => Math.abs(v) > 0.02)) || !!snapping || (!!scene.ball && (Math.abs(scene.ball.vx) > 1 || scene.ball.lift > 0));
 
   const tick = (now: number) => {
     if (!isRunning) return;

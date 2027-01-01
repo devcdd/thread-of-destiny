@@ -332,6 +332,9 @@ const FIVE_AIR = 0.42;
 const FIVE_STICK = 0.07;
 /** 걷다가 시작하는 동작과 둘이 하는 동작은 이만큼(초) 서서 숨을 고른 뒤에 시작한다. 바로 시작하면 걸음이 멎기도 전에 팔부터 나간다 */
 export const ACT_BEAT = 0.14;
+/** 혼자 하던 일을 그만둔 뒤에 더 앉아 있거나, 선 채로 쉬는 시간(초) */
+const QUIT_SIT = 4;
+const QUIT_REST = 2.6;
 /** 앉거나 일어나는 충격이 가라앉는 시간(초) */
 const CALM_AFTER = 0.8;
 /** 가만히 서 있을 때 가끔 하는 작은 몸짓과 그 길이(초). 동작(act)과 달리 표정과 선 자리를 바꾸지 않고, 걷거나 동작을 시작하면 바로 그만둔다 */
@@ -587,6 +590,8 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
   let goal: { x: number; ground: number; then?: () => void; isHurry?: boolean; pace?: number; stuckFor: number; via: { x: number; ground: number }[] } | undefined;
   /** 조이스틱으로 미는 방향과 가장 빠를 때의 빠르기. 크기가 1보다 작으면 그만큼 천천히 걷는다 */
   let drive: { x: number; y: number; pace: number } | undefined;
+  /** 혼자 할 일을 하러 걷는 중인지 */
+  let isOnWay = false;
   /** 조이스틱으로 걷는 빠르기를 나아가는 방향까지 담은 것. y는 눌려 보이기 전의 길이다 */
   let pushed = { x: 0, y: 0 };
   /** 스스로 돌아다니지 않고 시키는 대로만 움직인다 */
@@ -718,6 +723,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     };
     if (!to) return start();
     walkTo(to, seat === undefined ? start : () => sitDown({ ...to, lift: seat }, start), false, undefined, via);
+    isOnWay = true;
   };
   /** 돌보기의 안무(careRoutines.ts)를 시작한다 */
   const care = (name: TCareRoutine, seconds: number = ACT_SECONDS[name], { side = 1, sound = () => undefined, ...body }: ICareOptions = {}) => {
@@ -823,7 +829,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
   /** pace를 주면 그 빠르기로 걷는다. 넓은 맵에서는 방에서 걷던 빠르기로 한참 걸린다. via를 주면 그 자리들을 서지 않고 차례로 지나서 간다 */
   const walkTo = (to: { x: number; ground: number }, then?: () => void, isHurry = false, pace?: number, via: readonly { x: number; ground: number }[] = []) => {
     act = undefined;
-    isSeated = false;
+    isSeated = isOnWay = false;
     drive = undefined;
     const [first = to, ...rest] = [...via, to];
     const next = { ...first, then, isHurry, pace, stuckFor: 0, via: rest };
@@ -2970,6 +2976,25 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     /** 붙잡혀서 멈춰 있던 행동을 이어서 하지 않게 버린다 */
     dropAct() {
       act = undefined;
+    },
+    /** 가구를 쓰거나 책을 읽는 것처럼 혼자 하던 일이나, 그러러 가던 걸음을 그만둔다. 앉아서 하던 것이면 손에 든 것만 놓고 잠깐 더 앉아 있다 */
+    quitErrand() {
+      if (goal && isOnWay) {
+        goal = undefined;
+        speed = 0;
+        idleFor = 0;
+        nextIdle = QUIT_REST;
+        return;
+      }
+      if (!act?.show || (act.name !== "perform" && act.name !== "sit")) return;
+      if (act.name === "sit") {
+        act.show = undefined;
+        act.seconds = Math.min(act.seconds, act.t + QUIT_SIT);
+        return;
+      }
+      act = undefined;
+      idleFor = 0;
+      nextIdle = QUIT_REST;
     },
     walkTo,
     walkToMiddle,

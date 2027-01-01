@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { useIsScreenActive } from "@/app/screenStack";
 import { haptic } from "@/shared/lib/haptics";
-import { cx } from "@/shared/ui/ui";
+import { cx, useIsOverlayOpen } from "@/shared/ui/ui";
 import { createPetStage, type IStageAnchor, type IStageCover, type IStageInput, type TPetStage } from "@/features/pet/petStage";
 import { floatSpotOf, pinFloat, type IFloatPin } from "@/features/pet/floatSpot";
 import { ART_HEIGHT, closeShot, fittingShot, homeShot, MIN_ZOOM, STANDING_HEIGHT, wholeShot, type TFraming } from "@/features/pet/stageView";
@@ -199,6 +199,8 @@ export const PetStage = ({
   useLayoutEffect(() => stageRef.current?.set(input));
 
   useEffect(() => stageRef.current?.setPaused(!isActive || isCovered), [isActive, isCovered]);
+  const isBehind = useIsOverlayOpen();
+  useEffect(() => stageRef.current?.setBehind(isBehind), [isBehind]);
 
   useEffect(() => {
     if (!playLine) return;
