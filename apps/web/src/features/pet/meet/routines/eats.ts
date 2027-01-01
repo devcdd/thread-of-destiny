@@ -176,7 +176,9 @@ export const ramen: IRoutine = {
     const high = { x: lips.x + m.side * 11, y: lips.y + 1 };
     const mouthful = byLips(m, 5, 3);
     const tip = m.path([[sticks - 0.06, { x: rim.x + m.side * 4, y: rim.y - 4 }], [dip, { x: rim.x + m.side * 2, y: rim.y + 3 }], [dip + 0.12, { x: rim.x - m.side * 3, y: rim.y + 3 }], [lift, high, easeOut], [slurp - 0.2, high], [slurp, mouthful], [gone, mouthful], [gone + 0.3, { x: rim.x - m.side * 2, y: rim.y - 2 }], [drink, { x: rim.x - m.side * 14, y: rim.y + 2 }]]);
-    const grip = { x: tip.x - m.side * 23, y: tip.y - 9 + 20 * m.hold(lift - 0.2, gone + 0.1, 0.24, 0.24) };
+    // 면을 들 때 손이 제 어깨 위를 지나면 팔이 막대로 접혀서 가슴 앞으로 돌린다.
+    const around = 9 * m.hold(dip + 0.1, dip + 0.2, 0.14, 0.18);
+    const grip = { x: tip.x - m.side * (23 - around), y: tip.y - 9 + 20 * m.hold(lift - 0.2, gone + 0.1, 0.24, 0.24) };
     const edge = { x: palm.x - m.side * 19, y: palm.y - 9 };
     guide(
       m,

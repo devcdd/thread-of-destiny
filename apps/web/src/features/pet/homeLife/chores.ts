@@ -60,7 +60,7 @@ export const browse: TChore = grip => {
       const shelf = spot(m, grip);
       const keys: TPathKey[] = [[0.1, m.hang("near")], [0.5, m.body(36, 100)], [0.95, shelf, easeOut], [1.15, shelf], [1.6, m.body(30, 96)], [open, book.near], [close, book.near], [12.9, m.body(36, 112)], [13.5, shelf, easeOut], [13.75, shelf], [14.3, m.body(34, 112)], [14.9, m.hang("near")]];
       // 책을 꽂으러 갈 때 팔꿈치를 옆구리에 붙여 둬야 손이 팔꿈치 밖으로 나가 그 위로 올라간다.
-      m.hand("near", m.path(keys), { elbow: on > 0.4 && t < close ? 0.34 : t > close ? 0.12 : undefined, layer: on > 0.2 ? 1 : 0 });
+      m.hand("near", m.path(keys), { elbow: on > 0.4 && t < close ? 0.34 : t > close ? track(t, [[close, 0.34], [close + 0.5, 0.12]]) : undefined, layer: on > 0.2 ? 1 : 0 });
       m.hand("far", raise(m, "far", [1.1, 1.9, close + 0.1, 13.2], book.far), { elbow: 0.34, layer: 1 });
       if (t > 1.9 && t < 12.7) holdBook(m, 0.9, y, book.flip);
       else if (t >= 1.05 && t < 13.65) m.carry("near", CLOSED_BOOK, { scale: 0.85, follow: 0.5 });

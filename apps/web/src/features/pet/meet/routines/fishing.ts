@@ -95,7 +95,7 @@ export const fishing: IRoutine = {
     const show = m.body(19, 112);
     m.hand(
       "near",
-      m.path([[0.04, m.hang("near")], [0.3, m.body(34, 122)], [GRAB - 0.03, rack, easeOut], [GRAB + 0.05, rack], [0.98, chest], [COCKED, m.body(5, 72)], [CAST + 0.02, m.body(34, 84), easeIn], [PLOP, settled], [BITE + 0.06, settled], [STRIKE + 0.1, m.body(13, 84), easeOut], [STRIKE + 0.3, held], [LEAP - 0.04, held], [LEAP + 0.16, m.body(12, 82), easeOut], [CAUGHT, show], [DROP - 0.3, show], [DROP, m.body(26, 108)], [DROP + 0.2, m.body(26, 108)], [RACKED - 0.04, rack], [RACKED + 0.04, rack], [7.06, m.hang("near")]]),
+      m.path([[0.04, m.hang("near")], [0.3, m.body(34, 122)], [GRAB - 0.03, rack, easeOut], [GRAB + 0.05, rack], [0.98, chest], [COCKED, m.body(3, 82)], [CAST + 0.02, m.body(34, 84), easeIn], [PLOP, settled], [BITE + 0.06, settled], [STRIKE + 0.1, m.body(13, 84), easeOut], [STRIKE + 0.3, held], [LEAP - 0.04, held], [LEAP + 0.16, m.body(12, 82), easeOut], [CAUGHT, show], [DROP - 0.3, show], [DROP, m.body(26, 108)], [DROP + 0.2, m.body(26, 108)], [RACKED - 0.04, rack], [RACKED + 0.04, rack], [7.06, m.hang("near")]]),
       { hz: 12, layer: isHeld ? 1 : 0 },
     );
     const palm = m.palm("near");
@@ -108,8 +108,8 @@ export const fishing: IRoutine = {
     const pumped = 4 * cheer * Math.abs(Math.sin((t - CAUGHT) * 7));
     m.hand(
       "far",
-      m.path([[0.5, m.hang("far")], [0.94, end], [STRIKE + 0.16, end], [STRIKE + 0.3, reel], [LEAP - 0.08, reel], [LEAP + 0.08, end], [CAUGHT - 0.04, end], [CAUGHT + 0.28, m.body(-31, 46 - pumped)], [DROP - 0.44, m.body(-31, 48 - pumped)], [DROP - 0.08, end], [DROP + 0.28, end], [RACKED - 0.1, m.body(-16, 118)], [7.06, m.hang("far")]]),
-      { hz: 12, layer: (t > 0.8 && t < CAUGHT + 0.1) || (t > DROP - 0.3 && t < DROP + 0.4) ? 2 : 0, elbow: t > CAUGHT - 0.2 && t < DROP - 0.1 ? 0.95 : undefined },
+      m.path([[0.5, m.hang("far")], [0.94, end], [STRIKE + 0.16, end], [STRIKE + 0.3, reel], [LEAP - 0.08, reel], [LEAP + 0.08, end], [CAUGHT - 0.04, end], [CAUGHT + 0.12, m.body(-40, 96)], [CAUGHT + 0.34, m.body(-31, 46 - pumped)], [DROP - 0.54, m.body(-31, 48 - pumped)], [DROP - 0.4, m.body(-43, 66)], [DROP - 0.24, m.body(-38, 104)], [DROP - 0.04, end], [DROP + 0.28, end], [RACKED - 0.1, m.body(-16, 118)], [7.06, m.hang("far")]]),
+      { hz: 12, layer: (t > 0.8 && t < CAUGHT + 0.1) || (t > DROP - 0.3 && t < DROP + 0.4) ? 2 : 0, elbow: t > CAUGHT - 0.04 && t < DROP - 0.1 ? 0.3 + 0.65 * cheer : undefined },
     );
 
     if (isHeld) {
