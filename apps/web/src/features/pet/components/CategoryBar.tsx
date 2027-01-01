@@ -35,7 +35,8 @@ export const CategoryBar = ({
   return (
     <div className="sticky top-0 z-10 -mx-4 sm:-mx-6">
       <div className="border-b border-line bg-paper">
-        <div ref={listRef} role="tablist" aria-label={label} className="relative flex overflow-x-auto px-2 py-1 [scrollbar-width:none]">
+        {/* 탭의 넓힌 누르는 자리가 여백보다 커서, 세로를 막지 않으면 넘친 만큼 줄이 위아래로도 밀린다. */}
+        <div ref={listRef} role="tablist" aria-label={label} className="relative flex overflow-x-auto overflow-y-hidden px-2 py-1 [scrollbar-width:none]">
           {items.map(({ label: name, icon: Icon, hasNew, startsGroup }) => (
             <div key={name} role="presentation" className={cx("flex flex-1", startsGroup ? "min-w-[3.1rem]" : "min-w-[max(44px,2.6rem)]")}>
               {startsGroup && <span className="mx-0.5 h-7 w-px shrink-0 self-center bg-line" aria-hidden />}

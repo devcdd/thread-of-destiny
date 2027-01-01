@@ -44,7 +44,7 @@ export const WornRow = ({
   );
 };
 
-// 버튼 사이 gap-2만큼 누르는 자리를 사방으로 넓혀서, 넓힌 자리가 이웃 버튼의 보이는 곳까지 덮지 않는다.
+// 버튼 사이 gap-2만큼 누르는 자리를 사방으로 넓혀서, 넓힌 자리가 이웃 버튼의 보이는 곳까지 덮지 않는다. 위아래 여백(py-2)도 넓힌 만큼 둬야 줄이 세로로 넘치지 않는다.
 const Swatches = ({ color, isLocked, onPick }: { color: ILookColor; isLocked: (name: string) => boolean; onPick: (name: string) => void }) => {
   const listRef = useRef<HTMLDivElement>(null);
   const isSettledRef = useRef(false);
@@ -65,7 +65,8 @@ const Swatches = ({ color, isLocked, onPick }: { color: ILookColor; isLocked: (n
       ref={listRef}
       role="group"
       aria-label={color.label}
-      className="relative -mr-4 flex min-w-0 flex-1 gap-2 overflow-x-auto py-1.5 pr-4 pl-2 [mask-image:linear-gradient(to_right,transparent,black_0.5rem)] [scrollbar-width:none] sm:-mr-6 sm:pr-6"
+      // 세로로 끄는 손짓을 받으면 아래 목록이 대신 밀리고, iOS에서는 목록이 튕기면서 이 줄까지 끌려 내려간다.
+      className="relative -mr-4 flex min-w-0 flex-1 touch-pan-x gap-2 overflow-x-auto overflow-y-hidden py-2 pr-4 pl-2 [mask-image:linear-gradient(to_right,transparent,black_0.5rem)] [scrollbar-width:none] sm:-mr-6 sm:pr-6"
     >
       {Object.entries(color.hexes).map(([name, hex]) => {
         const locked = isLocked(name);
