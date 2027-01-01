@@ -7,7 +7,7 @@ import { PATCH_VERTEX } from "@/features/pet/gpu/roomShaders";
 import { COMMON } from "@/features/pet/gpu/shaders";
 import { inkOfSvg } from "@/features/pet/ink";
 import type { IStageExtra } from "@/features/pet/painter";
-import { toStage } from "@/features/pet/rig";
+import { toStage, type TClaspLayer } from "@/features/pet/rig";
 import type { TRoom } from "@/features/pet/stageRoom";
 import type { IGpuShot, IMeetFrame, IMeetGpu, IShownActor } from "./meetPainter";
 import type { IScene } from "./venueScene";
@@ -222,7 +222,7 @@ export const createMeetGpu = async (canvas: HTMLCanvasElement, top: HTMLCanvasEl
       gpu.dropTarget(layer);
       layer = gpu.target(side, side, false);
     }
-    for (const shown of ready.sort((a, b) => depthOf(a) - depthOf(b))) {
+    for (const [i, shown] of ready.sort((a, b) => depthOf(a) - depthOf(b)).entries()) {
       const { place, pose } = shown.actor;
       const middle = toStage(place, 100, 110);
       // 볼을 잡아 늘이면 손이 닿는 데까지 얼굴이 따라 나온다.
@@ -234,7 +234,13 @@ export const createMeetGpu = async (canvas: HTMLCanvasElement, top: HTMLCanvasEl
       gpu.clear(layer);
       pose.boil = 0;
       const layerView = [2 / span, 2 / span, (-2 * left) / span - 1, (-2 * upper) / span - 1];
-      figures.draw(layer, shown.isMine ? 0 : 1, shown.spec, pose, place, { ...lightAt(middle), u_view: layerView });
+      const lit = { ...lightAt(middle), u_view: layerView };
+      const drawOn = ({ isMine, spec, actor }: IShownActor, part?: TClaspLayer) => figures.draw(layer!, isMine ? 0 : 1, spec, actor.pose, actor.place, lit, part);
+      // 감싸 안은 팔은 상대의 장에 같이 그려야 상대의 몸 앞뒤로 지나간다.
+      const [back, front] = [ready[i - 1], ready[i + 1]];
+      if (front) drawOn(front, "far");
+      drawOn(shown, back && "body");
+      if (back) drawOn(back, "near");
       if (shown.waterline === undefined) {
         const { ground } = shown.actor;
         const tall = Math.max(0, ground - upper);

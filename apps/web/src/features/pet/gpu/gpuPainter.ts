@@ -6,7 +6,7 @@ import { castsShadow, eachMark, type IPainter, type IStageExtra, type IStageFram
 import { settledOf, type TSettled } from "@/features/pet/meet/groundPainter";
 import { bakePark, PARK_AREAS, PARK_LAMPS, PARK_TILE, releaseSheets, type TParkLayer, type TParkSheets } from "@/features/pet/parkPainter";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
-import { toStage } from "@/features/pet/rig";
+import { toStage, type TClaspLayer } from "@/features/pet/rig";
 import type { IRoomLook } from "@/features/pet/room/roomPlan";
 import { MARK_SPAN, markImage } from "@/features/pet/stageMarks";
 import { BEHIND, CLOCKS, MOTIONS, wallHearts, type TLayer } from "@/features/pet/stageRoom";
@@ -32,6 +32,12 @@ import { linearOf } from "./tint";
  * 연인 키우기를 WebGL2로 그린다. 손그림에서 색과 부푼 굴곡을 구워 두고, 매 프레임 창과 조명에서 오는 빛을 비춘다.
  * 움직임은 petStage가 계산한 것을 그대로 써서 canvas 2D로 그릴 때와 똑같이 움직인다
  */
+
+interface ICastMember {
+  index: number;
+  who: TActor;
+  spec: ICharacterSpec;
+}
 
 const PATTERN_IDS: Record<IRoomLook["pattern"], number> = { none: 0, dots: 1, stripes: 2, hearts: 3, check: 4 };
 /** 가로줄이 놓이는 깊이는 Scenery의 FLOOR_ROWS와 같다. 셰이더 배열 길이에 맞춰 뒤를 채운다 */
@@ -276,12 +282,15 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
   /** 바닥에 닿은 자리의 납작한 그림자 */
   const groundShadow = (x: number, y: number, half: number, depth: number, strength: number) => spot(x + half * 0.08, y + depth * 0.2, half * 1.12, depth, strength);
 
-  /** 캐릭터를 빈 장에 그려 둔다 */
-  const paintFigure = (index: number, who: TActor, spec: ICharacterSpec, ownLight?: TUniforms) => {
+  /** 캐릭터를 빈 장에 그려 둔다. 감싸 안은 팔은 상대의 장에 같이 그려야 상대의 몸 앞뒤로 지나가서, 바로 뒤(back)와 앞(front)에 선 사람을 받는다 */
+  const paintFigure = (index: number, who: TActor, spec: ICharacterSpec, ownLight?: TUniforms, { back, front }: { back?: ICastMember; front?: ICastMember } = {}) => {
     const layer = layerAt(index);
     gpu.clear(layer);
+    const draw = (each: ICastMember, part?: TClaspLayer) => figures.draw(layer, each.index, each.spec, each.who.pose, each.who.place, { ...place, ...light, ...ownLight }, part);
     who.pose.boil = 0;
-    figures.draw(layer, index, spec, who.pose, who.place, { ...place, ...light, ...ownLight });
+    if (front) draw(front, "far");
+    draw({ index, who, spec }, back && "body");
+    if (back) draw(back, "near");
   };
 
   /** 그려 둔 캐릭터를 장면에 얹는다 */
@@ -452,7 +461,7 @@ export const createGpuPainter = async <TMore extends string = never>(canvas: HTM
     light = { ...uniforms, ...lampUniforms(lamps) };
     const air: TUniforms = { u_time: time, u_beam: beam, u_beamColor: beamColor };
     const cast = [...(spec ? [{ index: 0, who: actor, spec }] : []), ...(isShared && mateSpec ? [{ index: 1, who: mate, spec: mateSpec }] : [])].sort((a, b) => a.who.ground + a.who.front - b.who.ground - b.who.front);
-    for (const { index, who, spec: worn } of cast) paintFigure(index, who, worn, figure);
+    for (const [i, { index, who, spec: worn }] of cast.entries()) paintFigure(index, who, worn, figure, { back: cast[i - 1], front: cast[i + 1] });
 
     const isBedUp = bed > 0.02;
     // 손에 들렸거나 날아가는 동안은 가구와 천장 장식보다 앞에 있다.

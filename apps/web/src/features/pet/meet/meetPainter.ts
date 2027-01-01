@@ -344,7 +344,8 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
     ctx.restore();
   };
 
-  const drawActor = (ctx: CanvasRenderingContext2D, { actor, spec, waterline }: IShownActor, isStill: boolean) => {
+  /** back과 front는 바로 뒤와 앞에 선 사람이다. 감싸 안은 팔이 상대의 몸 앞뒤로 지나가게 같이 그린다 */
+  const drawActor = (ctx: CanvasRenderingContext2D, { actor, spec, waterline }: IShownActor, isStill: boolean, back?: IShownActor, front?: IShownActor) => {
     if (waterline === undefined) drawShadow(ctx, actor);
     actor.pose.boil = isStill ? 0 : 0.28;
     ctx.save();
@@ -354,7 +355,9 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
       ctx.rect(actor.place.x - reach, waterline - reach * 2, reach * 2, reach * 2);
       ctx.clip();
     }
-    drawFigure(ctx, figureOf(spec), actor.pose, actor.place);
+    if (front) drawFigure(ctx, figureOf(front.spec), front.actor.pose, front.actor.place, "far");
+    drawFigure(ctx, figureOf(spec), actor.pose, actor.place, back && "body");
+    if (back) drawFigure(ctx, figureOf(back.spec), back.actor.pose, back.actor.place, "near");
     ctx.restore();
   };
 
@@ -459,10 +462,11 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
 
         const list: (IDrawable & { onGpu?: TActor; shown?: IShownActor; isWet?: boolean })[] = scene.drawables(view);
         // 앉은 자리와 깊이가 같은 의자보다 캐릭터를 나중에 그린다.
-        for (const shown of actors) {
+        const row = [...actors].sort((a, b) => a.actor.ground + a.actor.front - b.actor.ground - b.actor.front);
+        for (const [i, shown] of row.entries()) {
           const { actor, waterline } = shown;
           const ground = actor.ground + 0.5 + actor.front;
-          list.push({ ground, onGpu: onGpu?.has(shown) ? actor : undefined, shown, isWet: waterline !== undefined, draw: ctx => drawActor(ctx, shown, isStill) });
+          list.push({ ground, onGpu: onGpu?.has(shown) ? actor : undefined, shown, isWet: waterline !== undefined, draw: ctx => drawActor(ctx, shown, isStill, row[i - 1], row[i + 1]) });
           if (waterline === undefined) continue;
           // 움직임 줄이기에서는 물결이 가장 고르게 퍼진 때로 멈춰 둔다.
           const at = isStill ? 0.8 : time;

@@ -78,14 +78,19 @@ export const createStudio = async (kind: TPainterKind, draft?: string) => {
     return into;
   };
 
-  const drawSecond = ({ actor, spec }: { actor: TActor; spec: ICharacterSpec }) => {
+  const drawSecond = ({ actor, spec }: { actor: TActor; spec: ICharacterSpec }, back: { actor: TActor; spec: ICharacterSpec }) => {
     const ctx = canvas.getContext("2d")!;
     const { place } = actor;
     ctx.fillStyle = "rgba(48, 38, 60, 0.17)";
     ctx.beginPath();
     ctx.ellipse(place.x, actor.ground + 1, 46 * place.scale, 7 * place.scale, 0, 0, Math.PI * 2);
     ctx.fill();
-    pet.drawFigure(ctx, pet.figureOf(spec), actor.pose, place);
+    // 감싸 안은 먼 팔은 뒤에 선 사람의 몸 뒤로 지나가서, 그 팔을 그린 위에 뒤에 선 사람을 다시 그린다.
+    const draw = (each: { actor: TActor; spec: ICharacterSpec }, layer?: "far" | "near" | "body") => pet.drawFigure(ctx, pet.figureOf(each.spec), each.actor.pose, each.actor.place, layer);
+    draw({ actor, spec }, "far");
+    draw(back);
+    draw({ actor, spec }, "body");
+    draw(back, "near");
   };
 
   return {
@@ -119,7 +124,7 @@ export const createStudio = async (kind: TPainterKind, draft?: string) => {
       let isDone = painter.draw(pair ? { ...frame, ...pair[0]! } : frame);
       for (let i = 0; !isDone && i < 5; i++) isDone = painter.draw(frame);
       if (!isDone) throw new Error("그림을 다 굽지 못했어요");
-      if (pair) drawSecond(pair[1]!);
+      if (pair) drawSecond(pair[1]!, pair[0]!);
       return snap(canvas, into);
     },
     /** canvas 2D로만 그리는 것을 그린다 */

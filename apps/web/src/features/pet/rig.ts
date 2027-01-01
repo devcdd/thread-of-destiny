@@ -65,6 +65,8 @@ export interface IPose {
   turn: number;
   /** 걸을 때 어깨와 골반이 서로 반대로 도는 정도. 어깨는 turn에 더하고 골반은 뺀다 */
   twist: number;
+  /** 몸은 두고 머리만 더 돌리는 정도. turn에 더한다. 상대에게 기대면서 얼굴은 이쪽에 보이게 둘 때 쓴다 */
+  headTurn: number;
   /** 고개 기울기(rad)와 머리 위치 */
   tilt: number;
   headX: number;
@@ -125,6 +127,8 @@ export interface IPose {
   boil: number;
   /** 상대에게 머리를 기대서 그쪽 뒷머리가 눌린 정도. 양수면 오른쪽이 눌린다. 눌린 뒷머리는 머리 뒤로 숨어서 상대 얼굴을 가리지 않는다 */
   tuck: number;
+  /** 두 팔로 상대의 몸을 감싸는 중인지. 켜면 먼 팔은 상대의 몸 뒤로, 가까운 팔은 상대의 몸 앞으로 지나간다(claspedArmOf) */
+  isClasping: boolean;
 }
 
 export const restPose = (): IPose => ({
@@ -132,6 +136,7 @@ export const restPose = (): IPose => ({
   pitch: 0,
   turn: 0,
   twist: 0,
+  headTurn: 0,
   tilt: 0,
   headX: 0,
   headY: 0,
@@ -172,6 +177,7 @@ export const restPose = (): IPose => ({
   time: 0,
   boil: 0,
   tuck: 0,
+  isClasping: false,
 });
 
 /** 인형을 화면에 놓는 자리. anchor가 화면의 (x, y)에 오고 그 점을 중심으로 돌고 늘어난다 */
@@ -710,6 +716,27 @@ export const stackOf = (figure: IFigure, pose: IPose): ILayer[] => {
   ];
 };
 
+/** 둘이 감싸 안을 때 한 사람을 나눠 그리는 층. far와 near는 그쪽 팔 하나이고 body는 먼 팔을 뺀 나머지다 */
+export type TClaspLayer = "far" | "near" | "body";
+
+/**
+ * 상대를 감싸는 팔 가운데 멀거나 가까운 쪽. 감싸는 중이 아니거나 몸이 아직 정면이면 비어 있다.
+ * 뒤에 선 사람부터 [앞사람의 먼 팔, 뒷사람, 앞사람의 나머지, 뒷사람의 가까운 팔] 순서로 그리면 두 사람의 팔이 서로의 등을 감는다
+ */
+export const claspedArmOf = (figure: IFigure, pose: IPose, layer: "far" | "near") => {
+  const isFarRight = armTurnOf(pose, true).isFar;
+  if (!pose.isClasping || isFarRight === undefined || figure.lifted.length === 0) return undefined;
+  return isFarRight === (layer === "far") ? "r" : "l";
+};
+/** 그 층에 그 부위를 그리는지 */
+export const isInClasp = (figure: IFigure, pose: IPose, layer: TClaspLayer | undefined) => {
+  const side = layer && claspedArmOf(figure, pose, layer === "body" ? "far" : layer);
+  const isArm = (part: string) => part === `arm-${side}` || part === `held-${side}`;
+  if (!layer) return () => true;
+  if (!side) return () => layer === "body";
+  return (part: string) => isArm(part) === (layer !== "body");
+};
+
 /** 손에 쥔 물건과 그것을 덮는 손가락. isUnder면 팔보다 먼저 그려서 손 전체가 물건을 덮는다 */
 export interface IHeldPiece {
   name: string;
@@ -861,7 +888,7 @@ export const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace
   const chestTurn = pose.turn + pose.twist;
   const hipTurn = (pose.turn - pose.twist) * (1 - Math.max(clamp(pose.sit, 0, 1), kneel));
   const isTurned = (chestTurn !== 0 || hipTurn !== 0) && !figure.isCollapsed;
-  const [chest, hips, heading] = [turnedOf(chestTurn), turnedOf(hipTurn), turnedOf(pose.turn)];
+  const [chest, hips, heading] = [turnedOf(chestTurn), turnedOf(hipTurn), turnedOf(pose.turn + pose.headTurn)];
   const girth = isTurned && isCloth ? figure.girths()[part === "torso" ? "torso" : "bottom"] : undefined;
   const armTurn = armTurnOf(pose, isRight);
   const armPose = figure.arms[isRight ? 1 : 0];
@@ -1034,7 +1061,10 @@ export const warpOf = (part: string, figure: IFigure, pose: IPose, place: IPlace
         if (part === "hair-front" && pose.tuck !== 0) {
           const side = Math.sign(pose.tuck);
           const out = (x - HEAD_CENTER.x) * side - M.a;
-          if (out > 0) x -= side * out * Math.min(1, Math.abs(pose.tuck)) * 0.9 * ramp(TUCK_DRAPE_FROM, TUCK_DRAPE_FROM + 12, y);
+          const k = Math.min(1, Math.abs(pose.tuck));
+          if (out > 0) x -= side * out * k * 0.9 * ramp(TUCK_DRAPE_FROM, TUCK_DRAPE_FROM + 12, y);
+          // 옆으로만 들이면 어깨 앞의 머리가 가는 줄 하나로 매달려 보여서, 턱 아래는 길이도 줄인다.
+          y -= Math.max(0, y - M.chin + 4) * 0.95 * k * ramp(-M.a * 0.6, -M.a * 0.3, out);
         }
         if (isBackHair) {
           const free = ramp(M.chin - 10, M.chin + 55, y) + ramp(13, 2, y) * 0.6;
@@ -1115,8 +1145,10 @@ const movedBy = (path: Path2D, dx: number, dy: number) => {
 };
 
 /** GPU를 못 쓰는 기기와 멈춘 그림의 안전망이다. 그려 넣은 그늘은 그림에 들어 있어서, 여기서는 머리와 앞머리가 드리우는 그늘만 얹는다 */
-export const drawFigure = (ctx: CanvasRenderingContext2D, figure: IFigure, pose: IPose, place: IPlace) => {
+export const drawFigure = (ctx: CanvasRenderingContext2D, figure: IFigure, pose: IPose, place: IPlace, layer?: TClaspLayer) => {
   const { scale } = place;
+  const isShown = isInClasp(figure, pose, layer);
+  if ((layer === "far" || layer === "near") && !claspedArmOf(figure, pose, layer)) return;
   const lifts = liftsOf(figure, pose);
   const seated = seatedPartsOf(figure, pose);
 
@@ -1187,11 +1219,12 @@ export const drawFigure = (ctx: CanvasRenderingContext2D, figure: IFigure, pose:
   };
 
   for (const { at, ...group } of stackOf(figure, pose)) {
+    if (!isShown(group.part)) continue;
     const lift = lifts.get(group.part);
     if (lift?.isInFront) continue;
     if (group.part === "arm-l" || group.part === "arm-r") drawArm(group.part, lift?.arm ?? group);
     else drawGroup(lift?.arm ?? (at === undefined ? undefined : seated.get(at)) ?? group);
   }
-  for (const [own, { arm, isInFront }] of [...lifts].sort(([, a], [, b]) => a.layer - b.layer)) if (isInFront) drawArm(own, arm);
+  for (const [own, { arm, isInFront }] of [...lifts].sort(([, a], [, b]) => a.layer - b.layer)) if (isInFront && isShown(own)) drawArm(own, arm);
   ctx.globalAlpha = 1;
 };

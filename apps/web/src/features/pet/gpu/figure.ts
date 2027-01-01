@@ -1,5 +1,5 @@
 import type { ICharacterSpec } from "@/features/pet/parts.js";
-import { BITES, figureOf, heldPiecesOf, LID_AT, liftsOf, seatedPartsOf, seatKindOf, stackOf, warpOf, type IFigure, type IHeldPiece, type IPlace, type IPose } from "@/features/pet/rig";
+import { BITES, claspedArmOf, figureOf, heldPiecesOf, isInClasp, LID_AT, liftsOf, seatedPartsOf, seatKindOf, stackOf, warpOf, type IFigure, type IHeldPiece, type IPlace, type IPose, type TClaspLayer } from "@/features/pet/rig";
 import { bakeFlat } from "./bake";
 import { createPartsOf, keyOf, ON_FACE, type IPart, type TExtraParts } from "./figureParts";
 import type { Gpu, IProgram, ITarget, TUniforms } from "./gl";
@@ -111,14 +111,16 @@ export const createFigurePainter = (gpu: Gpu, programs: { figure: IProgram; figu
       if (gather(look)) worn[slot] = look;
       return !!worn[slot] && !!gather(worn[slot]);
     },
-    /** slot은 캐릭터마다 하나씩 쓰는 번호다 */
-    draw(target: ITarget, slot: number, next: ICharacterSpec, pose: IPose, place: IPlace, uniforms: TUniforms) {
+    /** slot은 캐릭터마다 하나씩 쓰는 번호다. layer를 주면 감싸 안은 몸의 그 층만 그린다 */
+    draw(target: ITarget, slot: number, next: ICharacterSpec, pose: IPose, place: IPlace, uniforms: TUniforms, layer?: TClaspLayer) {
       const look = { figure: figureOf(next, 0), spec: next };
+      if ((layer === "far" || layer === "near") && !claspedArmOf(look.figure, pose, layer)) return;
       const ready = gather(look);
       if (ready) worn[slot] = look;
       const all = ready ?? (worn[slot] && gather(worn[slot]));
       if (!all) return;
       const { figure } = worn[slot]!;
+      const isShown = isInClasp(figure, pose, layer);
       const spriteAt = (name: string) => all.find(({ part }) => part === name)?.sprite;
       const lifts = liftsOf(figure, pose);
       const seated = seatedPartsOf(figure, pose);
@@ -179,12 +181,13 @@ export const createFigurePainter = (gpu: Gpu, programs: { figure: IProgram; figu
       };
 
       for (const piece of pieces) {
+        if (!isShown(piece.part)) continue;
         const lift = lifts.get(piece.part);
         if (lift?.isInFront) continue;
         if (piece.part === "arm-l" || piece.part === "arm-r") drawArm(piece.part, lift ? liftedOf(lift.arm.part)! : piece);
         else drawPiece(seatedOn(piece.at) ?? piece);
       }
-      for (const [own, { arm, isInFront }] of [...lifts].sort(([, a], [, b]) => a.layer - b.layer)) if (isInFront) drawArm(own, liftedOf(arm.part)!);
+      for (const [own, { arm, isInFront }] of [...lifts].sort(([, a], [, b]) => a.layer - b.layer)) if (isInFront && isShown(own)) drawArm(own, liftedOf(arm.part)!);
     },
     sweep: () => sprites.sweep(),
   };
