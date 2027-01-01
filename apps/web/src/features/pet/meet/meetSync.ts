@@ -17,6 +17,8 @@ const IDLE_MS = 2500;
 const EVENT_MS = 110;
 /** 스트림으로 소식을 받은 지 이만큼 안 지났으면 올린 요청의 답에 실린 자리는 쓰지 않는다. 답이 더 늦은 자리라서 캐릭터가 뒤로 끌려간다 */
 const STREAM_FRESH_MS = 6000;
+/** 서버는 자리가 이만큼 오지 않으면 나간 것으로 보고 상대에게 알린다(meet.go의 meetStale) */
+const STALE_MS = 12_000;
 const MAX_QUEUE = 16;
 /** 말풍선 한 줄에 들어가는 글자 수. 서버도 같은 수로 자른다 */
 export const MEET_LINE_MAX = 30;
@@ -75,6 +77,7 @@ export const createMeetSync = ({
   state,
   onPartner,
   onGame,
+  onLapse,
   now = () => performance.now(),
 }: {
   post: (beat: IMeetBeat) => Promise<{ partner: unknown; game?: unknown }>;
@@ -83,11 +86,15 @@ export const createMeetSync = ({
   onPartner: (state: IMeetState | null, events: TMeetEvent[]) => void;
   /** 미니게임의 판. 스트림으로 바로 오고, 놓쳤어도 올린 요청의 답에 다시 실려 온다 */
   onGame?: (raw: unknown) => void;
+  /** 연결이 끊기거나 기기가 잠들어서 상대 화면에서 나갔다가 돌아왔다 */
+  onLapse?: () => void;
   now?: () => number;
 }) => {
   let queue: TMeetEvent[] = [];
   let lastKey = "";
   let sentAt = -Infinity;
+  /** 마지막으로 서버에 닿은 자리를 올린 때 */
+  let reachedAt: number | undefined;
   let streamAt = -Infinity;
   let retryAt = 0;
   let failures = 0;
@@ -130,6 +137,9 @@ export const createMeetSync = ({
       post(events.length > 0 ? { ...mine, e: events } : mine)
         .then(({ partner, game }) => {
           failures = 0;
+          const hasLapsed = reachedAt !== undefined && at - reachedAt > STALE_MS;
+          reachedAt = at;
+          if (hasLapsed && !isStopped) onLapse?.();
           if (!isStopped) onGame?.(game);
           if (isStopped || now() - streamAt < STREAM_FRESH_MS) return;
           if (partner === null || partner === undefined) return onPartner(null, []);

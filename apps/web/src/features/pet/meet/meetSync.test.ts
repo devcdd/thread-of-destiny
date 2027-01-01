@@ -175,6 +175,40 @@ describe("createMeetSync", () => {
     expect(games).toEqual([{ rev: 1 }, { rev: 2 }]);
   });
 
+  it("12초 넘게 닿지 못했다가 이어졌을 때만 끊겼었다고 알린다", async () => {
+    const clock = { at: 0 };
+    let isDown = false;
+    let lapses = 0;
+    const sync = createMeetSync({
+      post: async () => {
+        if (isDown) throw new Error("offline");
+        return { partner: null };
+      },
+      state: () => ({ v: "park", x: 0, g: 700 }),
+      onPartner: () => {},
+      onLapse: () => (lapses += 1),
+      now: () => clock.at,
+    });
+    const run = async (ms: number) => {
+      for (let t = 0; t < ms; t += 60) {
+        clock.at += 60;
+        sync.tick();
+        for (let i = 0; i < 4; i += 1) await Promise.resolve();
+      }
+    };
+    await run(6000);
+    isDown = true;
+    await run(6000);
+    isDown = false;
+    await run(6000);
+    expect(lapses).toBe(0);
+    isDown = true;
+    await run(14_000);
+    isDown = false;
+    await run(15_000);
+    expect(lapses).toBe(1);
+  });
+
   it("상대가 나갔다는 소식을 넘긴다", async () => {
     const { seen, sync } = setup();
     sync.receive(null);
