@@ -110,6 +110,32 @@ export const createHeard = <T,>() => {
   };
 };
 
+/** 안무가 쥐고 있는 동안만 있는 값. 걸어 나가서 tell이 끊기면 바로 놓은 것이 되고, 둘이 함께 쥐고 있으면 내 것을 따른다 */
+export const createHold = () => {
+  const told = createHeard<TTold>();
+  const at = (name: string) => (told.last("me") ?? told.last("mate"))?.[name];
+  return {
+    tell: (next: TTold, who: "me" | "mate") => told.hear(who, next),
+    update: told.update,
+    /** 안무가 넘긴 숫자. 쥐고 있지 않거나 그 값이 없으면 비운다 */
+    value(name: string) {
+      const value = at(name);
+      return typeof value === "number" ? value : undefined;
+    },
+    point(name: string) {
+      const point = at(name);
+      return typeof point === "function" ? point() : undefined;
+    },
+    get isHeld() {
+      return told.values().length > 0;
+    },
+    /** 상대만 쥐고 있다. 하나뿐인 것은 이때 내가 쓸 수 없다 */
+    get isMates() {
+      return !told.last("me") && !!told.last("mate");
+    },
+  };
+};
+
 interface IStagedExtras {
   /** 다음 단계에 얹을 것. 쓸 차례가 될 때까지 앞에 놓여 있다 */
   spares?: readonly { node: ReactNode; x: number; front: number }[];
@@ -187,27 +213,36 @@ export const campfire =
     const piece = stand(<Campfire />, toy.x, toy.ground, 21);
     let isLit = false;
     let sparkIn = 0;
+    const hold = createHold();
+    /** 불꽃의 크기. 갓 붙은 불은 작고, 입으로 불면 커졌다가 가라앉는다 */
+    const flame: ISpring = { p: 0, v: 0 };
     return {
       toys: {
         [id]: {
+          tell: hold.tell,
           verb: () => (isLit ? "불 끄기" : toy.verb),
           roll: () => (isLit ? 0 : 1),
           apply(value, world) {
             isLit = value > 0;
-            world.emit(isLit ? "sparkle" : "dust", toy.x, toy.ground - 44);
+            if (isLit) world.emit("sparkle", toy.x, toy.ground - 30, { size: 0.7 });
+            else for (const side of [-1, 0, 1]) world.emit("dust", toy.x + side * 12, toy.ground - 24, { vx: side * 16, vy: -60, size: 0.8 });
           },
           state: () => (isLit ? 1 : 0),
         },
       },
       update(dt, world) {
+        hold.update();
+        springTo(flame, isLit ? (hold.value("flame") ?? 1) : 0, isLit ? 1.1 : 2.6, isLit ? 0.6 : 1, dt);
+        const grow = Math.max(0, flame.p);
+        piece.moved = { flame: { grow }, "flame-b": { grow } };
         if (!isLit) return;
         sparkIn -= dt;
         if (sparkIn > 0) return;
         sparkIn = 0.5;
         world.emit("sparkle", toy.x + (world.random() - 0.5) * 22, toy.ground - 36, { vy: -90, size: 0.5 });
       },
-      drawables: () => [{ ground: piece.ground, draw: ctx => drawPiece(ctx, kit.kiln, piece, kit.now(), isLit ? undefined : UNLIT) }],
-      glows: darkness => (isLit ? [{ x: toy.x, y: toy.ground - 27, ground: toy.ground, r: 190 + Math.sin(kit.now() * 9) * 10, tint: "255, 170, 90", strength: 0.3 + darkness * 0.6 }] : []),
+      drawables: () => [{ ground: piece.ground, draw: ctx => drawPiece(ctx, kit.kiln, piece, kit.now(), flame.p > 0.06 ? undefined : UNLIT) }],
+      glows: darkness => (isLit ? [{ x: toy.x, y: toy.ground - 27, ground: toy.ground, r: (190 + Math.sin(kit.now() * 9) * 10) * (0.4 + 0.6 * Math.min(1.2, flame.p)), tint: "255, 170, 90", strength: (0.3 + darkness * 0.6) * Math.min(1, flame.p) }] : []),
     };
   };
 

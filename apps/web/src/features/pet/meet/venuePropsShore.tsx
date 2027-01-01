@@ -1,11 +1,11 @@
 import { springTo, type ISpring } from "@/features/pet/actor";
 import { flapOf, paintBird } from "./critters/props";
 import { Kite } from "./venueArtBits";
-import { TandemBike } from "./venueArtShore";
+import { SWITCH, SwitchLever, SwitchPost, TandemBike } from "./venueArtShore";
 import { seeded } from "./random";
 import { SKY_TOP } from "./skyPainter";
-import { runsOf } from "./venuePieces";
-import type { TPropMaker } from "./venueProps";
+import { drawPiece, runsOf, stand } from "./venuePieces";
+import { createHold, type TPropMaker } from "./venueProps";
 import { paintFalls } from "./waterPainter";
 
 /** 항구, 강변, 폭포에서만 쓰는 움직이는 것 */
@@ -36,10 +36,34 @@ export const beacon =
     const toy = kit.toy(id);
     const y = toy.ground - lamp;
     let isOn = kit.isNight;
+    const post = stand(<SwitchPost />, toy.x + SWITCH.x, toy.ground - 1, 12);
+    const lever = runsOf(<SwitchLever />).inks;
+    const hold = createHold();
+    const tip: ISpring = { p: isOn ? SWITCH.on : SWITCH.off, v: 0 };
     return {
+      update(dt) {
+        hold.update();
+        const held = hold.value("lever");
+        if (held === undefined) springTo(tip, isOn ? SWITCH.on : SWITCH.off, 5, 0.6, dt);
+        else Object.assign(tip, { p: held, v: 0 });
+      },
+      drawables: () => [
+        {
+          ground: post.ground,
+          draw(ctx) {
+            drawPiece(ctx, kit.kiln, post, kit.now());
+            ctx.save();
+            ctx.translate(post.x, post.y - SWITCH.pivot);
+            ctx.rotate(-tip.p);
+            kit.kiln.draw(ctx, lever);
+            ctx.restore();
+          },
+        },
+      ],
       toys: {
         [id]: {
-          verb: () => (isOn ? offVerb : toy.verb),
+          tell: hold.tell,
+          verb: () => (hold.isMates ? undefined : isOn ? offVerb : toy.verb),
           roll: () => (isOn ? 0 : 1),
           apply(value, world) {
             isOn = value > 0;
@@ -117,50 +141,68 @@ export const tandem =
     };
   };
 
-/** 연. 날리면 하늘로 올라가 바람을 타고, 내리면 세워 둔 자리로 돌아온다. 그림은 놀 것과 같은 id로 세워 둔다 */
+/** 연이 다 올랐을 때 세워 둔 자리에서 떨어진 거리와 높이 */
+export const KITE_SKY = { x: 170, up: 350 } as const;
+/** 땅에 세워 둔 연의 가운데가 떨어진 높이 */
+const KITE_LOW = 32;
+
+/** 연. 얼레를 들고 있는 동안만 떠 있고, 놓으면 세워 둔 자리로 내려온다. 그림은 놀 것과 같은 id로 세워 둔다 */
 export const kite =
-  (id: string, offVerb: string): TPropMaker =>
+  (id: string): TPropMaker =>
   kit => {
     const toy = kit.toy(id);
     const piece = kit.piece(id);
     const art = runsOf(<Kite />).inks;
+    const hold = createHold();
     const rise: ISpring = { p: 0, v: 0 };
-    let isFlying = false;
+    /** 당기면 줄이 짧아지면서 솟고, 풀면 바람을 타고 멀어진다 */
+    const pull: ISpring = { p: 0, v: 0 };
     return {
       toys: {
         [id]: {
-          verb: () => (isFlying ? offVerb : toy.verb),
-          roll: () => (isFlying ? 0 : 1),
+          tell: hold.tell,
+          verb: () => (hold.isMates ? undefined : toy.verb),
+          roll: () => 1,
           apply(value, world) {
-            isFlying = value > 0;
-            if (piece) piece.isHidden = isFlying;
-            world.emit(isFlying ? "sparkle" : "dust", toy.x, toy.ground - 40);
+            if (value > 0) world.emit("dust", toy.x + 6, toy.ground - 4, { size: 0.7 });
           },
-          state: () => (isFlying ? 1 : 0),
         },
       },
       update(dt) {
-        springTo(rise, isFlying ? 1 : 0, 0.9, 1, dt);
+        hold.update();
+        springTo(rise, hold.value("rise") ?? 0, 0.55, 0.9, dt);
+        springTo(pull, hold.value("pull") ?? 0, 1.1, 0.7, dt);
+        if (piece) piece.isHidden = hold.isHeld || rise.p > 0.02;
       },
       drawables: () =>
-        rise.p < 0.03
+        !piece?.isHidden
           ? []
           : [
               {
                 ground: toy.ground + 1,
                 draw(ctx) {
                   const time = kit.now();
-                  const x = toy.x + (170 + Math.sin(time * 0.7) * 44) * rise.p;
-                  const y = toy.ground - 30 - (440 + Math.sin(time * 1.1) * 26) * rise.p;
-                  const tilt = 0.32 + Math.sin(time * 1.3) * 0.12;
+                  const sky = Math.max(0, rise.p);
+                  const x = toy.x + 6 + (KITE_SKY.x + Math.sin(time * 0.7) * 34 - pull.p * 26) * sky;
+                  const y = toy.ground - KITE_LOW - (KITE_SKY.up + Math.sin(time * 1.1) * 20 + pull.p * 34) * sky;
+                  const tilt = 0.32 + Math.sin(time * 1.3) * 0.12 * sky - pull.p * 0.16 * sky;
+                  const [hand, reel] = [hold.point("hand"), hold.point("reel")];
                   ctx.lineCap = "round";
                   ctx.lineJoin = "round";
                   ctx.strokeStyle = "rgba(107, 80, 68, 0.7)";
                   ctx.lineWidth = 1.6;
-                  ctx.beginPath();
-                  ctx.moveTo(toy.x - 20, toy.ground - 14);
-                  ctx.quadraticCurveTo(toy.x + 40, y + 230, x, y + 8);
-                  ctx.stroke();
+                  if (hand) {
+                    ctx.beginPath();
+                    if (reel) {
+                      ctx.moveTo(reel.x, reel.y);
+                      ctx.lineTo(hand.x, hand.y);
+                    }
+                    ctx.moveTo(hand.x, hand.y);
+                    // 당기면 줄이 팽팽해진다.
+                    const slack = (0.16 - 0.12 * pull.p) * Math.hypot(x - hand.x, y - hand.y);
+                    ctx.quadraticCurveTo((hand.x + x) / 2 + slack * 0.5, (hand.y + y) / 2 + slack, x, y + 8);
+                    ctx.stroke();
+                  }
                   ctx.save();
                   ctx.translate(x, y);
                   ctx.rotate(tilt);
@@ -168,7 +210,8 @@ export const kite =
                   ctx.lineWidth = 3.4;
                   ctx.beginPath();
                   ctx.moveTo(0, 44);
-                  for (let step = 1; step <= 6; step++) ctx.lineTo(Math.sin(time * 4 + step * 0.9) * 9, 44 + step * 15);
+                  // 땅에 있을 때는 꼬리가 옆으로 늘어져 있다.
+                  for (let step = 1; step <= 6; step++) ctx.lineTo(Math.sin(time * 4 + step * 0.9) * 9 * sky - (1 - sky) * step * 9, 44 + step * 15 * Math.min(1, sky * 3) - (1 - Math.min(1, sky * 3)) * (step % 2) * 5);
                   ctx.stroke();
                   kit.kiln.draw(ctx, art);
                   ctx.restore();

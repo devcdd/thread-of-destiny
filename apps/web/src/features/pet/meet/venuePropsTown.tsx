@@ -1,9 +1,10 @@
-import { Balloon, BALLOON_COLORS, CarouselBase, CarouselHorse, CarouselPole, CarouselTop, WHEEL_CARS, WHEEL_HUB, WHEEL_RADIUS, WheelCar, WheelLegs, WheelRim } from "./venueArtTown";
+import { Balloon, BALLOON_COLORS, CarouselBase, CarouselHorse, CarouselPole, CarouselTop, WHEEL_CARS, WHEEL_HUB, WHEEL_RADIUS, WheelCar, STRIKER_PAD, WheelLegs, WheelRim } from "./venueArtTown";
+import { springTo, type ISpring } from "@/features/pet/actor";
 import { Puck } from "./venueArtBits";
 import { seeded } from "./random";
 import { canvasOf, fillWith, SKY_TOP } from "./skyPainter";
 import { drawPiece, glow, runsOf, stand, type ISceneView } from "./venuePieces";
-import type { TPropMaker } from "./venueProps";
+import { createHold, type TPropMaker } from "./venueProps";
 
 /** 시장과 놀이공원에서만 쓰는 움직이는 것 */
 
@@ -211,6 +212,9 @@ export const striker =
   kit => {
     const toy = kit.toy(id);
     const puck = runsOf(<Puck />).inks;
+    const piece = kit.piece(id);
+    const hold = createHold();
+    const press: ISpring = { p: 0, v: 0 };
     let power = 0;
     let age = 10;
     let isJudged = true;
@@ -223,16 +227,26 @@ export const striker =
     return {
       toys: {
         [id]: {
+          tell: hold.tell,
+          verb: () => (hold.isMates ? undefined : toy.verb),
           roll: world => 52 + Math.round(world.random() * 48),
           apply(value, world) {
             power = Math.min(100, Math.max(0, value));
             age = 0;
             isJudged = false;
-            world.emit("dust", toy.x + 58, toy.ground - 12, { size: 0.7 });
+            press.p = 0.6;
+            for (const side of [-1, 1]) world.emit("dust", toy.x + STRIKER_PAD.x + side * 14, toy.ground - 8, { vx: side * 60, size: 0.6 });
+            world.emit("star", toy.x + STRIKER_PAD.x + 14, toy.ground - 20, { vx: 50, vy: -120, size: 0.6 });
           },
         },
       },
       update(dt, world) {
+        hold.update();
+        springTo(press, 0, 5, 0.35, dt);
+        if (piece) {
+          piece.taken = hold.isHeld ? "mallet" : undefined;
+          piece.moved = { pad: { grow: 1 - press.p } };
+        }
         age += dt;
         if (isJudged || age < STRIKE_RISE) return;
         isJudged = true;

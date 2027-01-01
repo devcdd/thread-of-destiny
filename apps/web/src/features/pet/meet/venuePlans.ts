@@ -166,7 +166,7 @@ const FAIR: IVenue = {
     { id: "bench", kind: "bench", x: 1330, ground: 612, lift: 2, slots: [-24, 24] },
   ],
   toys: [
-    { id: "striker", kind: "play", x: 870, ground: 608, verb: "힘자랑 하기", reach: 84, box: [36, 270, 10] },
+    { id: "striker", kind: "play", x: 870, ground: 608, verb: "힘자랑 하기", reach: 104, box: [36, 270, 10] },
     { id: "snack", kind: "eat", food: "cottoncandy", x: 1540, ground: 614, verb: "솜사탕 먹기", reach: 90, box: [52, 130, 10] },
     { id: "balloon", kind: "touch", x: 1790, ground: 642, verb: "풍선 날리기", reach: 80, box: [40, 200, 10] },
   ],

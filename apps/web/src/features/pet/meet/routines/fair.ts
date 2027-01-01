@@ -1,3 +1,6 @@
+import { striker } from "./tools";
 import type { TRoutines } from "./types";
 
-export const fair: TRoutines = {};
+export const fair: TRoutines = {
+  striker,
+};

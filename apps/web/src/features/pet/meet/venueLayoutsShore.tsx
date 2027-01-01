@@ -177,7 +177,7 @@ export const RIVER: ILayout = {
     glitter(520, 590),
     ducks({ x: 1180, ground: 566 }, ["#ffffff", "#f6e3a0", "#ffffff"], [150, 10]),
     tandem("bike", 380),
-    kite("kite", "연 내리기"),
+    kite("kite"),
     bubbles("bubbles"),
     burst("ramen", (toy, _, world) => {
       for (const side of [-1, 1]) world.emit("crumb", toy.x + side * 14, toy.ground - 64, { vx: side * 36, color: "#f6c56b" });

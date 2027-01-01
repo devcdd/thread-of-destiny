@@ -41,9 +41,10 @@ it("모닥불을 피운 것과 끈 것을 가려서 알린다", () => {
     run(1 / 60);
   }
   stage.steer(0, 0);
-  for (let i = 0; i < 2; i++) {
+  // 피우고, 쬐기를 그만하고, 끈다.
+  for (let i = 0; i < 3; i++) {
     stage.act();
-    run(2);
+    run(2.5);
   }
   expect(onUse.mock.calls.map(([venue, toy, , isUndo]) => [venue, toy, isUndo])).toEqual([
     ["camp", "fire", false],

@@ -207,12 +207,12 @@ export const CampChair = sized(0.8, ({ color = BLUE }: { color?: string }) => (
   </>
 ));
 
-/** 받침대에 세워 둔 기타 */
-export const Guitar = sized(0.58, () => (
+const GUITAR_K = 0.58;
+/** 기타의 울림구멍이 바닥에서 떨어진 높이와 머리 쪽 끝까지의 거리. 곧게 세웠을 때고 줄인 뒤의 좌표다 */
+export const GUITAR = { hole: 35 * GUITAR_K, neck: 89 * GUITAR_K } as const;
+
+const GuitarBody = () => (
   <>
-    <path d="M-18 1 L0 -34 L18 1 M0 -34 L4 2" strokeWidth={6} />
-    <path d="M-18 1 L0 -34 L18 1 M0 -34 L4 2" stroke="#8a8f9c" strokeWidth={3} />
-    <g transform="rotate(-9 0 -30)">
       <path d="M-3.6 -52 L-3 -108 L3 -108 L3.6 -52 Z" fill="#7a4d33" strokeWidth={2} />
       <path d="M-3.2 -96 h6.4 M-3.2 -86 h6.4 M-3.4 -76 h6.8 M-3.4 -67 h6.8" stroke="#e8d2a8" strokeWidth={1.3} />
       <path d="M-6.6 -106 L-8 -124 C-4 -128 4 -128 8 -124 L6.6 -106 C3 -104 -3 -104 -6.6 -106 Z" fill="#5a3a2a" strokeWidth={2} />
@@ -225,6 +225,19 @@ export const Guitar = sized(0.58, () => (
       <path d="M-8 -17 C-3 -18.4 3 -18.4 8 -17 L8 -13.6 L-8 -13.6 Z" fill="#7a4d33" strokeWidth={1.6} />
       <path d="M-2 -106 V-17 M0 -106 V-17 M2 -106 V-17" stroke="#fff6e4" strokeWidth={0.8} strokeOpacity={0.9} />
       <path d="M12 -22 C13 -17 11 -13 7 -11" stroke="#ffffff" strokeOpacity={0.6} strokeWidth={2.4} />
+  </>
+);
+
+/** 곧게 세운 기타만. 몸통의 밑이 (0, 0)이다 */
+export const BareGuitar = sized(GUITAR_K, GuitarBody);
+
+/** 받침대에 세워 둔 기타 */
+export const Guitar = sized(GUITAR_K, () => (
+  <>
+    <path d="M-18 1 L0 -34 L18 1 M0 -34 L4 2" strokeWidth={6} />
+    <path d="M-18 1 L0 -34 L18 1 M0 -34 L4 2" stroke="#8a8f9c" strokeWidth={3} />
+    <g data-part="guitar" transform="rotate(-9 0 -30)">
+      <GuitarBody />
     </g>
   </>
 ));
@@ -462,19 +475,32 @@ export const BellArch = () => (
   </>
 );
 
+/** 종의 줄이 매달린 자리와 줄 끝의 하트 가운데. 종을 매단 곳에서 아래로 잰 거리다 */
+export const BELL_CORD = { top: 14, heart: 86 } as const;
+
+/** 종 안쪽에서 내려온 줄. 줄이 매달린 자리가 (0, 0)이고, 하트를 잡고 당긴다 */
+export const BellCord = () => (
+  <g transform={`translate(0 -${BELL_CORD.top})`}>
+    <path d="M0 14 v68" strokeWidth={5} />
+    <path d="M0 14 v68" stroke="#c98f2c" strokeWidth={2.6} />
+    <circle cx="0" cy="55" r="6" fill="#c98f2c" strokeWidth={2} />
+    <path d="M0 94 c-6 -4 -9 -6.6 -9 -10.6 c0 -3 2 -4.6 4 -4.6 c2.4 0 4 1.4 5 3.2 c1 -1.8 2.6 -3.2 5 -3.2 c2 0 4 1.6 4 4.6 c0 4 -3 6.6 -9 10.6 Z" fill={CORAL} strokeWidth={1.8} />
+  </g>
+);
+
 /** 사랑의 종. 매단 곳이 (0, 0)이다 */
 export const LoveBell = () => (
   <>
     <path d="M0 0 v12" strokeWidth={6} />
     <path d="M0 0 v12" stroke="#c98f2c" strokeWidth={3} />
-    <path d="M0 58 v24" stroke="#c98f2c" strokeWidth={3} />
-    <path d="M0 94 c-6 -4 -9 -6.6 -9 -10.6 c0 -3 2 -4.6 4 -4.6 c2.4 0 4 1.4 5 3.2 c1 -1.8 2.6 -3.2 5 -3.2 c2 0 4 1.6 4 4.6 c0 4 -3 6.6 -9 10.6 Z" fill={CORAL} strokeWidth={1.8} />
-    <circle cx="0" cy="55" r="6" fill="#c98f2c" strokeWidth={2} />
     <path d="M-20 43 C-19 18 -13 9 0 9 C13 9 19 18 20 43 C21 47 25 49 26 52 C14 58 -14 58 -26 52 C-25 49 -21 47 -20 43 Z" fill={YELLOW} />
     <path d="M-20 43 C-10 47 10 47 20 43 M-15.6 22 C-8 25 8 25 15.6 22" stroke="#c98f2c" strokeWidth={2.2} />
     <path d="M-12 37 C-12 26 -9 17 -3 14.6" stroke="#fff6d8" strokeWidth={3.4} />
   </>
 );
+
+/** 망원경의 몸통이 도는 축과, 거기서 잰 접안경의 끝. 왼쪽에서 들여다본다 */
+export const SCOPE = { pivot: { x: 0, y: -74 }, eye: { x: -51.7, y: 7 } } as const;
 
 /** 전망대 망원경 */
 export const Scope = () => (
@@ -483,7 +509,7 @@ export const Scope = () => (
     <path d="M-6 -3 L-5 -70 L5 -70 L6 -3 Z" fill="#a9adba" />
     <path d="M-5.8 -18 h11.6 M-5.2 -56 h10.4" stroke={YELLOW} strokeWidth={4} />
     <path d="M-13 -62 C-14 -78 14 -78 13 -62 Z" fill="#8a8f9c" strokeWidth={2.2} />
-    <g transform="rotate(-16 0 -82)">
+    <g data-part={`tube@${SCOPE.pivot.x},${SCOPE.pivot.y}`} transform="rotate(-16 0 -82)">
       <path d="M-52 -89 C-55 -89 -55 -75 -52 -75 L-38 -74 L-38 -90 Z" fill="#54505e" strokeWidth={2} />
       <path d="M-38 -93 L-8 -98 L-8 -66 L-38 -71 Z" fill={BLUE} />
       <path d="M-8 -100 L30 -103 C36 -96 36 -68 30 -61 L-8 -64 Z" fill={CORAL} />

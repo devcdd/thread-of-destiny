@@ -582,6 +582,23 @@ export const CarouselHorse = ({ saddle }: { saddle: string }) => (
   </>
 );
 
+/** 힘자랑 기계에서 망치로 치는 판의 윗면 가운데와, 그 옆에 세워 둔 망치의 x. 기둥의 밑에서 잰다 */
+export const STRIKER_PAD = { x: 42, y: -13 } as const;
+export const MALLET_X = 76;
+/** 망치 머리의 가운데와 자루 끝이 바닥에서 떨어진 높이. 세워 뒀을 때다 */
+export const MALLET = { head: 11, end: 56 } as const;
+
+/** 머리를 바닥에 대고 세운 나무망치. 머리 밑이 (0, 0)이다 */
+export const Mallet = () => (
+  <>
+    <path d={`M0 -18 V-${MALLET.end}`} strokeWidth={7} />
+    <path d={`M0 -18 V-${MALLET.end}`} stroke="#dcae86" strokeWidth={4.2} />
+    <path d={`M0 -${MALLET.end - 1} v5`} stroke={CORAL} strokeWidth={4.2} />
+    <path d="M-16 -19 C-16 -23 16 -23 16 -19 L16 -3 C16 1 -16 1 -16 -3 Z" fill="#c9966b" strokeWidth={2.2} />
+    <path d="M-16 -19 C-16 -21.500 -12 -22 -10 -22 V0 C-12 0 -16 -.500 -16 -3 Z M16 -19 C16 -21.500 12 -22 10 -22 V0 C12 0 16 -.500 16 -3 Z" fill={CORAL} strokeWidth={1.8} />
+  </>
+);
+
 /** 힘자랑 기계의 기둥. 추(puck)는 따로 올려서 그린다. 밑이 (0, 0)이고 눈금은 -40부터 -230까지다 */
 export const Striker = () => (
   <>
@@ -599,11 +616,13 @@ export const Striker = () => (
     <circle cx="0" cy="-287" r="4.6" fill={GOLD} strokeWidth={2} />
     <path d="M-8.6 -268 C-8 -275 -5 -279 -1 -280" stroke="#fff6d8" strokeWidth={3} />
     <path d="M-18 -256 C-8 -252.4 8 -252.4 18 -256" stroke={GOLD_DARK} strokeWidth={2.4} />
-    <path d="M44 2 L78 -34" strokeWidth={7.4} />
-    <path d="M44 2 L78 -34" stroke="#dcae86" strokeWidth={4.4} />
-    <g transform="rotate(43 78 -34)">
-      <path d="M60 -48 C60 -52 96 -52 96 -48 L96 -22 C96 -18 60 -18 60 -22 Z" fill="#c9966b" strokeWidth={2.2} />
-      <path d="M60 -48 h7 v29.4 l-7 -1 Z M96 -48 h-7 v29.4 l7 -1 Z" fill={CORAL} strokeWidth={1.8} />
+    <path d="M24 4 C24 -5 60 -5 60 4 C52 8 32 8 24 4 Z" fill="#7d68b4" strokeWidth={2.4} />
+    <g data-part={`pad@${STRIKER_PAD.x},2`}>
+      <path d="M28 2 V-9 C28 -15 56 -15 56 -9 V2 C50 5 34 5 28 2 Z" fill={CORAL} strokeWidth={2.4} />
+      <path d="M33 -10.500 C38 -12 46 -12 51 -10.500" stroke="#ffb7a8" strokeWidth={2.4} />
+    </g>
+    <g data-part="mallet" transform={`translate(${MALLET_X} 2)`}>
+      <Mallet />
     </g>
   </>
 );

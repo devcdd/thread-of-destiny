@@ -2,16 +2,19 @@ import { describe, expect, it } from "vitest";
 import { createActor, type IWorld } from "@/features/pet/actor";
 import { CX, GROUND } from "@/features/pet/body.js";
 import type { IPoint } from "@/features/pet/ink";
-import { palmOf, toStage } from "@/features/pet/rig";
-import { FOOT, routineFor, type IRoutine } from "@/features/pet/routine";
+import { figureOf, palmOf, toStage, warpOf } from "@/features/pet/rig";
+import { FOOT, routineFor, type IRoutine, type TTold } from "@/features/pet/routine";
 import { HEIGHT_RANGE, statureOf } from "@/features/pet/stature";
 import { clamp } from "@/features/pet/timing";
 import { OUTDOORS } from "@/features/pet/meet/venuePlans";
 import { fitTo, petSpotOf, scaleAt, type TOutdoorId, type TTouchPart } from "@/features/pet/meet/venues";
 import { footShift } from "@/features/pet/turn";
 import { RACK } from "@/features/pet/meet/rod";
-import { APPLE_SPOTS } from "@/features/pet/meet/venueArtField";
-import { CAIRN_BASE, CAIRN_STONES } from "@/features/pet/meet/venueArtShore";
+import { APPLE_SPOTS, WINDMILL_HUB } from "@/features/pet/meet/venueArtField";
+import { BELL_CORD, GUITAR, SCOPE } from "@/features/pet/meet/venueArtHill";
+import { CAIRN_BASE, CAIRN_STONES, REEL_AT, SWITCH } from "@/features/pet/meet/venueArtShore";
+import { MALLET, STRIKER_PAD } from "@/features/pet/meet/venueArtTown";
+import { GUITAR_GRIP, MALLET_GRIP } from "./toolThings";
 import { ROUTINES, standBy } from "./index";
 
 const DT = 1 / 60;
@@ -31,7 +34,7 @@ const apart = (at: IPoint, a: IPoint, b: IPoint) => {
 const valuesOf = ({ id, routine }: (typeof CASES)[number]) => (routine.by ? [0, 1, 2, 3] : id === "apple" ? APPLE_SPOTS.map((_, index) => index) : [undefined]);
 
 /** 무대 없이 캐릭터 하나만 세워 안무를 처음부터 끝까지 돌린다 */
-const perform = ({ venue: venueId, id, routine: whole }: (typeof CASES)[number], side: -1 | 1, height: number, each: (actor: ReturnType<typeof createActor>, t: number, routine: IRoutine) => void, { value: fixed, touch }: { value?: number; touch?: (part: TTouchPart) => IPoint } = {}) => {
+const perform = ({ venue: venueId, id, routine: whole }: (typeof CASES)[number], side: -1 | 1, height: number, each: (actor: ReturnType<typeof createActor>, t: number, routine: IRoutine) => void, { value: fixed, touch, tell }: { value?: number; touch?: (part: TTouchPart) => IPoint; tell?: (told: TTold) => void } = {}) => {
   const venue = OUTDOORS[venueId];
   const toy = venue.toys.find(each => each.id === id)!;
   const stature = statureOf(height);
@@ -44,7 +47,7 @@ const perform = ({ venue: venueId, id, routine: whole }: (typeof CASES)[number],
   const routine = routineFor(whole, value);
   const target = routine.target?.(value, toy) ?? toy;
   let hits = 0;
-  actor.perform(routine, { toy, target, value, onHit: () => (hits += 1), sound() {}, toss: () => () => undefined, lens() {}, touch: touch ?? (part => toy.touch && petSpotOf(toy.touch, toy, part)) }, target.x >= at.x ? 1 : -1);
+  actor.perform(routine, { toy, target, value, onHit: () => (hits += 1), sound() {}, toss: () => () => undefined, lens() {}, tell, touch: touch ?? (part => toy.touch && petSpotOf(toy.touch, toy, part)) }, target.x >= at.x ? 1 : -1);
   let t = 0;
   for (; actor.show && t < 40; t += DT) {
     actor.update(DT, world);
@@ -115,6 +118,8 @@ const TOUCHES: { venue: TOutdoorId; id: string; value?: number; at?: number; poi
   { venue: "snow", id: "snowman", value: 2, point: [0, -52], within: 8 },
   { venue: "snow", id: "snowman", value: 3, point: [0, -96], within: 16 },
   ...CAIRN_STONES.slice(CAIRN_BASE).map(({ x, y, ry }, index) => ({ venue: "falls" as const, id: "cairn", value: index + 1, point: [x, y - ry] as const, within: 5 })),
+  { venue: "river", id: "kite", at: 0.5, point: [REEL_AT.x, REEL_AT.y], within: 4 },
+  { venue: "camp", id: "guitar", at: 0.53, point: [-2, -2 - GUITAR.hole - GUITAR_GRIP], within: 5 },
   ...(["lake", "harbor"] as const).map(venue => ({ venue, id: "fish", at: 0.55, point: [RACK.x, RACK.y] as const, within: 6 })),
 ];
 
@@ -137,6 +142,145 @@ describe("손이 물건에 닿는다", () => {
         if (!(nearest <= within)) far.push(`${height}cm ${side > 0 ? "왼쪽" : "오른쪽"}에서 ${nearest.toFixed(1)}`);
       }
     expect(far).toEqual([]);
+  });
+});
+
+interface IHands {
+  near: IPoint;
+  far: IPoint;
+  toy: { x: number; ground: number };
+  /** 그때 안무가 놀 것에 넘긴 값 */
+  told: Readonly<Record<string, number>>;
+  heart?: IPoint;
+  side: -1 | 1;
+}
+
+/** 점을 축에서 angle만큼(화면에서 시계 방향) 돌린 자리 */
+const spun = ({ x, y }: IPoint, angle: number): IPoint => ({ x: x * Math.cos(angle) - y * Math.sin(angle), y: x * Math.sin(angle) + y * Math.cos(angle) });
+const from = (toy: IHands["toy"], x: number, y: number): IPoint => ({ x: toy.x + x, y: toy.ground + y });
+const gapOf = (a: IPoint, b: IPoint) => Math.hypot(a.x - b.x, a.y - b.y);
+
+const leverOf = ({ toy, told }: IHands) => {
+  const pivot = from(toy, SWITCH.x, -SWITCH.pivot);
+  return [pivot, { x: pivot.x - SWITCH.arm * Math.sin(told.lever!), y: pivot.y - SWITCH.arm * Math.cos(told.lever!) }] as const;
+};
+const lanternBase = ({ toy, told }: IHands) => from(toy, 22 - 27 * Math.sin(told.swing!), -112 + 27 * Math.cos(told.swing!));
+const tubeOf = ({ toy, told }: IHands) =>
+  [-48, -18].map(x => {
+    const at = spun({ x, y: 12 }, told.aim!);
+    return from(toy, SCOPE.pivot.x + at.x, SCOPE.pivot.y + at.y);
+  }) as [IPoint, IPoint];
+
+/** 장치를 움직이는 동안 손이 그 장치에서 떨어진 거리(장소 좌표). 두 손으로 다루면 둘 다 잰다 */
+const HOLDS: { venue: TOutdoorId; id: string; value: number; from: number; to: number; within: number; gaps: (hands: IHands, height: number) => number[] }[] = [
+  {
+    venue: "farm", id: "windmill", value: 1, from: 0.66, to: 1.3, within: 7,
+    gaps({ near, far, toy, told }) {
+      const at = (along: number, wide: number) => from(toy, along * Math.sin(told.blade!) - wide * Math.cos(told.blade!), -WINDMILL_HUB + along * Math.cos(told.blade!) + wide * Math.sin(told.blade!));
+      return [near, far].map(hand => apart(hand, at(148, 0), at(148, 38)));
+    },
+  },
+  { venue: "harbor", id: "light", value: 1, from: 0.64, to: 1.45, within: 6, gaps: hands => [hands.near, hands.far].map(hand => apart(hand, ...leverOf(hands))) },
+  { venue: "harbor", id: "light", value: 0, from: 0.54, to: 1.1, within: 5, gaps: hands => [gapOf(hands.near, leverOf(hands)[1])] },
+  { venue: "camp", id: "lantern", value: 1, from: 0.56, to: 1.2, within: 10, gaps: (hands, height) => [hands.near, ...(height > 150 ? [hands.far] : [])].map(hand => gapOf(hand, lanternBase(hands))) },
+  { venue: "camp", id: "lantern", value: 0, from: 0.5, to: 1.4, within: 4, gaps: hands => [gapOf(hands.near, lanternBase(hands))] },
+  { venue: "lookout", id: "scope", value: 1, from: 0.7, to: 2.1, within: 5, gaps: hands => [hands.near, hands.far].map(hand => apart(hand, ...tubeOf(hands))) },
+  { venue: "lookout", id: "bell", value: 1, from: 0.6, to: 1.32, within: 4, gaps: ({ near, toy, heart }) => [apart(near, from(toy, 0, -150 + BELL_CORD.top), heart!)] },
+  { venue: "lookout", id: "bell", value: 1, from: 0.56, to: 0.6, within: 6, gaps: ({ far, toy }) => [gapOf(far, from(toy, 0, -150 + BELL_CORD.heart))] },
+  { venue: "blossom", id: "tree", value: 1, from: 0.56, to: 1.55, within: 5, gaps: ({ near, far, toy, told, side }) => [near, far].map(hand => Math.abs(hand.x - (toy.x - side * 14 + told.lean! * (toy.ground - hand.y)))) },
+];
+
+const HEIGHTS = [HEIGHT_RANGE.min, 161, 173, HEIGHT_RANGE.max];
+const palmAt = (actor: ReturnType<typeof createActor>, isRight: boolean) => {
+  const palm = palmOf(actor.pose, isRight);
+  return toStage(actor.place, palm.x, palm.y);
+};
+const caseOf = (venue: TOutdoorId, id: string) => CASES.find(each => each.venue === venue && each.id === id)!;
+
+describe("움직이는 장치에서 손이 떨어지지 않는다", () => {
+  it.each(HOLDS.map(each => [`${each.venue}/${each.id} ${each.value} ${each.from}초부터`, each] as const))("%s", (_, { venue, id, value, from, to, within, gaps }) => {
+    const toy = OUTDOORS[venue].toys.find(each => each.id === id)!;
+    const away: string[] = [];
+    let count = 0;
+    for (const height of HEIGHTS)
+      for (const side of [-1, 1] as const) {
+        let told: TTold = {};
+        perform(caseOf(venue, id), side, height, (actor, t) => {
+          if (t < from || t > to) return;
+          count += 1;
+          const faces = actor.x < toy.x + (ROUTINES[venue]![id]!.stand?.at?.(value) ?? 0) ? 1 : -1;
+          const heart = typeof told.heart === "function" ? told.heart() : undefined;
+          const far = gaps({ near: palmAt(actor, faces > 0), far: palmAt(actor, faces < 0), toy, told: told as Record<string, number>, heart, side: faces }, height);
+          if (!(Math.max(...far) <= within)) away.push(`${height}cm ${side} ${t.toFixed(2)}초 ${far.map(each => each.toFixed(1))}`);
+        }, { value, tell: next => (told = next) });
+      }
+    expect(count).toBeGreaterThan(0);
+    expect(away).toEqual([]);
+  });
+});
+
+describe("손에 든 도구", () => {
+  /** 쥔 손에서 물건의 위아래로 down(장소 좌표)만큼 떨어진 점 */
+  const heldAt = (actor: ReturnType<typeof createActor>, name: string, down: number) => {
+    const held = actor.show!.shown.held.find(each => each.art.name === `prop-${name}`);
+    if (!held) return undefined;
+    const palm = palmOf(actor.pose, held.isRight);
+    const slid = spun({ x: held.x * (held.isRight ? -1 : 1), y: held.y }, palm.angle);
+    const at = spun({ x: 0, y: down / actor.place.scale }, held.angle);
+    return toStage(actor.place, palm.x + slid.x + at.x, palm.y + slid.y + at.y);
+  };
+
+  it("망치는 들어 올려서 칠 때까지 두 손이 자루에 있고, 머리가 판을 친다", () => {
+    const toy = OUTDOORS.fair.toys.find(({ id }) => id === "striker")!;
+    const away: string[] = [];
+    for (const height of HEIGHTS)
+      perform(caseOf("fair", "striker"), 1, height, (actor, t, routine) => {
+        if (t < 0.55 || t > routine.hit + 0.35) return;
+        const [end, head] = [heldAt(actor, "mallet", 0)!, heldAt(actor, "mallet", MALLET_GRIP.end)!];
+        const far = apart(palmAt(actor, false), end, head);
+        if (!(far <= 6)) away.push(`${height}cm ${t.toFixed(2)}초 ${far.toFixed(1)}`);
+        if (Math.abs(t - routine.hit) < 0.02) {
+          const missed = gapOf(head, from(toy, STRIKER_PAD.x, STRIKER_PAD.y - MALLET.head - 4));
+          if (!(missed <= 9)) away.push(`${height}cm 판에서 ${missed.toFixed(1)}`);
+        }
+      }, { value: 75 });
+    expect(away).toEqual([]);
+  });
+
+  it("기타는 코드를 옮겨도 몸에서 움직이지 않고, 줄을 치는 손이 울림구멍을 지난다", () => {
+    for (const side of [-1, 1] as const)
+      for (const height of HEIGHTS) {
+        const holes: IPoint[] = [];
+        let farthest = 0;
+        perform(caseOf("camp", "guitar"), side, height, (actor, t, { loop }) => {
+          if (t < loop!.from || t > loop!.to) return;
+          const hole = heldAt(actor, "guitar", GUITAR_GRIP)!;
+          holes.push({ x: (hole.x - actor.x) / actor.place.scale, y: (hole.y - actor.ground) / actor.place.scale });
+          farthest = Math.max(farthest, gapOf(palmAt(actor, false), hole));
+        });
+        const [xs, ys] = [holes.map(({ x }) => x), holes.map(({ y }) => y)];
+        expect(Math.max(...xs) - Math.min(...xs)).toBeLessThan(22);
+        expect(Math.max(...ys) - Math.min(...ys)).toBeLessThan(14);
+        expect(farthest).toBeLessThan(13);
+      }
+  });
+
+  it("망원경을 볼 때 눈이 접안경 앞에 온다", () => {
+    const toy = OUTDOORS.lookout.toys.find(({ id }) => id === "scope")!;
+    const figure = figureOf({ hair: ["bang", "#3a312b"], top: ["tee", "#ffffff"], bottom: ["jeans", "#5b6b8c"] });
+    const away: string[] = [];
+    for (const height of HEIGHTS) {
+      let aim = 0;
+      perform(caseOf("lookout", "scope"), 1, height, (actor, t) => {
+        if (t < 1 || t > 2.1) return;
+        const eye = { x: 0, y: 0 };
+        warpOf("eye-line", figure, actor.pose, actor.place)(109, 38.5, eye);
+        const at = spun(SCOPE.eye, aim);
+        const end = from(toy, SCOPE.pivot.x + at.x, SCOPE.pivot.y + at.y);
+        if (!(Math.abs(eye.y - end.y) <= 5 && end.x - eye.x > -4 && end.x - eye.x < 12)) away.push(`${height}cm ${t.toFixed(2)}초 ${(end.x - eye.x).toFixed(1)}, ${(eye.y - end.y).toFixed(1)}`);
+      }, { value: 1, tell: told => (aim = told.aim as number) });
+    }
+    expect(away).toEqual([]);
   });
 });
 

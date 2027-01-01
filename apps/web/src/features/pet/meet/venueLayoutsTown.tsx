@@ -238,7 +238,7 @@ export const FAIR: ILayout = {
     stand(<Bunting />, 1730, 590),
     stand(<Lamp isLit={isLampTime(sky)} />, 780, 596, 16),
     stand(<Lamp isLit={isLampTime(sky)} />, 1440, 596, 16),
-    stand(<Striker />, 870, 606, 44),
+    stand(<Striker />, 870, 606, 44, "striker"),
     stand(<Bench />, 1330, 610, 42),
     stand(<CandyCart />, 1540, 612, 56),
     stand(<BalloonCart />, 1790, 640, 30),

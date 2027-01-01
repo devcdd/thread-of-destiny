@@ -28,6 +28,31 @@ const outlined = (d: string, color: string, width: number) => (
 /** 등대의 불빛이 나오는 높이 */
 export const LIGHTHOUSE_LAMP = 287;
 
+/** 등대 불을 켜고 끄는 손잡이. 등대 밑에서 잰 기둥의 x와, 손잡이가 도는 축이 바닥에서 떨어진 높이, 축에서 쥐는 데까지의 길이다 */
+export const SWITCH = { x: -62, pivot: 46, arm: 27, /** 꺼졌을 때와 켜졌을 때 곧게 선 데에서 왼쪽으로 기운 각(rad) */ off: 0.35, on: 1.95 } as const;
+
+/** 손잡이가 달린 기둥. 밑이 (0, 0)이다 */
+export const SwitchPost = () => (
+  <>
+    <path d="M-13 2 C-13 -6 13 -6 13 2 C6 5 -6 5 -13 2 Z" fill={STONE_DARK} strokeWidth={2.4} />
+    <path d="M-5 -2 V-34 H5 V-2 Z" fill={NAVY} strokeWidth={2.4} />
+    <path d="M-10 -32 H12 C14 -32 14 -58 12 -58 H-10 C-12 -58 -12 -32 -10 -32 Z" fill={CREAM} strokeWidth={2.4} />
+    <path d="M6 -52 v.1" stroke={CORAL} strokeWidth={4.4} />
+    <path d="M6 -40 v.1" stroke={YELLOW} strokeWidth={4.4} />
+  </>
+);
+
+/** 손잡이. 축이 (0, 0)이고 위로 곧게 섰다 */
+export const SwitchLever = () => (
+  <>
+    <path d={`M0 0 V-${SWITCH.arm - 2}`} strokeWidth={7} />
+    <path d={`M0 0 V-${SWITCH.arm - 2}`} stroke={STONE} strokeWidth={3.8} />
+    <circle cx="0" cy="0" r="5" fill={NAVY} strokeWidth={2.2} />
+    <circle cx="0" cy={-SWITCH.arm} r="5.4" fill={CORAL} strokeWidth={2.4} />
+    <path d={`M-2 -${SWITCH.arm + 2} v.1`} stroke="#ffb7a8" strokeWidth={2.4} />
+  </>
+);
+
 /** 등대 몸통의 반지름. 위로 갈수록 좁아진다 */
 const towerAt = (y: number) => 35 - ((y - 26) / 224) * 11;
 /** 몸통을 감은 띠. 위아래 가장자리가 둥글게 처져서 원통으로 보인다 */
@@ -591,6 +616,19 @@ export const TandemBike = ({ color = CORAL }: { color?: string }) => (
 /** 연의 몸. 가운데가 (0, 0)이다 */
 export const KITE_PATH = "M0 -34 L24 0 L0 44 L-24 0 Z";
 
+/** 땅에 놓인 얼레의 가운데 */
+export const REEL_AT = { x: -24, y: -10.5 } as const;
+
+/** 연줄을 감은 얼레. 가운데가 (0, 0)이다 */
+export const KiteReel = sized(0.78, () => (
+  <>
+    {outlined("M-17 0 H17", WOOD, 3)}
+    <path d="M-11 -12 H11 V12 H-11 Z" fill="#fff4e4" strokeWidth={2.2} />
+    <path d="M-10 -7 L10 -4 M-10 -2 L10 1 M-10 3 L10 6" stroke={CORAL} strokeWidth={2} />
+    <path d="M-14 -13 h7 v26 h-7 Z M7 -13 h7 v26 h-7 Z" fill={WOOD_LIGHT} strokeWidth={2.2} />
+  </>
+));
+
 /** 땅에 내려놓은 연과 얼레 */
 export const KiteStand = () => (
   <>
@@ -605,11 +643,8 @@ export const KiteStand = () => (
       <Blush x={0} y={5} gap={7.6} r={1.8} />
       <path d="M-2.4 6 C-1 8 1 8 2.4 6" strokeWidth={1.5} />
     </g>
-    <g transform="translate(-24 -13)">
-      {outlined("M-17 0 H17", WOOD, 3)}
-      <path d="M-11 -12 H11 V12 H-11 Z" fill="#fff4e4" strokeWidth={2.2} />
-      <path d="M-10 -7 L10 -4 M-10 -2 L10 1 M-10 3 L10 6" stroke={CORAL} strokeWidth={2} />
-      <path d="M-14 -13 h7 v26 h-7 Z M7 -13 h7 v26 h-7 Z" fill={WOOD_LIGHT} strokeWidth={2.2} />
+    <g transform={`translate(${REEL_AT.x} ${REEL_AT.y})`}>
+      <KiteReel />
     </g>
   </>
 );

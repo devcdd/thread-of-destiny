@@ -1,10 +1,10 @@
 import type { ReactNode } from "react";
 import { springTo, type ISpring } from "@/features/pet/actor";
-import { CampLantern, LoveBell } from "./venueArtHill";
+import { BELL_CORD, BellCord, CampLantern, LoveBell } from "./venueArtHill";
 import { paintBird } from "./critters/props";
 import { SKY_TOP } from "./skyPainter";
 import { drawPiece, flat, runsOf, type ISceneView } from "./venuePieces";
-import type { TPropMaker } from "./venueProps";
+import { createHold, type TPropMaker } from "./venueProps";
 import { paintPool, type IPool } from "./waterPainter";
 
 /** 숲속, 캠핑장, 전망대, 눈밭, 온천에서만 쓰는 움직이는 것 */
@@ -90,34 +90,27 @@ export const sunbeams =
     },
   });
 
-/** 기타. 치는 동안 음표가 오르고 둘이 박자를 탄다 */
+/** 기타. 들고 치는 동안만 소리가 나고 음표가 오르며, 내려놓으면 받침대로 돌아간다. 그림은 놀 것과 같은 id로 세워 둔다 */
 export const strummer =
-  (id: string, offVerb: string): TPropMaker =>
+  (id: string): TPropMaker =>
   kit => {
     const toy = kit.toy(id);
-    let isPlaying = false;
-    let noteIn = 0;
+    const piece = kit.piece(id);
+    const hold = createHold();
     return {
       toys: {
         [id]: {
-          verb: () => (isPlaying ? offVerb : toy.verb),
-          roll: () => (isPlaying ? 0 : 1),
-          apply(value, world) {
-            isPlaying = value > 0;
-            noteIn = 0.4;
-            world.emit(isPlaying ? "note" : "dust", toy.x, toy.ground - 80);
-          },
-          state: () => (isPlaying ? 1 : 0),
+          tell: hold.tell,
+          verb: () => (hold.isMates ? undefined : toy.verb),
+          roll: () => 1,
+          apply() {},
         },
       },
-      update(dt, world) {
-        if (!isPlaying) return;
-        noteIn -= dt;
-        if (noteIn > 0) return;
-        noteIn = 0.7;
-        world.emit("note", toy.x + (world.random() - 0.5) * 36, toy.ground - 74, { vy: -70, size: 0.8 });
+      update() {
+        hold.update();
+        if (piece) piece.taken = hold.isHeld ? "guitar" : undefined;
       },
-      hasMusic: () => isPlaying,
+      hasMusic: () => (hold.value("playing") ?? 0) > 0,
     };
   };
 
@@ -130,14 +123,24 @@ export const hangingLantern =
     const x = toy.x + at[0];
     const y = toy.ground + at[1];
     let isLit = false;
+    const hold = createHold();
+    const swing: ISpring = { p: 0, v: 0 };
     return {
+      update(dt) {
+        hold.update();
+        const held = hold.value("swing");
+        if (held === undefined) springTo(swing, 0, 1.1, 0.12, dt);
+        else Object.assign(swing, { v: (held - swing.p) / Math.max(dt, 1e-3), p: held });
+      },
       toys: {
         [id]: {
-          verb: () => (isLit ? offVerb : toy.verb),
+          tell: hold.tell,
+          verb: () => (hold.isMates ? undefined : isLit ? offVerb : toy.verb),
           roll: () => (isLit ? 0 : 1),
           apply(value, world) {
             isLit = value > 0;
-            world.emit(isLit ? "sparkle" : "dust", x, y + 14);
+            if (isLit) world.emit("sparkle", x, y + 14);
+            else world.emit("dust", x - 8, y + 6, { vx: -14, vy: -40, size: 0.4 });
           },
           state: () => (isLit ? 1 : 0),
         },
@@ -148,7 +151,7 @@ export const hangingLantern =
           draw(ctx) {
             ctx.save();
             ctx.translate(x, y);
-            ctx.rotate(Math.sin(kit.now() * 1.4) * 0.06);
+            ctx.rotate(swing.p + Math.sin(kit.now() * 1.4) * (hold.isHeld ? 0 : 0.05));
             kit.kiln.draw(ctx, arts[isLit ? 1 : 0]!);
             ctx.restore();
           },
@@ -158,28 +161,44 @@ export const hangingLantern =
     };
   };
 
-/** 사랑의 종. 치면 흔들리면서 세 번 울린다. hang은 매단 곳이 바닥에서 떨어진 높이다 */
+/** 사랑의 종. 줄 끝의 하트를 당겼다 놓으면 흔들리면서 세 번 울린다. hang은 매단 곳이 바닥에서 떨어진 높이다 */
 export const bell =
   (id: string, hang: number): TPropMaker =>
   kit => {
     const toy = kit.toy(id);
-    const art = runsOf(<LoveBell />).inks;
+    const [art, cord] = [runsOf(<LoveBell />).inks, runsOf(<BellCord />).inks];
+    const long = BELL_CORD.heart - BELL_CORD.top;
+    const hold = createHold();
     const swing: ISpring = { p: 0, v: 0 };
+    /** 줄이 기운 각과 잡아당겨 늘어난 배율. 놓으면 종 안에서 흔들린다 */
+    const clapper: ISpring = { p: 0, v: 0 };
+    let taut = 1;
     let rings = 0;
     let ringIn = 0;
     return {
       toys: {
         [id]: {
+          tell: hold.tell,
           apply(_, world) {
-            swing.v += 4;
             rings = 3;
-            ringIn = 0.1;
+            ringIn = 0;
             world.emit("heart", toy.x, toy.ground - hang - 50, { size: 1.2 });
           },
         },
       },
       update(dt, world) {
-        springTo(swing, 0, 1.5, 0.07, dt);
+        hold.update();
+        springTo(swing, hold.value("bell") ?? 0, 1.5, hold.isHeld ? 0.5 : 0.12, dt);
+        const hand = hold.point("heart");
+        if (hand) {
+          const [dx, dy] = [hand.x - toy.x + Math.sin(swing.p) * BELL_CORD.top, hand.y - (toy.ground - hang) - Math.cos(swing.p) * BELL_CORD.top];
+          const angle = -Math.atan2(dx, dy);
+          Object.assign(clapper, { v: (angle - clapper.p) / Math.max(dt, 1e-3), p: angle });
+          taut = Math.hypot(dx, dy) / long;
+        } else {
+          springTo(clapper, swing.p * 1.4, 1.2, 0.14, dt);
+          taut += (1 - taut) * Math.min(1, dt * 12);
+        }
         if (rings <= 0) return;
         ringIn -= dt;
         if (ringIn > 0) return;
@@ -194,7 +213,13 @@ export const bell =
           draw(ctx) {
             ctx.save();
             ctx.translate(toy.x, toy.ground - hang);
-            ctx.rotate(swing.p * 1.1);
+            ctx.save();
+            ctx.translate(-Math.sin(swing.p) * BELL_CORD.top, Math.cos(swing.p) * BELL_CORD.top);
+            ctx.rotate(clapper.p);
+            ctx.scale(1, taut);
+            kit.kiln.draw(ctx, cord);
+            ctx.restore();
+            ctx.rotate(swing.p);
             kit.kiln.draw(ctx, art);
             ctx.restore();
           },
@@ -210,6 +235,10 @@ export const stargazer =
   (id: string): TPropMaker =>
   kit => {
     const toy = kit.toy(id);
+    const piece = kit.piece(id);
+    const hold = createHold();
+    /** 몸통을 돌린 각. 들여다보던 데를 가리킨 채로 멎었다가 천천히 돌아온다 */
+    const aim: ISpring = { p: 0, v: 0 };
     let age = 10;
     const streak = (ctx: CanvasRenderingContext2D, view: ISceneView, t: number, x: number, y: number) => {
       const headX = view.left + x * (view.right - view.left) + t * 230;
@@ -228,6 +257,8 @@ export const stargazer =
     return {
       toys: {
         [id]: {
+          tell: hold.tell,
+          verb: () => (hold.isMates ? undefined : toy.verb),
           apply(_, world) {
             age = 0;
             world.emit("sparkle", toy.x + 34, toy.ground - 110);
@@ -237,6 +268,11 @@ export const stargazer =
       },
       update(dt) {
         age += dt;
+        hold.update();
+        const held = hold.value("aim");
+        if (held === undefined) springTo(aim, 0, 0.8, 1, dt);
+        else Object.assign(aim, { p: held, v: 0 });
+        if (piece) piece.moved = { tube: { turn: aim.p } };
       },
       sky(ctx, view) {
         if (kit.isNight) {

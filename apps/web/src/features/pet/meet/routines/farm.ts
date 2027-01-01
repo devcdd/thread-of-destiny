@@ -1,3 +1,4 @@
+import { windmill } from "./pulls";
 import { heldArt } from "@/features/pet/heldProp";
 import type { IHeldProp } from "@/features/pet/rig";
 import { easeOut, track } from "@/features/pet/timing";
@@ -81,6 +82,7 @@ export const farm: TRoutines = {
   apple,
   sheepA,
   sheepB,
+  windmill,
   /**
    * 텃밭에 물 주기. 쪼그려 물뿌리개를 들고 일어나, 기울인 채 이랑을 따라 앞뒤로 옮기며 물을 뿌리고 제자리에 내려놓는다.
    * 물이 흙을 적신 뒤에 자란다

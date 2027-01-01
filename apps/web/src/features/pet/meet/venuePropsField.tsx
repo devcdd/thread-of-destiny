@@ -4,7 +4,7 @@ import { Apple, APPLE_SPOTS, AppleTree, HIGH_APPLES, SwanBack, SwanFront, Windmi
 import { drawFish, FISH_COUNT } from "./critters/flyers";
 import { Bobber, SkipStone } from "./venueArtBits";
 import { drawPiece, runsOf, stand } from "./venuePieces";
-import { createHeard, createRipples, type TPropMaker } from "./venueProps";
+import { createHeard, createHold, createRipples, type TPropMaker } from "./venueProps";
 import { BUCKET, FLOAT, ROD_TIP, type TFishingLine } from "./rod";
 import type { IPoint } from "@/features/pet/ink";
 
@@ -23,10 +23,14 @@ export const shaker =
     const squash: ISpring = { p: 0, v: 0 };
     const piece = kit.piece(id);
     if (piece) piece.squash = squash;
+    const hold = createHold();
+    /** 손으로 민 만큼 밑동부터 기운 정도. 놓으면 출렁이다 멎는다 */
+    const lean: ISpring = { p: 0, v: 0 };
     const bits: { x: number; y: number; vx: number; vy: number; age: number; tint: string; spin: number }[] = [];
     return {
       toys: {
         [id]: {
+          tell: hold.tell,
           apply(_, world) {
             squash.v -= 0.5;
             for (let index = 0; index < 28; index++)
@@ -38,6 +42,11 @@ export const shaker =
       },
       update(dt) {
         springTo(squash, 0, 3.4, 0.22, dt);
+        hold.update();
+        const pushed = hold.value("lean");
+        if (pushed === undefined) springTo(lean, 0, 2.2, 0.2, dt);
+        else Object.assign(lean, { v: (pushed - lean.p) / Math.max(dt, 1e-3), p: pushed });
+        if (piece) piece.lean = lean.p;
         for (const bit of bits) {
           bit.age += dt;
           bit.x += (bit.vx + Math.sin(bit.age * 3 + bit.spin) * 30) * dt;
@@ -60,6 +69,7 @@ export const shaker =
   };
 
 const BREEZE = 0.35;
+const QUARTER = Math.PI / 2;
 
 /** 풍차의 날개. 바람에 천천히 돌다가 만지면 세게 돈다. hub는 축이 바닥에서 떨어진 높이다 */
 export const windmill =
@@ -67,11 +77,16 @@ export const windmill =
   kit => {
     const toy = kit.toy(id);
     const blades = runsOf(<WindmillBlades />).inks;
+    const hold = createHold();
     let angle = 0;
     let speed = BREEZE;
+    /** 손이 닿기 전에, 아래로 온 날개 하나를 손이 갈 자리에 맞춘다 */
+    const caught: ISpring = { p: 0, v: BREEZE };
     return {
       toys: {
         [id]: {
+          tell: hold.tell,
+          verb: () => (hold.isMates ? undefined : toy.verb),
           apply(_, world) {
             speed = 5.4;
             world.emit("sparkle", toy.x, toy.ground - hub);
@@ -81,8 +96,22 @@ export const windmill =
         },
       },
       update(dt) {
+        hold.update();
+        const blade = hold.value("blade");
+        if (blade !== undefined) {
+          // 날개 네 장이 똑같아서 가장 가까운 것을 맞춘다.
+          const gap = (Math.PI - blade - caught.p) % QUARTER;
+          const near = gap > QUARTER / 2 ? gap - QUARTER : gap < -QUARTER / 2 ? gap + QUARTER : gap;
+          const grip = hold.value("grip") ?? 0;
+          if (grip >= 1) Object.assign(caught, { p: caught.p + near, v: near / Math.max(dt, 1e-3) });
+          else springTo(caught, caught.p + near, 1.3, 1, dt);
+          angle = caught.p;
+          speed = Math.max(BREEZE, caught.v);
+          return;
+        }
         speed += (BREEZE - speed) * Math.min(1, dt * 0.5);
         angle += speed * dt;
+        Object.assign(caught, { p: angle, v: speed });
       },
       drawables: () => [
         {
