@@ -23,10 +23,16 @@ const viewOf = (spot: TSpot) => spotCrop(spot).split(" ").map(Number);
 const worn = (labels: Record<string, string>) => Object.keys(labels).filter(name => name !== "none");
 
 describe("캐릭터를 자르는 칸", () => {
-  it("모자와 뒷머리, 손에 든 것이 제 칸 안에 들어온다", () => {
+  it("모자가 제 칸 안에 들어온다", () => {
     // 곰돌이 후드는 어깨까지 내려와서 아래가 잘린다.
     for (const hat of worn(HAT_LABELS)) if (hat !== "bearhood") expectInside(boxOfPart(applyItem(GIRL, `hat:${hat}`), ["hat"]), viewOf("hat"), hat);
+  });
+
+  it("뒷머리가 제 칸 안에 들어온다", () => {
     for (const back of worn(HAIR_BACK_LABELS)) expectInside(boxOfPart({ ...GIRL, back: [back, "#e8695a"] }, ["hair-back", "hair-tie"]), viewOf("back"), back);
+  });
+
+  it("손에 들거나 안은 것이 제 칸 안에 들어온다", () => {
     for (const held of worn(HELD_LABELS)) expectInside(boxOfPart(applyItem(GIRL, `held:${held}`), ["held-r"]), viewOf("hand"), held);
     for (const held of worn(FRONT_LABELS)) expectInside(boxOfPart(applyItem(GIRL, `held:${held}`), ["front"]), viewOf("front"), held);
   });
@@ -35,14 +41,17 @@ describe("캐릭터를 자르는 칸", () => {
     for (const hair of worn(HAIR_FRONT_LABELS)) expect(boxOfPart({ ...GIRL, back: undefined, hair: [hair, "#7a5238"] }, ["hair-front"]).top, hair).toBeGreaterThan(viewOf("hair")[1]! - 1);
   });
 
-  it("지도 핀과 위젯의 머리와 어깨 그림에 모자와 머리가 위와 옆으로 잘리지 않는다", () => {
-    const check = (spec: ICharacterSpec, name: string) => {
-      const { left, top, right } = boxOfPart(spec, SHOWN);
-      expectInside({ left, top, right, bottom: 0 }, BUST_VIEW, name);
-    };
+  const check = (spec: ICharacterSpec, name: string) => {
+    const { left, top, right } = boxOfPart(spec, SHOWN);
+    expectInside({ left, top, right, bottom: 0 }, BUST_VIEW, name);
+  };
+  it("지도 핀과 위젯의 머리와 어깨 그림에 모자가 위와 옆으로 잘리지 않는다", () => {
     for (const hat of worn(HAT_LABELS)) check(applyItem(GIRL, `hat:${hat}`), hat);
-    // 뒷머리는 얹는 모자, 덮는 모자, 후드에 따라서만 달라진다.
-    for (const hat of ["ribbon", "cap", "bearhood"]) for (const back of worn(HAIR_BACK_LABELS)) check({ ...applyItem(GIRL, `hat:${hat}`), back: [back, "#e8695a"] }, `${hat}, ${back}`);
+  });
+
+  // 뒷머리는 얹는 모자, 덮는 모자, 후드에 따라서만 달라진다.
+  it.each(["ribbon", "cap", "bearhood"])("지도 핀과 위젯의 머리와 어깨 그림에 %s를 쓴 뒷머리가 위와 옆으로 잘리지 않는다", hat => {
+    for (const back of worn(HAIR_BACK_LABELS)) check({ ...applyItem(GIRL, `hat:${hat}`), back: [back, "#e8695a"] }, `${hat}, ${back}`);
   });
 
   it("하의 칸에 신발 바닥까지 들어오고, 엎어진 몸은 통째로 들어온다", () => {

@@ -72,21 +72,23 @@ describe("createMeetStage의 조이스틱", () => {
   });
 });
 
-/** 무대의 크기를 정할 때 쓰는 것 */
-const stubScreen = () => {
+/** 들어가서 크기까지 정한 무대. 크기를 정할 때 풍경을 통째로 구워서 오래 걸리니 beforeEach에서 부른다 */
+const enterSized = () => {
   vi.stubGlobal("window", { devicePixelRatio: 1 });
   for (const name of ["Path2D", "DOMMatrix"])
     vi.stubGlobal(name, function () {
       return stubCanvas().getContext("2d");
     });
+  const stage = enter();
+  stage.resize(390, 844);
+  return stage;
 };
 
 describe("createMeetStage의 누르기", () => {
-  beforeEach(stubScreen);
+  let stage: ReturnType<typeof enter>;
+  beforeEach(() => void (stage = enterSized()));
 
   it("하늘을 누르면 그 아래의 가장 먼 바닥으로 걷는다", () => {
-    const stage = enter();
-    stage.resize(390, 844);
     run(0.1);
     const from = stage.state();
     stage.tap(40, 2);
@@ -98,11 +100,10 @@ describe("createMeetStage의 누르기", () => {
 
 describe("createMeetStage의 사진 찍기", () => {
   const finder = { left: 12, top: 120, width: 366, height: 488, isNear: true };
-  beforeEach(stubScreen);
+  let stage: ReturnType<typeof enter>;
+  beforeEach(() => void (stage = enterSized()));
 
   it("네모 안만 비율을 지켜 담고, 긴 변을 줄인다", async () => {
-    const stage = enter();
-    stage.resize(390, 844);
     stage.setFinder(finder);
     const snapped = stage.snap(244);
     run(1);
@@ -111,8 +112,6 @@ describe("createMeetStage의 사진 찍기", () => {
   });
 
   it("네모가 없거나 멈춰 있으면 찍지 않는다", async () => {
-    const stage = enter();
-    stage.resize(390, 844);
     expect(await stage.snap(1280)).toBeUndefined();
     stage.setFinder(finder);
     stage.setPaused(true);
@@ -120,8 +119,6 @@ describe("createMeetStage의 사진 찍기", () => {
   });
 
   it("찍는 사이에 화면을 나가면 기다리지 않고 끝난다", async () => {
-    const stage = enter();
-    stage.resize(390, 844);
     stage.setFinder(finder);
     const snapped = stage.snap(1280);
     stage.setFinder(undefined);

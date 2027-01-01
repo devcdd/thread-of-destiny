@@ -144,19 +144,19 @@ describe("둘이 하는 동작이 다른 일과 겹칠 때", () => {
     expect(shared).toBeGreaterThan(2.8);
   });
 
-  it("손을 잡고 바짝 서서 해도 두 화면에서 손이 닿기 전에 끝나지 않는다", () => {
-    for (const [name, seconds] of [["five", 1.8], ["stroke", 2.6]] as const)
-      for (const delay of [60, 150]) {
-        actors.length = 0;
-        frames = [];
-        const { a, b, run } = pair("market", at(-60), at(60), delay);
-        a.stage.link();
-        run(3);
-        a.stage.duo(name);
-        const longest = [0, 0, 0, 0];
-        run(5, () => [a.me, a.mate, b.me, b.mate].forEach((actor, i) => (longest[i] = Math.max(longest[i]!, actor.act ? actor.actTime : 0))));
-        expect(Math.min(...longest), `${name} ${delay}ms`).toBeGreaterThan(seconds);
-      }
+  it.each([
+    ["five", 60, 1.8],
+    ["five", 150, 1.8],
+    ["stroke", 60, 2.6],
+    ["stroke", 150, 2.6],
+  ] as const)("손을 잡고 바짝 서서 해도 두 화면에서 손이 닿기 전에 끝나지 않는다: %s, %ims", (name, delay, seconds) => {
+    const { a, b, run } = pair("market", at(-60), at(60), delay);
+    a.stage.link();
+    run(3);
+    a.stage.duo(name);
+    const longest = [0, 0, 0, 0];
+    run(5, () => [a.me, a.mate, b.me, b.mate].forEach((actor, i) => (longest[i] = Math.max(longest[i]!, actor.act ? actor.actTime : 0))));
+    expect(Math.min(...longest)).toBeGreaterThan(seconds);
   });
 
   it("앉아 있던 상대를 안으면 자리의 높이에 떠 있지 않고 바닥에 선다", () => {

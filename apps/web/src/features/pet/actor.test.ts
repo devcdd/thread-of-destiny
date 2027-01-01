@@ -1221,20 +1221,19 @@ describe("둘이 하는 동작", () => {
         }
     });
 
-    it("둘이 하는 동작에서 팔을 1.12배 넘게 늘이지 않는다", () => {
-      for (const heights of HEIGHTS)
-        for (const [mine, theirs] of [
-          ["embrace", "embrace"],
-          ["kiss", "blush"],
-          ["caress", "petted"],
-          ["five", "five"],
-        ] as const)
-          for (let variant = 0; variant < 3; variant += 1) {
-            const { lead, mate, step } = pair(mine, theirs, variant, heights);
-            let reach = 1;
-            step(3.4, () => (reach = Math.max(reach, lead.pose.reachL, lead.pose.reachR, mate.pose.reachL, mate.pose.reachR)));
-            expect(reach, `${mine} ${variant} ${heights.join(" ")}`).toBeLessThan(1.13);
-          }
+    it.each(HEIGHTS)("둘이 하는 동작에서 팔을 1.12배 넘게 늘이지 않는다: %i와 %i", (...heights) => {
+      for (const [mine, theirs] of [
+        ["embrace", "embrace"],
+        ["kiss", "blush"],
+        ["caress", "petted"],
+        ["five", "five"],
+      ] as const)
+        for (let variant = 0; variant < 3; variant += 1) {
+          const { lead, mate, step } = pair(mine, theirs, variant, heights);
+          let reach = 1;
+          step(3.4, () => (reach = Math.max(reach, lead.pose.reachL, lead.pose.reachR, mate.pose.reachL, mate.pose.reachR)));
+          expect(reach, `${mine} ${variant} ${heights.join(" ")}`).toBeLessThan(1.13);
+        }
     });
 
     it("키 차이가 크면 안을 때 작은 쪽을 앞에 그려서 얼굴이 가리지 않는다", () => {

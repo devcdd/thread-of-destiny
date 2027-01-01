@@ -34,22 +34,22 @@ describe("rig", () => {
     expect(rest.y).toBeCloseTo(88);
   });
 
-  it("고를 수 있는 머리, 모자, 옷, 소품을 모두 부위 이름이 붙은 선으로 읽는다", () => {
-    const specs: ICharacterSpec[] = [
-      ...Object.keys(parts.HAIR_FRONT).map(name => ({ ...SPEC, hair: [name, "#3a312b"] as ICharacterSpec["hair"] })),
-      ...Object.keys(parts.HAIR_BACK).map(name => ({ ...SPEC, back: [name, "#3a312b"] as ICharacterSpec["back"] })),
-      ...Object.keys(parts.HAT).map(name => ({ ...SPEC, hat: [name, "#f6cf5f"] as ICharacterSpec["hat"] })),
-      ...Object.keys(parts.TOP).map(name => ({ ...SPEC, top: [name, "#a9c8ef", "#ffffff"] as ICharacterSpec["top"] })),
-      ...Object.keys(parts.BOTTOM).map(name => ({ ...SPEC, bottom: [name, "#5b6b8c"] as ICharacterSpec["bottom"] })),
-      ...Object.keys(parts.HELD).map(name => ({ ...SPEC, left: [name, "#e8695a"] as ICharacterSpec["left"], right: [name, "#e8695a"] as ICharacterSpec["right"] })),
-    ];
+  it.each<[string, ICharacterSpec[]]>([
+    ["앞머리", Object.keys(parts.HAIR_FRONT).map(name => ({ ...SPEC, hair: [name, "#3a312b"] as ICharacterSpec["hair"] }))],
+    ["뒷머리", Object.keys(parts.HAIR_BACK).map(name => ({ ...SPEC, back: [name, "#3a312b"] as ICharacterSpec["back"] }))],
+    ["모자", Object.keys(parts.HAT).map(name => ({ ...SPEC, hat: [name, "#f6cf5f"] as ICharacterSpec["hat"] }))],
+    ["상의", Object.keys(parts.TOP).map(name => ({ ...SPEC, top: [name, "#a9c8ef", "#ffffff"] as ICharacterSpec["top"] }))],
+    ["하의", Object.keys(parts.BOTTOM).map(name => ({ ...SPEC, bottom: [name, "#5b6b8c"] as ICharacterSpec["bottom"] }))],
+    ["소품", Object.keys(parts.HELD).map(name => ({ ...SPEC, left: [name, "#e8695a"] as ICharacterSpec["left"], right: [name, "#e8695a"] as ICharacterSpec["right"] }))],
+  ])("고를 수 있는 것을 모두 부위 이름이 붙은 선으로 읽는다: %s", (_, specs) => {
+    expect(specs.length).toBeGreaterThan(0);
     for (const spec of specs) {
       const { groups } = figureOf(spec);
       expect(groups.filter(group => !group.part), JSON.stringify(spec)).toEqual([]);
       for (const part of ["head", "torso", "arm-l", "arm-r", "leg-l", "leg-r", "eye", "mouth"]) expect(groups.map(group => group.part), JSON.stringify(spec)).toContain(part);
       expect(groups.flatMap(group => group.inks).every(ink => ink.points.every(Number.isFinite))).toBe(true);
     }
-  }, 20_000);
+  });
 
   it("키 큰 모자와 위로 묶은 머리까지 더해 머리의 맨 위를 잰다", () => {
     const crown = (extra: Partial<ICharacterSpec>) => figureOf({ ...SPEC, ...extra }).crown;
@@ -347,18 +347,20 @@ describe("뒷모습", () => {
   const LONG: ICharacterSpec = { ...SPEC, back: ["twintail", "#3a312b"], glasses: ["round", "#3a312b"], right: ["icecream", "#e8695a"] };
   const FACE_PARTS = ["cheek", "eye", "eye-line", "mouth", "glasses", "brow", "hair-front", "hood-front", "lids"];
 
-  it("고를 수 있는 것을 모두 얼굴 없이 그리고, 두 팔과 머리와 몸통이 있다", () => {
-    const named = (table: Record<string, unknown>, slot: "hat" | "top" | "bottom" | "back" | "both") => Object.keys(table).flatMap(name => [undefined, "#88aa44"].map(accent => ({ ...SPEC, [slot]: [name, "#e8695a", accent] }) as ICharacterSpec));
-    const specs: ICharacterSpec[] = [
-      ...Object.keys(parts.HAIR_FRONT).flatMap(front => Object.keys(parts.HAIR_BACK).map((back): ICharacterSpec => ({ ...SPEC, hair: [front, "#3a312b"], back: [back, "#3a312b"] }))),
-      ...named(parts.HAT, "hat"),
-      ...named(parts.TOP, "top"),
-      ...named(parts.TOP, "top").map((spec): ICharacterSpec => ({ ...spec, bottom: ["overall", "#5b6b8c"] })),
-      ...named(parts.BOTTOM, "bottom"),
-      ...named(parts.FRONT, "both"),
+  const named = (table: Record<string, unknown>, slot: "hat" | "top" | "bottom" | "back" | "both") => Object.keys(table).flatMap(name => [undefined, "#88aa44"].map(accent => ({ ...SPEC, [slot]: [name, "#e8695a", accent] }) as ICharacterSpec));
+  it.each<[string, ICharacterSpec[]]>([
+    ...Object.keys(parts.HAIR_FRONT).map((front): [string, ICharacterSpec[]] => [`앞머리 ${front}`, Object.keys(parts.HAIR_BACK).map((back): ICharacterSpec => ({ ...SPEC, hair: [front, "#3a312b"], back: [back, "#3a312b"] }))]),
+    ["모자", named(parts.HAT, "hat")],
+    ["상의", named(parts.TOP, "top")],
+    ["멜빵바지에 입은 상의", named(parts.TOP, "top").map((spec): ICharacterSpec => ({ ...spec, bottom: ["overall", "#5b6b8c"] }))],
+    ["하의", named(parts.BOTTOM, "bottom")],
+    ["안은 것", named(parts.FRONT, "both")],
+    ["수건", [
       { ...SPEC, barefoot: true, hat: ["towel", "#fff7ea"], top: ["bare"], bottom: ["towel", "#fff7ea"] },
       { ...SPEC, barefoot: true, top: ["towelwrap", "#fff7ea"], bottom: ["none"] },
-    ];
+    ]],
+  ])("고를 수 있는 것을 모두 얼굴 없이 그리고, 두 팔과 머리와 몸통이 있다: %s", (_, specs) => {
+    expect(specs.length).toBeGreaterThan(0);
     for (const spec of specs) {
       const svg = parts.character(rearOf(spec));
       expect(svg, JSON.stringify(spec)).not.toMatch(/undefined|NaN/);
@@ -366,7 +368,7 @@ describe("뒷모습", () => {
       for (const part of ["head", "torso", "arm-l", "arm-r", "leg-l", "leg-r"]) expect(names.filter(name => name === part), `${part} ${JSON.stringify(spec)}`).toHaveLength(1);
       expect(names.filter(name => FACE_PARTS.includes(name)), JSON.stringify(spec)).toEqual([]);
     }
-  }, 30_000);
+  });
 
   it("오른손에 든 것은 뒤에서 보면 화면 왼쪽에 있고, 표정이 바뀌어도 같은 그림을 쓴다", () => {
     const figure = figureOf(rearOf(LONG));

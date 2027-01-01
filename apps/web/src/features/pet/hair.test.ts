@@ -9,8 +9,8 @@ const inksOf = (front: string, back: string, worn: Partial<ICharacterSpec> = {},
   inkOfSvg(character({ hair: [front, color], back: [back, "#3366cc"], top: ["tee", "#ffffff"], bottom: ["shorts", "#7f9ccb"], ...worn }), { wobble: 0 }).filter(({ part }) => /^(hair|hood-front)/.test(part));
 
 describe("머리", () => {
-  it.each(COVERS)("어느 머리를 고르고 무엇을 써도 그려진다 %o", worn => {
-    const pairs = [...Object.keys(HAIR_FRONT_LABELS).flatMap(front => [[front, "none"], [front, "lob"]]), ...Object.keys(HAIR_BACK_LABELS).flatMap(back => [["bang", back], ["bowl", back]])];
+  const PAIRS = { 앞머리: Object.keys(HAIR_FRONT_LABELS).flatMap(front => [[front, "none"], [front, "lob"]]), 뒷머리: Object.keys(HAIR_BACK_LABELS).flatMap(back => [["bang", back], ["bowl", back]]) };
+  it.each(COVERS.flatMap(worn => Object.entries(PAIRS).map(([name, pairs]) => [name, worn, pairs] as const)))("어느 %s를 고르고 무엇을 써도 그려진다 %o", (_, worn, pairs) => {
     for (const [front, back] of pairs) {
       const inks = inksOf(front!, back!, worn);
       const name = `${front}, ${back}`;

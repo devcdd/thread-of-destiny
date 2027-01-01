@@ -72,59 +72,55 @@ describe("homeLife", () => {
     expect(idle).toEqual([]);
   });
 
-  it.each([140, 200])("키 %dcm로 가구를 쓸 때 방 안에 서고, 만지는 것에는 손이 닿는다", height => {
+  it.each([140, 200].flatMap(height => Object.keys(USES).map(name => [height, name] as const)))("키 %dcm로 가구를 쓸 때 방 안에 서고, 만지는 것에는 손이 닿는다: %s", (height, name) => {
     const far: string[] = [];
-    for (const name of Object.keys(USES)) {
-      const count = live([name], { height }).options().filter(({ item }) => item?.name === name).length;
-      for (let i = 0; i < count; i++) {
-        const cast = live([name], { height });
-        const option = cast.options().filter(({ item }) => item?.name === name)[i]!;
-        const { isAfar, grab: [inset, down] } = USES[name]!.find(({ kind }) => kind === option.kind) ?? { isAfar: true, grab: [0.5, 0.5] };
-        const errand = option.errand();
-        const box = frameOf(option.item!);
-        const at = { x: errand.side! > 0 ? box.left + (box.right - box.left) * inset! : box.right - (box.right - box.left) * inset!, y: box.top + (box.bottom - box.top) * down! };
-        let near = Infinity;
-        const { isOver } = perform(cast, errand, () => {
-          const { actor } = cast;
-          expect(actor.x).toBeGreaterThan(-12);
-          expect(actor.x).toBeLessThan(372);
-          if (!actor.act) return;
-          for (const isRight of [false, true]) {
-            const palm = palmOf(actor.pose, isRight);
-            const spot = toStage(actor.place, palm.x, palm.y);
-            near = Math.min(near, Math.hypot(spot.x - at.x, spot.y - at.y));
-          }
-        });
-        if (!isOver) far.push(`${option.key} 끝나지 않음`);
-        if (!isAfar && !(near < 26)) far.push(`${option.key} ${near.toFixed(0)}`);
-      }
+    const count = live([name], { height }).options().filter(({ item }) => item?.name === name).length;
+    for (let i = 0; i < count; i++) {
+      const cast = live([name], { height });
+      const option = cast.options().filter(({ item }) => item?.name === name)[i]!;
+      const { isAfar, grab: [inset, down] } = USES[name]!.find(({ kind }) => kind === option.kind) ?? { isAfar: true, grab: [0.5, 0.5] };
+      const errand = option.errand();
+      const box = frameOf(option.item!);
+      const at = { x: errand.side! > 0 ? box.left + (box.right - box.left) * inset! : box.right - (box.right - box.left) * inset!, y: box.top + (box.bottom - box.top) * down! };
+      let near = Infinity;
+      const { isOver } = perform(cast, errand, () => {
+        const { actor } = cast;
+        expect(actor.x).toBeGreaterThan(-12);
+        expect(actor.x).toBeLessThan(372);
+        if (!actor.act) return;
+        for (const isRight of [false, true]) {
+          const palm = palmOf(actor.pose, isRight);
+          const spot = toStage(actor.place, palm.x, palm.y);
+          near = Math.min(near, Math.hypot(spot.x - at.x, spot.y - at.y));
+        }
+      });
+      if (!isOver) far.push(`${option.key} 끝나지 않음`);
+      if (!isAfar && !(near < 26)) far.push(`${option.key} ${near.toFixed(0)}`);
     }
     expect(far).toEqual([]);
-  }, 30_000);
+  });
 
-  it("가구를 쓰는 동안 손이 한 프레임만 혼자 튀지 않는다", () => {
+  it.each(Object.keys(USES))("가구를 쓰는 동안 손이 한 프레임만 혼자 튀지 않는다: %s", name => {
     const popped: string[] = [];
-    for (const name of Object.keys(USES)) {
-      const count = live([name]).options().filter(({ item }) => item?.name === name).length;
-      for (let i = 0; i < count; i++) {
-        const cast = live([name], { dt: 1 / 60 });
-        const option = cast.options().filter(({ item }) => item?.name === name)[i]!;
-        const was = [false, true].map(() => ({ x: 0, y: 0, moves: [] as number[] }));
-        perform(cast, option.errand(), t => {
-          const { act, pose, place } = cast.actor;
-          for (const [hand, own] of was.entries()) {
-            const palm = palmOf(pose, hand === 1);
-            const spot = toStage(place, palm.x, palm.y);
-            own.moves = act ? [...own.moves.slice(-2), Math.hypot(spot.x - own.x, spot.y - own.y)] : [];
-            Object.assign(own, spot);
-            const [before, moved, after] = own.moves;
-            if (after !== undefined && moved! - Math.max(before!, after) > HAND_POP) popped.push(`${option.key} ${hand ? "오른손" : "왼손"} ${t.toFixed(2)}초 ${(moved! - Math.max(before!, after)).toFixed(1)}`);
-          }
-        });
-      }
+    const count = live([name]).options().filter(({ item }) => item?.name === name).length;
+    for (let i = 0; i < count; i++) {
+      const cast = live([name], { dt: 1 / 60 });
+      const option = cast.options().filter(({ item }) => item?.name === name)[i]!;
+      const was = [false, true].map(() => ({ x: 0, y: 0, moves: [] as number[] }));
+      perform(cast, option.errand(), t => {
+        const { act, pose, place } = cast.actor;
+        for (const [hand, own] of was.entries()) {
+          const palm = palmOf(pose, hand === 1);
+          const spot = toStage(place, palm.x, palm.y);
+          own.moves = act ? [...own.moves.slice(-2), Math.hypot(spot.x - own.x, spot.y - own.y)] : [];
+          Object.assign(own, spot);
+          const [before, moved, after] = own.moves;
+          if (after !== undefined && moved! - Math.max(before!, after) > HAND_POP) popped.push(`${option.key} ${hand ? "오른손" : "왼손"} ${t.toFixed(2)}초 ${(moved! - Math.max(before!, after)).toFixed(1)}`);
+        }
+      });
     }
     expect(popped).toEqual([]);
-  }, 30_000);
+  });
 
   it("5분 동안 같은 일을 잇달아 하지 않고, 쉬는 때가 더 길고, 소리와 진동을 내지 않는다", () => {
     const cast = live(ROOM);
@@ -144,7 +140,7 @@ describe("homeLife", () => {
     expect(quiet / frames).toBeGreaterThan(0.45);
     expect(quiet / frames).toBeLessThan(0.8);
     expect(cast.sent).toEqual([]);
-  }, 20_000);
+  });
 
   it("불을 켰다 끄고, 사용자가 만진 불은 건드리지 않는다", () => {
     const cast = live(["lamp"], { hour: 20 });
