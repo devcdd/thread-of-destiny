@@ -43,9 +43,10 @@ pnpm gallery film motion --clips act-duet/embrace1   # 동작 하나를 실제 �
 | `seat-wear` | 하의와 다리까지 내려오는 상의마다 남녀를 바닥과 의자에 앉힌 모습. 옷을 더하거나 `features/pet/seated.ts`를 고친 뒤 다리와 자락이 접힌 모양을 본다 |
 | `meet-toy` | 만나기의 무대(`meetStage`)를 그대로 돌려 캐릭터가 놀 것마다 걸어가서 쓰는 모습을 5장씩 늘어놓은 것. 손이 물건에 닿는지 본다. 줄 이름은 `village-cat`처럼 장소와 놀 것의 id다 |
 | `meet-act` | 안무가 있는 놀 것마다 여러 쪽에서 쓰는 모습과 상대 캐릭터가 쓰는 모습. 줄 이름은 `park-pond-left`처럼 장소, 놀 것, 선 쪽이고 쪽은 `left`, `right`, `front`, `back`, `far`, `mate` 가운데 하나다. `--rows`에 적으면 안무가 없는 놀 것도 나온다. 기본은 8장이고 `--frames 24`로 늘린다 |
-| `meet-body` | 만나기에서 우산, 물, 먹기, 안무, 탈것, 표현, 말풍선, 문과 가구가 몸에 맞물리는 모습. 줄은 `rain`, `hand`, `act`, `eat`, `ride`, `wade`, `soak`, `emote`, `say`, `door`, `home`으로 시작한다. 두 판은 줄이 많아서 한 번에 다 찍으면 PNG가 너무 길어진다. `--rows`로 나눠 찍는다 |
+| `meet-body` | 만나기에서 우산, 물, 먹기, 안무, 탈것, 표현, 말풍선, 문과 가구가 몸에 맞물리는 모습. 줄은 `rain`, `hand`, `act`, `eat`, `ride`, `wade`, `soak`, `emote`, `say`, `door`, `home`, `print`(눈밭에 남긴 발자국)로 시작한다. 두 판은 줄이 많아서 한 번에 다 찍으면 PNG가 너무 길어진다. `--rows`로 나눠 찍는다 |
 | `outing` | 돌보기에서 나가는 산책길(낮과 밤)과 노래 무대 |
-| `act-*` | 동작마다 8장을 시간 순서로 늘어놓은 것. 돌보기는 앱의 `petStage`를 그대로 돌린다. `act-touch`는 손가락으로 누르고 당기고 들어 던지는 것을 흉내 낸다 |
+| `body-turn` | 몸을 돌린 자세(`turn`)에서 머리, 모자, 안경, 상의, 하의, 든 물건, 눈과 입을 하나씩 바꿔 입힌 모습. 옷이나 머리를 더하면 돌아선 몸에서도 이어지는지 본다. 줄은 `angles`, `stride`, `hair`, `back`, `hat`, `glasses`, `top`, `bottom`, `held`, `eyes`, `mouth`다 |
+| `act-*` | 동작마다 8장을 시간 순서로 늘어놓은 것. 돌보기는 앱의 `petStage`를 그대로 돌린다. `act-walk`의 `planted`와 `plantedRun`은 카메라를 세워 둬서 디딘 발이 밀리는지 보이고, `start`, `stop`, `reverse`는 걸음이 바뀌는 때를 촘촘히 찍는다. `act-touch`는 손가락으로 누르고 당기고 들어 던지는 것을 흉내 낸다 |
 | `draft-lineup`, `draft-look` | 남녀가 나란히 선 모습과, 눈과 입과 옷 몇 가지를 지금 것과 시안으로 번갈아 놓은 것 |
 | `draft-acts` | 손 흔들기, 걷는 한 걸음, 만나기의 안아주기를 지금 것과 시안으로 줄마다 놓은 것. 팔과 다리의 길이, 걸을 때 손발이 움직인 폭을 재서 JSON의 `notes`에 남긴다 |
 | `draft-room`, `draft-small` | 가구를 놓은 방과 가구 옆에 세운 모습, 지도 핀과 위젯, 연인 키우기 카드의 크기로 줄인 모습 |
@@ -75,6 +76,11 @@ pnpm gallery film motion --clips act-duet/embrace1   # 동작 하나를 실제 �
 - `ARM_REACH`(`rig.ts`): 팔을 늘이는 기본 한도 1.12배다. 더 멀리 닿아야 하면 팔을 늘이지 않고 다가서거나 몸을 기울이고, 가까운 데 닿을 때는 `bendTo`로 팔꿈치를 굽힌다.
 - `foldL`, `foldR`(`IPose`): 팔꿈치를 굽힌다. `ARM_FOLD`보다 크게 굽힌 팔은 얼굴 뒤에 그려서, 머리 옆으로 든 손이 자기 얼굴을 가로지르지 않는다.
 - `IPose.tuck`(`rig.ts`): 상대에게 기댄 쪽의 뒷머리를 머리 뒤로 숨긴다.
+- `turn`(`IPose`): 몸을 돌린다. -1은 왼쪽, 1은 오른쪽으로 돌아선 3/4 옆모습이다. 상대나 물건을 볼 때는 얼굴만 옮기는 `yaw` 대신 `target.turn = side * 0.85`처럼 적는다. 안무에서는 `m.pose({ turn })`으로 준다. 얼굴도 같이 돌아서 `yaw`는 작게 준다.
+  - `twist`는 골반을 두고 어깨만 더 돌린다. 던지거나 칠 때 뒤로 빼는 데 쓴다.
+  - 돌아선 몸에서도 `bendTo`와 `m.hand`는 적은 점에 닿는다. 각도로 적은 팔(`armL`, `foldL`)은 몸이 돌면 가리키는 데가 달라져서 점으로 적는다.
+  - 몸이 돌 때 어깨가 옮겨 가는 거리와 몸 뒤로 가는 팔은 `armTurnOf`(`turn.ts`)가 정한다. 앉거나 꿇은 다리는 돌지 않고, 뒷모습은 없다.
+- `createGait`(`gait.ts`): 걸음이다. 디딘 발을 바닥의 좌표에 붙들어 두고 몸이 그 위를 지나가게 해서 발이 미끄러지지 않는다. 걸음의 박자와 보폭은 여기서, 팔과 몸통은 `actor.ts`의 `stride`에서 고친다. 발이 미끄러지는지는 `actor.test.ts`가 잰다.
 - `ACT_BEAT`(`actor.ts`): 걷다가 시작한 동작과 둘이 하는 동작이 시작하기 전에 서 있는 시간이다.
 - `stepFidget`(`actor.ts`): 가만히 서 있을 때 가끔 하는 몸짓이다. 움직임 줄이기에서는 하지 않는다.
 
