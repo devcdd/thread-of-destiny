@@ -13,7 +13,7 @@ import type { IGpuShot, IMeetFrame, IMeetGpu, IShownActor } from "./meetPainter"
 import type { IScene } from "./venueScene";
 import type { IGlow } from "./venuePieces";
 import { lampCasts } from "./lampCasts";
-import { VEIL, type ISceneLight } from "./nightPainter";
+import { VEIL, VEIL_COLOR, type ISceneLight } from "./nightPainter";
 import { createReliefLight, RELIEF_PROGRAMS, type ICover, type IOrbLight } from "./reliefLight";
 
 /**
@@ -49,7 +49,7 @@ void main() {
   const float KNEE = 0.8;
   c = min(c, KNEE) + (1.0 - KNEE) * (1.0 - exp(-max(c - KNEE, 0.0) / (1.0 - KNEE)));
   float far = clamp((length(v_at - u_dusk.xy) - 40.0) / 380.0, 0.0, 1.0);
-  c = mix(toGamma(c), vec3(10.0, 16.0, 82.0) / 255.0, mix(u_dusk.z, u_dusk.w, far));
+  c = mix(toGamma(c), vec3(${VEIL_COLOR.map(v => v.toFixed(1)).join(", ")}) / 255.0, mix(u_dusk.z, u_dusk.w, far));
   o_color = vec4(c * from.a, from.a);
 }`;
 
@@ -95,7 +95,7 @@ const DAYLIGHT: ISceneLight = { sky: [[1, 1, 1], [1, 1, 1], [1, 1, 1]], pools: [
 const orbOf = ({ scene, view }: IMeetFrame): IOrbLight => {
   const at = scene.orbAt?.(view) ?? { x: view.right, y: view.top };
   const isOpen = scene.weather === "clear" || scene.weather === "partly";
-  const [color, front, rim]: [IOrbLight["color"], number, number] = scene.isNight ? [[0.62, 0.74, 1], 0.34, 0.42] : scene.when === "golden" ? [[1, 0.62, 0.3], 0.3, 0.75] : [[1, 0.93, 0.74], 0.12, 0.3];
+  const [color, front, rim]: [IOrbLight["color"], number, number] = scene.isNight ? [[0.74, 0.8, 0.92], 0.34, 0.42] : scene.when === "golden" ? [[1, 0.62, 0.3], 0.3, 0.75] : [[1, 0.93, 0.74], 0.12, 0.3];
   return { x: at.x, y: at.y, color, front: isOpen ? front : front * 0.3, rim: isOpen ? rim : 0 };
 };
 

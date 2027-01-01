@@ -13,7 +13,7 @@ const SHRINK = 4;
 /** 이 어둠에서 밤이 다 든 것으로 본다. meetStage가 바깥 장소에 주는 값이다 */
 const FULL_DARK = 0.46;
 /** 위에서부터 하늘, 먼 산과 나무 꼭대기, 발밑이 받는 달빛 */
-const MOONLIGHT = [[214, 216, 255], [134, 146, 228], [62, 88, 178]] as const;
+const MOONLIGHT = [[216, 220, 242], [148, 159, 196], [103, 119, 157]] as const;
 /** 하늘에서 발밑까지 빛이 바뀌는 높이의 범위 */
 export const SKY_SPAN = [60, 620] as const;
 
@@ -22,11 +22,11 @@ export const SKY_SPAN = [60, 620] as const;
  * reliefLight의 셰이더도 이 값을 쓴다
  */
 export const RINGS = [
-  { from: 0.13, light: 0.26 },
-  { from: 0.44, light: 0.36 },
+  { from: 0.13, light: 0.17 },
+  { from: 0.44, light: 0.3 },
 ] as const;
 /** 층의 경계가 바뀌는 폭. 좁으면 등불이 오려 붙인 원처럼 보여서 경계를 조금 풀어 둔다 */
-export const RING_EDGE = 0.07;
+export const RING_EDGE = 0.1;
 
 /** 판에 더하는 불빛 하나. 가운데에서 멀어질수록 옅어져 r에서 사라진다 */
 export interface IPool {
@@ -41,6 +41,8 @@ export interface IPool {
   ground?: number;
   /** 물에 비친 달빛처럼 옆으로 눌린 정도 */
   squeeze?: number;
+  /** 바닥에 놓인 등의 빛이 바닥을 따라 눕느라 위아래로 눌린 정도. 비우면 동그랗다 */
+  flat?: number;
   /** 등이 아니라 둘레를 고르게 밝히는 빛이라 굴곡을 따지지 않는다 */
   isSoft?: boolean;
 }
@@ -51,8 +53,18 @@ export interface ISceneLight {
   pools: IPool[];
 }
 
+/** 이보다 바닥에 가까이 놓인 등은 둘레의 바닥을 비춘다. 높이 걸린 등은 기둥과 나무까지 동그랗게 밝힌다 */
+const LOW_LAMP = 90;
+/** 바닥에 누운 빛의 세로 길이를 가로로 나눈 값. 걸어 다니는 바닥이 눌려 보이는 만큼이다 */
+const LYING = 0.62;
+
 const poolsOf = (glows: readonly IGlow[], { least, drop, spread, most }: { least: number; drop: number; spread: number; most: number }): IPool[] =>
-  glows.filter(({ r }) => r > least).map(({ x, y, r, tint, strength, ground }) => ({ x, y: y + r * drop, r: r * spread, tint, strength: Math.min(most, strength), from: y, ground }));
+  glows
+    .filter(({ r }) => r > least)
+    .map(({ x, y, r, tint, strength, ground }) => {
+      const pool = { x, y: y + r * drop, r: r * spread, tint, strength: Math.min(most, strength), from: y, ground };
+      return ground !== undefined && ground - y < LOW_LAMP ? { ...pool, y: ground, flat: LYING } : pool;
+    });
 
 /** 밤에 자리마다 받는 빛. face는 내 캐릭터의 얼굴 자리고, 그 둘레는 조금 밝다. moon은 구름에 가리지 않은 달의 자리고, water는 달빛이 비치는 물의 위아래 끝이다 */
 export const nightLight = (darkness: number, face: { x: number; y: number }, glows: readonly IGlow[], moon?: { x: number; y: number; water?: readonly [top: number, bottom: number] }): ISceneLight => {
@@ -62,7 +74,7 @@ export const nightLight = (darkness: number, face: { x: number; y: number }, glo
   return {
     sky: MOONLIGHT.map(color => color.map(each => 1 + (each / 255 - 1) * night) as [number, number, number]),
     pools: [
-      own(face.x, face.y + 40, 380, "206, 164, 84", 0.74 * night),
+      own(face.x, face.y + 40, 380, "206, 176, 128", 0.34 * night),
       ...(moon ? [own(moon.x, moon.y, 170, "120, 112, 72", night)] : []),
       ...(moon?.water ? [own(moon.x, (top + bottom) / 2, (bottom - top) * 0.72, "206, 186, 104", night, 0.62)] : []),
       // 빛의 가운데를 조금 내려야 뒤의 먼 산보다 발밑이 밝다.
@@ -100,12 +112,12 @@ export const createNight = () => {
     if (sums.length !== columns * rows * 4) sums = new Float32Array(columns * rows * 4);
     sums.fill(0);
     const [across, down] = [(view.right - view.left) / columns, (view.bottom - view.top) / rows];
-    for (const { x, y, r, tint, strength } of pools) {
+    for (const { x, y, r, tint, strength, flat = 1 } of pools) {
       const color = tint.split(",").map(Number);
       const [cx, cy] = [x - view.left, y - view.top];
-      for (let row = Math.max(0, Math.floor((cy - r) / down)); row < Math.min(rows, (cy + r) / down); row++)
+      for (let row = Math.max(0, Math.floor((cy - r * flat) / down)); row < Math.min(rows, (cy + r * flat) / down); row++)
         for (let column = Math.max(0, Math.floor((cx - r) / across)); column < Math.min(columns, (cx + r) / across); column++) {
-          const near = 1 - (((column + 0.5) * across - cx) ** 2 + ((row + 0.5) * down - cy) ** 2) / (r * r);
+          const near = 1 - (((column + 0.5) * across - cx) ** 2 + (((row + 0.5) * down - cy) / flat) ** 2) / (r * r);
           if (near <= 0) continue;
           const light = (near * near * strength) ** 4;
           const at = (row * columns + column) * 4;
@@ -162,13 +174,15 @@ export const createNight = () => {
 };
 
 /** 곱한 어둠과 비슷해 보이도록 덮는 막의 세기. 얼굴 둘레와 먼 자리다 */
-export const VEIL = [0.2, 1.36] as const;
+export const VEIL = [0.2, 1.24] as const;
+/** 덮는 막의 색. 캐릭터를 얹는 셰이더(meetGpu)도 쓴다 */
+export const VEIL_COLOR = [26, 34, 58] as const;
 
 /** 캐릭터 앞에 따로 그린 그림을 어둡게 한다. 비어 있는 자리가 있는 canvas에는 곱할 수 없어서, 곱한 것과 비슷한 짙은 남색을 그림 위에만 덮는다 */
 export const veilNight = (ctx: TPen, view: ISceneView, darkness: number, face: { x: number; y: number }) => {
   const dusk = ctx.createRadialGradient(face.x, face.y, 40, face.x, face.y, 420);
-  dusk.addColorStop(0, `rgba(10, 16, 82, ${darkness * VEIL[0]})`);
-  dusk.addColorStop(1, `rgba(10, 16, 82, ${darkness * VEIL[1]})`);
+  dusk.addColorStop(0, `rgba(${VEIL_COLOR.join()}, ${darkness * VEIL[0]})`);
+  dusk.addColorStop(1, `rgba(${VEIL_COLOR.join()}, ${darkness * VEIL[1]})`);
   ctx.save();
   ctx.globalCompositeOperation = "source-atop";
   ctx.fillStyle = dusk;

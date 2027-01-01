@@ -8,7 +8,7 @@ export const MAP = { width: 360, height: 940 };
 export const MAP_HOUSE = { width: 92, height: 84, foot: 76, scale: 0.18 };
 
 /** 밤 지도에 곱하는 색. 집도 같은 색으로 어둡게 한다 */
-export const MAP_NIGHT = [0.45, 0.52, 0.86] as const;
+export const MAP_NIGHT = [0.48, 0.55, 0.77] as const;
 
 /** 상징물이 선 자리의 바닥 가운데 */
 export const MAP_SPOTS: Record<TVenueId, readonly [x: number, y: number]> = {

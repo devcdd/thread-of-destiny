@@ -6,7 +6,7 @@ import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { drawFigure, figureOf, toStage } from "@/features/pet/rig";
 import { fitSize } from "@/shared/lib/resizePhoto";
 import type { TMarks } from "@/features/pet/stageMarks";
-import { createNight, gloomLight, nightLight, veilNight, type ISceneLight } from "./nightPainter";
+import { createNight, gloomLight, nightLight, VEIL_COLOR, veilNight, type ISceneLight } from "./nightPainter";
 import { createDrawProbe } from "./drawProbe";
 import { createStampList, type ICover, type TStampList } from "./reliefLight";
 import { contactShadow } from "./venuePieces";
@@ -514,8 +514,8 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
           const isUnder = ctx === under;
           // 위 canvas는 그림이 있는 데만 어둡게 해서 비어 있는 자리로 아래 그림과 캐릭터가 그대로 보이게 한다. 아래는 비어 있는 자리가 없어서 색이 탁해지지 않게 곱한다.
           ctx.globalCompositeOperation = isUnder ? "multiply" : "source-atop";
-          dusk.addColorStop(0, isUnder ? `rgba(176, 164, 226, ${Math.min(1, darkness * 2)})` : `rgba(30, 26, 74, ${darkness * 0.3})`);
-          dusk.addColorStop(1, isUnder ? `rgba(92, 92, 190, ${Math.min(1, darkness * 2)})` : `rgba(30, 26, 74, ${darkness})`);
+          dusk.addColorStop(0, isUnder ? `rgba(178, 172, 208, ${Math.min(1, darkness * 2)})` : `rgba(${VEIL_COLOR.join()}, ${darkness * 0.3})`);
+          dusk.addColorStop(1, isUnder ? `rgba(98, 104, 148, ${Math.min(1, darkness * 2)})` : `rgba(${VEIL_COLOR.join()}, ${darkness})`);
           ctx.fillStyle = dusk;
           ctx.fillRect(view.left, view.top, view.right - view.left, view.bottom - view.top);
           ctx.globalCompositeOperation = "source-over";

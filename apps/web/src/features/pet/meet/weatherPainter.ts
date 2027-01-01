@@ -38,7 +38,7 @@ export const warmGolden = (ctx: TPen, view: ISceneView, sun: { x: number; y: num
     ctx.globalCompositeOperation = "source-atop";
   } else {
     // 눈에 주황을 곱하면 모래처럼 보인다.
-    const [near, middle, far] = isSnow ? ["#fdf0ea", "#f6dde0", "#d9cbe4"] : ["#fdf1e0", "#f8dfc8", "#e2c8cc"];
+    const [near, middle, far] = isSnow ? ["#fdf0ea", "#f6dde0", "#d9cbe4"] : ["#fdf1e0", "#f8e2ce", "#dbcad6"];
     wash.addColorStop(0, near!);
     wash.addColorStop(0.45, middle!);
     wash.addColorStop(1, far!);

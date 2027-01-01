@@ -33,7 +33,7 @@ describe("poolUniforms", () => {
   it("화면에 닿지 않는 불빛은 세지 않고, 선 자리를 모르는 불빛은 깊이를 음수로 넘긴다", () => {
     const { u_poolCount, u_lamps } = poolUniforms([pool(200), pool(900), pool(-300), pool(450, { ground: 640 })], VIEW);
     expect(u_poolCount).toBe(2);
-    expect([...(u_lamps as Float32Array).slice(0, 8)]).toEqual([480, -1, 1, 0, 480, 640, 1, 0]);
+    expect([...(u_lamps as Float32Array).slice(0, 8)]).toEqual([480, -1, 1, 1, 480, 640, 1, 1]);
   });
 
   it("셰이더가 세는 것보다 불빛이 많으면 크고 센 것부터 넘긴다", () => {
@@ -51,13 +51,25 @@ describe("장면에 곱하는 빛", () => {
     expect(sky[2]![0]).toBeLessThan(sky[0]![0]);
   });
 
+  it("밤의 달빛은 물건의 제 색이 남을 만큼만 푸르다", () => {
+    for (const [red, , blue] of nightLight(0.46, { x: 200, y: 500 }, []).sky) expect(blue / red).toBeLessThan(1.6);
+  });
+
+  it("바닥에 놓인 등의 빛은 등이 선 자리에 누운 타원이고, 높이 걸린 등의 빛은 동그랗다", () => {
+    const glow = { x: 10, r: 80, tint: "255, 0, 0", strength: 0.5, ground: 600 };
+    const [, low, high] = nightLight(0.46, { x: 200, y: 500 }, [{ ...glow, y: 560 }, { ...glow, y: 420 }]).pools;
+    expect(low!.y).toBe(600);
+    expect(low!.flat).toBeLessThan(1);
+    expect(high!.flat).toBeUndefined();
+  });
+
   it("비 오는 낮에는 작은 불빛을 빼고 등이 선 자리를 그대로 넘긴다", () => {
     const { sky, pools } = gloomLight("#ff8000", [
-      { x: 10, y: 20, r: 100, tint: "255, 0, 0", strength: 2, ground: 90 },
+      { x: 10, y: 20, r: 100, tint: "255, 0, 0", strength: 2, ground: 190 },
       { x: 10, y: 20, r: 10, tint: "255, 0, 0", strength: 1 },
     ]);
     expect(sky[0]).toEqual([1, 128 / 255, 0]);
-    expect(pools).toEqual([{ x: 10, y: 30, r: 150, tint: "255, 0, 0", strength: 0.75, from: 20, ground: 90 }]);
+    expect(pools).toEqual([{ x: 10, y: 30, r: 150, tint: "255, 0, 0", strength: 0.75, from: 20, ground: 190 }]);
   });
 });
 

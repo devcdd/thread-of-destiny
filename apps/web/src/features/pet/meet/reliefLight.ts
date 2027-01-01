@@ -28,6 +28,9 @@ const KEEP_FRAMES = 900;
 /** 깊이를 8비트에 담을 때 나누는 값. 바닥의 아래 끝보다 크다 */
 const DEEPEST = 1200;
 
+/** 등불이 등보다 뒤에 있는 것을 비추는 거리(장면 좌표). 앞의 값까지는 그대로 비추고 뒤의 값에서 사라진다 */
+const REACH_BEHIND = [60, 150] as const;
+
 const STAMP_VERTEX = `
 uniform vec4 u_box;
 uniform vec4 u_linear;
@@ -97,7 +100,7 @@ uniform sampler2D u_paint;
 uniform vec3 u_sky[3];
 /** 자리 x, y와 반지름, 세기 */
 uniform vec4 u_pools[${POOL_LIMIT}];
-/** 빛이 나오는 높이와 등이 선 깊이. 깊이를 모르면 음수다 */
+/** 빛이 나오는 높이, 등이 선 깊이, 굴곡을 따지는지, 위아래로 눌린 정도의 역수. 깊이를 모르면 음수다 */
 uniform vec4 u_lamps[${POOL_LIMIT}];
 uniform vec3 u_tints[${POOL_LIMIT}];
 uniform int u_poolCount;
@@ -116,7 +119,7 @@ float lampFall(float d) {
 }
 /** 등불 하나의 밝기의 네제곱 */
 float lampShare(int i, vec2 at) {
-  float light = u_pools[i].w * lampFall(distance(at, u_pools[i].xy) / u_pools[i].z);
+  float light = u_pools[i].w * lampFall(length((at - u_pools[i].xy) * vec2(1.0, u_lamps[i].w)) / u_pools[i].z);
   light *= light;
   return light * light;
 }
@@ -126,6 +129,17 @@ float ringRate(vec2 at) {
   for (int i = 0; i < u_poolCount; i++) total += u_lamps[i].z * lampShare(i, at);
   float level = sqrt(sqrt(total));
   return (${RINGS.map(({ from, light }) => `${light.toFixed(2)} * smoothstep(${(from - RING_EDGE).toFixed(3)}, ${(from + RING_EDGE).toFixed(3)}, level)`).join(" + ")}) / max(total, 1e-6);
+}
+/** 선 그림이 이 칸을 덮은 정도. 가장자리 칸에는 뒤에 있는 누운 그림이 섞여서 깊이가 옆 칸보다 얕게 남는다 */
+float coverAt(vec2 uv, float depth) {
+  const vec2 SIDES[4] = vec2[](vec2(-1.0, 0.0), vec2(1.0, 0.0), vec2(0.0, -1.0), vec2(0.0, 1.0));
+  vec2 apart = 1.5 / vec2(textureSize(u_bump, 0));
+  float deep = depth;
+  for (int i = 0; i < 4; i++) {
+    vec4 near = texture(u_bump, uv + apart * SIDES[i]);
+    deep = max(deep, near.z / max(near.a, 0.01) * ${DEEPEST.toFixed(1)});
+  }
+  return depth < 1.0 ? 0.0 : smoothstep(0.3, 0.95, depth / deep);
 }
 /** 빛을 보는 면과 등진 면을 또렷하게 가른다 */
 float cut(float edge, float v) {
@@ -155,6 +169,7 @@ void main() {
     now *= mix(vec3(1.0), vec3(0.87, 0.89, 0.94), shade * u_clouds.x);
   }
   float rate = ringRate(v_at);
+  float cover = coverAt(v_uv, depth);
   for (int i = 0; i < u_poolCount; i++) {
     vec4 pool = u_pools[i];
     float near = u_lamps[i].z > 0.5 ? lampShare(i, v_at) * rate : pool.w * fall(distance(v_at, pool.xy) / pool.z);
@@ -168,7 +183,9 @@ void main() {
     float lit = mix(0.24, 0.72, cut(0.3, dot(n, to)));
     // 창문처럼 어느 깊이에 있는지 모르는 빛은 평평한 벽의 밝기를 그대로 두고 굴곡만 살린다.
     float turned = isPlaced ? mix(0.4, 1.7, lit) : clamp(1.0 + 1.5 * (lit - smoothstep(-0.35, 1.0, to.z)), 0.35, 1.8);
-    now += light * mix(1.0, turned, isUp * lamp.z);
+    // 먼 산과 마을은 누운 그림이라 화면의 높이를 깊이로 보면 등보다 한참 뒤다. 거기에는 등불이 닿지 않는다.
+    float reach = isPlaced ? mix(smoothstep(${REACH_BEHIND[1].toFixed(1)}, ${REACH_BEHIND[0].toFixed(1)}, lamp.y - v_at.y), 1.0, cover) : 1.0;
+    now += light * reach * mix(1.0, turned, isUp * lamp.z);
   }
   // 불빛이 겹친 자리는 canvas에서 이미 가장 밝은 값에 막혀서, 굴곡을 따진 빛도 그만큼 줄인다.
   now *= min(vec3(1.0), 1.0 / max(was, 0.02));
@@ -284,9 +301,9 @@ export const poolUniforms = (pools: readonly IPool[], view: ISceneView): TUnifor
   const at = new Float32Array(POOL_LIMIT * 4);
   const lamps = new Float32Array(POOL_LIMIT * 4);
   const tints = new Float32Array(POOL_LIMIT * 3);
-  for (const [i, { x, y, r, strength, tint, from, ground = -1, isSoft }] of lit.entries()) {
+  for (const [i, { x, y, r, strength, tint, from, ground = -1, isSoft, flat = 1 }] of lit.entries()) {
     at.set([x, y, r, strength], i * 4);
-    lamps.set([from, ground, isSoft ? 0 : 1], i * 4);
+    lamps.set([from, ground, isSoft ? 0 : 1, 1 / flat], i * 4);
     tints.set(tint.split(",").map(each => Number(each) / 255), i * 3);
   }
   return { u_pools: at, u_lamps: lamps, u_tints: tints, u_poolCount: lit.length };

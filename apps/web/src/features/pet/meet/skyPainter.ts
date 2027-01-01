@@ -36,9 +36,9 @@ export type TDaylight = "day" | "golden" | "cloudy" | "night";
 /** 위에서부터 하늘을 나누는 층. 이웃한 층은 한 톤 차이라 경계가 선으로 보이지 않는다 */
 const SKIES: Record<TDaylight, TStops> = {
   day: [[0, "#8fc2e2"], [0.34, "#a3cfe8"], [0.58, "#b9dcec"], [0.78, "#cfe7ee"], [0.92, "#e4f0ec"]],
-  golden: [[0, "#b0a6c6"], [0.28, "#c6b0c4"], [0.5, "#dcbcbe"], [0.68, "#ecc8b2"], [0.84, "#f4d6b0"], [0.95, "#f8e4c2"]],
+  golden: [[0, "#a9abcf"], [0.28, "#bdb0cb"], [0.5, "#d6bcc4"], [0.68, "#eac9b7"], [0.84, "#f4d6b0"], [0.95, "#f8e4c2"]],
   cloudy: [[0, "#a9b8c3"], [0.4, "#bac7cf"], [0.68, "#cbd5d9"], [0.88, "#dce2e2"]],
-  night: [[0, "#2b3059"], [0.34, "#363b69"], [0.6, "#454879"], [0.8, "#585688"], [0.94, "#6e6695"]],
+  night: [[0, "#313759"], [0.34, "#3c4267"], [0.6, "#4c4f76"], [0.8, "#605e85"], [0.94, "#777094"]],
 };
 
 /** 층의 경계를 완만하게 굽은 선으로 잇는다 */
@@ -113,7 +113,7 @@ const cloudOf = (kind: number, light: TDaylight) => {
   ctx.scale(CLOUD.ratio, CLOUD.ratio);
   const random = seeded(kind * 97 + 5);
   const base = CLOUD.height * 0.76;
-  const [body, under, line] = ({ night: ["#8d8fbc", "#7679a8", "#565a8c"], golden: ["#fbe6d3", "#e9c3bd", "#b3898f"], cloudy: ["#eef0ef", "#d3dadf", "#9ba6ae"], day: ["#fbfaf6", "#dbe7ee", "#9fb0bd"] } as const)[light];
+  const [body, under, line] = ({ night: ["#8f93ab", "#787c96", "#585c78"], golden: ["#fbe6d3", "#e9c3bd", "#b3898f"], cloudy: ["#eef0ef", "#d3dadf", "#9ba6ae"], day: ["#fbfaf6", "#dbe7ee", "#9fb0bd"] } as const)[light];
   const lobes = Array.from({ length: 8 }, (_, index) => {
     const across = (index / 7) * 2 - 1;
     const dome = Math.sqrt(Math.max(0, 1 - across * across * 0.86));
@@ -163,6 +163,6 @@ export const paintCloud = (ctx: TPen, x: number, y: number, scale: number, kind:
 
 /** 지평선에 깔린 옅은 띠. 먼 언덕과 땅이 만나는 줄을 가른다 */
 export const paintHaze = (ctx: TPen, view: ISceneView, y: number, light: TDaylight) => {
-  ctx.fillStyle = light === "night" ? "rgba(126, 122, 190, 0.18)" : light === "golden" ? "rgba(247, 223, 180, 0.3)" : "rgba(240, 242, 232, 0.3)";
+  ctx.fillStyle = light === "night" ? "rgba(136, 134, 170, 0.18)" : light === "golden" ? "rgba(247, 223, 180, 0.3)" : "rgba(240, 242, 232, 0.3)";
   ctx.fillRect(view.left, y - 20, view.right - view.left, 22);
 };
