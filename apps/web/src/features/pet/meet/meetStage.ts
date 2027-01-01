@@ -2171,6 +2171,11 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
           mateSeat = heldOf(seat, slot);
           mate.sitAt({ x: seat.x + seat.slots[slot]!, ground: seat.ground, lift: seat.lift }, SIT_SECONDS);
         }
+        // 둘이 같은 때에 같은 칸에 앉았으면 비키기로 한 쪽이 옆 칸으로 옮기고, 한 칸뿐이면 일어난다.
+        if (input.givesWay && state.s !== SOAK && mySeat?.seat.id === seat.id && mySeat.slot === slot) {
+          standUp();
+          sit(seat);
+        }
       } else {
         if (mateSeat?.isDown && mate.isSeated && mate.lift > DEEP_SEAT) {
           mateSeat = undefined;

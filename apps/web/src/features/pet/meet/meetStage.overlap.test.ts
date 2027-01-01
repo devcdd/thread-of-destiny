@@ -183,6 +183,32 @@ describe("둘이 하는 동작이 다른 일과 겹칠 때", () => {
   });
 });
 
+describe("같은 때에 같은 자리에 앉을 때", () => {
+  const sitBoth = (venue: TOutdoorId, id: string) => {
+    const seat = OUTDOORS[venue].seats.find(each => each.id === id)!;
+    const both = pair(venue, { x: seat.x - 50, ground: seat.ground + 20 }, { x: seat.x - 20, ground: seat.ground + 30 });
+    both.a.stage.act();
+    both.b.stage.act();
+    both.run(5);
+    return both;
+  };
+
+  it("둘이 앉는 자리면 한 사람이 옆 칸으로 옮겨 앉는다", () => {
+    const { a, b } = sitBoth("park", "bench");
+    expect(a.stage.state()).toMatchObject({ s: "bench", slot: 1 });
+    expect(b.stage.state()).toMatchObject({ s: "bench", slot: 0 });
+    expect([a.me.isSeated, a.mate.isSeated, b.me.isSeated, b.mate.isSeated]).toEqual([true, true, true, true]);
+    expect(Math.abs(a.me.x - a.mate.x)).toBeGreaterThan(30);
+    expect(Math.abs(b.me.x - b.mate.x)).toBeGreaterThan(30);
+  });
+
+  it("한 사람만 앉는 자리면 한 사람이 일어난다", () => {
+    const { a, b } = sitBoth("camp", "chairA");
+    expect(a.stage.state().s).toBeUndefined();
+    expect(b.stage.state()).toMatchObject({ s: "chairA" });
+  });
+});
+
 describe("손을 잡은 채로 떨어질 때", () => {
   it("상대가 따라오지 않으면 되돌아가지 않고 기다리다 손을 놓는다", () => {
     const both = pair("market", at(-60), at(60));
