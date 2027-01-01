@@ -4,11 +4,11 @@ import { ACTIONS, type IActionInfo } from "@/features/pet/careActions";
 import { CARE_RULES, gainOf, suggestCare, waitShortOf, waitTextOf } from "@/features/pet/careRules";
 import { GAUGES, PET_STAT_LOW, type TGaugeKey } from "@/features/pet/gauges";
 import { OWN_SOUND } from "@/features/pet/sound/usePetSound";
-import { HUD_ZONE, type THudTray } from "@/features/pet/useHudTray";
+import type { THudTray } from "@/features/pet/useHudTray";
 import { cx } from "@/shared/ui/ui";
 import type { TCareTray } from "./CareRail";
 import { DrainRow } from "./DrainRow";
-import { GaugeFace, HudItem, HudTray } from "./HudParts";
+import { Dock, DockRow, GaugeFace, HudItem, HudTray } from "./HudParts";
 import { EmoteIcon } from "./MeetIcons";
 import { MoonIcon, RiceBallIcon } from "./PetIcons";
 
@@ -40,9 +40,8 @@ export const CareDock = ({ stats, playing, waitOf, onCare, tray, onDrain }: ICar
   const suggested = playing || shown ? undefined : suggestCare(stats, waitOf);
   const isBlocked = (action: TPetAction) => !!playing && playing.action !== action;
   return (
-    // 펼친 판은 줄 위에 놓지만, 키보드로는 누른 버튼 다음에 닿게 뒤에 둔다.
-    <div {...HUD_ZONE} className="pointer-events-none flex flex-col-reverse items-center gap-2 px-3 pt-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] lying:flex-row lying:items-end">
-      <ul aria-label="돌보기" className="game-float game-tile game-lift pointer-events-auto grid w-full max-w-md grid-cols-3 rounded-[1.5rem] p-1 lying:w-[21.5rem] lying:shrink-0">
+    <Dock>
+      <DockRow label="돌보기">
         {CARE_TYPES.map(({ gauge, label, icon, actions }) => {
           const { label: gaugeLabel, bottom, color } = GAUGES.find(({ key }) => key === gauge)!;
           const only = actions.length === 1 ? actions[0] : undefined;
@@ -77,7 +76,7 @@ export const CareDock = ({ stats, playing, waitOf, onCare, tray, onDrain }: ICar
             </li>
           );
         })}
-      </ul>
+      </DockRow>
       {shown && (
         <HudTray key={shown.gauge} id={tray.trayId} label={shown.label} className={cx("w-full lying:min-w-0 lying:flex-1", shown.actions.length > 2 ? "max-w-md" : "max-w-64")}>
           {shown.actions.map(action => {
@@ -112,7 +111,7 @@ export const CareDock = ({ stats, playing, waitOf, onCare, tray, onDrain }: ICar
         </HudTray>
       )}
       {onDrain && <DrainRow stats={stats} onDrain={onDrain} />}
-    </div>
+    </Dock>
   );
 };
 

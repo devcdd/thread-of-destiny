@@ -23,6 +23,28 @@ export const HudKey = ({ label, name = label, badge, className, children, ...pro
   </button>
 );
 
+/** 방 아래에 붙는 줄. 펼친 판이나 알림은 줄 위에 놓지만, 키보드로는 줄 다음에 닿게 뒤에 둔다. 눕힌 화면에서는 줄 오른쪽에 놓아서 줄이 움직이지 않는다 */
+export const Dock = ({ children }: { children: ReactNode }) => (
+  <div {...HUD_ZONE} className="pointer-events-none flex flex-col-reverse items-center gap-2 px-3 pt-4 pb-[max(0.75rem,env(safe-area-inset-bottom))] lying:flex-row lying:items-end">
+    {children}
+  </div>
+);
+
+/** 아래 줄의 게이지 세 칸. 상대 캐릭터와 내 캐릭터를 오갈 때 줄과 고리가 그대로이게 두 화면이 같이 쓴다. 칸마다 h-14다 */
+export const DockRow = ({ label, children }: { label: string; children: ReactNode }) => (
+  <ul aria-label={label} className="game-float game-tile game-lift pointer-events-auto grid w-full max-w-md grid-cols-3 rounded-[1.5rem] p-1 lying:w-[21.5rem] lying:shrink-0">
+    {children}
+  </ul>
+);
+
+/** 아래 줄과 같은 면에 글과 버튼을 한 줄로 놓는 칸 */
+export const DockNote = ({ action, className, children }: { action?: ReactNode; className?: string; children: ReactNode }) => (
+  <div className={cx("game-float game-tile game-lift pointer-events-auto flex w-full max-w-md items-center gap-2.5 rounded-[1.5rem] py-1.5 pr-2 pl-4", className)}>
+    <div className="min-w-0 flex-1 leading-snug wrap-anywhere break-keep">{children}</div>
+    {action}
+  </div>
+);
+
 /** 펼친 것을 담는 판. 버튼 줄과 같은 면이라 어느 화면에서 펼쳐도 모양이 같다 */
 export const HudTray = ({ id, label, className, children }: { id: string; label: string; className?: string; children: ReactNode }) => (
   <div id={id} role="group" aria-label={label} {...HUD_ZONE} className={cx("game-float game-tile game-lift pointer-events-auto flex rounded-[1.5rem] p-1.5 motion-safe:animate-[gift-open_160ms_ease-out]", className)}>
@@ -76,7 +98,8 @@ export const GaugeFace = ({ icon, color, value, isLow, isDim, label, note }: { i
       </svg>
       <span className={cx("relative flex h-7 justify-center max-[359px]:h-6", isDim && "opacity-45")}>{icon}</span>
     </span>
-    <span className="min-w-0 text-left whitespace-nowrap">
+    {/* 값의 글자 수가 달라도 고리가 제자리에 있게 폭을 잡아 둔다. */}
+    <span className="min-w-[2.75rem] text-left whitespace-nowrap max-[359px]:min-w-[2.4rem]">
       <span className="block text-[0.84rem] leading-[1.1rem] font-bold max-[359px]:text-[0.74rem]">{label}</span>
       <span className={cx("block text-[0.7rem] leading-[0.95rem] tabular-nums max-[359px]:text-[0.64rem]", isLow ? "font-bold text-thread" : "text-muted")}>{note}</span>
     </span>
