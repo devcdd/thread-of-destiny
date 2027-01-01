@@ -1,3 +1,4 @@
+import { fishcake } from "./eats";
 import { fishing } from "./fishing";
 import { gull } from "./petting";
 import { light } from "./lights";
@@ -7,4 +8,5 @@ export const harbor: TRoutines = {
   light,
   fish: fishing,
   gull,
+  stall: fishcake,
 };

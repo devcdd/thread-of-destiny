@@ -210,10 +210,7 @@ export const MARKET: ILayout = {
   ],
   props: [
     lanterns(MARKET_LINES.flatMap(x => [-100, 0, 100].map(dx => [x + dx, 586 - 250 + Math.abs(dx) * 0.13, 74] as const))),
-    burst("bun", (toy, _, world) => {
-      for (const side of [-1, 0, 1]) world.emit("crumb", toy.x + side * 14, toy.ground - 96, { vx: side * 40 });
-      world.emit("heart", toy.x + 40, toy.ground - 130);
-    }),
+    burst("bun", () => {}),
     burst("bouquet", (toy, _, world) => {
       for (let i = 0; i < 5; i++) world.emit("flower", toy.x + (i - 2) * 30, toy.ground - 120, { vx: (i - 2) * 26, vy: -80 });
       world.emit("heart", toy.x, toy.ground - 170, { size: 1.1 });
@@ -263,11 +260,7 @@ export const FAIR: ILayout = {
     wheel(1140, 584),
     carousel("carousel"),
     striker("striker"),
-    burst("snack", (toy, _, world) => {
-      world.emit("sparkle", toy.x - 16, toy.ground - 120);
-      world.emit("heart", toy.x + 21, toy.ground - 112);
-      for (const side of [-1, 1]) world.emit("crumb", toy.x + side * 10, toy.ground - 88, { vx: side * 30, color: "#f7b2c4" });
-    }),
+    burst("snack", () => {}),
     balloons("balloon"),
     fireworks(),
   ],

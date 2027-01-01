@@ -107,10 +107,7 @@ export const HARBOR: ILayout = {
     fishing("fish"),
     pet("gull", "gull"),
     beacon("light", LIGHTHOUSE_LAMP, "등대 불 끄기"),
-    burst("stall", (toy, _, world) => {
-      for (const side of [-1, 1]) world.emit("crumb", toy.x + side * 14, toy.ground - 64, { vx: side * 36, color: "#f4d9a8" });
-      world.emit("heart", toy.x + 30, toy.ground - 96);
-    }),
+    burst("stall", () => {}),
     crab(1160, 1660, 806),
   ],
 };
@@ -179,11 +176,7 @@ export const RIVER: ILayout = {
     tandem("bike", 380),
     kite("kite"),
     bubbles("bubbles"),
-    burst("ramen", (toy, _, world) => {
-      for (const side of [-1, 1]) world.emit("crumb", toy.x + side * 14, toy.ground - 64, { vx: side * 36, color: "#f6c56b" });
-      world.emit("sweat", toy.x - 30, toy.ground - 100);
-      world.emit("heart", toy.x + 30, toy.ground - 96);
-    }),
+    burst("ramen", () => {}),
     fireworks(),
     lanterns([[1740, 520, 110]]),
   ],
