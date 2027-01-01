@@ -1,25 +1,26 @@
-import { useEffect, useLayoutEffect, useMemo, useRef } from "react";
+import { memo, useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from "react";
 import type { ISchedule } from "@/features/calendar/api";
 import type { IFoodRecord } from "@/features/calendar/foodRecords";
-import { withoutMoved } from "@/features/calendar/phoneEvents";
-import { usePhoneEventList, useScheduleSearch } from "@/features/calendar/queries";
-import { detailsOf, findFoods, findPhoneEvents, isFoundBy, isPastFound, mergeFound, spotOf, type TFound } from "@/features/calendar/scheduleSearch";
+import { withoutMoved, type IPhoneEvent } from "@/features/calendar/phoneEvents";
+import { phoneReachNote } from "@/features/calendar/phoneYears";
+import { usePhoneYears, useScheduleSearch } from "@/features/calendar/queries";
+import { detailsOf, findFoods, foundKey, groupPhoneEvents, isFoundBy, isPastFound, joinPhoneGroups, matchPhoneEvents, mergeFound, spotOf, takeStill, type TFound } from "@/features/calendar/scheduleSearch";
 import { upcomingTimeLabel } from "@/features/calendar/scheduleTime";
 import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
 import { PlayBookIcon } from "@/features/plays/components/PlayBookIcon";
 import { useEscapeKey } from "@/shared/hooks/useEscapeKey";
+import { useLatestRef } from "@/shared/hooks/useLatestRef";
 import { useSearchText } from "@/shared/hooks/useSearchText";
-import { addDays, formatClock, formatDayLabel } from "@/shared/lib/dates";
+import { formatClock, formatDayLabel } from "@/shared/lib/dates";
 import { blurTextField, isEnterToHandle } from "@/shared/lib/keyboard";
 import { LoadMore } from "@/shared/ui/LoadMore";
 import { LoadState } from "@/shared/ui/LoadState";
 import { MarkedText } from "@/shared/ui/MarkedText";
-import { BackIcon, CloseIcon, HeartIcon, useScrollLock } from "@/shared/ui/ui";
+import { BackIcon, Button, CloseIcon, HeartIcon, cx, useScrollLock } from "@/shared/ui/ui";
 import { ColorDot, OwnerName, type IScheduleOwner } from "./DayDialog";
 import { repeatLabel } from "./ScheduleDialog";
 
-// 폰 일정은 회차와 메모까지 모두 앱에서 넘어와서, iOS가 한 번에 읽어 주는 4년보다 짧게 잡는다.
-const PHONE_DAYS = 365;
+const SCROLL_REST_MS = 150;
 
 const ICON_BUTTON = "flex size-11 shrink-0 items-center justify-center rounded-full text-muted hover:text-ink active:opacity-60";
 
@@ -39,6 +40,7 @@ interface IScheduleSearchProps {
 
 /**
  * 일정 검색. 우리 일정과 기념일은 서버에서 모든 기간을 찾고, 폰 일정과 먹은 음식은 이 기기에 있는 것에서 찾아 날짜순으로 섞는다.
+ * 폰 일정은 앞뒤 1년에서 찾은 것을 먼저 보여 주고 먼 해까지 차례로 넓힌다. 늦게 찾은 것이 보이는 줄을 밀어내게 되면 바로 넣지 않고 버튼으로 알린다.
  * 결과를 누르면 이 화면 위에 그날 일정 창이 떠서, 창을 닫으면 보던 결과로 돌아온다
  */
 export const ScheduleSearch = ({ today, foods, phoneCalendarIds, paintOf, eaten, onPick, onClose }: IScheduleSearchProps) => {
@@ -62,23 +64,80 @@ export const ScheduleSearch = ({ today, foods, phoneCalendarIds, paintOf, eaten,
     listRef.current?.scrollTo({ top: 0 });
   }, [q]);
   const query = useScheduleSearch(q);
-  const phone = usePhoneEventList(addDays(today, -PHONE_DAYS), addDays(today, PHONE_DAYS), phoneCalendarIds);
+  const phone = usePhoneYears(today, phoneCalendarIds, q !== "");
   const { data, isPlaceholderData, hasNextPage } = query;
-  const phoneEvents = phone.events;
-  const { found, splitOn } = useMemo(() => {
-    // 자정을 넘기면 화면의 오늘과 서버가 지난 것을 가른 날이 잠깐 다를 수 있다.
-    const splitOn = data?.pages[0]?.today ?? today;
-    if (!data || !q) return { found: [], splitOn };
-    const hits = data.pages.flatMap(page => page.hits).flatMap(({ schedule, anniversary }): TFound[] => (schedule ? [{ kind: "schedule", schedule }] : anniversary ? [{ kind: "anniversary", anniversary }] : []));
+  const matchesOf = useMemo(() => memoByList((events: IPhoneEvent[]) => matchPhoneEvents(events, q)), [q]);
+  const matches = useMemo(() => phone.lists.map(events => (q && events ? matchesOf(events) : [])), [phone.lists, matchesOf, q]);
+  /** 찾은 일정이 있는 구간 */
+  const ready = useMemo(() => matches.flatMap((events, order) => (events.length > 0 ? [order] : [])), [matches]);
+  // 자정을 넘기면 화면의 오늘과 서버가 지난 것을 가른 날이 잠깐 다를 수 있다.
+  const splitOn = data?.pages[0]?.today ?? today;
+  const fromServer = useMemo(() => {
+    const hits = (data?.pages ?? []).flatMap(page => page.hits).flatMap(({ schedule, anniversary }): TFound[] => (schedule ? [{ kind: "schedule", schedule }] : anniversary ? [{ kind: "anniversary", anniversary }] : []));
     // 앞의 말로 찾은 결과가 남아 있는 동안에는 새 말에도 맞는 것만 보여 준다.
-    const fromServer = isPlaceholderData ? hits.filter(each => isFoundBy(each, q)) : hits;
+    return isPlaceholderData ? hits.filter(each => isFoundBy(each, q)) : hits;
+  }, [data, isPlaceholderData, q]);
+  const groupOf = useMemo(() => {
     const ours = fromServer.flatMap(each => (each.kind === "schedule" ? [each.schedule] : []));
-    const fromDevice = [...findPhoneEvents(withoutMoved(phoneEvents, ours), q, splitOn), ...findFoods(foods, q, splitOn)];
-    return { found: mergeFound(fromServer, fromDevice, splitOn, hasNextPage || isPlaceholderData), splitOn };
-  }, [data, isPlaceholderData, hasNextPage, phoneEvents, foods, q, today]);
+    return memoByList((events: IPhoneEvent[]) => groupPhoneEvents(withoutMoved(events, ours), splitOn));
+  }, [fromServer, splitOn]);
+  const foundFoods = useMemo(() => findFoods(foods, q, splitOn), [foods, q, splitOn]);
+  const foundWith = useCallback(
+    (orders: readonly number[]) => {
+      if (!data || !q) return [];
+      const fromPhone = joinPhoneGroups(orders.map(order => groupOf(matches[order] ?? [])), splitOn);
+      return mergeFound(fromServer, [...fromPhone, ...foundFoods], splitOn, hasNextPage || isPlaceholderData);
+    },
+    [data, q, fromServer, groupOf, matches, foundFoods, splitOn, hasNextPage, isPlaceholderData],
+  );
 
   const isIdle = !q || !text.trim();
   const isSearching = !data || isPlaceholderData || phone.isLoading;
+  const [taken, setTaken] = useState<{ q: string; orders: readonly number[] }>({ q: "", orders: [] });
+  // 첫 결과가 나오기 전에는 밀릴 줄이 없어서 읽어 둔 구간을 모두 넣는다. 첫 구간(0)은 늘 넣는다.
+  const isFresh = isSearching || taken.q !== q;
+  const orders = useMemo(() => (isFresh ? ready : ready.filter(order => order === 0 || taken.orders.includes(order))), [isFresh, ready, taken]);
+  const found = useMemo(() => foundWith(orders), [foundWith, orders]);
+  /** 보이는 줄을 밀어내게 돼서 아직 넣지 않은 것 */
+  const waiting = useMemo(() => {
+    if (orders.length === ready.length) return [];
+    const shown = new Set(found.map(foundKey));
+    return foundWith(ready).filter(each => !shown.has(foundKey(each)));
+  }, [foundWith, orders, ready, found]);
+  const takeMore = () => {
+    if (isFresh) return setTaken({ q, orders: ready });
+    if (orders.length === ready.length) return;
+    const next = takeStill(orders, ready, foundWith, countSeenRows(listRef.current));
+    if (next !== orders) setTaken({ q, orders: next });
+  };
+  const takeMoreRef = useLatestRef(takeMore);
+  // 읽은 해는 화면을 그리기 전에 넣어서 버튼이 잠깐 비치지 않게 한다.
+  useLayoutEffect(() => takeMoreRef.current(), [isFresh, orders, ready, foundWith, takeMoreRef]);
+  // 줄을 밀어낼 자리가 스크롤로 화면 아래로 벗어났으면 그때 넣는다.
+  const restTimer = useRef<ReturnType<typeof setTimeout>>(undefined);
+  useEffect(() => () => clearTimeout(restTimer.current), []);
+  const onScroll = () => {
+    clearTimeout(restTimer.current);
+    restTimer.current = setTimeout(() => takeMoreRef.current(), SCROLL_REST_MS);
+  };
+  const jumpKeyRef = useRef<string>(undefined);
+  useLayoutEffect(() => {
+    const row = jumpKeyRef.current && rowsIn(listRef.current).find(each => each.dataset.found === jumpKeyRef.current);
+    jumpKeyRef.current = undefined;
+    if (!row) return;
+    row.scrollIntoView({ block: "center" });
+    row.querySelector("button")?.focus({ preventScroll: true });
+  }, [found]);
+  const showWaiting = () => {
+    jumpKeyRef.current = waiting[0] && foundKey(waiting[0]);
+    setTaken({ q, orders: ready });
+  };
+
+  const total = found.length + waiting.length;
+  const count = !isIdle && !isSearching && total > 0 ? `일정 ${total}개${hasNextPage ? " 이상" : ""}를 찾았어요` : "";
+  // 해마다 수를 다시 읽어 주지 않게, 넓히는 동안에는 처음 찾은 수를 두고 다 찾은 뒤에 바꾼다.
+  const [spoken, setSpoken] = useState({ q, count });
+  if (spoken.count !== count && (!phone.isWidening || !count || spoken.q !== q || !spoken.count)) setSpoken({ q, count });
   const sections = [
     { title: "오늘부터", items: found.filter(each => !isPastFound(each, splitOn)) },
     { title: "지난 일정", items: found.filter(each => isPastFound(each, splitOn)) },
@@ -122,42 +181,71 @@ export const ScheduleSearch = ({ today, foods, phoneCalendarIds, paintOf, eaten,
           )}
         </div>
       </header>
-      <div ref={listRef} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
-        <div className="mx-auto max-w-3xl px-4 pt-2 pb-[max(1.5rem,env(safe-area-inset-bottom))] sm:px-7">
-          <p role="status" className="sr-only">
-            {!isIdle && !isSearching && found.length > 0 && `일정 ${found.length}개${hasNextPage ? " 이상" : ""}를 찾았어요`}
-          </p>
-          {isIdle ? (
-            <p className="py-10 text-center text-[0.9rem] break-keep text-muted">
-              지난 일정까지 제목, 장소, 메모로 찾아요
-              <span className="mt-0.5 block text-[0.8rem]">{foods.length > 0 ? "기념일과 먹도감의 먹은 음식도 이름으로 찾을 수 있어요" : "기념일도 이름으로 찾을 수 있어요"}</span>
+      <div className="relative flex min-h-0 flex-1 flex-col">
+        <div ref={listRef} onScroll={onScroll} className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+          <div className={cx("mx-auto max-w-3xl px-4 pt-2 sm:px-7", waiting.length > 0 ? "pb-[calc(max(0.75rem,env(safe-area-inset-bottom))+4rem)]" : "pb-[max(1.5rem,env(safe-area-inset-bottom))]")}>
+            <p role="status" className="sr-only">
+              {spoken.count}
             </p>
-          ) : sections.length > 0 ? (
-            sections.map(({ title, items }) => (
-              <section key={title} className="mb-4">
-                <h2 className="text-[0.8rem] text-muted">{title}</h2>
-                <ul className="divide-y divide-line/70">
-                  {items.map(each => (
-                    <FoundRow key={`${each.kind}:${spotOf(each).id}`} found={each} q={q} today={today} paintOf={paintOf} eaten={eaten} onPick={onPick} />
-                  ))}
-                </ul>
-              </section>
-            ))
-          ) : isSearching ? (
-            <LoadState query={query} />
-          ) : (
-            <p className="py-10 text-center text-muted">찾은 일정이 없어요</p>
-          )}
-          {!isIdle && !isPlaceholderData && <LoadMore query={query} />}
-          {phone.isOn && (isIdle || (!isSearching && !hasNextPage)) && (
-            <p className="pt-2 text-center text-[0.8rem] break-keep text-muted">
-              {phone.isError ? "내 폰 캘린더를 읽지 못해서 폰 일정은 찾지 못했어요" : "내 폰 캘린더의 일정은 1년 전부터 1년 뒤까지만 찾아요"}
-            </p>
-          )}
+            {isIdle ? (
+              <p className="py-10 text-center text-[0.9rem] break-keep text-muted">
+                지난 일정까지 제목, 장소, 메모로 찾아요
+                <span className="mt-0.5 block text-[0.8rem]">{foods.length > 0 ? "기념일과 먹도감의 먹은 음식도 이름으로 찾을 수 있어요" : "기념일도 이름으로 찾을 수 있어요"}</span>
+              </p>
+            ) : sections.length > 0 ? (
+              sections.map(({ title, items }) => (
+                <section key={title} className="mb-4">
+                  <h2 className="text-[0.8rem] text-muted">{title}</h2>
+                  <ul className="divide-y divide-line/70">
+                    {items.map(each => (
+                      <FoundRow key={foundKey(each)} found={each} q={q} today={today} paintOf={paintOf} eaten={eaten} onPick={onPick} />
+                    ))}
+                  </ul>
+                </section>
+              ))
+            ) : isSearching ? (
+              <LoadState query={query} />
+            ) : phone.isWidening ? (
+              <p className="py-10 text-center break-keep text-muted">폰 일정을 더 먼 해까지 찾고 있어요</p>
+            ) : (
+              <p className="py-10 text-center text-muted">찾은 일정이 없어요</p>
+            )}
+            {!isIdle && !isPlaceholderData && <LoadMore query={query} />}
+            {phone.isOn && (isIdle || (!isSearching && !hasNextPage)) && (
+              <p className="pt-2 text-center text-[0.8rem] break-keep text-muted">
+                {phone.isError ? "내 폰 캘린더를 읽지 못해서 폰 일정은 찾지 못했어요" : phoneReachNote({ isIdle, ...phone })}
+              </p>
+            )}
+          </div>
         </div>
+        {!isIdle && waiting.length > 0 && (
+          <div className="pointer-events-none absolute inset-x-0 bottom-[max(0.75rem,env(safe-area-inset-bottom))] flex justify-center px-3">
+            <Button variant="primary" className="pointer-events-auto shadow-lg" onClick={showWaiting}>
+              새로 찾은 일정 {waiting.length}개 보기
+            </Button>
+          </div>
+        )}
       </div>
     </div>
   );
+};
+
+/** 먼 해를 읽을 때마다 앞서 읽은 해까지 다시 셈하지 않게, 목록마다 답을 기억한다 */
+const memoByList = <T extends object, R>(make: (list: T) => R) => {
+  const made = new WeakMap<T, R>();
+  return (list: T) => {
+    const answer = made.get(list) ?? make(list);
+    made.set(list, answer);
+    return answer;
+  };
+};
+
+const rowsIn = (list: HTMLElement | null) => [...(list?.querySelectorAll<HTMLElement>("[data-found]") ?? [])];
+
+/** 첫 줄부터 마지막으로 보이는 줄까지의 수 */
+const countSeenRows = (list: HTMLElement | null) => {
+  const bottom = list?.getBoundingClientRect().bottom ?? 0;
+  return rowsIn(list).filter(row => row.getBoundingClientRect().top < bottom).length;
 };
 
 type TRowLook = Pick<IScheduleSearchProps, "today" | "paintOf" | "eaten">;
@@ -184,11 +272,12 @@ const lookOf = (found: TFound, { today, paintOf, eaten }: TRowLook) => {
   };
 };
 
-const FoundRow = ({ found, q, onPick, ...look }: { found: TFound; q: string; onPick: IScheduleSearchProps["onPick"] } & TRowLook) => {
+// 해마다 줄이 붙을 때 이미 있는 줄을 다시 그리지 않는다.
+const FoundRow = memo(({ found, q, onPick, ...look }: { found: TFound; q: string; onPick: IScheduleSearchProps["onPick"] } & TRowLook) => {
   const { id, title, startsOn } = spotOf(found);
   const { mark, owner, when, note } = lookOf(found, look);
   return (
-    <li>
+    <li data-found={foundKey(found)}>
       <button
         type="button"
         aria-haspopup="dialog"
@@ -228,4 +317,4 @@ const FoundRow = ({ found, q, onPick, ...look }: { found: TFound; q: string; onP
       </button>
     </li>
   );
-};
+});

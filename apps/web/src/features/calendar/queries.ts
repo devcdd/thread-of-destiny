@@ -1,12 +1,13 @@
 import { useEffect, useMemo, useState } from "react";
-import { keepPreviousData, queryOptions, useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
+import { focusManager, keepPreviousData, queryOptions, useInfiniteQuery, useQueries, useQuery, useQueryClient, type UseQueryResult } from "@tanstack/react-query";
 import { ApiError } from "@/shared/api/client";
 import { queryKeys } from "@/shared/api/queryClient";
 import { addDays } from "@/shared/lib/dates";
 import { UPCOMING_DAYS } from "@/shared/lib/dday";
-import { nativeApp, onNativeEvent } from "@/shared/lib/nativeApp";
+import { nativeApp, onNativeEvent, type INativeCalendarEvent } from "@/shared/lib/nativeApp";
 import { getCalendarFeed, getSchedule, listDecoPresets, listDecos, listSchedulePlaces, listSchedules, searchSchedules, type ISchedule } from "./api";
-import { phoneEventsOf } from "./phoneEvents";
+import { phoneEventsOf, type IPhoneEvent } from "./phoneEvents";
+import { createReadLine, phoneReachOf, phoneSpansOf } from "./phoneYears";
 
 const scheduleOptions = (id: string) =>
   queryOptions({
@@ -94,21 +95,79 @@ export const useWritablePhoneCalendars = (calendarIds: string[]) => {
   return isOn && calendars ? calendars.filter(({ id, isWritable }) => isWritable && calendarIds.includes(id)) : [];
 };
 
-/** 고른 휴대폰 캘린더의 일정. 고른 것이 없거나 권한이 없으면 isOn이 false고 비어 있다 */
-export const usePhoneEventList = (from: string, to: string, calendarIds: string[]) => {
+/** 고른 것이 없거나 권한이 없으면 false다 */
+const useIsPhoneOn = (calendarIds: string[]) => usePhoneCalendarStatus().data === "granted" && calendarIds.length > 0;
+
+/** 고른 휴대폰 캘린더의 일정. 고른 것이 없거나 권한이 없으면 비어 있다 */
+export const usePhoneEvents = (from: string, to: string, calendarIds: string[]) => {
   const client = useQueryClient();
-  const isOn = usePhoneCalendarStatus().data === "granted" && calendarIds.length > 0;
+  const isOn = useIsPhoneOn(calendarIds);
   useEffect(() => onNativeEvent("calendar", () => void client.invalidateQueries({ queryKey: queryKeys.phoneCalendar })), [client]);
-  const calendarsQuery = usePhoneCalendars(isOn);
-  const eventsQuery = useQuery({
+  const calendars = usePhoneCalendars(isOn).data;
+  const listed = useQuery({
     ...PHONE_OPTIONS,
     queryKey: queryKeys.phoneEvents(from, to, calendarIds),
     queryFn: async () => (await nativeApp.listPhoneEvents(from, to, calendarIds)) ?? [],
     enabled: isOn,
-  });
-  const [calendars, listed] = [calendarsQuery.data, eventsQuery.data];
-  const events = useMemo(() => (isOn && calendars && listed ? phoneEventsOf(listed, calendars, { from, to }) : []), [isOn, calendars, listed, from, to]);
-  return { events, isOn, isLoading: calendarsQuery.isLoading || eventsQuery.isLoading, isError: calendarsQuery.isLoadingError || eventsQuery.isLoadingError };
+  }).data;
+  return useMemo(() => (isOn && calendars && listed ? phoneEventsOf(listed, calendars, { from, to }) : []), [isOn, calendars, listed, from, to]);
 };
 
-export const usePhoneEvents = (from: string, to: string, calendarIds: string[]) => usePhoneEventList(from, to, calendarIds).events;
+// 해마다 쿼리를 하나씩 둬도 앱에는 한 번에 하나씩, 가까운 해부터 묻는다. 앱이 뒤로 가면 돌아올 때까지 다음 해를 읽지 않는다.
+const readInLine = createReadLine(
+  () =>
+    new Promise(resolve => {
+      if (focusManager.isFocused()) return resolve();
+      const stop = focusManager.subscribe(isFocused => {
+        if (!isFocused) return;
+        stop();
+        resolve();
+      });
+    }),
+);
+
+const phoneYearsOf = (results: UseQueryResult<IPhoneEvent[]>[]) => ({ lists: results.map(({ data }) => data), failed: results.map(({ isLoadingError }) => isLoadingError) });
+
+/**
+ * 일정 검색에서 찾을 폰 일정을 phoneSpansOf의 구간마다 나눠 읽는다. 첫 구간은 바로 읽고, 나머지는 isWidening인 동안 가까운 해부터 읽는다.
+ * 휴대폰 캘린더가 바뀐 것은 캘린더 화면에 늘 떠 있는 usePhoneEvents가 들어서 여기서는 듣지 않는다
+ */
+export const usePhoneYears = (today: string, calendarIds: string[], isWidening: boolean) => {
+  const isOn = useIsPhoneOn(calendarIds);
+  const calendarsQuery = usePhoneCalendars(isOn);
+  const calendars = calendarsQuery.data;
+  const spans = useMemo(() => phoneSpansOf(today), [today]);
+  const [firstOptions, ...restOptions] = useMemo(
+    () =>
+      spans.map(({ from, to }, order) => ({
+        ...PHONE_OPTIONS,
+        queryKey: queryKeys.phoneEvents(from, to, calendarIds),
+        queryFn: ({ signal }: { signal: AbortSignal }) => readInLine(order, signal, async () => (await nativeApp.listPhoneEvents(from, to, calendarIds)) ?? []),
+        select: (listed: INativeCalendarEvent[]) => phoneEventsOf(listed, calendars ?? [], { from, to }),
+      })),
+    [spans, calendarIds, calendars],
+  );
+  const first = useQuery({ ...firstOptions!, enabled: isOn });
+  const isReady = isOn && Boolean(calendars && first.data);
+  const rest = useQueries({
+    // 바뀌면 앱이 알려 줘서 다시 읽지 않는다. 캘린더 화면을 떠나면 그 알림을 못 들으니, 검색을 닫고 오래지 않아 버린다.
+    queries: isReady && isWidening ? restOptions.map(options => ({ ...options, staleTime: Infinity, gcTime: 60_000 })) : [],
+    combine: phoneYearsOf,
+  });
+  const firstEvents = isReady ? first.data : undefined;
+  const lists = useMemo(() => [firstEvents, ...rest.lists], [firstEvents, rest.lists]);
+  const settled = spans.map((_, order) => Boolean(lists[order] ?? rest.failed[order - 1]));
+  return {
+    /** 구간마다 읽은 일정. 아직 읽지 않았거나 읽지 못했으면 undefined다 */
+    lists,
+    isOn,
+    isLoading: calendarsQuery.isLoading || first.isLoading,
+    isError: calendarsQuery.isLoadingError || first.isLoadingError,
+    /** 더 먼 해를 읽는 중인지 */
+    isWidening: isReady && isWidening && settled.includes(false),
+    /** 가까운 해부터 빠짐없이 읽어 본 데까지 */
+    reach: phoneReachOf(spans, settled),
+    /** 읽지 못하고 넘어간 해가 있는지 */
+    hasGap: rest.failed.includes(true),
+  };
+};
