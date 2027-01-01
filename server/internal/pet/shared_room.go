@@ -35,8 +35,10 @@ type sharedRoomLook struct {
 	Curtain string `json:"curtain"`
 }
 
+// itemIDs는 고른 칸의 상품 id다. 비어 있는 칸은 바꾸지 않는 칸이라 뺀다.
 func (l sharedRoomLook) itemIDs() []string {
-	return []string{"wall:" + l.Wall, "pattern:" + l.Pattern, "floor:" + l.Floor, "curtain:" + l.Curtain}
+	ids := []string{"wall:" + l.Wall, "pattern:" + l.Pattern, "floor:" + l.Floor, "curtain:" + l.Curtain}
+	return slices.DeleteFunc(ids, func(id string) bool { return strings.HasSuffix(id, ":") })
 }
 
 type sharedRoom struct {
@@ -145,7 +147,7 @@ func (a *Service) HandleGetSharedRoom(w http.ResponseWriter, r *http.Request) er
 	return httpx.WriteJSON(w, http.StatusOK, room)
 }
 
-// sharedRoomEdit은 한 번에 저장할 바뀐 것이다. 놓거나 옮기거나 뒤집은 가구는 Put, 치운 가구는 Remove에 담고 Look은 벽지, 무늬, 바닥, 커튼을 바꿀 때만 온다.
+// sharedRoomEdit은 한 번에 저장할 바뀐 것이다. 놓거나 옮기거나 뒤집은 가구는 Put, 치운 가구는 Remove에 담고 Look에는 벽지, 무늬, 바닥, 커튼 가운데 바꾼 칸만 온다.
 type sharedRoomEdit struct {
 	Look   *sharedRoomLook  `json:"look"`
 	Put    []sharedRoomItem `json:"put"`
@@ -153,7 +155,7 @@ type sharedRoomEdit struct {
 }
 
 func (e sharedRoomEdit) check() error {
-	if e.Look == nil && len(e.Put) == 0 && len(e.Remove) == 0 {
+	if (e.Look == nil || len(e.Look.itemIDs()) == 0) && len(e.Put) == 0 && len(e.Remove) == 0 {
 		return httpx.Error(http.StatusBadRequest, "바뀐 것이 없어요")
 	}
 	if len(e.Put) > sharedRoomMaxItems || len(e.Remove) > sharedRoomMaxItems {
@@ -210,7 +212,8 @@ func (a *Service) editSharedRoom(ctx context.Context, coupleID string, edit shar
 		return nil, err
 	}
 	if look := edit.Look; look != nil {
-		if _, err := tx.Exec(ctx, `update shared_rooms set wall = $2, pattern = $3, floor = $4, curtain = $5 where couple_id = $1`, coupleID, look.Wall, look.Pattern, look.Floor, look.Curtain); err != nil {
+		if _, err := tx.Exec(ctx, `update shared_rooms set wall = coalesce(nullif($2, ''), wall), pattern = coalesce(nullif($3, ''), pattern),
+			floor = coalesce(nullif($4, ''), floor), curtain = coalesce(nullif($5, ''), curtain) where couple_id = $1`, coupleID, look.Wall, look.Pattern, look.Floor, look.Curtain); err != nil {
 			return nil, err
 		}
 	}

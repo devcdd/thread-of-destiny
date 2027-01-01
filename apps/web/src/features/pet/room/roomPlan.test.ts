@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import { FURNITURE_LABELS } from "@/features/pet/home";
 import { HOME_ROOM } from "./homePlan";
-import { applyEdit, EMPTY_ROOM, freeSpotOf, isEmptyEdit, leftOf, movedTo, OUR_ROOM, placeOf, removalOf, roomSeatsOf, sanitizeRoom, settle, shortIdOf, undoOf, type IRoom, type IRoomItem } from "./roomPlan";
+import { applyEdit, EMPTY_ROOM, freeSpotOf, isEmptyEdit, leftOf, lookEdit, movedTo, OUR_ROOM, placeOf, removalOf, roomSeatsOf, sanitizeRoom, settle, shortIdOf, undoOf, type IRoom, type IRoomItem } from "./roomPlan";
 
 const item = (id: string, name: string, x: number, y: number): IRoomItem => ({ id, name, x, y, flip: false });
 const roomOf = (...items: IRoomItem[]): IRoom => ({ ...EMPTY_ROOM, items, stock: { shelf: 2, tulips: 1, sofa: 1 } });
@@ -83,6 +83,15 @@ describe("roomPlan", () => {
       expect([...back.items].sort((x, y) => x.id.localeCompare(y.id))).toEqual(room.items);
     }
     expect(isEmptyEdit({ put: [], remove: [] })).toBe(true);
+  });
+
+  it("내 벽지를 되돌려도 그사이 상대가 바꾼 바닥은 그대로다", () => {
+    const room = roomOf();
+    const mine = lookEdit("wall", "sky");
+    const back = undoOf(room, mine);
+    const both = applyEdit(applyEdit(room, mine), lookEdit("floor", "mint"));
+    expect(both.look).toEqual({ ...room.look, wall: "sky", floor: "mint" });
+    expect(applyEdit(both, back).look).toEqual({ ...room.look, floor: "mint" });
   });
 
   it("남은 수는 놓은 만큼 줄어든다", () => {

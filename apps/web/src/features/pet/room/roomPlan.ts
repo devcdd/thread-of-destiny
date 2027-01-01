@@ -249,7 +249,7 @@ export const movedTo = (plan: IRoomPlan, items: readonly IRoomItem[], id: string
 
 /** 우리 방에서 바꾼 것. 서버로 보내는 모양과 같다 */
 export interface IRoomEdit {
-  look?: IRoomLook;
+  look?: Partial<IRoomLook>;
   put?: IRoomItem[];
   remove?: string[];
 }
@@ -294,7 +294,7 @@ export const sanitizeRoom = (raw: unknown): IRoom => {
 /** 바꾼 것을 방에 적용한다. 만진 가구는 겹친 것 가운데 맨 위로 온다 */
 export const applyEdit = <T extends Pick<IRoom, "look" | "items">>(room: T, { look, put = [], remove = [] }: IRoomEdit): T => {
   const touched = new Set([...remove, ...put.map(item => item.id)]);
-  return { ...room, look: look ?? room.look, items: [...room.items.filter(item => !touched.has(item.id)), ...put] };
+  return { ...room, look: { ...room.look, ...look }, items: [...room.items.filter(item => !touched.has(item.id)), ...put] };
 };
 
 /** edit을 room에 적용한 뒤 되돌리는 데 필요한 것 */
@@ -302,7 +302,8 @@ export const undoOf = (room: IRoom, { look, put = [], remove = [] }: IRoomEdit):
   const before = (id: string) => room.items.find(item => item.id === id);
   const back = [...put.map(item => item.id), ...remove].flatMap(id => before(id) ?? []);
   const added = put.filter(item => !before(item.id)).map(item => item.id);
-  return { ...(look && { look: room.look }), ...(back.length > 0 && { put: back }), ...(added.length > 0 && { remove: added }) };
+  const lookBefore = look && Object.fromEntries(Object.keys(look).map(slot => [slot, room.look[slot as keyof IRoomLook]]));
+  return { ...(look && { look: lookBefore }), ...(back.length > 0 && { put: back }), ...(added.length > 0 && { remove: added }) };
 };
 
 export const isEmptyEdit = ({ look, put = [], remove = [] }: IRoomEdit) => !look && put.length === 0 && remove.length === 0;
@@ -318,7 +319,8 @@ export const removalOf = (plan: IRoomPlan, items: readonly IRoomItem[], id: stri
 /** 아직 놓지 않고 남은 가구의 수 */
 export const leftOf = ({ stock, items }: IRoom, name: string) => (stock[name] ?? 0) - items.filter(item => item.name === name).length;
 
-export const withLook = (look: IRoomLook, slot: "wall" | "pattern" | "floor" | "curtain", part: string): IRoomLook => lookOf(applyHomeItem({ ...look, furniture: [] }, slot, part));
+/** 고른 칸만 보낸다. 나머지까지 보내면 그사이 상대가 바꾼 칸을 옛것으로 덮는다 */
+export const lookEdit = (slot: keyof IRoomLook, part: string): IRoomEdit => ({ look: { [slot]: applyHomeItem(DEFAULT_HOME, slot, part)[slot] } });
 
 const STEPS = [0, -96, 96, -192, 192, -288, 288];
 

@@ -103,6 +103,20 @@ func TestSharedRoomCountsWhatBothOwn(t *testing.T) {
 	}
 }
 
+func TestSharedRoomLooksChangeOneByOne(t *testing.T) {
+	a := newDBApp(t)
+	me, you := newTestCouple(t, a)
+	own(t, a, me, "wall:pink")
+	own(t, a, you, "floor:mint")
+	editRoom(t, a, you, `{"look":{"floor":"mint"}}`)
+	got := editRoom(t, a, me, `{"look":{"wall":"pink"}}`)
+	if got.sharedRoomLook != (sharedRoomLook{"pink", "none", "mint", "pink"}) {
+		t.Fatalf("내가 벽지를 바꿔도 상대가 깐 바닥이 남아야 합니다: %+v", got.sharedRoomLook)
+	}
+	refused(t, a, me, http.StatusConflict, `{"look":{"curtain":"sky"}}`)
+	refused(t, a, me, http.StatusBadRequest, `{"look":{}}`)
+}
+
 func TestSharedRoomMovesTheTouchedItemOnTop(t *testing.T) {
 	a := newDBApp(t)
 	me, you := newTestCouple(t, a)

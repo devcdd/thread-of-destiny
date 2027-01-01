@@ -1,7 +1,7 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from "react";
 import { FURNITURE_LABELS, HOME_LABELS } from "@/features/pet/home";
 import { createRoomBoard, type TRoomBoard } from "@/features/pet/room/roomBoard";
-import { freeSpotOf, leftOf, movedTo, placeOf, removalOf, withLook, type IRoom, type IRoomEdit, type IRoomPlan, type TPlace } from "@/features/pet/room/roomPlan";
+import { freeSpotOf, leftOf, lookEdit, movedTo, placeOf, removalOf, type IRoom, type IRoomEdit, type IRoomPlan, type TPlace } from "@/features/pet/room/roomPlan";
 import type { TSheetPhase } from "@/features/pet/sheetPhase";
 import { petSound } from "@/features/pet/sound/player";
 import { OWN_SOUND } from "@/features/pet/sound/usePetSound";
@@ -288,7 +288,7 @@ export const RoomEditor = ({
             {place ? (
               <FurnitureTray key={group} place={place} room={room} gifted={gifted} selectedName={selected?.name} boardRef={boardRef} idOf={idOf} onAdd={add} onFind={find} onShop={onShop && (() => onShop(group))} />
             ) : (
-              <SurfaceTray key={group} slot={group as TSurface} room={room} gifted={gifted} onPick={part => change({ look: withLook(room.look, group as TSurface, part) })} onShop={onShop && (() => onShop(group))} />
+              <SurfaceTray key={group} slot={group as TSurface} room={room} gifted={gifted} onPick={part => change(lookEdit(group as TSurface, part))} onShop={onShop && (() => onShop(group))} />
             )}
           </>
         ) : (
