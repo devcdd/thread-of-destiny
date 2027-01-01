@@ -209,6 +209,20 @@ describe("같은 때에 같은 자리에 앉을 때", () => {
   });
 });
 
+describe("탕에 떨어져서 몸을 담글 때", () => {
+  it("나란히 앉은 것으로 보지 않아서 상대를 등지고 돌지 않는다", () => {
+    const pool = OUTDOORS.spa.pools![0]!;
+    const { a, b, run } = pair("spa", { x: pool.x - 80, ground: pool.ground }, { x: pool.x + 80, ground: pool.ground });
+    a.stage.act();
+    b.stage.act();
+    run(3);
+    expect([a.stage.state().s, b.stage.state().s, a.mate.isSeated]).toEqual(["soak", "soak", true]);
+    let away = 0;
+    run(20, () => (away = Math.max(away, b.me.pose.turn, -a.me.pose.turn)));
+    expect(away).toBeLessThan(0.35);
+  });
+});
+
 describe("손을 잡은 채로 떨어질 때", () => {
   it("상대가 따라오지 않으면 되돌아가지 않고 기다리다 손을 놓는다", () => {
     const both = pair("market", at(-60), at(60));

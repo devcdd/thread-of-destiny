@@ -1503,7 +1503,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
 
   /** 앉아 있는 동안 기대거나 바라본다. 두 화면이 저마다 정해서 상대에게 보내지 않는다 */
   const followSeatLife = (dt: number) => {
-    const isPaired = isMateHere() && !!mySeat?.isDown && !!mateSeat?.isDown && mySeat.seat.id === mateSeat.seat.id;
+    // 몸을 담근 자리는 서로 떨어져 있어도 id가 같다.
+    const isPaired = isMateHere() && !!mySeat?.isDown && !!mateSeat?.isDown && mySeat.seat.id === mateSeat.seat.id && mySeat.seat.id !== SOAK;
     pairedAt = isPaired ? (pairedAt ?? lastAt) : undefined;
     const isHushed = pairedAt !== undefined && lastAt - pairedAt > COZY_FROM * 1000 && isCozySeat(mySeat!.seat, scaleAt(venue, me.ground));
     springTo(hush, isHushed ? 1 : 0, 0.9, 1, dt);
