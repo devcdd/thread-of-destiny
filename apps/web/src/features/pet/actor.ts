@@ -10,6 +10,7 @@ import { clamp, ease, easeBack, easeIn, easeOut, pulse, springTo, track, type IS
 import { faceOfAct } from "./actFaces";
 import { createExpression, type TFace } from "./expression";
 import { armHang, footShift } from "./turn";
+import type { ISeatPose } from "./seatPose";
 
 export { springTo, type ISpring };
 export { strideSeconds } from "./gait";
@@ -534,8 +535,19 @@ const CHASE = 34;
 const MOUTH_BUSY = new Set<TFace>(["bite", "munch", "sleepy", "asleep"]);
 
 const minus = (a: IPoint, b: IPoint): IPoint => ({ x: a.x - b.x, y: a.y - b.y });
+/** 앉아서 기대거나 둘러볼 때 몸이 옮겨 가는 빠르기. 숨쉬기처럼 느리다 */
+const SEAT_TEMPO: Partial<Record<TChannel, readonly [hz: number, zeta: number]>> = {
+  ...Object.fromEntries((["turn", "yaw", "pitch", "tilt", "headX", "headY", "bend", "bow", "sway"] as const).map(key => [key, [1.3, 1]])),
+  ...Object.fromEntries((["armL", "armR", "foldL", "foldR", "foreL", "foreR"] as const).map(key => [key, [4, 1]])),
+  nudge: [4, 1],
+};
+
 /** 안무를 시작할 때 걷던 발을 선 자리로 모으는 시간(초) */
 const PLANT_SECONDS = 0.14;
+/** 앉은 자리에서 막히지 않은 데를 찾아 앞으로 나오는 거리의 상한 */
+const CLEAR_MAX = 30;
+/** 앉았던 자리에서 이만큼 앞으로 나와 선다 */
+const STEP_OFF = 6;
 /** 걷다가 둘이 하는 동작으로 넘어갈 때 한 발을 떼어 디딜 자리로 옮기는 시간(초) */
 const REPLANT = 0.16;
 
@@ -694,6 +706,10 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
   let layerR: TArmLayer = 0;
   /** 말하는 동안의 손짓. side는 듣는 상대가 있는 쪽이고 없으면 0이다 */
   let talking: { t: number; side: -1 | 0 | 1; isLeft: boolean } | undefined;
+  /** 앉아 있는 동안 기대거나 바라보는 자세와, 앉은 칸에서 옆으로 다가앉은 거리 */
+  let seatPose: ISeatPose | undefined;
+  let seatNudge = 0;
+  let fit: IWorld["fit"];
   /** 곁에서 노는 사람에게 반응하는 것과, 시작한 지 지난 시간(초) */
   let onlook: (IOnlook & { t: number; isOn?: boolean; face?: TFace }) | undefined;
   /** 콕 눌린 쪽과 지난 시간(초) */
@@ -898,8 +914,26 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     for (const isRight of [false, true]) putHand(isRight, lapOf(isRight), braced, LAP_WAY);
   };
 
+  /** 의자는 둘레가 막혀 있어서, 곧게 앞으로 나와 서지 않으면 걷는 첫 프레임에 옆으로 밀려난다 */
+  const clearOf = (from: number) => {
+    for (let to = from; fit && to < from + CLEAR_MAX; to += 1) {
+      const at = fit(x, to);
+      if (Math.abs(at.x - x) < 0.5 && Math.abs(at.ground - to) < 0.5) return to;
+    }
+    return from;
+  };
+  /** 옆으로 다가앉아 있었으면 그 자리에서 일어난다. 앉은 칸으로 돌아가면서 일어나면 옆으로 미끄러진다 */
+  const leaveSeat = () => {
+    seatPose = undefined;
+    seatNudge = 0;
+    if (!isSeated) return;
+    x += channels.nudge.p * place.scale;
+    Object.assign(channels.nudge, { p: 0, v: 0 });
+  };
+
   /** pace를 주면 그 빠르기로 걷는다. 넓은 맵에서는 방에서 걷던 빠르기로 한참 걸린다. via를 주면 그 자리들을 서지 않고 차례로 지나서 간다 */
   const walkTo = (to: { x: number; ground: number }, then?: () => void, isHurry = false, pace?: number, via: readonly { x: number; ground: number }[] = []) => {
+    leaveSeat();
     act = undefined;
     isSeated = isOnWay = false;
     drive = undefined;
@@ -909,7 +943,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       const go = () => void (goal = next);
       // 손을 잡은 상대는 프레임마다 다시 불러서, 일어나던 중이면 처음부터 다시 일어나지 않고 갈 데만 바꾼다.
       if (jump?.lift === 0) jump.then = go;
-      else riseTo({ x, ground: Math.max(ground, first.ground) }, 0.46, go);
+      else riseTo({ x, ground: Math.max(clearOf(ground), first.ground) }, 0.46, go);
       return;
     }
     goal = next;
@@ -2644,6 +2678,26 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     fidgetIn = 2.4 + world.random() * 2.6;
   };
 
+  /** 앉은 자세 위에 기대거나 바라보는 것을 얹는다 */
+  const stepSeatPose = () => {
+    if (!isSeated || act?.name !== "sit" || act.show) return;
+    target.nudge = seatNudge;
+    tempo.nudge = SEAT_TEMPO.nudge;
+    if (!seatPose) return;
+    const { left, right, kick, beat, tuck: pressed, turn, yaw, pitch, tilt, headX, headY, bend, bow, sway, stretch } = seatPose;
+    // 우산을 받치고 있으면 몸을 돌릴 때 손이 어긋난다.
+    Object.assign(target, { turn: shelter ? 0 : turn, yaw, pitch, tilt, headX, headY, bend, bow, sway, stretch });
+    Object.assign(tempo, SEAT_TEMPO);
+    const isOnFloor = target.kneel > 0;
+    for (const [leg, way] of [["legLy", 1], ["legRy", -1]] as const) target[leg] = isOnFloor ? 0 : Math.max(-0.35, way * Math.sin(beat * 4.2)) * 3 * kick;
+    tuck = pressed;
+    for (const [hand, isRight] of [[left, false], [right, true]] as const) {
+      if (!hand) continue;
+      const lap = lapOf(isRight);
+      putHand(isRight, { x: lap.x + (hand.x - lap.x) * hand.k, y: lap.y + (hand.y - lap.y) * hand.k }, 1, { elbow: LAP_WAY.elbow! + ((hand.elbow ?? LAP_WAY.elbow!) - LAP_WAY.elbow!) * hand.k, layer: hand.layer });
+    }
+  };
+
   /** 서거나 앉아서 곁의 사람이 노는 것에 반응한다. 걷거나 말하거나 다른 동작을 하는 동안에는 쉰다 */
   const stepOnlook = (dt: number) => {
     if (!onlook) return;
@@ -2745,6 +2799,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
 
   const step = (dt: number, world: IWorld) => {
     time += dt;
+    fit = world.fit;
     Object.assign(target, REST);
     edgeOn = Math.max(0, edgeOn - dt / EDGE_SECONDS);
     shut = false;
@@ -2849,6 +2904,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         if (idleFor > nextIdle) think(world);
       }
       if (mode === "free" && !jump) {
+        stepSeatPose();
         stepOnlook(dt);
         stepReactions(dt);
       }
@@ -3060,7 +3116,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     },
     /** 둘이 겹칠 때 앞에 그릴 쪽이면 0보다 크다 */
     get front() {
-      if (!act?.duet) return link !== 0 && isLinkFront ? LINK_FRONT : 0;
+      if (!act?.duet) return (link !== 0 && isLinkFront) || (isSeated && seatPose?.isFront) ? LINK_FRONT : 0;
       return isInFront(act) ? 1 : 0;
     },
     get isSeated() {
@@ -3120,7 +3176,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       if (mode === "air") return mind.isDown ? "crying" : "surprised";
       if (act?.show) return act.show.shown.face;
       const acted = act && act.t >= 0 ? faceOfAct({ ...act, duet: act.duet && { isLead: act.duet.isLead, variant: act.duet.variant } }) : undefined;
-      return acted ?? onlook?.face;
+      return acted ?? onlook?.face ?? (isSeated ? seatPose?.face : undefined);
     },
     setMind(next: IMindset) {
       mind = next;
@@ -3141,6 +3197,12 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     /** 곁에서 노는 사람에게 할 반응. 프레임마다 부르고, 그만 볼 때는 비운다 */
     setOnlook(next: IOnlook | undefined) {
       onlook = next && { ...next, t: onlook?.kind === next.kind ? onlook.t : 0 };
+    },
+    /** 앉아 있는 동안 얹을 자세와 옆으로 다가앉은 거리(캐릭터 좌표). 프레임마다 부르고, 앉은 동작만 남길 때는 자세를 비운다 */
+    setSeatPose(next: ISeatPose | undefined, nudge: number) {
+      if (!isSeated) return;
+      seatPose = next;
+      seatNudge = nudge;
     },
     /** 지금 하고 있는 반응. 걷거나 다른 동작을 하느라 쉬고 있으면 없다 */
     get onlooking() {
@@ -3204,10 +3266,11 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
       }
       if (mode !== "free") return;
       if (!drive) {
+        leaveSeat();
         act = goal = undefined;
         if (isSeated || lift !== 0) {
           isSeated = false;
-          if (!jump) riseTo({ x, ground }, 0.3);
+          if (!jump) riseTo({ x, ground: clearOf(ground) }, 0.3);
         }
       }
       drive = { x: dx, y: dy, pace };
@@ -3241,6 +3304,13 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
     setStature(next: number) {
       stature = next;
     },
+    /** 앉은 자리에서 일어나 그 앞에 선다 */
+    rise() {
+      leaveSeat();
+      act = goal = drive = undefined;
+      isSeated = false;
+      riseTo({ x, ground: clearOf(ground + STEP_OFF) }, 0.46);
+    },
     /** 돌보기가 시작되면 하던 일을 멈추고 바로 바닥에 선다 */
     settle(world: IWorld) {
       if (mode !== "free") {
@@ -3248,6 +3318,7 @@ export const createActor = (start: { x: number; ground: number; phase?: number }
         standUp(world);
       }
       grab = second = undefined;
+      leaveSeat();
       act = goal = jump = drive = undefined;
       isSeated = false;
       dizzy = ouchFor = shaken = 0;

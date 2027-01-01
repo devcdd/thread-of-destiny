@@ -84,7 +84,7 @@ const shootVenue = ({ pet }: TStudio, { meet, painter, homes }: Awaited<ReturnTy
   const [footsteps, umbrellas, marks] = [meet.createFootsteps(), meet.createUmbrellas(true), pet.createMarks()];
   for (let i = 0; i < FRAMES; i++) {
     scene.update(1 / 60, world);
-    painter.draw({ zoom, ratio, view, lean: 0, scene, actors, marks, footsteps, umbrellas, flights: meet.createFlights(), time: 1.3, darkness: when === "night" ? (venue.isHome ? 0.36 : 0.46) : 0, title: "", partnerName: "상대", isStill: true });
+    painter.draw({ zoom, ratio, view, lean: 0, hush: 0, scene, actors, marks, footsteps, umbrellas, flights: meet.createFlights(), time: 1.3, darkness: when === "night" ? (venue.isHome ? 0.36 : 0.46) : 0, title: "", partnerName: "상대", isStill: true });
   }
   const shot = painter.capture();
   scene.release();

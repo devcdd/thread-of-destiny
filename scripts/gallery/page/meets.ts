@@ -49,15 +49,16 @@ interface IMeetRow {
 
 const loadMeet = async (draft: string | undefined) => {
   const from = <T>(file: string) => import(/* @vite-ignore */ `/src/features/pet/meet/${file}${draft ? `?draft=${draft}` : ""}`) as Promise<T>;
-  const [stage, gpu, plans, venues, routines, farm] = await Promise.all([
+  const [stage, gpu, plans, venues, routines, farm, seatLife] = await Promise.all([
     from<typeof import("@/features/pet/meet/meetStage")>("meetStage.ts"),
     from<typeof import("@/features/pet/meet/meetGpu")>("meetGpu.ts"),
     from<typeof import("@/features/pet/meet/venuePlans")>("venuePlans.ts"),
     from<typeof import("@/features/pet/meet/venues")>("venues.ts"),
     from<typeof import("@/features/pet/meet/routines")>("routines/index.ts"),
     from<typeof import("@/features/pet/meet/routines/farm")>("routines/farm.ts"),
+    from<typeof import("@/features/pet/meet/seatLife")>("seatLife.ts"),
   ]);
-  return { ...stage, ...gpu, ...plans, ...venues, ...routines, ...farm };
+  return { ...seatLife, ...stage, ...gpu, ...plans, ...venues, ...routines, ...farm };
 };
 type TMeet = Awaited<ReturnType<typeof loadMeet>>;
 
@@ -457,6 +458,41 @@ export const meetClip = async (studios: TStudio[], name: string): Promise<IClip>
 };
 export const MEET_CLIP = "meet/";
 
+/** 앉는 자리마다 둘이 나란히 앉아 차례로 바뀌는 모습과, 혼자 앉아서 둘러보거나 다가온 상대에게 옆자리를 권하는 모습 */
+const seatRows = ({ OUTDOORS, cozyBeatAt, COZY_FROM, isCozySeat, scaleAt, fitTo }: TMeet, who: TWho, looks: TLooks, frames: number): IMeetRow[] =>
+  Object.values(OUTDOORS).flatMap(venue =>
+    venue.seats.flatMap(seat => {
+      const name = `${venue.id}-${seat.id}`;
+      const at = fitTo(venue, seat.x + seat.slots[0]!, seat.ground + 12);
+      const base = { venue: venue.id, at, me: looks[who] };
+      const sit = (stage: TMeetStage) => stage.act();
+      const join = { v: venue.id, x: seat.x + (seat.slots[1] ?? 0), g: seat.ground, s: seat.id, slot: 1 };
+      const pair = (stage: TMeetStage) => (sit(stage), stage.remote(join));
+      const isClose = isCozySeat(seat, scaleAt(venue, seat.ground));
+      const times = [1.6];
+      // 앉는 데 드는 1초쯤을 더해서, 모습마다 가운데를 찍는다.
+      for (let t = COZY_FROM; times.length < frames; ) {
+        const { seconds } = cozyBeatAt(t, `${venue.id}/${seat.id}`, isClose)!;
+        times.push(t + 4 + 1);
+        t += seconds + 0.01;
+      }
+      const night: TSky = { kind: "clear", night: true };
+      const mate = { x: join.x, ground: seat.ground + 30, look: looks.mate };
+      const alone = { ...base, id: `${name}-alone`, label: `${name}에 혼자 앉기`, start: sit, times: [2, 7, 8, 9.5, 12] };
+      if (seat.slots.length === 1) return [alone];
+      return [
+        { ...base, id: name, label: `${name}에 나란히 앉기`, mate, start: pair, times },
+        { ...base, id: `${name}-night`, label: `${name}에 밤에 앉기`, mate, sky: night, start: pair, times },
+        { ...base, id: `${name}-rain`, label: `${name}에 비 오는 날 앉기`, mate, sky: RAIN, start: pair, times },
+        { ...base, id: `${name}-rise`, label: `${name}에서 일어나기`, mate, start: pair, then: { at: 9, act: stage => stage.act() }, times: [8.9, 9.1, 9.25, 9.4, 9.8] },
+        { ...base, id: `${name}-say`, label: `${name}에서 말하기`, mate, start: pair, then: { at: 9, act: stage => stage.say("오늘 참 좋다") }, times: [8.9, 9.5, 10.2, 12, 14] },
+        { ...base, id: `${name}-hug`, label: `${name}에 앉아 있다가 안아주기`, mate, start: pair, then: { at: 9, act: stage => stage.duo("embrace") }, times: [8.9, 9.3, 9.8, 10.4, 11.4] },
+        alone,
+        { ...base, id: `${name}-invite`, label: `${name}에서 다가온 상대에게 옆자리 권하기`, mate: { ...mate, x: seat.x + 130, ground: seat.ground + 40 }, start: sit, times: [1.2, 2.1, 2.3, 2.5, 4] },
+      ];
+    }),
+  );
+
 const paintRows = (title: string, rowsOf: (meet: TMeet, board: IBoard) => IMeetRow[], view: IMeetView = { ...CELL, isClose: true }) => async (board: IBoard) => {
   board.title(title);
   const ready = new Map<TStudio, TReadyMeet>();
@@ -475,6 +511,8 @@ const paintRows = (title: string, rowsOf: (meet: TMeet, board: IBoard) => IMeetR
 
 export const paintMeetToys = paintRows("만나기의 놀 것", toyRows);
 export const paintMeetBody = paintRows("만나기의 우산, 물, 말풍선, 문", () => BODY_ROWS);
+/** 줄이 많아서 고르지 않으면 공원의 벤치와 돗자리만 그린다 */
+export const paintMeetSeats = paintRows("만나기에서 앉아 있는 동안", (meet, { who, looks, frames, rows }) => seatRows(meet, who, looks, frames).filter(({ id }) => rows?.includes(id) ?? ["park-bench", "park-mat"].includes(id)), { width: cellWidth(6), height: 380, isClose: true, keeps: 262 });
 /** 줄을 고르지 않으면 안무가 있는 놀 것만 그린다 */
 export const paintMeetActs = paintRows(
   "놀 것을 쓰는 안무",

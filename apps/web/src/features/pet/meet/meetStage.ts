@@ -4,7 +4,7 @@ import { GROUND, HEAD_CENTER, M } from "@/features/pet/body.js";
 import { FACES } from "@/features/pet/expression";
 import { frameGapOf } from "@/features/pet/framePace";
 import { EMPTY_HANDS, holdingOf, IN_BOWL } from "@/features/pet/petStage";
-import { figureOf, rearOf } from "@/features/pet/rig";
+import { figureOf, rearOf, toStage } from "@/features/pet/rig";
 import { onlookOf } from "@/features/pet/onlook";
 import { JOINED, routineFor, type IRoutine, type TPerformance } from "@/features/pet/routine";
 import { createMarks } from "@/features/pet/stageMarks";
@@ -25,6 +25,7 @@ import { routineOf } from "./routines";
 import { besideCan, holdsCan } from "./routines/farm";
 import { rollBall } from "./routines/ball";
 import { standBy } from "./routines/stand";
+import { alonePose, COZY_FROM, isCozySeat, pairedPose, sightOf } from "./seatLife";
 import { createUmbrellas, type ISheltered } from "./umbrellas";
 import { createScene, type IScene } from "./venueScene";
 import {
@@ -221,6 +222,18 @@ interface IShowing {
   effect: (isSilent: boolean) => void;
 }
 
+/** 앉으러 가거나 앉아 있는 자리 */
+interface IHeldSeat {
+  seat: ISeat;
+  slot: number;
+  isDown: boolean;
+  /** 앉은 칸에서 상대 쪽으로 다가앉은 거리(캐릭터 좌표). 상대가 일어나도 그 자리에 남는다 */
+  nudge: number;
+  /** 앉은 때와 상대가 곁에 온 때 */
+  from: number;
+  calledAt?: number;
+}
+
 /** 시트를 여는 놀 것 옆에 비켜설 때 그 그림의 끝에서 떨어지는 거리. 머리가 그림을 가리지 않는 만큼이다 */
 const ASIDE_TOY = 34;
 /** 텃밭에서 이만큼 안에 서 있어야 물을 주러 걸어가거나 거두며 몸짓을 한다 */
@@ -258,8 +271,15 @@ const AIM_SIDE = 150;
 /** 사진에 담을 그림이 다 구워지기를 기다리는 시간의 상한(초) */
 const SNAP_SECONDS = 0.6;
 const SIT_SECONDS = 3600;
+/** 움직임 줄이기에서 나란히 앉은 둘이 멈춰 있는 때(초). 기댄 모습이다 */
+const STILL_COZY = 7;
 /** 물속 아무 데나 앉아 몸을 담근 자리의 id. 상대 화면은 이 이름과 받은 자리로 같은 데에 앉힌다 */
 const SOAK = "soak";
+/** 혼자 노는 상대가 내 옆자리에 와서 앉기까지 걸리는 시간(초)과, 그만큼 가까이 있어야 하는 거리 */
+const SIT_BESIDE_AFTER = 1.6;
+const SIT_BESIDE_REACH = 320;
+/** 이보다 낮은 자리는 몸을 담근 탕이라서 뛰어서 나온다 */
+const DEEP_SEAT = -12;
 /** 몸을 담그고 앉으면 어깨까지 잠긴다. 캐릭터 좌표다 */
 const SOAK_DEPTH = 112;
 /** 물이 이만큼(가장 깊은 데에 견준 비율) 깊어야 앉아서 몸을 담근다 */
@@ -332,8 +352,12 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   let isMateLive = false;
   let mateLast: IMeetState | undefined;
   let mateAt: TVenueId = "partnerHome";
-  let mySeat: { seat: ISeat; slot: number; isDown: boolean } | undefined;
-  let mateSeat: { seat: ISeat; slot: number; isDown: boolean } | undefined;
+  let mySeat: IHeldSeat | undefined;
+  let mateSeat: IHeldSeat | undefined;
+  /** 둘이 한 자리에 나란히 앉기 시작한 때(ms). 화면이 잠깐 멈췄어도 상대 화면과 어긋나지 않게 무대의 시각이 아니라 실제 시각으로 잰다 */
+  let pairedAt: number | undefined;
+  /** 나란히 앉아 기댄 정도. 그동안 이름표를 거둔다 */
+  const hush: ISpring = { p: 0, v: 0 };
   /** 물에 들어가서 수건 차림으로 갈아입었는지 */
   let amBathing = false;
   let isMateBathing = false;
@@ -673,7 +697,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   const bringMate = () => {
     isPlaymateDue = false;
     const wasHere = isMateHere();
-    if (wasHere && isLinked) return;
+    if (wasHere && (isLinked || (mateSeat && mateSeat.seat.id === mySeat?.seat.id))) return;
     const gap = gapOf(ASIDE_GAP);
     // 양갈래처럼 넓은 머리가 앞에 오면 옆 사람 얼굴을 가려서, 머리가 덜 나온 쪽이 반걸음 앞에 선다.
     const ahead = gap * (amSlimmer ? -0.08 : 0.08);
@@ -717,10 +741,12 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     wake();
   };
 
+  const heldOf = (seat: ISeat, slot: number): IHeldSeat => ({ seat, slot, isDown: false, nudge: 0, from: time });
+
   const sit = (seat: ISeat) => {
     const slot = freeSlotOf(seat, me.place.x, isMateHere() && mateSeat?.seat.id === seat.id ? mateSeat.slot : undefined);
     if (slot === undefined) return;
-    mySeat = { seat, slot, isDown: false };
+    mySeat = heldOf(seat, slot);
     me.sitAt({ x: seat.x + seat.slots[slot]!, ground: seat.ground, lift: seat.lift }, SIT_SECONDS);
     events.onFlush();
   };
@@ -731,7 +757,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   const soak = () => {
     // 상대 화면이 받는 자리는 정수라서 같은 자리에 앉게 맞춘다.
     const seat = soakSeatAt({ x: Math.round(me.x), ground: Math.round(me.ground) }, me);
-    mySeat = { seat, slot: 0, isDown: false };
+    mySeat = heldOf(seat, 0);
     me.sitAt({ x: seat.x, ground: seat.ground, lift: seat.lift }, SIT_SECONDS);
     events.onFlush();
   };
@@ -739,7 +765,9 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
   const standUp = () => {
     if (!mySeat) return;
     mySeat = undefined;
-    me.settle(myWorld);
+    // 몸을 담근 데서는 물 밖으로 나오듯 뛰어서 일어난다.
+    if (me.isSeated && me.lift > DEEP_SEAT) me.rise();
+    else me.settle(myWorld);
     events.onFlush();
   };
 
@@ -1306,7 +1334,62 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     }
   };
 
-  const followSeat = (actor: TActor, held: NonNullable<typeof mySeat>) => {
+  /** 혼자 노는 상대는 내가 앉으면 옆 칸에 와서 앉고, 내가 일어나면 같이 일어난다 */
+  const sitBeside = () => {
+    if (isMateLive || !isMateHere()) return;
+    if (mateSeat) {
+      if (mySeat?.seat.id === mateSeat.seat.id) return;
+      mateSeat = undefined;
+      return mate.rise();
+    }
+    if (!mySeat?.isDown || hasPlaymate || iris || time - mySeat.from < SIT_BESIDE_AFTER || mate.isWalking || mate.act || mate.mode !== "free") return;
+    const held = mySeat;
+    const { seat } = held;
+    const slot = freeSlotOf(seat, mate.x, held.slot);
+    if (slot === undefined || distanceOf(spotOf(mate), seat) > SIT_BESIDE_REACH) return;
+    const at = { x: seat.x + seat.slots[slot]!, ground: seat.ground };
+    const front = fitTo(venue, at.x, at.ground + 6);
+    mate.walkTo(
+      front,
+      () => {
+        if (mySeat !== held || isMateLive) return;
+        mateSeat = heldOf(seat, slot);
+        mate.sitAt({ ...at, lift: seat.lift }, SIT_SECONDS);
+      },
+      true,
+      venue.pace * 0.7,
+      detourOf(venue, spotOf(mate), front),
+    );
+  };
+
+  /** 앉아 있는 동안 기대거나 바라본다. 두 화면이 저마다 정해서 상대에게 보내지 않는다 */
+  const followSeatLife = (dt: number) => {
+    const isPaired = isMateHere() && !!mySeat?.isDown && !!mateSeat?.isDown && mySeat.seat.id === mateSeat.seat.id;
+    pairedAt = isPaired ? (pairedAt ?? lastAt) : undefined;
+    const isHushed = pairedAt !== undefined && lastAt - pairedAt > COZY_FROM * 1000 && isCozySeat(mySeat!.seat, scaleAt(venue, me.ground));
+    springTo(hush, isHushed ? 1 : 0, 0.9, 1, dt);
+    for (const [who, actor, other, held, world] of [["me", me, mate, mySeat, myWorld], ["mate", mate, me, mateSeat, mateWorld]] as const) {
+      if (!held?.isDown || (who === "mate" && !isMateHere())) continue;
+      const { seat, slot } = held;
+      const base = { seat: `${venueId}/${seat.id}`, kind: seat.kind, sight: sightOf(venue, seat.id, skyOf(venueId)) };
+      const own = actor.place.scale;
+      const side = sideTo(actor, other);
+      const free = seat.slots.findIndex((_, each) => each !== slot);
+      const isCalled = free >= 0 && isMateHere() && !other.isSeated && !(who === "me" ? mateSeat : mySeat) && distanceOf(spotOf(actor), spotOf(other)) < ONLOOK_REACH;
+      held.calledAt = isCalled ? (held.calledAt ?? time) : undefined;
+      const cue = pairedAt !== undefined
+        ? pairedPose({ ...base, t: isStill ? STILL_COZY : (lastAt - pairedAt) / 1000, apart: Math.abs(seat.slots[0]! - seat.slots[1]!) / own, taller: other.place.scale / own, isClose: isCozySeat(seat, scaleAt(venue, seat.ground)), side: slot === 0 ? 1 : -1, slot, isTalking: !!spokenBy("me") || !!spokenBy("mate") }, dt)
+        : isStill ? undefined : alonePose({ ...base, t: time - held.from, invite: held.calledAt === undefined ? undefined : { seat: free > slot ? 1 : -1, to: side, t: time - held.calledAt } }, dt);
+      if (cue && Math.abs(cue.nudge) > Math.abs(held.nudge)) held.nudge = cue.nudge;
+      actor.setSeatPose(cue?.pose, held.nudge);
+      for (const { mark, x, y, vx, vy, size } of isStill ? [] : (cue?.marks ?? [])) {
+        const at = toStage(actor.place, x, y);
+        world.emit(mark, at.x, at.y, { vx, vy, size });
+      }
+    }
+  };
+
+  const followSeat = (actor: TActor, held: IHeldSeat) => {
     if (!held.isDown) {
       if (actor.isSeated) {
         held.isDown = true;
@@ -1514,6 +1597,8 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     joinMe();
     followOnlook("me");
     followOnlook("mate");
+    sitBeside();
+    followSeatLife(dt);
     me.update(dt, myWorld);
     if (here) mate.update(dt, mateWorld);
     checkShowings();
@@ -1562,7 +1647,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     const shown = actor.wear(look, face);
     return actor.isBack ? rearOf(shown) : shown;
   };
-  const isSoaking = (held: typeof mySeat) => !!held?.isDown && held.seat.kind === "bath";
+  const isSoaking = (held: IHeldSeat | undefined) => !!held?.isDown && held.seat.kind === "bath";
 
   /** 지금 입고 있는 차림. 물에 들어가 있으면 수건 차림이다 */
   const wornBy = (who: "me" | "mate") => {
@@ -1661,6 +1746,7 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       mateCue,
       partnerName: input.names.mate,
       time,
+      hush: clamp(hush.p, 0, 1),
       darkness: scene.isNight ? (venue.isHome ? 0.36 : 0.46) : 0,
       iris: iris && { t: iris.t, x: iris.x, y: iris.y, held: iris.held },
       // 사진에는 날씨가 바뀌기 전의 화면이 비치지 않게 한다.
@@ -1673,8 +1759,11 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
     isDressed = !scene.kiln.takeWaiting() && isComplete && !(isEntering && (isGpuComing || !input.isLoaded));
   };
 
+  /** 움직이지 않는 자리에 가만히 앉아 있으면 그리는 횟수를 줄여도 끊겨 보이지 않는다 */
+  const isResting = () => !!mySeat?.isDown && !isMovingSeat(mySeat.seat) && me.isCalm;
+
   const isQuick = () =>
-    me.isWalking || !!me.act || me.isLively || (isMateHere() && (mate.isWalking || (!!mate.act && !mate.isCalm) || mate.isLively)) || marks.isBusy || flights.isBusy || footsteps.isBusy || !!iris || !!past || isLineMoving("me") || isLineMoving("mate") || camera.isMoving || mateCue.isMoving || lean.p > 0.002 || pan.p > 0.002 || (!!finder && Object.values(aim).some(({ v }) => Math.abs(v) > 0.02)) || !!snapping || (!!scene.ball && (Math.abs(scene.ball.vx) > 1 || scene.ball.lift > 0));
+    me.isWalking || (!!me.act && !isResting()) || me.isLively || (isMateHere() && (mate.isWalking || (!!mate.act && !mate.isCalm) || mate.isLively)) || marks.isBusy || flights.isBusy || footsteps.isBusy || !!iris || !!past || isLineMoving("me") || isLineMoving("mate") || camera.isMoving || mateCue.isMoving || lean.p > 0.002 || pan.p > 0.002 || (!!finder && Object.values(aim).some(({ v }) => Math.abs(v) > 0.02)) || !!snapping || (!!scene.ball && (Math.abs(scene.ball.vx) > 1 || scene.ball.lift > 0));
 
   const tick = (now: number) => {
     if (!isRunning) return;
@@ -2005,11 +2094,14 @@ export const createMeetStage = (canvas: HTMLCanvasElement, events: IMeetEvents, 
       const slot = state.slot ?? 0;
       if (seat && seat.slots[slot] !== undefined) {
         if (mateSeat?.seat.id !== seat.id || mateSeat.slot !== slot || mateSeat.seat.x !== seat.x || mateSeat.seat.ground !== seat.ground) {
-          mateSeat = { seat, slot, isDown: false };
+          mateSeat = heldOf(seat, slot);
           mate.sitAt({ x: seat.x + seat.slots[slot]!, ground: seat.ground, lift: seat.lift }, SIT_SECONDS);
         }
       } else {
-        if (mateSeat) settleMate();
+        if (mateSeat?.isDown && mate.isSeated && mate.lift > DEEP_SEAT) {
+          mateSeat = undefined;
+          mate.rise();
+        } else if (mateSeat) settleMate();
         const apart = Math.hypot(to.x - mate.x, (to.ground - mate.ground) * DEPTH);
         // 걷는 상대의 자리가 드문드문 오면 받은 자리에 먼저 닿아서, 다음 자리가 올 때까지 정면을 보고 섰다가 다시 걷는다. 지난 자리와의 간격보다 오래 걸리게 늦춰서 이어 걷는다.
         const since = time - mateMovedAt;

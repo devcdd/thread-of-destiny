@@ -158,6 +158,9 @@ export const createUmbrellas = (isStill: boolean) => {
         const { at, open, size, angle, alpha } = poseOf(who, time);
         const art = inksOf(colorOf(who.color));
         const grounds = umbrella.laid ? [umbrella.laid.ground] : umbrella.shared > 0 ? people.map(each => each.actor.ground) : [who.actor.ground];
+        // 기대앉아 앞뒤로 겹친 둘 사이에 세운다. 둘 다 뒤에 두면 든 손만 남고 대가 상대의 몸에 가린다.
+        const isBetween = !umbrella.laid && umbrella.shared > 0 && people.some(({ actor }) => actor.isSeated && actor.front > 0);
+        const poleGround = isBetween ? Math.max(...people.map(({ actor }) => actor.ground + actor.front)) + 0.4 : Math.min(...grounds) + 0.4;
         const place = (ctx: CanvasRenderingContext2D) => {
           ctx.translate(at.x, at.y);
           ctx.rotate(angle);
@@ -166,6 +169,16 @@ export const createUmbrellas = (isStill: boolean) => {
         return [
           {
             ground: Math.min(...grounds) + 0.4,
+            draw(ctx) {
+              ctx.save();
+              ctx.globalAlpha *= alpha;
+              place(ctx);
+              kiln.draw(ctx, art.inside);
+              ctx.restore();
+            },
+          },
+          {
+            ground: poleGround,
             draw(ctx) {
               // 몸을 돌리는 동안 손이 우산을 따라잡지 못해도 손잡이는 손에 붙어 있다.
               const grip = palmOf(who.actor.pose, umbrella.side > 0);
@@ -181,10 +194,6 @@ export const createUmbrellas = (isStill: boolean) => {
               const foot = { x: hand.x + (along.x / length) * 20 * size, y: hand.y + (along.y / length) * 20 * size };
               ctx.save();
               ctx.globalAlpha *= alpha;
-              ctx.save();
-              place(ctx);
-              kiln.draw(ctx, art.inside);
-              ctx.restore();
               ctx.lineCap = "round";
               for (const [width, color] of [[7, "#7a5a49"], [4, "#f1e4d2"]] as const) {
                 ctx.strokeStyle = color;

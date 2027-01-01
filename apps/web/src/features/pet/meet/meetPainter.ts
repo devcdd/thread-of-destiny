@@ -47,6 +47,8 @@ export interface IMeetFrame {
   view: ISceneView;
   /** 둘이 다정하게 붙어 있어서 카메라가 다가간 정도. 1에 가까울수록 이름표가 옅어지고 가장자리가 물든다 */
   lean: number;
+  /** 나란히 앉아 기댄 둘의 이름표를 거둔 정도. 작은 쪽의 이름표가 큰 쪽의 얼굴을 가린다 */
+  hush: number;
   scene: IScene;
   actors: IShownActor[];
   marks: TMarks;
@@ -429,7 +431,7 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
     },
     /** 한 장면을 그린다. GPU로 그릴 것을 다 그렸으면 true를 돌려준다 */
     draw(frame: IMeetFrame) {
-      const { zoom, ratio, clearTop = 0, view, lean, scene, actors, marks, footsteps, umbrellas, flights, mateCue, time, darkness, iris, past, title, target, partnerName, isStill, cut } = frame;
+      const { zoom, ratio, clearTop = 0, view, lean, hush, scene, actors, marks, footsteps, umbrellas, flights, mateCue, time, darkness, iris, past, title, target, partnerName, isStill, cut } = frame;
       const portals = cut ? [] : scene.venue.portals;
       const shot = gpu?.draw(frame);
       const onGpu = shot?.actors;
@@ -593,7 +595,7 @@ export const createMeetPainter = (canvas: HTMLCanvasElement) => {
       const mate = actors.find(({ isMine }) => !isMine);
       const isCued = !!mateCue && !!mate && mateCue.shown > 0;
       for (const { shown, x, y } of tags) {
-        front.globalAlpha = 1 - lean;
+        front.globalAlpha = (1 - lean) * (1 - hush);
         const height = cut ? 0 : pill(front, x, y, shown.name, zoom, shown.isMine ? { fill: "#cc6079", color: "#ffffff" } : { fill: "#69647f", color: "#ffffff" });
         front.globalAlpha = 1;
         if (!shown.line || (isCued && shown === mate)) continue;

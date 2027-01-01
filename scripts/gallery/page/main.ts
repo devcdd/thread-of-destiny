@@ -11,7 +11,7 @@ import { paintFurniture, paintObjets, paintOurFurniture, paintOurObjets } from "
 import { paintHomes } from "./homes";
 import { measureJolts } from "./jolts";
 import { wornLooks } from "./looks";
-import { MEET_CLIP, meetClip, paintMeetActs, paintMeetBody, paintMeetDuos, paintMeetToys, paintMeetWays } from "./meets";
+import { MEET_CLIP, meetClip, paintMeetActs, paintMeetBody, paintMeetDuos, paintMeetSeats, paintMeetToys, paintMeetWays } from "./meets";
 import { paintOutings } from "./outings";
 import { createFilm, playClip } from "./reel";
 import { paintSeatedWear, paintSeats } from "./seats";
@@ -46,6 +46,7 @@ const SHEETS: Record<string, (board: IBoard) => Promise<void>> = {
   "meet-toy": paintMeetToys,
   "meet-act": paintMeetActs,
   "meet-duo": paintMeetDuos,
+  "meet-seat": paintMeetSeats,
   "meet-body": paintMeetBody,
   "meet-way": paintMeetWays,
   critter: paintCritters,

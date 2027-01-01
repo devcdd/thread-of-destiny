@@ -4,11 +4,14 @@ import { M } from "@/features/pet/body.js";
 import { sanitizeCharacter } from "@/features/pet/components/Character";
 import type { ICharacterSpec } from "@/features/pet/parts.js";
 import { DEFAULT_HOME } from "@/features/pet/home";
+import { homeSeatsOf } from "@/features/pet/room/homePlan";
 import { EMPTY_ROOM } from "@/features/pet/room/roomPlan";
 import { HEIGHT_RANGE } from "@/features/pet/stature";
 import type { IMeetFrame } from "./meetPainter";
 import { createMeetStage, type IMeetHud, type IMeetState, type TMeetEvent } from "./meetStage";
 import { stubCanvas, stubPage } from "./stubCanvas";
+import { palmOf } from "@/features/pet/rig";
+import { OUTDOORS } from "./venuePlans";
 import { distanceOf } from "./venues";
 
 // 화면에 그려진 상대의 자리는 무대 밖으로 나오지 않아서, 무대가 만든 캐릭터를 차례로 받아 둔다. 무대마다 나, 상대 순서다.
@@ -58,7 +61,8 @@ interface IScreen {
 const SLIM = sanitizeCharacter(undefined);
 const WIDE = { ...SLIM, back: ["twintail", SLIM.hair[1]] as ICharacterSpec["back"] };
 
-const open = (venue: "market" | "partnerHome" | "myHome" | "ourRoom", givesWay: boolean, looks: [ICharacterSpec, ICharacterSpec] = [SLIM, SLIM]): IScreen => {
+type TOpenVenue = "market" | "partnerHome" | "myHome" | "ourRoom" | "park";
+const open = (venue: TOpenVenue, givesWay: boolean, looks: [ICharacterSpec, ICharacterSpec] = [SLIM, SLIM], partner = DEFAULT_HOME): IScreen => {
   const from = actors.length;
   const screen = { hud: undefined, queue: [], sentAt: -Infinity, sent: "" } as unknown as IScreen;
   screen.stage = createMeetStage(stubCanvas(), { onHud: hud => (screen.hud = hud), onSend: event => screen.queue.push(event), onFlush() {}, onCare() {}, onHaptic() {}, onUse() {}, onMateFind() {}, onWrite() {} }, venue, false, false);
@@ -68,7 +72,7 @@ const open = (venue: "market" | "partnerHome" | "myHome" | "ourRoom", givesWay: 
     mate: looks[1],
     names: { me: "나", mate: "상대" },
     givesWay,
-    homes: { mine: DEFAULT_HOME, partner: DEFAULT_HOME, ours: EMPTY_ROOM },
+    homes: { mine: DEFAULT_HOME, partner, ours: EMPTY_ROOM },
     weather: { mine: weather, partner: weather },
     isLoaded: true,
   } as never);
@@ -83,7 +87,7 @@ const step = () => {
 };
 
 /** 두 화면이 meetSync의 박자로 자리와 한 일을 주고받는다. 소식은 delay(ms)만큼 늦게 닿는다 */
-const pair = (delay = 100, looks: [ICharacterSpec, ICharacterSpec] = [SLIM, SLIM], venue: "market" | "ourRoom" = "market") => {
+const join = (delay: number, looks: [ICharacterSpec, ICharacterSpec], venue: TOpenVenue) => {
   const a = open(venue, true, looks);
   const b = open(venue, false, [looks[1], looks[0]]);
   const mail: { at: number; to: IScreen; state: IMeetState; events: TMeetEvent[] }[] = [];
@@ -113,6 +117,10 @@ const pair = (delay = 100, looks: [ICharacterSpec, ICharacterSpec] = [SLIM, SLIM
       each?.();
     }
   };
+  return { a, b, run };
+};
+const pair = (delay = 100, looks: [ICharacterSpec, ICharacterSpec] = [SLIM, SLIM], venue: "market" | "ourRoom" = "market") => {
+  const { a, b, run } = join(delay, looks, venue);
   // 들어와서 서로를 본 뒤, 벽에서 떨어진 데로 가서 손을 잡는다. 우리 방은 들어온 자리가 방 가운데다.
   run(14);
   if (venue === "market") {
@@ -473,5 +481,115 @@ describe("상대 캐릭터와 혼자 하는 미니게임", () => {
     run(6);
     expect(screen.stage.isMateLive).toBe(false);
     expectBeside(screen);
+  });
+});
+
+describe("나란히 앉기", () => {
+  const bench = OUTDOORS.park.seats.find(({ id }) => id === "bench")!;
+  const LOOKS: [ICharacterSpec, ICharacterSpec] = [{ ...SLIM, height: 158 }, { ...SLIM, height: 178 }];
+  const goSit = ({ stage, me }: IScreen, run: (seconds: number) => void, seat = bench) => {
+    for (let waited = 0; waited < 20 && distanceOf(me, seat) > 50; waited += 0.1) {
+      const [x, y] = [seat.x - me.x, seat.ground - me.ground];
+      const far = Math.hypot(x, y);
+      stage.steer(x / far, y / far);
+      run(0.1);
+    }
+    stage.steer(0, 0);
+    run(0.5);
+    stage.act();
+    run(3);
+    expect(me.isSeated).toBe(true);
+  };
+  const POSED = ["turn", "yaw", "pitch", "tilt", "headX", "headY", "bend", "bow"] as const;
+
+  it("소식이 늦게 와도 두 화면에서 같은 모습으로 다가앉아 기댄다", () => {
+    const { a, b, run } = join(160, LOOKS, "park");
+    run(6);
+    goSit(a, run);
+    goSit(b, run);
+    expect(Math.abs(a.me.x - a.mate.x)).toBeCloseTo(48, 0);
+    run(8);
+    for (let i = 0; i < 6; i += 1) {
+      run(9);
+      // 바뀌는 동안에는 소식이 늦은 만큼 어긋나서, 머문 모습끼리 견준다.
+      for (const [own, seen] of [[a.me, b.mate], [b.me, a.mate]] as const) {
+        for (const key of POSED) expect(Math.abs(own.pose[key] - seen.pose[key]), `${key}, ${i}`).toBeLessThan(key === "bow" || key === "headX" || key === "headY" ? 2.5 : 0.25);
+      }
+      expect([a.me.front > 0, a.mate.front > 0]).toEqual([b.mate.front > 0, b.me.front > 0]);
+      expect(a.me.front).toBeGreaterThan(0);
+    }
+    for (const { me, mate } of [a, b]) expect(Math.abs(me.place.x - mate.place.x)).toBeLessThan(36);
+  });
+
+  it("일어나는 사람은 다가앉은 자리에서 옆으로 튀지 않고 일어나고, 남은 사람은 그대로 앉아 있다", () => {
+    const { a, b, run } = join(100, LOOKS, "park");
+    run(6);
+    goSit(a, run);
+    goSit(b, run);
+    run(12);
+    let was = [a.me.place.x, b.mate.place.x];
+    let jolt = 0;
+    a.stage.act();
+    run(1.5, () => {
+      const at = [a.me.place.x, b.mate.place.x];
+      jolt = Math.max(jolt, ...at.map((x, i) => Math.abs(x - was[i]!)));
+      was = at;
+    });
+    expect(a.me.isSeated).toBe(false);
+    expect(jolt).toBeLessThan(4);
+    expect(b.me.isSeated).toBe(true);
+    const stay = b.me.place.x;
+    run(4);
+    expect(Math.abs(b.me.place.x - stay)).toBeLessThan(1.5);
+  });
+
+  it("가만히 기대앉은 동안에는 그리는 횟수를 줄인다", () => {
+    const { a, b, run } = join(100, LOOKS, "park");
+    run(6);
+    goSit(a, run);
+    goSit(b, run);
+    run(8);
+    // 무대는 그릴 때마다 캐릭터를 한 번씩 움직인다.
+    const drawn = vi.spyOn(a.me, "update");
+    run(60);
+    expect(drawn.mock.calls.length / 60).toBeLessThan(40);
+  });
+
+  it("혼자 노는 상대는 내 옆자리에 와서 앉고, 내가 일어나면 같이 일어난다", () => {
+    const home = { ...DEFAULT_HOME, furniture: ["sofa"] };
+    const sofa = homeSeatsOf(home).find(({ id }) => id === "sofa")!;
+    const screen = open("partnerHome", true, LOOKS, home);
+    const run = (seconds: number) => {
+      for (let i = 0; i < seconds * 60; i += 1) step();
+    };
+    run(10);
+    goSit(screen, run, sofa);
+    for (let waited = 0; !screen.mate.isSeated && waited < 60; waited += 1) run(1);
+    run(8);
+    expect(screen.mate.isSeated).toBe(true);
+    expect(Math.abs(screen.me.x - screen.mate.x)).toBeCloseTo(Math.abs(sofa.slots[0]! - sofa.slots[1]!), 0);
+    expect(screen.me.front).toBeGreaterThan(0);
+    screen.stage.act();
+    run(1.5);
+    expect([screen.me.isSeated, screen.mate.isSeated]).toEqual([false, false]);
+  });
+
+  it("모습을 바꾸는 동안 손이 한 프레임에 튀지 않는다", () => {
+    let fastest = 0;
+    for (const looks of [LOOKS, [LOOKS[1], LOOKS[0]]] as [ICharacterSpec, ICharacterSpec][]) {
+      const { a, b, run } = join(100, looks, "park");
+      run(6);
+      goSit(a, run);
+      goSit(b, run);
+      const handsOf = ({ me, mate }: IScreen) => [me, mate].flatMap(actor => [palmOf(actor.pose, false), palmOf(actor.pose, true)]);
+      let was = handsOf(a);
+      run(110, () => {
+        const at = handsOf(a);
+        // 30번 그리는 동안의 한 프레임이라 60번 그릴 때보다 두 배를 간다.
+        fastest = Math.max(fastest, ...at.map((hand, i) => Math.hypot(hand.x - was[i]!.x, hand.y - was[i]!.y)));
+        was = at;
+      });
+    }
+    expect(fastest).toBeLessThan(9);
   });
 });
