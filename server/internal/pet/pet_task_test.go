@@ -2,7 +2,10 @@ package pet
 
 import (
 	"context"
+	"encoding/json"
+	"fmt"
 	"net/http"
+	"net/http/httptest"
 	"slices"
 	"strings"
 	"sync"
@@ -175,7 +178,7 @@ func TestTaskIgnoresWhatIsNotToday(t *testing.T) {
 		}
 	}
 	// 서버가 스스로 세는 것은 화면의 말을 믿지 않는다.
-	for _, body := range []string{`{"kind":"hug"}`, `{"kind":"find"}`, `{"kind":"talk"}`, `{}`} {
+	for _, body := range []string{`{"kind":"hug"}`, `{"kind":"find"}`, `{"kind":"talk"}`, `{"kind":"minigame"}`, `{}`} {
 		if rec := call(a.HandleTellPetTask, me, body); rec.Code != http.StatusBadRequest {
 			t.Errorf("%s: %d %s", body, rec.Code, rec.Body)
 		}
@@ -234,6 +237,156 @@ func TestTasksCountCareFindsAndTalks(t *testing.T) {
 	}
 	if rows, points := earnedOf(t, a, me.ID); rows != 4 || points != 3*taskPoints+taskBonusPoints {
 		t.Fatalf("할 일로 받은 실타래가 다릅니다: %d줄 %d개", rows, points)
+	}
+}
+
+// 두 판을 해야 끝나게 둬서, 한 판이 두 번 세어지면 드러난다.
+var twoGames = petTask{Kind: taskMinigame, Goal: 2}
+
+type gameAnswer struct {
+	minigameView
+	Task *taskNews `json:"task"`
+}
+
+func playGame(t *testing.T, a *Service, u core.User, body string) gameAnswer {
+	t.Helper()
+	return decodeOK[gameAnswer](t, call(a.HandleMinigame, u, body))
+}
+
+// playSolo는 u가 상대 캐릭터와 사목을 끝까지 하고 마지막 답을 돌려준다. 누가 이기는지는 그때그때 다르다.
+func playSolo(t *testing.T, a *Service, u core.User) gameAnswer {
+	t.Helper()
+	got := playGame(t, a, u, `{"do":"solo","kind":"four"}`)
+	for got.Game.Status == minigamePlaying {
+		if got.Task != nil {
+			t.Fatalf("끝나지 않은 판을 셌습니다: %+v", got.Task)
+		}
+		if got.Game.Turn != got.Game.Me {
+			got = playGame(t, a, u, `{"do":"bot"}`)
+			continue
+		}
+		got = playGame(t, a, u, fmt.Sprintf(`{"do":"move","at":%d}`, slices.Index(got.Game.Cells[:fourCols], 0)))
+	}
+	return got
+}
+
+// startTogether는 공원에 같이 있는 두 사람이 사목을 시작하게 하고, 먼저 두는 사람부터 돌려준다.
+func startTogether(t *testing.T, a *Service, me, you core.User) (first, second core.User) {
+	t.Helper()
+	for _, u := range []core.User{me, you} {
+		decodeOK[meetReply](t, call(a.HandleMeetBeat, u, `{"v":"park","x":10,"g":700}`))
+	}
+	playGame(t, a, me, `{"do":"invite","kind":"four"}`)
+	if got := playGame(t, a, you, `{"do":"accept"}`); got.Game.Me == 1 {
+		return you, me
+	}
+	return me, you
+}
+
+func TestTaskCountsSoloMinigameOnce(t *testing.T) {
+	a := newDBApp(t)
+	me, you := newTestCouple(t, a)
+	fixTasks(a, twoGames)
+	got := playSolo(t, a, me)
+	if got.Task == nil || got.Task.Done != nil || !slices.Equal(countsOf(got.Task.taskState), []int{1}) {
+		t.Fatalf("끝난 판을 한 번 세지 않았습니다: %+v", got.Task)
+	}
+	if rec := call(a.HandleMinigame, me, `{"do":"move","at":0}`); rec.Code != http.StatusConflict {
+		t.Fatalf("끝난 판에 뒀습니다: %d", rec.Code)
+	}
+	for _, body := range []string{`{"do":"bot"}`, `{"do":"quit"}`} {
+		if got := playGame(t, a, me, body); got.Task != nil {
+			t.Fatalf("%s: 끝난 판을 또 셌습니다: %+v", body, got.Task)
+		}
+	}
+	if got := listTasks(t, a, me); !slices.Equal(countsOf(got), []int{1}) {
+		t.Fatalf("한 판을 %v번 셌습니다", countsOf(got))
+	}
+	if got := playSolo(t, a, me); got.Task == nil || got.Task.Done == nil || got.Task.Done.Kind != taskMinigame || got.Task.Earned != taskPoints+taskBonusPoints {
+		t.Fatalf("두 판을 했는데 끝나지 않았습니다: %+v", got.Task)
+	}
+	if got := playSolo(t, a, me); got.Task != nil {
+		t.Fatalf("이미 끝난 할 일을 또 셌습니다: %+v", got.Task)
+	}
+	if got := listTasks(t, a, you); !slices.Equal(countsOf(got), []int{0}) {
+		t.Fatalf("혼자 한 판을 상대에게도 셌습니다: %+v", got)
+	}
+}
+
+func TestTaskCountsSharedMinigameForBoth(t *testing.T) {
+	a := newDBApp(t)
+	me, you := newTestCouple(t, a)
+	fixTasks(a, petTask{Kind: taskMinigame, Goal: 1})
+	first, second := startTogether(t, a, me, you)
+	theirs := a.Changes.Subscribe(*second.CoupleID, "their-phone", second.ID, false)
+	for range fourRun - 1 {
+		for at, u := range []core.User{first, second} {
+			if got := playGame(t, a, u, fmt.Sprintf(`{"do":"move","at":%d}`, at)); got.Task != nil {
+				t.Fatalf("끝나지 않은 판을 셌습니다: %+v", got.Task)
+			}
+		}
+	}
+	// 진 사람이 만나기에서 나가 있어도 센다.
+	call(a.HandleLeaveMeet, second, "")
+	for len(theirs.Meet) > 0 {
+		<-theirs.Meet
+	}
+	got := playGame(t, a, first, `{"do":"move","at":0}`)
+	if got.Game.Status != minigameOver || got.Task == nil || got.Task.Done == nil || got.Task.Done.Kind != taskMinigame {
+		t.Fatalf("이긴 사람의 것을 세지 않았습니다: %+v %+v", got.Game, got.Task)
+	}
+	var sent struct {
+		Game minigameView `json:"game"`
+		Task *taskNews    `json:"task"`
+	}
+	if err := json.Unmarshal(<-theirs.Meet, &sent); err != nil {
+		t.Fatal(err)
+	}
+	if sent.Game.Game.Status != minigameOver || sent.Task == nil || sent.Task.Done == nil || sent.Task.Points != taskPoints+taskBonusPoints {
+		t.Fatalf("진 사람의 화면에 해낸 할 일이 가지 않았습니다: %+v", sent)
+	}
+	for _, u := range []core.User{first, second} {
+		if rows, points := earnedOf(t, a, u.ID); rows != 2 || points != taskPoints+taskBonusPoints {
+			t.Fatalf("보상이 한 번만 나가야 합니다: %d줄 %d개", rows, points)
+		}
+	}
+}
+
+func TestTaskSkipsQuitMinigame(t *testing.T) {
+	a := newDBApp(t)
+	me, you := newTestCouple(t, a)
+	fixTasks(a, twoGames)
+	playGame(t, a, me, `{"do":"solo","kind":"four"}`)
+	solo := playGame(t, a, me, `{"do":"quit"}`)
+	first, _ := startTogether(t, a, me, you)
+	playGame(t, a, first, `{"do":"move","at":0}`)
+	shared := playGame(t, a, you, `{"do":"quit"}`)
+	if solo.Task != nil || shared.Task != nil {
+		t.Fatalf("그만둔 판을 셌습니다: %+v %+v", solo.Task, shared.Task)
+	}
+	for _, u := range []core.User{me, you} {
+		if got := listTasks(t, a, u); !slices.Equal(countsOf(got), []int{0}) {
+			t.Fatalf("그만둔 판을 셌습니다: %+v", got)
+		}
+	}
+}
+
+func TestTaskCountsMinigameAfterScreenCloses(t *testing.T) {
+	a := newDBApp(t)
+	me, you := newTestCouple(t, a)
+	fixTasks(a, twoGames)
+	first, second := startTogether(t, a, me, you)
+	for range fourRun - 1 {
+		playGame(t, a, first, `{"do":"move","at":0}`)
+		playGame(t, a, second, `{"do":"move","at":1}`)
+	}
+	ctx, cancel := context.WithCancel(context.WithValue(context.Background(), core.CtxKey{}, first))
+	cancel()
+	a.HandleMinigame(httptest.NewRecorder(), httptest.NewRequestWithContext(ctx, http.MethodPost, "/", strings.NewReader(`{"do":"move","at":0}`)))
+	for _, u := range []core.User{first, second} {
+		if got := listTasks(t, a, u); !slices.Equal(countsOf(got), []int{1}) {
+			t.Fatalf("마지막 수를 두고 바로 닫은 판을 세지 않았습니다: %+v", got)
+		}
 	}
 }
 

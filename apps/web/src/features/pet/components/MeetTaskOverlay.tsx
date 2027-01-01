@@ -7,7 +7,7 @@ interface IMeetTaskOverlayProps {
   partnerName: string;
   /** 미니게임의 초대나 접어 둔 판이 위쪽에 떠 있다 */
   isLow: boolean;
-  /** 키보드가 올라와 위쪽 버튼 줄이 사라지고 장면이 낮아졌다 */
+  /** 미니게임의 판이나 키보드가 올라와 위쪽 버튼 줄이 사라지고 장면이 낮아졌다 */
   isHigh: boolean;
   /** 알림 자리에 다른 것이 떠 있다 */
   isBusy: boolean;

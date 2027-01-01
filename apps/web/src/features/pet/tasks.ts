@@ -60,6 +60,7 @@ export const TASK_LABELS: Record<string, ITaskLabel> = {
   talk: { label: () => "만나기에서 말 남기기", hint: "말하기를 눌러 한마디 남겨요" },
   hands: { label: name => `${josa(name, "과", "와")} 손잡기`, hint: "만나기에서 가까이 가면 할 수 있어요" },
   five: { label: name => `${josa(name, "과", "와")} 하이파이브 하기`, hint: "만나기에서 가까이 가면 할 수 있어요" },
+  minigame: { label: name => `${josa(name, "과", "와")} 미니게임 한 판 하기`, hint: "만나기에서 가까이 가면 할 수 있어요. 끝까지 하면 져도 돼요" },
 };
 
 /** 놀 것에 적힌 말(verb)만 떼어 읽으면 무엇에 하는지 모르는 것 */
@@ -106,7 +107,7 @@ export const taskVenueOf = ({ kind, venue }: ITask, mateAt?: string | null): TVe
   // 바닷가에는 주울 것이 세 군데라 두 번 찾기가 가장 빠르다.
   if (kind === "find") return "beach";
   // 상대가 들어와 있지 않으면 상대 캐릭터는 제집에 있다.
-  if (kind === "talk" || kind === "hands" || kind === "five") return isVenueId(mateAt) ? mateAt : "partnerHome";
+  if (kind === "talk" || kind === "hands" || kind === "five" || kind === "minigame") return isVenueId(mateAt) ? mateAt : "partnerHome";
   return undefined;
 };
 

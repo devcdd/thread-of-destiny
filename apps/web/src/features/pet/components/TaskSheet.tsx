@@ -10,7 +10,7 @@ import { BottomSheet } from "@/shared/ui/BottomSheet";
 import { LoadState } from "@/shared/ui/LoadState";
 import { cx } from "@/shared/ui/ui";
 import { FindBookIcon } from "./FindArt";
-import { FiveIcon, HoldIcon, MapIcon, TalkIcon } from "./MeetIcons";
+import { FiveIcon, HoldIcon, MapIcon, MinigameIcon, TalkIcon } from "./MeetIcons";
 import { ClaimedIcon, HugIcon, LoveIcon, PatIcon, TaskIcon } from "./PetIcons";
 import { YarnCount } from "./shop/YarnCount";
 
@@ -23,6 +23,7 @@ const ICONS: Record<string, ComponentType<{ className?: string }>> = {
   talk: TalkIcon,
   hands: HoldIcon,
   five: FiveIcon,
+  minigame: MinigameIcon,
 };
 
 interface ITaskSheetProps {

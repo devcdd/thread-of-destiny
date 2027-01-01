@@ -230,7 +230,7 @@ func (a *Service) SweepMeets(context.Context) error {
 // dropInvite는 userID가 나가서 답을 주고받을 수 없게 된 미니게임 초대를 거둔다.
 func (a *Service) dropInvite(coupleID, userID string) {
 	if view, ok := a.minigames.leave(coupleID, userID, a.Now()); ok {
-		a.sendMinigame(coupleID, userID, view)
+		a.sendMinigame(coupleID, userID, view, nil)
 	}
 }
 

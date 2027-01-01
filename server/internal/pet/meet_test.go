@@ -16,7 +16,8 @@ import (
 
 // newMeetApp은 DB 없이 만나기 자리만 주고받는 Service를 만든다. now를 바꿔 시간을 흘린다.
 func newMeetApp(now *time.Time) *Service {
-	return &Service{App: &core.App{Now: func() time.Time { return *now }}}
+	// 끝난 판이 그날의 할 일이면 DB를 찾는다.
+	return &Service{App: &core.App{Now: func() time.Time { return *now }}, pickTasks: func(string, core.Day) []petTask { return nil }}
 }
 
 func meetUsers() (core.User, core.User) {

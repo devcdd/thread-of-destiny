@@ -20,7 +20,7 @@ const toyTasks = [...tableOf("toyTasks").matchAll(/^\t\{"(\w+)", \[\]\[\]string\
 
 describe("서버가 내는 할 일", () => {
   it("표를 빠짐없이 읽었다", () => {
-    expect([careTasks.length, otherTasks.length, toyTasks.length]).toEqual([3, 4, Object.keys(OUTDOORS).length]);
+    expect([careTasks.length, otherTasks.length, toyTasks.length]).toEqual([3, 5, Object.keys(OUTDOORS).length]);
   });
 
   it("돌보기와 그 밖의 것에 모두 문구가 있고, 안 쓰는 문구는 없다", () => {
@@ -57,7 +57,7 @@ describe("taskLabelOf", () => {
   });
 
   it("화면이 모르는 종류가 와도 줄이 비지 않는다", () => {
-    expect(taskLabelOf({ kind: "minigame", goal: 1 }, "도윤")).toBe("새로 나온 할 일");
+    expect(taskLabelOf({ kind: "picnic", goal: 1 }, "도윤")).toBe("새로 나온 할 일");
     expect(taskLabelOf({ ...bell, toy: "rocket" }, "도윤")).toBe("새로 나온 할 일");
   });
 });
@@ -74,6 +74,8 @@ describe("taskVenueOf와 isTaskAt", () => {
     expect(taskVenueOf({ kind: "hands", goal: 1 }, "park")).toBe("park");
     expect(at("five", "park", "park")).toBe(true);
     expect(at("five", "partnerHome", "park")).toBe(false);
+    expect(taskVenueOf({ kind: "minigame", goal: 1 })).toBe("partnerHome");
+    expect(at("minigame", "park", "park")).toBe(true);
   });
 
   it("줍도감에 넣을 것이 있는 곳에서만 찾기를 알린다", () => {

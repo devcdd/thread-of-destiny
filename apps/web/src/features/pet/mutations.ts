@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
+import { useCallback } from "react";
 import { askPet, callMeet, carePet, checkoutPetItems, claimPetLevelReward, drainPetGauge, editSharedRoom, pickPetGender, postMeetFind, postMinigame, putPartnerCharacter, putPartnerHome, renamePet, replyPetMood, sendMeetTalk, setPetMood, swapPetGender, tellPetTask, thankPetMakeover, type IMeetTalk, type IPet, type TPetAction, type TPetGender, type TPetMood, type TPetMoodReply } from "./api";
 import { type IGifts } from "@/features/gifts/api";
 import { withFound, type IFind } from "@/features/pet/meet/finds";
@@ -34,6 +35,12 @@ const applyTask = async (client: QueryClient, news: (ITasks & Partial<ITaskNews>
   patchPet(client, prev => ({ ...prev, points }));
   syncGifts(client, points);
   emitTaskDone({ ...tasks, done, earned, points });
+};
+
+/** 내 요청의 답이 아니라 변경 스트림으로 온 오늘의 할 일을 넣는다 */
+export const useApplyTask = () => {
+  const client = useQueryClient();
+  return useCallback((news: ITaskNews) => applyTask(client, news), [client]);
 };
 
 /**
@@ -250,13 +257,18 @@ export const useEditRoomMutation = ({ onFailed }: { onFailed: (error: Error) => 
 };
 
 /** 판은 서버에 하나뿐이고 만나기 소식으로도 와서 캐시에 두지 않고 onTable로 넘긴다 */
-export const useMinigameMutation = ({ onTable }: { onTable: (raw: unknown) => void }) =>
-  useMutation({
+export const useMinigameMutation = ({ onTable }: { onTable: (raw: unknown) => void }) => {
+  const client = useQueryClient();
+  return useMutation({
     mutationFn: postMinigame,
     // 카드 두 장을 빠르게 눌러도 누른 차례대로 뒤집는다.
     scope: { id: "minigame" },
-    onSuccess: onTable,
+    onSuccess: async answer => {
+      onTable(answer);
+      await applyTask(client, answer.task);
+    },
   });
+};
 
 export const useThankPetMakeoverMutation = () => {
   const client = useQueryClient();

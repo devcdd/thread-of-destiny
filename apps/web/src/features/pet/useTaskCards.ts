@@ -1,5 +1,7 @@
 import { useEffect, useState } from "react";
 import { useIsScreenActive } from "@/app/screenStack";
+import { onMeetBeat } from "@/features/pet/meet/meetBus";
+import { useApplyTask } from "@/features/pet/mutations";
 import { petSound } from "@/features/pet/sound/player";
 import { haptic } from "@/shared/lib/haptics";
 import { onTaskDone } from "./taskBus";
@@ -28,6 +30,16 @@ export const useTaskCards = ({ isCovered, isBusy = false }: { isCovered: boolean
     if (!isActive) return;
     return onTaskDone(news => setQueue(prev => [...prev, { ...news, key: (prev.at(-1)?.key ?? Date.now()) + 1, isLast: tasksLeft(news.tasks) === 0 }]));
   }, [isActive]);
+
+  const applyTask = useApplyTask();
+  useEffect(() => {
+    if (!isActive) return;
+    // 상대가 둔 수로 미니게임이 끝나면 내 할 일은 내 요청의 답이 아니라 만나기 소식에 실려 온다.
+    return onMeetBeat(raw => {
+      const task = (raw as { task?: ITaskNews } | null)?.task;
+      if (task) void applyTask(task);
+    });
+  }, [isActive, applyTask]);
 
   const next = queue[0];
   const isWaiting = !!next && !isUp;

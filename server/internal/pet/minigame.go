@@ -1,10 +1,12 @@
 package pet
 
 import (
+	"context"
 	"encoding/json"
 	"log"
 	"math/rand/v2"
 	"net/http"
+	"slices"
 	"sync"
 	"time"
 
@@ -131,6 +133,14 @@ func (t *minigameTable) status() string {
 	return minigamePlaying
 }
 
+// finishers는 before였던 판이 방금 끝났으면 그 판을 한 사람들이다. 그만둔 판은 치워져서 끝난 것으로 보지 않는다.
+func (t *minigameTable) finishers(before string) []string {
+	if before != minigamePlaying || t.status() != minigameOver {
+		return nil
+	}
+	return slices.DeleteFunc(slices.Clone(t.game.players[:]), func(id string) bool { return id == minigameBot })
+}
+
 // isLive는 하자고 했거나 하는 중인 판이 있는지다.
 func (t *minigameTable) isLive() bool {
 	status := t.status()
@@ -230,22 +240,23 @@ type minigameMove struct {
 }
 
 // do는 userID가 한 일을 판에 적고, 두 사람이 볼 것을 돌려준다. together는 두 사람이 같은 장소에 있는지다.
-// 상대가 볼 것이 바뀌지 않았으면 theirs는 nil이다. 혼자 하는 판은 늘 그렇다.
-func (m *minigameRoom) do(coupleID, userID, partnerID string, together bool, move minigameMove, now time.Time) (mine minigameView, theirs *minigameView, err error) {
+// 상대가 볼 것이 바뀌지 않았으면 theirs는 nil이다. 혼자 하는 판은 늘 그렇다. finished는 이 일로 끝난 판을 한 사람들이다.
+func (m *minigameRoom) do(coupleID, userID, partnerID string, together bool, move minigameMove, now time.Time) (mine minigameView, theirs *minigameView, finished []string, err error) {
 	m.mu.Lock()
 	defer m.mu.Unlock()
 	shared, solo := m.tableOf(m.couples, coupleID, now), m.tableOf(m.solos, userID, now)
 	isSolo := move.Do == "solo" || move.Do == "bot" || solo.status() != "" && (move.Do == "move" || move.Do == "quit")
 	switch {
 	case move.Do == "solo" && shared.isLive():
-		return minigameView{}, nil, errMinigameBusy
+		return minigameView{}, nil, nil, errMinigameBusy
 	case isSolo && !shared.isLive():
+		before := solo.status()
 		if err := m.doSolo(userID, solo, move, now); err != nil {
-			return minigameView{}, nil, err
+			return minigameView{}, nil, nil, err
 		}
-		return m.viewFor(coupleID, userID, now), nil, nil
+		return m.viewFor(coupleID, userID, now), nil, solo.finishers(before), nil
 	case move.Do == "bot" || move.Do == "quit" && shared.status() == "":
-		return m.viewFor(coupleID, userID, now), nil, nil
+		return m.viewFor(coupleID, userID, now), nil, nil, nil
 	}
 	if shared == nil {
 		shared = newMinigameTable()
@@ -253,8 +264,9 @@ func (m *minigameRoom) do(coupleID, userID, partnerID string, together bool, mov
 	if shared.game != nil {
 		partnerID = shared.partnerOf(userID)
 	}
+	before := shared.status()
 	if err := shared.do(userID, partnerID, together, move); err != nil {
-		return minigameView{}, nil, err
+		return minigameView{}, nil, nil, err
 	}
 	if move.Do == "invite" {
 		// 진짜 상대가 늘 먼저라서, 둘 가운데 누가 혼자 하던 판이든 치우고 하자고 한 것을 보여 준다.
@@ -271,7 +283,7 @@ func (m *minigameRoom) do(coupleID, userID, partnerID string, together bool, mov
 	}
 	m.couples[coupleID] = shared
 	seen := m.viewFor(coupleID, partnerID, now)
-	return m.viewFor(coupleID, userID, now), &seen, nil
+	return m.viewFor(coupleID, userID, now), &seen, shared.finishers(before), nil
 }
 
 // doSolo는 userID가 혼자 하는 판 t에서 한 일이다. 아직 자리가 없으면 t는 nil이다. m.mu를 잡고 부른다.
@@ -411,8 +423,34 @@ func (m *minigameRoom) sweep(now time.Time) {
 	}
 }
 
+// 끝난 판을 세는 데 이보다 오래 걸리면 그만둔다.
+const minigameCountTimeout = 10 * time.Second
+
+// countMinigame은 방금 끝난 판을 한 사람마다 오늘의 할 일로 세고, u의 것과 상대의 것을 돌려준다.
+// 끝난 판은 되돌릴 수 없어서 세지 못해도 오류를 돌려주지 않는다. 판을 쥔 잠금을 놓은 뒤에 부른다.
+func (a *Service) countMinigame(r *http.Request, u core.User, finished []string, now time.Time) (mine, theirs *taskNews) {
+	// 마지막 수를 두자마자 화면을 닫아도 두 사람의 것을 끝까지 센다.
+	ctx, cancel := context.WithTimeout(context.WithoutCancel(r.Context()), minigameCountTimeout)
+	defer cancel()
+	for _, id := range finished {
+		player := core.User{ID: id, CoupleID: u.CoupleID}
+		news, err := a.countDeed(ctx, player, taskDeed{kind: taskMinigame, times: 1}, now)
+		if err != nil {
+			log.Printf("minigame task: %v", err)
+			continue
+		}
+		a.bumpTask(r, player, news, now)
+		if id == u.ID {
+			mine = news
+		} else {
+			theirs = news
+		}
+	}
+	return mine, theirs
+}
+
 // POST /api/pet/meet/game — 미니게임을 하자고 하거나 받고, 둘 자리를 정하고, 그만한다. 바뀐 판을 돌려주고 상대 화면에는 스트림의 meet 줄로 보낸다.
-// solo로 상대 캐릭터와 혼자 하는 판을 시작하고, 상대 캐릭터의 차례에 bot을 보내면 한 수를 둔다.
+// solo로 상대 캐릭터와 혼자 하는 판을 시작하고, 상대 캐릭터의 차례에 bot을 보내면 한 수를 둔다. 이 일로 판이 끝났으면 오늘의 할 일로 센 것을 같이 보낸다.
 func (a *Service) HandleMinigame(w http.ResponseWriter, r *http.Request) error {
 	var move minigameMove
 	if err := httpx.ReadJSON(r, &move, 1<<10); err != nil {
@@ -421,18 +459,26 @@ func (a *Service) HandleMinigame(w http.ResponseWriter, r *http.Request) error {
 	u := core.CurrentUser(r)
 	now := a.Now()
 	partnerID, together := a.meet.together(*u.CoupleID, u.ID, now)
-	mine, theirs, err := a.minigames.do(*u.CoupleID, u.ID, partnerID, together, move, now)
+	mine, theirs, finished, err := a.minigames.do(*u.CoupleID, u.ID, partnerID, together, move, now)
 	if err != nil {
 		return err
 	}
+	myTask, theirTask := a.countMinigame(r, u, finished, now)
 	if theirs != nil {
-		a.sendMinigame(*u.CoupleID, u.ID, *theirs)
+		a.sendMinigame(*u.CoupleID, u.ID, *theirs, theirTask)
 	}
-	return httpx.WriteJSON(w, http.StatusOK, mine)
+	return httpx.WriteJSON(w, http.StatusOK, struct {
+		minigameView
+		Task *taskNews `json:"task,omitempty"`
+	}{mine, myTask})
 }
 
-func (a *Service) sendMinigame(coupleID, fromUserID string, view minigameView) {
-	data, err := json.Marshal(map[string]any{"game": view})
+// sendMinigame은 상대 화면에 바뀐 판을 보낸다. task는 그 판으로 센 상대의 오늘의 할 일이고 없으면 nil이다.
+func (a *Service) sendMinigame(coupleID, fromUserID string, view minigameView, task *taskNews) {
+	data, err := json.Marshal(struct {
+		Game minigameView `json:"game"`
+		Task *taskNews    `json:"task,omitempty"`
+	}{view, task})
 	if err != nil {
 		log.Printf("minigame: %v", err)
 		return

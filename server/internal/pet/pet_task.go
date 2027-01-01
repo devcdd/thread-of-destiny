@@ -48,11 +48,12 @@ func (t petTask) key() string {
 }
 
 const (
-	taskToy   = "toy"
-	taskFind  = "find"
-	taskTalk  = "talk"
-	taskHands = "hands"
-	taskFive  = "five"
+	taskToy      = "toy"
+	taskFind     = "find"
+	taskTalk     = "talk"
+	taskHands    = "hands"
+	taskFive     = "five"
+	taskMinigame = "minigame"
 )
 
 // 날마다 careTasks, toyTasks, otherTasks에서 하나씩 나온다. 문구는 화면의 apps/web/src/features/pet/tasks.ts에 있고, tasks.test.ts가 이 표들을 읽어 견준다.
@@ -71,6 +72,7 @@ var otherTasks = []petTask{
 	{Kind: taskTalk, Goal: 1},
 	{Kind: taskHands, Goal: 1},
 	{Kind: taskFive, Goal: 1},
+	{Kind: taskMinigame, Goal: 1},
 }
 
 // taskSpot은 장소 하나에서 할 수 있는 것들이다. 똑같이 생긴 놀 것은 한 묶음으로 둔다.
@@ -171,7 +173,7 @@ func (a *Service) taskStateOf(ctx context.Context, q core.Queryer, userID string
 	return newTaskState(day, a.tasksOn(userID, day), counts), nil
 }
 
-// taskNews는 방금 한 일로 바뀐 오늘의 할 일이다. 돌보기, 줍도감, 대화의 답에도 실어서 화면이 다시 받지 않고 바로 카드를 띄운다.
+// taskNews는 방금 한 일로 바뀐 오늘의 할 일이다. 돌보기, 줍도감, 대화, 미니게임의 답에도 실어서 화면이 다시 받지 않고 바로 카드를 띄운다.
 type taskNews struct {
 	taskState
 	// 이번에 끝난 할 일. 아직 남았으면 없다.
@@ -235,6 +237,23 @@ func (a *Service) countTask(ctx context.Context, tx pgx.Tx, u core.User, deed ta
 	return news, err
 }
 
+// countDeed는 다른 것과 같이 저장할 것이 없는 일을 센다. 끝난 판이나 쓴 놀 것은 대부분 오늘의 할 일이 아니라서, 그때는 DB를 부르지 않는다.
+func (a *Service) countDeed(ctx context.Context, u core.User, deed taskDeed, now time.Time) (*taskNews, error) {
+	if !slices.ContainsFunc(a.tasksOn(u.ID, core.DayOf(now)), deed.fits) {
+		return nil, nil
+	}
+	tx, err := a.DB.Begin(ctx)
+	if err != nil {
+		return nil, err
+	}
+	defer tx.Rollback(ctx)
+	news, err := a.countTask(ctx, tx, u, deed, now)
+	if err != nil {
+		return nil, err
+	}
+	return news, tx.Commit(ctx)
+}
+
 // bumpTask는 내 다른 기기가 할 일과 실타래를 다시 받게 한다. news가 nil이면 바뀐 것이 없다.
 func (a *Service) bumpTask(r *http.Request, u core.User, news *taskNews, now time.Time) {
 	if news == nil {
@@ -273,16 +292,8 @@ func (a *Service) HandleTellPetTask(w http.ResponseWriter, r *http.Request) erro
 		return httpx.Error(http.StatusBadRequest, "모르는 할 일이에요")
 	}
 	ctx, u, now := r.Context(), core.CurrentUser(r), a.Now()
-	tx, err := a.DB.Begin(ctx)
+	news, err := a.countDeed(ctx, u, taskDeed{body.Kind, body.Venue, body.Toy, 1}, now)
 	if err != nil {
-		return err
-	}
-	defer tx.Rollback(ctx)
-	news, err := a.countTask(ctx, tx, u, taskDeed{body.Kind, body.Venue, body.Toy, 1}, now)
-	if err != nil {
-		return err
-	}
-	if err := tx.Commit(ctx); err != nil {
 		return err
 	}
 	if news == nil {

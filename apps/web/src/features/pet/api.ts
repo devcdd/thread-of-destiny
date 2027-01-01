@@ -132,8 +132,8 @@ export const callMeet = (venue: string) => request<void>("/api/pet/meet/call", {
 /** solo는 상대 캐릭터와 혼자 하는 판을 시작하고, bot은 그 판에서 상대 캐릭터가 돌 하나나 카드 한 장을 두게 한다 */
 export type TMinigameMove = { do: "invite" | "solo"; kind: TMinigame } | { do: "accept" } | { do: "move"; at: number } | { do: "bot" } | { do: "quit" };
 
-/** 미니게임을 하자고 하거나 받고, 둘 자리를 정하고, 그만한다. 바뀐 판이 돌아온다. 차례가 아니거나 둘 수 없는 자리면 409와 함께 이유가 온다 */
-export const postMinigame = (move: TMinigameMove) => request<unknown>("/api/pet/meet/game", { method: "POST", body: JSON.stringify(move) });
+/** 미니게임을 하자고 하거나 받고, 둘 자리를 정하고, 그만한다. readMinigame으로 읽을 바뀐 판이 돌아온다. 차례가 아니거나 둘 수 없는 자리면 409와 함께 이유가 온다 */
+export const postMinigame = (move: TMinigameMove) => request<IWithTask>("/api/pet/meet/game", { method: "POST", body: JSON.stringify(move) });
 
 /** 만나기의 대화에 남은 말 하나. seq는 보낸 차례다 */
 export interface IMeetTalk {
