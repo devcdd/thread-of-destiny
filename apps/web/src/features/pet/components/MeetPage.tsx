@@ -281,8 +281,9 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
   if (isDecorating && minigame.isOpen) setIsDecorating(false);
 
   const isCovered = isPicking || isChoosing || isDecorating || isBookOpen || keepsakes.isOpen || garden.isOpen || minigame.isOpen;
-  const isNoticeFree = !isTalking && !isShooting && !invite && !board && !finding.shown && !garden.harvested && !tasks.card && !tasks.notice;
-  const stickHint = useStickHint(isNoticeFree && !isCovered && !keepsakes.hasMail);
+  const isSpotFree = !isTalking && !isShooting && !invite && !board && !finding.shown && !garden.harvested && !tasks.card;
+  const isNoticeFree = isSpotFree && !tasks.notice;
+  const stickHint = useStickHint(isSpotFree && !isCovered && !keepsakes.hasMail);
   // 펼쳐 둔 채 상대와 멀어지면 누를 것이 없어서 접는다.
   if (tray.open === "duo" && !hud.isMateNear) tray.close();
   const learnStick = useLatestRef(stickHint.learn);
@@ -466,7 +467,7 @@ const MeetGame = ({ pet, me, startAt, onLeave }: { pet: IPet; me: IMe; startAt: 
           />
         )}
 
-        <MeetTaskOverlay tasks={tasks} noticeRef={coverRef} partnerName={partnerName} isLow={!minigame.isOpen && (!!invite || !!board)} isHigh={minigame.isOpen} isBusy={isTalking || !!invite || !!board || !!finding.shown || !!garden.harvested} />
+        <MeetTaskOverlay tasks={tasks} noticeRef={coverRef} partnerName={partnerName} isLow={!minigame.isOpen && (!!invite || !!board)} isHigh={minigame.isOpen} isBusy={isTalking || stickHint.isShown || !!invite || !!board || !!finding.shown || !!garden.harvested} />
 
         {stickHint.isShown && (
           <p className="pointer-events-none absolute inset-x-0 top-[calc(max(0.75rem,env(safe-area-inset-top))+4rem)] z-10 mx-auto w-fit max-w-[calc(100%-1.5rem)] rounded-full bg-[#4a3a34]/80 px-4 py-2 text-center text-[0.82rem] text-white">

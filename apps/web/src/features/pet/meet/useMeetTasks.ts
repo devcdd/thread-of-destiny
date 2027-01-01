@@ -8,9 +8,6 @@ import { findKindAt } from "./finds";
 import type { IMeetEvents, IMeetHud, TMeetEvent, TMeetStage } from "./meetStage";
 import type { useFinding } from "./useFinding";
 
-/** 읽고 나서 누를 시간까지 둔다 */
-const NOTICE_MS = 9000;
-
 /** 만나기의 오늘의 할 일. 놀 것을 쓰고 손을 잡은 것을 서버에 알리고, 할 일이 있는 장소에 들어서면 한 번씩 알려 준다 */
 export const useMeetTasks = ({ stageRef, hud: { venue, mateAt, isLinked }, finding, isCovered }: { stageRef: RefObject<TMeetStage | undefined>; hud: IMeetHud; finding: ReturnType<typeof useFinding>; isCovered: boolean }) => {
   const tasks = usePetTasks().data?.tasks;
@@ -35,17 +32,15 @@ export const useMeetTasks = ({ stageRef, hud: { venue, mateAt, isLinked }, findi
     setNoticed([...noticed, freshKey]);
     setNotice(fresh);
   }
-  useEffect(() => {
-    if (!notice) return;
-    const timer = setTimeout(() => setNotice(undefined), NOTICE_MS);
-    return () => clearTimeout(timer);
-  }, [notice]);
+  // 알림 자리가 비기를 기다리는 사이에 그 할 일을 해내거나 날이 바뀔 수 있다.
+  const isStillOpen = !!notice && !!tasks?.some(task => taskKeyOf(task) === taskKeyOf(notice) && !isTaskDone(task));
 
   return {
     ...cards,
     tell,
-    /** 지금 들어선 장소에서 할 수 있는 할 일. 잠깐 뒤에 사라진다 */
-    notice: notice && isTaskAt(notice, venue, mateAt) ? notice : undefined,
+    /** 지금 들어선 장소에서 할 수 있는 할 일. 보여 준 지 잠깐 뒤에 화면이 dropNotice를 부른다 */
+    notice: isStillOpen && isTaskAt(notice, venue, mateAt) ? notice : undefined,
+    dropNotice: () => setNotice(undefined),
     /** 줍도감에 넣을 것 찾기는 장소마다 하는 일이 달라서 이곳에서 찾는 방법을 덧붙인다 */
     noticeHint: notice?.kind === "find" ? findKindAt(venue)?.hint : undefined,
     /** 알려 준 할 일을 하러 걸어간다. 둘이 하는 것이면 상대 옆까지만 간다 */

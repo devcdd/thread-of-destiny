@@ -437,7 +437,8 @@ export const PetGame = ({
       : { ...base, ...bottomedGaugeOf(pet.stats)?.face };
   const ambientLine = useCareTalk(pet, {
     override: pickedHome.length > 0 || (mode === "shop" && shopDone?.isHome) ? "우와, 방이 예뻐졌다!" : isHatOff ? "모자는 잠깐 벗어 볼게!" : mode === "dress" || pickedClothes.length > 0 || (mode === "shop" && shopDone) ? "어때, 잘 어울려?" : mode === "shop" ? "뭐 사 줄 거야?" : undefined,
-    isBusy: !!(reaction || busyLine),
+    // 처음 만난 인사를 이름 짓는 창 뒤에서 하고 지나가지 않게 기다린다.
+    isBusy: !!(reaction || busyLine) || isNaming,
     canChat: isCare,
   });
   const bubble = reaction?.line ?? busyLine ?? ambientLine;
