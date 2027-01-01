@@ -1,4 +1,4 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import type { IAnniversary, ISchedule } from "@/features/calendar/api";
 import type { TDayRow } from "@/features/calendar/dayRows";
 import { useSetSchedulePriorityMutation } from "@/features/calendar/mutations";
@@ -24,6 +24,7 @@ import { AiIcon } from "./ScheduleScanDialog";
 // 그날 주고받은 선물을 묶은 줄에 겹쳐 넣는 그림 수
 const BUNDLE_GIFTS = 3;
 
+/** id는 일정의 id다. 검색에서 고른 것은 기념일의 key나 폰 일정, 먹은 음식의 id일 수도 있다 */
 export const scheduleElementId = (id: string) => `schedule-${id}`;
 
 interface IDayDialogProps {
@@ -40,7 +41,7 @@ interface IDayDialogProps {
   eaten: IScheduleOwner;
   /** 아직 이 달을 받지 못했을 때 목록 자리에 그릴 것 */
   pending?: ReactNode;
-  /** 열 때 강조할 일정 */
+  /** 열 때 강조할 줄. scheduleElementId에 넘기는 id다 */
   flashId?: string;
   onOpenSchedule: (schedule: ISchedule) => void;
   onOpenPhoneEvent: (event: IPhoneEvent) => void;
@@ -93,10 +94,15 @@ export const DayDialog = ({
   onScan,
   onClose,
 }: IDayDialogProps) => {
+  const hasFlashedRef = useRef(false);
+  // 달을 받거나 폰 일정을 읽기 전에는 줄이 없어서, 줄이 생길 때까지 그릴 때마다 찾는다.
   useEffect(() => {
-    const row = flashId && document.getElementById(scheduleElementId(flashId));
-    if (row) flashIntoView(row);
-  }, [flashId]);
+    if (!flashId || hasFlashedRef.current) return;
+    const row = document.getElementById(scheduleElementId(flashId));
+    if (!row) return;
+    hasFlashedRef.current = true;
+    flashIntoView(row);
+  });
   const toast = useToast();
   const [menu, setMenu] = useState<{ row: Exclude<TDayRow, { kind: "food" }>; spot: IMenuSpot }>();
   const priorityMutation = useSetSchedulePriorityMutation();
@@ -125,6 +131,7 @@ export const DayDialog = ({
       return (
         <ItemRow
           key={row.event.id}
+          elementId={scheduleElementId(row.event.id)}
           title={row.event.title}
           when={dayTimeLines(row.event, day)}
           detail={row.event.location}
@@ -139,6 +146,7 @@ export const DayDialog = ({
     return (
       <ItemRow
         key={row.food.id}
+        elementId={scheduleElementId(row.food.id)}
         art={<DexArt thumbUrl={row.food.thumbUrl} Icon={FoodBookIcon} />}
         title={row.food.name}
         when={[row.food.time ? formatClock(row.food.time) : "", ""]}
@@ -248,10 +256,10 @@ const menuItem = (row: Exclude<TDayRow, { kind: "food" }>) =>
 /** 누르면 창이나 다른 화면을 열거나 펼치는 줄. 높이는 쓰는 곳에서 정한다 */
 const ROW = "flex w-full items-center gap-3 py-2 text-left leading-snug active:opacity-60";
 
-/** 누구 일정인지 보여 주는 색 점. color에는 그라디언트도 넣을 수 있다. label은 색을 볼 수 없는 스크린 리더가 읽는다 */
-const ColorDot = ({ color, label }: { color: string; label: string }) => (
+/** 누구 일정인지 보여 주는 색 점. color에는 그라디언트도 넣을 수 있다. label은 색을 볼 수 없는 스크린 리더가 읽고, 다른 글이 이미 알리면 뺀다 */
+export const ColorDot = ({ color, label }: { color: string; label?: string }) => (
   <span className="size-2.5 shrink-0 rounded-full" style={{ background: color }}>
-    <span className="sr-only">{label}</span>
+    {label && <span className="sr-only">{label}</span>}
   </span>
 );
 
@@ -263,8 +271,15 @@ export interface IScheduleOwner {
   isTogether: boolean;
 }
 
+/** 누구 일정인지 그 사람 색으로 쓴 이름. 스크린 리더에는 owner.label을 따로 읽어 주고 이 글은 건너뛴다 */
+export const OwnerName = ({ owner }: { owner: IScheduleOwner }) => (
+  <span aria-hidden className={cx("font-bold", owner.isTogether && "bg-clip-text text-transparent")} style={owner.isTogether ? { backgroundImage: owner.ink } : { color: owner.ink }}>
+    {owner.name}
+  </span>
+);
+
 const AnniversaryRow = ({ anniversary }: { anniversary: IAnniversary }) => (
-  <li className="flex min-h-11 items-center gap-3 py-1.5 leading-snug font-bold text-thread">
+  <li id={scheduleElementId(anniversary.key)} className="flex min-h-11 items-center gap-3 py-1.5 leading-snug font-bold text-thread">
     {/* 색 점과 가운데가 맞게 점 너비의 자리에 넘치게 놓는다. */}
     <span className="flex w-2.5 shrink-0 justify-center">
       <HeartIcon filled className="size-4 shrink-0" />
@@ -278,7 +293,7 @@ const DexArt = ({ thumbUrl, Icon }: { thumbUrl?: string; Icon: typeof FoodBookIc
   thumbUrl ? <img src={thumbUrl} alt="" loading="lazy" className="size-8 shrink-0 rounded-md bg-line object-cover" /> : <Icon className="size-8 shrink-0" />;
 
 interface IItemRowProps {
-  /** 알림이 가리키는 일정을 찾아 내려갈 때 쓴다. 일정에만 준다 */
+  /** 알림이 가리키거나 검색에서 고른 줄을 찾아 내려갈 때 쓴다 */
   elementId?: string;
   art?: ReactNode;
   title: string;
@@ -320,13 +335,8 @@ const ItemRow = ({ elementId, art, title, when: [time, timeNote], detail, dot, o
             )}
           </span>
           <span className="block truncate text-[0.8rem] text-muted">
-            {/* 스크린 리더는 앞에서 owner.label을 읽어서 여기서는 건너뛴다. */}
-            <span aria-hidden>
-              <span className={cx("font-bold", owner.isTogether && "bg-clip-text text-transparent")} style={owner.isTogether ? { backgroundImage: owner.ink } : { color: owner.ink }}>
-                {owner.name}
-              </span>
-              {detail && " · "}
-            </span>
+            <OwnerName owner={owner} />
+            {detail && <span aria-hidden> · </span>}
             {detail}
           </span>
         </span>

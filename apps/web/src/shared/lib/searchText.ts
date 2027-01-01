@@ -2,6 +2,8 @@ const LEAD = 20;
 
 const indexIn = (text: string, q: string, from = 0) => text.toLowerCase().indexOf(q.toLowerCase(), from);
 
+export const hasMatch = (text: string, q: string) => indexIn(text, q) >= 0;
+
 /** 긴 글에서 찾은 곳이 목록에 보이게 그 조금 앞부터 자른다 */
 export const snippetOf = (text: string, q: string) => {
   const at = indexIn(text, q);

@@ -30,7 +30,7 @@ export type TBalanceView = "results" | "waiting";
 
 export type TRoute =
   | { name: "diary"; day?: string; side?: TDiarySide; comment?: string; write?: true; answers?: true }
-  | { name: "calendar"; day?: string; schedule?: string; subscribe?: true }
+  | { name: "calendar"; day?: string; schedule?: string; subscribe?: true; search?: true }
   | { name: "calendar-new"; day?: string; until?: string; question?: string; fromPhone?: true }
   | { name: "calendar-edit"; id: string; day?: string }
   | { name: "chat"; message?: string; question?: string }
@@ -84,7 +84,7 @@ export const movedPathOf = (url: string) => {
  * ?write=1이면 오늘 글쓰기 에디터를 바로 연다(위젯 주소). ?answers=1이면 그날 오늘의 질문 답 창을 바로 연다(답 알림 주소)
  * 지도는 ?food=<음식 id>로 먹도감 음식을, ?play=<작품 id>로 놀도감 작품을, ?flag=<깃발 id>로 깃발을, ?place=<일정 장소 id>로 일정 장소를 받아 그 자리로 간다(깃발 푸시 주소).
  * ?travel=1이면 꺼 둔 운명의 실을 켜고 연다(찾아가기 푸시 주소). ?register=1이면 내 위치를 등록하는 창을 바로 연다(등록해 달라는 푸시 주소).
- * 캘린더는 ?subscribe=1이면 구독 창을 바로 연다(구독 주소 푸시 주소). 설정의 안쪽 화면은 ?focus=started-on|birthday|location으로 내려가 강조할 칸을 받는다(이어진 첫 주의 할 일 목록 주소). 선물 상점은 ?view=pass로 이용권 칸까지 내려간다.
+ * 캘린더는 ?subscribe=1이면 구독 창을 바로 연다(구독 주소 푸시 주소). ?search=1이면 일정 검색을 연다. 검색을 기록에 쌓아서 뒤로 가면 검색만 닫힌다. 설정의 안쪽 화면은 ?focus=started-on|birthday|location으로 내려가 강조할 칸을 받는다(이어진 첫 주의 할 일 목록 주소). 선물 상점은 ?view=pass로 이용권 칸까지 내려간다.
  * 버킷리스트와 먹도감, 놀도감, 내 선물함은 ?item=<항목 id>로, 캘린더는 ?schedule=<일정 id>로, 채팅은 ?message=<메시지 id>로 내려가 강조할 항목을 받는다(푸시 주소)
  * 채팅은 ?question=<질문 id>로 보낼 메시지에 붙일 질문도 받는다.
  * 새 일정은 ?until=YYYY-MM-DD로 여러 날 일정이 끝나는 날을(?day=보다 뒤일 때만), ?question=<질문 id>로 정하자에서 정한 것을, 새 질문은 ?example=<예시 id>로 예시를 받아 폼을 채워서 연다.
@@ -107,6 +107,7 @@ export const parseRoute = (url: string): TRoute => {
       ...(validDay ? { day: validDay } : {}),
       ...(validDay && schedule ? { schedule } : {}),
       ...(params.get("subscribe") === "1" ? { subscribe: true as const } : {}),
+      ...(params.get("search") === "1" ? { search: true as const } : {}),
     };
   }
   if (path === "/calendar/new") {

@@ -20,17 +20,17 @@ import { usePlays } from "@/features/plays/queries";
 import { hasPremiumLevel } from "@/shared/lib/premium";
 import { HAS_NATIVE_TAB_BAR } from "@/shared/lib/shell";
 import { useFocusItem } from "@/shared/hooks/useFocusItem";
-import { dropQueryParam, navigate } from "@/app/router";
+import { canGoBack, dropQueryParam, navigate } from "@/app/router";
 import { useCalendarMarks, usePhoneCalendarPicks } from "@/shared/lib/settings";
 import { useWeekStart } from "@/shared/lib/weekStart";
 import { GiftArt } from "@/features/gifts/components/GiftArt";
 import { PageHeader } from "@/shared/ui/PageHeader";
 import { useToast } from "@/shared/ui/Toast";
-import { Button, ChevronIcon, cx, GearIcon, TAP_AREA_Y } from "@/shared/ui/ui";
+import { Button, ChevronIcon, cx, GearIcon, SearchIcon, TAP_AREA_Y } from "@/shared/ui/ui";
 import { useHorizontalSwipe } from "@/shared/hooks/useHorizontalSwipe";
 import { useArrowKeys } from "@/shared/hooks/useArrowKeys";
 import { setBarMinimized, useIsBarMinimized } from "@/app/barMinimize";
-import { useIsScreenActive } from "@/app/screenStack";
+import { goBack, useIsScreenActive } from "@/app/screenStack";
 import { CalendarSettingsDialog } from "./CalendarSettingsDialog";
 import { decoLabel, DecoPiece, DecorateScreen, GHOST_ID, TapeIcon, type IDecorating } from "./DecorateScreen";
 import { downloadICS } from "@/features/calendar/download";
@@ -38,6 +38,7 @@ import { DayDialog, scheduleElementId, type IScheduleOwner } from "./DayDialog";
 import { ScheduleDialog } from "./ScheduleDialog";
 import { ScheduleScanDialog } from "./ScheduleScanDialog";
 import { ScheduleLegend } from "./ScheduleLegend";
+import { ScheduleSearch } from "./ScheduleSearch";
 import { dayCellLabel } from "@/features/calendar/dayCellLabel";
 import { decoPieceKey, decoPiecesOf } from "@/features/calendar/decos";
 import { byCellOrder, dayRowsOf } from "@/features/calendar/dayRows";
@@ -134,6 +135,8 @@ interface ICalendarPageProps {
   focusScheduleId?: string;
   /** 주소의 ?subscribe=1. 구독 주소가 바뀌었다는 알림으로 들어오면 구독 창을 바로 연다 */
   initialSubscribe?: boolean;
+  /** 주소의 ?search=1. 일정 검색이 열려 있다 */
+  isSearching?: boolean;
   colors: { mine: string; partner: string };
 }
 
@@ -141,13 +144,13 @@ interface ICalendarPageProps {
 const PHONE_WIDTH = "(max-width: 639px)";
 
 /** 우리 캘린더. 두 사람의 일정과 사귄 날, 100일 단위 기념일, n주년, 생일, 주고받은 선물, 먹은 음식을 한 달력에 보여 준다 */
-export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe = false, colors }: ICalendarPageProps) => {
+export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe = false, isSearching = false, colors }: ICalendarPageProps) => {
   const { today, user, partner } = me;
   const [selected, setSelected] = useState(() => initialDay ?? viewedDay() ?? today);
   const [month, setMonth] = useState(() => monthOf(selected));
   /** 고른 날의 일정을 모두 보여 주는 창. 여기서 연 일정 창을 닫으면 이 창으로 돌아온다 */
   const [isDayOpen, setIsDayOpen] = useState(false);
-  /** 그 창에서 강조할 일정. 알림으로 들어왔을 때만 있다 */
+  /** 그 창에서 강조할 줄. 알림으로 들어왔거나 검색에서 골랐을 때만 있다 */
   const [flashId, setFlashId] = useState<string>();
   const closeDay = () => {
     setIsDayOpen(false);
@@ -181,6 +184,13 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
     closeDay();
     setPagePath(path);
   };
+  // 뒤로 가면 검색만 닫히게 같은 화면에서 기록을 하나 쌓는다.
+  const openSearch = () => {
+    const params = new URLSearchParams(location.search);
+    params.set("search", "1");
+    navigate(`${location.pathname}?${params}`);
+  };
+  const closeSearch = () => (canGoBack() ? goBack() : dropQueryParam("search"));
   const openNew = () => (isPhone ? leaveTo(`/calendar/new?day=${selected}`) : setDialog({ kind: "new", day: selected }));
   const rangeDrag = useDayRangeDrag(({ startsOn, endsOn }) => {
     moveTo(startsOn);
@@ -584,8 +594,12 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
           </div>
         }
       >
+        <button type="button" aria-label="일정 검색" aria-haspopup="dialog" onClick={openSearch} className={cx(HEADER_ICON_BUTTON, "-ml-2", rangeDrag.range && "invisible")}>
+          <SearchIcon />
+        </button>
         {(month !== monthOf(today) || selected !== today) && (
-          <Button size="sm" className={rangeDrag.range && "invisible"} onClick={goToday}>
+          // 폭이 320px이면 가운데의 달 이름과 닿아서 왼쪽으로 당긴다.
+          <Button size="sm" className={cx("max-[359px]:-ml-1.5", rangeDrag.range && "invisible")} onClick={goToday}>
             오늘
           </Button>
         )}
@@ -611,6 +625,21 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
         )}
       </div>
 
+      {isSearching && (
+        <ScheduleSearch
+          today={today}
+          foods={foods}
+          phoneCalendarIds={phoneCalendarIds}
+          paintOf={schedule => ({ dot: paintOf(schedule).dot, owner: ownerOf(schedule) })}
+          eaten={eatenTogether}
+          onPick={(day, id) => {
+            moveTo(day);
+            setFlashId(id);
+            setIsDayOpen(true);
+          }}
+          onClose={closeSearch}
+        />
+      )}
       {isDayOpen && (
         <DayDialog
           key={selected}

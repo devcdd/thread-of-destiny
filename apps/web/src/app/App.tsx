@@ -494,7 +494,7 @@ const AppBody = () => {
       case "bucket":
         return <BucketList partnerName={partner.nickname} colors={colors} focusItemId={route.item} />;
       case "calendar":
-        return <CalendarPage key={route.day ?? "calendar"} initialDay={route.day} focusScheduleId={route.schedule} initialSubscribe={route.subscribe} me={current} colors={colors} />;
+        return <CalendarPage key={route.day ?? "calendar"} initialDay={route.day} focusScheduleId={route.schedule} initialSubscribe={route.subscribe} isSearching={route.search} me={current} colors={colors} />;
       case "calendar-new":
         return <NewSchedulePage day={route.day ?? current.today} endsOn={route.until} questionId={route.question} isPhoneEvent={route.fromPhone} />;
       case "calendar-edit":

@@ -109,6 +109,25 @@ export const listSchedules = (from: string, to: string) =>
 /** 장소 검색으로 고른 장소가 하나라도 있는 일정 전부. 반복하는 일정도 한 건이고 날짜는 첫 회차다 */
 export const listSchedulePlaces = () => request<{ schedules: ISchedule[] }>("/api/schedules/places");
 
+/** 서버가 찾은 것 한 줄. 일정과 기념일 가운데 하나만 있다 */
+export interface IScheduleHit {
+  /** 반복하는 일정도 한 건이고, startsOn과 endsOn은 오늘에서 가장 가까운 회차의 날짜다 */
+  schedule?: ISchedule;
+  anniversary?: IAnniversary;
+}
+
+export interface IScheduleHitPage {
+  hits: IScheduleHit[];
+  /** 이어 받을 자리. 더 없으면 null이다 */
+  nextOffset: number | null;
+  /** 지난 것을 가른 날(YYYY-MM-DD) */
+  today: string;
+}
+
+/** 지난 것까지 모든 일정을 이름, 장소, 메모로, 기념일을 이름으로 찾는다. 오늘부터 가까운 순으로 오고 그 뒤에 지난 것이 최근 순으로 온다 */
+export const searchSchedules = (q: string, offset: number, signal?: AbortSignal) =>
+  request<IScheduleHitPage>(`/api/schedules/search?q=${encodeURIComponent(q)}&offset=${offset}`, { signal });
+
 /** 반복하는 일정이면 startsOn과 endsOn이 첫 회차의 날짜다 */
 export const getSchedule = (id: string) => request<ISchedule>(`/api/schedules/${id}`);
 

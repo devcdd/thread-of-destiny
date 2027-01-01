@@ -31,6 +31,7 @@ export const queryKeys = {
   schedule: (id: string) => ["schedules", "one", id] as const,
   // ["schedules"]로 시작해서 일정이 바뀌면 같이 다시 받는다.
   schedulePlaces: ["schedules", "places"] as const,
+  scheduleSearch: (q: string) => ["schedules", "search", q] as const,
   calendarFeed: ["calendar-feed"] as const,
   stats: ["stats"] as const,
   statsEntries: (who: TStatsWho | undefined, q: string) => ["stats", "entries", who ?? "all", q] as const,

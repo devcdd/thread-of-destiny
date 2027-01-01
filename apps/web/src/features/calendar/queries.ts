@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from "react";
-import { keepPreviousData, queryOptions, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, queryOptions, useInfiniteQuery, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ApiError } from "@/shared/api/client";
 import { queryKeys } from "@/shared/api/queryClient";
 import { addDays } from "@/shared/lib/dates";
 import { UPCOMING_DAYS } from "@/shared/lib/dday";
 import { nativeApp, onNativeEvent } from "@/shared/lib/nativeApp";
-import { getCalendarFeed, getSchedule, listDecoPresets, listDecos, listSchedulePlaces, listSchedules, type ISchedule } from "./api";
+import { getCalendarFeed, getSchedule, listDecoPresets, listDecos, listSchedulePlaces, listSchedules, searchSchedules, type ISchedule } from "./api";
 import { phoneEventsOf } from "./phoneEvents";
 
 const scheduleOptions = (id: string) =>
@@ -51,6 +51,17 @@ export const useFindNextSchedule = () => {
 export const useSchedules = (from: string, to: string, enabled = true) =>
   useQuery({ queryKey: queryKeys.schedules(from, to), queryFn: () => listSchedules(from, to), placeholderData: keepPreviousData, enabled });
 
+/** q가 비어 있으면 찾지 않는다. 찾는 말이 바뀌면 앞의 요청은 끊고, 새 답이 올 때까지 앞의 결과를 isPlaceholderData로 준다 */
+export const useScheduleSearch = (q: string) =>
+  useInfiniteQuery({
+    queryKey: queryKeys.scheduleSearch(q),
+    queryFn: ({ pageParam, signal }) => searchSchedules(q, pageParam, signal),
+    initialPageParam: 0,
+    getNextPageParam: page => page.nextOffset ?? undefined,
+    placeholderData: keepPreviousData,
+    enabled: q !== "",
+  });
+
 export const useDecos = (from: string, to: string) => useQuery({ queryKey: queryKeys.decosBetween(from, to), queryFn: () => listDecos(from, to) });
 
 export const useDecoPresets = () => useQuery({ queryKey: queryKeys.decoPresets, queryFn: listDecoPresets });
@@ -83,17 +94,21 @@ export const useWritablePhoneCalendars = (calendarIds: string[]) => {
   return isOn && calendars ? calendars.filter(({ id, isWritable }) => isWritable && calendarIds.includes(id)) : [];
 };
 
-/** 고른 휴대폰 캘린더의 일정. 고른 것이 없거나 권한이 없으면 비어 있다 */
-export const usePhoneEvents = (from: string, to: string, calendarIds: string[]) => {
+/** 고른 휴대폰 캘린더의 일정. 고른 것이 없거나 권한이 없으면 isOn이 false고 비어 있다 */
+export const usePhoneEventList = (from: string, to: string, calendarIds: string[]) => {
   const client = useQueryClient();
   const isOn = usePhoneCalendarStatus().data === "granted" && calendarIds.length > 0;
   useEffect(() => onNativeEvent("calendar", () => void client.invalidateQueries({ queryKey: queryKeys.phoneCalendar })), [client]);
-  const calendars = usePhoneCalendars(isOn).data;
-  const events = useQuery({
+  const calendarsQuery = usePhoneCalendars(isOn);
+  const eventsQuery = useQuery({
     ...PHONE_OPTIONS,
     queryKey: queryKeys.phoneEvents(from, to, calendarIds),
     queryFn: async () => (await nativeApp.listPhoneEvents(from, to, calendarIds)) ?? [],
     enabled: isOn,
-  }).data;
-  return useMemo(() => (isOn && calendars && events ? phoneEventsOf(events, calendars, { from, to }) : []), [isOn, calendars, events, from, to]);
+  });
+  const [calendars, listed] = [calendarsQuery.data, eventsQuery.data];
+  const events = useMemo(() => (isOn && calendars && listed ? phoneEventsOf(listed, calendars, { from, to }) : []), [isOn, calendars, listed, from, to]);
+  return { events, isOn, isLoading: calendarsQuery.isLoading || eventsQuery.isLoading, isError: calendarsQuery.isLoadingError || eventsQuery.isLoadingError };
 };
+
+export const usePhoneEvents = (from: string, to: string, calendarIds: string[]) => usePhoneEventList(from, to, calendarIds).events;
