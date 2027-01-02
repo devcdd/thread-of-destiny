@@ -114,14 +114,18 @@ func (a *Service) notifyFoodComment(ctx context.Context, u core.User, foodID str
 	if c.Rating != nil {
 		body = strings.TrimSpace("별점 " + ratingText(*c.Rating) + "\n" + body)
 	}
+	title := u.Nickname + "님의 댓글"
+	var name string
 	var canSee bool
-	if err := a.DB.QueryRow(ctx, `select exists(select 1 from food_comments where food_id::text = $1 and user_id <> $2)`, foodID, u.ID).Scan(&canSee); err != nil {
+	if err := a.DB.QueryRow(ctx, `select f.name, exists(select 1 from food_comments c where c.food_id = f.id and c.user_id <> $2) from food_items f where f.id::text = $1`, foodID, u.ID).Scan(&name, &canSee); err != nil {
 		slog.Error("food comment lock", "err", err)
+	} else {
+		title = u.Nickname + "님의 " + name + " 댓글"
 	}
 	if !canSee {
 		body = "내 댓글을 남기면 볼 수 있어요"
 	}
-	a.NotifyPartner(u, core.PushNote{Kind: core.PushComment, Title: u.Nickname + "님의 댓글", Body: body, Path: foodCommentPath(foodID, c.ID), Thread: "food"})
+	a.NotifyPartner(u, core.PushNote{Kind: core.PushComment, Title: title, Body: body, Path: foodCommentPath(foodID, c.ID), Thread: "food"})
 }
 
 // checkCommentable은 우리 둘이 먹은 음식인지 본다.

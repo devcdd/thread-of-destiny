@@ -293,15 +293,15 @@ func TestFoodComments(t *testing.T) {
 	noteOf := func(u core.User, c foodComment) (note string) {
 		t.Helper()
 		a.Notifying.Wait()
-		if err := a.DB.QueryRow(ctx, `select body from inbox_items where user_id = $1 and kind = 'comment' and path = $2`, u.ID, "/gifts/foods/"+food.ID+"?comment="+c.ID).Scan(&note); err != nil {
+		if err := a.DB.QueryRow(ctx, `select title || ': ' || body from inbox_items where user_id = $1 and kind = 'comment' and path = $2`, u.ID, "/gifts/foods/"+food.ID+"?comment="+c.ID).Scan(&note); err != nil {
 			t.Fatal(err)
 		}
 		return note
 	}
-	if note := noteOf(partner, text); note != "내 댓글을 남기면 볼 수 있어요" {
+	if note := noteOf(partner, text); note != me.Nickname+"님의 "+food.Name+" 댓글: 내 댓글을 남기면 볼 수 있어요" {
 		t.Fatalf("아직 댓글을 안 남긴 상대의 알림에 내용이 보입니다: %q", note)
 	}
-	if note := noteOf(me, voice); note != "별점 4점\n음성 댓글을 남겼어요" {
+	if note := noteOf(me, voice); note != partner.Nickname+"님의 "+food.Name+" 댓글: 별점 4점\n음성 댓글을 남겼어요" {
 		t.Fatalf("알림 = %q", note)
 	}
 
