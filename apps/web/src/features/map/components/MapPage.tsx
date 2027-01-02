@@ -30,7 +30,7 @@ import { usePortraitImage } from "@/features/pet/usePortraitImage";
 import { MAP_HINTS, useClosedMapHints, useFlagFilter, useFoodFilter, useMapLayers, useMapPlayFilter, type TMapHint } from "@/shared/lib/settings";
 import { clusterCenter, expansionLevel, LABEL_LEVEL, layoutPlaces, metersPerPixel, nativeLevelOfWeb, nudgeFromPeople, tailOf, webLevelOfNative, type IPlaceCluster, type IPlaceSpread } from "@/features/map/mapClusters";
 import { flagColorRuleOf, flagColorsOf } from "@/features/map/flagColors";
-import { autoVisitedBy, groupMapPlaces, groupPulledPlaces, isPlaceDone, isPlacedFood, isPlacedPlay, metersBetween, nearestPlace, placeAt, placedSchedulesOf, placeIdsOf, placeName, placeOf, plantedFlagOf, pulledSchedulesOf, shownMarksOf, toggledMarks, type IMapPlace, type TPlacedSchedule } from "@/features/map/mapPlaces";
+import { autoVisitedBy, groupMapPlaces, groupPulledPlaces, isPlaceDone, isPlacedFood, isPlacedPlay, metersBetween, nearestPlace, placeAt, placedSchedulesOf, placeIdsOf, placeRatingOf, placeName, placeOf, plantedFlagOf, pulledSchedulesOf, shownMarksOf, toggledMarks, type IMapPlace, type TPlacedSchedule } from "@/features/map/mapPlaces";
 import { HAS_NATIVE_BRIDGE } from "@/shared/lib/shell";
 import { FLAG_MARK_ICONS, MeetingHeartsRise, MeetingPill, PIN_SIZE, PinFace, TripIcon, TripLabel } from "./mapMarkers";
 import { travelerOf, tripFrame, tripLabel, type IPin, type TMapSpot, type TWho } from "@/features/map/mapTrip";
@@ -2237,6 +2237,7 @@ export const MapPage = ({
             hasSchedule: place.schedules.length > 0,
             isScheduleOver: place.schedules.every(schedule => isScheduleOver(schedule, me.today)),
             hasBucket: place.buckets.length > 0,
+            rating: placeRatingOf(place),
             marks: shownMarksOf(place),
             clusterColors: clusterColorsOf({ lead: place, others }),
             showsName: showsNames,

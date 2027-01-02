@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest";
 import type { IMapFlag, TFlagMark } from "./api";
 import type { ISchedule } from "@/features/calendar/api";
-import { autoVisitedBy, groupMapPlaces, groupPulledPlaces, isPlaceDone, isPlaceRevisited, placeAt, placedSchedulesOf, placeIdsOf, placeName, placeOf, plantedFlagOf, pulledSchedulesOf, recentFirst, shownMarksOf, toggledMarks, type TPlacedFood, type TPlacedPlay, type TPlacedSchedule } from "./mapPlaces";
+import { autoVisitedBy, groupMapPlaces, groupPulledPlaces, isPlaceDone, isPlaceRevisited, placeAt, placedSchedulesOf, placeIdsOf, placeName, placeOf, placeRatingOf, plantedFlagOf, pulledSchedulesOf, recentFirst, shownMarksOf, toggledMarks, type TPlacedFood, type TPlacedPlay, type TPlacedSchedule } from "./mapPlaces";
 
 const flag = (id: string, lat: number, lng: number, extra: Partial<IMapFlag> = {}): IMapFlag => ({ id, name: id, address: "", lat, lng, mine: true, ...extra });
 
@@ -48,6 +48,19 @@ const play = (id: string, lat: number, lng: number, extra: Partial<TPlacedPlay> 
   poster: null,
   place: { label: `${id} 극장`, address: "어딘가", lat, lng },
   ...extra,
+});
+
+describe("placeRatingOf", () => {
+  const at = [37.5665, 126.978] as const;
+  const ratingAt = (...foods: TPlacedFood[]) => placeRatingOf(groupMapPlaces([], foods, [], [])[0]!);
+
+  it("그 자리에서 먹은 음식들의 별점을 평균 낸다", () => {
+    expect(ratingAt(food("a", ...at, { eatenOn: "2026-12-01", rating: 4.5 }), food("b", ...at, { eatenOn: "2026-12-02", rating: 3.5 }), food("c", ...at, { eatenOn: "2026-12-03", rating: null }))).toBe(4);
+  });
+
+  it("안 매겼거나 먹을 음식으로 되돌린 것뿐이면 없다", () => {
+    expect(ratingAt(food("a", ...at, { eatenOn: "2026-12-01" }), food("b", ...at, { rating: 5 }))).toBeUndefined();
+  });
 });
 
 describe("놀도감 작품", () => {

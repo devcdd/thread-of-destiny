@@ -6,6 +6,8 @@ import type { IUser } from "@/shared/api/types";
 import { BoostFlameIcon, FlagIcon, HeartMarkIcon, HomeIcon, StarMarkIcon, VisitedMarkIcon, type TIcon } from "./TravelIcons";
 import { BucketIcon } from "@/features/bucket/components/BucketIcon";
 import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
+import { Star } from "@/features/foods/components/Star";
+import { formatRating } from "@/features/foods/rating";
 import { PlayBookIcon } from "@/features/plays/components/PlayBookIcon";
 import { ScheduleDoodleIcon } from "@/features/calendar/components/ScheduleDoodleIcon";
 import { Character } from "@/features/pet/components/Character";
@@ -154,6 +156,7 @@ export const PlaceMark = ({
   hasSchedule = false,
   isScheduleOver = false,
   hasBucket = false,
+  rating,
   marks = [],
   clusterColors = [],
   showsName = false,
@@ -171,6 +174,8 @@ export const PlaceMark = ({
   /** 붙은 일정이 모두 지났으면 일정 아이콘을 흐리게 그린다 */
   isScheduleOver?: boolean;
   hasBucket?: boolean;
+  /** 먹은 음식들의 별점 평균. 있으면 동그라미 아래에 적는다 */
+  rating?: number;
   /** 깃발에 단 표시(shownMarksOf). 갔던 곳은 초록 테두리(isDone)로 보여 줘서 아이콘을 얹지 않는다 */
   marks?: readonly TFlagMark[];
   /** 가까이 붙어서 이 마커 하나로 묶어 그린 자리들의 색. 대표 자리도 들어 있다 */
@@ -228,6 +233,20 @@ export const PlaceMark = ({
           </span>
         )}
       </span>
+      {rating !== undefined && (
+        <span
+          className={cx(
+            "absolute top-full left-1/2 flex -translate-x-1/2 items-center gap-px rounded-full bg-card px-1.5 text-[0.7rem] leading-[1.35] font-bold whitespace-nowrap text-ink tabular-nums shadow-[0_1px_3px_rgb(0_0_0/0.3)]",
+            // 오른쪽 아래 아이콘을 가리지 않고, 고른 마커가 커져도 붙지 않게 내린다.
+            badges.length > 0 || isSelected ? "mt-1.5" : "-mt-1",
+          )}
+        >
+          <span className="size-3 shrink-0">
+            <Star fill={1} />
+          </span>
+          {formatRating(rating)}
+        </span>
+      )}
     </span>
   );
 };

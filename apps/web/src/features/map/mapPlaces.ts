@@ -151,6 +151,12 @@ export const placeAddress = (place: IMapPlace) => place.flag?.address ?? linkedP
 /** 이 자리에 음식을 추가하거나 버킷리스트에 담을 때 넘길 장소. 깃발 좌표를 그대로 써야 서버가 깃발을 새로 꽂지 않고 버킷리스트를 그 깃발에 잇는다 */
 export const placeOf = (place: IMapPlace): IPlace => ({ label: placeName(place), address: placeAddress(place), lat: place.lat, lng: place.lng });
 
+/** 이 자리에서 먹은 음식들의 별점 평균. 먹을 음식으로 되돌린 음식은 댓글을 숨기니 별점도 빼고, 매긴 것이 없으면 undefined다 */
+export const placeRatingOf = (place: Pick<IMapPlace, "foods">): number | undefined => {
+  const ratings = place.foods.flatMap(({ eatenOn, rating }) => (eatenOn !== null && typeof rating === "number" ? [rating] : []));
+  return ratings.length > 0 ? ratings.reduce((sum, rating) => sum + rating, 0) / ratings.length : undefined;
+};
+
 /** 깃발에 표시하지 않아도 갔던 곳으로 치는 까닭. 거기서 같이 먹은 음식이 있으면 food, 같이 본 놀도감 작품이 있으면 play, 이은 버킷리스트 가운데 하나라도 체크했으면 bucket이다 */
 export type TAutoVisited = "food" | "play" | "bucket";
 

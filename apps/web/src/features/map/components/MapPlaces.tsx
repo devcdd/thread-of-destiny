@@ -6,7 +6,7 @@ import { type ILatLng, type IPlace } from "@/shared/api/types";
 import { formatEatenDay } from "@/features/foods/foods";
 import { haptic } from "@/shared/lib/haptics";
 import type { IKakaoMap, IKakaoMaps } from "@/shared/lib/kakaoMap";
-import { autoVisitedBy, isPlaceDone, nearestPlace, placeAddress, placeName, placeOf, shownMarksOf, toggledMarks, type IMapPlace, type TPlacedFood, type TPlacedPlay } from "@/features/map/mapPlaces";
+import { autoVisitedBy, isPlaceDone, nearestPlace, placeAddress, placeName, placeOf, placeRatingOf, shownMarksOf, toggledMarks, type IMapPlace, type TPlacedFood, type TPlacedPlay } from "@/features/map/mapPlaces";
 import { navigate } from "@/app/router";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { AUTO_VISITED_HINTS, FLAG_MARK_LABELS } from "./MapFlags";
@@ -16,6 +16,8 @@ import { PlacePreview, PreviewPin } from "./PlacePreview";
 import { FlagIcon, type TIcon } from "./TravelIcons";
 import { BucketIcon } from "@/features/bucket/components/BucketIcon";
 import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
+import { RatingLabel } from "@/features/foods/components/StarRating";
+import { formatRating } from "@/features/foods/rating";
 import { PlayBookIcon } from "@/features/plays/components/PlayBookIcon";
 import { ScheduleDoodleIcon } from "@/features/calendar/components/ScheduleDoodleIcon";
 import { isScheduleOver } from "@/features/calendar/scheduleTime";
@@ -80,10 +82,12 @@ export const PlaceMarker = ({
   }, [isRaised]);
   const name = placeName(place);
   const count = clusterColors.length;
+  const rating = placeRatingOf(place);
+  const label = [place.flag ? `${name} 깃발` : name, rating !== undefined && `별점 ${formatRating(rating)}점`].filter(Boolean).join(", ");
   return createPortal(
     <button
       type="button"
-      aria-label={count > 0 ? `장소 ${count}곳 묶음` : place.flag ? `${name} 깃발` : name}
+      aria-label={count > 0 ? `장소 ${count}곳 묶음` : label}
       aria-pressed={count > 0 ? undefined : isSelected}
       onClick={() => onPress(place)}
       // 동그라미가 34px이라 보이지 않는 여백을 둘러 누르는 자리를 44px로 넓힌다. 묶음이 풀리거나 펼쳐져 새로 나타날 때는 짧게 커지며 뜬다.
@@ -98,6 +102,7 @@ export const PlaceMarker = ({
         hasSchedule={place.schedules.length > 0}
         isScheduleOver={place.schedules.every(schedule => isScheduleOver(schedule, today))}
         hasBucket={place.buckets.length > 0}
+        rating={rating}
         marks={shownMarksOf(place)}
         clusterColors={clusterColors}
         showsName={showsName}
@@ -214,6 +219,8 @@ interface ILinkedItem {
   key: string;
   title: string;
   detail: string;
+  /** 먹은 음식의 평균 별점 */
+  rating?: number;
   /** 음식 사진이나 포스터, 버킷리스트를 이룬 사진. 없으면 종류 그림을 대신 그린다 */
   thumbUrl?: string;
   /** 지난 일정처럼 흐리게 둘 것 */
@@ -240,6 +247,7 @@ const linkedGroupsOf = (place: IMapPlace, today: string, onOpenFood: (food: TPla
         key: food.id,
         title: food.name,
         detail: food.eatenOn ? `${formatEatenDay(food.eatenOn, today)}에 같이 먹음` : "아직 못 먹음",
+        rating: food.eatenOn ? (food.rating ?? undefined) : undefined,
         thumbUrl: food.photo?.thumbUrl,
         onOpen: () => onOpenFood(food),
       })),
@@ -289,6 +297,7 @@ const LinkedPhotos = ({ kind, Icon, items }: ILinkedGroup) => (
             {item.thumbUrl ? <img src={item.thumbUrl} alt="" loading="lazy" draggable={false} className="size-full object-cover" /> : <Icon className="size-10 opacity-75" />}
           </span>
           <span className="mt-1.5 line-clamp-2 text-[0.9rem] leading-tight font-bold break-keep">{item.title}</span>
+          {item.rating !== undefined && <RatingLabel rating={item.rating} label="평균 별점" className="mt-0.5 text-[0.8rem]" />}
           {item.detail && <span className="mt-0.5 block text-[0.75rem] leading-tight text-muted">{item.detail}</span>}
         </button>
       </li>
@@ -306,6 +315,7 @@ const LinkedRows = ({ items }: { items: ILinkedItem[] }) => (
           className={cx("flex min-h-11 w-full items-center gap-2 rounded-xl border border-line py-1.5 pr-2 pl-3 text-left active:bg-paper", item.isDim && "opacity-55")}
         >
           <span className="min-w-0 flex-1 truncate text-[0.9rem] font-bold">{item.title}</span>
+          {item.rating !== undefined && <RatingLabel rating={item.rating} label="평균 별점" className="shrink-0 text-[0.8rem]" />}
           {item.detail && <span className="shrink-0 text-[0.75rem] text-muted">{item.detail}</span>}
           <span className="shrink-0 text-muted">
             <ChevronIcon direction="right" />
