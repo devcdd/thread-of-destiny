@@ -50,7 +50,7 @@ interface IToastContext {
 }
 
 /** 머리줄 찌르기는 PokeWatcher가 토스트로 알려 준다. 질문에 답하라고 찌른 것은 같은 poke여도 질문 화면으로 간다 */
-const isPartnerPoke = (item: IInboxItem) => item.kind === "poke" && item.path === "/";
+export const isPartnerPoke = (item: IInboxItem) => item.kind === "poke" && item.path === "/";
 
 /** 밤이라 서버가 푸시를 보내지 않은 소식인지. 서버 core의 heldAtNight와 맞춘다 */
 const isHeldAtNight = (item: IInboxItem, now: number) => item.kind !== "reminder" && koreanClock(new Date(now)) < "08:00";

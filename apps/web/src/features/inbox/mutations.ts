@@ -1,6 +1,8 @@
 import { useMutation, useQueryClient, type QueryClient } from "@tanstack/react-query";
-import { clearInbox, deleteInboxItem, markInboxRead, restoreInboxItems, type IInboxItem } from "./api";
+import { useCallback } from "react";
+import { clearInbox, deleteInboxItem, markInboxRead, readInboxItem, restoreInboxItems, type IInboxItem } from "./api";
 import { putBackInboxItems } from "./inboxItems";
+import { isPartnerPoke } from "./inboxToast";
 import { queryKeys } from "@/shared/api/queryClient";
 
 type TInbox = { items: IInboxItem[]; unread: number };
@@ -34,6 +36,25 @@ export const useMarkInboxReadMutation = () => {
     },
     onError: () => reloadInbox(client),
   });
+};
+
+/** 토스트를 눌러 연 소식 하나만 읽은 것으로 둔다. 종 목록을 열 때와 달리 아직 못 본 다른 소식은 남긴다 */
+export const useReadInboxItemMutation = () => {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: readInboxItem,
+    onMutate: id => updateItems(client, items => items.map(item => (item.id === id ? { ...item, unread: false } : item))),
+    onError: () => reloadInbox(client),
+  });
+};
+
+/** 찌르기 토스트를 눌렀을 때 종 목록의 찌르기 줄도 읽은 것으로 둔다. 찌르기 토스트는 종 목록과 따로 받아서 어느 줄인지 여기서 찾는다 */
+export const useReadPokes = () => {
+  const client = useQueryClient();
+  const { mutate: read } = useReadInboxItemMutation();
+  return useCallback(() => {
+    for (const item of client.getQueryData<TInbox>(queryKeys.inbox)?.items ?? []) if (item.unread && isPartnerPoke(item)) read(item.id);
+  }, [client, read]);
 };
 
 export const useDeleteInboxItemMutation = () => {

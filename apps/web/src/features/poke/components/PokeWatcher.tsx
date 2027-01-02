@@ -7,7 +7,8 @@ import { setPokeResultHandler } from "@/features/poke/pokeQueue";
 import { DEV_POKE_EVENT, shakeForPoke } from "@/features/poke/pokeShake";
 import { PokeDialog } from "./PokeDialog";
 import { errorText } from "@/shared/lib/errorText";
-import { useToast } from "@/shared/ui/Toast";
+import { useReadPokes } from "@/features/inbox/mutations";
+import { ToastChevron, useToast } from "@/shared/ui/Toast";
 import { ownKeyOf } from "@/shared/lib/ownKey";
 import { storage } from "@/shared/lib/storage";
 
@@ -28,15 +29,20 @@ const writeSeen = (myId: string, at: number) => storage.set(ownKeyOf(SEEN_KEY, m
  */
 export const PokeWatcher = ({ myId, partnerName, isQuiet, muted }: { myId: string; partnerName: string; isQuiet: boolean; muted: boolean }) => {
   const toast = useToast();
+  const readPokes = useReadPokes();
   const [isPokeOpen, setIsPokeOpen] = useState(false);
   const { data } = useQuery({ queryKey: queryKeys.receivedPoke, queryFn: getReceivedPoke, enabled: !muted });
 
+  const openPoke = useCallback(() => {
+    readPokes();
+    setIsPokeOpen(true);
+  }, [readPokes]);
   const announce = useCallback(
     (count: number, shakes: boolean) => {
-      toast(pokeMessage(partnerName, count), "heavy", undefined, () => setIsPokeOpen(true));
+      toast(pokeMessage(partnerName, count), "heavy", <ToastChevron />, openPoke);
       if (shakes) void shakeForPoke(count);
     },
-    [partnerName, toast],
+    [partnerName, toast, openPoke],
   );
 
   const receivedAt = data?.receivedAt ? Date.parse(data.receivedAt) : 0;

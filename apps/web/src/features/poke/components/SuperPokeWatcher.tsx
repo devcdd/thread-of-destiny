@@ -3,7 +3,8 @@ import { useSuperPoke } from "@/features/poke/queries";
 import { useSeeSuperPokesMutation } from "@/features/poke/mutations";
 import { shakeForPoke } from "@/features/poke/pokeShake";
 import { DEV_SUPER_POKE_EVENT, SUPER_POKE_MAX, superPokeMessage } from "@/features/poke/superPoke";
-import { useToast } from "@/shared/ui/Toast";
+import { useReadPokes } from "@/features/inbox/mutations";
+import { ToastChevron, useToast } from "@/shared/ui/Toast";
 import { PokeDialog } from "./PokeDialog";
 
 const isVisibleNow = () => document.visibilityState === "visible";
@@ -14,6 +15,7 @@ const isVisibleNow = () => document.visibilityState === "visible";
  */
 export const SuperPokeWatcher = ({ partnerName, isQuiet, muted }: { partnerName: string; isQuiet: boolean; muted: boolean }) => {
   const toast = useToast();
+  const readPokes = useReadPokes();
   const [isPokeOpen, setIsPokeOpen] = useState(false);
   const { data, refetch } = useSuperPoke();
   const { mutate: see } = useSeeSuperPokesMutation();
@@ -21,12 +23,16 @@ export const SuperPokeWatcher = ({ partnerName, isQuiet, muted }: { partnerName:
   // 표시를 마치기 전에 다시 받아도 같은 것을 두 번 알리지 않는다.
   const announcedRef = useRef(new Set<string>());
 
+  const openPoke = useCallback(() => {
+    readPokes();
+    setIsPokeOpen(true);
+  }, [readPokes]);
   const announce = useCallback(
     (total: number) => {
-      toast(superPokeMessage(partnerName, total), muted ? "light" : "heavy", undefined, () => setIsPokeOpen(true));
+      toast(superPokeMessage(partnerName, total), muted ? "light" : "heavy", <ToastChevron />, openPoke);
       if (!muted) void shakeForPoke(Math.min(total, SUPER_POKE_MAX));
     },
-    [partnerName, muted, toast],
+    [partnerName, muted, toast, openPoke],
   );
 
   // 앱이 뒤에 있다가 앞으로 나오면 그사이 온 슈퍼 찌르기를 바로 받는다.

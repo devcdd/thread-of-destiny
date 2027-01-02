@@ -963,6 +963,8 @@ alter table inbox_items alter column from_user_id drop not null;
 alter table users add column if not exists inbox_read_at timestamptz;
 -- 종 목록에서 지운 때. 잠깐 되돌릴 수 있게 표시만 해 두었다가 지난 것은 정리할 때 행을 지운다.
 alter table inbox_items add column if not exists deleted_at timestamptz;
+-- 종 목록을 열지 않고 토스트를 눌러 본 때. 같은 줄에 소식이 더 모이면 created_at이 뒤가 되어 다시 안 읽은 것이 된다.
+alter table inbox_items add column if not exists read_at timestamptz;
 -- 잇달아 온 같은 소식을 한 줄로 모으는 열쇠와 그 줄에 모은 횟수(찌른 횟수 등). 열쇠가 비면 모으지 않는 소식이다.
 alter table inbox_items add column if not exists merge_key text not null default '';
 alter table inbox_items add column if not exists count int not null default 1;

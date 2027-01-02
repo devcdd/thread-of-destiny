@@ -5,7 +5,8 @@ import { followsPushPresent, inboxItemKey, inboxToastMessage, itemsToToast, open
 import { useAppInfo } from "@/shared/hooks/useAppInfo";
 import { useInbox } from "@/features/inbox/queries";
 import { PokeDialog } from "@/features/poke/components/PokeDialog";
-import { useToast } from "@/shared/ui/Toast";
+import { useReadInboxItemMutation } from "@/features/inbox/mutations";
+import { ToastChevron, useToast } from "@/shared/ui/Toast";
 
 /**
  * 화면을 보는 동안 모아보기에 새 소식이 들어오면 토스트로 알린다. 새 소식은 ChangeWatcher가 inbox 영역으로 알려 준다.
@@ -24,6 +25,7 @@ export const InboxWatcher = ({
   nightQuiet: boolean;
 }) => {
   const toast = useToast();
+  const { mutate: readItem } = useReadInboxItemMutation();
   const { data } = useInbox();
   const appInfo = useAppInfo().info;
   const pushPermission = appInfo?.pushPermission;
@@ -42,8 +44,12 @@ export const InboxWatcher = ({
     const [latest] = itemsToToast(data.items, known, Date.now(), { pushPermission, quietPush, presentPush, muted, nightQuiet });
     // 채팅을 보고 있으면 말풍선으로 이미 보여서 토스트를 겹쳐 띄우지 않는다.
     const isInView = latest !== undefined && parseRoute(latest.path).name === "chat" && parseRoute(location.pathname).name === "chat";
-    if (latest && !isInView) toast(inboxToastMessage(latest), "light", undefined, () => openInboxItem(latest, () => setIsPokeOpen(true)));
-  }, [data, pushPermission, quietPush, presentPush, muted, nightQuiet, toast]);
+    if (!latest || isInView) return;
+    toast(inboxToastMessage(latest), "light", <ToastChevron />, () => {
+      readItem(latest.id);
+      openInboxItem(latest, () => setIsPokeOpen(true));
+    });
+  }, [data, pushPermission, quietPush, presentPush, muted, nightQuiet, toast, readItem]);
 
   return isPokeOpen ? <PokeDialog partnerName={partnerName} isQuiet={isQuiet} onClose={() => setIsPokeOpen(false)} /> : null;
 };

@@ -19,6 +19,9 @@ export const getInbox = () => request<{ items: IInboxItem[]; unread: number }>("
 
 export const markInboxRead = () => request<void>("/api/inbox/read", { method: "POST" });
 
+/** 토스트를 눌러 연 소식 하나만 읽은 것으로 둔다 */
+export const readInboxItem = (id: string) => request<void>(`/api/inbox/${id}/read`, { method: "POST" });
+
 export const deleteInboxItem = (id: string) => request<void>(`/api/inbox/${id}`, { method: "DELETE" });
 
 /** 보고 있던 소식을 한꺼번에 지운다. 그 사이 새로 온 소식은 남게 지울 것을 보낸다 */

@@ -258,3 +258,36 @@ func TestInboxClearsAndRestoresTogether(t *testing.T) {
 		}
 	}
 }
+
+func TestInboxReadsOnlyTheTappedItem(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	a.NotifyUsersWithInbox(context.Background(), []string{me.ID}, core.PushNote{Kind: core.PushSchedule, Body: "하나", Path: "/calendar"})
+	a.NotifyUsersWithInbox(context.Background(), []string{me.ID}, core.PushNote{Kind: core.PushSchedule, Body: "둘", Path: "/calendar"})
+	unread := func() (bodies []string) {
+		for _, item := range shownInbox(t, a, me) {
+			if item.Unread {
+				bodies = append(bodies, item.Body)
+			}
+		}
+		return bodies
+	}
+	latest := shownInbox(t, a, me)[0].ID
+	call(a.HandleReadInboxItem, partner, http.MethodPost, "", latest, "")
+	if got := unread(); len(got) != 2 {
+		t.Fatalf("남의 소식은 읽은 것으로 두지 못해야 합니다: %v", got)
+	}
+	if rec := call(a.HandleReadInboxItem, me, http.MethodPost, "", latest, ""); rec.Code != http.StatusNoContent {
+		t.Fatalf("read: %d %s", rec.Code, rec.Body)
+	}
+	if got := unread(); !slices.Equal(got, []string{"하나"}) {
+		t.Fatalf("누른 소식만 읽은 것이 돼야 합니다: %v", got)
+	}
+	// 잇달아 온 소식이 읽은 줄에 모이면 받은 때가 바뀐다.
+	if _, err := a.DB.Exec(context.Background(), `update inbox_items set created_at = now() where id = $1`, latest); err != nil {
+		t.Fatal(err)
+	}
+	if got := unread(); len(got) != 2 {
+		t.Fatalf("읽은 줄에 새로 모이면 다시 안 읽은 것이 돼야 합니다: %v", got)
+	}
+}

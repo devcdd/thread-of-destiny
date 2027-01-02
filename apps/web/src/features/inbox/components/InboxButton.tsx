@@ -1,5 +1,6 @@
 import { useQueryClient } from "@tanstack/react-query";
-import { useRef, useState } from "react";
+import { useEffect, useEffectEvent, useRef, useState } from "react";
+import { useRoute } from "@/app/router";
 import { type IInboxItem } from "@/features/inbox/api";
 import { type TPushKind } from "@/shared/api/types";
 import { formatDateTime, formatRelativeTime } from "@/shared/lib/dates";
@@ -58,12 +59,19 @@ export const InboxButton = ({ className }: { className: string }) => {
   const [isPokeOpen, setIsPokeOpen] = useState(false);
   const [freshKeys, setFreshKeys] = useState<ReadonlySet<string>>(new Set());
   const removedRef = useRef<IRemovedItem[]>([]);
-  if (!partner) return null;
+  const openedPathRef = useRef<string>(undefined);
+  const route = useRoute();
+  const leave = useEffectEvent(() => {
+    if (isOpen && openedPathRef.current !== location.pathname) close();
+  });
+  // 창 위에 뜬 토스트를 눌러 다른 화면으로 가면, 돌아왔을 때 창이 다시 나오지 않게 닫는다.
+  useEffect(() => leave(), [route]);
 
   const unread = inbox?.unread ?? 0;
   const markRead = () => markInboxRead.mutate();
   const open = () => {
     setFreshKeys(freshItems.open(inbox?.items ?? []));
+    openedPathRef.current = location.pathname;
     setIsOpen(true);
     if (unread > 0) markRead();
   };
@@ -95,6 +103,8 @@ export const InboxButton = ({ className }: { className: string }) => {
     clearInbox.mutate(items, { onError: failToRemove });
     toast("소식을 모두 지웠어요. 누르면 되돌려요", "light", undefined, () => restore(items));
   };
+
+  if (!partner) return null;
 
   return (
     <>

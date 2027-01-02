@@ -2,7 +2,7 @@ import { createContext, use, useCallback, useEffect, useMemo, useRef, useState, 
 import { haptic, type THaptic } from "@/shared/lib/haptics";
 import { useRoute } from "@/app/router";
 import { HAS_NATIVE_TAB_BAR } from "@/shared/lib/shell";
-import { cx, useIsOverlayOpen } from "./ui";
+import { ChevronIcon, cx, useIsOverlayOpen } from "./ui";
 
 // 긴 안내도 끝까지 읽을 수 있게 글자 수만큼 오래 띄운다.
 const showMsOf = (message: string) => Math.min(6000, 1600 + message.length * 70);
@@ -17,6 +17,13 @@ const NEXT_TOAST_MS = 250;
 
 /** 글을 남기거나 댓글을 달았을 때처럼 잘 됐다는 것과 상대가 보낸 새 소식을 알리는 짧은 안내. 실패는 그 자리에 빨간 글로 보여 준다 */
 export const useToast = () => use(ToastContext).show;
+
+/** 누르면 그 소식으로 가는 토스트의 icon */
+export const ToastChevron = () => (
+  <span className="-mr-1.5 flex opacity-70 [&_svg]:size-4">
+    <ChevronIcon direction="right" />
+  </span>
+);
 
 /** 떠 있는 토스트를 덮지 않고 그것이 사라진 뒤에 띄운다. 앱을 열 때 저절로 받은 출석 보상이 상대의 소식을 지우지 않게 한다 */
 export const useQueuedToast = () => use(ToastContext).queue;

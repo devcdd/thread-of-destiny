@@ -172,7 +172,7 @@ type inboxItem struct {
 func (a *App) HandleGetInbox(w http.ResponseWriter, r *http.Request) error {
 	u := CurrentUser(r)
 	rows, err := a.DB.Query(r.Context(), `select i.id::text, i.kind, i.title, i.body, i.path, i.created_at,
-			i.created_at > coalesce(me.inbox_read_at, '-infinity')
+			i.created_at > coalesce(greatest(me.inbox_read_at, i.read_at), '-infinity')
 		from inbox_items i
 		join users me on me.id = i.user_id
 		left join users f on f.id = i.from_user_id
@@ -202,6 +202,14 @@ func (a *App) HandleGetInbox(w http.ResponseWriter, r *http.Request) error {
 func (a *App) HandleReadInbox(w http.ResponseWriter, r *http.Request) error {
 	u := CurrentUser(r)
 	if _, err := a.DB.Exec(r.Context(), `update users set inbox_read_at = now() where id = $1`, u.ID); err != nil {
+		return err
+	}
+	return httpx.NoContent(w)
+}
+
+// POST /api/inbox/{id}/read — 토스트를 눌러 연 소식 하나만 읽은 것으로 둔다. 아직 못 본 다른 소식의 빨간 점은 남는다.
+func (a *App) HandleReadInboxItem(w http.ResponseWriter, r *http.Request) error {
+	if _, err := a.DB.Exec(r.Context(), `update inbox_items set read_at = now() where id::text = $1 and user_id = $2`, r.PathValue("id"), CurrentUser(r).ID); err != nil {
 		return err
 	}
 	return httpx.NoContent(w)
