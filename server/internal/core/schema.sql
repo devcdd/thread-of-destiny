@@ -980,7 +980,7 @@ create table if not exists bucket_items (
 );
 create index if not exists bucket_items_couple on bucket_items (couple_id, created_at desc);
 -- 먹도감. 두 사람이 먹고 싶은 음식을 담아 두고, 같이 먹으면 eaten_on에 먹은 날을 적는다.
--- 사진은 한 장이고, 파일 이름이 photo_id라 끄적끄적 사진과 같은 폴더에 둔다.
+-- photo_* 칸은 food_photos의 첫 장이고, 사진을 한 장만 쓰는 곳이 읽는다. 파일은 끄적끄적 사진과 같은 폴더에 둔다.
 create table if not exists food_items (
     id uuid primary key default gen_random_uuid(),
     couple_id uuid not null references couples(id) on delete cascade,
@@ -1133,6 +1133,43 @@ delete from food_eaten_days d using food_items f where f.id = d.food_id and (f.e
 insert into food_eaten_days (food_id, day) select id, eaten_on from food_items where eaten_on is not null on conflict do nothing;
 -- 그날 먹은 시각. 안 적었으면 null이다.
 alter table food_eaten_days add column if not exists eaten_time time;
+
+-- 먹은 음식의 사진. id가 파일 이름이고, position이 가장 앞선 것이 대표 사진이다.
+create table if not exists food_photos (
+    id uuid primary key default gen_random_uuid(),
+    food_id uuid not null references food_items(id) on delete cascade,
+    position int not null,
+    width int not null,
+    height int not null,
+    bytes int not null,
+    created_at timestamptz not null default now()
+);
+create index if not exists food_photos_food on food_photos (food_id, position);
+-- 한 장만 넣던 때의 사진을 옮긴다. 이 표를 모르는 버전으로 되돌린 동안 대표 사진을 바꾸거나 뺐으면, 파일이 없어진 첫 장을 버리고 맞춘다.
+delete from food_photos p using food_items f, (select distinct on (food_id) food_id, id from food_photos order by food_id, position, id) cover
+    where p.id = cover.id and f.id = cover.food_id and f.photo_id is distinct from cover.id;
+insert into food_photos (id, food_id, position, width, height, bytes)
+    select f.photo_id, f.id, coalesce((select min(p.position) from food_photos p where p.food_id = f.id), 1) - 1, f.photo_width, f.photo_height, coalesce(f.photo_bytes, 0)
+    from food_items f where f.photo_id is not null and f.photo_width is not null and f.photo_height is not null on conflict do nothing;
+update food_items f set photo_id = cover.id, photo_width = cover.width, photo_height = cover.height, photo_bytes = cover.bytes
+    from (select distinct on (food_id) * from food_photos order by food_id, position, id) cover where f.id = cover.food_id and f.photo_id is null;
+
+-- 먹은 음식에 단 댓글. 글, 별점, 음성 가운데 하나는 있다. liked는 댓글 쓴 사람의 상대가 켠 하트다.
+create table if not exists food_comments (
+    id uuid primary key default gen_random_uuid(),
+    food_id uuid not null references food_items(id) on delete cascade,
+    user_id uuid not null references users(id) on delete cascade,
+    body text not null default '',
+    rating numeric(2, 1) check (rating between 0.5 and 5 and rating * 2 = trunc(rating * 2)),
+    created_at timestamptz not null default now(),
+    edited_at timestamptz,
+    voice_id uuid,
+    voice_ms int,
+    voice_ext text check (voice_ext in ('m4a', 'webm')),
+    voice_wave bytea check (octet_length(voice_wave) between 1 and 64),
+    liked boolean not null default false
+);
+create index if not exists food_comments_food on food_comments (food_id, created_at);
 
 -- 도감 번호. 추가할 때 couples의 food_no, play_no를 하나 올려서 적고, 지운 번호는 다시 쓰지 않는다. 0이면 아직 번호를 안 붙인 것이다.
 alter table couples add column if not exists food_no int not null default 0;

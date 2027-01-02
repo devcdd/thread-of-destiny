@@ -1,5 +1,6 @@
 import type { IPlace } from "@/shared/api/types";
-import type { IPhoto } from "@/features/diary/api";
+import type { IComment, IPhoto } from "@/features/diary/api";
+import type { IRecording } from "@/features/diary/voice";
 import { request } from "@/shared/api/client";
 import type { IBucketLink } from "@/features/bucket/api";
 
@@ -29,7 +30,14 @@ export interface IFoodItem {
   eatenOn: string | null;
   /** 같이 먹은 날 모두. 최근 것부터 오고 맨 앞이 eatenOn이다. 예전 서버는 보내지 않는다 */
   eatenDays?: IEatenDay[];
+  /** 대표 사진. photos의 첫 장이다 */
   photo: IPhoto | null;
+  /** 대표 사진이 맨 앞이다. 예전 서버는 보내지 않는다 */
+  photos?: IPhoto[];
+  /** 두 사람이 저마다 마지막으로 매긴 별점의 평균. 아무도 안 매겼으면 null. 예전 서버는 보내지 않는다 */
+  rating?: number | null;
+  /** 예전 서버는 보내지 않는다 */
+  commentCount?: number;
   categories: TFoodCategory[];
   /** 먹었거나 먹으러 갈 곳. 안 골랐으면 null */
   place: IPlace | null;
@@ -107,15 +115,52 @@ export const changeFoodDays = (id: string, change: TFoodDaysChange) => {
 /** 지도에서 뽑은 음식을 다시 띄운다 */
 export const showFoodOnMap = (id: string) => request<void>(`/api/foods/${id}/shown`, { method: "PUT" });
 
-/** 사진은 한 장이라 이미 있으면 바뀐다. 원본을 그대로 보내면 서버가 줄여서 저장한다 */
-export const uploadFoodPhoto = (id: string, file: File) =>
-  request<IFoodItem>(`/api/foods/${id}/photo`, {
+/** 맨 뒤에 한 장을 더한다. 답의 마지막 사진이 방금 올린 사진이다 */
+export const addFoodPhoto = (id: string, file: File) =>
+  request<IFoodItem>(`/api/foods/${id}/photos`, {
     method: "POST",
     body: file,
     headers: { "Content-Type": file.type || "application/octet-stream" },
   });
 
-export const deleteFoodPhoto = (id: string) => request<IFoodItem>(`/api/foods/${id}/photo`, { method: "DELETE" });
+export const removeFoodPhoto = (id: string, photoId: string) => request<IFoodItem>(`/api/foods/${id}/photos/${photoId}`, { method: "DELETE" });
+
+/** 맨 앞 사진이 대표 사진이 된다. 그사이 상대가 더한 사진처럼 photoIds에 없는 것은 뒤에 남는다 */
+export const orderFoodPhotos = (id: string, photoIds: string[]) =>
+  request<IFoodItem>(`/api/foods/${id}/photos/order`, { method: "PUT", body: JSON.stringify({ photoIds }) });
+
+/** 먹은 음식에 단 댓글. 글, 별점, 음성 가운데 하나는 있다 */
+export interface IFoodComment extends IComment {
+  /** 0.5부터 5까지 0.5점씩. 안 매겼으면 null */
+  rating: number | null;
+}
+
+/** 먼저 단 것부터 온다 */
+export const listFoodComments = (foodId: string) => request<{ comments: IFoodComment[] }>(`/api/foods/${foodId}/comments`);
+
+export interface IFoodCommentInput {
+  body: string;
+  rating: number | null;
+}
+
+/** 별점을 매겼으면 body가 비어 있어도 된다 */
+export const addFoodComment = (foodId: string, input: IFoodCommentInput) =>
+  request<IFoodComment>(`/api/foods/${foodId}/comments`, { method: "POST", body: JSON.stringify(input) });
+
+export const addFoodVoiceComment = (foodId: string, { blob, durationMs, wave }: IRecording, rating: number | null) =>
+  request<IFoodComment>(
+    `/api/foods/${foodId}/comments/voice?${new URLSearchParams({ ms: String(Math.round(durationMs)), ...(wave && { wave }), ...(rating !== null && { rating: String(rating) }) })}`,
+    { method: "POST", body: blob, headers: { "Content-Type": blob.type || "application/octet-stream" } },
+  );
+
+/** 내 댓글만 고친다. 음성 댓글은 별점만 바뀐다 */
+export const updateFoodComment = (id: string, input: IFoodCommentInput) =>
+  request<IFoodComment>(`/api/food-comments/${id}`, { method: "PUT", body: JSON.stringify(input) });
+
+export const deleteFoodComment = (id: string) => request<void>(`/api/food-comments/${id}`, { method: "DELETE" });
+
+export const setFoodCommentLike = (id: string, liked: boolean, keepalive = false) =>
+  request<{ liked: boolean }>(`/api/food-comments/${id}/like`, { method: liked ? "PUT" : "DELETE", keepalive });
 
 export const createFoodCategory = (name: string) => request<IFoodCategory>("/api/food-categories", { method: "POST", body: JSON.stringify({ name }) });
 

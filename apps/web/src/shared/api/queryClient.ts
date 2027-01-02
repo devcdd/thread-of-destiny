@@ -74,6 +74,8 @@ export const queryKeys = {
   phoneEvents: (from: string, to: string, calendarIds: string[]) => ["phone-calendar", "events", from, to, calendarIds] as const,
   bucket: ["bucket"] as const,
   foods: ["foods"] as const,
+  // 댓글이 바뀌면 카드의 댓글 수와 평균 별점도 바뀌어서, foods를 다시 받을 때 같이 받게 그 밑에 둔다.
+  foodComments: (foodId: string) => ["foods", foodId, "comments"] as const,
   plays: ["plays"] as const,
   balance: ["balance"] as const,
   chat: ["chat"] as const,

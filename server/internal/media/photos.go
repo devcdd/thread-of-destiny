@@ -146,7 +146,7 @@ const orphanPhotoMinAge = time.Hour
 func (a *Service) SweepPhotos(ctx context.Context) error {
 	removed, err := SweepDir(a.Cfg.PhotoDir, photoFileOnDisk, a.Now(), a.idsIn(ctx, `select id::text from entry_photos where id = any($1::uuid[])
 		union all select id::text from draft_photos where id = any($1::uuid[])
-		union all select photo_id::text from food_items where photo_id = any($1::uuid[])
+		union all select id::text from food_photos where id = any($1::uuid[])
 		union all select photo_id::text from play_items where photo_id = any($1::uuid[])
 		union all select photo_id::text from bucket_items where photo_id = any($1::uuid[])
 		union all select id::text from booth_sheets where id = any($1::uuid[])

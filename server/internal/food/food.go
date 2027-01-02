@@ -14,7 +14,6 @@ import (
 
 	"thread-of-destiny/server/internal/core"
 	"thread-of-destiny/server/internal/httpx"
-	"thread-of-destiny/server/internal/imaging"
 	"thread-of-destiny/server/internal/media"
 )
 
@@ -41,8 +40,13 @@ type FoodItem struct {
 	// 가장 최근에 같이 먹은 날(YYYY-MM-DD). 아직 안 먹었으면 null
 	EatenOn *string `json:"eatenOn"`
 	// 같이 먹은 날을 최근 것부터 하루에 하나씩. 아직 안 먹었으면 비어 있다.
-	EatenDays []EatenDay   `json:"eatenDays"`
-	Photo     *media.Photo `json:"photo"`
+	EatenDays []EatenDay `json:"eatenDays"`
+	// 대표 사진. Photos의 첫 장이고, 사진이 없으면 null
+	Photo  *media.Photo  `json:"photo"`
+	Photos []media.Photo `json:"photos"`
+	// 두 사람이 저마다 마지막으로 매긴 별점의 평균. 아무도 안 매겼으면 null
+	Rating       *float64 `json:"rating"`
+	CommentCount int      `json:"commentCount"`
 	// FoodCategories 가운데 고른 것 뒤에, 직접 추가한 카테고리의 id가 추가한 순서대로 온다.
 	Categories []string `json:"categories"`
 	// 먹었거나 먹으러 갈 곳. 안 골랐으면 null
@@ -56,13 +60,14 @@ type FoodItem struct {
 // 버킷리스트는 returning에도 쓸 수 있게 join 대신 하위 질의로 읽는다. bucket_items_food_key가 음식마다 하나만 있게 막는다.
 const foodCols = `f.id::text, f.author_id::text, f.no, f.name, f.memo, f.created_at, f.updated_at, f.eaten_on::text,
 	(select coalesce(json_agg(json_build_object('day', d.day::text, 'time', to_char(d.eaten_time, 'HH24:MI'), 'by', d.checked_by::text, 'at', d.checked_at) order by d.day desc), '[]') from food_eaten_days d where d.food_id = f.id),
-	f.photo_id::text, f.photo_width, f.photo_height, f.categories || f.custom_categories::text[], f.place_label, f.place_address, f.place_lat, f.place_lng, f.map_hidden,
+	(select coalesce(json_agg(json_build_object('id', p.id::text, 'width', p.width, 'height', p.height) order by p.position, p.id), '[]') from food_photos p where p.food_id = f.id),
+	(select avg(x.rating)::double precision from (select distinct on (c.user_id) c.rating from food_comments c where c.food_id = f.id and c.rating is not null order by c.user_id, c.created_at desc, c.id) x),
+	(select count(*) from food_comments c where c.food_id = f.id),
+	f.categories || f.custom_categories::text[], f.place_label, f.place_address, f.place_lat, f.place_lng, f.map_hidden,
 	(select b.id::text from bucket_items b where b.food_id = f.id), (select b.title from bucket_items b where b.food_id = f.id),
 	coalesce((select b.done_at is not null from bucket_items b where b.food_id = f.id), false), (select b.photo_id::text from bucket_items b where b.food_id = f.id)`
 
 type foodScanned struct {
-	photoID             *string
-	width, height       *int
 	placeLabel, address *string
 	lat, lng            *float64
 	bucketID, bucket    *string
@@ -71,7 +76,7 @@ type foodScanned struct {
 }
 
 func foodDest(f *FoodItem, x *foodScanned) []any {
-	return []any{&f.ID, &f.AuthorID, &f.No, &f.Name, &f.Memo, &f.CreatedAt, &f.UpdatedAt, &f.EatenOn, &f.EatenDays, &x.photoID, &x.width, &x.height, &f.Categories, &x.placeLabel, &x.address, &x.lat, &x.lng, &f.MapHidden, &x.bucketID, &x.bucket, &x.bucketDone, &x.bucketPhotoID}
+	return []any{&f.ID, &f.AuthorID, &f.No, &f.Name, &f.Memo, &f.CreatedAt, &f.UpdatedAt, &f.EatenOn, &f.EatenDays, &f.Photos, &f.Rating, &f.CommentCount, &f.Categories, &x.placeLabel, &x.address, &x.lat, &x.lng, &f.MapHidden, &x.bucketID, &x.bucket, &x.bucketDone, &x.bucketPhotoID}
 }
 
 // scanFood는 foodCols 뒤에 더 고른 열이 있으면 extra에 받는다.
@@ -87,10 +92,11 @@ func scanFood(row pgx.Row, extra ...any) (FoodItem, error) {
 	if x.bucketID != nil && x.bucket != nil {
 		f.Bucket = &core.LinkedBucket{ID: *x.bucketID, Title: *x.bucket, Done: x.bucketDone, ThumbURL: media.ThumbURLOf(x.bucketPhotoID)}
 	}
-	if x.photoID != nil && x.width != nil && x.height != nil {
-		p := media.Photo{ID: *x.photoID, Width: *x.width, Height: *x.height}
-		p.URL, p.ThumbURL = media.PhotoURLs(p.ID)
-		f.Photo = &p
+	for i := range f.Photos {
+		f.Photos[i].URL, f.Photos[i].ThumbURL = media.PhotoURLs(f.Photos[i].ID)
+	}
+	if len(f.Photos) > 0 {
+		f.Photo = &f.Photos[0]
 	}
 	return f, nil
 }
@@ -328,90 +334,41 @@ func foodError(err error) error {
 	return httpx.NotFound(err, foodNotFound)
 }
 
-// DELETE /api/foods/{id} — 지우고 상대에게 알린다.
+// DELETE /api/foods/{id} — 사진과 댓글까지 지우고 상대에게 알린다.
 func (a *Service) HandleDeleteFood(w http.ResponseWriter, r *http.Request) error {
-	var (
-		photoID *string
-		removed core.PushedItem
-	)
-	u := core.CurrentUser(r)
-	err := a.DB.QueryRow(r.Context(), `delete from food_items where id::text = $1 and couple_id = $2 returning photo_id::text, id::text, name`,
-		r.PathValue("id"), u.CoupleID).Scan(&photoID, &removed.ID, &removed.Name)
-	if err != nil {
-		return foodError(err)
-	}
-	if photoID != nil {
-		a.Media.RemovePhotoFiles(*photoID)
-	}
-	a.queuePush(r.Context(), u, core.ItemPush{ID: removed.ID, Removed: &removed})
-	return httpx.NoContent(w)
-}
-
-// POST /api/foods/{id}/photo — 본문은 사진 원본 바이트 그대로다. 사진은 한 장이라 이미 있으면 바꾼다.
-func (a *Service) HandlePutFoodPhoto(w http.ResponseWriter, r *http.Request) error {
-	ctx := r.Context()
-	id, u := r.PathValue("id"), core.CurrentUser(r)
-	// 20MB를 다 받고 변환까지 한 뒤에 막으면 아까워서, 음식이 있는지와 먹었는지 먼저 본다.
-	var eaten bool
-	err := a.DB.QueryRow(ctx, `select eaten_on is not null from food_items where id::text = $1 and couple_id = $2`, id, u.CoupleID).Scan(&eaten)
-	if err != nil {
-		return httpx.NotFound(err, foodNotFound)
-	}
-	// 사진은 같이 먹은 기록이라 아직 안 먹은 음식에는 넣지 않는다.
-	if !eaten {
-		return httpx.Error(http.StatusBadRequest, "먹은 음식에만 사진을 넣을 수 있어요")
-	}
-	processed, err := a.Media.ReceivePhoto(w, r, imaging.GradeFood)
-	if err != nil {
-		return err
-	}
-
+	ctx, id, u := r.Context(), r.PathValue("id"), core.CurrentUser(r)
 	tx, err := a.DB.Begin(ctx)
 	if err != nil {
 		return err
 	}
 	defer tx.Rollback(ctx)
-	var (
-		oldPhotoID *string
-		fields     string
-	)
-	item, err := scanFood(tx.QueryRow(ctx, `update food_items f set photo_id = gen_random_uuid(), photo_width = $3, photo_height = $4, photo_bytes = $5, updated_at = now()
-		from (select f.id, f.photo_id, `+foodFields+` as fields from food_items f where f.id::text = $1 and f.couple_id = $2 for update) old
-		where f.id = old.id returning `+foodCols+`, old.photo_id::text, old.fields`,
-		id, u.CoupleID, processed.Width, processed.Height, processed.Size()), &oldPhotoID, &fields)
-	if err != nil {
-		return foodError(err)
-	}
-	if err := a.Media.WritePhotoFiles(item.Photo.ID, processed); err != nil {
+	if _, _, _, err := lockFood(ctx, tx, id, u); err != nil {
 		return err
+	}
+	// 사진과 댓글 행은 음식과 함께 지워져서 파일 이름을 먼저 챙긴다.
+	photoRows, err := tx.Query(ctx, `select id::text from food_photos where food_id::text = $1`, id)
+	if err != nil {
+		return err
+	}
+	photoIDs, err := pgx.CollectRows(photoRows, pgx.RowTo[string])
+	if err != nil {
+		return err
+	}
+	voices, err := media.CollectVoiceFiles(tx.Query(ctx, `select voice_id::text, voice_ext from food_comments where food_id::text = $1 and voice_id is not null`, id))
+	if err != nil {
+		return err
+	}
+	var removed core.PushedItem
+	if err := tx.QueryRow(ctx, `delete from food_items where id::text = $1 returning id::text, name`, id).Scan(&removed.ID, &removed.Name); err != nil {
+		return foodError(err)
 	}
 	if err := tx.Commit(ctx); err != nil {
-		a.Media.RemovePhotoFiles(item.Photo.ID)
 		return err
 	}
-	if oldPhotoID != nil {
-		a.Media.RemovePhotoFiles(*oldPhotoID)
+	for _, photoID := range photoIDs {
+		a.Media.RemovePhotoFiles(photoID)
 	}
-	a.queuePush(r.Context(), u, core.ItemPush{ID: item.ID, EditedFrom: fields})
-	return httpx.WriteJSON(w, http.StatusOK, item)
-}
-
-// DELETE /api/foods/{id}/photo
-func (a *Service) HandleDeleteFoodPhoto(w http.ResponseWriter, r *http.Request) error {
-	var (
-		oldPhotoID *string
-		fields     string
-	)
-	u := core.CurrentUser(r)
-	item, err := scanFood(a.DB.QueryRow(r.Context(), `update food_items f set photo_id = null, photo_width = null, photo_height = null, photo_bytes = null, updated_at = now()
-		from (select f.id, f.photo_id, `+foodFields+` as fields from food_items f where f.id::text = $1 and f.couple_id = $2 for update) old
-		where f.id = old.id returning `+foodCols+`, old.photo_id::text, old.fields`, r.PathValue("id"), u.CoupleID), &oldPhotoID, &fields)
-	if err != nil {
-		return foodError(err)
-	}
-	if oldPhotoID != nil {
-		a.Media.RemovePhotoFiles(*oldPhotoID)
-	}
-	a.queuePush(r.Context(), u, core.ItemPush{ID: item.ID, EditedFrom: fields})
-	return httpx.WriteJSON(w, http.StatusOK, item)
+	a.Media.RemoveVoiceFiles(voices)
+	a.queuePush(ctx, u, core.ItemPush{ID: removed.ID, Removed: &removed})
+	return httpx.NoContent(w)
 }

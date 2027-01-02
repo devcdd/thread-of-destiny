@@ -10,7 +10,7 @@ import (
 // foodFields는 고쳤을 때 상대에게 알릴 항목들이다.
 const foodFields = `json_build_array(json_build_array('이름', f.name), json_build_array('카테고리', f.categories || f.custom_categories::text[]),
 	json_build_array('먹은 날', (select json_agg(json_build_array(d.day, d.eaten_time) order by d.day) from food_eaten_days d where d.food_id = f.id)),
-	json_build_array('장소', json_build_array(f.place_label, f.place_address, f.place_lat, f.place_lng)), json_build_array('메모', f.memo), json_build_array('` + core.PhotoField + `', f.photo_id))::text`
+	json_build_array('장소', json_build_array(f.place_label, f.place_address, f.place_lat, f.place_lng)), json_build_array('메모', f.memo), json_build_array('` + core.PhotoField + `', (select json_agg(p.id order by p.position, p.id) from food_photos p where p.food_id = f.id)))::text`
 
 // queuePush는 추가했거나 먹은 날을 적었거나 고친 음식을 모았다가 상대에게 알린다.
 func (a *Service) queuePush(ctx context.Context, u core.User, push core.ItemPush) {

@@ -1,13 +1,53 @@
 import type { IBucketLink } from "@/features/bucket/api";
 import type { IUser } from "@/shared/api/types";
-import { koreanDayOf } from "@/shared/lib/dates";
+import { formatClock, koreanDayOf } from "@/shared/lib/dates";
 import { compareBySort, compareText, type TDexSort } from "@/shared/lib/dexSort";
-import { josa } from "@/shared/lib/josa";
-import type { IEatenDay, IFoodCategory, IFoodItem, TFoodCategory, TFoodDaysChange } from "./api";
+import { josa, quotedJosa } from "@/shared/lib/josa";
+import { removalText } from "@/shared/lib/removalText";
+import type { IEatenDay, IFoodCategory, IFoodInput, IFoodItem, TFoodCategory, TFoodDaysChange } from "./api";
 
 export interface INumberedFood extends IFoodItem {
   no: number;
 }
+
+/** 먹은 음식의 게시글 주소 */
+export const foodPostPath = (id: string) => `/gifts/foods/${id}`;
+
+/** 한 항목만 고쳐서 저장할 때 나머지 항목을 지금 값 그대로 채운다 */
+export const foodInputOf = (food: IFoodItem): IFoodInput => {
+  const days = eatenDaysOf(food);
+  return {
+    name: food.name,
+    memo: food.memo,
+    eatenOn: food.eatenOn,
+    eatenDays: days.map(each => each.day),
+    eatenTimes: Object.fromEntries(days.flatMap(({ day, time }) => (time ? [[day, time] as const] : []))),
+    categories: food.categories,
+    place: food.place,
+  };
+};
+
+/** 게시글에 적는 먹은 날. "12월 31일 오후 7:30 외 2번"처럼 가장 최근 날만 적는다 */
+export const eatenDaysCaption = (food: Pick<IFoodItem, "eatenOn" | "eatenDays">, today: string) => {
+  const [latest, ...earlier] = eatenDaysOf(food);
+  if (!latest) return "";
+  return [formatEatenDay(latest.day, today), latest.time && formatClock(latest.time), earlier.length > 0 && `외 ${earlier.length}번`].filter(Boolean).join(" ");
+};
+
+/** 지워질 먹은 날. 뒤에 "지워져요"가 온다 */
+export const eatenDaysText = (food: Pick<IFoodItem, "eatenOn" | "eatenDays">, today: string) => {
+  const days = eatenDaysOf(food);
+  return days.length > 3 ? `${days.length}개가 모두` : `${days.map(each => formatEatenDay(each.day, today)).join(", ")}이`;
+};
+
+/** 음식을 지우기 전에 묻는 말 */
+export const foodRemovalText = (food: IFoodItem) =>
+  [
+    removalText([food.eatenOn !== null && "먹은 날", food.photo !== null && "사진", food.memo !== "" && "메모", food.place !== null && "장소", Boolean(food.commentCount) && "댓글"]),
+    food.bucket && `이은 버킷리스트 ${quotedJosa(food.bucket.title, "은", "는")} 남아요.`,
+  ]
+    .filter(Boolean)
+    .join(" ");
 
 /** 서버가 번호를 보내지 않으면 추가한 순서로 붙인다. 걸러 보는 중에도 바뀌지 않게, 거르기 전의 전체 목록을 넘긴다 */
 export const numberFoods = (items: IFoodItem[]): INumberedFood[] => items.map((item, index) => ({ ...item, no: item.no ?? index + 1 }));

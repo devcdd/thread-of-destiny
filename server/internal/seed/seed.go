@@ -567,5 +567,12 @@ func seedFoods(ctx context.Context, tx pgx.Tx, coupleID string, ids map[string]s
 			}
 		}
 	}
+	// 가장 최근에 먹은 음식에 두 사람의 댓글과 별점을 하나씩 둔다.
+	if _, err := tx.Exec(ctx, `insert into food_comments (food_id, user_id, body, rating, created_at)
+		select f.id, c.user_id::uuid, c.body, c.rating, c.at from (select id from food_items where couple_id = $1 and eaten_on is not null order by eaten_on desc, no desc limit 1) f,
+			(values ($2, '남김없이 다 먹었다. 또 먹자', 4.5, $4::timestamptz - interval '2 hours'), ($3, '다음엔 두 개 시키자', 4, $4::timestamptz - interval '1 hour')) c(user_id, body, rating, at)`,
+		coupleID, ids["female"], ids["male"], now); err != nil {
+		return err
+	}
 	return nil
 }

@@ -14,6 +14,7 @@ export const FoodCategoryRow = ({
   value,
   onChange,
   onAdd,
+  startsOpen = false,
 }: {
   /** 버킷리스트 폼처럼 다른 카테고리와 같이 있으면 무엇의 카테고리인지 적는다 */
   title?: string;
@@ -22,8 +23,10 @@ export const FoodCategoryRow = ({
   onChange: (next: TFoodCategory[]) => void;
   /** 카테고리를 직접 추가하는 창을 연다. 추가할 수 없는 사람이면 넘기지 않는다 */
   onAdd?: () => void;
+  /** 카테고리만 고치는 창처럼 펼친 채로 시작하려면 켠다 */
+  startsOpen?: boolean;
 }) => {
-  const [isOpen, setIsOpen] = useState(false);
+  const [isOpen, setIsOpen] = useState(startsOpen);
   const panelId = useId();
   const picked = options.filter(({ id }) => value.includes(id));
   return (

@@ -55,6 +55,8 @@ export type TRoute =
   | { name: "gift-box"; item?: string }
   | { name: "gift-shop"; pass?: true }
   | { name: "foods"; item?: string }
+  | { name: "food"; id: string; comment?: string }
+  | { name: "food-edit"; id: string }
   | { name: "plays"; item?: string }
   | { name: "booth"; sheet?: string }
   | { name: "booth-new"; edit?: string; jam?: string; preset?: string; draft?: string }
@@ -170,6 +172,11 @@ export const parseRoute = (url: string): TRoute => {
   if (path === "/gifts/box") return { name: "gift-box", ...validItem };
   if (path === "/gifts/shop") return { name: "gift-shop", ...(params.get("view") === "pass" ? { pass: true as const } : {}) };
   if (path === "/gifts/foods") return { name: "foods", ...validItem };
+  const foodPath = /^\/gifts\/foods\/([0-9a-f-]{36})(\/edit)?\/?$/.exec(path);
+  if (foodPath) {
+    const comment = idOf("comment");
+    return foodPath[2] ? { name: "food-edit", id: foodPath[1]! } : { name: "food", id: foodPath[1]!, ...(comment ? { comment } : {}) };
+  }
   if (path === "/gifts/plays") return { name: "plays", ...validItem };
   const sheet = idOf("sheet");
   if (path === "/gifts/booth") return { name: "booth", ...(sheet ? { sheet } : {}) };
@@ -294,6 +301,16 @@ export const goUpTo = (path: string) => {
   if (!isChatPath(path) || chat === undefined || chat >= historyDepth()) return replaceUpward(path);
   markUpward(path);
   navigate(path);
+};
+
+/**
+ * 방금 지운 것을 고치던 화면에서, 밑에 쌓인 그것의 화면(parent)까지 한 번에 닫는다. 하나씩 닫으면 지워진 화면이 잠깐 보인다.
+ * parent가 바로 밑에 없거나 그 밑에 아무것도 없으면 fallback을 연다
+ */
+export const closeWithParent = (parent: string, fallback: string) => {
+  if (underPath()?.split("?")[0] !== parent) return replaceUpward(fallback);
+  if (historyDepth() >= 2) return history.go(-2);
+  rewindTo(0, fallback);
 };
 
 // 탭 첫 화면을 떠날 때의 스크롤. 다른 탭에 다녀와 그 첫 화면을 새로 그릴 때 되살린다.

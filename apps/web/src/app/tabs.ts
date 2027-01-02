@@ -6,7 +6,7 @@ export type TTabPath = "/" | "/calendar" | "/decide" | "/gifts";
 export const activeTabOf = (route: TRoute): TTabPath => {
   if (route.name === "calendar" || route.name === "calendar-new" || route.name === "calendar-edit") return "/calendar";
   if (["chat", "decide", "decide-new", "balance", "question"].includes(route.name)) return "/decide";
-  if (["gifts", "gift-box", "gift-shop", "foods", "plays", "booth", "booth-new", "booth-jam", "bucket", "pet", "pet-meet", "settings", "stats", "stats-entries", "stats-answers", "stats-photos", "stats-voices", "map"].includes(route.name)) return "/gifts";
+  if (["gifts", "gift-box", "gift-shop", "foods", "food", "food-edit", "plays", "booth", "booth-new", "booth-jam", "bucket", "pet", "pet-meet", "settings", "stats", "stats-entries", "stats-answers", "stats-photos", "stats-voices", "map"].includes(route.name)) return "/gifts";
   return "/";
 };
 

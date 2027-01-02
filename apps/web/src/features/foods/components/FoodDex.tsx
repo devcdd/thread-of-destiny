@@ -9,12 +9,15 @@ import {
   arrangeFoods,
   countFoods,
   eatenDaysOf,
+  eatenDaysText,
   filterFoodsByCategories,
   findFoodNamed,
   FOOD_EATEN_FILTERS,
   foodFilterLabel,
   foodsCaption,
   foodNameKey,
+  foodPostPath,
+  foodRemovalText,
   formatCardDay,
   formatEatenDay,
   linkedBucketLabel,
@@ -34,23 +37,18 @@ import { hasPremiumLevel } from "@/shared/lib/premium";
 import {
   useChangeFoodDaysMutation,
   useDeleteFoodMutation,
-  useDeleteFoodPhotoMutation,
   useSaveFoodMutation,
   useShowFoodOnMapMutation,
-  useUploadFoodPhotoMutation,
 } from "@/features/foods/mutations";
+import { photosOf } from "@/features/foods/photos";
 import { useFoodCategoryOptions, useFoods } from "@/features/foods/queries";
+import { useFoodPhotos } from "@/features/foods/useFoodPhotos";
 import { useSetBucketDoneMutation } from "@/features/bucket/mutations";
 import { useDiscardConfirm } from "@/shared/hooks/useDiscardConfirm";
 import { useFocusItem } from "@/shared/hooks/useFocusItem";
-import { usePickedPhoto } from "@/shared/hooks/usePickedPhoto";
 import { useSessionState } from "@/shared/hooks/useSessionState";
 import { navigate } from "@/app/router";
-import { removalText } from "@/shared/lib/removalText";
-import { FOOD_PHOTO_SIDE } from "@/shared/lib/resizePhoto";
 import { ImageViewer } from "@/shared/ui/ImageViewer";
-import { PhotoField } from "@/shared/ui/PhotoField";
-import { PhotoSwapViewer } from "@/shared/ui/PhotoSwapViewer";
 import { LinkedNote } from "@/shared/ui/LinkedNote";
 import { PlaceField } from "@/features/map/components/PlaceField";
 import { usePendingPlace } from "@/features/map/pendingPlace";
@@ -67,6 +65,9 @@ import { readFilterTags } from "@/shared/lib/filterTags";
 import { useFoodSort } from "@/shared/lib/settings";
 import { BucketIcon } from "@/features/bucket/components/BucketIcon";
 import { EatenDayRows } from "./EatenDayRows";
+import { FOOD_MEMO_MAX, FOOD_NAME_MAX } from "./FoodFieldDialog";
+import { FoodPhotoPicker } from "./FoodPhotoPicker";
+import { RatingLabel } from "./StarRating";
 import { FoodCategoryEditor } from "./FoodCategoryEditor";
 import { FoodCategoryManager } from "./FoodCategoryManager";
 import { FoodCategoryRow } from "./FoodCategoryRow";
@@ -79,10 +80,6 @@ import { DexSummary } from "@/shared/ui/DexSummary";
 import { errorText } from "@/shared/lib/errorText";
 import { isChangedSince } from "@/shared/lib/updatedAt";
 
-// 서버의 foodNameMaxRunes, foodMemoMaxRunes와 맞춘다.
-const NAME_MAX = 30;
-const MEMO_MAX = 100;
-
 const goBack = goBackOr("/gifts");
 
 interface IColors {
@@ -94,12 +91,6 @@ interface IColors {
 const EATEN_BADGE = "rounded-full bg-[#3a7f42] font-bold whitespace-nowrap text-white";
 
 const foodElementId = (id: string) => `food-${id}`;
-
-/** 지워질 먹은 날. 뒤에 "지워져요"가 온다 */
-const eatenDaysText = (food: IFoodItem, today: string) => {
-  const days = eatenDaysOf(food);
-  return days.length > 3 ? `${days.length}개가 모두` : `${days.map(each => formatEatenDay(each.day, today)).join(", ")}이`;
-};
 
 const showFoodPlace = (food: IFoodItem) => navigate(`/settings/map?food=${food.id}`);
 
@@ -139,10 +130,10 @@ export const FoodDex = ({
   const [editing, setEditing] = useState<{ food: IFoodItem | null; eatenAt?: TEatenAt }>();
   const [isPicking, setIsPicking] = useState(false);
   const [isManagingCategories, setIsManagingCategories] = useState(false);
-  // 카드에서 사진만 눌러 크게 보는 음식. 사진을 바꾸면 새 사진이 보이게 id로 들고 목록에서 다시 찾는다.
+  // 먹을 음식의 카드에서 사진만 눌러 크게 보는 음식
   const [viewingPhotoId, setViewingPhotoId] = useState<string>();
   const viewingFood = items?.find(food => food.id === viewingPhotoId);
-  const swapPhotoMutation = useUploadFoodPhotoMutation();
+  const [viewingIndex, setViewingIndex] = useState(0);
   const partnerName = me.partner?.nickname ?? "상대";
   const numbered = useMemo(() => items && numberFoods(items), [items]);
   const counts = countFoods(items ?? []);
@@ -204,6 +195,16 @@ export const FoodDex = ({
         .then(() => toast("되돌렸어요"))
         .catch(fail);
     });
+  };
+  // 먹은 음식은 게시글로 열고, 먹을 음식은 수정 창을 바로 연다. 창을 연 채 화면을 옮기면 앱이 팝업이 떠 있다고 봐서 먼저 닫는다.
+  const openFood = (food: IFoodItem, eatenAt?: TEatenAt) => {
+    if (food.eatenOn === null || eatenAt) {
+      setEditing({ food, eatenAt });
+      return;
+    }
+    setEditing(undefined);
+    setIsPicking(false);
+    navigate(foodPostPath(food.id));
   };
   // 묻는 사이에 상대가 날을 고쳐서 막혔으면 창에도 바뀐 날을 보여 준다. 그대로 두면 다시 눌러도 옛 날을 보내서 계속 막힌다.
   const uncheckAsked = async (food: IFoodItem) => {
@@ -342,8 +343,11 @@ export const FoodDex = ({
                   author={food.authorId === me.user.id ? { mine: colors.mine } : { partner: colors.partner }}
                   authorLabel={food.authorId === me.user.id ? "내가 추가함" : `${josa(partnerName, "이", "가")} 추가함`}
                   isToggling={daysMutation.isPending && daysMutation.variables.id === food.id}
-                  onOpen={() => setEditing({ food })}
-                  onViewPhoto={() => setViewingPhotoId(food.id)}
+                  onOpen={() => openFood(food)}
+                  onViewPhoto={() => {
+                    setViewingIndex(0);
+                    setViewingPhotoId(food.id);
+                  }}
                   onToggleEaten={() => toggleEaten(food)}
                 />
               </li>
@@ -361,7 +365,7 @@ export const FoodDex = ({
           items={numbered}
           categoryOptions={categoryOptions}
           initialCategories={filterIds}
-          onOpen={food => setEditing({ food })}
+          onOpen={food => openFood(food)}
           onShowPlace={showPlace}
           onClose={() => setIsPicking(false)}
         />
@@ -424,24 +428,12 @@ export const FoodDex = ({
           onClose={() => setUnchecking(undefined)}
         />
       )}
-      {/* 서버가 먹은 음식에만 사진을 받아서, 먹을 음식에 남은 사진은 바꾸는 버튼 없이 보기만 한다. */}
-      {viewingFood?.photo && viewingFood.eatenOn === null && (
+      {viewingFood?.photo && (
         <ImageViewer
-          images={[{ id: viewingFood.photo.id, url: viewingFood.photo.url, fileName: `운명의실-${viewingFood.name}.jpg` }]}
-          index={0}
+          images={photosOf(viewingFood).map(({ id, url }) => ({ id, url, fileName: `운명의실-${viewingFood.name}.jpg` }))}
+          index={Math.min(viewingIndex, photosOf(viewingFood).length - 1)}
           title={viewingFood.name}
-          onClose={() => setViewingPhotoId(undefined)}
-        />
-      )}
-      {viewingFood?.photo && viewingFood.eatenOn !== null && (
-        <PhotoSwapViewer
-          image={{ id: viewingFood.photo.id, url: viewingFood.photo.url, fileName: `운명의실-${viewingFood.name}.jpg` }}
-          title={viewingFood.name}
-          side={FOOD_PHOTO_SIDE}
-          doneText="사진을 바꿨어요"
-          tooBigText="사진은 한 장에 20MB까지 올릴 수 있어요."
-          isUploading={swapPhotoMutation.isPending}
-          onUpload={file => swapPhotoMutation.mutateAsync({ id: viewingFood.id, file })}
+          onIndexChange={setViewingIndex}
           onClose={() => setViewingPhotoId(undefined)}
         />
       )}
@@ -454,7 +446,7 @@ export const FoodDex = ({
           items={numbered ?? []}
           me={me}
           isSuper={isSuper}
-          onOpen={(food, eatenAt) => setEditing({ food, eatenAt })}
+          onOpen={openFood}
           onClose={() => setEditing(undefined)}
           onShowPlace={showPlace}
           onShowBucket={bucket => {
@@ -469,7 +461,7 @@ export const FoodDex = ({
   );
 };
 
-/** 먹도감 카드 하나. 카드를 누르면 수정 창을 열고, 오른쪽 아래 체크는 창을 열지 않고 먹었는지만 바꾼다 */
+/** 먹도감 카드 하나. 카드를 누르면 먹은 음식은 게시글을, 먹을 음식은 수정 창을 열고, 오른쪽 아래 체크는 열지 않고 먹었는지만 바꾼다 */
 const FoodCard = ({
   food,
   isStale,
@@ -494,6 +486,7 @@ const FoodCard = ({
 }) => {
   const isEaten = food.eatenOn !== null;
   const times = eatenDaysOf(food).length;
+  const comments = food.commentCount ?? 0;
   const pictureClass = cx("flex aspect-square items-center justify-center overflow-hidden rounded-xl", isEaten ? "bg-[#4a9a52]/10" : "bg-ink/4");
   return (
     // 버튼 안에 버튼을 넣을 수 없어서 카드를 여는 버튼을 카드 전체에 투명하게 깔고, 사진과 체크는 그 위에 겹쳐 둔다.
@@ -523,26 +516,44 @@ const FoodCard = ({
             )}
           </span>
           {/* PersonDots가 붙이는 "나 남김" 대신 아래 글의 "추가함"으로 읽히게 숨긴다. */}
-          <span aria-hidden>
-            <PersonDots {...author} />
+          <span className="flex items-center gap-1">
+            {isEaten && typeof food.rating === "number" && <RatingLabel rating={food.rating} label="평균 별점" className="text-[0.7rem]" />}
+            <span aria-hidden>
+              <PersonDots {...author} />
+            </span>
           </span>
           <span className="sr-only">{authorLabel}</span>
         </span>
-        {food.photo ? (
+        {food.photo && !isEaten && (
+          // 아직 안 먹은 음식은 사진이 있어도 흐리게 두어 빈칸처럼 보이게 한다.
           <button type="button" aria-label={`${food.name} 사진 크게 보기`} onClick={onViewPhoto} className={cx(pictureClass, "relative z-[2] active:opacity-60")}>
-            {/* 아직 안 먹은 음식은 사진이 있어도 흐리게 두어 빈칸처럼 보이게 한다. */}
-            <img src={food.photo.thumbUrl} alt="" loading="lazy" className={cx("size-full object-cover", !isEaten && "opacity-30 grayscale")} />
-            {times > 1 && <span className={cx("absolute bottom-1 left-1 px-1.5 text-[0.7rem] leading-normal", EATEN_BADGE)}>{times}번 먹음</span>}
+            <img src={food.photo.thumbUrl} alt="" loading="lazy" className="size-full object-cover opacity-30 grayscale" />
           </button>
-        ) : (
-          <span className={pictureClass}>
-            {isEaten ? (
+        )}
+        {(!food.photo || isEaten) && (
+          <span className={cx(pictureClass, "relative")}>
+            {food.photo && (
+              <>
+                <img src={food.photo.thumbUrl} alt="" loading="lazy" className="size-full object-cover" />
+                {times > 1 && <span aria-hidden className={cx("absolute bottom-1 left-1 px-1.5 text-[0.7rem] leading-normal", EATEN_BADGE)}>{times}번 먹음</span>}
+              </>
+            )}
+            {!food.photo && isEaten && (
               <span aria-hidden className={cx("-rotate-6 px-2 py-0.5 text-[0.8rem]", EATEN_BADGE)}>
                 {times > 1 ? `${times}번 먹음` : "완료"}
               </span>
-            ) : (
+            )}
+            {!food.photo && !isEaten && (
               <span aria-hidden className="text-[2rem] leading-none font-bold text-muted/30">
                 ?
+              </span>
+            )}
+            {isEaten && comments > 0 && (
+              <span className="absolute right-1 bottom-1 flex items-center gap-0.5 rounded-full bg-black/55 px-1.5 text-[0.7rem] leading-normal font-bold text-white tabular-nums">
+                <CommentIcon />
+                <span className="sr-only">댓글 </span>
+                {comments}
+                <span className="sr-only">개</span>
               </span>
             )}
           </span>
@@ -569,6 +580,12 @@ const FoodCard = ({
     </div>
   );
 };
+
+const CommentIcon = () => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2.4} strokeLinecap="round" strokeLinejoin="round" className="size-[0.85em]" aria-hidden>
+    <path d="M4 5.5h16v11h-8.5L7 20.5v-4H4z" />
+  </svg>
+);
 
 /** 이름을 치는 동안 보여 주는, 이미 추가한 비슷한 음식. 누르면 그 음식을 연다 */
 const SimilarFoods = ({ foods, name, today, onOpen }: { foods: INumberedFood[]; name: string; today: string; onOpen: (food: INumberedFood) => void }) => (
@@ -647,8 +664,7 @@ export const FoodEditor = ({
   // 적던 메모를 다 지웠다고 칸이 사라지지 않게, 한 번 펼치면 펼친 채로 둔다.
   const [isMemoOpen, setIsMemoOpen] = useState(initial.memo !== "");
   const [error, setError] = useState<string>();
-  const { picked, isConverting, pick, unpick } = usePickedPhoto({ side: FOOD_PHOTO_SIDE, onError: setError });
-  const [isPhotoRemoved, setIsPhotoRemoved] = useState(false);
+  const photos = useFoodPhotos(item ? photosOf(item) : [], setError);
   // 먹을 음식으로 저장할 때 넣어 둔 사진도 같이 지울지. 잘못 푼 체크로 사진까지 잃지 않게 직접 켜야 지운다.
   const [dropsPhoto, setDropsPhoto] = useState(false);
   // 사진이 있는 음식은 사진을 맨 위에 보여 준다. 창을 연 뒤에 사진을 넣거나 빼도 자리가 옮겨 가지 않게 열 때 한 번만 정한다.
@@ -659,10 +675,8 @@ export const FoodEditor = ({
   const baseUpdatedAtRef = useRef(item?.updatedAt);
   const saveMutation = useSaveFoodMutation();
   const showOnMapMutation = useShowFoodOnMapMutation();
-  const uploadPhotoMutation = useUploadFoodPhotoMutation();
-  const deletePhotoMutation = useDeleteFoodPhotoMutation();
   const deleteMutation = useDeleteFoodMutation();
-  const isBusy = saveMutation.isPending || uploadPhotoMutation.isPending || deletePhotoMutation.isPending || deleteMutation.isPending;
+  const isBusy = saveMutation.isPending || photos.isSaving || deleteMutation.isPending;
   const isChangedByOther = !isBusy && isChangedSince(baseUpdatedAtRef.current, items.find(food => food.id === savedId)?.updatedAt);
   const [isConfirming, setIsConfirming] = useState(false);
   const [isViewing, setIsViewing] = useState(false);
@@ -674,23 +688,21 @@ export const FoodEditor = ({
   const isEaten = status === "eaten";
   const eatenDays = dayRows.map(row => row.day);
   const lastEatenOn = eatenDays.reduce((latest, day) => (day > latest ? day : latest), "");
-  const keptPhoto = isPhotoRemoved ? null : (item?.photo ?? null);
-  const photoUrl = picked?.url ?? keptPhoto?.url;
-  const removesPhoto = isPhotoRemoved || (!isEaten && dropsPhoto);
+  const removesPhotos = !isEaten && dropsPhoto;
   const sameNamed = findFoodNamed(items, name, savedId);
   // 이미 있는 음식을 먹은 음식으로 추가하려는 것은 또 먹은 것이라, 막지 않고 그 음식으로 넘어가 먹은 날을 더하게 한다.
   const eatenAgain = !item && isEaten ? sameNamed : undefined;
   // 고치려고 연 음식은 이름을 건드리기 전까지 비슷한 음식을 띄우지 않는다.
   const similar = name === item?.name ? [] : suggestFoods(items, name, savedId);
-  const canSave = cleanFoodName(name) !== "" && (!sameNamed || eatenAgain !== undefined) && (!isEaten || !eatenDays.includes("")) && !isBusy && !isConverting;
+  const canSave = cleanFoodName(name) !== "" && (!sameNamed || eatenAgain !== undefined) && (!isEaten || !eatenDays.includes("")) && !isBusy && !photos.isConverting;
   const areDaysDirty = status !== initial.status || dayRows.map(row => row.day + row.time).join() !== initial.dayRows.map(row => row.day + row.time).join();
   const areDetailsDirty =
     memo !== initial.memo ||
     categories.join() !== initial.categories.join() ||
     place !== initial.place ||
     pendingPlace.isWritten ||
-    picked !== undefined ||
-    removesPhoto;
+    photos.isDirty ||
+    removesPhotos;
   const isDirty = name !== initial.name || areDaysDirty || areDetailsDirty;
   const [askDiscard, discardDialog] = useDiscardConfirm(isDirty);
 
@@ -736,12 +748,12 @@ export const FoodEditor = ({
       const saved = await saveMutation.mutateAsync({ id: savedId, input, baseUpdatedAt: baseUpdatedAtRef.current });
       setSavedId(saved.id);
       baseUpdatedAtRef.current = saved.updatedAt;
-      const uploads = isEaten && picked;
       try {
-        if (uploads) baseUpdatedAtRef.current = (await uploadPhotoMutation.mutateAsync({ id: saved.id, file: picked.file })).updatedAt;
-        else if (removesPhoto && saved.photo) baseUpdatedAtRef.current = (await deletePhotoMutation.mutateAsync(saved.id)).updatedAt;
+        // 먹을 음식으로 저장하면 사진 칸이 안 보여서, 거기서 바꾼 것은 버리고 남은 사진을 지울지만 따른다.
+        const placed = isEaten ? photos.isDirty && (await photos.save(saved)) : removesPhotos && (await photos.removeSaved(saved));
+        if (placed) baseUpdatedAtRef.current = placed.updatedAt;
       } catch (reason) {
-        throw new Error(`음식은 저장했는데 사진을 ${uploads ? "올리지" : "빼지"} 못했어요. ${errorText(reason)}`);
+        throw new Error(`음식은 저장했는데 사진을 ${isEaten ? "다 바꾸지" : "빼지"} 못했어요. ${errorText(reason)}`);
       }
       const bucket = bucketToCheckWith(Boolean(item?.eatenOn), saved);
       if (bucket) setAskingBucket({ saved, bucket });
@@ -759,16 +771,7 @@ export const FoodEditor = ({
   };
 
   const photoField = isEaten && (
-    <PhotoField
-      url={photoUrl}
-      isConverting={isConverting}
-      onPick={file => void pick(file)}
-      onRemove={() => {
-        unpick();
-        setIsPhotoRemoved(true);
-      }}
-      onView={() => setIsViewing(true)}
-    />
+    <FoodPhotoPicker photos={photos} name={name.trim()} onViewingChange={setIsViewing} />
   );
 
   const linkedBucket = item?.bucket;
@@ -803,7 +806,7 @@ export const FoodEditor = ({
             <input
               autoFocus={!item}
               value={name}
-              maxLength={NAME_MAX}
+              maxLength={FOOD_NAME_MAX}
               enterKeyHint="next"
               placeholder="예: 마라탕"
               autoComplete="off"
@@ -813,7 +816,7 @@ export const FoodEditor = ({
             />
             {name !== "" && (
               <span className="pointer-events-none absolute inset-y-0 right-4 flex items-center text-[0.75rem] text-muted tabular-nums">
-                {[...name].length}/{NAME_MAX}
+                {[...name].length}/{FOOD_NAME_MAX}
               </span>
             )}
           </label>
@@ -856,7 +859,7 @@ export const FoodEditor = ({
               setStatus(next);
             }}
           />
-          {!isEaten && keptPhoto && (
+          {!isEaten && item?.photo && (
             <div className="mt-2 flex flex-col gap-1">
               <label className={cx("flex items-center gap-2 self-start text-[0.9rem]", TAP_AREA_ROW)}>
                 <input
@@ -873,7 +876,7 @@ export const FoodEditor = ({
               <p className="text-[0.8rem] break-keep text-muted">안 지우면 카드에 흐리게 남고, 먹은 음식으로 바꾸면 다시 보여요.</p>
             </div>
           )}
-          {!isEaten && picked && <p className="mt-1 text-[0.8rem] break-keep text-muted">사진은 먹은 음식에만 넣을 수 있어서 방금 고른 사진은 빠져요.</p>}
+          {!isEaten && photos.hasNew && <p className="mt-1 text-[0.8rem] break-keep text-muted">사진은 먹은 음식에만 넣을 수 있어서 방금 고른 사진은 빠져요.</p>}
         </div>
         {isEaten && <EatenDayRows rows={dayRows} me={me} canAdd={initial.status === "eaten"} onChange={setDayRows} />}
         <AddBoxes>
@@ -913,7 +916,7 @@ export const FoodEditor = ({
               <input
                 autoFocus={initial.memo === ""}
                 value={memo}
-                maxLength={MEMO_MAX}
+                maxLength={FOOD_MEMO_MAX}
                 enterKeyHint="next"
                 aria-label="한 줄 메모"
                 placeholder={isEaten ? "예: 성수동에서 30분 줄 서서 먹음" : "예: 100일 기념으로 가기"}
@@ -949,12 +952,7 @@ export const FoodEditor = ({
       {isConfirming && item && (
         <ConfirmDialog
           title="이 음식을 먹도감에서 지울까요?"
-          description={[
-            removalText([item.eatenOn !== null && "먹은 날", item.photo !== null && "사진", item.memo !== "" && "메모", item.place !== null && "장소"]),
-            linkedBucket && `이은 버킷리스트 ${quotedJosa(linkedBucket.title, "은", "는")} 남아요.`,
-          ]
-            .filter(Boolean)
-            .join(" ")}
+          description={foodRemovalText(item)}
           confirmLabel="지우기"
           workingLabel="지우는 중"
           onConfirm={() => remove(item.id)}
@@ -971,14 +969,6 @@ export const FoodEditor = ({
         />
       )}
       {discardDialog}
-      {isViewing && photoUrl && (
-        <ImageViewer
-          images={[{ id: keptPhoto?.id ?? "picked", url: photoUrl, fileName: `운명의실-${name.trim() || "먹도감"}.jpg` }]}
-          index={0}
-          title={name.trim()}
-          onClose={() => setIsViewing(false)}
-        />
-      )}
       {isAddingCategory && (
         <FoodCategoryEditor
           category={null}

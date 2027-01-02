@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 import { lockBody } from "@/shared/lib/bodyLock";
 import {
+  closeWithParent,
   dropQueryParam,
   goBackOr,
   goUpTo,
@@ -485,5 +486,31 @@ describe("isTabRoot", () => {
     expect(isTabRoot(parseRoute("/decide/balance"))).toBe(false);
     expect(isTabRoot(parseRoute("/settings"))).toBe(false);
     expect(isTabRoot(parseRoute("/gifts/bucket"))).toBe(false);
+  });
+});
+
+describe("먹도감 게시글", () => {
+  const id = "0b9c7e2a-4f1d-4c3a-9e8b-1a2b3c4d5e6f";
+  const post = `/gifts/foods/${id}`;
+
+  it("음식의 주소를 게시글과 수정하기 화면으로 나눈다", () => {
+    expect(parseRoute(post)).toEqual({ name: "food", id });
+    expect(parseRoute(`${post}?comment=${id}`)).toEqual({ name: "food", id, comment: id });
+    expect(parseRoute(`${post}?comment=nope`)).toEqual({ name: "food", id });
+    expect(parseRoute(`${post}/edit`)).toEqual({ name: "food-edit", id });
+  });
+
+  it("수정하기에서 지우면 게시글까지 닫고 그 앞 화면으로 간다", () => {
+    const history = fakeHistory(["/calendar", `${post}?comment=${id}`, `${post}/edit`]);
+    stackUnder(`${post}?comment=${id}`);
+    closeWithParent(post, "/gifts/foods");
+    expect(history.current()).toBe("/calendar");
+  });
+
+  it("게시글을 바로 연 기록이면 그 자리를 목록으로 바꾼다", () => {
+    const history = fakeHistory([post, `${post}/edit`]);
+    stackUnder(post);
+    closeWithParent(post, "/gifts/foods");
+    expect(history.current()).toBe("/gifts/foods");
   });
 });

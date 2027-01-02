@@ -23,6 +23,8 @@ import { useWorkMode } from "@/features/chat/workMode";
 import { BucketList } from "@/features/bucket/components/BucketList";
 import { DecideList } from "@/features/decide/components/DecideList";
 import { FoodDex } from "@/features/foods/components/FoodDex";
+import { FoodEdit } from "@/features/foods/components/FoodEdit";
+import { FoodPost } from "@/features/foods/components/FoodPost";
 import { PlayDex } from "@/features/plays/components/PlayDex";
 import { NewQuestion } from "@/features/questions/components/NewQuestion";
 import { QuestionDetail } from "@/features/questions/components/QuestionDetail";
@@ -133,8 +135,8 @@ const keepsScreen = (path: string) => !UNKEPT_SCREENS.has(parseRoute(path).name)
 // 연인 키우기와 만나기, 지도 화면은 화면 전체를 쓴다.
 const isFullScreenRoute = (route: TRoute) => route.name === "pet" || route.name === "pet-meet" || route.name === "map";
 
-// 네컷 만들기의 조작판은 탭 자리까지 쓴다. 소곤소곤은 채팅의 나가기 버튼으로 나가고, 안쪽 화면에서만 앱바가 다시 나오지 않게 모두 숨긴다.
-const hidesTabBarOn = (route: TRoute) => isFullScreenRoute(route) || route.name === "booth-new" || activeTabOf(route) === "/decide";
+// 네컷 만들기의 조작판과 먹도감 게시글의 댓글 칸은 탭 자리까지 쓴다. 소곤소곤은 채팅의 나가기 버튼으로 나가고, 안쪽 화면에서만 앱바가 다시 나오지 않게 모두 숨긴다.
+const hidesTabBarOn = (route: TRoute) => isFullScreenRoute(route) || route.name === "booth-new" || route.name === "food" || activeTabOf(route) === "/decide";
 
 /**
  * 앱은 상태 표시줄 밑까지 웹을 펼쳐서, 스크롤한 글이 시계 뒤로 지나가지 않게 그 자리를 덮는다. 브라우저에서는 높이가 0이다.
@@ -547,6 +549,10 @@ const AppBody = () => {
         return <GiftShopPage me={current} colors={colors} startsAtPass={route.pass} />;
       case "foods":
         return <FoodDex me={current} colors={colors} focusItemId={route.item} />;
+      case "food":
+        return <FoodPost key={route.id} id={route.id} me={current} colors={colors} focusCommentId={route.comment} />;
+      case "food-edit":
+        return <FoodEdit key={route.id} id={route.id} me={current} />;
       case "plays":
         return <PlayDex me={current} colors={colors} focusItemId={route.item} />;
       case "booth":

@@ -63,6 +63,8 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
   const screen = useRoute().name;
   // 채팅은 아래에 입력 막대가 있어서 그 위로 올린다.
   const isChat = screen === "chat";
+  // 먹도감 게시글은 아래 막대에 별점 줄이 하나 더 있다.
+  const isFoodPost = screen === "food";
   const isCovered = useIsOverlayOpen();
   // 연인 키우기와 만나기는 버튼이 화면 아래 끝까지 있어서 위쪽 나가기 버튼 줄 바로 아래에 띄운다. 창이 열려 있으면 그 자리에 창 제목이 있어서 아래에 띄운다.
   const isGame = screen === "pet" || screen === "pet-meet";
@@ -99,9 +101,11 @@ export const ToastProvider = ({ children }: { children: ReactNode }) => {
             ? "top-[calc(max(0.75rem,env(safe-area-inset-top))+3.25rem)]"
             : isChat
               ? "bottom-[calc(max(env(safe-area-inset-bottom),var(--kb,0px))+5rem)]"
-              : HAS_NATIVE_TAB_BAR
-                ? "bottom-[calc(max(1.5rem,env(safe-area-inset-bottom)+1rem)+var(--kb,0px))]"
-                : "bottom-[calc(5rem+env(safe-area-inset-bottom)+var(--kb,0px))]",
+              : isFoodPost
+                ? "bottom-[calc(max(env(safe-area-inset-bottom),var(--kb,0px))+7rem)]"
+                : HAS_NATIVE_TAB_BAR
+                  ? "bottom-[calc(max(1.5rem,env(safe-area-inset-bottom)+1rem)+var(--kb,0px))]"
+                  : "bottom-[calc(5rem+env(safe-area-inset-bottom)+var(--kb,0px))]",
           isVisible ? "translate-y-0 opacity-100" : cx("opacity-0", isAtTop ? "-translate-y-2" : "translate-y-2"),
         )}
       >

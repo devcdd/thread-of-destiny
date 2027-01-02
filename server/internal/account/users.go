@@ -336,7 +336,7 @@ func (a *Service) DeleteCoupleRecords(ctx context.Context, tx pgx.Tx, coupleID *
 		return files, err
 	}
 	// 먹도감과 놀도감, 버킷리스트, 네컷 보관함, 만나기의 사진첩, 채팅은 커플과 함께 지워져서 사진 파일 이름만 먼저 챙긴다.
-	foodRows, err := tx.Query(ctx, `select photo_id::text from food_items where couple_id = $1 and photo_id is not null
+	foodRows, err := tx.Query(ctx, `select p.id::text from food_photos p join food_items f on f.id = p.food_id where f.couple_id = $1
 		union all select photo_id::text from play_items where couple_id = $1 and photo_id is not null
 		union all select photo_id::text from bucket_items where couple_id = $1 and photo_id is not null
 		union all select id::text from booth_sheets where couple_id = $1
@@ -353,6 +353,7 @@ func (a *Service) DeleteCoupleRecords(ctx context.Context, tx pgx.Tx, coupleID *
 	files.photoIDs = append(files.photoIDs, foodPhotoIDs...)
 	files.voices, err = media.CollectVoiceFiles(tx.Query(ctx, `select c.voice_id::text, c.voice_ext from comments c join entries e on e.id = c.entry_id
 		where e.user_id::text = any($1) and c.voice_id is not null
+		union all select c.voice_id::text, c.voice_ext from food_comments c join food_items f on f.id = c.food_id where f.couple_id = $2 and c.voice_id is not null
 		union all select voice_id::text, voice_ext from chat_messages where couple_id = $2 and voice_id is not null`, owners, coupleID))
 	if err != nil {
 		return files, err

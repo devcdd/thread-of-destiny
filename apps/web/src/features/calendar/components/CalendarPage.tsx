@@ -10,9 +10,7 @@ import { useDecos, useFindNextSchedule, useFindSchedule, usePhoneCalendarStatus,
 import { useCalendar as useDiaryCalendar } from "@/features/diary/queries";
 import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
 import { useFoods } from "@/features/foods/queries";
-import { numberFoods } from "@/features/foods/foods";
-import { FoodEditor } from "@/features/foods/components/FoodDex";
-import type { TEatenAt } from "@/features/foods/eatenDayRows";
+import { foodPostPath } from "@/features/foods/foods";
 import { PlayBookIcon } from "@/features/plays/components/PlayBookIcon";
 import { PlayEditor } from "@/features/plays/components/PlayDex";
 import { isEditedInPlay } from "@/features/plays/plays";
@@ -123,7 +121,6 @@ const chipOf = (color: string): IChipPaint => ({ color: inkOf(color), background
 
 type TDialog =
   | { kind: "view"; schedule: ISchedule }
-  | { kind: "food"; id: string; eatenAt?: TEatenAt }
   | { kind: "play"; id: string }
   | { kind: "new"; day: string; endsOn?: string } | { kind: "subscribe" } | { kind: "settings" }
   | { kind: "phone"; event: IPhoneEvent } | { kind: "phoneCalendars" } | { kind: "month" } | { kind: "scan" };
@@ -278,7 +275,6 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
     const play = playOf(schedule);
     setDialog(play && isEditedInPlay(play, schedule.id, today) ? { kind: "play", id: play.id } : { kind: "view", schedule });
   };
-  const editingFood = dialog?.kind === "food" ? foodItems?.find(each => each.id === dialog.id) : undefined;
   const editingPlay = dialog?.kind === "play" ? playItems?.find(each => each.id === dialog.id) : undefined;
 
   const itemsOf = (day: string) => ({
@@ -658,7 +654,7 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
           onOpenSchedule={openSchedule}
           onOpenPhoneEvent={event => setDialog({ kind: "phone", event })}
           onSetPhonePriority={(event, isOn) => phonePriorities.set([event.id], isOn)}
-          onOpenFood={id => setDialog({ kind: "food", id })}
+          onOpenFood={id => navigate(foodPostPath(id))}
           onLeave={leaveTo}
           hasDiary={hasDiary}
           onAdd={openNew}
@@ -676,18 +672,6 @@ export const CalendarPage = ({ me, initialDay, focusScheduleId, initialSubscribe
           togetherColor={togetherText}
           authorOf={authorOf}
           onEditInPage={isPhone ? editInPage : undefined}
-          onClose={() => setDialog(undefined)}
-        />
-      )}
-      {dialog?.kind === "food" && editingFood && (
-        <FoodEditor
-          key={dialog.id}
-          item={editingFood}
-          added={dialog.eatenAt}
-          items={numberFoods(foodItems ?? [])}
-          me={me}
-          isSuper={hasPremiumLevel(user, "super")}
-          onOpen={(food, eatenAt) => setDialog({ kind: "food", id: food.id, eatenAt })}
           onClose={() => setDialog(undefined)}
         />
       )}
