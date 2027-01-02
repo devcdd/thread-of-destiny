@@ -1,4 +1,4 @@
-import { useLayoutEffect, useRef, useState, type CSSProperties, type KeyboardEvent } from "react";
+import { useLayoutEffect, useRef, useState, type CSSProperties } from "react";
 import { useQuietNote } from "@/features/account/useQuietNote";
 import { answeredOnlyNote } from "@/features/diary/answerMarks";
 import { ApiError } from "@/shared/api/client";
@@ -13,9 +13,9 @@ import { haptic } from "@/shared/lib/haptics";
 import { copyText } from "@/shared/lib/nativeApp";
 import { decodeRich, EMPTY_RICH, encodeRich, type IRichText } from "@/features/diary/richText";
 import { AsideNotice } from "./AsideNotice";
+import { COMMENT_INPUT, COMMENT_MAX_LENGTH, COMMENT_SEND_BUTTON, COMMENT_TEXTAREA, CommentMenu, CommentSendIcon, isSubmitEnter } from "./CommentParts";
 import { DraftNotice } from "./DraftNotice";
 import { AutoGrowTextarea } from "@/shared/ui/AutoGrowTextarea";
-import { IS_FINE_POINTER } from "@/shared/lib/shell";
 import { ConfirmDialog } from "@/shared/ui/ConfirmDialog";
 import { CountedTextarea } from "@/shared/ui/CountedTextarea";
 import { EntryEditor } from "./EntryEditor";
@@ -36,11 +36,10 @@ import {
 import { EntryPhotos } from "./Photos";
 import { RichText } from "./RichText";
 import { useToast } from "@/shared/ui/Toast";
-import { Avatar, Button, cx, INK_BUTTON_OFF, Modal, PokeIcon, TAP_AREA, TAP_AREA_Y, useIsOverlayOpen } from "@/shared/ui/ui";
+import { Avatar, Button, cx, Modal, PokeIcon, TAP_AREA_Y, useIsOverlayOpen } from "@/shared/ui/ui";
 import { CAN_RECORD_VOICE } from "@/features/diary/voice";
 import { unsentVoiceKey, useUnsentVoice } from "@/features/diary/voiceDrafts";
 import { MicIcon, VoiceComposer, VoicePlayer } from "./VoiceComment";
-import { useDismiss } from "@/shared/hooks/useDismiss";
 
 interface IEntryColumnProps {
   owner: IUser;
@@ -73,29 +72,10 @@ interface IEntryColumnProps {
   onPoke?: () => void;
 }
 
-const TEXTAREA =
-  "w-full resize-none rounded-2xl border border-line bg-paper/60 px-3 py-2.5 leading-relaxed outline-none placeholder:text-muted/70 focus:border-ink/40";
-
 const NO_PHOTOS: IPhoto[] = [];
 
 // 작은 글자 버튼. 음수 여백으로 줄 높이는 두고 누르는 자리만 넓힌다.
 const TEXT_BUTTON = cx("-my-2 px-1 py-2 hover:text-ink active:opacity-60", TAP_AREA_Y);
-
-const COMMENT_INPUT =
-  "min-h-9 min-w-0 flex-1 resize-none rounded-[1.125rem] border border-line bg-card/70 px-3 py-[0.4rem] text-[max(0.9rem,16px)] leading-[1.4] outline-none placeholder:text-muted/70 focus:border-ink/40";
-/** PC는 Enter로 보내고 Shift+Enter로 줄을 바꾼다. 휴대폰 키보드의 Enter는 줄바꿈으로 둔다 */
-const isSubmitEnter = (event: KeyboardEvent) =>
-  // 한글 조합 중의 Enter까지 받으면 마지막 글자가 한 번 더 들어가서 조합이 끝난 뒤에만 보낸다.
-  event.key === "Enter" && !event.shiftKey && !event.nativeEvent.isComposing && IS_FINE_POINTER;
-
-const COMMENT_SEND_BUTTON = cx(
-  "flex size-9 shrink-0 items-center justify-center rounded-full bg-ink text-paper enabled:active:opacity-60",
-  INK_BUTTON_OFF,
-  TAP_AREA_Y,
-);
-
-// 서버 commentMaxRunes와 맞춘다.
-const COMMENT_MAX_LENGTH = 500;
 
 const CommentEditDialog = ({ comment, day, onClose }: { comment: IComment; day: string; onClose: () => void }) => {
   const toast = useToast();
@@ -142,7 +122,7 @@ const CommentEditDialog = ({ comment, day, onClose }: { comment: IComment; day: 
             event.preventDefault();
             save();
           }}
-          className={TEXTAREA}
+          className={COMMENT_TEXTAREA}
         />
         {error && <p className="text-[0.85rem] text-thread">{error}</p>}
         <div className="flex justify-end gap-1">
@@ -179,54 +159,6 @@ const UnsavedEditDialog = ({ text, onDiscard, onClose }: { text: IRichText; onDi
         </Button>
       </div>
     </Modal>
-  );
-};
-
-const MoreIcon = () => (
-  <svg viewBox="0 0 24 24" fill="currentColor" className="size-[18px]" aria-hidden>
-    <circle cx="5" cy="12" r="1.6" />
-    <circle cx="12" cy="12" r="1.6" />
-    <circle cx="19" cy="12" r="1.6" />
-  </svg>
-);
-
-const MENU_ITEM = "px-4 py-3 text-left text-[0.9rem] hover:bg-ink/5";
-
-/** 내 댓글의 고치기와 지우기를 묶은 메뉴. 밖을 누르거나 Esc를 누르면 닫힌다 */
-const CommentMenu = ({ onEdit, onDelete }: { onEdit?: () => void; onDelete: () => void }) => {
-  const [isOpen, setIsOpen] = useState(false);
-  const ref = useRef<HTMLDivElement>(null);
-  useDismiss(ref, isOpen, () => setIsOpen(false), { escape: true });
-  const pick = (action: () => void) => () => {
-    setIsOpen(false);
-    action();
-  };
-  return (
-    // 버튼은 누르기 쉽게 32px로 두고, 음수 여백으로 이름 줄 높이 안에 맞춘다.
-    <div ref={ref} className="relative -my-1.5 -ml-1 shrink-0">
-      <button
-        type="button"
-        aria-label="댓글 메뉴"
-        aria-haspopup="menu"
-        aria-expanded={isOpen}
-        onClick={() => setIsOpen(open => !open)}
-        className={cx("flex size-8 items-center justify-center rounded-full text-muted hover:bg-ink/5 hover:text-ink active:opacity-60", TAP_AREA)}
-      >
-        <MoreIcon />
-      </button>
-      {isOpen && (
-        <div role="menu" className="absolute top-full left-0 z-20 mt-1 flex w-28 flex-col rounded-2xl border border-line bg-card py-1 shadow-lg shadow-ink/5">
-          {onEdit && (
-            <button type="button" role="menuitem" onClick={pick(onEdit)} className={MENU_ITEM}>
-              수정하기
-            </button>
-          )}
-          <button type="button" role="menuitem" onClick={pick(onDelete)} className={cx(MENU_ITEM, "text-thread")}>
-            지우기
-          </button>
-        </div>
-      )}
-    </div>
   );
 };
 
@@ -380,9 +312,7 @@ const Comments = ({ entry, viewerId, nameOf }: { entry: IEntry; viewerId: string
               disabled={isSending || !body.trim()}
               className={COMMENT_SEND_BUTTON}
             >
-              <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="size-4" aria-hidden>
-                <path d="M12 19V5M6 11l6-6 6 6" />
-              </svg>
+              <CommentSendIcon />
             </button>
           )}
         </form>
