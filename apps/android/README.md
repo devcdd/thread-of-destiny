@@ -116,8 +116,11 @@ keyPassword=…
 ```
 
 1. `app/build.gradle.kts`의 `versionCode`를 1 올린다. 스토어에 보이는 버전은 `versionName`이다. `versionCode`는 한 번 올린 값을 다시 쓸 수 없다.
-2. `./gradlew bundleRelease`로 `app/build/outputs/bundle/release/app-release.aab`를 만든다.
-3. Play Console의 비공개 테스트 트랙에 올리고, 테스트가 끝나면 프로덕션으로 올린다. 개인 계정이라 테스터 12명이 14일 동안 이어서 참여해야 프로덕션을 신청할 수 있다.
+2. `apps/android`에서 `cdd-psc upload --build --dry-run`으로 계획을 보고, `--dry-run`을 빼고 다시 실행하면 AAB를 빌드해서 내부 테스트에 초안으로 올린다. 출시 노트는 `--notes`로 넣는다.
+3. 앱을 한 번도 출시하지 않은 동안에는 초안만 올릴 수 있어서, Play Console의 내부 테스트에서 초안을 직접 출시한다. 그 뒤로는 `--status completed`로 테스터에게 바로 내보낼 수 있다.
+4. 내부 테스트가 끝나면 비공개 테스트에 올린다(`--track alpha`). 개인 계정이라 테스터 12명이 14일 동안 이어서 참여해야 프로덕션을 신청할 수 있다. `cdd-psc`는 프로덕션에 올리지 않는다.
+
+`cdd-psc`가 쓰는 서비스 계정 키와 권한은 `cdd-psc doctor`로 확인한다.
 
 ## 출시한 뒤 할 일
 
