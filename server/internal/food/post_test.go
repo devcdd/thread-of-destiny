@@ -9,6 +9,7 @@ import (
 	"net/http/httptest"
 	"os"
 	"path/filepath"
+	"strconv"
 	"strings"
 	"testing"
 
@@ -160,6 +161,39 @@ func TestFoodPhotosFollowOldVersion(t *testing.T) {
 	want("예전 버전이 뺀 대표 사진", kept, kept)
 }
 
+// 0.5점 단위만 받던 제약이 남은 DB를 다시 열어도 0.1점 단위가 들어가야 한다.
+func TestFoodRatingByTenth(t *testing.T) {
+	a := newDBApp(t)
+	me, _ := newTestCouple(t, a)
+	ctx := context.Background()
+	schema, err := os.ReadFile("../core/schema.sql")
+	if err != nil {
+		t.Fatal(err)
+	}
+	for _, sql := range []string{
+		`alter table food_comments drop constraint food_comments_rating_check`,
+		`alter table food_comments add constraint food_comments_rating_check check (rating between 0.5 and 5 and rating * 2 = trunc(rating * 2))`,
+		string(schema), string(schema),
+	} {
+		if _, err := a.DB.Exec(ctx, sql); err != nil {
+			t.Fatal(err)
+		}
+	}
+	var food FoodItem
+	callFood(t, a.HandleCreateFood, me, "/", strings.NewReader(`{"name":"마라탕","memo":"","eatenDays":["2026-05-05"]}`), &food)
+	for tenth := 1; tenth <= 50; tenth++ {
+		rating := strconv.FormatFloat(float64(tenth)/10, 'f', -1, 64)
+		var c, same foodComment
+		if code := callFood(t, a.HandleAddFoodComment, me, "/", strings.NewReader(`{"body":"","rating":`+rating+`}`), &c, "id", food.ID); code != http.StatusCreated || ratingText(*c.Rating) != rating+"점" {
+			t.Fatalf("%s점 = %d %+v", rating, code, c)
+		}
+		callFood(t, a.HandleUpdateFoodComment, me, "/", strings.NewReader(`{"body":"","rating":`+rating+`}`), &same, "id", c.ID)
+		if same.EditedAt != nil {
+			t.Fatalf("%s점을 그대로 저장했는데 수정됨이 붙었습니다", rating)
+		}
+	}
+}
+
 func TestFoodCommentsStayLockedUntilMine(t *testing.T) {
 	a := newDBApp(t)
 	me, partner := newTestCouple(t, a)
@@ -226,7 +260,7 @@ func TestFoodComments(t *testing.T) {
 	}
 	for body, code := range map[string]int{
 		`{"body":" ","rating":null}`: http.StatusBadRequest,
-		`{"body":"굿","rating":4.3}`:  http.StatusBadRequest,
+		`{"body":"굿","rating":4.35}`: http.StatusBadRequest,
 		`{"body":"굿","rating":0}`:    http.StatusBadRequest,
 		`{"body":"굿","rating":5.5}`:  http.StatusBadRequest,
 		`{"body":"","rating":-0.5}`:  http.StatusBadRequest,

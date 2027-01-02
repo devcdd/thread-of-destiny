@@ -1160,7 +1160,7 @@ create table if not exists food_comments (
     food_id uuid not null references food_items(id) on delete cascade,
     user_id uuid not null references users(id) on delete cascade,
     body text not null default '',
-    rating numeric(2, 1) check (rating between 0.5 and 5 and rating * 2 = trunc(rating * 2)),
+    rating numeric(2, 1) check (rating between 0.1 and 5),
     created_at timestamptz not null default now(),
     edited_at timestamptz,
     voice_id uuid,
@@ -1169,6 +1169,14 @@ create table if not exists food_comments (
     voice_wave bytea check (octet_length(voice_wave) between 1 and 64),
     liked boolean not null default false
 );
+-- 처음에는 별점을 0.5점 단위로만 받았다.
+do $$
+begin
+    if exists (select 1 from pg_constraint where conrelid = 'food_comments'::regclass and conname = 'food_comments_rating_check' and pg_get_constraintdef(oid) like '%trunc%') then
+        alter table food_comments drop constraint food_comments_rating_check;
+        alter table food_comments add constraint food_comments_rating_check check (rating between 0.1 and 5);
+    end if;
+end $$;
 create index if not exists food_comments_food on food_comments (food_id, created_at);
 
 -- 도감 번호. 추가할 때 couples의 food_no, play_no를 하나 올려서 적고, 지운 번호는 다시 쓰지 않는다. 0이면 아직 번호를 안 붙인 것이다.

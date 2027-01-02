@@ -28,7 +28,7 @@ type foodComment struct {
 	AuthorID string `json:"authorId"`
 	// 음성 댓글이거나 별점만 남겼으면 비어 있다.
 	Body string `json:"body"`
-	// 0.5부터 5까지 0.5점씩. 안 매겼으면 null
+	// 0.1부터 5까지 0.1점씩. 안 매겼으면 null
 	Rating    *float64  `json:"rating"`
 	CreatedAt time.Time `json:"createdAt"`
 	// 고친 적이 없으면 null이다.
@@ -61,13 +61,15 @@ func scanFoodComment(row pgx.Row) (foodComment, error) {
 	return c, nil
 }
 
-// checkRating은 별점이 0.5부터 5까지 0.5점 단위인지 본다. nil이면 안 매긴 것이다.
+// checkRating은 별점이 0.1부터 5까지 0.1점 단위인지 본다. nil이면 안 매긴 것이다.
 func checkRating(rating *float64) error {
 	if rating == nil {
 		return nil
 	}
-	if half := *rating * 2; half != math.Trunc(half) || half < 1 || half > 10 {
-		return errors.New("별점은 0.5점부터 5점까지 0.5점씩 매길 수 있어요")
+	// 1.1 * 10처럼 소수 셈의 끝자리가 어긋나서 정수인지 바로 보지 않는다.
+	tenths := math.Round(*rating * 10)
+	if math.Abs(*rating*10-tenths) > 1e-9 || tenths < 1 || tenths > 50 {
+		return errors.New("별점은 0.1점부터 5점까지 0.1점씩 매길 수 있어요")
 	}
 	return nil
 }

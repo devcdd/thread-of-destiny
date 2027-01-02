@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest";
 import type { IFoodItem } from "./api";
 import { eatenDaysCaption, foodInputOf, foodRemovalText } from "./foods";
 import { isReordered, photosOf } from "./photos";
-import { formatRating, parseRating, ratingAt } from "./rating";
+import { formatRating, nudgeRating, parseRating, ratingAt } from "./rating";
 
 const photo = (id: string) => ({ id, url: `/${id}.jpg`, thumbUrl: `/${id}_thumb.jpg`, width: 4, height: 3 });
 
@@ -28,8 +28,15 @@ describe("별점", () => {
   it("별의 왼쪽 반은 0.5점, 오른쪽 반은 1점이고 줄 밖은 끝 값으로 본다", () => {
     expect([-0.2, 0, 0.05, 0.1, 0.11, 0.65, 0.9, 1, 1.4].map(ratingAt)).toEqual([0.5, 0.5, 0.5, 0.5, 1, 3.5, 4.5, 5, 5]);
   });
-  it("0.5점 단위가 아니거나 안 매긴 값은 버린다", () => {
-    expect(["", "0", "0.5", "4.5", "5", "5.5", "4.3", "별"].map(parseRating)).toEqual([null, null, 0.5, 4.5, 5, null, null, null]);
+  it("0.1점 단위가 아니거나 안 매긴 값은 버린다", () => {
+    expect(["", "0", "0.1", "1.1", "4.3", "5", "5.1", "4.35", "별"].map(parseRating)).toEqual([null, null, 0.1, 1.1, 4.3, 5, null, null, null]);
+    for (let tenth = 1; tenth <= 50; tenth++) expect(parseRating(String(tenth / 10))).toBe(tenth / 10);
+  });
+  it("버튼은 0.1점씩 바꾸고 끝에서 멈춘다", () => {
+    expect([nudgeRating(4.5, -1), nudgeRating(1, 1), nudgeRating(5, 1), nudgeRating(0.1, -1)]).toEqual([4.4, 1.1, 5, 0.1]);
+    let rating = 0.1;
+    for (let i = 0; i < 49; i++) rating = nudgeRating(rating, 1);
+    expect(rating).toBe(5);
   });
   it("평균은 소수 첫째 자리까지 적는다", () => expect([4, 4.5, 4.25].map(formatRating)).toEqual(["4", "4.5", "4.3"]));
 });

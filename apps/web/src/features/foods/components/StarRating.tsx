@@ -1,5 +1,5 @@
 import { useRef, type PointerEvent } from "react";
-import { formatRating, parseRating, ratingAt, RATING_MAX, RATING_STEP } from "@/features/foods/rating";
+import { formatRating, nudgeRating, parseRating, ratingAt, RATING_MAX, RATING_STEP } from "@/features/foods/rating";
 import { haptic } from "@/shared/lib/haptics";
 import { cx, TAP_AREA_Y } from "@/shared/ui/ui";
 import { Star } from "./Star";
@@ -16,7 +16,19 @@ export const RatingLabel = ({ rating, label = "별점", className }: { rating: n
   </span>
 );
 
-/** 별을 누르거나 옆으로 끌어 0.5점씩 고르는 칸. 안 매겨도 되고, 매긴 것은 빼기로 뺀다 */
+const NudgeButton = ({ label, disabled, onClick, children }: { label: string; disabled: boolean; onClick: () => void; children: string }) => (
+  <button
+    type="button"
+    aria-label={label}
+    disabled={disabled}
+    onClick={onClick}
+    className="relative flex size-9 items-center justify-center rounded-full border border-line bg-card text-[1.15rem] leading-none text-ink hover:border-ink/40 active:opacity-60 disabled:opacity-40 after:absolute after:-inset-1"
+  >
+    {children}
+  </button>
+);
+
+/** 별을 누르거나 옆으로 끌어 0.5점씩 고르고, 옆의 버튼으로 0.1점씩 맞추는 칸. 안 매겨도 되고, 매긴 것은 빼기로 뺀다 */
 export const RatingInput = ({ value, onChange }: { value: number | null; onChange: (value: number | null) => void }) => {
   const rowRef = useRef<HTMLDivElement>(null);
   const isDraggingRef = useRef(false);
@@ -33,13 +45,24 @@ export const RatingInput = ({ value, onChange }: { value: number | null; onChang
     isDraggingRef.current = false;
   };
   return (
-    <div className="flex items-center gap-2 text-[0.85rem]">
-      <span aria-hidden className="shrink-0 text-muted">
-        별점
-      </span>
+    // 댓글 수정 창처럼 좁은 칸에서는 버튼이 아랫줄로 내려간다.
+    <div
+      data-keeps-keyboard
+      // 댓글을 쓰다가 눌러도 입력칸의 포커스가 남아서 키보드가 내려가지 않는다.
+      onMouseDown={event => event.preventDefault()}
+      className="flex flex-wrap items-center gap-x-2 text-[0.85rem] max-[359px]:gap-x-1"
+    >
+      {value === null ? (
+        <span aria-hidden className="w-7 shrink-0 text-muted">
+          별점
+        </span>
+      ) : (
+        <button type="button" aria-label="별점 빼기" onClick={() => pick(null)} className={cx("w-7 shrink-0 text-left text-muted hover:text-ink active:opacity-60", TAP_AREA_Y)}>
+          빼기
+        </button>
+      )}
       {/* iOS의 range는 누른 자리로 옮겨 가지 않아서 손가락은 이 칸이 받고, range는 키보드와 스크린 리더만 쓴다. */}
       <div
-        data-keeps-keyboard
         onPointerDown={event => {
           if (event.button !== 0) return;
           event.currentTarget.setPointerCapture(event.pointerId);
@@ -53,7 +76,7 @@ export const RatingInput = ({ value, onChange }: { value: number | null; onChang
       >
         <div ref={rowRef} className="flex rounded-md has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-ink">
           {Array.from({ length: RATING_MAX }, (_, index) => (
-            <span key={index} className="size-7 p-px">
+            <span key={index} className="size-7 p-px max-[359px]:size-6">
               <Star fill={Math.min(1, Math.max(0, (value ?? 0) - index))} />
             </span>
           ))}
@@ -70,14 +93,17 @@ export const RatingInput = ({ value, onChange }: { value: number | null; onChang
           />
         </div>
       </div>
-      <span aria-hidden className={cx("min-w-9 font-bold whitespace-nowrap tabular-nums", value === null && "font-normal text-muted")}>
-        {value === null ? "안 매김" : `${formatRating(value)}점`}
-      </span>
-      {value !== null && (
-        <button type="button" aria-label="별점 빼기" onClick={() => pick(null)} className={cx("px-1.5 text-muted hover:text-ink active:opacity-60", TAP_AREA_Y)}>
-          빼기
-        </button>
-      )}
+      <div className="ml-auto flex items-center gap-1 py-1">
+        <NudgeButton label="0.1점 내리기" disabled={value === null || value <= RATING_STEP} onClick={() => value !== null && pick(nudgeRating(value, -1))}>
+          −
+        </NudgeButton>
+        <span aria-hidden className={cx("w-8 text-center text-[1rem] tabular-nums", value === null ? "text-muted" : "font-bold")}>
+          {value === null ? "–" : value.toFixed(1)}
+        </span>
+        <NudgeButton label="0.1점 올리기" disabled={value === null || value >= RATING_MAX} onClick={() => value !== null && pick(nudgeRating(value, 1))}>
+          +
+        </NudgeButton>
+      </div>
     </div>
   );
 };

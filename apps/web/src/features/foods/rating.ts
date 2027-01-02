@@ -1,14 +1,23 @@
 export const RATING_MAX = 5;
-export const RATING_STEP = 0.5;
+/** 가장 낮은 별점이자 버튼 한 번에 바뀌는 만큼. 서버 food/comments.go의 checkRating과 같다 */
+export const RATING_STEP = 0.1;
+
+const TAP_STEP = 0.5;
+
+const toTenth = (rating: number) => Math.round(rating * 10) / 10;
 
 /** 별 줄에서 누른 자리(왼쪽 끝이 0, 오른쪽 끝이 1)의 별점. 별의 왼쪽 반은 0.5점, 오른쪽 반은 1점이다 */
-export const ratingAt = (ratio: number) => Math.min(RATING_MAX, Math.max(RATING_STEP, Math.ceil(ratio * RATING_MAX * 2) / 2));
+export const ratingAt = (ratio: number) => Math.min(RATING_MAX, Math.max(TAP_STEP, Math.ceil((ratio * RATING_MAX) / TAP_STEP) * TAP_STEP));
+
+/** 버튼으로 한 칸 올리거나(1) 내린(-1) 별점. 끝에서는 그대로다 */
+export const nudgeRating = (rating: number, direction: 1 | -1) => Math.min(RATING_MAX, Math.max(RATING_STEP, toTenth(rating + direction * RATING_STEP)));
 
 /** 평균은 소수 첫째 자리까지 적는다 */
-export const formatRating = (rating: number) => String(Math.round(rating * 10) / 10);
+export const formatRating = (rating: number) => String(toTenth(rating));
 
 /** 기기에 남긴 초안이나 입력칸의 값을 별점으로 읽는다. 별점이 아니면 null이다 */
 export const parseRating = (text: string) => {
   const rating = Number(text);
-  return Number.isInteger(rating * 2) && rating >= RATING_STEP && rating <= RATING_MAX ? rating : null;
+  // 1.1 * 10처럼 소수 셈의 끝자리가 어긋나서 정수인지 바로 보지 않는다.
+  return Math.abs(rating - toTenth(rating)) < 1e-9 && rating >= RATING_STEP && rating <= RATING_MAX ? toTenth(rating) : null;
 };

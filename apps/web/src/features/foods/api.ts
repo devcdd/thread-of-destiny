@@ -131,7 +131,7 @@ export const orderFoodPhotos = (id: string, photoIds: string[]) =>
 
 /** 먹은 음식에 단 댓글. 글, 별점, 음성 가운데 하나는 있다 */
 export interface IFoodComment extends IComment {
-  /** 0.5부터 5까지 0.5점씩. 안 매겼으면 null */
+  /** 0.1부터 5까지 0.1점씩. 안 매겼으면 null */
   rating: number | null;
   /** 내 댓글을 남기기 전이라 서버가 내용을 비워 보낸 상대 댓글 */
   locked?: boolean;
