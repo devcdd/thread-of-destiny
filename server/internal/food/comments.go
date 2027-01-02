@@ -3,8 +3,10 @@ package food
 import (
 	"context"
 	"errors"
+	"log/slog"
 	"math"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 	"time"
@@ -33,7 +35,9 @@ type foodComment struct {
 	EditedAt *time.Time   `json:"editedAt"`
 	Voice    *media.Voice `json:"voice"`
 	// 댓글 쓴 사람의 상대가 하트를 눌렀으면 true다. 내 댓글에는 누를 수 없어서 누른 사람은 언제나 상대다.
-	Liked   bool `json:"liked"`
+	Liked bool `json:"liked"`
+	// 상대 댓글인데 내가 아직 댓글을 남기지 않아서 내용을 가렸으면 true다. 이때 글, 별점, 음성은 비어 있다.
+	Locked  bool `json:"locked"`
 	voiceID string
 }
 
@@ -90,13 +94,30 @@ func foodCommentPath(foodID, commentID string) string {
 
 func ratingText(rating float64) string { return strconv.FormatFloat(rating, 'f', -1, 64) + "점" }
 
-func (a *Service) notifyFoodComment(u core.User, foodID string, c foodComment) {
+// lockFoodComments는 viewerID가 댓글을 남기기 전이면 상대 댓글에서 쓴 사람과 때만 남긴다.
+func lockFoodComments(list []foodComment, viewerID string) {
+	if slices.ContainsFunc(list, func(c foodComment) bool { return c.AuthorID == viewerID }) {
+		return
+	}
+	for i, c := range list {
+		list[i] = foodComment{ID: c.ID, AuthorID: c.AuthorID, CreatedAt: c.CreatedAt, Locked: true}
+	}
+}
+
+func (a *Service) notifyFoodComment(ctx context.Context, u core.User, foodID string, c foodComment) {
 	body := core.Clip(c.Body)
 	if c.Voice != nil {
 		body = "음성 댓글을 남겼어요"
 	}
 	if c.Rating != nil {
 		body = strings.TrimSpace("별점 " + ratingText(*c.Rating) + "\n" + body)
+	}
+	var canSee bool
+	if err := a.DB.QueryRow(ctx, `select exists(select 1 from food_comments where food_id::text = $1 and user_id <> $2)`, foodID, u.ID).Scan(&canSee); err != nil {
+		slog.Error("food comment lock", "err", err)
+	}
+	if !canSee {
+		body = "내 댓글을 남기면 볼 수 있어요"
 	}
 	a.NotifyPartner(u, core.PushNote{Kind: core.PushComment, Title: u.Nickname + "님의 댓글", Body: body, Path: foodCommentPath(foodID, c.ID), Thread: "food"})
 }
@@ -113,7 +134,7 @@ func (a *Service) checkCommentable(ctx context.Context, id string, u core.User) 
 	return nil
 }
 
-// GET /api/foods/{id}/comments — 먼저 단 것부터 준다.
+// GET /api/foods/{id}/comments — 먼저 단 것부터 준다. 내 댓글이 하나도 없으면 상대 댓글의 내용을 가린다.
 func (a *Service) HandleListFoodComments(w http.ResponseWriter, r *http.Request) error {
 	rows, err := a.DB.Query(r.Context(), `select `+foodCommentCols+` from food_comments
 		where food_id = (select id from food_items where id::text = $1 and couple_id = $2) order by created_at, id`, r.PathValue("id"), core.CurrentUser(r).CoupleID)
@@ -124,6 +145,7 @@ func (a *Service) HandleListFoodComments(w http.ResponseWriter, r *http.Request)
 	if err != nil {
 		return err
 	}
+	lockFoodComments(list, core.CurrentUser(r).ID)
 	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"comments": list})
 }
 
@@ -146,7 +168,7 @@ func (a *Service) HandleAddFoodComment(w http.ResponseWriter, r *http.Request) e
 	if err != nil {
 		return httpx.NotFound(err, foodNotFound)
 	}
-	a.notifyFoodComment(u, id, c)
+	a.notifyFoodComment(ctx, u, id, c)
 	return httpx.WriteJSON(w, http.StatusCreated, c)
 }
 
@@ -195,7 +217,7 @@ func (a *Service) HandleAddFoodVoiceComment(w http.ResponseWriter, r *http.Reque
 		a.Media.RemoveVoiceFile(c.voiceID, ext)
 		return err
 	}
-	a.notifyFoodComment(u, id, c)
+	a.notifyFoodComment(ctx, u, id, c)
 	return httpx.WriteJSON(w, http.StatusCreated, c)
 }
 

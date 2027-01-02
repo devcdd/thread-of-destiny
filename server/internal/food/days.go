@@ -162,7 +162,7 @@ func (a *Service) changeEatenDays(w http.ResponseWriter, r *http.Request, isQuie
 	if len(item.EatenDays) < len(before) {
 		a.queuePush(ctx, u, core.ItemPush{ID: item.ID, IsUndone: true, DaysBefore: len(before)})
 	}
-	return httpx.WriteJSON(w, http.StatusOK, item)
+	return httpx.WriteJSON(w, http.StatusOK, item.seenBy(core.CurrentUser(r)))
 }
 
 // POST /api/foods/{id}/days — 같이 먹은 날을 하루 더한다. 처음 먹은 날과 또 먹은 날을 모두 여기로 받고 상대에게 알린다.

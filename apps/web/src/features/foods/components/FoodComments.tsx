@@ -40,6 +40,12 @@ type TNameOf = (userId: string) => { name: string; color: string };
 
 const commentElementId = (id: string) => `food-comment-${id}`;
 
+const LockIcon = ({ className }: { className?: string }) => (
+  <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={1.8} strokeLinecap="round" strokeLinejoin="round" className={className} aria-hidden>
+    <path d="M5.5 11h13v9h-13zM8.5 11V7.5a3.5 3.5 0 0 1 7 0V11" />
+  </svg>
+);
+
 /** 댓글 목록. focusId는 댓글 알림의 ?comment=이고, 그 댓글까지 내려가 잠깐 강조한다 */
 export const FoodCommentList = ({ foodId, viewerId, nameOf, focusId }: { foodId: string; viewerId: string; nameOf: TNameOf; focusId?: string }) => {
   const query = useFoodComments(foodId);
@@ -55,6 +61,8 @@ export const FoodCommentList = ({ foodId, viewerId, nameOf, focusId }: { foodId:
     },
     elementId: commentElementId,
   });
+  const mineCount = comments?.filter(each => each.authorId === viewerId).length ?? 0;
+  const locksOnDelete = mineCount === 1 && comments !== undefined && comments.length > 1;
   return (
     <section aria-label="댓글" className="mt-5 border-t border-line pt-4">
       <h2 className="text-[0.95rem] font-bold">
@@ -65,7 +73,7 @@ export const FoodCommentList = ({ foodId, viewerId, nameOf, focusId }: { foodId:
       {comments && comments.length > 0 && (
         <ul className="mt-3 flex flex-col gap-4">
           {comments.map(comment => (
-            <CommentItem key={comment.id} foodId={foodId} comment={comment} isMine={comment.authorId === viewerId} nameOf={nameOf} />
+            <CommentItem key={comment.id} foodId={foodId} comment={comment} isMine={comment.authorId === viewerId} locksOnDelete={locksOnDelete} nameOf={nameOf} />
           ))}
         </ul>
       )}
@@ -73,7 +81,20 @@ export const FoodCommentList = ({ foodId, viewerId, nameOf, focusId }: { foodId:
   );
 };
 
-const CommentItem = ({ foodId, comment, isMine, nameOf }: { foodId: string; comment: IFoodComment; isMine: boolean; nameOf: TNameOf }) => {
+const CommentItem = ({
+  foodId,
+  comment,
+  isMine,
+  locksOnDelete,
+  nameOf,
+}: {
+  foodId: string;
+  comment: IFoodComment;
+  isMine: boolean;
+  /** 하나뿐인 내 댓글이라 지우면 상대 댓글이 다시 가려진다 */
+  locksOnDelete: boolean;
+  nameOf: TNameOf;
+}) => {
   const author = nameOf(comment.authorId);
   const [dialog, setDialog] = useState<"edit" | "delete">();
   const toast = useToast();
@@ -81,10 +102,11 @@ const CommentItem = ({ foodId, comment, isMine, nameOf }: { foodId: string; comm
   const setLike = useSetFoodCommentLikeMutation(foodId);
   const like = useHeartToggle(comment.liked, (liked, keepalive) => setLike.mutateAsync({ id: comment.id, liked, keepalive }));
   const doubleTap = useDoubleTap(like.like);
+  const canLike = !isMine && !comment.locked;
   return (
     <li id={commentElementId(comment.id)} className="text-[0.9rem] leading-snug [--flash-radius:0.75rem]">
       {/* 끄적끄적 댓글처럼 상대 댓글은 두 번 톡톡 쳐도 하트가 켜진다. */}
-      <div className={cx("flex items-start gap-2", !isMine && "touch-manipulation")} {...(!isMine && doubleTap)}>
+      <div className={cx("flex items-start gap-2", canLike && "touch-manipulation")} {...(canLike && doubleTap)}>
         <div className="min-w-0 flex-1">
           <div className="flex items-center text-[0.75rem] text-muted">
             <p className="flex min-w-0 flex-wrap items-center gap-x-1.5">
@@ -101,18 +123,24 @@ const CommentItem = ({ foodId, comment, isMine, nameOf }: { foodId: string; comm
             </p>
             {isMine && <CommentMenu onEdit={() => setDialog("edit")} onDelete={() => setDialog("delete")} />}
           </div>
+          {comment.locked && (
+            <p className="mt-1 flex items-center gap-1.5 rounded-xl bg-ink/5 px-3 py-2 text-[0.85rem] break-keep text-muted">
+              <LockIcon className="size-4 shrink-0" />
+              내 댓글을 남기면 볼 수 있어요
+            </p>
+          )}
           {comment.voice && (
             <VoicePlayer url={comment.voice.url} durationMs={comment.voice.durationMs} wave={comment.voice.wave} color={inkOf(author.color)} className="mt-1 max-w-64" />
           )}
           {comment.body !== "" && <p className="mt-0.5 break-keep wrap-break-word whitespace-pre-wrap select-text">{comment.body}</p>}
         </div>
-        <HeartToggle label="댓글 하트" like={like} canLike={!isMine} />
+        {!comment.locked && <HeartToggle label="댓글 하트" like={like} canLike={canLike} />}
       </div>
       {dialog === "edit" && <CommentEditDialog comment={comment} onClose={() => setDialog(undefined)} />}
       {dialog === "delete" && (
         <ConfirmDialog
           title="댓글을 지울까요?"
-          description={`지운 댓글${comment.rating === null ? "은" : "과 별점은"} 되돌릴 수 없어요.`}
+          description={`지운 댓글${comment.rating === null ? "은" : "과 별점은"} 되돌릴 수 없어요.${locksOnDelete ? " 다시 남길 때까지 상대 댓글도 가려져요." : ""}`}
           confirmLabel="지우기"
           workingLabel="지우는 중"
           onClose={() => setDialog(undefined)}

@@ -160,6 +160,54 @@ func TestFoodPhotosFollowOldVersion(t *testing.T) {
 	want("예전 버전이 뺀 대표 사진", kept, kept)
 }
 
+func TestFoodCommentsStayLockedUntilMine(t *testing.T) {
+	a := newDBApp(t)
+	me, partner := newTestCouple(t, a)
+	var food FoodItem
+	callFood(t, a.HandleCreateFood, me, "/", strings.NewReader(`{"name":"마라탕","memo":"","eatenDays":["2026-05-05"]}`), &food)
+	add := func(u core.User, body string) (c foodComment) {
+		t.Helper()
+		if code := callFood(t, a.HandleAddFoodComment, u, "/", strings.NewReader(body), &c, "id", food.ID); code != http.StatusCreated {
+			t.Fatalf("댓글 = %d", code)
+		}
+		return c
+	}
+	look := func(u core.User) (comments []foodComment, rating *float64) {
+		t.Helper()
+		var got struct {
+			Comments []foodComment `json:"comments"`
+		}
+		var list struct {
+			Items []FoodItem `json:"items"`
+		}
+		callFood(t, a.HandleListFoodComments, u, "/", nil, &got, "id", food.ID)
+		callFood(t, a.HandleListFoods, u, "/", nil, &list)
+		var eaten FoodItem
+		callFood(t, a.HandleUpdateFood, u, "/", strings.NewReader(`{"name":"마라탕","memo":"","eatenDays":["2026-05-05"]}`), &eaten, "id", food.ID)
+		if (eaten.Rating == nil) != (list.Items[0].Rating == nil) {
+			t.Fatalf("목록과 고친 답의 별점이 다릅니다: %v %v", list.Items[0].Rating, eaten.Rating)
+		}
+		return got.Comments, list.Items[0].Rating
+	}
+	theirs := add(partner, `{"body":"별로였다","rating":1.5}`)
+	comments, rating := look(me)
+	if len(comments) != 1 || !comments[0].Locked || comments[0].Body != "" || comments[0].Rating != nil || comments[0].ID != theirs.ID || rating != nil {
+		t.Fatalf("내 댓글을 남기기 전에는 상대 댓글과 별점이 가려져야 합니다: %+v %v", comments, rating)
+	}
+	if comments, rating := look(partner); comments[0].Locked || comments[0].Body != "별로였다" || rating == nil || *rating != 1.5 {
+		t.Fatalf("자기 댓글은 보여야 합니다: %+v %v", comments, rating)
+	}
+	mine := add(me, `{"body":"맛있었다","rating":4.5}`)
+	if comments, rating := look(me); len(comments) != 2 || comments[0].Locked || comments[0].Body != "별로였다" || rating == nil || *rating != 3 {
+		t.Fatalf("내 댓글을 남기면 열려야 합니다: %+v %v", comments, rating)
+	}
+	a.Notifying.Wait()
+	callFood(t, a.HandleDeleteFoodComment, me, "/", nil, nil, "id", mine.ID)
+	if comments, rating := look(me); !comments[0].Locked || rating != nil {
+		t.Fatalf("내 댓글을 모두 지우면 다시 가려져야 합니다: %+v %v", comments, rating)
+	}
+}
+
 func TestFoodComments(t *testing.T) {
 	a := newDBApp(t)
 	a.Cfg.PhotoDir = t.TempDir()
@@ -205,13 +253,19 @@ func TestFoodComments(t *testing.T) {
 	if code := callFood(t, a.HandleAddFoodVoiceComment, partner, "/?ms=3000&wave=AQID&rating=4", bytes.NewReader(sound), &voice, "id", food.ID); code != http.StatusCreated || voice.Voice == nil || *voice.Rating != 4 {
 		t.Fatalf("음성 = %d %+v", code, voice)
 	}
-	a.Notifying.Wait()
-	var note, path string
-	if err := a.DB.QueryRow(ctx, `select body, path from inbox_items where user_id = $1 and kind = 'comment' and body like '%또 먹자'`, partner.ID).Scan(&note, &path); err != nil {
-		t.Fatal(err)
+	noteOf := func(u core.User, c foodComment) (note string) {
+		t.Helper()
+		a.Notifying.Wait()
+		if err := a.DB.QueryRow(ctx, `select body from inbox_items where user_id = $1 and kind = 'comment' and path = $2`, u.ID, "/gifts/foods/"+food.ID+"?comment="+c.ID).Scan(&note); err != nil {
+			t.Fatal(err)
+		}
+		return note
 	}
-	if note != "별점 3점\n또 먹자" || path != "/gifts/foods/"+food.ID+"?comment="+text.ID {
-		t.Fatalf("알림 = %q %q", note, path)
+	if note := noteOf(partner, text); note != "내 댓글을 남기면 볼 수 있어요" {
+		t.Fatalf("아직 댓글을 안 남긴 상대의 알림에 내용이 보입니다: %q", note)
+	}
+	if note := noteOf(me, voice); note != "별점 4점\n음성 댓글을 남겼어요" {
+		t.Fatalf("알림 = %q", note)
 	}
 
 	var list struct {

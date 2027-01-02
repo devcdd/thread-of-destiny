@@ -5,6 +5,7 @@ import (
 	"errors"
 	"fmt"
 	"net/http"
+	"slices"
 	"strings"
 	"time"
 	"unicode/utf8"
@@ -44,9 +45,11 @@ type FoodItem struct {
 	// 대표 사진. Photos의 첫 장이고, 사진이 없으면 null
 	Photo  *media.Photo  `json:"photo"`
 	Photos []media.Photo `json:"photos"`
-	// 두 사람이 저마다 마지막으로 매긴 별점의 평균. 아무도 안 매겼으면 null
+	// 두 사람이 저마다 마지막으로 매긴 별점의 평균. 아무도 안 매겼거나 보는 사람에게 가린 댓글이 있으면 null. seenBy가 채운다.
 	Rating       *float64 `json:"rating"`
 	CommentCount int      `json:"commentCount"`
+	average      *float64
+	commenters   []string
 	// FoodCategories 가운데 고른 것 뒤에, 직접 추가한 카테고리의 id가 추가한 순서대로 온다.
 	Categories []string `json:"categories"`
 	// 먹었거나 먹으러 갈 곳. 안 골랐으면 null
@@ -63,6 +66,7 @@ const foodCols = `f.id::text, f.author_id::text, f.no, f.name, f.memo, f.created
 	(select coalesce(json_agg(json_build_object('id', p.id::text, 'width', p.width, 'height', p.height) order by p.position, p.id), '[]') from food_photos p where p.food_id = f.id),
 	(select avg(x.rating)::double precision from (select distinct on (c.user_id) c.rating from food_comments c where c.food_id = f.id and c.rating is not null order by c.user_id, c.created_at desc, c.id) x),
 	(select count(*) from food_comments c where c.food_id = f.id),
+	array(select distinct c.user_id::text from food_comments c where c.food_id = f.id),
 	f.categories || f.custom_categories::text[], f.place_label, f.place_address, f.place_lat, f.place_lng, f.map_hidden,
 	(select b.id::text from bucket_items b where b.food_id = f.id), (select b.title from bucket_items b where b.food_id = f.id),
 	coalesce((select b.done_at is not null from bucket_items b where b.food_id = f.id), false), (select b.photo_id::text from bucket_items b where b.food_id = f.id)`
@@ -76,7 +80,7 @@ type foodScanned struct {
 }
 
 func foodDest(f *FoodItem, x *foodScanned) []any {
-	return []any{&f.ID, &f.AuthorID, &f.No, &f.Name, &f.Memo, &f.CreatedAt, &f.UpdatedAt, &f.EatenOn, &f.EatenDays, &f.Photos, &f.Rating, &f.CommentCount, &f.Categories, &x.placeLabel, &x.address, &x.lat, &x.lng, &f.MapHidden, &x.bucketID, &x.bucket, &x.bucketDone, &x.bucketPhotoID}
+	return []any{&f.ID, &f.AuthorID, &f.No, &f.Name, &f.Memo, &f.CreatedAt, &f.UpdatedAt, &f.EatenOn, &f.EatenDays, &f.Photos, &f.average, &f.CommentCount, &f.commenters, &f.Categories, &x.placeLabel, &x.address, &x.lat, &x.lng, &f.MapHidden, &x.bucketID, &x.bucket, &x.bucketDone, &x.bucketPhotoID}
 }
 
 // scanFood는 foodCols 뒤에 더 고른 열이 있으면 extra에 받는다.
@@ -99,6 +103,16 @@ func scanFood(row pgx.Row, extra ...any) (FoodItem, error) {
 		f.Photo = &f.Photos[0]
 	}
 	return f, nil
+}
+
+// seenBy는 u에게 보여도 되는 별점만 채운다. 상대가 먼저 남긴 점수에 끌리지 않게 내 댓글을 남기기 전에는 가린다.
+// 부르는 것을 잊어도 점수가 새지 않게 scanFood는 Rating을 비워 둔다.
+func (f FoodItem) seenBy(u core.User) FoodItem {
+	f.Rating = nil
+	if slices.Contains(f.commenters, u.ID) {
+		f.Rating = f.average
+	}
+	return f
 }
 
 // CleanFoodName은 앞뒤와 사이의 공백을 ' ' 한 칸으로 줄인다. food_items_couple_name_key가 ' '만 빼고 같은 이름인지 봐서, 탭이나 줄바꿈을 남기면 안 된다.
@@ -217,18 +231,21 @@ func foodPath(id string) string {
 
 // GET /api/foods — 추가한 순서대로 준다. 직접 추가한 카테고리도 같이 준다.
 func (a *Service) HandleListFoods(w http.ResponseWriter, r *http.Request) error {
-	ctx, coupleID := r.Context(), core.CurrentUser(r).CoupleID
-	categories, err := a.categoriesOf(ctx, coupleID)
+	ctx, u := r.Context(), core.CurrentUser(r)
+	categories, err := a.categoriesOf(ctx, u.CoupleID)
 	if err != nil {
 		return err
 	}
-	rows, err := a.DB.Query(ctx, `select `+foodCols+` from food_items f where f.couple_id = $1 order by f.created_at, f.id`, coupleID)
+	rows, err := a.DB.Query(ctx, `select `+foodCols+` from food_items f where f.couple_id = $1 order by f.created_at, f.id`, u.CoupleID)
 	if err != nil {
 		return err
 	}
 	items, err := pgx.CollectRows(rows, func(row pgx.CollectableRow) (FoodItem, error) { return scanFood(row) })
 	if err != nil {
 		return err
+	}
+	for i := range items {
+		items[i] = items[i].seenBy(u)
 	}
 	return httpx.WriteJSON(w, http.StatusOK, map[string]any{"items": items, "categories": categories})
 }
@@ -271,7 +288,7 @@ func (a *Service) HandleCreateFood(w http.ResponseWriter, r *http.Request) error
 		return err
 	}
 	a.queuePush(ctx, u, core.ItemPush{ID: item.ID, IsNew: true, IsDone: len(days) > 0})
-	return httpx.WriteJSON(w, http.StatusCreated, item)
+	return httpx.WriteJSON(w, http.StatusCreated, item.seenBy(core.CurrentUser(r)))
 }
 
 // PUT /api/foods/{id} — 누가 담았든 두 사람 모두 고칠 수 있다. 먹은 날이 늘었거나 바뀐 것이 있으면 상대에게 알린다.
@@ -323,7 +340,7 @@ func (a *Service) HandleUpdateFood(w http.ResponseWriter, r *http.Request) error
 	}
 	a.queuePush(ctx, u, core.ItemPush{ID: item.ID, EditedFrom: fields})
 	a.notifyEaten(ctx, u, item, len(before))
-	return httpx.WriteJSON(w, http.StatusOK, item)
+	return httpx.WriteJSON(w, http.StatusOK, item.seenBy(core.CurrentUser(r)))
 }
 
 // foodError는 음식을 쓰다 난 오류를 화면에 보여 줄 답으로 바꾼다.

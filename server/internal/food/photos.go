@@ -68,7 +68,7 @@ func (a *Service) changePhotos(w http.ResponseWriter, r *http.Request, status in
 		a.Media.RemovePhotoFiles(removed)
 	}
 	a.queuePush(ctx, u, core.ItemPush{ID: item.ID, EditedFrom: fields})
-	return httpx.WriteJSON(w, status, item)
+	return httpx.WriteJSON(w, status, item.seenBy(core.CurrentUser(r)))
 }
 
 // syncCover는 food_items의 사진 칸을 첫 사진에 맞춘다. 사진을 한 장만 쓰는 지도와 버킷리스트는 그 칸을 읽는다.
