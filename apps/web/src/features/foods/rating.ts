@@ -1,3 +1,5 @@
+import type { IFoodItem } from "./api";
+
 export const RATING_MAX = 5;
 /** 가장 낮은 별점이자 버튼 한 번에 바뀌는 만큼. 서버 food/comments.go의 checkRating과 같다 */
 export const RATING_STEP = 0.1;
@@ -14,6 +16,17 @@ export const nudgeRating = (rating: number, direction: 1 | -1) => Math.min(RATIN
 
 /** 평균은 소수 첫째 자리까지 적는다 */
 export const formatRating = (rating: number) => String(toTenth(rating));
+
+/** 화면에 적을 별점. 상대만 매겨서 가린 별점은 locked다 */
+export type TShownRating = number | "locked";
+
+export const ratingTextOf = (rating: TShownRating) => (rating === "locked" ? "???" : formatRating(rating));
+
+/** 먹을 음식으로 되돌린 음식은 댓글을 숨기니 별점도 빼고, 매긴 것이 없으면 undefined다 */
+export const shownRatingOf = ({ eatenOn, rating, ratingLocked }: Pick<IFoodItem, "eatenOn" | "rating" | "ratingLocked">): TShownRating | undefined => {
+  if (eatenOn === null) return undefined;
+  return ratingLocked ? "locked" : (rating ?? undefined);
+};
 
 /** 기기에 남긴 초안이나 입력칸의 값을 별점으로 읽는다. 별점이 아니면 null이다 */
 export const parseRating = (text: string) => {

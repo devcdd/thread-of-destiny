@@ -221,6 +221,9 @@ func TestFoodCommentsStayLockedUntilMine(t *testing.T) {
 		if (eaten.Rating == nil) != (list.Items[0].Rating == nil) {
 			t.Fatalf("목록과 고친 답의 별점이 다릅니다: %v %v", list.Items[0].Rating, eaten.Rating)
 		}
+		if item := list.Items[0]; item.RatingLocked != (item.Rating == nil) || eaten.RatingLocked != item.RatingLocked {
+			t.Fatalf("매긴 별점을 가렸을 때만 RatingLocked여야 합니다: %+v", item)
+		}
 		return got.Comments, list.Items[0].Rating
 	}
 	theirs := add(partner, `{"body":"별로였다","rating":1.5}`)

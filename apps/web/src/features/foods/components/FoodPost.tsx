@@ -16,6 +16,7 @@ import { Button, CalendarIcon, PinIcon } from "@/shared/ui/ui";
 import { FoodCommentComposer, FoodCommentList } from "./FoodComments";
 import { FoodFieldDialog } from "./FoodFieldDialog";
 import { FoodPhotoSwiper } from "./FoodPhotoSwiper";
+import { shownRatingOf } from "@/features/foods/rating";
 import { RatingLabel } from "./StarRating";
 
 const LIST_PATH = "/gifts/foods";
@@ -66,6 +67,7 @@ export const FoodPost = ({
   const times = food ? eatenDaysOf(food).length : 0;
   const badge = <span className={EATEN_BADGE}>{times > 1 ? `${times}번 먹음` : "먹음"}</span>;
   const photos = food ? photosOf(food) : [];
+  const rating = food && shownRatingOf(food);
   const categories = food ? categoryOptions.filter(each => food.categories.includes(each.id)).map(each => each.label) : [];
   const { place, bucket } = food ?? {};
 
@@ -92,7 +94,7 @@ export const FoodPost = ({
                 {food.name}
                 {photos.length === 0 && <span className="ml-2 inline-block align-middle leading-normal">{badge}</span>}
               </h2>
-              {typeof food.rating === "number" && <RatingLabel rating={food.rating} label="평균 별점" className="shrink-0 pt-0.5 text-[1.1rem]" />}
+              {rating !== undefined && <RatingLabel rating={rating} label="평균 별점" className="shrink-0 pt-0.5 text-[1.1rem]" />}
             </div>
             {food.memo !== "" && <p className="mt-2 leading-relaxed break-keep wrap-break-word whitespace-pre-wrap select-text">{food.memo}</p>}
             <ul className="mt-3 flex flex-col gap-2 text-[0.9rem]">

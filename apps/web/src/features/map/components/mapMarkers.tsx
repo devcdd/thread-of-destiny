@@ -7,7 +7,7 @@ import { BoostFlameIcon, FlagIcon, HeartMarkIcon, HomeIcon, StarMarkIcon, Visite
 import { BucketIcon } from "@/features/bucket/components/BucketIcon";
 import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
 import { Star } from "@/features/foods/components/Star";
-import { formatRating } from "@/features/foods/rating";
+import { ratingTextOf, type TShownRating } from "@/features/foods/rating";
 import { PlayBookIcon } from "@/features/plays/components/PlayBookIcon";
 import { ScheduleDoodleIcon } from "@/features/calendar/components/ScheduleDoodleIcon";
 import { Character } from "@/features/pet/components/Character";
@@ -175,7 +175,7 @@ export const PlaceMark = ({
   isScheduleOver?: boolean;
   hasBucket?: boolean;
   /** 먹은 음식들의 별점 평균. 있으면 동그라미 아래에 적는다 */
-  rating?: number;
+  rating?: TShownRating;
   /** 깃발에 단 표시(shownMarksOf). 갔던 곳은 초록 테두리(isDone)로 보여 줘서 아이콘을 얹지 않는다 */
   marks?: readonly TFlagMark[];
   /** 가까이 붙어서 이 마커 하나로 묶어 그린 자리들의 색. 대표 자리도 들어 있다 */
@@ -244,7 +244,7 @@ export const PlaceMark = ({
           <span className="size-3 shrink-0">
             <Star fill={1} />
           </span>
-          {formatRating(rating)}
+          {ratingTextOf(rating)}
         </span>
       )}
     </span>

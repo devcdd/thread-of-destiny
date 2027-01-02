@@ -46,8 +46,10 @@ type FoodItem struct {
 	Photo  *media.Photo  `json:"photo"`
 	Photos []media.Photo `json:"photos"`
 	// 두 사람이 저마다 마지막으로 매긴 별점의 평균. 아무도 안 매겼거나 보는 사람에게 가린 댓글이 있으면 null. seenBy가 채운다.
-	Rating       *float64 `json:"rating"`
-	CommentCount int      `json:"commentCount"`
+	Rating *float64 `json:"rating"`
+	// 상대는 별점을 매겼는데 보는 사람이 아직 댓글을 안 남겨서 Rating을 가렸으면 true. seenBy가 채운다.
+	RatingLocked bool `json:"ratingLocked"`
+	CommentCount int  `json:"commentCount"`
 	average      *float64
 	commenters   []string
 	// FoodCategories 가운데 고른 것 뒤에, 직접 추가한 카테고리의 id가 추가한 순서대로 온다.
@@ -109,9 +111,11 @@ func scanFood(row pgx.Row, extra ...any) (FoodItem, error) {
 // 부르는 것을 잊어도 점수가 새지 않게 scanFood는 Rating을 비워 둔다.
 func (f FoodItem) seenBy(u core.User) FoodItem {
 	f.Rating = nil
-	if slices.Contains(f.commenters, u.ID) {
+	hasCommented := slices.Contains(f.commenters, u.ID)
+	if hasCommented {
 		f.Rating = f.average
 	}
+	f.RatingLocked = f.average != nil && !hasCommented
 	return f
 }
 

@@ -1,5 +1,6 @@
 import type { TFlagMark } from "@/features/map/api";
 import { useEffect, useLayoutEffect, useRef, useState, type RefObject } from "react";
+import type { TShownRating } from "@/features/foods/rating";
 import type { ILatLng } from "@/shared/api/types";
 import type { IMapTrip } from "@/features/map/api";
 import { nativeApp, onNativeEvent, supports } from "@/shared/lib/nativeApp";
@@ -42,7 +43,7 @@ export interface INativePlace {
   isScheduleOver: boolean;
   hasBucket: boolean;
   /** 먹은 음식들의 별점 평균(placeRatingOf) */
-  rating: number | undefined;
+  rating: TShownRating | undefined;
   /** 깃발에 단 표시에 저절로 붙는 갔던 곳을 더한 것(shownMarksOf) */
   marks: readonly TFlagMark[];
   /** 가까이 붙어서 이 마커로 묶어 그린 자리들의 색. 묶음이 아니면 비어 있다 */

@@ -1,18 +1,18 @@
 import { useRef, type PointerEvent } from "react";
-import { formatRating, nudgeRating, parseRating, ratingAt, RATING_MAX, RATING_STEP } from "@/features/foods/rating";
+import { formatRating, nudgeRating, parseRating, ratingAt, RATING_MAX, RATING_STEP, ratingTextOf, type TShownRating } from "@/features/foods/rating";
 import { haptic } from "@/shared/lib/haptics";
 import { cx, TAP_AREA_Y } from "@/shared/ui/ui";
 import { Star } from "./Star";
 
-/** 읽기만 하는 별점. 별 하나와 숫자로 적는다 */
-export const RatingLabel = ({ rating, label = "별점", className }: { rating: number; label?: string; className?: string }) => (
+/** 읽기만 하는 별점. 별 하나와 숫자로 적고, 상대만 매긴 별점은 ???로 적는다 */
+export const RatingLabel = ({ rating, label = "별점", className }: { rating: TShownRating; label?: string; className?: string }) => (
   <span className={cx("inline-flex items-center gap-0.5 font-bold whitespace-nowrap text-ink tabular-nums", className)}>
     <span className="size-[1.05em] shrink-0">
       <Star fill={1} />
     </span>
     <span className="sr-only">{label} </span>
-    {formatRating(rating)}
-    <span className="sr-only">점</span>
+    <span aria-hidden={rating === "locked"}>{ratingTextOf(rating)}</span>
+    <span className="sr-only">{rating === "locked" ? "내 댓글을 남기면 볼 수 있어요" : "점"}</span>
   </span>
 );
 

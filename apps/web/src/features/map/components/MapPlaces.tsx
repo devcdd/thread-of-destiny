@@ -17,7 +17,7 @@ import { FlagIcon, type TIcon } from "./TravelIcons";
 import { BucketIcon } from "@/features/bucket/components/BucketIcon";
 import { FoodBookIcon } from "@/features/foods/components/FoodBookIcon";
 import { RatingLabel } from "@/features/foods/components/StarRating";
-import { formatRating } from "@/features/foods/rating";
+import { formatRating, shownRatingOf, type TShownRating } from "@/features/foods/rating";
 import { PlayBookIcon } from "@/features/plays/components/PlayBookIcon";
 import { ScheduleDoodleIcon } from "@/features/calendar/components/ScheduleDoodleIcon";
 import { isScheduleOver } from "@/features/calendar/scheduleTime";
@@ -83,7 +83,7 @@ export const PlaceMarker = ({
   const name = placeName(place);
   const count = clusterColors.length;
   const rating = placeRatingOf(place);
-  const label = [place.flag ? `${name} 깃발` : name, rating !== undefined && `별점 ${formatRating(rating)}점`].filter(Boolean).join(", ");
+  const label = [place.flag ? `${name} 깃발` : name, typeof rating === "number" && `별점 ${formatRating(rating)}점`, rating === "locked" && "별점 가려짐"].filter(Boolean).join(", ");
   return createPortal(
     <button
       type="button"
@@ -220,7 +220,7 @@ interface ILinkedItem {
   title: string;
   detail: string;
   /** 먹은 음식의 평균 별점 */
-  rating?: number;
+  rating?: TShownRating;
   /** 음식 사진이나 포스터, 버킷리스트를 이룬 사진. 없으면 종류 그림을 대신 그린다 */
   thumbUrl?: string;
   /** 지난 일정처럼 흐리게 둘 것 */
@@ -247,7 +247,7 @@ const linkedGroupsOf = (place: IMapPlace, today: string, onOpenFood: (food: TPla
         key: food.id,
         title: food.name,
         detail: food.eatenOn ? `${formatEatenDay(food.eatenOn, today)}에 같이 먹음` : "아직 못 먹음",
-        rating: food.eatenOn ? (food.rating ?? undefined) : undefined,
+        rating: shownRatingOf(food),
         thumbUrl: food.photo?.thumbUrl,
         onOpen: () => onOpenFood(food),
       })),

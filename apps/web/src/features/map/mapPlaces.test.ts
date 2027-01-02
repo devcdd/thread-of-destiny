@@ -61,6 +61,13 @@ describe("placeRatingOf", () => {
   it("안 매겼거나 먹을 음식으로 되돌린 것뿐이면 없다", () => {
     expect(ratingAt(food("a", ...at, { eatenOn: "2026-12-01" }), food("b", ...at, { rating: 5 }))).toBeUndefined();
   });
+
+  it("상대만 매긴 별점은 평균에서 빼고, 그런 것뿐이면 가린 것으로 본다", () => {
+    const locked = food("a", ...at, { eatenOn: "2026-12-01", rating: null, ratingLocked: true });
+    expect(ratingAt(locked)).toBe("locked");
+    expect(ratingAt(locked, food("b", ...at, { eatenOn: "2026-12-02", rating: 3.2 }))).toBe(3.2);
+    expect(ratingAt({ ...locked, eatenOn: null })).toBeUndefined();
+  });
 });
 
 describe("놀도감 작품", () => {

@@ -36,6 +36,8 @@ export interface IFoodItem {
   photos?: IPhoto[];
   /** 두 사람이 저마다 마지막으로 매긴 별점의 평균. 아무도 안 매겼으면 null. 예전 서버는 보내지 않는다 */
   rating?: number | null;
+  /** 상대만 별점을 매겨서 rating을 가렸으면 true. 내 댓글을 남기면 풀린다 */
+  ratingLocked?: boolean;
   /** 예전 서버는 보내지 않는다 */
   commentCount?: number;
   categories: TFoodCategory[];

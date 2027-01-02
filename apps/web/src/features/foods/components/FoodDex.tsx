@@ -67,6 +67,7 @@ import { BucketIcon } from "@/features/bucket/components/BucketIcon";
 import { EatenDayRows } from "./EatenDayRows";
 import { FOOD_MEMO_MAX, FOOD_NAME_MAX } from "./FoodFieldDialog";
 import { FoodPhotoPicker } from "./FoodPhotoPicker";
+import { shownRatingOf } from "@/features/foods/rating";
 import { RatingLabel } from "./StarRating";
 import { FoodCategoryEditor } from "./FoodCategoryEditor";
 import { FoodCategoryManager } from "./FoodCategoryManager";
@@ -485,6 +486,7 @@ const FoodCard = ({
   onToggleEaten: () => void;
 }) => {
   const isEaten = food.eatenOn !== null;
+  const rating = shownRatingOf(food);
   const times = eatenDaysOf(food).length;
   const comments = food.commentCount ?? 0;
   const pictureClass = cx("flex aspect-square items-center justify-center overflow-hidden rounded-xl", isEaten ? "bg-[#4a9a52]/10" : "bg-ink/4");
@@ -517,7 +519,7 @@ const FoodCard = ({
           </span>
           {/* PersonDots가 붙이는 "나 남김" 대신 아래 글의 "추가함"으로 읽히게 숨긴다. */}
           <span className="flex items-center gap-1">
-            {isEaten && typeof food.rating === "number" && <RatingLabel rating={food.rating} label="평균 별점" className="text-[0.7rem]" />}
+            {rating !== undefined && <RatingLabel rating={rating} label="평균 별점" className="text-[0.7rem]" />}
             <span aria-hidden>
               <PersonDots {...author} />
             </span>
